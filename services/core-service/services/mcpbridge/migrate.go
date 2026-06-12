@@ -16,6 +16,7 @@ func Migrate() {
 		&models.ToolSet{},
 		&models.ToolDef{},
 		&models.ToolCallLog{},
+		&models.Connector{},
 	); err != nil {
 		log.Fatalf("MCP Bridge Service migration failed: %v", err)
 	}

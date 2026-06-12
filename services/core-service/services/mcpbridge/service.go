@@ -85,20 +85,39 @@ func slugify(name string) string {
 }
 
 // ImportFromSpec creates a ToolSet plus its ToolDefs from an OpenAPI document.
-// Exactly one of SpecURL / SpecJSON must be provided. The whole write is one
+// Provide SpecURL or SpecJSON (not both); with neither, the well-known spec
+// locations under BaseURL are probed (v3.18 discovery). The whole write is one
 // transaction — a half-imported toolset never exists.
 func (s *Service) ImportFromSpec(ownerWallet string, req ImportRequest) (*models.ToolSet, []models.ToolDef, error) {
-	if (req.SpecURL == "") == (req.SpecJSON == "") {
-		return nil, nil, fmt.Errorf("provide exactly one of spec_url or spec_json")
+	if req.SpecURL != "" && req.SpecJSON != "" {
+		return nil, nil, fmt.Errorf("provide spec_url or spec_json, not both")
 	}
-	if err := s.guard.check(req.BaseURL); err != nil {
+	// connector:// base URLs resolve on the customer side — the connector's
+	// target allowlist replaces the SSRF guard, and well-known probing can't
+	// reach through the tunnel, so an inline/URL spec is required.
+	isTunnel := strings.HasPrefix(req.BaseURL, "connector://")
+	if isTunnel {
+		if _, _, err := parseConnectorBaseURL(req.BaseURL); err != nil {
+			return nil, nil, err
+		}
+	} else if err := s.guard.check(req.BaseURL); err != nil {
 		return nil, nil, fmt.Errorf("base_url rejected: %w", err)
 	}
 
 	specBytes := []byte(req.SpecJSON)
-	if req.SpecURL != "" {
+	switch {
+	case req.SpecURL != "":
 		var err error
 		specBytes, err = s.fetchSpec(req.SpecURL)
+		if err != nil {
+			return nil, nil, err
+		}
+	case req.SpecJSON == "":
+		if isTunnel {
+			return nil, nil, fmt.Errorf("connector:// toolsets need spec_json or spec_url (auto-discovery can't cross the tunnel)")
+		}
+		var err error
+		specBytes, req.SpecURL, err = s.DiscoverSpec(req.BaseURL)
 		if err != nil {
 			return nil, nil, err
 		}

@@ -5,6 +5,7 @@ import (
 
 	"github.com/agentstore/backend/pkg/cache"
 	"github.com/agentstore/backend/pkg/chain"
+	"github.com/agentstore/backend/pkg/claude"
 	"github.com/agentstore/backend/pkg/config"
 	"github.com/agentstore/backend/pkg/database"
 	"github.com/agentstore/backend/services/mcpbridge"
@@ -34,11 +35,16 @@ func main() {
 		}
 	})
 	exec := mcpbridge.NewExecutor(svc, gate)
+	hub := mcpbridge.NewConnectorHub()
+	exec.SetTunnel(hub)
+	svc.StartHealthChecker(exec)
 
 	isAdmin := cfg.IsAdminWallet
-	handler := mcpbridge.NewHandler(svc, isAdmin)
+	handler := mcpbridge.NewHandler(svc, exec,
+		mcpbridge.NewClaudeInference(claude.NewClient(cfg.ClaudeAPIKey)), isAdmin)
 	mcpHandler := mcpbridge.NewMCPHandler(svc, exec, isAdmin)
-	router := mcpbridge.SetupRouter(handler, mcpHandler, isAdmin)
+	connHandler := mcpbridge.NewConnectorHandler(hub)
+	router := mcpbridge.SetupRouter(handler, mcpHandler, connHandler, isAdmin)
 
 	port := cfg.Port
 	log.Printf("MCP Bridge Service starting on :%s", port)

@@ -3,6 +3,7 @@ package mcpbridge
 import (
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/agentstore/backend/pkg/database"
 	"github.com/agentstore/backend/pkg/models"
@@ -12,13 +13,16 @@ import (
 // Handler exposes the toolset management REST surface.
 type Handler struct {
 	svc     *Service
+	exec    *Executor
+	infer   InferenceClient
 	isAdmin func(wallet string) bool
 }
 
 // NewHandler wires the REST handler. isAdmin is the ADMIN_WALLETS predicate
 // from config — toolset creation is admin-gated, ownership operations are not.
-func NewHandler(svc *Service, isAdmin func(string) bool) *Handler {
-	return &Handler{svc: svc, isAdmin: isAdmin}
+// infer may be nil (schema inference endpoints return 503).
+func NewHandler(svc *Service, exec *Executor, infer InferenceClient, isAdmin func(string) bool) *Handler {
+	return &Handler{svc: svc, exec: exec, infer: infer, isAdmin: isAdmin}
 }
 
 func (h *Handler) admin(c *gin.Context) bool {
@@ -116,6 +120,62 @@ func (h *Handler) DeleteToolSet(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": "deleted"})
+}
+
+// InferToolSet handles POST /api/v1/toolsets/infer (admin only) — derives
+// pending tool definitions from endpoint samples via the LLM.
+func (h *Handler) InferToolSet(c *gin.Context) {
+	if h.infer == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "schema inference requires a configured Claude API key"})
+		return
+	}
+	var req InferRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	ts, defs, err := h.svc.InferToolSet(c.Request.Context(), c.GetString("wallet"), req, h.infer)
+	if err != nil {
+		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"toolset": ts, "tools": defs, "note": "tools are pending — approve each before use"})
+}
+
+// ApproveTool handles POST /api/v1/toolsets/:slug/tools/:toolId/approve
+// (owner or admin) — activates a pending/broken tool.
+func (h *Handler) ApproveTool(c *gin.Context) {
+	toolID, err := strconv.ParseUint(c.Param("toolId"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "bad tool id"})
+		return
+	}
+	def, err := h.svc.ApproveTool(c.GetString("wallet"), c.Param("slug"), uint(toolID), h.admin(c))
+	if err != nil {
+		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"tool": def})
+}
+
+// ValidateToolSet handles POST /api/v1/toolsets/:slug/validate (owner or
+// admin) — runs the safe health probe immediately.
+func (h *Handler) ValidateToolSet(c *gin.Context) {
+	ts, _, err := h.svc.GetBySlug(c.Param("slug"))
+	if err != nil {
+		c.JSON(statusFor(err), gin.H{"error": "toolset not found"})
+		return
+	}
+	if ts.OwnerWallet != c.GetString("wallet") && !h.admin(c) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "owner or admin required"})
+		return
+	}
+	checked, broken, err := h.svc.ValidateToolSet(c.Request.Context(), h.exec, ts.Slug)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"checked": checked, "broken": broken})
 }
 
 // ListCallLogs handles GET /api/v1/toolsets/:slug/calls (owner or admin) —
