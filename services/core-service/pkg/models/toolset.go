@@ -36,8 +36,18 @@ type ToolSet struct {
 
 	Visibility string `gorm:"column:visibility;default:'private'" json:"visibility"` // private|published
 	// SpendCost is the on-chain credit cost charged per tool call to non-owners.
-	SpendCost int64  `gorm:"column:spend_cost;default:1" json:"spend_cost"`
-	Status    string `gorm:"column:status;default:'active'" json:"status"` // active|degraded|broken
+	SpendCost int64 `gorm:"column:spend_cost;default:1" json:"spend_cost"`
+
+	// DailyCreditQuota / MonthlyCreditQuota cap how many credits may be charged
+	// through this toolset within the current UTC day / month (0 = unlimited).
+	// This is a per-toolset budget ceiling, distinct from the spend gate (which
+	// checks the *caller's* wallet balance): the quota is enforced BEFORE any
+	// spend so a saturated toolset is rejected without charging. Owner calls are
+	// free and never consume the budget. See services/mcpbridge/quota.go.
+	DailyCreditQuota   int64 `gorm:"column:daily_credit_quota;default:0" json:"daily_credit_quota"`
+	MonthlyCreditQuota int64 `gorm:"column:monthly_credit_quota;default:0" json:"monthly_credit_quota"`
+
+	Status string `gorm:"column:status;default:'active'" json:"status"` // active|degraded|broken
 
 	// RevisionID supports optimistic concurrency control via If-Match header.
 	RevisionID uint64    `gorm:"column:revision_id;not null;default:1" json:"revision_id"`

@@ -84,6 +84,18 @@ func (e *Executor) Call(ctx context.Context, ts *models.ToolSet, defs []models.T
 		if e.gate == nil {
 			return mcp.TextResult("tool charging unavailable on this deployment", true), nil
 		}
+		// Per-toolset credit budget cap (v3.20). Enforced before HasEnough/Spend
+		// so a saturated toolset is rejected without touching the caller's
+		// wallet — no credits leave on a quota denial.
+		exceeded, period, err := quotaExceeded(ctx, ts, ts.SpendCost, started)
+		if err != nil {
+			e.writeLog(ts, def.Name, callerWallet, source, 0, "error", 0, "", "quota check: "+err.Error(), started)
+			return mcp.TextResult("quota check failed: "+err.Error(), true), nil
+		}
+		if exceeded {
+			e.writeLog(ts, def.Name, callerWallet, source, 0, "denied", 0, "", period+" credit quota exceeded", started)
+			return mcp.TextResult(fmt.Sprintf("this toolset has reached its %s credit quota — try again later", period), true), nil
+		}
 		ok, err := e.gate.HasEnough(ctx, callerWallet, ts.SpendCost)
 		if err != nil {
 			e.writeLog(ts, def.Name, callerWallet, source, 0, "error", 0, "", "spend gate: "+err.Error(), started)

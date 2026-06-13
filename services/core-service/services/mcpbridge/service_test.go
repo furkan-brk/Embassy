@@ -250,11 +250,14 @@ func TestExecutorSpendGate(t *testing.T) {
 	if err != nil || !res.IsError {
 		t.Fatalf("broke wallet should be denied: res=%+v err=%v", res, err)
 	}
-	if err := db.Where("caller_wallet = ? AND status = ?", "0xcaller", "denied").First(&lg).Error; err != nil {
+	// Fresh struct: reusing lg (which has the ok row's primary key set) would
+	// make GORM add `id = <ok row>` as a condition and never match the denied row.
+	var denied models.ToolCallLog
+	if err := db.Where("caller_wallet = ? AND status = ?", "0xcaller", "denied").First(&denied).Error; err != nil {
 		t.Fatalf("denied audit row missing: %v", err)
 	}
-	if lg.Error != "insufficient credits" {
-		t.Errorf("denied audit row = %+v", lg)
+	if denied.Error != "insufficient credits" {
+		t.Errorf("denied audit row = %+v", denied)
 	}
 }
 

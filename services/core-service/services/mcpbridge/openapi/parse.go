@@ -44,8 +44,12 @@ const maxRefDepth = 12
 
 var httpMethods = []string{"get", "post", "put", "patch", "delete"}
 
-// toolNameRE matches the MCP tool-name grammar.
-var toolNameRE = regexp.MustCompile(`[^a-zA-Z0-9_-]+`)
+// toolNameRE matches runs of characters outside the MCP tool-name grammar.
+// "_" is intentionally excluded from the allowed class so a run of separators
+// (e.g. the "_/" + "/{" produced when deriving a name from method+"_"+path)
+// collapses to a single underscore — "get_/pets/{petId}" → "get_pets_petId",
+// not "get__pets_petId". A single underscore in an operationId is preserved.
+var toolNameRE = regexp.MustCompile(`[^a-zA-Z0-9-]+`)
 
 // Parse decodes a JSON or YAML OpenAPI/Swagger spec into tool definitions.
 func Parse(spec []byte) (*Doc, error) {

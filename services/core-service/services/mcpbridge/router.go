@@ -30,8 +30,10 @@ func RegisterRoutes(v1 *gin.RouterGroup, root gin.IRouter, h *Handler, mh *MCPHa
 	toolsets.POST("/:slug/tools/:toolId/approve", authMW, h.ApproveTool)
 	toolsets.POST("/:slug/validate", authMW, h.ValidateToolSet)
 	toolsets.PUT("/:slug/credential", authMW, h.UpdateCredential)
+	toolsets.PUT("/:slug/quota", authMW, h.UpdateQuota)
 	toolsets.DELETE("/:slug", authMW, h.DeleteToolSet)
 	toolsets.GET("/:slug/calls", authMW, h.ListCallLogs)
+	toolsets.GET("/:slug/metrics", authMW, h.ToolSetMetrics)
 
 	// Connector tunnels (v3.19) — admin-managed customer-side agents.
 	connectors := v1.Group("/connectors", authMW, middleware.AdminOnly(isAdmin))

@@ -66,6 +66,9 @@ type ImportRequest struct {
 	AuthParamName string `json:"auth_param_name"`
 	Credential    string `json:"credential"` // plaintext, encrypted at rest
 	SpendCost     *int64 `json:"spend_cost"`
+	// Per-period credit budget caps (0/nil = unlimited). See ToolSet.
+	DailyCreditQuota   *int64 `json:"daily_credit_quota"`
+	MonthlyCreditQuota *int64 `json:"monthly_credit_quota"`
 }
 
 var slugCleanRE = regexp.MustCompile(`[^a-z0-9]+`)
@@ -155,6 +158,14 @@ func (s *Service) ImportFromSpec(ownerWallet string, req ImportRequest) (*models
 		spendCost = *req.SpendCost
 	}
 
+	var dailyQuota, monthlyQuota int64
+	if req.DailyCreditQuota != nil && *req.DailyCreditQuota >= 0 {
+		dailyQuota = *req.DailyCreditQuota
+	}
+	if req.MonthlyCreditQuota != nil && *req.MonthlyCreditQuota >= 0 {
+		monthlyQuota = *req.MonthlyCreditQuota
+	}
+
 	description := req.Description
 	if description == "" {
 		description = doc.Description
@@ -171,10 +182,12 @@ func (s *Service) ImportFromSpec(ownerWallet string, req ImportRequest) (*models
 		AuthLocation:  authLocation,
 		AuthParamName: req.AuthParamName,
 		CredentialEnc: credentialEnc,
-		Visibility:    "private",
-		SpendCost:     spendCost,
-		Status:        "active",
-		RevisionID:    1,
+		Visibility:         "private",
+		SpendCost:          spendCost,
+		DailyCreditQuota:   dailyQuota,
+		MonthlyCreditQuota: monthlyQuota,
+		Status:             "active",
+		RevisionID:         1,
 	}
 
 	var defs []models.ToolDef
@@ -322,6 +335,34 @@ func (s *Service) UpdateCredential(wallet, slug, credential, authType, authLocat
 	}
 	s.cache.DeletePrefix(cachePrefix)
 	return nil
+}
+
+// UpdateQuota sets the per-period credit budget caps (owner or admin). A nil
+// pointer leaves that cap unchanged; 0 means unlimited. Returns the updated
+// toolset. Uses a column map so the BeforeUpdate revision bump still fires.
+func (s *Service) UpdateQuota(wallet, slug string, daily, monthly *int64, isAdmin bool) (*models.ToolSet, error) {
+	ts, _, err := s.GetBySlug(slug)
+	if err != nil {
+		return nil, err
+	}
+	if ts.OwnerWallet != wallet && !isAdmin {
+		return nil, ErrForbidden
+	}
+	updates := map[string]any{}
+	if daily != nil && *daily >= 0 {
+		updates["daily_credit_quota"] = *daily
+	}
+	if monthly != nil && *monthly >= 0 {
+		updates["monthly_credit_quota"] = *monthly
+	}
+	if len(updates) == 0 {
+		return ts, nil
+	}
+	if err := database.DB.Model(ts).Updates(updates).Error; err != nil {
+		return nil, err
+	}
+	s.cache.DeletePrefix(cachePrefix)
+	return ts, nil
 }
 
 // DeleteToolSet removes a toolset and its tool defs (owner or admin).

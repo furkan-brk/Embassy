@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/agentstore/backend/pkg/database"
 	"github.com/agentstore/backend/pkg/models"
@@ -190,11 +191,61 @@ func (h *Handler) ListCallLogs(c *gin.Context) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "owner or admin required"})
 		return
 	}
+	q := database.DB.Where("tool_set_id = ?", ts.ID)
+	// Optional status filter for triage. "spend-failed" is a reconciliation
+	// view: those rows served ok but their charge missed (status="ok",
+	// spend_tx_ref="spend-failed"), so they're filtered on the tx ref column.
+	switch st := c.Query("status"); st {
+	case "":
+		// no filter
+	case "spend-failed":
+		q = q.Where("spend_tx_ref = ?", "spend-failed")
+	default:
+		q = q.Where("status = ?", st)
+	}
 	var logs []models.ToolCallLog
-	if err := database.DB.Where("tool_set_id = ?", ts.ID).
-		Order("created_at DESC").Limit(200).Find(&logs).Error; err != nil {
+	if err := q.Order("created_at DESC").Limit(200).Find(&logs).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "query failed"})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"calls": logs})
+}
+
+// ToolSetMetrics handles GET /api/v1/toolsets/:slug/metrics (owner or admin) —
+// call/error/spend/quota aggregates backing the toolset dashboard.
+func (h *Handler) ToolSetMetrics(c *gin.Context) {
+	ts, _, err := h.svc.GetBySlug(c.Param("slug"))
+	if err != nil {
+		c.JSON(statusFor(err), gin.H{"error": "toolset not found"})
+		return
+	}
+	if ts.OwnerWallet != c.GetString("wallet") && !h.admin(c) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "owner or admin required"})
+		return
+	}
+	m, err := computeMetrics(c.Request.Context(), ts, time.Now().UTC())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "metrics query failed"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"metrics": m})
+}
+
+// UpdateQuota handles PUT /api/v1/toolsets/:slug/quota (owner or admin) — sets
+// the per-period credit budget caps (0 = unlimited).
+func (h *Handler) UpdateQuota(c *gin.Context) {
+	var req struct {
+		DailyCreditQuota   *int64 `json:"daily_credit_quota"`
+		MonthlyCreditQuota *int64 `json:"monthly_credit_quota"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	ts, err := h.svc.UpdateQuota(c.GetString("wallet"), c.Param("slug"), req.DailyCreditQuota, req.MonthlyCreditQuota, h.admin(c))
+	if err != nil {
+		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"toolset": ts})
 }
