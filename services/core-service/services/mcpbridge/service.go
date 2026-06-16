@@ -13,11 +13,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/agentstore/backend/pkg/cache"
-	pkgcrypto "github.com/agentstore/backend/pkg/crypto"
-	"github.com/agentstore/backend/pkg/database"
-	"github.com/agentstore/backend/pkg/models"
-	"github.com/agentstore/backend/services/mcpbridge/openapi"
+	"github.com/agenttale/backend/pkg/cache"
+	pkgcrypto "github.com/agenttale/backend/pkg/crypto"
+	"github.com/agenttale/backend/pkg/database"
+	"github.com/agenttale/backend/pkg/models"
+	"github.com/agenttale/backend/services/mcpbridge/openapi"
 	"gorm.io/gorm"
 )
 

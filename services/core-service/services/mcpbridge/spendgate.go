@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 
-	"github.com/agentstore/backend/pkg/chain"
-	"github.com/agentstore/backend/pkg/config"
+	"github.com/agenttale/backend/pkg/chain"
+	"github.com/agenttale/backend/pkg/config"
 )
 
 // NewSpendGate picks the spend-gate implementation from config: on-chain
-// (AgentStoreCredits via the registrar/minter key) when the credits contract
+// (AgentTaleCredits via the registrar/minter key) when the credits contract
 // is configured, the local DB ledger otherwise. notify receives the outcome
 // so callers can log it without this package choosing the log format.
 func NewSpendGate(cfg *config.Config, notify func(*chain.CreditsClient, error)) SpendGate {

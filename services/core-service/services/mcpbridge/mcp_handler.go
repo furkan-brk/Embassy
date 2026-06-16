@@ -6,8 +6,8 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/agentstore/backend/pkg/mcp"
-	"github.com/agentstore/backend/pkg/models"
+	"github.com/agenttale/backend/pkg/mcp"
+	"github.com/agenttale/backend/pkg/models"
 	"github.com/gin-gonic/gin"
 )
 
@@ -71,7 +71,7 @@ func (h *MCPHandler) Serve(c *gin.Context) {
 	if req.Method == "tools/call" && wallet == "" {
 		c.JSON(http.StatusOK, &mcp.Response{
 			JSONRPC: "2.0", ID: req.ID,
-			Error: &mcp.Error{Code: codeAuthRequired, Message: "authentication required: provide an Agent Store API key (X-API-Key header)"},
+			Error: &mcp.Error{Code: codeAuthRequired, Message: "authentication required: provide an Agent Tale API key (X-API-Key header)"},
 		})
 		return
 	}
@@ -93,7 +93,7 @@ type toolsetSession struct {
 	wallet string
 }
 
-func (s *toolsetSession) ServerName() string { return "agentstore-" + s.ts.Slug }
+func (s *toolsetSession) ServerName() string { return "agenttale-" + s.ts.Slug }
 
 func (s *toolsetSession) ListTools(ctx context.Context) ([]mcp.Tool, error) {
 	tools := make([]mcp.Tool, 0, len(s.defs))

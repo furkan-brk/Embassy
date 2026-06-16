@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/agentstore/backend/services/mcpbridge/openapi"
+	"github.com/agenttale/backend/services/mcpbridge/openapi"
 )
 
 // wellKnownSpecPaths are probed in order when an import request carries only a

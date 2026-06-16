@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/agentstore/backend/pkg/database"
-	"github.com/agentstore/backend/pkg/models"
+	"github.com/agenttale/backend/pkg/database"
+	"github.com/agenttale/backend/pkg/models"
 	"gorm.io/gorm"
 )
 

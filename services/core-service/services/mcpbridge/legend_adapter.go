@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/agentstore/backend/pkg/claude"
+	"github.com/agenttale/backend/pkg/claude"
 )
 
 // legendToolSeparator namespaces tool names per toolset so two toolsets with

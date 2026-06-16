@@ -13,11 +13,11 @@ import (
 	"strings"
 	"time"
 
-	pkgcrypto "github.com/agentstore/backend/pkg/crypto"
-	"github.com/agentstore/backend/pkg/database"
-	"github.com/agentstore/backend/pkg/mcp"
-	"github.com/agentstore/backend/pkg/models"
-	"github.com/agentstore/backend/pkg/tunnel"
+	pkgcrypto "github.com/agenttale/backend/pkg/crypto"
+	"github.com/agenttale/backend/pkg/database"
+	"github.com/agenttale/backend/pkg/mcp"
+	"github.com/agenttale/backend/pkg/models"
+	"github.com/agenttale/backend/pkg/tunnel"
 	"gorm.io/gorm"
 )
 
@@ -301,7 +301,7 @@ func (e *Executor) buildRequest(ctx context.Context, ts *models.ToolSet, def *mo
 		req.Header.Set("Content-Type", contentType)
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "agentstore-mcpbridge/1.0")
+	req.Header.Set("User-Agent", "agenttale-mcpbridge/1.0")
 
 	if err := e.applyAuth(req, ts); err != nil {
 		return nil, err

@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/agentstore/backend/pkg/claude"
-	pkgcrypto "github.com/agentstore/backend/pkg/crypto"
-	"github.com/agentstore/backend/pkg/database"
-	"github.com/agentstore/backend/pkg/models"
+	"github.com/agenttale/backend/pkg/claude"
+	pkgcrypto "github.com/agenttale/backend/pkg/crypto"
+	"github.com/agenttale/backend/pkg/database"
+	"github.com/agenttale/backend/pkg/models"
 	"gorm.io/gorm"
 )
 

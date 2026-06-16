@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/agentstore/backend/pkg/database"
-	"github.com/agentstore/backend/pkg/middleware"
+	"github.com/agenttale/backend/pkg/database"
+	"github.com/agenttale/backend/pkg/middleware"
 	"github.com/gin-gonic/gin"
 )
 

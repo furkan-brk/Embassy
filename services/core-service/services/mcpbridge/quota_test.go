@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/agentstore/backend/pkg/models"
+	"github.com/agenttale/backend/pkg/models"
 )
 
 func TestQuotaUsed(t *testing.T) {

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/agentstore/backend/internal/testutil"
-	"github.com/agentstore/backend/pkg/cache"
-	"github.com/agentstore/backend/pkg/models"
+	"github.com/agenttale/backend/internal/testutil"
+	"github.com/agenttale/backend/pkg/cache"
+	"github.com/agenttale/backend/pkg/models"
 	"gorm.io/gorm"
 )
 

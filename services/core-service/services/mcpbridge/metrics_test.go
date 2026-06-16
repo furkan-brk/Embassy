@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/agentstore/backend/pkg/models"
+	"github.com/agenttale/backend/pkg/models"
 )
 
 func TestComputeMetrics(t *testing.T) {

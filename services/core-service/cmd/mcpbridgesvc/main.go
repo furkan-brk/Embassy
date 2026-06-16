@@ -3,12 +3,12 @@ package main
 import (
 	"log"
 
-	"github.com/agentstore/backend/pkg/cache"
-	"github.com/agentstore/backend/pkg/chain"
-	"github.com/agentstore/backend/pkg/claude"
-	"github.com/agentstore/backend/pkg/config"
-	"github.com/agentstore/backend/pkg/database"
-	"github.com/agentstore/backend/services/mcpbridge"
+	"github.com/agenttale/backend/pkg/cache"
+	"github.com/agenttale/backend/pkg/chain"
+	"github.com/agenttale/backend/pkg/claude"
+	"github.com/agenttale/backend/pkg/config"
+	"github.com/agenttale/backend/pkg/database"
+	"github.com/agenttale/backend/services/mcpbridge"
 	"github.com/joho/godotenv"
 )
 

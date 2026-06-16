@@ -5,8 +5,8 @@ import (
 	"log"
 	"time"
 
-	"github.com/agentstore/backend/pkg/database"
-	"github.com/agentstore/backend/pkg/models"
+	"github.com/agenttale/backend/pkg/database"
+	"github.com/agenttale/backend/pkg/models"
 )
 
 // healthCheckInterval is the cadence of the periodic toolset health pass.
