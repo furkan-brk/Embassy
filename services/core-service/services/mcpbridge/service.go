@@ -7,7 +7,6 @@ package mcpbridge
 import (
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"regexp"
 	"strings"
@@ -17,6 +16,7 @@ import (
 	pkgcrypto "github.com/agenttale/backend/pkg/crypto"
 	"github.com/agenttale/backend/pkg/database"
 	"github.com/agenttale/backend/pkg/models"
+	"github.com/agenttale/backend/pkg/netguard"
 	"github.com/agenttale/backend/services/mcpbridge/openapi"
 	"gorm.io/gorm"
 )
@@ -37,7 +37,7 @@ var (
 type Service struct {
 	cache  *cache.Store
 	encKey string
-	guard  *ssrfGuard
+	guard  *netguard.Guard
 	http   *http.Client
 }
 
@@ -49,7 +49,7 @@ func NewService(cacheStore *cache.Store, encryptionKey string, allowedCIDRs []st
 	return &Service{
 		cache:  cacheStore,
 		encKey: encryptionKey,
-		guard:  newSSRFGuard(allowedCIDRs),
+		guard:  netguard.New(allowedCIDRs),
 		http:   &http.Client{Timeout: 20 * time.Second},
 	}
 }
@@ -103,7 +103,7 @@ func (s *Service) ImportFromSpec(ownerWallet string, req ImportRequest) (*models
 		if _, _, err := parseConnectorBaseURL(req.BaseURL); err != nil {
 			return nil, nil, err
 		}
-	} else if err := s.guard.check(req.BaseURL); err != nil {
+	} else if err := s.guard.Check(req.BaseURL); err != nil {
 		return nil, nil, fmt.Errorf("base_url rejected: %w", err)
 	}
 
@@ -172,16 +172,16 @@ func (s *Service) ImportFromSpec(ownerWallet string, req ImportRequest) (*models
 	}
 
 	ts := &models.ToolSet{
-		Name:          req.Name,
-		Description:   description,
-		OwnerWallet:   ownerWallet,
-		BaseURL:       strings.TrimRight(req.BaseURL, "/"),
-		SpecURL:       req.SpecURL,
-		SpecJSON:      string(specBytes),
-		AuthType:      authType,
-		AuthLocation:  authLocation,
-		AuthParamName: req.AuthParamName,
-		CredentialEnc: credentialEnc,
+		Name:               req.Name,
+		Description:        description,
+		OwnerWallet:        ownerWallet,
+		BaseURL:            strings.TrimRight(req.BaseURL, "/"),
+		SpecURL:            req.SpecURL,
+		SpecJSON:           string(specBytes),
+		AuthType:           authType,
+		AuthLocation:       authLocation,
+		AuthParamName:      req.AuthParamName,
+		CredentialEnc:      credentialEnc,
 		Visibility:         "private",
 		SpendCost:          spendCost,
 		DailyCreditQuota:   dailyQuota,
@@ -234,18 +234,7 @@ func (s *Service) ImportFromSpec(ownerWallet string, req ImportRequest) (*models
 
 // fetchSpec downloads a spec document, SSRF-guarded and size-capped.
 func (s *Service) fetchSpec(specURL string) ([]byte, error) {
-	if err := s.guard.check(specURL); err != nil {
-		return nil, fmt.Errorf("spec_url rejected: %w", err)
-	}
-	resp, err := s.http.Get(specURL)
-	if err != nil {
-		return nil, fmt.Errorf("fetch spec: %w", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("fetch spec: upstream returned %d", resp.StatusCode)
-	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, specFetchLimit))
+	body, err := s.guard.Fetch(s.http, specURL, specFetchLimit)
 	if err != nil {
 		return nil, fmt.Errorf("fetch spec: %w", err)
 	}

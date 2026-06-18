@@ -87,7 +87,7 @@ func (s *Service) InferToolSet(ctx context.Context, ownerWallet string, req Infe
 	if ai == nil {
 		return nil, nil, fmt.Errorf("schema inference unavailable: no AI client configured")
 	}
-	if err := s.guard.check(req.BaseURL); err != nil {
+	if err := s.guard.Check(req.BaseURL); err != nil {
 		return nil, nil, fmt.Errorf("base_url rejected: %w", err)
 	}
 	if len(req.Samples) == 0 || len(req.Samples) > 20 {

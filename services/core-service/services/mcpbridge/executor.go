@@ -127,7 +127,7 @@ func (e *Executor) Call(ctx context.Context, ts *models.ToolSet, defs []models.T
 	} else {
 		// Re-validate the final URL — path/query args could try to smuggle a
 		// different host via template injection.
-		if err := e.svc.guard.check(req.URL.String()); err != nil {
+		if err := e.svc.guard.Check(req.URL.String()); err != nil {
 			e.writeLog(ts, def.Name, callerWallet, source, 0, "denied", 0, "", err.Error(), started)
 			return mcp.TextResult("target rejected by network policy", true), nil
 		}
