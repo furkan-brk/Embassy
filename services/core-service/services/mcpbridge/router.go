@@ -52,6 +52,14 @@ func RegisterRoutes(v1 *gin.RouterGroup, root gin.IRouter, h *Handler, mh *MCPHa
 // SetupRouter creates the Gin engine for the standalone MCP Bridge Service
 // (microservices mode, :8086).
 func SetupRouter(h *Handler, mh *MCPHandler, ch *ConnectorHandler, isAdmin func(string) bool) *gin.Engine {
+	return SetupRouterWithExtra(h, mh, ch, isAdmin, nil)
+}
+
+// SetupRouterWithExtra creates the Gin engine and allows adjacent features that
+// share the connector hub to mount routes on the same authenticated /api/v1
+// group without making mcpbridge import those packages.
+func SetupRouterWithExtra(h *Handler, mh *MCPHandler, ch *ConnectorHandler, isAdmin func(string) bool,
+	registerExtra func(v1 *gin.RouterGroup, authMW gin.HandlerFunc)) *gin.Engine {
 	r := gin.Default()
 
 	r.Use(func(c *gin.Context) {
@@ -74,6 +82,9 @@ func SetupRouter(h *Handler, mh *MCPHandler, ch *ConnectorHandler, isAdmin func(
 	v1.Use(dbReady)
 	mcpRoot := r.Group("", dbReady)
 	RegisterRoutes(v1, mcpRoot, h, mh, ch, auth, optionalAuth, isAdmin)
+	if registerExtra != nil {
+		registerExtra(v1, auth)
+	}
 
 	r.GET("/health", func(c *gin.Context) {
 		c.JSON(200, gin.H{"status": "ok", "service": "mcpbridgesvc", "db_ready": database.IsReady()})
