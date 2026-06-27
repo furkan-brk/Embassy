@@ -9,6 +9,7 @@ import (
 	"github.com/agenttale/backend/pkg/claude"
 	"github.com/agenttale/backend/pkg/config"
 	"github.com/agenttale/backend/pkg/database"
+	"github.com/agenttale/backend/pkg/netguard"
 	"github.com/agenttale/backend/services/aipipeline"
 	"github.com/agenttale/backend/services/casebridge"
 	"github.com/agenttale/backend/services/mcpbridge"
@@ -61,6 +62,7 @@ func main() {
 	}
 
 	caseBridgeSvc := casebridge.NewService(nil, hub, caseBridgeAIClient)
+	caseBridgeSvc.SetIntrospector(casebridge.NewIntrospector(netguard.New(cfg.AllowedToolCIDRs)))
 	if addr := cfg.CaseBridgeConsensusAddress; addr != "" {
 		cc, err := chain.NewCaseBridgeClient(cfg.MonadRPCURL, addr, cfg.RegistryPrivateKey, cfg.MonadChainID)
 		if err != nil {
