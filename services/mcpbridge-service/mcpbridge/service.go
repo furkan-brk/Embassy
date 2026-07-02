@@ -1,7 +1,7 @@
 // Package mcpbridge turns external HTTP APIs into MCP toolsets: import an
 // OpenAPI spec (or, in later phases, discover/infer one), persist the parsed
 // operations as ToolDefs, and serve them over /mcp/:slug (JSON-RPC 2.0) and to
-// Legend agent nodes. See docs/ARCHITECTURE.md and the v3.15+ sprint entries.
+// Legend agent nodes. See docs/MDFiles/ARCHITECTURE.md and the v3.15+ sprint entries.
 package mcpbridge
 
 import (
