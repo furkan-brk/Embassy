@@ -1,0 +1,366 @@
+// Package mcpbridge turns external HTTP APIs into MCP toolsets: import an
+// OpenAPI spec (or, in later phases, discover/infer one), persist the parsed
+// operations as ToolDefs, and serve them over /mcp/:slug (JSON-RPC 2.0) and to
+// Legend agent nodes. See docs/ARCHITECTURE.md and the v3.15+ sprint entries.
+package mcpbridge
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/agenttale/shared/pkg/cache"
+	pkgcrypto "github.com/agenttale/shared/pkg/crypto"
+	"github.com/agenttale/shared/pkg/database"
+	"github.com/agenttale/shared/pkg/models"
+	"github.com/agenttale/shared/pkg/netguard"
+	"github.com/agenttale/mcpbridge-service/mcpbridge/openapi"
+	"gorm.io/gorm"
+)
+
+const cachePrefix = "toolsets|"
+
+// specFetchLimit caps how many bytes of a remote OpenAPI document we read.
+const specFetchLimit = 4 << 20 // 4 MiB
+
+// ErrNotFound / ErrForbidden let the handler map service failures to 404/403
+// without string matching.
+var (
+	ErrNotFound  = errors.New("mcpbridge: toolset not found")
+	ErrForbidden = errors.New("mcpbridge: not the owner")
+)
+
+// Service owns ToolSet/ToolDef persistence and spec imports.
+type Service struct {
+	cache  *cache.Store
+	encKey string
+	guard  *netguard.Guard
+	http   *http.Client
+}
+
+// NewService wires the toolset registry. encryptionKey is the AES-GCM master
+// key for stored credentials (empty disables credential storage, not the
+// bridge itself). allowedCIDRs re-permits otherwise-blocked private ranges for
+// every outbound URL (spec fetches here, tool calls in the executor).
+func NewService(cacheStore *cache.Store, encryptionKey string, allowedCIDRs []string) *Service {
+	return &Service{
+		cache:  cacheStore,
+		encKey: encryptionKey,
+		guard:  netguard.New(allowedCIDRs),
+		http:   &http.Client{Timeout: 20 * time.Second},
+	}
+}
+
+// ImportRequest is the POST /api/v1/toolsets payload.
+type ImportRequest struct {
+	Name          string `json:"name" binding:"required"`
+	Description   string `json:"description"`
+	BaseURL       string `json:"base_url" binding:"required"`
+	SpecURL       string `json:"spec_url"`
+	SpecJSON      string `json:"spec_json"` // inline spec (JSON or YAML) — alternative to SpecURL
+	AuthType      string `json:"auth_type"`
+	AuthLocation  string `json:"auth_location"`
+	AuthParamName string `json:"auth_param_name"`
+	Credential    string `json:"credential"` // plaintext, encrypted at rest
+	SpendCost     *int64 `json:"spend_cost"`
+	// Per-period credit budget caps (0/nil = unlimited). See ToolSet.
+	DailyCreditQuota   *int64 `json:"daily_credit_quota"`
+	MonthlyCreditQuota *int64 `json:"monthly_credit_quota"`
+}
+
+var slugCleanRE = regexp.MustCompile(`[^a-z0-9]+`)
+
+// slugify turns a display name into a lower-kebab slug capped at 60 chars
+// (leaving room for a uniqueness suffix within the 80-char column).
+func slugify(name string) string {
+	s := slugCleanRE.ReplaceAllString(strings.ToLower(strings.TrimSpace(name)), "-")
+	s = strings.Trim(s, "-")
+	if len(s) > 60 {
+		s = strings.Trim(s[:60], "-")
+	}
+	if s == "" {
+		s = "toolset"
+	}
+	return s
+}
+
+// ImportFromSpec creates a ToolSet plus its ToolDefs from an OpenAPI document.
+// Provide SpecURL or SpecJSON (not both); with neither, the well-known spec
+// locations under BaseURL are probed (v3.18 discovery). The whole write is one
+// transaction — a half-imported toolset never exists.
+func (s *Service) ImportFromSpec(ownerWallet string, req ImportRequest) (*models.ToolSet, []models.ToolDef, error) {
+	if req.SpecURL != "" && req.SpecJSON != "" {
+		return nil, nil, fmt.Errorf("provide spec_url or spec_json, not both")
+	}
+	if err := s.guard.Check(req.BaseURL); err != nil {
+		return nil, nil, fmt.Errorf("base_url rejected: %w", err)
+	}
+
+	specBytes := []byte(req.SpecJSON)
+	switch {
+	case req.SpecURL != "":
+		var err error
+		specBytes, err = s.fetchSpec(req.SpecURL)
+		if err != nil {
+			return nil, nil, err
+		}
+	case req.SpecJSON == "":
+		var err error
+		specBytes, req.SpecURL, err = s.DiscoverSpec(req.BaseURL)
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+
+	doc, err := openapi.Parse(specBytes)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	authType := req.AuthType
+	if authType == "" {
+		authType = "none"
+	}
+	switch authType {
+	case "none", "bearer", "api_key", "basic":
+	default:
+		return nil, nil, fmt.Errorf("auth_type must be none|bearer|api_key|basic")
+	}
+	authLocation := req.AuthLocation
+	if authLocation == "" {
+		authLocation = "header"
+	}
+
+	credentialEnc := ""
+	if req.Credential != "" {
+		credentialEnc, err = pkgcrypto.Encrypt(req.Credential, s.encKey)
+		if err != nil {
+			return nil, nil, fmt.Errorf("credential encryption unavailable: %w", err)
+		}
+	}
+
+	spendCost := int64(1)
+	if req.SpendCost != nil && *req.SpendCost >= 0 {
+		spendCost = *req.SpendCost
+	}
+
+	var dailyQuota, monthlyQuota int64
+	if req.DailyCreditQuota != nil && *req.DailyCreditQuota >= 0 {
+		dailyQuota = *req.DailyCreditQuota
+	}
+	if req.MonthlyCreditQuota != nil && *req.MonthlyCreditQuota >= 0 {
+		monthlyQuota = *req.MonthlyCreditQuota
+	}
+
+	description := req.Description
+	if description == "" {
+		description = doc.Description
+	}
+
+	ts := &models.ToolSet{
+		Name:               req.Name,
+		Description:        description,
+		OwnerWallet:        ownerWallet,
+		BaseURL:            strings.TrimRight(req.BaseURL, "/"),
+		SpecURL:            req.SpecURL,
+		SpecJSON:           string(specBytes),
+		AuthType:           authType,
+		AuthLocation:       authLocation,
+		AuthParamName:      req.AuthParamName,
+		CredentialEnc:      credentialEnc,
+		Visibility:         "private",
+		SpendCost:          spendCost,
+		DailyCreditQuota:   dailyQuota,
+		MonthlyCreditQuota: monthlyQuota,
+		Status:             "active",
+		RevisionID:         1,
+	}
+
+	var defs []models.ToolDef
+	err = database.DB.Transaction(func(tx *gorm.DB) error {
+		base := slugify(req.Name)
+		ts.Slug = base
+		for i := 2; ; i++ {
+			var count int64
+			if err := tx.Model(&models.ToolSet{}).Where("slug = ?", ts.Slug).Count(&count).Error; err != nil {
+				return err
+			}
+			if count == 0 {
+				break
+			}
+			ts.Slug = fmt.Sprintf("%s-%d", base, i)
+		}
+		if err := tx.Create(ts).Error; err != nil {
+			return err
+		}
+		defs = make([]models.ToolDef, 0, len(doc.Tools))
+		for _, t := range doc.Tools {
+			schema, err := openapi.MarshalSchema(t.InputSchema)
+			if err != nil {
+				return err
+			}
+			defs = append(defs, models.ToolDef{
+				ToolSetID:    ts.ID,
+				Name:         t.Name,
+				Description:  t.Description,
+				HTTPMethod:   t.HTTPMethod,
+				PathTemplate: t.PathTemplate,
+				InputSchema:  schema,
+				Status:       "active",
+			})
+		}
+		return tx.Create(&defs).Error
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	s.cache.DeletePrefix(cachePrefix)
+	return ts, defs, nil
+}
+
+// fetchSpec downloads a spec document, SSRF-guarded and size-capped.
+func (s *Service) fetchSpec(specURL string) ([]byte, error) {
+	body, err := s.guard.Fetch(s.http, specURL, specFetchLimit)
+	if err != nil {
+		return nil, fmt.Errorf("fetch spec: %w", err)
+	}
+	return body, nil
+}
+
+// ListToolSets returns published toolsets plus the caller's own (wallet may be
+// empty for anonymous browsing).
+func (s *Service) ListToolSets(wallet string) ([]models.ToolSet, error) {
+	var sets []models.ToolSet
+	q := database.DB.Order("created_at DESC")
+	if wallet != "" {
+		q = q.Where("visibility = ? OR owner_wallet = ?", "published", wallet)
+	} else {
+		q = q.Where("visibility = ?", "published")
+	}
+	return sets, q.Find(&sets).Error
+}
+
+// GetBySlug loads a toolset and its tool definitions. Private toolsets are
+// visible only to their owner (or admin via the handler).
+func (s *Service) GetBySlug(slug string) (*models.ToolSet, []models.ToolDef, error) {
+	var ts models.ToolSet
+	if err := database.DB.Where("slug = ?", slug).First(&ts).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil, ErrNotFound
+		}
+		return nil, nil, err
+	}
+	var defs []models.ToolDef
+	if err := database.DB.Where("tool_set_id = ?", ts.ID).Order("id").Find(&defs).Error; err != nil {
+		return nil, nil, err
+	}
+	return &ts, defs, nil
+}
+
+// Publish flips a toolset to published. Only the owner (or admin — checked by
+// the handler) may publish.
+func (s *Service) Publish(wallet, slug string, isAdmin bool) (*models.ToolSet, error) {
+	ts, _, err := s.GetBySlug(slug)
+	if err != nil {
+		return nil, err
+	}
+	if ts.OwnerWallet != wallet && !isAdmin {
+		return nil, ErrForbidden
+	}
+	if err := database.DB.Model(ts).Update("visibility", "published").Error; err != nil {
+		return nil, err
+	}
+	s.cache.DeletePrefix(cachePrefix)
+	return ts, nil
+}
+
+// UpdateCredential re-encrypts and stores a new upstream credential (and
+// optionally new auth metadata). Owner-only — even admins can't read or
+// replace someone else's secret.
+func (s *Service) UpdateCredential(wallet, slug, credential, authType, authLocation, authParamName string) error {
+	ts, _, err := s.GetBySlug(slug)
+	if err != nil {
+		return err
+	}
+	if ts.OwnerWallet != wallet {
+		return ErrForbidden
+	}
+	updates := map[string]any{}
+	if credential != "" {
+		enc, err := pkgcrypto.Encrypt(credential, s.encKey)
+		if err != nil {
+			return fmt.Errorf("credential encryption unavailable: %w", err)
+		}
+		updates["credential_enc"] = enc
+	}
+	if authType != "" {
+		updates["auth_type"] = authType
+	}
+	if authLocation != "" {
+		updates["auth_location"] = authLocation
+	}
+	if authParamName != "" {
+		updates["auth_param_name"] = authParamName
+	}
+	if len(updates) == 0 {
+		return nil
+	}
+	if err := database.DB.Model(ts).Updates(updates).Error; err != nil {
+		return err
+	}
+	s.cache.DeletePrefix(cachePrefix)
+	return nil
+}
+
+// UpdateQuota sets the per-period credit budget caps (owner or admin). A nil
+// pointer leaves that cap unchanged; 0 means unlimited. Returns the updated
+// toolset. Uses a column map so the BeforeUpdate revision bump still fires.
+func (s *Service) UpdateQuota(wallet, slug string, daily, monthly *int64, isAdmin bool) (*models.ToolSet, error) {
+	ts, _, err := s.GetBySlug(slug)
+	if err != nil {
+		return nil, err
+	}
+	if ts.OwnerWallet != wallet && !isAdmin {
+		return nil, ErrForbidden
+	}
+	updates := map[string]any{}
+	if daily != nil && *daily >= 0 {
+		updates["daily_credit_quota"] = *daily
+	}
+	if monthly != nil && *monthly >= 0 {
+		updates["monthly_credit_quota"] = *monthly
+	}
+	if len(updates) == 0 {
+		return ts, nil
+	}
+	if err := database.DB.Model(ts).Updates(updates).Error; err != nil {
+		return nil, err
+	}
+	s.cache.DeletePrefix(cachePrefix)
+	return ts, nil
+}
+
+// DeleteToolSet removes a toolset and its tool defs (owner or admin).
+func (s *Service) DeleteToolSet(wallet, slug string, isAdmin bool) error {
+	ts, _, err := s.GetBySlug(slug)
+	if err != nil {
+		return err
+	}
+	if ts.OwnerWallet != wallet && !isAdmin {
+		return ErrForbidden
+	}
+	err = database.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("tool_set_id = ?", ts.ID).Delete(&models.ToolDef{}).Error; err != nil {
+			return err
+		}
+		return tx.Delete(ts).Error
+	})
+	if err != nil {
+		return err
+	}
+	s.cache.DeletePrefix(cachePrefix)
+	return nil
+}
