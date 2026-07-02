@@ -11,7 +11,7 @@ import (
 	"github.com/agenttale/backend/pkg/database"
 	"github.com/agenttale/backend/pkg/netguard"
 	"github.com/agenttale/backend/services/aipipeline"
-	"github.com/agenttale/backend/services/casebridge"
+	"github.com/agenttale/backend/services/mcpbase"
 	"github.com/agenttale/backend/services/mcpbridge"
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
@@ -25,7 +25,7 @@ func main() {
 	go func() {
 		database.ConnectWithRetry(cfg.PostgresDSN)
 		mcpbridge.Migrate()
-		casebridge.Migrate()
+		mcpbase.Migrate()
 	}()
 
 	cacheStore := cache.NewStore()
@@ -41,41 +41,39 @@ func main() {
 		}
 	})
 	exec := mcpbridge.NewExecutor(svc, gate)
-	hub := mcpbridge.NewConnectorHub()
-	exec.SetTunnel(hub)
 	svc.StartHealthChecker(exec)
 
 	isAdmin := cfg.IsAdminWallet
 	handler := mcpbridge.NewHandler(svc, exec,
 		mcpbridge.NewClaudeInference(claude.NewClient(cfg.ClaudeAPIKey)), isAdmin)
 	mcpHandler := mcpbridge.NewMCPHandler(svc, exec, isAdmin)
-	connHandler := mcpbridge.NewConnectorHandler(hub)
 
+	// MCP Base "elçilik" (v3.29): registered on-prem MCP servers + N-way case runs.
 	geminiSvc := aipipeline.NewGeminiService(cfg.GeminiAPIKey, cfg.GoogleCloudProject, cfg.GoogleCloudLocation)
-	var caseBridgeAIClient casebridge.ClaudeClient
+	var mcpBaseAIClient mcpbase.ClaudeClient
 	if cfg.GoogleCloudProject != "" || cfg.GeminiAPIKey != "" {
-		caseBridgeAIClient = &geminiAdapter{g: geminiSvc}
-		log.Printf("[casebridge] using Gemini/Vertex AI for case execution")
+		mcpBaseAIClient = &geminiAdapter{g: geminiSvc}
+		log.Printf("[mcpbase] using Gemini/Vertex AI for case execution")
 	} else {
-		caseBridgeAIClient = casebridge.NewClaudeAdapter(claude.NewClient(cfg.ClaudeAPIKey))
-		log.Printf("[casebridge] using Claude for case execution")
+		mcpBaseAIClient = mcpbase.NewClaudeAdapter(claude.NewClient(cfg.ClaudeAPIKey))
+		log.Printf("[mcpbase] using Claude for case execution")
 	}
 
-	caseBridgeSvc := casebridge.NewService(nil, hub, caseBridgeAIClient)
-	caseBridgeSvc.SetIntrospector(casebridge.NewIntrospector(netguard.New(cfg.AllowedToolCIDRs)))
+	mcpBaseSvc := mcpbase.NewService(nil, mcpBaseAIClient, cfg.ToolsetEncryptionKey)
+	mcpBaseSvc.SetIntrospector(mcpbase.NewIntrospector(netguard.New(cfg.AllowedToolCIDRs)))
 	if addr := cfg.CaseBridgeConsensusAddress; addr != "" {
 		cc, err := chain.NewCaseBridgeClient(cfg.MonadRPCURL, addr, cfg.RegistryPrivateKey, cfg.MonadChainID)
 		if err != nil {
-			log.Printf("[casebridge] on-chain init failed: %v - off-chain mode", err)
+			log.Printf("[mcpbase] on-chain attest init failed: %v — attestation disabled", err)
 		} else {
-			caseBridgeSvc.SetOnchain(cc)
-			log.Printf("[casebridge] on-chain consensus enabled (contract=%s)", addr)
+			mcpBaseSvc.SetOnchain(cc)
+			log.Printf("[mcpbase] on-chain attestation enabled (contract=%s)", addr)
 		}
 	}
-	caseBridgeHandler := casebridge.NewHandler(caseBridgeSvc)
-	router := mcpbridge.SetupRouterWithExtra(handler, mcpHandler, connHandler, isAdmin,
+	mcpBaseHandler := mcpbase.NewHandler(mcpBaseSvc)
+	router := mcpbridge.SetupRouterWithExtra(handler, mcpHandler, isAdmin,
 		func(v1 *gin.RouterGroup, authMW gin.HandlerFunc) {
-			casebridge.RegisterRoutes(v1, caseBridgeHandler, authMW)
+			mcpbase.RegisterRoutes(v1, mcpBaseHandler, authMW)
 		})
 
 	port := cfg.Port

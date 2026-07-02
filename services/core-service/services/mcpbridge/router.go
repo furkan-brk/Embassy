@@ -16,7 +16,7 @@ import (
 //   - v1: the authenticated /api/v1 group (dbReady applied by caller's group)
 //   - root: the engine root for /mcp/:slug
 func RegisterRoutes(v1 *gin.RouterGroup, root gin.IRouter, h *Handler, mh *MCPHandler,
-	ch *ConnectorHandler, authMW, optionalAuth gin.HandlerFunc, isAdmin func(string) bool) {
+	authMW, optionalAuth gin.HandlerFunc, isAdmin func(string) bool) {
 
 	createRL := middleware.NewRateLimiter(10, 1*time.Hour)
 	callRL := middleware.NewRateLimiter(120, 1*time.Minute)
@@ -35,30 +35,21 @@ func RegisterRoutes(v1 *gin.RouterGroup, root gin.IRouter, h *Handler, mh *MCPHa
 	toolsets.GET("/:slug/calls", authMW, h.ListCallLogs)
 	toolsets.GET("/:slug/metrics", authMW, h.ToolSetMetrics)
 
-	// Connector tunnels (v3.19) — self-service; ownership enforced per-request.
-	connectors := v1.Group("/connectors", authMW)
-	connectors.POST("", ch.CreateConnector)
-	connectors.GET("", ch.ListConnectors)
-	connectors.DELETE("/:id", ch.DeleteConnector)
-
 	// MCP wire endpoint. Auth is optional at the middleware layer (JWT context
 	// or API key when present); tools/call enforces identity in the handler.
 	root.POST("/mcp/:slug", middleware.OptionalAPIKeyAuth(), callRL.Middleware(), mh.Serve)
-
-	// Connector WS endpoint — token-authenticated inside ServeWS.
-	root.GET("/connector/ws", ch.ServeWS)
 }
 
 // SetupRouter creates the Gin engine for the standalone MCP Bridge Service
 // (microservices mode, :8086).
-func SetupRouter(h *Handler, mh *MCPHandler, ch *ConnectorHandler, isAdmin func(string) bool) *gin.Engine {
-	return SetupRouterWithExtra(h, mh, ch, isAdmin, nil)
+func SetupRouter(h *Handler, mh *MCPHandler, isAdmin func(string) bool) *gin.Engine {
+	return SetupRouterWithExtra(h, mh, isAdmin, nil)
 }
 
-// SetupRouterWithExtra creates the Gin engine and allows adjacent features that
-// share the connector hub to mount routes on the same authenticated /api/v1
-// group without making mcpbridge import those packages.
-func SetupRouterWithExtra(h *Handler, mh *MCPHandler, ch *ConnectorHandler, isAdmin func(string) bool,
+// SetupRouterWithExtra creates the Gin engine and allows adjacent features to
+// mount routes on the same authenticated /api/v1 group without making
+// mcpbridge import those packages.
+func SetupRouterWithExtra(h *Handler, mh *MCPHandler, isAdmin func(string) bool,
 	registerExtra func(v1 *gin.RouterGroup, authMW gin.HandlerFunc)) *gin.Engine {
 	r := gin.Default()
 
@@ -81,7 +72,7 @@ func SetupRouterWithExtra(h *Handler, mh *MCPHandler, ch *ConnectorHandler, isAd
 	v1 := r.Group("/api/v1")
 	v1.Use(dbReady)
 	mcpRoot := r.Group("", dbReady)
-	RegisterRoutes(v1, mcpRoot, h, mh, ch, auth, optionalAuth, isAdmin)
+	RegisterRoutes(v1, mcpRoot, h, mh, auth, optionalAuth, isAdmin)
 	if registerExtra != nil {
 		registerExtra(v1, auth)
 	}

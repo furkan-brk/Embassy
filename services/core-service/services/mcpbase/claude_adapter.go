@@ -1,4 +1,4 @@
-package casebridge
+package mcpbase
 
 import (
 	"context"

@@ -17,7 +17,6 @@ import (
 	"github.com/agenttale/backend/pkg/database"
 	"github.com/agenttale/backend/pkg/mcp"
 	"github.com/agenttale/backend/pkg/models"
-	"github.com/agenttale/backend/pkg/tunnel"
 	"gorm.io/gorm"
 )
 
@@ -41,10 +40,9 @@ type SpendGate interface {
 
 // Executor runs MCP tool calls against upstream HTTP APIs.
 type Executor struct {
-	svc    *Service
-	gate   SpendGate
-	http   *http.Client
-	tunnel *ConnectorHub // optional — connector:// base URLs (v3.19)
+	svc  *Service
+	gate SpendGate
+	http *http.Client
 }
 
 // NewExecutor wires the tool executor. gate may be nil ONLY when all toolsets
@@ -56,9 +54,6 @@ func NewExecutor(svc *Service, gate SpendGate) *Executor {
 		http: &http.Client{Timeout: 30 * time.Second},
 	}
 }
-
-// SetTunnel enables connector:// base URLs (customer-side outbound tunnels).
-func (e *Executor) SetTunnel(hub *ConnectorHub) { e.tunnel = hub }
 
 // Call executes toolName from ts with args and returns an MCP CallResult.
 // Protocol-level problems (unknown tool, denied spend, upstream failure) are
@@ -114,32 +109,20 @@ func (e *Executor) Call(ctx context.Context, ts *models.ToolSet, defs []models.T
 		return mcp.TextResult("request build failed: "+err.Error(), true), nil
 	}
 
-	var statusCode int
-	var body []byte
-	if strings.HasPrefix(ts.BaseURL, "connector://") {
-		// Tunnelled call — the connector's target allowlist replaces the SSRF
-		// guard (the upstream is resolved on the customer's side).
-		statusCode, body, err = e.doTunnel(ctx, ts, req)
-		if err != nil {
-			e.writeLog(ts, def.Name, callerWallet, source, 0, "error", 0, "", err.Error(), started)
-			return mcp.TextResult("tunnel call failed: "+err.Error(), true), nil
-		}
-	} else {
-		// Re-validate the final URL — path/query args could try to smuggle a
-		// different host via template injection.
-		if err := e.svc.guard.Check(req.URL.String()); err != nil {
-			e.writeLog(ts, def.Name, callerWallet, source, 0, "denied", 0, "", err.Error(), started)
-			return mcp.TextResult("target rejected by network policy", true), nil
-		}
-		resp, err := e.http.Do(req)
-		if err != nil {
-			e.writeLog(ts, def.Name, callerWallet, source, 0, "error", 0, "", err.Error(), started)
-			return mcp.TextResult("upstream call failed: "+err.Error(), true), nil
-		}
-		defer resp.Body.Close()
-		body, _ = io.ReadAll(io.LimitReader(resp.Body, maxUpstreamBody))
-		statusCode = resp.StatusCode
+	// Re-validate the final URL — path/query args could try to smuggle a
+	// different host via template injection.
+	if err := e.svc.guard.Check(req.URL.String()); err != nil {
+		e.writeLog(ts, def.Name, callerWallet, source, 0, "denied", 0, "", err.Error(), started)
+		return mcp.TextResult("target rejected by network policy", true), nil
 	}
+	resp, err := e.http.Do(req)
+	if err != nil {
+		e.writeLog(ts, def.Name, callerWallet, source, 0, "error", 0, "", err.Error(), started)
+		return mcp.TextResult("upstream call failed: "+err.Error(), true), nil
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, maxUpstreamBody))
+	statusCode := resp.StatusCode
 
 	// --- Charge AFTER a completed upstream exchange. 5xx and transport
 	// errors are free; 2xx–4xx all count as a served call (a 404 still hit
@@ -174,59 +157,6 @@ func (e *Executor) Call(ctx context.Context, ts *models.ToolSet, defs []models.T
 		text = fmt.Sprintf("HTTP %d\n%s", statusCode, text)
 	}
 	return mcp.TextResult(text, isErr), nil
-}
-
-// doTunnel sends the built request through the connector hub. The request URL
-// has the shape connector://<id>/<target>/<path>?<query> (buildRequest used
-// the raw BaseURL); this converts it to the tunnel wire format.
-func (e *Executor) doTunnel(ctx context.Context, ts *models.ToolSet, req *http.Request) (int, []byte, error) {
-	if e.tunnel == nil {
-		return 0, nil, fmt.Errorf("connector tunnelling not enabled on this deployment")
-	}
-	connectorID, target, err := parseConnectorBaseURL(ts.BaseURL)
-	if err != nil {
-		return 0, nil, err
-	}
-
-	// Strip "/<target>" — url.Parse put the connector id into Host, so Path
-	// is "/<target>/<tool path>".
-	path := strings.TrimPrefix(req.URL.Path, "/"+target)
-	if path == "" {
-		path = "/"
-	}
-	if q := req.URL.RawQuery; q != "" {
-		path += "?" + q
-	}
-
-	headers := map[string]string{}
-	for k := range req.Header {
-		headers[k] = req.Header.Get(k)
-	}
-	var body []byte
-	if req.Body != nil {
-		body, _ = io.ReadAll(io.LimitReader(req.Body, tunnel.MaxBodyBytes))
-	}
-
-	resp, err := e.tunnel.RoundTrip(ctx, connectorID, &tunnel.Request{
-		ID:      newTunnelID(),
-		Type:    "http_request",
-		Target:  target,
-		Method:  req.Method,
-		Path:    path,
-		Headers: headers,
-		Body:    body,
-	})
-	if err != nil {
-		return 0, nil, err
-	}
-	if resp.Error != "" {
-		return 0, nil, fmt.Errorf("connector error: %s", resp.Error)
-	}
-	respBody := resp.Body
-	if len(respBody) > maxUpstreamBody {
-		respBody = respBody[:maxUpstreamBody]
-	}
-	return resp.Status, respBody, nil
 }
 
 // buildRequest assembles the upstream HTTP request from the tool definition
