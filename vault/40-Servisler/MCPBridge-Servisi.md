@@ -22,4 +22,4 @@ Endpoint prefix: `/api/v1/toolsets/*` + `/mcp/:slug`. Güvenlik katmanları: [[G
 
 ## Kaynak Dosyalar (repo)
 
-- `services/core-service/services/mcpbridge/` · `cmd/mcpbridgesvc/` · sprint: [[v3.15-v3.20-MCP-Bridge-Cagi]]
+- `services/mcpbridge-service/mcpbridge/` · `cmd/mcpbridgesvc/` · sprint: [[v3.15-v3.20-MCP-Bridge-Cagi]]
