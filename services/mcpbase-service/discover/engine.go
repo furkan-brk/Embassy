@@ -1,0 +1,263 @@
+// Package discover is the on-prem "elçilik" discovery engine. It scans up to
+// three opt-in sources — Docker containers, a project directory, and a list of
+// network CIDRs — and turns each reachable service into a discovery.Candidate.
+// The binary (cmd/mcpbase) exposes the result as a `discover_services` MCP
+// tool; the platform reads it back with the existing mcp.Client.CallTool, so
+// no new transport, auth, or protocol is introduced.
+//
+// Every source is off by default. The engine talks HTTP only — it never
+// mutates a container or writes to a spec file — and every outbound URL passes
+// the shared SSRF guard, whose allow-list the caller widens to the ranges the
+// customer explicitly opted in to scan.
+package discover
+
+import (
+	"context"
+	"net/http"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/agenttale/mcpbridge-service/mcpbridge/openapi"
+	"github.com/agenttale/shared/pkg/discovery"
+	"github.com/agenttale/shared/pkg/mcp"
+	"github.com/agenttale/shared/pkg/netguard"
+)
+
+const (
+	// specFetchLimit caps a single spec download (mirrors mcpbridge's limit).
+	specFetchLimit = 2 << 20 // 2 MiB
+	// defaultConcurrency bounds the network sweep's parallel dials.
+	defaultConcurrency = 32
+	// defaultTimeout is the per-probe HTTP timeout.
+	defaultTimeout = 8 * time.Second
+)
+
+// defaultScanPorts are swept when the network source is enabled but no explicit
+// port list is given — the ports the platform's own services and common dev
+// servers listen on.
+var defaultScanPorts = []int{80, 3000, 8000, 8080, 8081, 8082, 8083, 8084, 8085, 8090, 9000}
+
+// Config is the engine's opt-in surface. A zero Config discovers nothing.
+type Config struct {
+	// Docker enables the Docker container scanner.
+	Docker bool
+	// DockerHost overrides the socket/endpoint (unix://, npipe://, tcp://).
+	DockerHost string
+	// DockerHostGateway is the host used for a container's published port
+	// (default "localhost"). Set to "host.docker.internal" when the engine runs
+	// inside a container reaching the host.
+	DockerHostGateway string
+	// CIDRs enables the network scanner over these ranges (empty = disabled).
+	CIDRs []string
+	// Ports overrides the swept port list for the network scanner.
+	Ports []int
+	// ProjectDir enables the project-directory spec scanner ("" = disabled).
+	ProjectDir string
+	// Concurrency bounds the network sweep (default 32).
+	Concurrency int
+	// Timeout is the per-probe HTTP timeout (default 8s).
+	Timeout time.Duration
+}
+
+// Engine runs the configured sources and merges their candidates.
+type Engine struct {
+	cfg   Config
+	guard *netguard.Guard
+	mcp   *mcp.Client
+	http  *http.Client
+}
+
+// New builds an Engine behind the given SSRF guard. The guard's allow-list is
+// how the operator re-permits the private/loopback ranges discovery needs
+// (containers and LAN services resolve to blocked-by-default addresses).
+func New(cfg Config, guard *netguard.Guard) *Engine {
+	if cfg.Concurrency <= 0 {
+		cfg.Concurrency = defaultConcurrency
+	}
+	if cfg.Timeout <= 0 {
+		cfg.Timeout = defaultTimeout
+	}
+	if cfg.DockerHostGateway == "" {
+		cfg.DockerHostGateway = "localhost"
+	}
+	if len(cfg.Ports) == 0 {
+		cfg.Ports = defaultScanPorts
+	}
+	return &Engine{
+		cfg:   cfg,
+		guard: guard,
+		mcp:   mcp.NewClient(guard),
+		http:  &http.Client{Timeout: cfg.Timeout},
+	}
+}
+
+// Enabled reports whether any source is switched on. When false the binary
+// omits the discover_services tool entirely.
+func (e *Engine) Enabled() bool {
+	return e.cfg.Docker || len(e.cfg.CIDRs) > 0 || strings.TrimSpace(e.cfg.ProjectDir) != ""
+}
+
+// Run executes every enabled source concurrently and returns the merged,
+// de-duplicated candidate list (stable-sorted by source then name).
+func (e *Engine) Run(ctx context.Context) []discovery.Candidate {
+	var (
+		mu  sync.Mutex
+		out []discovery.Candidate
+		wg  sync.WaitGroup
+	)
+	collect := func(cs []discovery.Candidate) {
+		mu.Lock()
+		out = append(out, cs...)
+		mu.Unlock()
+	}
+
+	if e.cfg.Docker {
+		wg.Add(1)
+		go func() { defer wg.Done(); collect(e.scanDocker(ctx)) }()
+	}
+	if len(e.cfg.CIDRs) > 0 {
+		wg.Add(1)
+		go func() { defer wg.Done(); collect(e.scanNetwork(ctx)) }()
+	}
+	if strings.TrimSpace(e.cfg.ProjectDir) != "" {
+		wg.Add(1)
+		go func() { defer wg.Done(); collect(e.scanProject()) }()
+	}
+	wg.Wait()
+
+	return dedup(out)
+}
+
+// probe classifies one HTTP root: MCP handshake first (strongest signal), then
+// a well-known OpenAPI probe, then a bare liveness GET. Returns ok=false when
+// nothing at all answers.
+func (e *Engine) probe(ctx context.Context, source, name, baseURL string) (discovery.Candidate, bool) {
+	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	if baseURL == "" {
+		return discovery.Candidate{}, false
+	}
+
+	// 1. MCP handshake at <base>/mcp.
+	mcpURL := baseURL + "/mcp"
+	if server, err := e.mcp.Introspect(ctx, mcpURL, "", ""); err == nil {
+		c := discovery.Candidate{
+			Source: source, Name: firstNonEmpty(server.Name, name, baseURL),
+			BaseURL: baseURL, McpURL: mcpURL, Kind: "mcp",
+			ToolCount: len(server.Tools), Suggested: discovery.SuggestKind("mcp"),
+		}
+		for _, t := range server.Tools {
+			if t.Name == "describe_project" {
+				continue
+			}
+			addFeature(&c, firstNonEmpty(t.Description, t.Name))
+		}
+		return c, true
+	}
+
+	// 2. Well-known OpenAPI probe.
+	if c, ok := e.probeOpenAPI(source, name, baseURL); ok {
+		return c, true
+	}
+
+	// 3. Bare liveness — something HTTP is here, but we can't enumerate tools.
+	if e.guard.Check(baseURL) == nil {
+		if resp, err := e.http.Get(baseURL); err == nil {
+			resp.Body.Close()
+			if resp.StatusCode < 500 {
+				return discovery.Candidate{
+					Source: source, Name: firstNonEmpty(name, baseURL), BaseURL: baseURL,
+					Kind: "http", Suggested: discovery.SuggestKind("http"),
+					Error: "no MCP or OpenAPI surface found; LLM inference needed",
+				}, true
+			}
+		}
+	}
+	return discovery.Candidate{}, false
+}
+
+// probeOpenAPI walks WellKnownSpecPaths and parses the first valid document.
+func (e *Engine) probeOpenAPI(source, name, baseURL string) (discovery.Candidate, bool) {
+	for _, p := range discovery.WellKnownSpecPaths {
+		specURL := baseURL + p
+		body, err := e.guard.Fetch(e.http, specURL, specFetchLimit)
+		if err != nil {
+			continue
+		}
+		doc, err := openapi.Parse(body)
+		if err != nil {
+			continue
+		}
+		c := discovery.Candidate{
+			Source: source, Name: firstNonEmpty(doc.Title, name, baseURL),
+			BaseURL: baseURL, SpecURL: specURL, Kind: "openapi",
+			ToolCount: len(doc.Tools), Suggested: discovery.SuggestKind("openapi"),
+		}
+		for _, t := range doc.Tools {
+			addFeature(&c, firstNonEmpty(t.Description, t.Name))
+		}
+		return c, true
+	}
+	return discovery.Candidate{}, false
+}
+
+// dedup collapses candidates that point at the same service, keeping the
+// richest (MCP > OpenAPI > http) find per key.
+func dedup(in []discovery.Candidate) []discovery.Candidate {
+	rank := map[string]int{"mcp": 3, "openapi": 2, "spec_file": 2, "http": 1}
+	best := map[string]discovery.Candidate{}
+	for _, c := range in {
+		key := dedupKey(c)
+		if prev, ok := best[key]; !ok || rank[c.Kind] > rank[prev.Kind] {
+			best[key] = c
+		}
+	}
+	out := make([]discovery.Candidate, 0, len(best))
+	for _, c := range best {
+		out = append(out, c)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Source != out[j].Source {
+			return out[i].Source < out[j].Source
+		}
+		return out[i].Name < out[j].Name
+	})
+	return out
+}
+
+func dedupKey(c discovery.Candidate) string {
+	switch {
+	case c.McpURL != "":
+		return c.McpURL
+	case c.BaseURL != "":
+		return c.BaseURL
+	case c.SpecURL != "":
+		return c.SpecURL
+	default:
+		return c.Source + "|" + c.Name
+	}
+}
+
+// addFeature appends a de-duplicated feature label, capped to keep payloads small.
+func addFeature(c *discovery.Candidate, feat string) {
+	feat = strings.TrimSpace(feat)
+	if feat == "" || len(c.Features) >= 24 {
+		return
+	}
+	for _, f := range c.Features {
+		if f == feat {
+			return
+		}
+	}
+	c.Features = append(c.Features, feat)
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if s := strings.TrimSpace(v); s != "" {
+			return s
+		}
+	}
+	return ""
+}

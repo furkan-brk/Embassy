@@ -128,6 +128,21 @@ func (h *Handler) CheckBase(c *gin.Context) {
 	c.JSON(http.StatusOK, detail)
 }
 
+// Discover handles POST /mcp-bases/:id/discover — calls the base's
+// discover_services tool and returns the candidate services it found.
+func (h *Handler) Discover(c *gin.Context) {
+	id, ok := parseUintParam(c, "id")
+	if !ok {
+		return
+	}
+	candidates, err := h.svc.Discover(c.Request.Context(), id, c.GetString("wallet"))
+	if err != nil {
+		writeErr(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"candidates": candidates})
+}
+
 // CreateCaseRun handles POST /case-runs.
 func (h *Handler) CreateCaseRun(c *gin.Context) {
 	var body struct {

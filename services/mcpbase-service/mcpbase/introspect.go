@@ -19,10 +19,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/agenttale/mcpbridge-service/mcpbridge/openapi"
+	"github.com/agenttale/shared/pkg/discovery"
 	"github.com/agenttale/shared/pkg/mcp"
 	"github.com/agenttale/shared/pkg/models"
 	"github.com/agenttale/shared/pkg/netguard"
-	"github.com/agenttale/mcpbridge-service/mcpbridge/openapi"
 )
 
 // specFetchLimit caps a single spec download (mirrors mcpbridge's limit).
@@ -31,19 +32,14 @@ const specFetchLimit = 2 << 20 // 2 MiB
 // describeToolName is the well-known self-description tool cmd/mcpbase serves.
 const describeToolName = "describe_project"
 
+// discoverToolName is the well-known discovery tool cmd/mcpbase serves when a
+// DISCOVER_* source is enabled.
+const discoverToolName = "discover_services"
+
 // wellKnownSpecPaths are probed in order; the first parseable document wins.
-// Kept in sync with services/mcpbridge/probe.go.
-var wellKnownSpecPaths = []string{
-	"/openapi.json",
-	"/swagger.json",
-	"/v3/api-docs",
-	"/openapi.yaml",
-	"/openapi.yml",
-	"/swagger.yaml",
-	"/api-docs",
-	"/api/openapi.json",
-	"/.well-known/openapi.json",
-}
+// Canonical list lives in shared/pkg/discovery so the platform, the discovery
+// engine, and the on-prem binary can't drift.
+var wellKnownSpecPaths = discovery.WellKnownSpecPaths
 
 // ProfileEndpoint is one operation discovered on a project's surface. For an
 // MCP base the Method is "MCP" and Path is the tool name; for an OpenAPI
@@ -103,6 +99,32 @@ func (in *Introspector) Introspect(ctx context.Context, base *models.McpBase, au
 		return nil, fmt.Errorf("mcp: %v; openapi fallback: %v", mcpErr, err)
 	}
 	return nil, mcpErr
+}
+
+// DiscoverServices calls the base's discover_services MCP tool and decodes the
+// candidate list. The tool exists only on an embassy with a DISCOVER_* source
+// enabled; a base without it returns an error the handler surfaces as an empty
+// result ("discovery not enabled on this embassy"). The introspector never
+// touches the DB or the encryption key — the caller passes the decrypted token.
+func (in *Introspector) DiscoverServices(ctx context.Context, base *models.McpBase, authToken string) ([]discovery.Candidate, error) {
+	if strings.TrimSpace(base.McpURL) == "" {
+		return nil, fmt.Errorf("discovery requires an mcp_url")
+	}
+	res, err := in.mcp.CallTool(ctx, base.McpURL, base.AuthHeader, authToken, discoverToolName, nil)
+	if err != nil {
+		return nil, err
+	}
+	if res == nil || len(res.Content) == 0 {
+		return nil, nil
+	}
+	if res.IsError {
+		return nil, fmt.Errorf("discover_services: %s", res.Content[0].Text)
+	}
+	var candidates []discovery.Candidate
+	if err := json.Unmarshal([]byte(res.Content[0].Text), &candidates); err != nil {
+		return nil, fmt.Errorf("discover_services: invalid result: %w", err)
+	}
+	return candidates, nil
 }
 
 // fetchMCPProfile runs the MCP handshake and flattens the tool list.

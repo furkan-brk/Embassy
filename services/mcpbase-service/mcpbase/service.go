@@ -25,6 +25,7 @@ import (
 
 	appcrypto "github.com/agenttale/shared/pkg/crypto"
 	"github.com/agenttale/shared/pkg/database"
+	"github.com/agenttale/shared/pkg/discovery"
 	"github.com/agenttale/shared/pkg/models"
 	"github.com/ethereum/go-ethereum/common"
 	"gorm.io/gorm"
@@ -239,6 +240,28 @@ func (s *Service) CheckBase(ctx context.Context, id uint, ownerWallet string) (*
 		return detail, nil // offline is a valid answer, not an error
 	}
 	return detail, nil
+}
+
+// Discover calls a registered base's discover_services tool and returns the
+// candidate services it found. Introspection is free (no credit deduction).
+// The base must be an embassy running with a DISCOVER_* source enabled.
+func (s *Service) Discover(ctx context.Context, id uint, ownerWallet string) ([]discovery.Candidate, error) {
+	base, err := s.ownedBase(ctx, id, ownerWallet)
+	if err != nil {
+		return nil, err
+	}
+	if s.introspect == nil {
+		return nil, errors.New("introspection is not configured on this deployment")
+	}
+	token := ""
+	if base.AuthTokenEnc != "" {
+		dec, derr := appcrypto.Decrypt(base.AuthTokenEnc, s.encKey)
+		if derr != nil {
+			return nil, fmt.Errorf("decrypt auth token: %w", derr)
+		}
+		token = dec
+	}
+	return s.introspect.DiscoverServices(ctx, base, token)
 }
 
 // introspectBase decrypts the base's credential and fetches its profile.

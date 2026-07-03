@@ -14,6 +14,7 @@ func RegisterRoutes(v1 *gin.RouterGroup, h *Handler, authMW gin.HandlerFunc) {
 		bases.PUT("/:id", h.UpdateBase)
 		bases.DELETE("/:id", h.DeleteBase)
 		bases.POST("/:id/check", h.CheckBase)
+		bases.POST("/:id/discover", h.Discover)
 	}
 	runs := v1.Group("/case-runs", authMW)
 	{
