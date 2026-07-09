@@ -14,31 +14,20 @@ COPY mcpbase-service/go.mod mcpbase-service/go.sum mcpbase-service/
 COPY mcpbridge-service/go.mod mcpbridge-service/go.sum mcpbridge-service/
 COPY workspace-service/go.mod workspace-service/go.sum workspace-service/
 COPY monolith-service/go.mod monolith-service/go.sum monolith-service/
-RUN cd mcpbridge-service && \
-    for attempt in 1 2 3 4 5; do \
-    if go mod download; then \
-    break; \
-    fi; \
-    if [ "$attempt" -eq 5 ]; then \
-    exit 1; \
-    fi; \
-    echo "go mod download failed, retrying ($attempt/5)..."; \
-    sleep $((attempt * 5)); \
+RUN --mount=type=cache,target=/go/pkg/mod \
+    cd mcpbridge-service && \
+    for attempt in 1 2 3; do \
+      if GODEBUG=http2client=0 go mod download; then break; fi; \
+      sleep 2; \
     done
 
 # 2. Source
 COPY shared/ shared/
-COPY agent-service/ agent-service/
-COPY aipipeline-service/ aipipeline-service/
-COPY auth-service/ auth-service/
-COPY gateway-service/ gateway-service/
-COPY guild-service/ guild-service/
-COPY mcpbase-service/ mcpbase-service/
 COPY mcpbridge-service/ mcpbridge-service/
-COPY workspace-service/ workspace-service/
-COPY monolith-service/ monolith-service/
 
-RUN cd mcpbridge-service && CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/service ./cmd/mcpbridgesvc
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    cd mcpbridge-service && CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/service ./cmd/mcpbridgesvc
 
 FROM alpine:3.19
 RUN apk --no-cache add ca-certificates tzdata && \
