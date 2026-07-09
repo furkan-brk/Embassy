@@ -21,8 +21,12 @@ RUN --mount=type=cache,target=/go/pkg/mod \
       sleep 2; \
     done
 
-# 2. Source
+# 2. Source — cmd/mcpbridgesvc imports aipipeline-service (AI client) and
+# mcpbase-service (introspection), so their sources must be present for the
+# replace directives to resolve.
 COPY shared/ shared/
+COPY aipipeline-service/ aipipeline-service/
+COPY mcpbase-service/ mcpbase-service/
 COPY mcpbridge-service/ mcpbridge-service/
 
 RUN --mount=type=cache,target=/go/pkg/mod \

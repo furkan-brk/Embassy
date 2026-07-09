@@ -21,8 +21,12 @@ RUN --mount=type=cache,target=/go/pkg/mod \
       sleep 2; \
     done
 
-# 2. Source
+# 2. Source — mcpbase imports mcpbridge-service (MCP client/introspect), which
+# in turn imports aipipeline-service; both sources must be present for the
+# replace directives to resolve.
 COPY shared/ shared/
+COPY aipipeline-service/ aipipeline-service/
+COPY mcpbridge-service/ mcpbridge-service/
 COPY mcpbase-service/ mcpbase-service/
 
 RUN --mount=type=cache,target=/go/pkg/mod \
