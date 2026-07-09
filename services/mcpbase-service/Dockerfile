@@ -14,7 +14,17 @@ COPY mcpbase-service/go.mod mcpbase-service/go.sum mcpbase-service/
 COPY mcpbridge-service/go.mod mcpbridge-service/go.sum mcpbridge-service/
 COPY workspace-service/go.mod workspace-service/go.sum workspace-service/
 COPY monolith-service/go.mod monolith-service/go.sum monolith-service/
-RUN cd mcpbase-service && go mod download
+RUN cd mcpbase-service && \
+    for attempt in 1 2 3 4 5; do \
+    if go mod download; then \
+    break; \
+    fi; \
+    if [ "$attempt" -eq 5 ]; then \
+    exit 1; \
+    fi; \
+    echo "go mod download failed, retrying ($attempt/5)..."; \
+    sleep $((attempt * 5)); \
+    done
 
 # 2. Source
 COPY shared/ shared/
