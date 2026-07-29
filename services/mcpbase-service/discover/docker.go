@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/agenttale/shared/pkg/discovery"
+	"github.com/agenttale/shared/pkg/safego"
 )
 
 // dockerAPIVersion pins the Engine API path prefix; 1.43 ships with Docker 24+.
@@ -85,7 +86,8 @@ func (e *Engine) scanDocker(ctx context.Context) []discovery.Candidate {
 	for _, t := range targets {
 		wg.Add(1)
 		sema <- struct{}{}
-		go func(t target) {
+		t := t
+		safego.Go("discover-docker-probe", func() {
 			defer wg.Done()
 			defer func() { <-sema }()
 			if cand, ok := e.probe(ctx, "docker", t.name, t.url); ok {
@@ -94,7 +96,7 @@ func (e *Engine) scanDocker(ctx context.Context) []discovery.Candidate {
 				out = append(out, cand)
 				mu.Unlock()
 			}
-		}(t)
+		})
 	}
 	wg.Wait()
 	return out

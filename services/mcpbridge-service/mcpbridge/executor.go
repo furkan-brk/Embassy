@@ -109,20 +109,13 @@ func (e *Executor) Call(ctx context.Context, ts *models.ToolSet, defs []models.T
 		return mcp.TextResult("request build failed: "+err.Error(), true), nil
 	}
 
-	// Re-validate the final URL — path/query args could try to smuggle a
-	// different host via template injection.
-	if err := e.svc.guard.Check(req.URL.String()); err != nil {
-		e.writeLog(ts, def.Name, callerWallet, source, 0, "denied", 0, "", err.Error(), started)
-		return mcp.TextResult("target rejected by network policy", true), nil
-	}
-	resp, err := e.http.Do(req)
+	// The guard validates the final URL and owns the transport, including
+	// redirect checks and DNS-rebinding protection.
+	body, statusCode, err := e.svc.guard.Do(e.http, req, maxUpstreamBody)
 	if err != nil {
 		e.writeLog(ts, def.Name, callerWallet, source, 0, "error", 0, "", err.Error(), started)
 		return mcp.TextResult("upstream call failed: "+err.Error(), true), nil
 	}
-	defer resp.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, maxUpstreamBody))
-	statusCode := resp.StatusCode
 
 	// --- Charge AFTER a completed upstream exchange. 5xx and transport
 	// errors are free; 2xx–4xx all count as a served call (a 404 still hit

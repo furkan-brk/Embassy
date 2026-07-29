@@ -12,12 +12,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/agenttale/mcpbridge-service/mcpbridge/openapi"
 	"github.com/agenttale/shared/pkg/cache"
 	pkgcrypto "github.com/agenttale/shared/pkg/crypto"
 	"github.com/agenttale/shared/pkg/database"
 	"github.com/agenttale/shared/pkg/models"
 	"github.com/agenttale/shared/pkg/netguard"
-	"github.com/agenttale/mcpbridge-service/mcpbridge/openapi"
 	"gorm.io/gorm"
 )
 

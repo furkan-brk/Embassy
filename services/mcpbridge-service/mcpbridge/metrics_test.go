@@ -18,8 +18,8 @@ func TestComputeMetrics(t *testing.T) {
 		{ToolSetID: 1, Status: "error", CreditCost: 0, CreatedAt: now},
 		{ToolSetID: 1, Status: "denied", CreditCost: 0, CreatedAt: now},
 		{ToolSetID: 1, Status: "ok", CreditCost: 4, SpendTxRef: "local", CreatedAt: now.AddDate(0, 0, -10)}, // this month, not today
-		{ToolSetID: 1, Status: "error", CreditCost: 0, CreatedAt: now.Add(-48 * time.Hour)},                // outside 24h window
-		{ToolSetID: 2, Status: "ok", CreditCost: 99, CreatedAt: now},                                       // other toolset
+		{ToolSetID: 1, Status: "error", CreditCost: 0, CreatedAt: now.Add(-48 * time.Hour)},                 // outside 24h window
+		{ToolSetID: 2, Status: "ok", CreditCost: 99, CreatedAt: now},                                        // other toolset
 	}
 	if err := db.Create(&rows).Error; err != nil {
 		t.Fatalf("seed: %v", err)

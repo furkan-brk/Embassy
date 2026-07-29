@@ -23,6 +23,7 @@ import (
 	"github.com/agenttale/shared/pkg/discovery"
 	"github.com/agenttale/shared/pkg/mcp"
 	"github.com/agenttale/shared/pkg/netguard"
+	"github.com/agenttale/shared/pkg/safego"
 )
 
 const (
@@ -115,15 +116,15 @@ func (e *Engine) Run(ctx context.Context) []discovery.Candidate {
 
 	if e.cfg.Docker {
 		wg.Add(1)
-		go func() { defer wg.Done(); collect(e.scanDocker(ctx)) }()
+		safego.Go("discover-scan-docker", func() { defer wg.Done(); collect(e.scanDocker(ctx)) })
 	}
 	if len(e.cfg.CIDRs) > 0 {
 		wg.Add(1)
-		go func() { defer wg.Done(); collect(e.scanNetwork(ctx)) }()
+		safego.Go("discover-scan-network", func() { defer wg.Done(); collect(e.scanNetwork(ctx)) })
 	}
 	if strings.TrimSpace(e.cfg.ProjectDir) != "" {
 		wg.Add(1)
-		go func() { defer wg.Done(); collect(e.scanProject()) }()
+		safego.Go("discover-scan-project", func() { defer wg.Done(); collect(e.scanProject()) })
 	}
 	wg.Wait()
 

@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/agenttale/shared/testutil"
 	"github.com/agenttale/shared/pkg/models"
+	"github.com/agenttale/shared/testutil"
 	"github.com/ethereum/go-ethereum/common"
 	"gorm.io/gorm"
 )

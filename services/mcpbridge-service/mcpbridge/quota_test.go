@@ -16,12 +16,12 @@ func TestQuotaUsed(t *testing.T) {
 	now := time.Date(2026, 6, 13, 12, 0, 0, 0, time.UTC)
 
 	rows := []models.ToolCallLog{
-		{ToolSetID: 1, Status: "ok", CreditCost: 2, CreatedAt: now},                       // today + this month
-		{ToolSetID: 1, Status: "ok", CreditCost: 3, CreatedAt: now.AddDate(0, 0, -2)},      // this month, not today
-		{ToolSetID: 1, Status: "denied", CreditCost: 5, CreatedAt: now},                    // denied → ignored
-		{ToolSetID: 1, Status: "error", CreditCost: 5, CreatedAt: now},                     // error → ignored
-		{ToolSetID: 1, Status: "ok", CreditCost: 9, CreatedAt: now.AddDate(0, -1, 0)},      // last month → ignored
-		{ToolSetID: 2, Status: "ok", CreditCost: 7, CreatedAt: now},                        // other toolset → ignored
+		{ToolSetID: 1, Status: "ok", CreditCost: 2, CreatedAt: now},                   // today + this month
+		{ToolSetID: 1, Status: "ok", CreditCost: 3, CreatedAt: now.AddDate(0, 0, -2)}, // this month, not today
+		{ToolSetID: 1, Status: "denied", CreditCost: 5, CreatedAt: now},               // denied → ignored
+		{ToolSetID: 1, Status: "error", CreditCost: 5, CreatedAt: now},                // error → ignored
+		{ToolSetID: 1, Status: "ok", CreditCost: 9, CreatedAt: now.AddDate(0, -1, 0)}, // last month → ignored
+		{ToolSetID: 2, Status: "ok", CreditCost: 7, CreatedAt: now},                   // other toolset → ignored
 	}
 	if err := db.Create(&rows).Error; err != nil {
 		t.Fatalf("seed: %v", err)

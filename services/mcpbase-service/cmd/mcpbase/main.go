@@ -44,6 +44,7 @@ import (
 	"github.com/agenttale/mcpbase-service/discover"
 	"github.com/agenttale/mcpbridge-service/mcpbridge/openapi"
 	"github.com/agenttale/shared/pkg/discovery"
+	"github.com/agenttale/shared/pkg/httpserver"
 	"github.com/agenttale/shared/pkg/mcp"
 	"github.com/agenttale/shared/pkg/netguard"
 )
@@ -129,7 +130,7 @@ func main() {
 	})
 
 	log.Printf("mcpbase %q serving %d tools for %s on :%s", name, len(doc.Tools), upstream, port)
-	if err := http.ListenAndServe(":"+port, mux); err != nil {
+	if err := httpserver.New(":"+port, mux).ListenAndServe(); err != nil {
 		log.Fatalf("mcpbase error: %v", err)
 	}
 }
@@ -350,7 +351,7 @@ func buildDiscoverEngine() *discover.Engine {
 		DockerHost:        strings.TrimSpace(os.Getenv("DISCOVER_DOCKER_HOST")),
 		DockerHostGateway: strings.TrimSpace(os.Getenv("DISCOVER_DOCKER_HOST_GATEWAY")),
 		CIDRs:             splitList(os.Getenv("DISCOVER_SCAN_CIDRS")),
-		Ports:            parsePorts(os.Getenv("DISCOVER_SCAN_PORTS")),
+		Ports:             parsePorts(os.Getenv("DISCOVER_SCAN_PORTS")),
 		ProjectDir:        strings.TrimSpace(os.Getenv("DISCOVER_PROJECT_DIR")),
 		Concurrency:       parseInt(os.Getenv("DISCOVER_CONCURRENCY")),
 	}

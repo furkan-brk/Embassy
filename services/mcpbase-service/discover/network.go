@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/agenttale/shared/pkg/discovery"
+	"github.com/agenttale/shared/pkg/safego"
 )
 
 // maxScanHosts caps how many host addresses a single sweep expands to, so a
@@ -28,7 +29,10 @@ const dialTimeout = 2 * time.Second
 func (e *Engine) scanNetwork(ctx context.Context) []discovery.Candidate {
 	hosts := expandCIDRs(e.cfg.CIDRs, maxScanHosts)
 
-	type hp struct{ host string; port int }
+	type hp struct {
+		host string
+		port int
+	}
 	var open []hp
 	var mu sync.Mutex
 
@@ -38,7 +42,8 @@ func (e *Engine) scanNetwork(ctx context.Context) []discovery.Candidate {
 		for _, port := range e.cfg.Ports {
 			wg.Add(1)
 			sema <- struct{}{}
-			go func(host string, port int) {
+			host, port := host, port
+			safego.Go("discover-network-dial", func() {
 				defer wg.Done()
 				defer func() { <-sema }()
 				addr := net.JoinHostPort(host, fmt.Sprintf("%d", port))
@@ -50,7 +55,7 @@ func (e *Engine) scanNetwork(ctx context.Context) []discovery.Candidate {
 				mu.Lock()
 				open = append(open, hp{host, port})
 				mu.Unlock()
-			}(host, port)
+			})
 		}
 	}
 	wg.Wait()
@@ -60,7 +65,8 @@ func (e *Engine) scanNetwork(ctx context.Context) []discovery.Candidate {
 	for _, o := range open {
 		pwg.Add(1)
 		sema <- struct{}{}
-		go func(o hp) {
+		o := o
+		safego.Go("discover-network-probe", func() {
 			defer pwg.Done()
 			defer func() { <-sema }()
 			base := fmt.Sprintf("http://%s:%d", o.host, o.port)
@@ -69,7 +75,7 @@ func (e *Engine) scanNetwork(ctx context.Context) []discovery.Candidate {
 				out = append(out, cand)
 				mu.Unlock()
 			}
-		}(o)
+		})
 	}
 	pwg.Wait()
 	return out

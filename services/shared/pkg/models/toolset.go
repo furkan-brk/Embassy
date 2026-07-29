@@ -23,15 +23,15 @@ type ToolSet struct {
 	OwnerWallet string `gorm:"column:owner_wallet;index;size:64;not null" json:"owner_wallet"`
 
 	BaseURL string `gorm:"column:base_url;not null" json:"base_url"` // upstream API root
-	SpecURL string `gorm:"column:spec_url" json:"spec_url"`           // OpenAPI source, if any
+	SpecURL string `gorm:"column:spec_url" json:"spec_url"`          // OpenAPI source, if any
 	// SpecJSON caches the normalised spec so re-imports/diffs don't re-fetch.
 	SpecJSON string `gorm:"column:spec_json;type:text" json:"-"`
 
 	// Auth applied to every upstream call. CredentialEnc is AES-GCM ciphertext
 	// (pkg/crypto) — never serialised to JSON.
-	AuthType      string `gorm:"column:auth_type;default:'none'" json:"auth_type"`        // none|bearer|api_key|basic
+	AuthType      string `gorm:"column:auth_type;default:'none'" json:"auth_type"`           // none|bearer|api_key|basic
 	AuthLocation  string `gorm:"column:auth_location;default:'header'" json:"auth_location"` // header|query
-	AuthParamName string `gorm:"column:auth_param_name" json:"auth_param_name"`          // e.g. Authorization, x-api-key
+	AuthParamName string `gorm:"column:auth_param_name" json:"auth_param_name"`              // e.g. Authorization, x-api-key
 	CredentialEnc string `gorm:"column:credential_enc;type:text" json:"-"`
 
 	Visibility string `gorm:"column:visibility;default:'private'" json:"visibility"` // private|published

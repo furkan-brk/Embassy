@@ -19,7 +19,7 @@ type ToolSetMetrics struct {
 	TotalSpend         int64   `json:"total_spend"`        // credits charged, lifetime
 	SpendFailedCount   int64   `json:"spend_failed_count"` // served calls whose charge missed (reconciliation)
 	DailyCreditUsed    int64   `json:"daily_credit_used"`
-	DailyCreditQuota   int64   `json:"daily_credit_quota"`   // 0 = unlimited
+	DailyCreditQuota   int64   `json:"daily_credit_quota"` // 0 = unlimited
 	MonthlyCreditUsed  int64   `json:"monthly_credit_used"`
 	MonthlyCreditQuota int64   `json:"monthly_credit_quota"` // 0 = unlimited
 }

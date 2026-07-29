@@ -27,6 +27,7 @@ import (
 	"github.com/agenttale/shared/pkg/database"
 	"github.com/agenttale/shared/pkg/discovery"
 	"github.com/agenttale/shared/pkg/models"
+	"github.com/agenttale/shared/pkg/safego"
 	"github.com/ethereum/go-ethereum/common"
 	"gorm.io/gorm"
 )
@@ -343,7 +344,7 @@ func (s *Service) RunCase(ctx context.Context, ownerWallet string, caseNo int, b
 	default:
 		exec = &Case1Executor{ai: s.ai}
 	}
-	go exec.Run(context.Background(), s.gdb(), &run, run.InputJSON)
+	safego.Go("mcpbase-case-run", func() { exec.Run(context.Background(), s.gdb(), &run, run.InputJSON) })
 
 	return &run, nil
 }
@@ -361,10 +362,11 @@ func (s *Service) buildInputFromBases(ctx context.Context, bases []*models.McpBa
 	var wg sync.WaitGroup
 	for i, base := range bases {
 		wg.Add(1)
-		go func(i int, base *models.McpBase) {
+		i, base := i, base
+		safego.Go("mcpbase-introspect", func() {
 			defer wg.Done()
 			profiles[i], errs[i] = s.introspectBase(ctx, base)
-		}(i, base)
+		})
 	}
 	wg.Wait()
 

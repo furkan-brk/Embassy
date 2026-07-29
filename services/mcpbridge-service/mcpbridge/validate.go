@@ -7,6 +7,7 @@ import (
 
 	"github.com/agenttale/shared/pkg/database"
 	"github.com/agenttale/shared/pkg/models"
+	"github.com/agenttale/shared/pkg/safego"
 )
 
 // healthCheckInterval is the cadence of the periodic toolset health pass.
@@ -73,27 +74,42 @@ func hasPathParams(tpl string) bool {
 // fallback): a missed tick only delays a status flip, so durability isn't
 // worth a workflow here.
 func (s *Service) StartHealthChecker(exec *Executor) {
-	go func() {
+	safego.Go("mcpbridge-health-checker", func() {
 		t := time.NewTicker(healthCheckInterval)
 		defer t.Stop()
 		for range t.C {
-			if database.DB == nil {
-				continue
-			}
-			var slugs []string
-			if err := database.DB.Model(&models.ToolSet{}).Pluck("slug", &slugs).Error; err != nil {
-				continue
-			}
-			for _, slug := range slugs {
-				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-				checked, broken, err := s.ValidateToolSet(ctx, exec, slug)
-				cancel()
-				if err != nil {
-					log.Printf("[mcpbridge] health-check %s failed: %v", slug, err)
-				} else if broken > 0 {
-					log.Printf("[mcpbridge] health-check %s: %d/%d probeable tools broken", slug, broken, checked)
-				}
-			}
+			s.runHealthCheckPass(exec)
+		}
+	})
+}
+
+// runHealthCheckPass runs one health-check tick, recovering a panic on its
+// own so a single bad pass (e.g. a malformed upstream response tripping a
+// bug in ValidateToolSet) can't permanently kill the periodic checker for
+// the rest of the process's life — only the outer ticker goroutine is
+// wrapped by StartHealthChecker's safego.Go, and that only protects against
+// the loop itself panicking, not each iteration.
+func (s *Service) runHealthCheckPass(exec *Executor) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("[mcpbridge] health-check pass panicked (recovered): %v", r)
 		}
 	}()
+	if database.DB == nil {
+		return
+	}
+	var slugs []string
+	if err := database.DB.Model(&models.ToolSet{}).Pluck("slug", &slugs).Error; err != nil {
+		return
+	}
+	for _, slug := range slugs {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		checked, broken, err := s.ValidateToolSet(ctx, exec, slug)
+		cancel()
+		if err != nil {
+			log.Printf("[mcpbridge] health-check %s failed: %v", slug, err)
+		} else if broken > 0 {
+			log.Printf("[mcpbridge] health-check %s: %d/%d probeable tools broken", slug, broken, checked)
+		}
+	}
 }

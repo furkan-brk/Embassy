@@ -18,8 +18,8 @@ import (
 func RegisterRoutes(v1 *gin.RouterGroup, root gin.IRouter, h *Handler, mh *MCPHandler,
 	authMW, optionalAuth gin.HandlerFunc, isAdmin func(string) bool) {
 
-	createRL := middleware.NewRateLimiter(10, 1*time.Hour)
-	callRL := middleware.NewRateLimiter(120, 1*time.Minute)
+	createRL := middleware.NewRateLimiter("toolset-create", 10, 1*time.Hour)
+	callRL := middleware.NewRateLimiter("mcp-call", 120, 1*time.Minute)
 
 	toolsets := v1.Group("/toolsets")
 	toolsets.GET("", optionalAuth, h.ListToolSets)
@@ -51,7 +51,9 @@ func SetupRouter(h *Handler, mh *MCPHandler, isAdmin func(string) bool) *gin.Eng
 // mcpbridge import those packages.
 func SetupRouterWithExtra(h *Handler, mh *MCPHandler, isAdmin func(string) bool,
 	registerExtra func(v1 *gin.RouterGroup, authMW gin.HandlerFunc)) *gin.Engine {
-	r := gin.Default()
+	r := gin.New()
+	middleware.ApplyTrustedProxies(r)
+	r.Use(middleware.SecureLogger(), gin.Recovery())
 
 	r.Use(func(c *gin.Context) {
 		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 2<<20)

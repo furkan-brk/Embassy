@@ -4,15 +4,18 @@ import (
 	"context"
 	"log"
 
+	"github.com/agenttale/aipipeline-service/aipipeline"
+	"github.com/agenttale/mcpbase-service/mcpbase"
+	"github.com/agenttale/mcpbridge-service/mcpbridge"
 	"github.com/agenttale/shared/pkg/cache"
 	"github.com/agenttale/shared/pkg/chain"
 	"github.com/agenttale/shared/pkg/claude"
 	"github.com/agenttale/shared/pkg/config"
 	"github.com/agenttale/shared/pkg/database"
+	"github.com/agenttale/shared/pkg/httpserver"
+	"github.com/agenttale/shared/pkg/middleware"
 	"github.com/agenttale/shared/pkg/netguard"
-	"github.com/agenttale/aipipeline-service/aipipeline"
-	"github.com/agenttale/mcpbase-service/mcpbase"
-	"github.com/agenttale/mcpbridge-service/mcpbridge"
+	"github.com/agenttale/shared/pkg/safego"
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
 )
@@ -20,13 +23,14 @@ import (
 func main() {
 	_ = godotenv.Load()
 	cfg := config.Load()
+	middleware.ConfigureRedis(cfg.RedisURL)
 
 	// Async DB connect — HTTP server starts immediately so healthcheck passes.
-	go func() {
+	safego.Go("mcpbridgesvc-migrate", func() {
 		database.ConnectWithRetry(cfg.PostgresDSN)
 		mcpbridge.Migrate()
 		mcpbase.Migrate()
-	}()
+	})
 
 	cacheStore := cache.NewStore()
 	svc := mcpbridge.NewService(cacheStore, cfg.ToolsetEncryptionKey, cfg.AllowedToolCIDRs)
@@ -78,7 +82,7 @@ func main() {
 
 	port := cfg.Port
 	log.Printf("MCP Bridge Service starting on :%s", port)
-	if err := router.Run(":" + port); err != nil {
+	if err := httpserver.New(":"+port, router).ListenAndServe(); err != nil {
 		log.Fatalf("MCP Bridge Service error: %v", err)
 	}
 }
