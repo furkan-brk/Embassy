@@ -1,6 +1,7 @@
 package models
 
 import (
+	"encoding/json"
 	"time"
 
 	"gorm.io/gorm"
@@ -26,6 +27,23 @@ type ToolSet struct {
 	SpecURL string `gorm:"column:spec_url" json:"spec_url"`          // OpenAPI source, if any
 	// SpecJSON caches the normalised spec so re-imports/diffs don't re-fetch.
 	SpecJSON string `gorm:"column:spec_json;type:text" json:"-"`
+
+	// Kind selects how ToolDefs are sourced and how Executor.Call reaches the
+	// upstream: "openapi" (default) derives tools from an OpenAPI/Swagger spec
+	// and calls them as REST requests (PathTemplate/HTTPMethod); "native_mcp"
+	// takes tools verbatim from the upstream's own tools/list response and
+	// forwards calls as MCP JSON-RPC (see mcpbridge-service's executor.go).
+	Kind string `gorm:"column:kind;default:'openapi'" json:"kind"`
+	// McpURL is the upstream's MCP JSON-RPC endpoint when Kind=="native_mcp".
+	// Empty for "openapi" toolsets (BaseURL/SpecURL are used instead).
+	McpURL string `gorm:"column:mcp_url" json:"mcp_url,omitempty"`
+	// EnabledTools is an optional JSON array of tool names this toolset exposes
+	// — a subset allow-list. Empty/nil means all tools from the upstream (the
+	// pre-existing behaviour for "openapi" toolsets, kept as the default here
+	// too). Meant for upstreams with a large tool surface (e.g. Miro's native
+	// MCP server exposes dozens of tools) where exposing everything would bloat
+	// every chat turn's / Legend node's tool list.
+	EnabledTools json.RawMessage `gorm:"column:enabled_tools;type:text" json:"enabled_tools,omitempty"`
 
 	// Auth applied to every upstream call. CredentialEnc is AES-GCM ciphertext
 	// (pkg/crypto) — never serialised to JSON.

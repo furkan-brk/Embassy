@@ -25,6 +25,26 @@
 //	DISCOVER_PROJECT_DIR          directory to walk for OpenAPI/Swagger spec files
 //	DISCOVER_ALLOW_CIDRS          extra CIDRs to add to the SSRF allow-list
 //	DISCOVER_CONCURRENCY          parallel probe/dial cap (default 32)
+//
+// Runner (all opt-in; the embassy stays exactly as above unless
+// PLATFORM_BASE_URL, PLATFORM_API_KEY and PLATFORM_BASE_ID are ALL set — see
+// embassy.Config.Enabled). When enabled, this embassy also runs a local LLM
+// tool-use loop against its own MCP tools, syncs assignments from the
+// platform, and delivers operator-approved reports back:
+//
+//	PLATFORM_BASE_URL   platform API root, e.g. https://api.agenttale.io
+//	PLATFORM_API_KEY    agst_ key scoped read:assignments + submit:report
+//	PLATFORM_BASE_ID    this embassy's McpBase id on the platform
+//	STATE_DIR           report/assignment store (default ./mcpbase-state)
+//	SYNC_INTERVAL       assignment poll cadence (default 5m)
+//	SCHEDULE_TICK       how often the schedule loop checks for due assignments (default 30s)
+//	LLM_PROVIDER/LLM_BASE_URL/LLM_MODEL/LLM_API_KEY  see shared/pkg/llm.FromEnv
+//	MAX_TOOL_TURNS      tool-use turns per run (default 5)
+//	MCP_ADMIN_TOKEN     bearer token for the local approval surface at
+//	                    POST /admin/mcp; empty means that route is not mounted
+//	                    at all, so reports pile up as pending_approval forever
+//	RUNNER_AUTO_APPROVE "true" skips local approval — dangerous, off by default
+//	RUNNER_MAX_CONCURRENT reserved for future concurrent runs (default 1)
 package main
 
 import (
@@ -42,12 +62,19 @@ import (
 	"time"
 
 	"github.com/agenttale/mcpbase-service/discover"
+	"github.com/agenttale/mcpbase-service/embassy"
 	"github.com/agenttale/mcpbridge-service/mcpbridge/openapi"
 	"github.com/agenttale/shared/pkg/discovery"
 	"github.com/agenttale/shared/pkg/httpserver"
+	"github.com/agenttale/shared/pkg/llm"
 	"github.com/agenttale/shared/pkg/mcp"
 	"github.com/agenttale/shared/pkg/netguard"
 )
+
+// runnerVersion is reported to the platform on every sync (X-Runner-Version)
+// and surfaced back through McpBase.RunnerVersion for the TUI/web "runner
+// connected" indicator.
+const runnerVersion = "mcpbase-embassy/0.1"
 
 const (
 	maxRequestBody  = 2 << 20   // 2 MiB inbound JSON-RPC body
@@ -99,21 +126,90 @@ func main() {
 		disc:     disc,
 		http:     &http.Client{Timeout: 30 * time.Second},
 	}
-	token := os.Getenv("MCP_TOKEN")
+	mcpToken := os.Getenv("MCP_TOKEN")
 
+	// Runner wiring is entirely opt-in: without all three PLATFORM_* values the
+	// binary below behaves exactly as it did before this feature existed (see
+	// TestZeroConfigStillTwoRoutes) — no store, no outbound calls, no admin
+	// route.
+	rcfg := embassy.ConfigFromEnv()
+	var (
+		runnerStore  embassy.Store
+		provider     llm.Provider
+		adminHandler *embassy.AdminHandler
+	)
+	if rcfg.Enabled() {
+		var err error
+		provider, err = llm.FromEnv()
+		if err != nil {
+			log.Fatalf("embassy: %v", err)
+		}
+		runnerStore, err = embassy.NewFileStore(rcfg.StateDir)
+		if err != nil {
+			log.Fatalf("embassy: state store: %v", err)
+		}
+		runner := embassy.NewRunner(provider, h, runnerStore, rcfg.MaxToolTurns, rcfg.RunnerAutoApprove)
+		client := embassy.NewPlatformClient(rcfg.PlatformBaseURL, rcfg.PlatformAPIKey, rcfg.PlatformBaseID)
+		deliverer := embassy.NewDeliverer(runnerStore, client, 0)
+
+		go runner.SyncLoop(context.Background(), client, rcfg.SyncInterval, runnerVersion)
+		go runner.ScheduleLoop(context.Background(), rcfg.ScheduleTick)
+		go deliverer.Run(context.Background())
+
+		if rcfg.AdminEnabled() {
+			adminHandler = embassy.NewAdminHandler(runnerStore, runner, provider.Name(), provider.Model())
+			log.Printf("embassy: local approval surface mounted at POST /admin/mcp")
+		} else {
+			log.Printf("embassy: runner enabled but MCP_ADMIN_TOKEN is empty — " +
+				"no local approval surface will be mounted, so reports will accumulate as pending_approval forever")
+		}
+		log.Printf("embassy: runner enabled (provider=%s model=%s), syncing %s from %s every %s",
+			provider.Name(), provider.Model(), rcfg.PlatformBaseID, rcfg.PlatformBaseURL, rcfg.SyncInterval)
+	}
+
+	mux := newMux(h, mcpToken, adminHandler, rcfg.MCPAdminToken, runnerStore, provider)
+
+	log.Printf("mcpbase %q serving %d tools for %s on :%s", name, len(doc.Tools), upstream, port)
+	if err := httpserver.New(":"+port, mux).ListenAndServe(); err != nil {
+		log.Fatalf("mcpbase error: %v", err)
+	}
+}
+
+// newMux builds the routing table. Split out of main so a test can assert the
+// zero-config route set (health + mcp only, no admin route) without an env or
+// a live listener — that assertion is the backward-compatibility contract for
+// every embassy already deployed without the runner env.
+func newMux(h *baseHandler, mcpToken string, admin *embassy.AdminHandler, adminToken string, store embassy.Store, provider llm.Provider) *http.ServeMux {
 	mux := http.NewServeMux()
-	mux.HandleFunc("/health", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprintf(w, `{"status":"ok","project":%q,"tools":%d}`, h.name, len(h.doc.Tools))
-	})
-	mux.HandleFunc("/mcp", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/health", healthHandler(h, store, provider))
+	mux.HandleFunc("/mcp", serveMCP(h, mcpToken))
+	if admin != nil {
+		// Mounting is itself conditional on MCP_ADMIN_TOKEN (embassy.Config.
+		// AdminEnabled), so adminToken is never empty here — but serveMCP still
+		// enforces it explicitly rather than trusting that invariant blindly.
+		mux.HandleFunc("/admin/mcp", serveMCP(admin, adminToken))
+	}
+	return mux
+}
+
+// serveMCP wires one mcp.Handler onto the standard JSON-RPC-over-HTTP
+// envelope: POST only, an optional constant-time bearer check, a bounded
+// body read, mcp.HandleRaw, and a JSON response (or 202 for a notification).
+// Used for both the project's /mcp and the operator's /admin/mcp — the only
+// difference between the two routes is which Handler and which token they
+// carry.
+func serveMCP(h mcp.Handler, token string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "POST only", http.StatusMethodNotAllowed)
 			return
 		}
-		if token != "" && r.Header.Get("Authorization") != "Bearer "+token {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
-			return
+		if token != "" {
+			presented := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+			if !embassy.ConstantTimeTokenEqual(presented, token) {
+				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				return
+			}
 		}
 		body, err := io.ReadAll(io.LimitReader(r.Body, maxRequestBody))
 		if err != nil {
@@ -127,11 +223,53 @@ func main() {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(resp)
-	})
+	}
+}
 
-	log.Printf("mcpbase %q serving %d tools for %s on :%s", name, len(doc.Tools), upstream, port)
-	if err := httpserver.New(":"+port, mux).ListenAndServe(); err != nil {
-		log.Fatalf("mcpbase error: %v", err)
+// healthPayload is additive over the pre-runner shape: Runner is omitted
+// entirely (omitempty on a nil pointer) unless the runner env is configured,
+// so an existing monitor parsing {"status","project","tools"} keeps working
+// unchanged.
+type healthPayload struct {
+	Status  string        `json:"status"`
+	Project string        `json:"project"`
+	Tools   int           `json:"tools"`
+	Runner  *runnerHealth `json:"runner,omitempty"`
+}
+
+type runnerHealth struct {
+	PendingApproval int    `json:"pending_approval"`
+	Outbox          int    `json:"outbox"`
+	Dead            int    `json:"dead"`
+	Provider        string `json:"provider"`
+	Model           string `json:"model"`
+}
+
+func healthHandler(h *baseHandler, store embassy.Store, provider llm.Provider) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		payload := healthPayload{Status: "ok", Project: h.name, Tools: len(h.doc.Tools)}
+		if store != nil {
+			rh := &runnerHealth{}
+			if provider != nil {
+				rh.Provider = provider.Name()
+				rh.Model = provider.Model()
+			}
+			if reports, err := store.ListReports(nil); err == nil {
+				for _, r := range reports {
+					switch r.State {
+					case embassy.StateReportPendingApproval:
+						rh.PendingApproval++
+					case embassy.StateReportApproved, embassy.StateReportDelivering:
+						rh.Outbox++
+					case embassy.StateReportDead:
+						rh.Dead++
+					}
+				}
+			}
+			payload.Runner = rh
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(payload)
 	}
 }
 

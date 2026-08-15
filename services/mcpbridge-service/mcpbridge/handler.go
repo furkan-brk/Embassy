@@ -58,6 +58,44 @@ func (h *Handler) CreateToolSet(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"toolset": ts, "tools": defs})
 }
 
+// ImportMCPRequest is the POST /api/v1/toolsets/import-mcp payload.
+type ImportMCPRequest struct {
+	Name        string `json:"name" binding:"required"`
+	Description string `json:"description"`
+	McpURL      string `json:"mcp_url" binding:"required"`
+	// AuthParamName is the header carrying AuthToken (default Authorization);
+	// AuthToken is sent verbatim, so a bearer token includes the "Bearer "
+	// prefix. Stored AES-GCM encrypted, never returned.
+	AuthParamName string `json:"auth_param_name"`
+	AuthToken     string `json:"auth_token"`
+	// EnabledTools optionally restricts which upstream tools are callable.
+	// Omitted/empty exposes all of them.
+	EnabledTools []string `json:"enabled_tools"`
+}
+
+// ImportMCPToolSet handles POST /api/v1/toolsets/import-mcp (admin only —
+// enforced by the AdminOnly middleware on the route). Sibling of CreateToolSet
+// for upstreams that already speak MCP; same response shape.
+func (h *Handler) ImportMCPToolSet(c *gin.Context) {
+	var req ImportMCPRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	ts, err := h.svc.ImportFromMCP(c.Request.Context(), c.GetString("wallet"),
+		req.Name, req.Description, req.McpURL, req.AuthParamName, req.AuthToken, req.EnabledTools)
+	if err != nil {
+		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		return
+	}
+	_, defs, err := h.svc.GetBySlug(ts.Slug)
+	if err != nil {
+		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"toolset": ts, "tools": defs})
+}
+
 // ListToolSets handles GET /api/v1/toolsets — published plus the caller's own.
 func (h *Handler) ListToolSets(c *gin.Context) {
 	sets, err := h.svc.ListToolSets(c.GetString("wallet"))

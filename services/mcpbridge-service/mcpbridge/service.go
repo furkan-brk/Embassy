@@ -16,6 +16,7 @@ import (
 	"github.com/agenttale/shared/pkg/cache"
 	pkgcrypto "github.com/agenttale/shared/pkg/crypto"
 	"github.com/agenttale/shared/pkg/database"
+	"github.com/agenttale/shared/pkg/mcp"
 	"github.com/agenttale/shared/pkg/models"
 	"github.com/agenttale/shared/pkg/netguard"
 	"gorm.io/gorm"
@@ -31,6 +32,10 @@ const specFetchLimit = 4 << 20 // 4 MiB
 var (
 	ErrNotFound  = errors.New("mcpbridge: toolset not found")
 	ErrForbidden = errors.New("mcpbridge: not the owner")
+	// ErrToolNotEnabled marks a call to a tool the toolset's EnabledTools
+	// allow-list excludes. Surfaced as an IsError tool result (like every other
+	// protocol-level refusal here), never charged.
+	ErrToolNotEnabled = errors.New("mcpbridge: tool not enabled on this toolset")
 )
 
 // Service owns ToolSet/ToolDef persistence and spec imports.
@@ -39,6 +44,9 @@ type Service struct {
 	encKey string
 	guard  *netguard.Guard
 	http   *http.Client
+	// mcpc talks JSON-RPC to native MCP upstreams (Kind=="native_mcp"), behind
+	// the same SSRF guard as every other outbound call.
+	mcpc *mcp.Client
 }
 
 // NewService wires the toolset registry. encryptionKey is the AES-GCM master
@@ -46,11 +54,13 @@ type Service struct {
 // bridge itself). allowedCIDRs re-permits otherwise-blocked private ranges for
 // every outbound URL (spec fetches here, tool calls in the executor).
 func NewService(cacheStore *cache.Store, encryptionKey string, allowedCIDRs []string) *Service {
+	guard := netguard.New(allowedCIDRs)
 	return &Service{
 		cache:  cacheStore,
 		encKey: encryptionKey,
-		guard:  netguard.New(allowedCIDRs),
+		guard:  guard,
 		http:   &http.Client{Timeout: 20 * time.Second},
+		mcpc:   mcp.NewClient(guard),
 	}
 }
 

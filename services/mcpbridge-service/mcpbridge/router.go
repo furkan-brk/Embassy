@@ -25,6 +25,7 @@ func RegisterRoutes(v1 *gin.RouterGroup, root gin.IRouter, h *Handler, mh *MCPHa
 	toolsets.GET("", optionalAuth, h.ListToolSets)
 	toolsets.GET("/:slug", optionalAuth, h.GetToolSet)
 	toolsets.POST("", authMW, middleware.AdminOnly(isAdmin), createRL.WalletMiddleware(), h.CreateToolSet)
+	toolsets.POST("/import-mcp", authMW, middleware.AdminOnly(isAdmin), createRL.WalletMiddleware(), h.ImportMCPToolSet)
 	toolsets.POST("/infer", authMW, middleware.AdminOnly(isAdmin), createRL.WalletMiddleware(), h.InferToolSet)
 	toolsets.POST("/:slug/publish", authMW, h.PublishToolSet)
 	toolsets.POST("/:slug/tools/:toolId/approve", authMW, h.ApproveTool)

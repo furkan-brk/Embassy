@@ -127,6 +127,29 @@ func (in *Introspector) DiscoverServices(ctx context.Context, base *models.McpBa
 	return candidates, nil
 }
 
+// ListMCPTools runs the MCP handshake and returns the raw tool list — the
+// server-side proxy's read half. Unlike fetchMCPProfile it does not flatten
+// into a ProjectProfile; the caller wants the tools themselves.
+func (in *Introspector) ListMCPTools(ctx context.Context, base *models.McpBase, authToken string) ([]mcp.Tool, error) {
+	if strings.TrimSpace(base.McpURL) == "" {
+		return nil, fmt.Errorf("this base has no mcp_url on record")
+	}
+	server, err := in.mcp.Introspect(ctx, base.McpURL, base.AuthHeader, authToken)
+	if err != nil {
+		return nil, err
+	}
+	return server.Tools, nil
+}
+
+// CallMCPTool invokes one tool on the base — the server-side proxy's write
+// half. authToken is used for this one call and never returned to the caller.
+func (in *Introspector) CallMCPTool(ctx context.Context, base *models.McpBase, authToken, name string, args map[string]any) (*mcp.CallResult, error) {
+	if strings.TrimSpace(base.McpURL) == "" {
+		return nil, fmt.Errorf("this base has no mcp_url on record")
+	}
+	return in.mcp.CallTool(ctx, base.McpURL, base.AuthHeader, authToken, name, args)
+}
+
 // fetchMCPProfile runs the MCP handshake and flattens the tool list.
 func (in *Introspector) fetchMCPProfile(ctx context.Context, base *models.McpBase, authToken string) (*ProjectProfile, error) {
 	server, err := in.mcp.Introspect(ctx, base.McpURL, base.AuthHeader, authToken)

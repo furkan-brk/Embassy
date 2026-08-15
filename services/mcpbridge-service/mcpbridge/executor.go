@@ -73,6 +73,12 @@ func (e *Executor) Call(ctx context.Context, ts *models.ToolSet, defs []models.T
 		return mcp.TextResult("unknown or inactive tool: "+toolName, true), nil
 	}
 
+	// A tool outside the toolset's allow-list is refused before the quota and
+	// spend gate: the caller must not burn credits on a call we won't make.
+	if !toolEnabled(ts, def.Name) {
+		return mcp.TextResult(ErrToolNotEnabled.Error()+": "+toolName, true), nil
+	}
+
 	// --- Spend gate: non-owners pay SpendCost per call. -------------------
 	charge := ts.OwnerWallet != callerWallet && ts.SpendCost > 0
 	if charge {
@@ -102,16 +108,29 @@ func (e *Executor) Call(ctx context.Context, ts *models.ToolSet, defs []models.T
 		}
 	}
 
-	// --- Build + run the upstream request. --------------------------------
-	req, err := e.buildRequest(ctx, ts, def, args)
-	if err != nil {
-		e.writeLog(ts, def.Name, callerWallet, source, 0, "error", 0, "", err.Error(), started)
-		return mcp.TextResult("request build failed: "+err.Error(), true), nil
+	// --- Run the upstream call. -------------------------------------------
+	// Two shapes, one wrapper: a native_mcp toolset forwards JSON-RPC
+	// tools/call to its own MCP endpoint, everything else builds a REST
+	// request from the OpenAPI-derived tool definition. Both go through the
+	// SSRF guard and land back here as (body, statusCode).
+	var (
+		body       []byte
+		statusCode int
+		err        error
+	)
+	if ts.Kind == KindNativeMCP {
+		body, statusCode, err = e.callNativeMCP(ctx, ts, def, args)
+	} else {
+		var req *http.Request
+		req, err = e.buildRequest(ctx, ts, def, args)
+		if err != nil {
+			e.writeLog(ts, def.Name, callerWallet, source, 0, "error", 0, "", err.Error(), started)
+			return mcp.TextResult("request build failed: "+err.Error(), true), nil
+		}
+		// The guard validates the final URL and owns the transport, including
+		// redirect checks and DNS-rebinding protection.
+		body, statusCode, err = e.svc.guard.Do(e.http, req, maxUpstreamBody)
 	}
-
-	// The guard validates the final URL and owns the transport, including
-	// redirect checks and DNS-rebinding protection.
-	body, statusCode, err := e.svc.guard.Do(e.http, req, maxUpstreamBody)
 	if err != nil {
 		e.writeLog(ts, def.Name, callerWallet, source, 0, "error", 0, "", err.Error(), started)
 		return mcp.TextResult("upstream call failed: "+err.Error(), true), nil
@@ -146,10 +165,52 @@ func (e *Executor) Call(ctx context.Context, ts *models.ToolSet, defs []models.T
 	if len(text) > maxResultChars {
 		text = text[:maxResultChars] + fmt.Sprintf("\n... [truncated %d bytes]", len(body)-maxResultChars)
 	}
-	if isErr {
+	if isErr && ts.Kind != KindNativeMCP {
 		text = fmt.Sprintf("HTTP %d\n%s", statusCode, text)
 	}
 	return mcp.TextResult(text, isErr), nil
+}
+
+// callNativeMCP forwards one tools/call to the toolset's own MCP endpoint and
+// flattens the result into the (body, statusCode) shape the REST path returns.
+// A tool-level error (isError) becomes HTTP 400 — the upstream served the call,
+// so it is charged like a 4xx REST response; transport and JSON-RPC failures
+// come back as a Go error and stay free.
+func (e *Executor) callNativeMCP(ctx context.Context, ts *models.ToolSet, def *models.ToolDef, args map[string]any) ([]byte, int, error) {
+	endpoint := ts.McpURL
+	if endpoint == "" {
+		endpoint = ts.BaseURL
+	}
+	authHeader, authToken := "", ""
+	if ts.AuthType != "" && ts.AuthType != "none" && ts.CredentialEnc != "" {
+		cred, err := pkgcrypto.Decrypt(ts.CredentialEnc, e.svc.encKey)
+		if err != nil {
+			return nil, 0, fmt.Errorf("credential decrypt failed (key changed?): %w", err)
+		}
+		authToken = cred
+		authHeader = ts.AuthParamName
+		if authHeader == "" {
+			authHeader = defaultAuthHeader
+		}
+	}
+
+	// The MCP client validates the URL through the same SSRF guard and owns the
+	// transport; bound the exchange so a slow upstream can't pin a worker.
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+
+	res, err := e.svc.mcpc.CallTool(ctx, endpoint, authHeader, authToken, def.Name, args)
+	if err != nil {
+		return nil, 0, err
+	}
+	var sb strings.Builder
+	for _, b := range res.Content {
+		sb.WriteString(b.Text)
+	}
+	if res.IsError {
+		return []byte(sb.String()), http.StatusBadRequest, nil
+	}
+	return []byte(sb.String()), http.StatusOK, nil
 }
 
 // buildRequest assembles the upstream HTTP request from the tool definition

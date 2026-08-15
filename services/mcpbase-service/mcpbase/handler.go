@@ -19,11 +19,19 @@ func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
 // writeErr maps service sentinel errors to HTTP status codes.
 func writeErr(c *gin.Context, err error) {
 	switch {
-	case errors.Is(err, ErrBaseNotFound), errors.Is(err, ErrRunNotFound):
+	case errors.Is(err, ErrBaseNotFound), errors.Is(err, ErrRunNotFound),
+		errors.Is(err, ErrAssignmentNotFound), errors.Is(err, ErrAgentNotFound),
+		errors.Is(err, ErrReportNotFound):
 		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 	case errors.Is(err, ErrInsufficientCredits):
 		c.JSON(http.StatusPaymentRequired, gin.H{"error": err.Error()})
-	case errors.Is(err, ErrUnknownCase), errors.Is(err, ErrBaseCount), errors.Is(err, ErrRunNotFinished):
+	case errors.Is(err, ErrRunnerKeyMismatch):
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+	case errors.Is(err, ErrReportTooLarge):
+		c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": err.Error()})
+	case errors.Is(err, ErrUnknownCase), errors.Is(err, ErrBaseCount), errors.Is(err, ErrRunNotFinished),
+		errors.Is(err, ErrReportTimestamp), errors.Is(err, ErrReportInvalid),
+		errors.Is(err, ErrInvalidSchedule):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 	case errors.Is(err, ErrInputUnavailable):
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})

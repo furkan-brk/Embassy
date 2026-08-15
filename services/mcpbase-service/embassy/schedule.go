@@ -1,0 +1,127 @@
+package embassy
+
+import (
+	"context"
+	"log"
+	"time"
+
+	"github.com/robfig/cron/v3"
+)
+
+// cronParser mirrors workspace-service's parser exactly — 5 fields, no seconds
+// — so an operator writing a cron expression for either system uses the same
+// syntax.
+var cronParser = cron.NewParser(cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow)
+
+// ScheduleLoop fires assignments whose cron expression has come due, stamping
+// LastRunAt/NextRunAt back into the store, until ctx is cancelled. It mirrors
+// SyncLoop's ticker shape but ticks far more often, since a minute-resolution
+// cron schedule needs sub-minute checking to land on the right minute.
+//
+// No locking beyond the store's own mutex is needed here, unlike the
+// DB-backed scheduler in workspace-service (which guards against replicas
+// racing to fire the same schedule): the embassy is a single process running
+// exactly one ScheduleLoop, and RunAssignment is called synchronously inside
+// it, so a double-fire is structurally impossible.
+func (r *Runner) ScheduleLoop(ctx context.Context, tickInterval time.Duration) {
+	if tickInterval <= 0 {
+		tickInterval = DefaultScheduleTick
+	}
+	ticker := time.NewTicker(tickInterval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			r.tickSchedule(ctx)
+		}
+	}
+}
+
+// tickSchedule is one pass over the snapshot: schedule what is new, run what is
+// due, persist the result. A single bad assignment never stops the others.
+func (r *Runner) tickSchedule(ctx context.Context) {
+	assignments, err := r.store.LoadAssignments()
+	if err != nil {
+		log.Printf("embassy: schedule tick: load assignments: %v", err)
+		return
+	}
+
+	// UTC, because the TUI labels every rendered schedule time "UTC"
+	// unconditionally (cron_prose in apps/tui/src/ui/widgets.rs). Computing
+	// due-ness in local time would make that display lie about when a run
+	// actually fires.
+	now := time.Now().UTC()
+	changed := false
+
+	for i := range assignments {
+		a := &assignments[i]
+		if a.Schedule == "" || !a.Enabled {
+			continue
+		}
+		sched, err := cronParser.Parse(a.Schedule)
+		if err != nil {
+			log.Printf("embassy: schedule tick: assignment %d has an invalid cron expression %q: %v", a.ID, a.Schedule, err)
+			continue
+		}
+		// First sight of a schedule plans the next slot rather than firing
+		// immediately — an operator adding a nightly job must not get a run
+		// the moment the embassy notices it.
+		if a.NextRunAt == nil {
+			next := sched.Next(now)
+			a.NextRunAt = &next
+			changed = true
+			continue
+		}
+		if a.NextRunAt.After(now) {
+			continue
+		}
+
+		if _, err := r.RunAssignment(ctx, *a); err != nil {
+			// NextRunAt still advances below: a persistently failing
+			// assignment must not retry on every tick forever, it gets its
+			// next scheduled slot like a successful run would.
+			log.Printf("embassy: schedule tick: run assignment %d: %v", a.ID, err)
+		}
+		lastRun := now
+		next := sched.Next(now)
+		a.LastRunAt = &lastRun
+		a.NextRunAt = &next
+		changed = true
+	}
+
+	if changed {
+		if err := r.store.SaveAssignments(assignments); err != nil {
+			log.Printf("embassy: schedule tick: persist run state: %v", err)
+		}
+	}
+}
+
+// mergeAssignments reconciles a fresh platform snapshot with what the store
+// already holds. Platform-owned content (prompt, schedule, enabled flag, …)
+// always comes from incoming — the platform is the source of truth for what an
+// assignment says. Locally-owned run state (NextRunAt, LastRunAt) is carried
+// over from existing, since only ScheduleLoop computes it and a sync must not
+// erase it. A changed Schedule drops NextRunAt so the next tick recomputes it
+// against the new expression instead of firing at a stale time. An assignment
+// missing from incoming was deleted upstream and is dropped: membership always
+// follows the platform.
+func mergeAssignments(incoming, existing []Assignment) []Assignment {
+	byID := make(map[uint]Assignment, len(existing))
+	for _, e := range existing {
+		byID[e.ID] = e
+	}
+	merged := make([]Assignment, 0, len(incoming))
+	for _, a := range incoming {
+		if prev, ok := byID[a.ID]; ok {
+			if prev.Schedule == a.Schedule {
+				a.NextRunAt = prev.NextRunAt
+			}
+			a.LastRunAt = prev.LastRunAt
+		}
+		merged = append(merged, a)
+	}
+	return merged
+}

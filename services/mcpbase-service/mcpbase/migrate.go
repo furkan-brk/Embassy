@@ -17,6 +17,8 @@ func Migrate() {
 	if err := database.DB.AutoMigrate(
 		&models.McpBase{},
 		&models.CaseRun{},
+		&models.BaseAssignment{},
+		&models.BaseReport{},
 	); err != nil {
 		log.Fatalf("MCP Base Service migration failed: %v", err)
 	}
