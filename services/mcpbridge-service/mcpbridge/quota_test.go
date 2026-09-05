@@ -90,11 +90,11 @@ func TestExecutorQuotaGate(t *testing.T) {
 	exec := NewExecutor(svc, LocalSpendGate{})
 
 	// First non-owner call consumes the whole daily budget.
-	if res, err := exec.Call(context.Background(), ts, defs, "0xcaller", "mcp", "getItem", map[string]any{"id": 1}); err != nil || res.IsError {
+	if res, err := exec.Call(context.Background(), ts, defs, "0xcaller", "mcp", "getItem", map[string]any{"id": 1}, 0); err != nil || res.IsError {
 		t.Fatalf("first call: res=%+v err=%v", res, err)
 	}
 	// Second call is over quota → denied before spend.
-	res, err := exec.Call(context.Background(), ts, defs, "0xcaller", "mcp", "getItem", map[string]any{"id": 2})
+	res, err := exec.Call(context.Background(), ts, defs, "0xcaller", "mcp", "getItem", map[string]any{"id": 2}, 0)
 	if err != nil || !res.IsError {
 		t.Fatalf("quota-exceeded call should be a denied error result: res=%+v err=%v", res, err)
 	}

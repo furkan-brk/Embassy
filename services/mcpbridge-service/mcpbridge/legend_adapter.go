@@ -29,15 +29,17 @@ func NewLegendToolRunner(svc *Service, exec *Executor) *LegendToolRunner {
 
 // ListTools returns Claude tool definitions for every toolset slug the wallet
 // may use (its own or published ones). Unknown/forbidden slugs are skipped —
-// a stale node reference shouldn't fail the whole workflow.
-func (r *LegendToolRunner) ListTools(ctx context.Context, wallet string, slugs []string) ([]claude.Tool, error) {
+// a stale node reference shouldn't fail the whole workflow. agentID > 0
+// additionally requires an enabled grant for that agent; 0 means no agent
+// context and behaves exactly as before.
+func (r *LegendToolRunner) ListTools(ctx context.Context, wallet string, agentID uint, slugs []string) ([]claude.Tool, error) {
 	var tools []claude.Tool
 	for _, slug := range slugs {
 		ts, defs, err := r.svc.GetBySlug(slug)
 		if err != nil {
 			continue
 		}
-		if ts.Visibility != "published" && ts.OwnerWallet != wallet {
+		if !r.svc.CanAccess(ts, wallet, agentID) {
 			continue
 		}
 		for _, d := range defs {
@@ -64,7 +66,7 @@ func (r *LegendToolRunner) ListTools(ctx context.Context, wallet string, slugs [
 
 // CallTool routes a namespaced tool call back to its toolset and executes it
 // through the spend-gated executor with source="legend".
-func (r *LegendToolRunner) CallTool(ctx context.Context, wallet, name string, args map[string]any) (string, bool, error) {
+func (r *LegendToolRunner) CallTool(ctx context.Context, wallet string, agentID uint, name string, args map[string]any) (string, bool, error) {
 	slug, toolName, ok := strings.Cut(name, legendToolSeparator)
 	if !ok {
 		return "", false, fmt.Errorf("malformed tool name %q", name)
@@ -73,10 +75,10 @@ func (r *LegendToolRunner) CallTool(ctx context.Context, wallet, name string, ar
 	if err != nil {
 		return "", false, fmt.Errorf("toolset %q not found", slug)
 	}
-	if ts.Visibility != "published" && ts.OwnerWallet != wallet {
+	if !r.svc.CanAccess(ts, wallet, agentID) {
 		return "", false, fmt.Errorf("toolset %q not accessible", slug)
 	}
-	res, err := r.exec.Call(ctx, ts, defs, wallet, "legend", toolName, args)
+	res, err := r.exec.Call(ctx, ts, defs, wallet, "legend", toolName, args, agentID)
 	if err != nil {
 		return "", false, err
 	}

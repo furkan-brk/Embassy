@@ -115,5 +115,9 @@ func (s *toolsetSession) ListTools(ctx context.Context) ([]mcp.Tool, error) {
 }
 
 func (s *toolsetSession) CallTool(ctx context.Context, name string, args map[string]any) (*mcp.CallResult, error) {
-	return s.exec.Call(ctx, s.ts, s.defs, s.wallet, "mcp", name, args)
+	// TODO(agent-grants): this HTTP surface has no agent context yet, so 0 keeps
+	// the pre-grant behaviour. When external MCP clients need to act as a
+	// specific agent, carry the id here (query param or header) and thread it
+	// through toolsetSession.
+	return s.exec.Call(ctx, s.ts, s.defs, s.wallet, "mcp", name, args, 0)
 }

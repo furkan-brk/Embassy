@@ -13,6 +13,7 @@ import (
 	"github.com/agenttale/shared/pkg/config"
 	"github.com/agenttale/shared/pkg/database"
 	"github.com/agenttale/shared/pkg/httpserver"
+	"github.com/agenttale/shared/pkg/httputil"
 	"github.com/agenttale/shared/pkg/middleware"
 	"github.com/agenttale/shared/pkg/netguard"
 	"github.com/agenttale/shared/pkg/safego"
@@ -23,6 +24,9 @@ import (
 func main() {
 	_ = godotenv.Load()
 	cfg := config.Load()
+	// Needed by the agent-ownership lookup below: agent-service's /internal
+	// routes are gated on this shared token (parity with the other svc mains).
+	httputil.InternalToken = cfg.InternalServiceToken
 	middleware.ConfigureRedis(cfg.RedisURL)
 
 	// Async DB connect — HTTP server starts immediately so healthcheck passes.
@@ -44,6 +48,10 @@ func main() {
 			log.Printf("[mcpbridge] on-chain spend gate enabled (contract=%s)", cfg.CreditsContract)
 		}
 	})
+	// v3.67: per-agent toolset grants verify agent ownership through
+	// agent-service's GET /internal/agents/:id/owner (shared internal token).
+	svc.SetAgentOwnerLookup(mcpbridge.NewHTTPAgentOwnerLookup(cfg.AgentServiceURL))
+
 	exec := mcpbridge.NewExecutor(svc, gate)
 	svc.StartHealthChecker(exec)
 
