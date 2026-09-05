@@ -200,7 +200,7 @@ func TestExecutorNativeMCPCall(t *testing.T) {
 	exec := NewExecutor(svc, LocalSpendGate{})
 
 	res, err := exec.Call(context.Background(), ts, defs, "0xcaller", "mcp", "board_create",
-		map[string]any{"title": "Sprint"})
+		map[string]any{"title": "Sprint"}, 0)
 	if err != nil {
 		t.Fatalf("Call: %v", err)
 	}
@@ -237,7 +237,7 @@ func TestExecutorNativeMCPToolError(t *testing.T) {
 	db.Create(&models.User{WalletAddress: "0xcaller", Credits: 50})
 	exec := NewExecutor(svc, LocalSpendGate{})
 
-	res, err := exec.Call(context.Background(), ts, defs, "0xcaller", "mcp", "board_list", nil)
+	res, err := exec.Call(context.Background(), ts, defs, "0xcaller", "mcp", "board_list", nil, 0)
 	if err != nil {
 		t.Fatalf("Call: %v", err)
 	}
@@ -264,7 +264,7 @@ func TestExecutorNativeMCPToolNotEnabled(t *testing.T) {
 	db.Create(&models.User{WalletAddress: "0xcaller", Credits: 50})
 	exec := NewExecutor(svc, LocalSpendGate{})
 
-	res, err := exec.Call(context.Background(), ts, defs, "0xcaller", "mcp", "board_list", nil)
+	res, err := exec.Call(context.Background(), ts, defs, "0xcaller", "mcp", "board_list", nil, 0)
 	if err != nil {
 		t.Fatalf("Call: %v", err)
 	}
@@ -287,7 +287,7 @@ func TestExecutorNativeMCPToolNotEnabled(t *testing.T) {
 
 	// The allow-listed tool still works.
 	if res, err := exec.Call(context.Background(), ts, defs, "0xcaller", "mcp", "board_create",
-		map[string]any{"title": "x"}); err != nil || res.IsError {
+		map[string]any{"title": "x"}, 0); err != nil || res.IsError {
 		t.Fatalf("allow-listed tool: res=%+v err=%v", res, err)
 	}
 }
@@ -304,10 +304,10 @@ func TestExecutorNativeMCPQuota(t *testing.T) {
 	db.Create(&models.User{WalletAddress: "0xcaller", Credits: 50})
 	exec := NewExecutor(svc, LocalSpendGate{})
 
-	if res, err := exec.Call(context.Background(), ts, defs, "0xcaller", "mcp", "board_list", nil); err != nil || res.IsError {
+	if res, err := exec.Call(context.Background(), ts, defs, "0xcaller", "mcp", "board_list", nil, 0); err != nil || res.IsError {
 		t.Fatalf("first call: res=%+v err=%v", res, err)
 	}
-	res, err := exec.Call(context.Background(), ts, defs, "0xcaller", "mcp", "board_list", nil)
+	res, err := exec.Call(context.Background(), ts, defs, "0xcaller", "mcp", "board_list", nil, 0)
 	if err != nil || !res.IsError {
 		t.Fatalf("quota-exceeded call should be denied: res=%+v err=%v", res, err)
 	}
@@ -331,7 +331,7 @@ func TestLegendRunnerNativeMCP(t *testing.T) {
 	ts, _ := importNativeToolSet(t, svc, srv.URL, nil)
 	runner := NewLegendToolRunner(svc, NewExecutor(svc, LocalSpendGate{}))
 
-	tools, err := runner.ListTools(context.Background(), "0xowner", []string{ts.Slug})
+	tools, err := runner.ListTools(context.Background(), "0xowner", 0, []string{ts.Slug})
 	if err != nil {
 		t.Fatalf("ListTools: %v", err)
 	}
@@ -346,7 +346,7 @@ func TestLegendRunnerNativeMCP(t *testing.T) {
 	}
 
 	// Owner calls are free, so this also exercises the ungated path.
-	text, isErr, err := runner.CallTool(context.Background(), "0xowner",
+	text, isErr, err := runner.CallTool(context.Background(), "0xowner", 0,
 		ts.Slug+"__board_create", map[string]any{"title": "Legend"})
 	if err != nil || isErr {
 		t.Fatalf("CallTool: text=%q isErr=%v err=%v", text, isErr, err)

@@ -161,7 +161,7 @@ func TestExecutorCall(t *testing.T) {
 
 	// Owner call: path + query routing, credential header, no charge.
 	res, err := exec.Call(context.Background(), ts, defs, "0xowner", "mcp", "getItem",
-		map[string]any{"id": 42, "verbose": true, "hax": "1"})
+		map[string]any{"id": 42, "verbose": true, "hax": "1"}, 0)
 	if err != nil {
 		t.Fatalf("Call: %v", err)
 	}
@@ -183,7 +183,7 @@ func TestExecutorCall(t *testing.T) {
 
 	// Body routing.
 	if _, err := exec.Call(context.Background(), ts, defs, "0xowner", "mcp", "createItem",
-		map[string]any{"body": map[string]any{"name": "thing"}}); err != nil {
+		map[string]any{"body": map[string]any{"name": "thing"}}, 0); err != nil {
 		t.Fatalf("createItem: %v", err)
 	}
 	if !strings.Contains(gotBody, `"name":"thing"`) {
@@ -191,7 +191,7 @@ func TestExecutorCall(t *testing.T) {
 	}
 
 	// Unknown tool → IsError result, not Go error.
-	res, err = exec.Call(context.Background(), ts, defs, "0xowner", "mcp", "nope", nil)
+	res, err = exec.Call(context.Background(), ts, defs, "0xowner", "mcp", "nope", nil, 0)
 	if err != nil || !res.IsError {
 		t.Errorf("unknown tool: res=%+v err=%v", res, err)
 	}
@@ -221,7 +221,7 @@ func TestExecutorSpendGate(t *testing.T) {
 	exec := NewExecutor(svc, LocalSpendGate{})
 
 	// Non-owner pays SpendCost (1).
-	res, err := exec.Call(context.Background(), ts, defs, "0xcaller", "mcp", "getItem", map[string]any{"id": 1})
+	res, err := exec.Call(context.Background(), ts, defs, "0xcaller", "mcp", "getItem", map[string]any{"id": 1}, 0)
 	if err != nil || res.IsError {
 		t.Fatalf("call: res=%+v err=%v", res, err)
 	}
@@ -246,7 +246,7 @@ func TestExecutorSpendGate(t *testing.T) {
 
 	// Drain credits → denied, upstream untouched.
 	db.Model(&models.User{}).Where("wallet_address = ?", "0xcaller").Update("credits", 0)
-	res, err = exec.Call(context.Background(), ts, defs, "0xcaller", "mcp", "getItem", map[string]any{"id": 1})
+	res, err = exec.Call(context.Background(), ts, defs, "0xcaller", "mcp", "getItem", map[string]any{"id": 1}, 0)
 	if err != nil || !res.IsError {
 		t.Fatalf("broke wallet should be denied: res=%+v err=%v", res, err)
 	}

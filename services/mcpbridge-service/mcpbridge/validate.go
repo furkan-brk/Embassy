@@ -34,7 +34,7 @@ func (s *Service) ValidateToolSet(ctx context.Context, exec *Executor, slug stri
 			continue
 		}
 		checked++
-		res, err := exec.Call(ctx, ts, defs[i:i+1], ts.OwnerWallet, "health", def.Name, map[string]any{})
+		res, err := exec.Call(ctx, ts, defs[i:i+1], ts.OwnerWallet, "health", def.Name, map[string]any{}, 0)
 		now := time.Now()
 		if err != nil || res == nil || res.IsError {
 			broken++

@@ -59,7 +59,9 @@ func NewExecutor(svc *Service, gate SpendGate) *Executor {
 // Protocol-level problems (unknown tool, denied spend, upstream failure) are
 // reported as IsError results, not Go errors — the model/client should see
 // them as tool output it can react to.
-func (e *Executor) Call(ctx context.Context, ts *models.ToolSet, defs []models.ToolDef, callerWallet, source, toolName string, args map[string]any) (*mcp.CallResult, error) {
+// agentID scopes the call to one agent's grant (0 = no agent context, the
+// pre-grant behaviour every existing caller relies on).
+func (e *Executor) Call(ctx context.Context, ts *models.ToolSet, defs []models.ToolDef, callerWallet, source, toolName string, args map[string]any, agentID uint) (*mcp.CallResult, error) {
 	started := time.Now()
 
 	var def *models.ToolDef
@@ -77,6 +79,22 @@ func (e *Executor) Call(ctx context.Context, ts *models.ToolSet, defs []models.T
 	// spend gate: the caller must not burn credits on a call we won't make.
 	if !toolEnabled(ts, def.Name) {
 		return mcp.TextResult(ErrToolNotEnabled.Error()+": "+toolName, true), nil
+	}
+
+	// Agent authority (v3.67). A separate layer from the toolset allow-list
+	// above — both must pass, neither relaxes the other. Refused here, before
+	// the quota and spend gate, so an unauthorised agent burns nothing.
+	if agentID > 0 {
+		grant, gerr := e.svc.GetAgentGrant(callerWallet, agentID, ts.ID)
+		if gerr != nil {
+			return mcp.TextResult("agent authorization check failed: "+gerr.Error(), true), nil
+		}
+		if grant == nil || !grant.Enabled {
+			return mcp.TextResult("agent not authorized for this toolset", true), nil
+		}
+		if !CanCallTool(ts, grant, def.Name) {
+			return mcp.TextResult("agent not authorized for tool: "+toolName, true), nil
+		}
 	}
 
 	// --- Spend gate: non-owners pay SpendCost per call. -------------------
@@ -199,7 +217,13 @@ func (e *Executor) callNativeMCP(ctx context.Context, ts *models.ToolSet, def *m
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 
-	res, err := e.svc.mcpc.CallTool(ctx, endpoint, authHeader, authToken, def.Name, args)
+	// Use the transport resolved at import/resync time so every call doesn't
+	// redo auto-detection's trial-and-error; "" falls back to auto.
+	transport := ts.McpTransport
+	if transport == "" {
+		transport = mcp.TransportAuto
+	}
+	res, err := e.svc.mcpc.CallToolWithTransport(ctx, endpoint, authHeader, authToken, def.Name, args, transport)
 	if err != nil {
 		return nil, 0, err
 	}

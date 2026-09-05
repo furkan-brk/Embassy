@@ -47,6 +47,11 @@ type Service struct {
 	// mcpc talks JSON-RPC to native MCP upstreams (Kind=="native_mcp"), behind
 	// the same SSRF guard as every other outbound call.
 	mcpc *mcp.Client
+	// agentOwner resolves an agent's owner wallet without importing
+	// agent-service. Optional: nil falls back to a toolset-owner-only rule in
+	// agent_grants.go. Wired post-construction via SetAgentOwnerLookup so
+	// NewService's signature stays stable (same pattern as SetToolRunner).
+	agentOwner AgentOwnerLookup
 }
 
 // NewService wires the toolset registry. encryptionKey is the AES-GCM master
@@ -241,16 +246,10 @@ func (s *Service) fetchSpec(specURL string) ([]byte, error) {
 }
 
 // ListToolSets returns published toolsets plus the caller's own (wallet may be
-// empty for anonymous browsing).
+// empty for anonymous browsing). Thin wrapper over VisibleToolSets, which owns
+// the visibility rule (authority.go); kept for backward compatibility.
 func (s *Service) ListToolSets(wallet string) ([]models.ToolSet, error) {
-	var sets []models.ToolSet
-	q := database.DB.Order("created_at DESC")
-	if wallet != "" {
-		q = q.Where("visibility = ? OR owner_wallet = ?", "published", wallet)
-	} else {
-		q = q.Where("visibility = ?", "published")
-	}
-	return sets, q.Find(&sets).Error
+	return s.VisibleToolSets(wallet)
 }
 
 // GetBySlug loads a toolset and its tool definitions. Private toolsets are

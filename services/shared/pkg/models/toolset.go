@@ -37,6 +37,12 @@ type ToolSet struct {
 	// McpURL is the upstream's MCP JSON-RPC endpoint when Kind=="native_mcp".
 	// Empty for "openapi" toolsets (BaseURL/SpecURL are used instead).
 	McpURL string `gorm:"column:mcp_url" json:"mcp_url,omitempty"`
+	// McpTransport pins how McpURL is spoken: "" / "auto" auto-detects,
+	// "http" is plain-JSON / streamable HTTP, "sse" is the legacy HTTP+SSE
+	// transport (GET stream + POST channel). Persisting what auto-detection
+	// resolved (mcp.ServerProfile.Transport) saves the trial-and-error on
+	// every later call. See shared/pkg/mcp/client.go.
+	McpTransport string `gorm:"column:mcp_transport;size:16" json:"mcp_transport,omitempty"`
 	// EnabledTools is an optional JSON array of tool names this toolset exposes
 	// — a subset allow-list. Empty/nil means all tools from the upstream (the
 	// pre-existing behaviour for "openapi" toolsets, kept as the default here

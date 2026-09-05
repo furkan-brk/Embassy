@@ -71,6 +71,9 @@ type ImportMCPRequest struct {
 	// EnabledTools optionally restricts which upstream tools are callable.
 	// Omitted/empty exposes all of them.
 	EnabledTools []string `json:"enabled_tools"`
+	// DryRun previews the upstream's tools without persisting anything —
+	// nothing reaches the database, and the response is 200, not 201.
+	DryRun bool `json:"dry_run"`
 }
 
 // ImportMCPToolSet handles POST /api/v1/toolsets/import-mcp (admin only —
@@ -82,6 +85,28 @@ func (h *Handler) ImportMCPToolSet(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	if req.DryRun {
+		profile, err := h.svc.IntrospectMCP(c.Request.Context(), req.McpURL, req.AuthParamName, req.AuthToken)
+		if err != nil {
+			c.JSON(statusFor(err), gin.H{"error": err.Error()})
+			return
+		}
+		tools := make([]gin.H, 0, len(profile.Tools))
+		for _, t := range profile.Tools {
+			tools = append(tools, gin.H{
+				"name":         t.Name,
+				"description":  t.Description,
+				"input_schema": t.InputSchema,
+			})
+		}
+		c.JSON(http.StatusOK, gin.H{
+			"name":      profile.Name,
+			"transport": profile.Transport,
+			"tools":     tools,
+		})
+		return
+	}
+
 	ts, err := h.svc.ImportFromMCP(c.Request.Context(), c.GetString("wallet"),
 		req.Name, req.Description, req.McpURL, req.AuthParamName, req.AuthToken, req.EnabledTools)
 	if err != nil {
@@ -97,8 +122,20 @@ func (h *Handler) ImportMCPToolSet(c *gin.Context) {
 }
 
 // ListToolSets handles GET /api/v1/toolsets — published plus the caller's own.
+// The optional ?agent_id=N narrows the result to what that agent has been
+// granted (authority.go); without it the listing is unchanged.
 func (h *Handler) ListToolSets(c *gin.Context) {
-	sets, err := h.svc.ListToolSets(c.GetString("wallet"))
+	wallet := c.GetString("wallet")
+	var agentID uint
+	if raw := c.Query("agent_id"); raw != "" {
+		n, err := strconv.ParseUint(raw, 10, 32)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "bad agent_id"})
+			return
+		}
+		agentID = uint(n)
+	}
+	sets, err := h.svc.AgentToolSets(wallet, agentID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "list failed"})
 		return
@@ -150,6 +187,121 @@ func (h *Handler) UpdateCredential(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": "updated"})
+}
+
+// ResyncToolSet handles POST /api/v1/toolsets/:slug/resync (owner only) —
+// re-reads the upstream tools/list for a native_mcp toolset.
+func (h *Handler) ResyncToolSet(c *gin.Context) {
+	added, deactivated, err := h.svc.ResyncMCP(c.GetString("wallet"), c.Param("slug"))
+	if err != nil {
+		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"added": added, "deactivated": deactivated})
+}
+
+// UpdateEnabledTools handles PUT /api/v1/toolsets/:slug/tools (owner only) —
+// replaces the toolset-level allow-list; an empty list clears it.
+func (h *Handler) UpdateEnabledTools(c *gin.Context) {
+	var req struct {
+		EnabledTools []string `json:"enabled_tools"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	if err := h.svc.UpdateEnabledTools(c.GetString("wallet"), c.Param("slug"), req.EnabledTools); err != nil {
+		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "updated"})
+}
+
+// agentIDParam parses the agent id path param, replying 400 itself on failure.
+// The param is named ":id" to match agent-service's /agents/:id routes — gin
+// panics on two different wildcard names at the same tree position, and in
+// monolith mode both services mount under the same engine.
+func agentIDParam(c *gin.Context) (uint, bool) {
+	n, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil || n == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "bad agent id"})
+		return 0, false
+	}
+	return uint(n), true
+}
+
+// ListAgentGrants handles GET /api/v1/agents/:agentId/toolsets.
+func (h *Handler) ListAgentGrants(c *gin.Context) {
+	agentID, ok := agentIDParam(c)
+	if !ok {
+		return
+	}
+	grants, err := h.svc.ListAgentGrants(c.Request.Context(), c.GetString("wallet"), agentID)
+	if err != nil {
+		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"grants": grants})
+}
+
+// CreateAgentGrant handles POST /api/v1/agents/:agentId/toolsets.
+func (h *Handler) CreateAgentGrant(c *gin.Context) {
+	agentID, ok := agentIDParam(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		ToolSetSlug  string   `json:"tool_set_slug" binding:"required"`
+		EnabledTools []string `json:"enabled_tools"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	grant, err := h.svc.CreateAgentGrant(c.Request.Context(), c.GetString("wallet"),
+		agentID, req.ToolSetSlug, req.EnabledTools)
+	if err != nil {
+		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"grant": grant})
+}
+
+// UpdateAgentGrant handles PATCH /api/v1/agents/:agentId/toolsets/:slug.
+func (h *Handler) UpdateAgentGrant(c *gin.Context) {
+	agentID, ok := agentIDParam(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		EnabledTools []string `json:"enabled_tools"`
+		Enabled      *bool    `json:"enabled"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	err := h.svc.UpdateAgentGrant(c.Request.Context(), c.GetString("wallet"),
+		agentID, c.Param("slug"), req.EnabledTools, req.Enabled)
+	if err != nil {
+		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "updated"})
+}
+
+// DeleteAgentGrant handles DELETE /api/v1/agents/:agentId/toolsets/:slug.
+func (h *Handler) DeleteAgentGrant(c *gin.Context) {
+	agentID, ok := agentIDParam(c)
+	if !ok {
+		return
+	}
+	err := h.svc.DeleteAgentGrant(c.Request.Context(), c.GetString("wallet"), agentID, c.Param("slug"))
+	if err != nil {
+		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "revoked"})
 }
 
 // DeleteToolSet handles DELETE /api/v1/toolsets/:slug (owner or admin).

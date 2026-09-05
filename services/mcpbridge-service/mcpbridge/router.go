@@ -30,11 +30,23 @@ func RegisterRoutes(v1 *gin.RouterGroup, root gin.IRouter, h *Handler, mh *MCPHa
 	toolsets.POST("/:slug/publish", authMW, h.PublishToolSet)
 	toolsets.POST("/:slug/tools/:toolId/approve", authMW, h.ApproveTool)
 	toolsets.POST("/:slug/validate", authMW, h.ValidateToolSet)
+	toolsets.POST("/:slug/resync", authMW, h.ResyncToolSet)
+	toolsets.PUT("/:slug/tools", authMW, h.UpdateEnabledTools)
 	toolsets.PUT("/:slug/credential", authMW, h.UpdateCredential)
 	toolsets.PUT("/:slug/quota", authMW, h.UpdateQuota)
 	toolsets.DELETE("/:slug", authMW, h.DeleteToolSet)
 	toolsets.GET("/:slug/calls", authMW, h.ListCallLogs)
 	toolsets.GET("/:slug/metrics", authMW, h.ToolSetMetrics)
+
+	// Agent → toolset grants (v3.67). Auth only: ownership is enforced in the
+	// service layer, so no admin gate here. The wildcard is ":id" to match
+	// agent-service's /agents/:id tree — gin panics on a name clash and both
+	// mount on the same engine in monolith mode.
+	agents := v1.Group("/agents")
+	agents.GET("/:id/toolsets", authMW, h.ListAgentGrants)
+	agents.POST("/:id/toolsets", authMW, h.CreateAgentGrant)
+	agents.PATCH("/:id/toolsets/:slug", authMW, h.UpdateAgentGrant)
+	agents.DELETE("/:id/toolsets/:slug", authMW, h.DeleteAgentGrant)
 
 	// MCP wire endpoint. Auth is optional at the middleware layer (JWT context
 	// or API key when present); tools/call enforces identity in the handler.
