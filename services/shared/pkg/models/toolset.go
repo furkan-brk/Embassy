@@ -53,10 +53,23 @@ type ToolSet struct {
 
 	// Auth applied to every upstream call. CredentialEnc is AES-GCM ciphertext
 	// (pkg/crypto) — never serialised to JSON.
-	AuthType      string `gorm:"column:auth_type;default:'none'" json:"auth_type"`           // none|bearer|api_key|basic
+	AuthType      string `gorm:"column:auth_type;default:'none'" json:"auth_type"`           // none|bearer|api_key|basic|oauth2_refresh
 	AuthLocation  string `gorm:"column:auth_location;default:'header'" json:"auth_location"` // header|query
 	AuthParamName string `gorm:"column:auth_param_name" json:"auth_param_name"`              // e.g. Authorization, x-api-key
 	CredentialEnc string `gorm:"column:credential_enc;type:text" json:"-"`
+
+	// OAuth refresh-token support (v3.68) — NON-INTERACTIVE flow only: an admin
+	// types client_id/client_secret/refresh_token/token_endpoint by hand. There
+	// is deliberately NO interactive authorization-code/redirect/consent flow.
+	// Used when AuthType == "oauth2_refresh"; the access token is refreshed on
+	// demand (mcpbridge/oauth.go) and applied as "Authorization: Bearer <tok>".
+	// Every *Enc column is AES-GCM ciphertext (pkg/crypto) and never serialised.
+	TokenEndpoint        string     `gorm:"column:token_endpoint" json:"token_endpoint,omitempty"`
+	ClientIDEnc          string     `gorm:"column:client_id_enc;type:text" json:"-"`
+	ClientSecretEnc      string     `gorm:"column:client_secret_enc;type:text" json:"-"`
+	RefreshTokenEnc      string     `gorm:"column:refresh_token_enc;type:text" json:"-"`
+	AccessTokenEnc       string     `gorm:"column:access_token_enc;type:text" json:"-"`
+	AccessTokenExpiresAt *time.Time `gorm:"column:access_token_expires_at" json:"-"`
 
 	Visibility string `gorm:"column:visibility;default:'private'" json:"visibility"` // private|published
 	// SpendCost is the on-chain credit cost charged per tool call to non-owners.

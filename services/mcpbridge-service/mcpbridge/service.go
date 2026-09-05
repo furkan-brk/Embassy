@@ -19,6 +19,7 @@ import (
 	"github.com/agenttale/shared/pkg/mcp"
 	"github.com/agenttale/shared/pkg/models"
 	"github.com/agenttale/shared/pkg/netguard"
+	"golang.org/x/sync/singleflight"
 	"gorm.io/gorm"
 )
 
@@ -52,6 +53,10 @@ type Service struct {
 	// agent_grants.go. Wired post-construction via SetAgentOwnerLookup so
 	// NewService's signature stays stable (same pattern as SetToolRunner).
 	agentOwner AgentOwnerLookup
+	// refreshGroup collapses concurrent OAuth token refreshes for the same
+	// toolset slug into one upstream exchange (oauth.go). Zero value is ready
+	// to use, so NewService's signature stays unchanged.
+	refreshGroup singleflight.Group
 }
 
 // NewService wires the toolset registry. encryptionKey is the AES-GCM master

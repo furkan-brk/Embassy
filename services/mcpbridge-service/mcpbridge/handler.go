@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/agenttale/shared/pkg/database"
@@ -74,6 +75,29 @@ type ImportMCPRequest struct {
 	// DryRun previews the upstream's tools without persisting anything —
 	// nothing reaches the database, and the response is 200, not 201.
 	DryRun bool `json:"dry_run"`
+
+	// Non-interactive OAuth (v3.68): the admin pastes credentials they already
+	// hold. Mutually exclusive with AuthToken — either a static token or the
+	// refresh-token flow, never both. No authorization-code/consent flow exists.
+	TokenEndpoint string `json:"token_endpoint,omitempty"`
+	ClientID      string `json:"client_id,omitempty"`
+	ClientSecret  string `json:"client_secret,omitempty"`
+	RefreshToken  string `json:"refresh_token,omitempty"`
+}
+
+// oauth returns the OAuth config carried by the request, or nil when the
+// caller supplied none of its fields.
+func (r *ImportMCPRequest) oauth() *MCPOAuthConfig {
+	cfg := &MCPOAuthConfig{
+		TokenEndpoint: r.TokenEndpoint,
+		ClientID:      r.ClientID,
+		ClientSecret:  r.ClientSecret,
+		RefreshToken:  r.RefreshToken,
+	}
+	if !cfg.filled() {
+		return nil
+	}
+	return cfg
 }
 
 // ImportMCPToolSet handles POST /api/v1/toolsets/import-mcp (admin only —
@@ -85,8 +109,24 @@ func (h *Handler) ImportMCPToolSet(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	oauthCfg := req.oauth()
+	if oauthCfg != nil && strings.TrimSpace(req.AuthToken) != "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "auth_token and oauth credentials are mutually exclusive"})
+		return
+	}
 	if req.DryRun {
-		profile, err := h.svc.IntrospectMCP(c.Request.Context(), req.McpURL, req.AuthParamName, req.AuthToken)
+		authParamName, authToken := req.AuthParamName, req.AuthToken
+		if oauthCfg != nil {
+			// Validate the OAuth credentials up front here too, so the preview
+			// exercises the same failure the real import would hit.
+			_, tok, oerr := h.svc.prepareOAuth(c.Request.Context(), oauthCfg, "dry-run")
+			if oerr != nil {
+				c.JSON(statusFor(oerr), gin.H{"error": oerr.Error()})
+				return
+			}
+			authParamName, authToken = defaultAuthHeader, "Bearer "+tok
+		}
+		profile, err := h.svc.IntrospectMCP(c.Request.Context(), req.McpURL, authParamName, authToken)
 		if err != nil {
 			c.JSON(statusFor(err), gin.H{"error": err.Error()})
 			return
@@ -108,7 +148,7 @@ func (h *Handler) ImportMCPToolSet(c *gin.Context) {
 	}
 
 	ts, err := h.svc.ImportFromMCP(c.Request.Context(), c.GetString("wallet"),
-		req.Name, req.Description, req.McpURL, req.AuthParamName, req.AuthToken, req.EnabledTools)
+		req.Name, req.Description, req.McpURL, req.AuthParamName, req.AuthToken, req.EnabledTools, oauthCfg)
 	if err != nil {
 		c.JSON(statusFor(err), gin.H{"error": err.Error()})
 		return

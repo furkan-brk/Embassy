@@ -200,7 +200,16 @@ func (e *Executor) callNativeMCP(ctx context.Context, ts *models.ToolSet, def *m
 		endpoint = ts.BaseURL
 	}
 	authHeader, authToken := "", ""
-	if ts.AuthType != "" && ts.AuthType != "none" && ts.CredentialEnc != "" {
+	if ts.AuthType == AuthTypeOAuthRefresh {
+		// Same application mechanism as the static bearer branch — only the
+		// token's source differs (refreshed on demand, oauth.go).
+		tok, err := e.svc.ensureAccessToken(ctx, ts)
+		if err != nil {
+			return nil, 0, err
+		}
+		authHeader = defaultAuthHeader
+		authToken = "Bearer " + tok
+	} else if ts.AuthType != "" && ts.AuthType != "none" && ts.CredentialEnc != "" {
 		cred, err := pkgcrypto.Decrypt(ts.CredentialEnc, e.svc.encKey)
 		if err != nil {
 			return nil, 0, fmt.Errorf("credential decrypt failed (key changed?): %w", err)
@@ -311,7 +320,7 @@ func (e *Executor) buildRequest(ctx context.Context, ts *models.ToolSet, def *mo
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", "agenttale-mcpbridge/1.0")
 
-	if err := e.applyAuth(req, ts); err != nil {
+	if err := e.applyAuth(ctx, req, ts); err != nil {
 		return nil, err
 	}
 	return req, nil
@@ -320,7 +329,17 @@ func (e *Executor) buildRequest(ctx context.Context, ts *models.ToolSet, def *mo
 // applyAuth decrypts the stored credential and attaches it per the toolset's
 // auth config. The credential never leaves this process — tool args cannot
 // read or override it.
-func (e *Executor) applyAuth(req *http.Request, ts *models.ToolSet) error {
+func (e *Executor) applyAuth(ctx context.Context, req *http.Request, ts *models.ToolSet) error {
+	// OAuth refresh-token toolsets carry no static CredentialEnc: the access
+	// token is fetched/refreshed on demand and applied exactly like "bearer".
+	if ts.AuthType == AuthTypeOAuthRefresh {
+		tok, err := e.svc.ensureAccessToken(ctx, ts)
+		if err != nil {
+			return err
+		}
+		req.Header.Set("Authorization", "Bearer "+tok)
+		return nil
+	}
 	if ts.AuthType == "" || ts.AuthType == "none" || ts.CredentialEnc == "" {
 		return nil
 	}

@@ -66,6 +66,61 @@ func (s *Service) IntrospectMCP(ctx context.Context, mcpURL, authParamName, auth
 	return profile, nil
 }
 
+// MCPOAuthConfig carries the hand-entered, NON-INTERACTIVE OAuth credentials
+// for an import: the admin already holds a long-lived refresh token for the
+// upstream (service-to-service provisioning). There is no authorization-code /
+// consent flow — see oauth.go.
+type MCPOAuthConfig struct {
+	TokenEndpoint string
+	ClientID      string
+	ClientSecret  string
+	RefreshToken  string
+}
+
+// filled reports whether the caller actually supplied OAuth credentials.
+func (o *MCPOAuthConfig) filled() bool {
+	return o != nil && (strings.TrimSpace(o.TokenEndpoint) != "" ||
+		strings.TrimSpace(o.ClientID) != "" ||
+		strings.TrimSpace(o.ClientSecret) != "" ||
+		strings.TrimSpace(o.RefreshToken) != "")
+}
+
+// prepareOAuth encrypts the supplied OAuth secrets onto a scratch ToolSet and
+// performs the first refresh, so an import fails loudly when the token endpoint
+// is unreachable or the refresh token is already dead — before any row is
+// written and before the tools/list handshake, which needs the access token.
+func (s *Service) prepareOAuth(ctx context.Context, o *MCPOAuthConfig, slugHint string) (*models.ToolSet, string, error) {
+	if strings.TrimSpace(o.TokenEndpoint) == "" {
+		return nil, "", fmt.Errorf("token_endpoint is required for oauth toolsets")
+	}
+	if strings.TrimSpace(o.RefreshToken) == "" {
+		return nil, "", fmt.Errorf("refresh_token is required for oauth toolsets")
+	}
+	scratch := &models.ToolSet{
+		Slug:          "import:" + slugHint,
+		TokenEndpoint: strings.TrimSpace(o.TokenEndpoint),
+	}
+	var err error
+	if scratch.RefreshTokenEnc, err = pkgcrypto.Encrypt(strings.TrimSpace(o.RefreshToken), s.encKey); err != nil {
+		return nil, "", fmt.Errorf("credential encryption unavailable: %w", err)
+	}
+	if v := strings.TrimSpace(o.ClientID); v != "" {
+		if scratch.ClientIDEnc, err = pkgcrypto.Encrypt(v, s.encKey); err != nil {
+			return nil, "", fmt.Errorf("credential encryption unavailable: %w", err)
+		}
+	}
+	if v := strings.TrimSpace(o.ClientSecret); v != "" {
+		if scratch.ClientSecretEnc, err = pkgcrypto.Encrypt(v, s.encKey); err != nil {
+			return nil, "", fmt.Errorf("credential encryption unavailable: %w", err)
+		}
+	}
+	token, err := s.ensureAccessToken(ctx, scratch)
+	if err != nil {
+		return nil, "", err
+	}
+	return scratch, token, nil
+}
+
 // ImportFromMCP creates a native_mcp ToolSet from an upstream MCP server: the
 // initialize + tools/list handshake runs behind the SSRF guard, and every
 // returned tool is persisted as a ToolDef with its schema verbatim. authToken is
@@ -73,8 +128,33 @@ func (s *Service) IntrospectMCP(ctx context.Context, mcpURL, authParamName, auth
 // every upstream call — verbatim, so a bearer token must be passed as
 // "Bearer <token>" — and is AES-GCM encrypted at rest. enabledTools, when
 // non-empty, is stored as an allow-list; empty means every tool is callable.
-func (s *Service) ImportFromMCP(ctx context.Context, ownerWallet, name, description, mcpURL, authParamName, authToken string, enabledTools []string) (*models.ToolSet, error) {
+//
+// oauth, when supplied, replaces the static authToken with the non-interactive
+// refresh-token flow (oauth.go): the secrets are encrypted, a first refresh is
+// performed up front — so a bad token endpoint or dead refresh token fails the
+// import rather than every later call — and the resulting access token carries
+// the tools/list handshake.
+func (s *Service) ImportFromMCP(ctx context.Context, ownerWallet, name, description, mcpURL, authParamName, authToken string, enabledTools []string, oauth *MCPOAuthConfig) (*models.ToolSet, error) {
 	mcpURL = strings.TrimSpace(mcpURL)
+
+	var (
+		oauthTS *models.ToolSet
+		err     error
+	)
+	if oauth.filled() {
+		if strings.TrimSpace(authToken) != "" {
+			return nil, fmt.Errorf("auth_token and oauth credentials are mutually exclusive")
+		}
+		var accessToken string
+		oauthTS, accessToken, err = s.prepareOAuth(ctx, oauth, slugify(name))
+		if err != nil {
+			return nil, err
+		}
+		// The handshake goes out with the freshly minted access token.
+		authParamName = defaultAuthHeader
+		authToken = "Bearer " + accessToken
+	}
+
 	profile, err := s.IntrospectMCP(ctx, mcpURL, authParamName, authToken)
 	if err != nil {
 		return nil, err
@@ -84,7 +164,10 @@ func (s *Service) ImportFromMCP(ctx context.Context, ownerWallet, name, descript
 
 	authType := "none"
 	credentialEnc := ""
-	if authToken != "" {
+	switch {
+	case oauthTS != nil:
+		authType = AuthTypeOAuthRefresh
+	case authToken != "":
 		credentialEnc, err = pkgcrypto.Encrypt(authToken, s.encKey)
 		if err != nil {
 			return nil, fmt.Errorf("credential encryption unavailable: %w", err)
@@ -121,6 +204,18 @@ func (s *Service) ImportFromMCP(ctx context.Context, ownerWallet, name, descript
 		SpendCost:     1,
 		Status:        "active",
 		RevisionID:    1,
+	}
+	if oauthTS != nil {
+		// Carry over the encrypted secrets and the access token minted above,
+		// so the first tool call needs no second round-trip.
+		ts.TokenEndpoint = oauthTS.TokenEndpoint
+		ts.ClientIDEnc = oauthTS.ClientIDEnc
+		ts.ClientSecretEnc = oauthTS.ClientSecretEnc
+		ts.RefreshTokenEnc = oauthTS.RefreshTokenEnc
+		ts.AccessTokenEnc = oauthTS.AccessTokenEnc
+		ts.AccessTokenExpiresAt = oauthTS.AccessTokenExpiresAt
+		ts.AuthParamName = defaultAuthHeader
+		ts.CredentialEnc = ""
 	}
 
 	err = database.DB.Transaction(func(tx *gorm.DB) error {
@@ -187,7 +282,13 @@ func (s *Service) ResyncMCP(wallet, slug string) (added, deactivated int, err er
 	}
 
 	authToken := ""
-	if ts.AuthType != "" && ts.AuthType != "none" && ts.CredentialEnc != "" {
+	if ts.AuthType == AuthTypeOAuthRefresh {
+		tok, oerr := s.ensureAccessToken(context.Background(), ts)
+		if oerr != nil {
+			return 0, 0, oerr
+		}
+		authToken = "Bearer " + tok
+	} else if ts.AuthType != "" && ts.AuthType != "none" && ts.CredentialEnc != "" {
 		cred, derr := pkgcrypto.Decrypt(ts.CredentialEnc, s.encKey)
 		if derr != nil {
 			return 0, 0, fmt.Errorf("credential decrypt failed (key changed?): %w", derr)

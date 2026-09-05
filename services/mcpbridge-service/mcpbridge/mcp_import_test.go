@@ -84,7 +84,7 @@ func newFakeMCPServer(t *testing.T, f *fakeMCPServer) *httptest.Server {
 // returns it with its stored tool defs.
 func importNativeToolSet(t *testing.T, svc *Service, url string, enabled []string) (*models.ToolSet, []models.ToolDef) {
 	t.Helper()
-	ts, err := svc.ImportFromMCP(context.Background(), "0xowner", "Miro", "", url, "", "Bearer sekret", enabled)
+	ts, err := svc.ImportFromMCP(context.Background(), "0xowner", "Miro", "", url, "", "Bearer sekret", enabled, nil)
 	if err != nil {
 		t.Fatalf("ImportFromMCP: %v", err)
 	}
@@ -181,7 +181,7 @@ func TestImportFromMCPSSRFGuard(t *testing.T) {
 		"http://169.254.169.254/latest/meta-data/",
 		"http://10.0.0.5/mcp",
 	} {
-		_, err := svc.ImportFromMCP(context.Background(), "0xowner", "Evil", "", target, "", "", nil)
+		_, err := svc.ImportFromMCP(context.Background(), "0xowner", "Evil", "", target, "", "", nil, nil)
 		if err == nil {
 			t.Fatalf("ImportFromMCP(%s) must be rejected by the SSRF guard", target)
 		}
