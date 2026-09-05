@@ -16,8 +16,9 @@ etiketler: [servis, backend, mcp]
 | `metrics.go` | çağrı/hata/harcama/kota metrikleri |
 | `probe.go` / `infer.go` / `validate.go` | auto-discovery: well-known probe + LLM şema çıkarımı + doğrulama (v3.18) |
 | `openapi/parse.go` | OpenAPI parser (leaf parser [[MCP-Base]] introspection'da da kullanılır) |
-| `mcp_import.go` | native-MCP import (v3.66) + dry-run önizleme + resync (v3.67) |
+| `mcp_import.go` | native-MCP import (v3.66) + dry-run önizleme + resync (v3.67) + OAuth refresh doğrulaması (v3.68) |
 | `authority.go` / `agent_grants.go` | agent ↔ toolset yetki resolver'ı + grant CRUD (v3.67) |
+| `oauth.go` | etkileşimsiz OAuth refresh-token akışı, `singleflight` korumalı (v3.68) |
 
 > [!warning] v3.30: `connector_hub.go` / `connector_handler.go` ve `connector://` yönlendirmesi [[Connector]] ile birlikte silindi.
 
@@ -45,9 +46,15 @@ mikroserviste `agent-service`'in `GET /internal/agents/:id/owner`'ına HTTP.
 Lookup yoksa fail-safe: yalnız toolset sahibi grant verebilir.
 
 Tüketiciler: `assistant-service/bridge.go` (chat, opsiyonel `agent_id`),
-`mcpbridge/legend_adapter.go` + `workspace.NodeToolRunner` (Legend — gerçek
-node-bazlı agentID akışı henüz TODO, imza uyumu bu sprintte tamamlandı).
-Sprint detayı: [[Sprint-Tarihi-MOC]] → v3.67.
+`mcpbridge/legend_adapter.go` + `workspace.NodeToolRunner` (Legend). **v3.68
+güncellemesi**: node-bazlı gerçek `agentID` akışı tamamlandı — `node.RefID`'den
+parse edilip `runToolLoop`'a taşınıyor (şema değişikliği gerekmedi). Ayrıca
+`NodeToolRunner` artık mikroservis modunda da wire edili (`workspace.
+HTTPToolRunner`, `cmd/workspacesvc/main.go`) — v3.66'dan devreden "yalnız
+monolith'te çalışır" açığı kapandı; `ListTools` node'un istediği slug'ları
+`?agent_id=` sonucuyla kesiştirir, `CallTool` hâlâ sunucu tarafında
+agent-seviyesi yetki uygulayamaz (`/mcp/:slug` agent context taşımıyor).
+Sprint detayı: [[Sprint-Tarihi-MOC]] → v3.67, v3.68.
 
 ## Kaynak Dosyalar (repo)
 
