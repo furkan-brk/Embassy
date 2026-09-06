@@ -20,7 +20,7 @@ tarafta çalışan `discover/` otomatik keşif motorunu barındırır.
   2026-08-14; v3.63 denetimindeki 22 dosya/3.404 satır v3.64.1 + v3.65 ile
   büyüdü.)
 - Bağımlılıklar (`replace` ile yerel): `shared`, `agent-service`,
-  `aipipeline-service`, `auth-service`, `gateway-service`, `guild-service`,
+  `aipipeline-service`, `auth-service`, `core-service`, `guild-service`,
   `mcpbridge-service`, `workspace-service`.
   Kod düzeyinde fiilen kullanılanlar: `shared/pkg/{crypto,database,discovery,
   mcp,models,netguard,safego,claude,llm,middleware}` ve

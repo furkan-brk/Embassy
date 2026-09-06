@@ -19,7 +19,7 @@ kredi kotası + spend gate ve Legend adaptörü.
 - Paketler: `mcpbridge/` (ana), `mcpbridge/openapi/` (spec çevirici),
   `cmd/mcpbridgesvc/` (tek binary, :8086)
 - Bağımlılıklar: `replace` ile 8 kardeş modül — `shared`, `agent-service`,
-  `aipipeline-service`, `auth-service`, `gateway-service`, `guild-service`,
+  `aipipeline-service`, `auth-service`, `core-service`, `guild-service`,
   `mcpbase-service`, `workspace-service`. Doğrudan kullanılanlar:
   `shared/pkg/{netguard,crypto,mcp,models,database,cache,middleware,chain,claude}`,
   ayrıca `mcpbase` ve `aipipeline` (yalnız `cmd/`'de, aşağıdaki bulguya bakın).
