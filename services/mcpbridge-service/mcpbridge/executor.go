@@ -43,7 +43,19 @@ type Executor struct {
 	svc  *Service
 	gate SpendGate
 	http *http.Client
+	lore LoreBridge
 }
+
+// LoreBridge dispatches a KindLore toolset's tool calls to the Lore service.
+// Implemented by an adapter over lore.Service (monolith, in-process); nil in
+// deployments without the Lore service, where a KindLore call reports an error.
+type LoreBridge interface {
+	Search(ctx context.Context, wallet, slug, query string, topK int) (string, error)
+	ListDocuments(ctx context.Context, wallet, slug string) (string, error)
+}
+
+// SetLoreBridge wires the Lore service into KindLore toolset execution.
+func (e *Executor) SetLoreBridge(b LoreBridge) { e.lore = b }
 
 // NewExecutor wires the tool executor. gate may be nil ONLY when all toolsets
 // are free (SpendCost 0) — in practice always pass the local gate as fallback.
@@ -136,9 +148,12 @@ func (e *Executor) Call(ctx context.Context, ts *models.ToolSet, defs []models.T
 		statusCode int
 		err        error
 	)
-	if ts.Kind == KindNativeMCP {
+	switch ts.Kind {
+	case KindLore:
+		body, statusCode, err = e.callLore(ctx, ts, def, callerWallet, args)
+	case KindNativeMCP:
 		body, statusCode, err = e.callNativeMCP(ctx, ts, def, args)
-	} else {
+	default:
 		var req *http.Request
 		req, err = e.buildRequest(ctx, ts, def, args)
 		if err != nil {

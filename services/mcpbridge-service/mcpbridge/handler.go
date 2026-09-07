@@ -161,6 +161,34 @@ func (h *Handler) ImportMCPToolSet(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"toolset": ts, "tools": defs})
 }
 
+// ImportLoreRequest is the POST /api/v1/toolsets/import-lore payload.
+type ImportLoreRequest struct {
+	LoreSlug string `json:"lore_slug" binding:"required"`
+	Name     string `json:"name"`
+}
+
+// ImportLoreToolSet handles POST /api/v1/toolsets/import-lore (E8): registers
+// an agent-memory Lore as an MCP toolset (search_lore + list_documents),
+// reachable from the TUI, embassy runners and external MCP clients.
+func (h *Handler) ImportLoreToolSet(c *gin.Context) {
+	var req ImportLoreRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	ts, err := h.svc.ImportLore(c.Request.Context(), c.GetString("wallet"), req.LoreSlug, req.Name)
+	if err != nil {
+		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		return
+	}
+	_, defs, err := h.svc.GetBySlug(ts.Slug)
+	if err != nil {
+		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"toolset": ts, "tools": defs})
+}
+
 // ListToolSets handles GET /api/v1/toolsets — published plus the caller's own.
 // The optional ?agent_id=N narrows the result to what that agent has been
 // granted (authority.go); without it the listing is unchanged.
