@@ -140,11 +140,20 @@ func (s *Service) EmbassySync(ctx context.Context, callerWallet string, baseID u
 
 	out := make([]EmbassyAssignmentDTO, 0, len(rows))
 	for _, r := range rows {
+		// E8: prepend the agent's auto-bound Lore context so the isolated
+		// embassy binary runs with the same memory/knowledge every other
+		// agent surface gets. Best-effort — never fails the sync.
+		prompt := r.PromptSnapshot
+		if s.loreCtx != nil && r.AgentID > 0 {
+			if block, berr := s.loreCtx.BuildContext(ctx, callerWallet, r.AgentID, ""); berr == nil && strings.TrimSpace(block) != "" {
+				prompt = "Relevant knowledge & memory:\n" + block + "\n---\n" + prompt
+			}
+		}
 		out = append(out, EmbassyAssignmentDTO{
 			ID:            r.ID,
 			AgentID:       r.AgentID,
 			AgentTitle:    r.AgentTitle,
-			Prompt:        r.PromptSnapshot,
+			Prompt:        prompt,
 			PromptVersion: r.PromptVersion,
 			MaxTurns:      r.MaxTurns,
 			Schedule:      r.Schedule,
@@ -245,6 +254,18 @@ func (s *Service) EmbassySubmitReport(ctx context.Context, callerWallet, keyPref
 			return raced.ID, true, nil
 		}
 		return 0, false, err
+	}
+
+	// E8: capture the report into the agent's layered memory (fire-and-forget).
+	if s.memorySink != nil && row.AgentID > 0 {
+		summary := strings.TrimSpace(req.Summary)
+		if summary == "" {
+			summary = truncate(req.OutputJSON, 4000)
+		}
+		if summary != "" {
+			s.memorySink.Capture(context.Background(), callerWallet, "embassy-"+uid, row.AgentID,
+				"Embassy assignment run", summary)
+		}
 	}
 	return row.ID, false, nil
 }

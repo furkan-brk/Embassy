@@ -53,6 +53,11 @@ func main() {
 	svc.SetAgentOwnerLookup(mcpbridge.NewHTTPAgentOwnerLookup(cfg.AgentServiceURL))
 
 	exec := mcpbridge.NewExecutor(svc, gate)
+	// E8: KindLore toolset dispatch, same HTTP-bridge treatment as the agent
+	// owner lookup above. Before this existed, a KindLore toolset always
+	// returned "lore bridge not available on this deployment" outside the
+	// monolith.
+	exec.SetLoreBridge(mcpbridge.NewHTTPLoreBridge(cfg.LoreServiceURL))
 	svc.StartHealthChecker(exec)
 
 	isAdmin := cfg.IsAdminWallet
@@ -73,6 +78,13 @@ func main() {
 
 	mcpBaseSvc := mcpbase.NewService(nil, mcpBaseAIClient, cfg.ToolsetEncryptionKey)
 	mcpBaseSvc.SetIntrospector(mcpbase.NewIntrospector(netguard.New(cfg.AllowedToolCIDRs)))
+	// E8: inject the agent's Lore context into embassy assignments at sync and
+	// capture returned reports as L0 memory. Off when LORE_SERVICE_URL is unset.
+	if cfg.LoreServiceURL != "" {
+		loreClient := mcpbase.NewHTTPLoreClient(cfg.LoreServiceURL)
+		mcpBaseSvc.SetLoreContext(loreClient)
+		mcpBaseSvc.SetMemorySink(loreClient)
+	}
 	if addr := cfg.CaseBridgeConsensusAddress; addr != "" {
 		cc, err := chain.NewCaseBridgeClient(cfg.MonadRPCURL, addr, cfg.RegistryPrivateKey, cfg.MonadChainID)
 		if err != nil {

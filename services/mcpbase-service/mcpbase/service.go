@@ -81,7 +81,29 @@ type Service struct {
 	encKey     string        // AES-GCM master key for AuthTokenEnc (TOOLSET_ENCRYPTION_KEY)
 	introspect *Introspector // nil = no auto-input / health checks degrade to error
 	onchain    OnchainAttester
+	// E8: Lore is injected on every agent surface. The embassy binary is
+	// isolated (no platform DB), so the platform does it here — auto-context
+	// prepended to the assignment prompt at sync, the returned report captured
+	// as L0 memory. Both nil = feature off.
+	loreCtx    LoreContextBuilder
+	memorySink MemorySink
 }
+
+// LoreContextBuilder resolves an agent's auto-bound Lore context for one
+// query (lore-service Service.BuildContext).
+type LoreContextBuilder interface {
+	BuildContext(ctx context.Context, wallet string, agentID uint, query string) (string, error)
+}
+
+// MemorySink captures an embassy run's report into the agent's layered memory
+// (lore-service POST /memory/append).
+type MemorySink interface {
+	Capture(ctx context.Context, wallet, sessionID string, agentID uint, userText, assistantText string)
+}
+
+// SetLoreContext / SetMemorySink wire the E8 hooks.
+func (s *Service) SetLoreContext(b LoreContextBuilder) { s.loreCtx = b }
+func (s *Service) SetMemorySink(m MemorySink)          { s.memorySink = m }
 
 // NewService wires the mcp-base service. db may be nil at construction (the
 // monolith connects to Postgres asynchronously); the live global database.DB
