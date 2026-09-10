@@ -3,9 +3,11 @@ package mcpbridge
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
+	"github.com/agenttale/shared/pkg/aiconfig"
 	"github.com/agenttale/shared/pkg/claude"
 	pkgcrypto "github.com/agenttale/shared/pkg/crypto"
 	"github.com/agenttale/shared/pkg/database"
@@ -33,6 +35,36 @@ func NewClaudeInference(c *claude.Client) InferenceClient {
 		return nil
 	}
 	return claudeInferAdapter{c}
+}
+
+// ResolvedInference wraps fallback with the admin AI provider config (v3.80,
+// shared/pkg/aiconfig, slot "mcpbridge.infer"): an active override is used
+// INSTEAD of fallback, not alongside it. fallback (typically NewClaudeInference's
+// result) may be nil — inference then stays disabled unless an override is
+// active. Passing a nil res returns fallback unchanged.
+func ResolvedInference(res *aiconfig.Resolver, fallback InferenceClient) InferenceClient {
+	if res == nil {
+		return fallback
+	}
+	return &resolvedInference{res: res, fallback: fallback}
+}
+
+type resolvedInference struct {
+	res      *aiconfig.Resolver
+	fallback InferenceClient
+}
+
+func (r *resolvedInference) Complete(ctx context.Context, system, user string) (string, error) {
+	if p, active := r.res.ChatProvider(ctx, "mcpbridge.infer"); active {
+		if p == nil {
+			return "", errors.New("toolset inference is disabled by the administrator")
+		}
+		return p.Complete(ctx, system, user)
+	}
+	if r.fallback == nil {
+		return "", errors.New("toolset inference is not configured")
+	}
+	return r.fallback.Complete(ctx, system, user)
 }
 
 // EndpointSample is one admin-provided example of a spec-less API endpoint.

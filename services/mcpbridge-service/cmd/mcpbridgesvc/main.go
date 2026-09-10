@@ -7,6 +7,7 @@ import (
 	"github.com/agenttale/aipipeline-service/aipipeline"
 	"github.com/agenttale/mcpbase-service/mcpbase"
 	"github.com/agenttale/mcpbridge-service/mcpbridge"
+	"github.com/agenttale/shared/pkg/aiconfig"
 	"github.com/agenttale/shared/pkg/cache"
 	"github.com/agenttale/shared/pkg/chain"
 	"github.com/agenttale/shared/pkg/claude"
@@ -36,6 +37,11 @@ func main() {
 		mcpbase.Migrate()
 	})
 
+	// Platform-wide admin AI provider config (v3.80) — slots "mcpbridge.infer"
+	// and "mcpbase.case" below. nil db defers to database.DB once the async
+	// connect above finishes.
+	aiRes := aiconfig.NewResolver(nil, cfg.ToolsetEncryptionKey)
+
 	cacheStore := cache.NewStore()
 	svc := mcpbridge.NewService(cacheStore, cfg.ToolsetEncryptionKey, cfg.AllowedToolCIDRs)
 
@@ -62,7 +68,7 @@ func main() {
 
 	isAdmin := cfg.IsAdminWallet
 	handler := mcpbridge.NewHandler(svc, exec,
-		mcpbridge.NewClaudeInference(claude.NewClient(cfg.ClaudeAPIKey)), isAdmin)
+		mcpbridge.ResolvedInference(aiRes, mcpbridge.NewClaudeInference(claude.NewClient(cfg.ClaudeAPIKey))), isAdmin)
 	mcpHandler := mcpbridge.NewMCPHandler(svc, exec, isAdmin)
 
 	// MCP Base "elçilik" (v3.29): registered on-prem MCP servers + N-way case runs.
@@ -76,7 +82,7 @@ func main() {
 		log.Printf("[mcpbase] using Claude for case execution")
 	}
 
-	mcpBaseSvc := mcpbase.NewService(nil, mcpBaseAIClient, cfg.ToolsetEncryptionKey)
+	mcpBaseSvc := mcpbase.NewService(nil, mcpbase.ResolvedClaudeClient(aiRes, mcpBaseAIClient), cfg.ToolsetEncryptionKey)
 	mcpBaseSvc.SetIntrospector(mcpbase.NewIntrospector(netguard.New(cfg.AllowedToolCIDRs)))
 	// E8: inject the agent's Lore context into embassy assignments at sync and
 	// capture returned reports as L0 memory. Off when LORE_SERVICE_URL is unset.
