@@ -56,6 +56,7 @@ func (s *Service) ValidateToolSet(ctx context.Context, exec *Executor, slug stri
 		_ = database.DB.Model(ts).Update("status", newStatus).Error
 	}
 	s.cache.DeletePrefix(cachePrefix)
+	s.bustToolsetCaches()
 	return checked, broken, nil
 }
 

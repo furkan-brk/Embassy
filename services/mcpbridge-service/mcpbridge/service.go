@@ -5,8 +5,11 @@
 package mcpbridge
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"regexp"
 	"strings"
@@ -14,6 +17,7 @@ import (
 
 	"github.com/agenttale/mcpbridge-service/mcpbridge/openapi"
 	"github.com/agenttale/shared/pkg/cache"
+	"github.com/agenttale/shared/pkg/cachex"
 	pkgcrypto "github.com/agenttale/shared/pkg/crypto"
 	"github.com/agenttale/shared/pkg/database"
 	"github.com/agenttale/shared/pkg/models"
@@ -36,6 +40,7 @@ var (
 // Service owns ToolSet/ToolDef persistence and spec imports.
 type Service struct {
 	cache  *cache.Store
+	cachex *cachex.Cache
 	encKey string
 	guard  *netguard.Guard
 	http   *http.Client
@@ -46,11 +51,29 @@ type Service struct {
 // bridge itself). allowedCIDRs re-permits otherwise-blocked private ranges for
 // every outbound URL (spec fetches here, tool calls in the executor).
 func NewService(cacheStore *cache.Store, encryptionKey string, allowedCIDRs []string) *Service {
+	if cacheStore == nil {
+		cacheStore = cache.NewStore()
+	}
 	return &Service{
 		cache:  cacheStore,
+		cachex: cachex.New(cacheStore, nil),
 		encKey: encryptionKey,
 		guard:  netguard.New(allowedCIDRs),
 		http:   &http.Client{Timeout: 20 * time.Second},
+	}
+}
+
+// SetCacheX wires the shared L1/L2 cache. Only anonymous public metadata uses
+// it; owner-specific and secret-bearing reads remain uncached.
+func (s *Service) SetCacheX(c *cachex.Cache) {
+	if c != nil {
+		s.cachex = c
+	}
+}
+
+func (s *Service) bustToolsetCaches() {
+	if err := s.cachex.Bust(context.Background(), "mcpbridge-toolsets"); err != nil {
+		log.Printf("[cachex] toolset invalidation failed (TTL remains stale bound): %v", err)
 	}
 }
 
@@ -218,6 +241,7 @@ func (s *Service) ImportFromSpec(ownerWallet string, req ImportRequest) (*models
 		return nil, nil, err
 	}
 	s.cache.DeletePrefix(cachePrefix)
+	s.bustToolsetCaches()
 	return ts, defs, nil
 }
 
@@ -233,13 +257,36 @@ func (s *Service) fetchSpec(specURL string) ([]byte, error) {
 // ListToolSets returns published toolsets plus the caller's own (wallet may be
 // empty for anonymous browsing).
 func (s *Service) ListToolSets(wallet string) ([]models.ToolSet, error) {
-	var sets []models.ToolSet
-	q := database.DB.Order("created_at DESC")
-	if wallet != "" {
-		q = q.Where("visibility = ? OR owner_wallet = ?", "published", wallet)
-	} else {
-		q = q.Where("visibility = ?", "published")
+	if wallet == "" {
+		data, err := s.cachex.GetOrLoad(context.Background(), "mcpbridge-toolsets", "visibility=published", 60*time.Second, func(context.Context) ([]byte, bool, error) {
+			sets, err := s.listPublicToolSetsOrigin()
+			if err != nil {
+				return nil, false, err
+			}
+			encoded, err := json.Marshal(sets)
+			return encoded, err == nil, err
+		})
+		if err != nil {
+			return nil, err
+		}
+		var sets []models.ToolSet
+		if err := json.Unmarshal(data, &sets); err != nil {
+			return nil, err
+		}
+		return sets, nil
 	}
+	return s.listToolSetsOrigin(wallet)
+}
+
+func (s *Service) listPublicToolSetsOrigin() ([]models.ToolSet, error) {
+	var sets []models.ToolSet
+	q := database.DB.Where("visibility = ?", "published").Order("created_at DESC")
+	return sets, q.Find(&sets).Error
+}
+
+func (s *Service) listToolSetsOrigin(wallet string) ([]models.ToolSet, error) {
+	var sets []models.ToolSet
+	q := database.DB.Order("created_at DESC").Where("visibility = ? OR owner_wallet = ?", "published", wallet)
 	return sets, q.Find(&sets).Error
 }
 
@@ -274,6 +321,7 @@ func (s *Service) Publish(wallet, slug string, isAdmin bool) (*models.ToolSet, e
 		return nil, err
 	}
 	s.cache.DeletePrefix(cachePrefix)
+	s.bustToolsetCaches()
 	return ts, nil
 }
 
@@ -312,6 +360,7 @@ func (s *Service) UpdateCredential(wallet, slug, credential, authType, authLocat
 		return err
 	}
 	s.cache.DeletePrefix(cachePrefix)
+	s.bustToolsetCaches()
 	return nil
 }
 
@@ -340,6 +389,7 @@ func (s *Service) UpdateQuota(wallet, slug string, daily, monthly *int64, isAdmi
 		return nil, err
 	}
 	s.cache.DeletePrefix(cachePrefix)
+	s.bustToolsetCaches()
 	return ts, nil
 }
 
@@ -362,5 +412,6 @@ func (s *Service) DeleteToolSet(wallet, slug string, isAdmin bool) error {
 		return err
 	}
 	s.cache.DeletePrefix(cachePrefix)
+	s.bustToolsetCaches()
 	return nil
 }
