@@ -18,6 +18,7 @@ import (
 	"github.com/agenttale/shared/pkg/mcp"
 	"github.com/agenttale/shared/pkg/models"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // maxResultChars caps the text returned to the MCP client / model — upstream
@@ -111,14 +112,23 @@ func (e *Executor) Call(ctx context.Context, ts *models.ToolSet, defs []models.T
 
 	// --- Spend gate: non-owners pay SpendCost per call. -------------------
 	charge := ts.OwnerWallet != callerWallet && ts.SpendCost > 0
+	// reservationID is the pre-booked ToolCallLog row that holds this call's
+	// share of the budget while the upstream exchange runs; finalize() rewrites
+	// it with the real outcome (and zeroes the cost when nothing was spent).
+	var reservationID uint
+	finalize := func(httpStatus int, status string, cost int64, txRef, errMsg string) {
+		e.finalizeLog(reservationID, ts, def.Name, callerWallet, source, httpStatus, status, cost, txRef, errMsg, started)
+	}
 	if charge {
 		if e.gate == nil {
 			return mcp.TextResult("tool charging unavailable on this deployment", true), nil
 		}
 		// Per-toolset credit budget cap (v3.20). Enforced before HasEnough/Spend
 		// so a saturated toolset is rejected without touching the caller's
-		// wallet — no credits leave on a quota denial.
-		exceeded, period, err := quotaExceeded(ctx, ts, ts.SpendCost, started)
+		// wallet — no credits leave on a quota denial. The check and the booking
+		// are one locked transaction (quota.go) so concurrent calls cannot all
+		// read the same pre-charge total and all slip past the cap.
+		id, exceeded, period, err := reserveQuota(ctx, ts, ts.SpendCost, def.Name, callerWallet, source)
 		if err != nil {
 			e.writeLog(ts, def.Name, callerWallet, source, 0, "error", 0, "", "quota check: "+err.Error(), started)
 			return mcp.TextResult("quota check failed: "+err.Error(), true), nil
@@ -127,13 +137,14 @@ func (e *Executor) Call(ctx context.Context, ts *models.ToolSet, defs []models.T
 			e.writeLog(ts, def.Name, callerWallet, source, 0, "denied", 0, "", period+" credit quota exceeded", started)
 			return mcp.TextResult(fmt.Sprintf("this toolset has reached its %s credit quota — try again later", period), true), nil
 		}
+		reservationID = id
 		ok, err := e.gate.HasEnough(ctx, callerWallet, ts.SpendCost)
 		if err != nil {
-			e.writeLog(ts, def.Name, callerWallet, source, 0, "error", 0, "", "spend gate: "+err.Error(), started)
+			finalize(0, "error", 0, "", "spend gate: "+err.Error())
 			return mcp.TextResult("credit check failed: "+err.Error(), true), nil
 		}
 		if !ok {
-			e.writeLog(ts, def.Name, callerWallet, source, 0, "denied", ts.SpendCost, "", "insufficient credits", started)
+			finalize(0, "denied", 0, "", "insufficient credits")
 			return mcp.TextResult(fmt.Sprintf("insufficient credits: this tool costs %d credit(s) per call", ts.SpendCost), true), nil
 		}
 	}
@@ -157,7 +168,7 @@ func (e *Executor) Call(ctx context.Context, ts *models.ToolSet, defs []models.T
 		var req *http.Request
 		req, err = e.buildRequest(ctx, ts, def, args)
 		if err != nil {
-			e.writeLog(ts, def.Name, callerWallet, source, 0, "error", 0, "", err.Error(), started)
+			finalize(0, "error", 0, "", err.Error())
 			return mcp.TextResult("request build failed: "+err.Error(), true), nil
 		}
 		// The guard validates the final URL and owns the transport, including
@@ -165,7 +176,7 @@ func (e *Executor) Call(ctx context.Context, ts *models.ToolSet, defs []models.T
 		body, statusCode, err = e.svc.guard.Do(e.http, req, maxUpstreamBody)
 	}
 	if err != nil {
-		e.writeLog(ts, def.Name, callerWallet, source, 0, "error", 0, "", err.Error(), started)
+		finalize(0, "error", 0, "", err.Error())
 		return mcp.TextResult("upstream call failed: "+err.Error(), true), nil
 	}
 
@@ -174,15 +185,18 @@ func (e *Executor) Call(ctx context.Context, ts *models.ToolSet, defs []models.T
 	// the owner's upstream quota).
 	txRef := ""
 	cost := int64(0)
+	spendErr := ""
 	if charge && statusCode < 500 {
-		cost = ts.SpendCost
 		ref, err := e.gate.Spend(ctx, callerWallet, ts.SpendCost, "tool:"+ts.Slug+"/"+def.Name)
 		if err != nil {
 			// The call already happened; never fail it retroactively. Log the
-			// miss for reconciliation.
+			// miss for reconciliation — but leave cost at 0: no credits left the
+			// wallet, so this call must not consume the toolset's budget either.
 			log.Printf("[mcpbridge] spend failed (wallet=%s toolset=%s): %v", callerWallet, ts.Slug, err)
 			txRef = "spend-failed"
+			spendErr = "spend failed: " + err.Error()
 		} else {
+			cost = ts.SpendCost
 			txRef = ref
 		}
 	}
@@ -192,7 +206,7 @@ func (e *Executor) Call(ctx context.Context, ts *models.ToolSet, defs []models.T
 	if isErr {
 		status = "error"
 	}
-	e.writeLog(ts, def.Name, callerWallet, source, statusCode, status, cost, txRef, "", started)
+	finalize(statusCode, status, cost, txRef, spendErr)
 
 	text := string(body)
 	if len(text) > maxResultChars {
@@ -268,11 +282,24 @@ func (e *Executor) callNativeMCP(ctx context.Context, ts *models.ToolSet, def *m
 func (e *Executor) buildRequest(ctx context.Context, ts *models.ToolSet, def *models.ToolDef, args map[string]any) (*http.Request, error) {
 	var schema struct {
 		Properties map[string]map[string]any `json:"properties"`
+		Required   []string                  `json:"required"`
 	}
 	if def.InputSchema != "" {
 		if err := json.Unmarshal([]byte(def.InputSchema), &schema); err != nil {
 			return nil, fmt.Errorf("corrupt input schema: %w", err)
 		}
+	}
+
+	// Every schema-required argument must be present before anything reaches
+	// the third party — an unvalidated body is never forwarded upstream.
+	var missing []string
+	for _, name := range schema.Required {
+		if v, ok := args[name]; !ok || v == nil {
+			missing = append(missing, name)
+		}
+	}
+	if len(missing) > 0 {
+		return nil, fmt.Errorf("missing required parameter(s): %s", strings.Join(missing, ", "))
 	}
 
 	// Path: replace {param} tokens; required params must be present.
@@ -409,6 +436,29 @@ func (e *Executor) writeLog(ts *models.ToolSet, tool, wallet, source string, htt
 	}
 }
 
+// finalizeLog closes out a call. With a quota reservation (reserveQuota) it
+// rewrites that row with the real outcome — crucially zeroing credit_cost when
+// nothing was spent, releasing the budget it was holding. Without one (free
+// call, or no DB) it appends a fresh audit row.
+func (e *Executor) finalizeLog(reservationID uint, ts *models.ToolSet, tool, wallet, source string, httpStatus int, status string, cost int64, txRef, errMsg string, started time.Time) {
+	if reservationID == 0 {
+		e.writeLog(ts, tool, wallet, source, httpStatus, status, cost, txRef, errMsg, started)
+		return
+	}
+	err := database.DB.Model(&models.ToolCallLog{}).Where("id = ?", reservationID).
+		Updates(map[string]any{
+			"http_status":  httpStatus,
+			"status":       status,
+			"credit_cost":  cost,
+			"spend_tx_ref": txRef,
+			"error":        errMsg,
+			"duration_ms":  time.Since(started).Milliseconds(),
+		}).Error
+	if err != nil {
+		log.Printf("[mcpbridge] audit log finalize failed (id=%d): %v", reservationID, err)
+	}
+}
+
 // ---------------------------------------------------------------------------
 // Local (air-gap) spend gate — DB ledger fallback when no credits contract is
 // configured. Mirrors services/agent appendLedgerTx: row-locked balance check,
@@ -433,7 +483,10 @@ func (LocalSpendGate) HasEnough(ctx context.Context, wallet string, amount int64
 func (LocalSpendGate) Spend(ctx context.Context, wallet string, amount int64, reason string) (string, error) {
 	err := database.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var user models.User
-		if err := tx.Set("gorm:query_option", "FOR UPDATE").
+		// clause.Locking is the GORM v2 API; the v1 "gorm:query_option" knob
+		// this replaced was a silent no-op, so the balance check below was
+		// racing concurrent spends.
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 			Where("wallet_address = ?", wallet).First(&user).Error; err != nil {
 			return fmt.Errorf("user not found: %w", err)
 		}

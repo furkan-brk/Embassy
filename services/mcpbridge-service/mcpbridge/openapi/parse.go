@@ -30,6 +30,11 @@ type Tool struct {
 	HTTPMethod   string
 	PathTemplate string
 	InputSchema  map[string]any
+	// UnsupportedRequiredParams names required header/cookie parameters that
+	// were deliberately dropped (see parseOperation). A tool with any of these
+	// can never satisfy its upstream contract, so the import reports them
+	// instead of silently shipping a tool that always fails.
+	UnsupportedRequiredParams []string
 }
 
 // Doc is the parse result: API metadata plus the flattened tool list.
@@ -37,6 +42,9 @@ type Doc struct {
 	Title       string
 	Description string
 	Tools       []Tool
+	// HasUnsupportedRequiredParams is true when any tool lost a required
+	// header/cookie parameter during translation.
+	HasUnsupportedRequiredParams bool
 }
 
 // maxRefDepth caps $ref chasing so a cyclic spec can't recurse forever.
@@ -109,6 +117,9 @@ func Parse(spec []byte) (*Doc, error) {
 				n++
 			}
 			seen[tool.Name] = true
+			if len(tool.UnsupportedRequiredParams) > 0 {
+				doc.HasUnsupportedRequiredParams = true
+			}
 			doc.Tools = append(doc.Tools, *tool)
 		}
 	}
@@ -226,10 +237,15 @@ func parseOperation(root map[string]any, isV2 bool, method, path string, op map[
 					required = appendUnique(required, "body")
 				}
 			}
+		case "header", "cookie":
+			// Intentionally skipped — auth headers are owned by the toolset
+			// credential, and arbitrary header injection from tool args would be
+			// an SSRF/smuggling surface. Required ones are still recorded so the
+			// import can warn that this tool cannot be called successfully.
+			if req, _ := pm["required"].(bool); req {
+				tool.UnsupportedRequiredParams = appendUnique(tool.UnsupportedRequiredParams, in+":"+name)
+			}
 		}
-		// header/cookie parameters are intentionally skipped — auth headers are
-		// owned by the toolset credential, and arbitrary header injection from
-		// tool args would be an SSRF/smuggling surface.
 	}
 
 	// OpenAPI 3.x requestBody (application/json only).

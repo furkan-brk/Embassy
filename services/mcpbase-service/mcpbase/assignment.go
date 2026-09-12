@@ -70,7 +70,7 @@ func (s *Service) CreateAssignment(ctx context.Context, ownerWallet string, base
 	if err != nil {
 		return nil, err
 	}
-	agent, err := s.agentByID(ctx, in.AgentID)
+	agent, err := s.ownedOrPurchasedAgent(ctx, in.AgentID, ownerWallet)
 	if err != nil {
 		return nil, err
 	}
@@ -148,7 +148,7 @@ func (s *Service) UpdateAssignment(ctx context.Context, ownerWallet string, base
 		updates["schedule"] = strings.TrimSpace(*patch.Schedule)
 	}
 	if patch.ResyncPrompt {
-		agent, aerr := s.agentByID(ctx, a.AgentID)
+		agent, aerr := s.ownedOrPurchasedAgent(ctx, a.AgentID, ownerWallet)
 		if aerr != nil {
 			return nil, aerr
 		}
@@ -193,12 +193,29 @@ func (s *Service) ownedAssignment(ctx context.Context, ownerWallet string, baseI
 	return &a, nil
 }
 
-// agentByID reads the agent row directly: agents live in the same database and
-// the only field this service needs is the prompt, so a bridge interface would
-// buy nothing but indirection.
-func (s *Service) agentByID(ctx context.Context, id uint) (*models.Agent, error) {
+// ownedOrPurchasedAgent reads the agent row directly (agents live in the same
+// database and the only field this service needs is the prompt, so a bridge
+// interface would buy nothing but indirection), then enforces the same
+// visibility rule as agent-service's GetAgent: the caller must be the
+// creator or a purchaser, otherwise the prompt (via PromptSnapshot) must
+// never leave this service. A foreign-owned agent is reported as not-found,
+// matching ownedBase/ownedAssignment — existence must not be probeable.
+func (s *Service) ownedOrPurchasedAgent(ctx context.Context, id uint, callerWallet string) (*models.Agent, error) {
 	var agent models.Agent
 	err := s.gdb().WithContext(ctx).Where("id = ?", id).First(&agent).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, ErrAgentNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if agent.CreatorWallet == callerWallet {
+		return &agent, nil
+	}
+	var purchase models.PurchasedAgent
+	err = s.gdb().WithContext(ctx).
+		Where("buyer_wallet = ? AND agent_id = ?", callerWallet, id).
+		First(&purchase).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, ErrAgentNotFound
 	}

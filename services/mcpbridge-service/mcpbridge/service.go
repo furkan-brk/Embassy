@@ -111,12 +111,17 @@ func slugify(name string) string {
 // Provide SpecURL or SpecJSON (not both); with neither, the well-known spec
 // locations under BaseURL are probed (v3.18 discovery). The whole write is one
 // transaction — a half-imported toolset never exists.
-func (s *Service) ImportFromSpec(ownerWallet string, req ImportRequest) (*models.ToolSet, []models.ToolDef, error) {
+//
+// The third return value carries non-fatal import warnings (currently: tools
+// whose required header/cookie parameters the translator drops by design, so
+// the user learns the tool cannot succeed instead of discovering it at call
+// time). An empty slice means a clean import.
+func (s *Service) ImportFromSpec(ownerWallet string, req ImportRequest) (*models.ToolSet, []models.ToolDef, []string, error) {
 	if req.SpecURL != "" && req.SpecJSON != "" {
-		return nil, nil, fmt.Errorf("provide spec_url or spec_json, not both")
+		return nil, nil, nil, fmt.Errorf("provide spec_url or spec_json, not both")
 	}
 	if err := s.guard.Check(req.BaseURL); err != nil {
-		return nil, nil, fmt.Errorf("base_url rejected: %w", err)
+		return nil, nil, nil, fmt.Errorf("base_url rejected: %w", err)
 	}
 
 	specBytes := []byte(req.SpecJSON)
@@ -125,19 +130,19 @@ func (s *Service) ImportFromSpec(ownerWallet string, req ImportRequest) (*models
 		var err error
 		specBytes, err = s.fetchSpec(req.SpecURL)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 	case req.SpecJSON == "":
 		var err error
 		specBytes, req.SpecURL, err = s.DiscoverSpec(req.BaseURL)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 	}
 
 	doc, err := openapi.Parse(specBytes)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 
 	authType := req.AuthType
@@ -147,7 +152,7 @@ func (s *Service) ImportFromSpec(ownerWallet string, req ImportRequest) (*models
 	switch authType {
 	case "none", "bearer", "api_key", "basic":
 	default:
-		return nil, nil, fmt.Errorf("auth_type must be none|bearer|api_key|basic")
+		return nil, nil, nil, fmt.Errorf("auth_type must be none|bearer|api_key|basic")
 	}
 	authLocation := req.AuthLocation
 	if authLocation == "" {
@@ -158,7 +163,7 @@ func (s *Service) ImportFromSpec(ownerWallet string, req ImportRequest) (*models
 	if req.Credential != "" {
 		credentialEnc, err = pkgcrypto.Encrypt(req.Credential, s.encKey)
 		if err != nil {
-			return nil, nil, fmt.Errorf("credential encryption unavailable: %w", err)
+			return nil, nil, nil, fmt.Errorf("credential encryption unavailable: %w", err)
 		}
 	}
 
@@ -178,6 +183,19 @@ func (s *Service) ImportFromSpec(ownerWallet string, req ImportRequest) (*models
 	description := req.Description
 	if description == "" {
 		description = doc.Description
+	}
+
+	// Required header/cookie parameters are dropped by design (parse.go), which
+	// leaves a tool that can never satisfy its upstream contract. Report it.
+	var warnings []string
+	if doc.HasUnsupportedRequiredParams {
+		for _, t := range doc.Tools {
+			if len(t.UnsupportedRequiredParams) > 0 {
+				warnings = append(warnings, fmt.Sprintf(
+					"tool %q requires unsupported parameter(s) %s — header/cookie parameters are not forwarded, so this tool will fail upstream",
+					t.Name, strings.Join(t.UnsupportedRequiredParams, ", ")))
+			}
+		}
 	}
 
 	ts := &models.ToolSet{
@@ -235,10 +253,10 @@ func (s *Service) ImportFromSpec(ownerWallet string, req ImportRequest) (*models
 		return tx.Create(&defs).Error
 	})
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	s.cache.DeletePrefix(cachePrefix)
-	return ts, defs, nil
+	return ts, defs, warnings, nil
 }
 
 // fetchSpec downloads a spec document, SSRF-guarded and size-capped.

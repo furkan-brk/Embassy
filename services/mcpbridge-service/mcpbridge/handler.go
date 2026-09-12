@@ -2,6 +2,7 @@ package mcpbridge
 
 import (
 	"errors"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -51,12 +52,15 @@ func (h *Handler) CreateToolSet(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	ts, defs, err := h.svc.ImportFromSpec(c.GetString("wallet"), req)
+	ts, defs, warnings, err := h.svc.ImportFromSpec(c.GetString("wallet"), req)
 	if err != nil {
 		c.JSON(statusFor(err), gin.H{"error": err.Error()})
 		return
 	}
-	c.JSON(http.StatusCreated, gin.H{"toolset": ts, "tools": defs})
+	for _, w := range warnings {
+		log.Printf("[mcpbridge] import warning (toolset=%s): %s", ts.Slug, w)
+	}
+	c.JSON(http.StatusCreated, gin.H{"toolset": ts, "tools": defs, "warnings": warnings})
 }
 
 // ImportMCPRequest is the POST /api/v1/toolsets/import-mcp payload.

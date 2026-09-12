@@ -18,8 +18,10 @@ func TestQuotaUsed(t *testing.T) {
 	rows := []models.ToolCallLog{
 		{ToolSetID: 1, Status: "ok", CreditCost: 2, CreatedAt: now},                   // today + this month
 		{ToolSetID: 1, Status: "ok", CreditCost: 3, CreatedAt: now.AddDate(0, 0, -2)}, // this month, not today
-		{ToolSetID: 1, Status: "denied", CreditCost: 5, CreatedAt: now},               // denied → ignored
-		{ToolSetID: 1, Status: "error", CreditCost: 5, CreatedAt: now},                // error → ignored
+		{ToolSetID: 1, Status: "denied", CreditCost: 0, CreatedAt: now},               // never charged → ignored
+		// A 4xx upstream response: logged status="error" but CHARGED. It must
+		// count, or a toolset answering 404 all day bills past its cap for free.
+		{ToolSetID: 1, Status: "error", CreditCost: 5, CreatedAt: now},
 		{ToolSetID: 1, Status: "ok", CreditCost: 9, CreatedAt: now.AddDate(0, -1, 0)}, // last month → ignored
 		{ToolSetID: 2, Status: "ok", CreditCost: 7, CreatedAt: now},                   // other toolset → ignored
 	}
@@ -27,15 +29,15 @@ func TestQuotaUsed(t *testing.T) {
 		t.Fatalf("seed: %v", err)
 	}
 
-	day, month, err := quotaUsed(context.Background(), 1, now)
+	day, month, err := quotaUsed(context.Background(), db, 1, now)
 	if err != nil {
 		t.Fatalf("quotaUsed: %v", err)
 	}
-	if day != 2 {
-		t.Errorf("day used = %d, want 2", day)
+	if day != 7 {
+		t.Errorf("day used = %d, want 7 (2 ok + 5 charged-4xx)", day)
 	}
-	if month != 5 {
-		t.Errorf("month used = %d, want 5", month)
+	if month != 10 {
+		t.Errorf("month used = %d, want 10", month)
 	}
 }
 
@@ -59,7 +61,7 @@ func TestQuotaExceeded(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, when, err := quotaExceeded(context.Background(), &tc.ts, tc.cost, now)
+			got, when, err := quotaExceeded(context.Background(), db, &tc.ts, tc.cost, now)
 			if err != nil {
 				t.Fatalf("quotaExceeded: %v", err)
 			}

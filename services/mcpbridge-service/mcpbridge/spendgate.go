@@ -3,10 +3,41 @@ package mcpbridge
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log"
+	"os"
 
 	"github.com/agenttale/shared/pkg/chain"
 	"github.com/agenttale/shared/pkg/config"
 )
+
+// SpendGateMode names the gate actually in use, so health output and logs can
+// distinguish the intended mode from the effective one.
+func SpendGateMode(g SpendGate) string {
+	switch g.(type) {
+	case chainSpendGate:
+		return "chain"
+	case LocalSpendGate:
+		return "local"
+	case unavailableSpendGate:
+		return "unavailable"
+	default:
+		return "unknown"
+	}
+}
+
+// unavailableSpendGate refuses every charged call. Used only when the operator
+// set MCPBRIDGE_REQUIRE_CHAIN_SPEND_GATE=true and the chain gate could not be
+// built: better a visible refusal than metering that silently skips the chain.
+type unavailableSpendGate struct{ err error }
+
+func (g unavailableSpendGate) HasEnough(context.Context, string, int64) (bool, error) {
+	return false, g.err
+}
+
+func (g unavailableSpendGate) Spend(context.Context, string, int64, string) (string, error) {
+	return "", g.err
+}
 
 // NewSpendGate picks the spend-gate implementation from config: on-chain
 // (AgentTaleCredits via the registrar/minter key) when the credits contract
@@ -21,9 +52,19 @@ func NewSpendGate(cfg *config.Config, notify func(*chain.CreditsClient, error)) 
 	}
 	client, err := chain.NewCreditsClient(cfg.MonadRPCURL, cfg.CreditsContract, cfg.RegistryPrivateKey, cfg.MonadChainID)
 	if err != nil {
+		// Distinct from the not-configured branch above: the operator ASKED for
+		// on-chain metering and did not get it. Silently metering locally means
+		// spends never reach the chain, so say so loudly — and fail closed
+		// instead when the deployment declares chain metering mandatory.
+		err = fmt.Errorf("credits contract configured but the on-chain client failed to start; spends will NOT be recorded on-chain: %w", err)
 		if notify != nil {
 			notify(nil, err)
 		}
+		if os.Getenv("MCPBRIDGE_REQUIRE_CHAIN_SPEND_GATE") == "true" {
+			log.Printf("[mcpbridge] FATAL-MODE: %v — MCPBRIDGE_REQUIRE_CHAIN_SPEND_GATE=true, refusing all charged tool calls", err)
+			return unavailableSpendGate{err}
+		}
+		log.Printf("[mcpbridge] WARNING: %v — falling back to the local ledger", err)
 		return LocalSpendGate{}
 	}
 	if notify != nil {

@@ -50,7 +50,7 @@ func newTestService(t *testing.T) (*Service, *gorm.DB) {
 
 func importTestToolSet(t *testing.T, svc *Service, baseURL string) (*models.ToolSet, []models.ToolDef) {
 	t.Helper()
-	ts, defs, err := svc.ImportFromSpec("0xowner", ImportRequest{
+	ts, defs, _, err := svc.ImportFromSpec("0xowner", ImportRequest{
 		Name:          "Test API",
 		BaseURL:       baseURL,
 		SpecJSON:      testSpec,
@@ -66,7 +66,7 @@ func importTestToolSet(t *testing.T, svc *Service, baseURL string) (*models.Tool
 
 func TestImportFromSpec(t *testing.T) {
 	svc, _ := newTestService(t)
-	ts, defs, err := svc.ImportFromSpec("0xowner", ImportRequest{
+	ts, defs, _, err := svc.ImportFromSpec("0xowner", ImportRequest{
 		Name:     "My Cool API!",
 		BaseURL:  "http://127.0.0.1:9",
 		SpecJSON: testSpec,
@@ -85,7 +85,7 @@ func TestImportFromSpec(t *testing.T) {
 	}
 
 	// Slug collision → suffixed.
-	ts2, _, err := svc.ImportFromSpec("0xowner", ImportRequest{
+	ts2, _, _, err := svc.ImportFromSpec("0xowner", ImportRequest{
 		Name: "My Cool API", BaseURL: "http://127.0.0.1:9", SpecJSON: testSpec,
 	})
 	if err != nil {
@@ -99,12 +99,12 @@ func TestImportFromSpec(t *testing.T) {
 func TestImportValidation(t *testing.T) {
 	svc, _ := newTestService(t)
 	// neither spec source provided
-	if _, _, err := svc.ImportFromSpec("0xo", ImportRequest{Name: "x", BaseURL: "http://127.0.0.1"}); err == nil {
+	if _, _, _, err := svc.ImportFromSpec("0xo", ImportRequest{Name: "x", BaseURL: "http://127.0.0.1"}); err == nil {
 		t.Error("missing spec must fail")
 	}
 	// private base_url without allowlist
 	bare := NewService(cache.NewStore(), "k", nil)
-	if _, _, err := bare.ImportFromSpec("0xo", ImportRequest{
+	if _, _, _, err := bare.ImportFromSpec("0xo", ImportRequest{
 		Name: "x", BaseURL: "http://192.168.1.5", SpecJSON: testSpec,
 	}); err == nil || !strings.Contains(err.Error(), "base_url rejected") {
 		t.Errorf("private base_url must be rejected, got %v", err)

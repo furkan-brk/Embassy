@@ -64,7 +64,7 @@ func computeMetrics(ctx context.Context, ts *models.ToolSet, now time.Time) (*To
 		m.ErrorRate24h = float64(errors24) / float64(calls24)
 	}
 
-	day, month, err := quotaUsed(ctx, ts.ID, now)
+	day, month, err := quotaUsed(ctx, database.DB, ts.ID, now)
 	if err != nil {
 		return nil, err
 	}

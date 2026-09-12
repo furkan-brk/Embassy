@@ -226,6 +226,71 @@ func TestUpdateAssignmentEmptyScheduleResetsToManual(t *testing.T) {
 	}
 }
 
+// A foreign wallet must not be able to snapshot another wallet's agent prompt,
+// whether creating a fresh assignment or resyncing an existing one.
+func TestCreateAssignmentForeignAgentDenied(t *testing.T) {
+	db := testutil.NewTestDB(t)
+	svc := NewService(db, &fakeAI{out: "{}"}, "test-key")
+	ctx := context.Background()
+	base := seedBase(t, svc, "ERP", "http://erp.example.com/mcp")
+
+	other := models.Agent{Title: "Secret", Prompt: "top secret instructions", CreatorWallet: "0xagent-owner"}
+	if err := db.Create(&other).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := svc.CreateAssignment(ctx, testWallet, base.ID, AssignmentInput{AgentID: other.ID}); !errors.Is(err, ErrAgentNotFound) {
+		t.Fatalf("err = %v, want ErrAgentNotFound", err)
+	}
+	var count int64
+	db.Model(&models.BaseAssignment{}).Count(&count)
+	if count != 0 {
+		t.Errorf("foreign create leaked a prompt snapshot: %d rows", count)
+	}
+
+	// A purchase grants access.
+	purchase := models.PurchasedAgent{BuyerWallet: testWallet, AgentID: other.ID, TxHash: "0xdeadbeef"}
+	if err := db.Create(&purchase).Error; err != nil {
+		t.Fatal(err)
+	}
+	a, err := svc.CreateAssignment(ctx, testWallet, base.ID, AssignmentInput{AgentID: other.ID})
+	if err != nil {
+		t.Fatalf("CreateAssignment after purchase: %v", err)
+	}
+	if a.PromptSnapshot != "top secret instructions" {
+		t.Errorf("purchased agent snapshot = %q", a.PromptSnapshot)
+	}
+}
+
+// ResyncPrompt on an assignment whose backing agent's ownership has since
+// changed hands (e.g. purchase record removed) must also be denied — the
+// same check applies on the update path, not just create.
+func TestUpdateAssignmentResyncForeignAgentDenied(t *testing.T) {
+	db := testutil.NewTestDB(t)
+	svc := NewService(db, &fakeAI{out: "{}"}, "test-key")
+	ctx := context.Background()
+	base := seedBase(t, svc, "ERP", "http://erp.example.com/mcp")
+	agent := seedAgent(t, db, "Auditor", "audit the ledger")
+
+	a, err := svc.CreateAssignment(ctx, testWallet, base.ID, AssignmentInput{AgentID: agent.ID})
+	if err != nil {
+		t.Fatalf("CreateAssignment: %v", err)
+	}
+
+	// Ownership changes hands (e.g. agent deleted/recreated under a new
+	// creator with the same ID is unrealistic; simulate the check directly
+	// by reassigning CreatorWallet, as would happen if a creator transferred
+	// the agent).
+	if err := db.Model(&models.Agent{}).Where("id = ?", agent.ID).
+		Update("creator_wallet", "0xnew-owner").Error; err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := svc.UpdateAssignment(ctx, testWallet, base.ID, a.ID, AssignmentPatch{ResyncPrompt: true}); !errors.Is(err, ErrAgentNotFound) {
+		t.Fatalf("err = %v, want ErrAgentNotFound", err)
+	}
+}
+
 func intPtr(v int) *int       { return &v }
 func boolPtr(v bool) *bool    { return &v }
 func strPtr(v string) *string { return &v }

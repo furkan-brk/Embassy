@@ -202,3 +202,33 @@ func keys(m map[string]Tool) []string {
 	}
 	return out
 }
+
+// TestRequiredHeaderParamReported: header/cookie parameters are dropped by
+// design (credential smuggling / SSRF surface), but a REQUIRED one leaves a
+// tool that can never succeed — the import must say so rather than ship it
+// silently.
+func TestRequiredHeaderParamReported(t *testing.T) {
+	spec := `{
+	  "openapi": "3.0.3",
+	  "info": {"title": "H"},
+	  "paths": {"/x": {"get": {"operationId": "getX", "parameters": [
+	    {"name": "X-Tenant", "in": "header", "required": true, "schema": {"type": "string"}},
+	    {"name": "X-Trace", "in": "header", "schema": {"type": "string"}},
+	    {"name": "q", "in": "query", "schema": {"type": "string"}}
+	  ]}}}
+	}`
+	doc, err := Parse([]byte(spec))
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	if !doc.HasUnsupportedRequiredParams {
+		t.Fatal("doc should flag the dropped required header")
+	}
+	got := doc.Tools[0].UnsupportedRequiredParams
+	if len(got) != 1 || got[0] != "header:X-Tenant" {
+		t.Errorf("UnsupportedRequiredParams = %v, want [header:X-Tenant] (optional headers are not warnings)", got)
+	}
+	if _, ok := doc.Tools[0].InputSchema["properties"].(map[string]any)["X-Tenant"]; ok {
+		t.Error("header parameter must still not become a callable property")
+	}
+}
