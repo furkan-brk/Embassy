@@ -160,6 +160,7 @@ func (s *Service) InferToolSet(ctx context.Context, ownerWallet string, req Infe
 		return nil, nil, err
 	}
 	s.cache.DeletePrefix(cachePrefix)
+	s.bustToolsetCaches()
 	return ts, defs, nil
 }
 
@@ -298,6 +299,7 @@ func (s *Service) ApproveTool(wallet, slug string, toolID uint, isAdmin bool) (*
 		return nil, err
 	}
 	s.cache.DeletePrefix(cachePrefix)
+	s.bustToolsetCaches()
 	def.Status = "active"
 	return &def, nil
 }

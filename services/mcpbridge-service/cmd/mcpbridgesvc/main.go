@@ -9,6 +9,7 @@ import (
 	"github.com/agenttale/mcpbridge-service/mcpbridge"
 	"github.com/agenttale/shared/pkg/aiconfig"
 	"github.com/agenttale/shared/pkg/cache"
+	"github.com/agenttale/shared/pkg/cachex"
 	"github.com/agenttale/shared/pkg/chain"
 	"github.com/agenttale/shared/pkg/claude"
 	"github.com/agenttale/shared/pkg/config"
@@ -17,6 +18,7 @@ import (
 	"github.com/agenttale/shared/pkg/httputil"
 	"github.com/agenttale/shared/pkg/middleware"
 	"github.com/agenttale/shared/pkg/netguard"
+	"github.com/agenttale/shared/pkg/redisx"
 	"github.com/agenttale/shared/pkg/safego"
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
@@ -28,7 +30,7 @@ func main() {
 	// Needed by the agent-ownership lookup below: agent-service's /internal
 	// routes are gated on this shared token (parity with the other svc mains).
 	httputil.InternalToken = cfg.InternalServiceToken
-	middleware.ConfigureRedis(cfg.RedisURL)
+	middleware.ConfigureRedis(cfg.RedisRateLimitURL)
 
 	// Async DB connect — HTTP server starts immediately so healthcheck passes.
 	safego.Go("mcpbridgesvc-migrate", func() {
@@ -44,6 +46,14 @@ func main() {
 
 	cacheStore := cache.NewStore()
 	svc := mcpbridge.NewService(cacheStore, cfg.ToolsetEncryptionKey, cfg.AllowedToolCIDRs)
+	if redisClient, redisErr := redisx.NewClient(cfg.RedisURL, &cfg.RedisCacheDB); redisErr != nil {
+		log.Printf("[cachex] Redis config invalid, continuing MCP Bridge L1-only: %v", redisErr)
+	} else if redisClient != nil {
+		bridgeCache := cachex.NewWithRedisClient(cacheStore, redisClient)
+		svc.SetCacheX(bridgeCache)
+		_ = bridgeCache.StartSubscriber(context.Background())
+		log.Printf("[cachex] MCP Bridge L2 enabled (Redis DB %d)", cfg.RedisCacheDB)
+	}
 
 	// Spend gate: on-chain when the credits contract + minter key are
 	// configured, local DB ledger otherwise (air-gap installs).

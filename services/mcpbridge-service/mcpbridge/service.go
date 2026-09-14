@@ -5,8 +5,11 @@
 package mcpbridge
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"regexp"
 	"strings"
@@ -14,6 +17,7 @@ import (
 
 	"github.com/agenttale/mcpbridge-service/mcpbridge/openapi"
 	"github.com/agenttale/shared/pkg/cache"
+	"github.com/agenttale/shared/pkg/cachex"
 	pkgcrypto "github.com/agenttale/shared/pkg/crypto"
 	"github.com/agenttale/shared/pkg/database"
 	"github.com/agenttale/shared/pkg/mcp"
@@ -42,6 +46,7 @@ var (
 // Service owns ToolSet/ToolDef persistence and spec imports.
 type Service struct {
 	cache  *cache.Store
+	cachex *cachex.Cache
 	encKey string
 	guard  *netguard.Guard
 	http   *http.Client
@@ -65,12 +70,30 @@ type Service struct {
 // every outbound URL (spec fetches here, tool calls in the executor).
 func NewService(cacheStore *cache.Store, encryptionKey string, allowedCIDRs []string) *Service {
 	guard := netguard.New(allowedCIDRs)
+	if cacheStore == nil {
+		cacheStore = cache.NewStore()
+	}
 	return &Service{
 		cache:  cacheStore,
+		cachex: cachex.New(cacheStore, nil),
 		encKey: encryptionKey,
 		guard:  guard,
 		http:   &http.Client{Timeout: 20 * time.Second},
 		mcpc:   mcp.NewClient(guard),
+	}
+}
+
+// SetCacheX wires the shared L1/L2 cache. Only anonymous public metadata uses
+// it; owner-specific and secret-bearing reads remain uncached.
+func (s *Service) SetCacheX(c *cachex.Cache) {
+	if c != nil {
+		s.cachex = c
+	}
+}
+
+func (s *Service) bustToolsetCaches() {
+	if err := s.cachex.Bust(context.Background(), "mcpbridge-toolsets"); err != nil {
+		log.Printf("[cachex] toolset invalidation failed (TTL remains stale bound): %v", err)
 	}
 }
 
@@ -256,6 +279,7 @@ func (s *Service) ImportFromSpec(ownerWallet string, req ImportRequest) (*models
 		return nil, nil, nil, err
 	}
 	s.cache.DeletePrefix(cachePrefix)
+	s.bustToolsetCaches()
 	return ts, defs, warnings, nil
 }
 
@@ -272,6 +296,24 @@ func (s *Service) fetchSpec(specURL string) ([]byte, error) {
 // empty for anonymous browsing). Thin wrapper over VisibleToolSets, which owns
 // the visibility rule (authority.go); kept for backward compatibility.
 func (s *Service) ListToolSets(wallet string) ([]models.ToolSet, error) {
+	if wallet == "" {
+		data, err := s.cachex.GetOrLoad(context.Background(), "mcpbridge-toolsets", "visibility=published", 60*time.Second, func(context.Context) ([]byte, bool, error) {
+			sets, err := s.VisibleToolSets("")
+			if err != nil {
+				return nil, false, err
+			}
+			encoded, err := json.Marshal(sets)
+			return encoded, err == nil, err
+		})
+		if err != nil {
+			return nil, err
+		}
+		var sets []models.ToolSet
+		if err := json.Unmarshal(data, &sets); err != nil {
+			return nil, err
+		}
+		return sets, nil
+	}
 	return s.VisibleToolSets(wallet)
 }
 
@@ -306,6 +348,7 @@ func (s *Service) Publish(wallet, slug string, isAdmin bool) (*models.ToolSet, e
 		return nil, err
 	}
 	s.cache.DeletePrefix(cachePrefix)
+	s.bustToolsetCaches()
 	return ts, nil
 }
 
@@ -344,6 +387,7 @@ func (s *Service) UpdateCredential(wallet, slug, credential, authType, authLocat
 		return err
 	}
 	s.cache.DeletePrefix(cachePrefix)
+	s.bustToolsetCaches()
 	return nil
 }
 
@@ -372,6 +416,7 @@ func (s *Service) UpdateQuota(wallet, slug string, daily, monthly *int64, isAdmi
 		return nil, err
 	}
 	s.cache.DeletePrefix(cachePrefix)
+	s.bustToolsetCaches()
 	return ts, nil
 }
 
@@ -419,5 +464,6 @@ func (s *Service) DeleteToolSet(wallet, slug string, isAdmin bool) error {
 		return err
 	}
 	s.cache.DeletePrefix(cachePrefix)
+	s.bustToolsetCaches()
 	return nil
 }
