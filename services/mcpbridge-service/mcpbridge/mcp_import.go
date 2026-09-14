@@ -175,13 +175,9 @@ func (s *Service) ImportFromMCP(ctx context.Context, ownerWallet, name, descript
 		authType = "api_key"
 	}
 
-	var enabledJSON models.EnabledToolsJSON
-	if len(enabledTools) > 0 {
-		b, merr := json.Marshal(enabledTools)
-		if merr != nil {
-			return nil, merr
-		}
-		enabledJSON = models.EnabledToolsJSON(b)
+	enabledJSON, err := marshalEnabledTools(enabledTools)
+	if err != nil {
+		return nil, err
 	}
 
 	if strings.TrimSpace(description) == "" {
@@ -391,6 +387,19 @@ func (s *Service) UpdateEnabledTools(wallet, slug string, tools []string) error 
 	}
 	s.cache.DeletePrefix(cachePrefix)
 	return nil
+}
+
+// marshalEnabledTools renders an allow-list for storage. An empty list yields
+// the zero value, which every reader treats as "all tools enabled".
+func marshalEnabledTools(tools []string) (models.EnabledToolsJSON, error) {
+	if len(tools) == 0 {
+		return "", nil
+	}
+	b, err := json.Marshal(tools)
+	if err != nil {
+		return "", err
+	}
+	return models.EnabledToolsJSON(b), nil
 }
 
 // toolEnabled reports whether toolName may be called on ts. An empty/absent

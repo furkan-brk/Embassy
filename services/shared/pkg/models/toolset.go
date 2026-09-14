@@ -66,8 +66,23 @@ type ToolSet struct {
 	// upstream: "openapi" (default) derives tools from an OpenAPI/Swagger spec
 	// and calls them as REST requests (PathTemplate/HTTPMethod); "native_mcp"
 	// takes tools verbatim from the upstream's own tools/list response and
-	// forwards calls as MCP JSON-RPC (see mcpbridge-service's executor.go).
+	// forwards calls as MCP JSON-RPC (see mcpbridge-service's executor.go);
+	// "stdio_mcp" runs the server as a sandboxed container process and speaks
+	// MCP over its stdin/stdout (Command + StdioPayloadEnc below).
 	Kind string `gorm:"column:kind;default:'openapi'" json:"kind"`
+	// Command is the executable name for Kind=="stdio_mcp" toolsets — an MCP
+	// server the platform RUNS itself rather than calls over HTTP. Restricted
+	// to a bare allowlisted name ("npx", "uvx", "node", "python3", "python",
+	// "deno"): no path separators, no shell metacharacters. The authoritative
+	// check lives in mcpbridge/stdiorunner, which is the only component that
+	// may touch a container runtime.
+	Command string `gorm:"column:command;size:64" json:"command,omitempty"`
+	// StdioPayloadEnc is the AES-GCM ciphertext (pkg/crypto, same envelope as
+	// CredentialEnc) of one JSON blob {"args":[...],"env":{...}} for a
+	// stdio_mcp toolset. env routinely carries API keys, so args and env are
+	// encrypted together and never serialised to JSON.
+	StdioPayloadEnc string `gorm:"column:stdio_payload_enc;type:text" json:"-"`
+
 	// McpURL is the upstream's MCP JSON-RPC endpoint when Kind=="native_mcp".
 	// Empty for "openapi" toolsets (BaseURL/SpecURL are used instead).
 	McpURL string `gorm:"column:mcp_url" json:"mcp_url,omitempty"`

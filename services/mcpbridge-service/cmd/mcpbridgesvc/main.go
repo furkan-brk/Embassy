@@ -67,6 +67,13 @@ func main() {
 	// v3.67: per-agent toolset grants verify agent ownership through
 	// agent-service's GET /internal/agents/:id/owner (shared internal token).
 	svc.SetAgentOwnerLookup(mcpbridge.NewHTTPAgentOwnerLookup(cfg.AgentServiceURL))
+	// stdio_mcp toolsets (v3.86): the server process runs in cmd/stdiorunner,
+	// never in this binary. Unset STDIO_RUNNER_URL leaves the runner nil, and
+	// stdio toolsets then report that clearly rather than half-working.
+	if r := mcpbridge.NewHTTPStdioRunner(cfg.StdioRunnerURL); r != nil {
+		svc.SetStdioRunner(r)
+		log.Printf("[mcpbridge] stdio MCP runner enabled (%s)", cfg.StdioRunnerURL)
+	}
 
 	exec := mcpbridge.NewExecutor(svc, gate)
 	// E8: KindLore toolset dispatch, same HTTP-bridge treatment as the agent
@@ -100,6 +107,11 @@ func main() {
 		loreClient := mcpbase.NewHTTPLoreClient(cfg.LoreServiceURL)
 		mcpBaseSvc.SetLoreContext(loreClient)
 		mcpBaseSvc.SetMemorySink(loreClient)
+		// Full report as a Lore document. Needs the agent's CREATOR wallet,
+		// which the embassy caller wallet is not when the assignment runs a
+		// purchased agent — resolve it over agent-service's internal route.
+		mcpBaseSvc.SetDocumentSink(loreClient)
+		mcpBaseSvc.SetAgentOwnerLookup(mcpbase.NewHTTPAgentOwnerLookup(cfg.AgentServiceURL))
 	}
 	if addr := cfg.CaseBridgeConsensusAddress; addr != "" {
 		cc, err := chain.NewCaseBridgeClient(cfg.MonadRPCURL, addr, cfg.RegistryPrivateKey, cfg.MonadChainID)

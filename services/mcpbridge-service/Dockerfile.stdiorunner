@@ -1,0 +1,29 @@
+# Build context: services/ — same base image as every other Go service.
+#
+# stdiorunner is the ONLY container in the platform that gets the Docker
+# socket mounted, and it publishes NO host port: it is reachable solely from
+# mcpbridgesvc over the compose network, and only with the shared
+# INTERNAL_SERVICE_TOKEN. See cmd/stdiorunner/main.go for why.
+ARG GO_BUILDER=agenttale/go-builder:latest
+FROM ${GO_BUILDER} AS builder
+WORKDIR /src
+
+COPY shared/ shared/
+COPY aipipeline-service/ aipipeline-service/
+COPY mcpbase-service/ mcpbase-service/
+COPY mcpbridge-service/ mcpbridge-service/
+
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    cd mcpbridge-service && CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/stdiorunner ./cmd/stdiorunner
+
+FROM alpine:3.19
+RUN apk --no-cache add ca-certificates tzdata
+WORKDIR /app
+COPY --from=builder /out/stdiorunner .
+# Runs as root deliberately: the process needs read/write on the mounted
+# /var/run/docker.sock, whose group id differs per host. The container itself
+# holds no user data — no DB connection, no credential store — and its only
+# routes are token-gated /internal ones.
+EXPOSE 8090
+ENV GOMEMLIMIT=204MiB GOGC=50
+CMD ["./stdiorunner"]

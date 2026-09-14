@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -267,7 +269,62 @@ func (s *Service) EmbassySubmitReport(ctx context.Context, callerWallet, keyPref
 				"Embassy assignment run", summary)
 		}
 	}
+
+	// v3.87: the memory turn above is a truncated summary. Persist the FULL
+	// report as a retrievable Lore document too, so an LLM can later read the
+	// actual output and tool calls. Never fails the delivery — the report row
+	// is already durably stored at this point.
+	if s.documentSink != nil && row.AgentID > 0 {
+		bg := context.Background()
+		creatorWallet, werr := s.resolveAgentCreatorWallet(bg, row.AgentID, callerWallet)
+		if werr != nil {
+			log.Printf("[mcpbase] could not resolve agent creator wallet for document capture (agent=%d): %v",
+				row.AgentID, werr)
+		} else {
+			title := fmt.Sprintf("Embassy report — %s — %s", base.Name, now.UTC().Format(time.RFC3339))
+			text := buildReportDocument(req, status, toolCallsJSON)
+			if derr := s.documentSink.CaptureDocument(bg, creatorWallet, row.AgentID, title, text); derr != nil {
+				log.Printf("[mcpbase] document capture failed (agent=%d): %v", row.AgentID, derr)
+			}
+		}
+	}
 	return row.ID, false, nil
+}
+
+// buildReportDocument renders the report as structured Markdown. It is read
+// back by an LLM through Lore retrieval, so the sections are labelled and the
+// JSON is fenced rather than concatenated — and nothing is truncated (the
+// request-level size caps above are the only bound).
+func buildReportDocument(req EmbassyReportRequest, status, toolCallsJSON string) string {
+	var sb strings.Builder
+	sb.WriteString("# Embassy assignment run\n\n")
+	fmt.Fprintf(&sb, "- Status: %s\n", status)
+	if v := strings.TrimSpace(req.Provider); v != "" {
+		fmt.Fprintf(&sb, "- Provider: %s\n", v)
+	}
+	if v := strings.TrimSpace(req.Model); v != "" {
+		fmt.Fprintf(&sb, "- Model: %s\n", v)
+	}
+	if req.FinishedAt != nil {
+		fmt.Fprintf(&sb, "- Finished at: %s\n", req.FinishedAt.UTC().Format(time.RFC3339))
+	}
+
+	if v := strings.TrimSpace(req.Summary); v != "" {
+		sb.WriteString("\n## Summary\n\n")
+		sb.WriteString(v)
+		sb.WriteString("\n")
+	}
+	if v := strings.TrimSpace(req.OutputJSON); v != "" {
+		sb.WriteString("\n## Output\n\n```json\n")
+		sb.WriteString(v)
+		sb.WriteString("\n```\n")
+	}
+	if v := strings.TrimSpace(toolCallsJSON); v != "" && v != "[]" {
+		sb.WriteString("\n## Tool calls\n\n```json\n")
+		sb.WriteString(v)
+		sb.WriteString("\n```\n")
+	}
+	return sb.String()
 }
 
 // bindRunnerKey pins the base to the first API key that ever submitted for it.

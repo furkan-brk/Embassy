@@ -58,6 +58,11 @@ type Service struct {
 	// agent_grants.go. Wired post-construction via SetAgentOwnerLookup so
 	// NewService's signature stays stable (same pattern as SetToolRunner).
 	agentOwner AgentOwnerLookup
+	// stdio reaches cmd/stdiorunner, the isolated binary that actually runs
+	// Kind=="stdio_mcp" MCP servers as sandboxed containers. nil in
+	// deployments without the runner: stdio toolsets then report that clearly
+	// instead of half-working. Wired via SetStdioRunner (stdio_bridge.go).
+	stdio StdioRunner
 	// refreshGroup collapses concurrent OAuth token refreshes for the same
 	// toolset slug into one upstream exchange (oauth.go). Zero value is ready
 	// to use, so NewService's signature stays unchanged.
@@ -463,6 +468,9 @@ func (s *Service) DeleteToolSet(wallet, slug string, isAdmin bool) error {
 	if err != nil {
 		return err
 	}
+	// A stdio toolset owns a live sandbox container; tear it down now rather
+	// than leaving it to the runner's idle sweep.
+	s.DropStdioSession(context.Background(), ts)
 	s.cache.DeletePrefix(cachePrefix)
 	s.bustToolsetCaches()
 	return nil

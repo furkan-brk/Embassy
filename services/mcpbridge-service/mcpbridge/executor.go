@@ -164,6 +164,8 @@ func (e *Executor) Call(ctx context.Context, ts *models.ToolSet, defs []models.T
 		body, statusCode, err = e.callLore(ctx, ts, def, callerWallet, args)
 	case KindNativeMCP:
 		body, statusCode, err = e.callNativeMCP(ctx, ts, def, args)
+	case KindStdioMCP:
+		body, statusCode, err = e.callStdioMCP(ctx, ts, def, args)
 	default:
 		var req *http.Request
 		req, err = e.buildRequest(ctx, ts, def, args)
@@ -212,7 +214,10 @@ func (e *Executor) Call(ctx context.Context, ts *models.ToolSet, defs []models.T
 	if len(text) > maxResultChars {
 		text = text[:maxResultChars] + fmt.Sprintf("\n... [truncated %d bytes]", len(body)-maxResultChars)
 	}
-	if isErr && ts.Kind != KindNativeMCP {
+	// MCP kinds (remote and stdio) already carry the server's own error text;
+	// prefixing "HTTP 400" onto it would be a fiction, since no HTTP exchange
+	// with the tool provider happened.
+	if isErr && ts.Kind != KindNativeMCP && ts.Kind != KindStdioMCP {
 		text = fmt.Sprintf("HTTP %d\n%s", statusCode, text)
 	}
 	return mcp.TextResult(text, isErr), nil
@@ -262,6 +267,44 @@ func (e *Executor) callNativeMCP(ctx context.Context, ts *models.ToolSet, def *m
 		transport = mcp.TransportAuto
 	}
 	res, err := e.svc.mcpc.CallToolWithTransport(ctx, endpoint, authHeader, authToken, def.Name, args, transport)
+	if err != nil {
+		return nil, 0, err
+	}
+	var sb strings.Builder
+	for _, b := range res.Content {
+		sb.WriteString(b.Text)
+	}
+	if res.IsError {
+		return []byte(sb.String()), http.StatusBadRequest, nil
+	}
+	return []byte(sb.String()), http.StatusOK, nil
+}
+
+// callStdioMCP runs one tools/call against a sandboxed stdio MCP server and
+// flattens the result into the same (body, statusCode) shape callNativeMCP
+// produces, so it flows through the identical quota / spend / log / truncate
+// tail as every other toolset kind.
+//
+// The process itself runs in cmd/stdiorunner, never here: this function only
+// decrypts the args/env blob and makes one internal HTTP call. Like the
+// native_mcp path, a tool-level error becomes HTTP 400 (the server served the
+// call, so it is charged), while a runner or transport failure comes back as a
+// Go error and stays free.
+func (e *Executor) callStdioMCP(ctx context.Context, ts *models.ToolSet, def *models.ToolDef, args map[string]any) ([]byte, int, error) {
+	if e.svc.stdio == nil {
+		return nil, 0, errNoStdioRunner
+	}
+	payload, err := e.svc.decodeStdioPayload(ts)
+	if err != nil {
+		return nil, 0, err
+	}
+	// Bound the exchange so a wedged sandbox cannot pin a worker. The runner
+	// applies its own, shorter, per-call deadline as well.
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	defer cancel()
+
+	res, err := e.svc.stdio.CallTool(ctx, stdioSessionKey(ts), ts.Command,
+		payload.Args, payload.Env, def.Name, args)
 	if err != nil {
 		return nil, 0, err
 	}

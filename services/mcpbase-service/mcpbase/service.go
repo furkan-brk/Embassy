@@ -87,6 +87,14 @@ type Service struct {
 	// as L0 memory. Both nil = feature off.
 	loreCtx    LoreContextBuilder
 	memorySink MemorySink
+	// documentSink persists the FULL report (summary + output + tool calls) as
+	// a Lore document, complementing memorySink's truncated L0 turn. nil = off.
+	documentSink DocumentSink
+	// agentOwner resolves an agent's creator wallet (agent_owner_lookup.go).
+	// The embassy's caller wallet is the base owner, which is NOT necessarily
+	// the agent's creator when the assignment runs a purchased agent. nil =
+	// best-effort degrade to the caller wallet.
+	agentOwner AgentOwnerLookup
 }
 
 // LoreContextBuilder resolves an agent's auto-bound Lore context for one
@@ -101,9 +109,18 @@ type MemorySink interface {
 	Capture(ctx context.Context, wallet, sessionID string, agentID uint, userText, assistantText string)
 }
 
-// SetLoreContext / SetMemorySink wire the E8 hooks.
+// DocumentSink persists an embassy run's full report as a retrievable Lore
+// document (lore-service POST /bases/mem-<agentID>/documents/paste). Unlike
+// MemorySink it is synchronous and returns an error — the caller decides
+// whether to treat a failure as fire-and-forget.
+type DocumentSink interface {
+	CaptureDocument(ctx context.Context, wallet string, agentID uint, title, text string) error
+}
+
+// SetLoreContext / SetMemorySink / SetDocumentSink wire the E8 hooks.
 func (s *Service) SetLoreContext(b LoreContextBuilder) { s.loreCtx = b }
 func (s *Service) SetMemorySink(m MemorySink)          { s.memorySink = m }
+func (s *Service) SetDocumentSink(d DocumentSink)      { s.documentSink = d }
 
 // NewService wires the mcp-base service. db may be nil at construction (the
 // monolith connects to Postgres asynchronously); the live global database.DB

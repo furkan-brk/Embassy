@@ -69,6 +69,17 @@ func (c *HTTPLoreClient) Capture(ctx context.Context, wallet, sessionID string, 
 	}()
 }
 
+// CaptureDocument persists the full embassy report as a document in the
+// agent's per-agent memory Lore (slug "mem-<agentID>"), which lore-service
+// auto-creates on first paste. Synchronous by design: the caller decides
+// whether a failure is fatal (it never is for report delivery).
+func (c *HTTPLoreClient) CaptureDocument(ctx context.Context, wallet string, agentID uint, title, text string) error {
+	body, _ := json.Marshal(map[string]any{"title": title, "text": text})
+	slug := "mem-" + strconv.FormatUint(uint64(agentID), 10)
+	_, err := c.do(ctx, "/api/v1/lore/bases/"+slug+"/documents/paste", wallet, body)
+	return err
+}
+
 func (c *HTTPLoreClient) do(ctx context.Context, path, wallet string, body []byte) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+path, bytes.NewReader(body))
 	if err != nil {

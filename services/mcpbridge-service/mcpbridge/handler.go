@@ -67,7 +67,20 @@ func (h *Handler) CreateToolSet(c *gin.Context) {
 type ImportMCPRequest struct {
 	Name        string `json:"name" binding:"required"`
 	Description string `json:"description"`
-	McpURL      string `json:"mcp_url" binding:"required"`
+	// McpURL wraps a REMOTE MCP server (Kind=="native_mcp"). Command/Args/Env
+	// instead register a `.mcp.json`-style stdio entry the platform RUNS
+	// itself (Kind=="stdio_mcp"). Exactly one of McpURL / Command is required
+	// — validated in ImportMCPToolSet, which is why neither carries
+	// binding:"required" any more.
+	McpURL string `json:"mcp_url"`
+	// Command must be one of the stdio runner's allowlisted executables
+	// ("npx", "uvx", "node", "python3", "python", "deno"). The frontend
+	// validates it for the error message; the AUTHORITATIVE check is in
+	// mcpbridge/stdiorunner, which refuses anything else before a container is
+	// ever created.
+	Command string            `json:"command"`
+	Args    []string          `json:"args"`
+	Env     map[string]string `json:"env"`
 	// AuthParamName is the header carrying AuthToken (default Authorization);
 	// AuthToken is sent verbatim, so a bearer token includes the "Bearer "
 	// prefix. Stored AES-GCM encrypted, never returned.
@@ -113,6 +126,20 @@ func (h *Handler) ImportMCPToolSet(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	hasURL := strings.TrimSpace(req.McpURL) != ""
+	hasCmd := strings.TrimSpace(req.Command) != ""
+	switch {
+	case hasURL && hasCmd:
+		c.JSON(http.StatusBadRequest, gin.H{"error": "mcp_url and command are mutually exclusive"})
+		return
+	case !hasURL && !hasCmd:
+		c.JSON(http.StatusBadRequest, gin.H{"error": "one of mcp_url or command is required"})
+		return
+	case hasCmd:
+		h.importStdioToolSet(c, &req)
+		return
+	}
+
 	oauthCfg := req.oauth()
 	if oauthCfg != nil && strings.TrimSpace(req.AuthToken) != "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "auth_token and oauth credentials are mutually exclusive"})
@@ -153,6 +180,51 @@ func (h *Handler) ImportMCPToolSet(c *gin.Context) {
 
 	ts, err := h.svc.ImportFromMCP(c.Request.Context(), c.GetString("wallet"),
 		req.Name, req.Description, req.McpURL, req.AuthParamName, req.AuthToken, req.EnabledTools, oauthCfg)
+	if err != nil {
+		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		return
+	}
+	_, defs, err := h.svc.GetBySlug(ts.Slug)
+	if err != nil {
+		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"toolset": ts, "tools": defs})
+}
+
+// importStdioToolSet is the stdio_mcp half of ImportMCPToolSet: the server is
+// a process the platform starts in a sandbox rather than an HTTP endpoint it
+// calls. Same response shapes as the remote-MCP path (200 + preview for a dry
+// run, 201 + toolset/tools on commit), so the frontend branches on the request
+// only.
+func (h *Handler) importStdioToolSet(c *gin.Context, req *ImportMCPRequest) {
+	if req.DryRun {
+		// Keyed by name, not by id: no row exists yet. The runner reaps this
+		// preview sandbox on idle if the admin never commits.
+		res, err := h.svc.PreviewStdio(c.Request.Context(), "preview:"+slugify(req.Name),
+			req.Command, req.Args, req.Env)
+		if err != nil {
+			c.JSON(statusFor(err), gin.H{"error": err.Error()})
+			return
+		}
+		tools := make([]gin.H, 0, len(res.Tools))
+		for _, t := range res.Tools {
+			tools = append(tools, gin.H{
+				"name":         t.Name,
+				"description":  t.Description,
+				"input_schema": t.InputSchema,
+			})
+		}
+		c.JSON(http.StatusOK, gin.H{
+			"name":      res.ServerName,
+			"transport": "stdio",
+			"tools":     tools,
+		})
+		return
+	}
+
+	ts, err := h.svc.ImportFromStdio(c.Request.Context(), c.GetString("wallet"),
+		req.Name, req.Description, req.Command, req.Args, req.Env, req.EnabledTools)
 	if err != nil {
 		c.JSON(statusFor(err), gin.H{"error": err.Error()})
 		return
