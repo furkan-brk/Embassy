@@ -28,7 +28,7 @@ func TestToolSetEnabledToolsRoundTrip(t *testing.T) {
 		Slug:         "miro",
 		Kind:         "native_mcp",
 		McpURL:       "https://mcp.miro.com/rpc",
-		EnabledTools: json.RawMessage(`["board_create","sticky_note_create"]`),
+		EnabledTools: `["board_create","sticky_note_create"]`,
 	}
 	b, err := json.Marshal(in)
 	if err != nil {
@@ -44,7 +44,7 @@ func TestToolSetEnabledToolsRoundTrip(t *testing.T) {
 	}
 
 	var names []string
-	if err := json.Unmarshal(out.EnabledTools, &names); err != nil {
+	if err := json.Unmarshal([]byte(out.EnabledTools), &names); err != nil {
 		t.Fatalf("enabled_tools is not a JSON string array: %v", err)
 	}
 	if len(names) != 2 || names[0] != "board_create" || names[1] != "sticky_note_create" {

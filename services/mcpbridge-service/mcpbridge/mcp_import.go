@@ -175,12 +175,13 @@ func (s *Service) ImportFromMCP(ctx context.Context, ownerWallet, name, descript
 		authType = "api_key"
 	}
 
-	var enabledJSON json.RawMessage
+	var enabledJSON models.EnabledToolsJSON
 	if len(enabledTools) > 0 {
-		enabledJSON, err = json.Marshal(enabledTools)
-		if err != nil {
-			return nil, err
+		b, merr := json.Marshal(enabledTools)
+		if merr != nil {
+			return nil, merr
 		}
+		enabledJSON = models.EnabledToolsJSON(b)
 	}
 
 	if strings.TrimSpace(description) == "" {
@@ -377,15 +378,13 @@ func (s *Service) UpdateEnabledTools(wallet, slug string, tools []string) error 
 	if ts.OwnerWallet != wallet {
 		return ErrForbidden
 	}
-	var raw any
+	var raw models.EnabledToolsJSON
 	if len(tools) > 0 {
 		b, merr := json.Marshal(tools)
 		if merr != nil {
 			return merr
 		}
-		// Keep it []byte: the column round-trips into json.RawMessage, and a
-		// Go string comes back as a driver string sqlite can't scan into one.
-		raw = b
+		raw = models.EnabledToolsJSON(b)
 	}
 	if err := database.DB.Model(ts).Updates(map[string]any{"enabled_tools": raw}).Error; err != nil {
 		return err
@@ -402,7 +401,7 @@ func toolEnabled(ts *models.ToolSet, toolName string) bool {
 		return true
 	}
 	var names []string
-	if err := json.Unmarshal(ts.EnabledTools, &names); err != nil || len(names) == 0 {
+	if err := json.Unmarshal([]byte(ts.EnabledTools), &names); err != nil || len(names) == 0 {
 		// A corrupt allow-list must not silently open the toolset up.
 		return false
 	}

@@ -87,11 +87,15 @@ func (s *Service) assertAgentOwnership(ctx context.Context, callerWallet string,
 }
 
 // marshalTools encodes a narrowing list; empty means "no extra narrowing".
-func marshalTools(tools []string) (json.RawMessage, error) {
+func marshalTools(tools []string) (models.EnabledToolsJSON, error) {
 	if len(tools) == 0 {
-		return nil, nil
+		return "", nil
 	}
-	return json.Marshal(tools)
+	b, err := json.Marshal(tools)
+	if err != nil {
+		return "", err
+	}
+	return models.EnabledToolsJSON(b), nil
 }
 
 // resolveGrantTarget loads the toolset by slug and runs both authority checks
@@ -131,7 +135,7 @@ func (s *Service) CreateAgentGrant(ctx context.Context, callerWallet string, age
 			return tx.Model(&grant).Updates(map[string]any{
 				"owner_wallet":  callerWallet,
 				"tool_set_slug": ts.Slug,
-				"enabled_tools": rawOrNil(raw),
+				"enabled_tools": raw,
 				"enabled":       true,
 			}).Error
 		case errors.Is(err, gorm.ErrRecordNotFound):
@@ -152,17 +156,6 @@ func (s *Service) CreateAgentGrant(ctx context.Context, callerWallet string, age
 		return nil, err
 	}
 	return &grant, nil
-}
-
-// rawOrNil keeps a nil allow-list nil in a column map (GORM would otherwise
-// write an empty JSON value that decodeToolNames reads as "present but empty",
-// i.e. fail-closed).
-func rawOrNil(raw json.RawMessage) any {
-	if len(raw) == 0 {
-		return nil
-	}
-	// []byte, not string: the column scans back into json.RawMessage.
-	return []byte(raw)
 }
 
 // ListAgentGrants returns the grants recorded for one agent. Only the agent's
@@ -212,7 +205,7 @@ func (s *Service) UpdateAgentGrant(ctx context.Context, callerWallet string, age
 		if merr != nil {
 			return merr
 		}
-		updates["enabled_tools"] = rawOrNil(raw)
+		updates["enabled_tools"] = raw
 	}
 	if enabled != nil {
 		updates["enabled"] = *enabled

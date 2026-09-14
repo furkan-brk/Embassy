@@ -11,9 +11,15 @@ package mcpbridge
 //     in three places; it now lives here only.
 //  2. Grant: when a call is made *on behalf of an agent* (agentID > 0), the
 //     wallet must additionally have recorded an enabled AgentToolSetGrant for
-//     that (agent, toolset) pair. A grant can only ever NARROW — it never makes
-//     an invisible toolset reachable, so layer 1 is re-checked after loading a
-//     grant (the toolset may have been un-published since the grant was made).
+//     that (agent, toolset) pair — UNLESS the toolset is a platform default
+//     (ts.IsDefault, v3.85), in which case a missing grant row means "usable"
+//     rather than "refused". An explicit grant row always wins over the
+//     default, in either direction: an enabled row keeps a non-default
+//     toolset reachable, and a disabled row lets a wallet opt an agent out of
+//     a default toolset it would otherwise inherit. A grant can only ever
+//     NARROW a *non-default* toolset — it never makes an invisible toolset
+//     reachable, so layer 1 is re-checked after loading a grant (the toolset
+//     may have been un-published since the grant was made).
 //
 // agentID == 0 means "no agent context" and reproduces the pre-grant behaviour
 // exactly, which every existing call path relies on.
@@ -49,8 +55,10 @@ func (s *Service) VisibleToolSets(wallet string) ([]models.ToolSet, error) {
 }
 
 // AgentToolSets returns the toolsets an agent may use. agentID == 0 falls back
-// to VisibleToolSets (no agent context — unchanged behaviour). Otherwise only
-// toolsets with an enabled grant for that agent are returned, and each is still
+// to VisibleToolSets (no agent context — unchanged behaviour). Otherwise the
+// result is the union of (a) toolsets with an enabled grant row for that
+// agent and (b) visible platform-default toolsets that don't have a disabled
+// grant row for that agent (v3.85 — see the file doc comment). Each is still
 // run through canSeeToolSet so a revoked/un-published toolset drops out even
 // though its grant row survives.
 func (s *Service) AgentToolSets(wallet string, agentID uint) ([]models.ToolSet, error) {
@@ -58,34 +66,57 @@ func (s *Service) AgentToolSets(wallet string, agentID uint) ([]models.ToolSet, 
 		return s.VisibleToolSets(wallet)
 	}
 	var grants []models.AgentToolSetGrant
-	if err := database.DB.Where("agent_id = ? AND enabled = ?", agentID, true).
-		Find(&grants).Error; err != nil {
+	if err := database.DB.Where("agent_id = ?", agentID).Find(&grants).Error; err != nil {
 		return nil, err
 	}
-	if len(grants) == 0 {
-		return []models.ToolSet{}, nil
-	}
-	ids := make([]uint, 0, len(grants))
+	enabledIDs := make(map[uint]bool, len(grants))
+	disabledIDs := make(map[uint]bool, len(grants))
 	for _, g := range grants {
-		ids = append(ids, g.ToolSetID)
+		if g.Enabled {
+			enabledIDs[g.ToolSetID] = true
+		} else {
+			disabledIDs[g.ToolSetID] = true
+		}
 	}
-	var sets []models.ToolSet
-	if err := database.DB.Where("id IN ?", ids).Order("created_at DESC").
-		Find(&sets).Error; err != nil {
+
+	// VisibleToolSets is already ordered (created_at DESC) — preserve that
+	// order in the result rather than rebuilding it from an unordered map.
+	visible, err := s.VisibleToolSets(wallet)
+	if err != nil {
 		return nil, err
 	}
-	out := make([]models.ToolSet, 0, len(sets))
-	for i := range sets {
-		if canSeeToolSet(&sets[i], wallet) {
-			out = append(out, sets[i])
+
+	seen := make(map[uint]bool, len(visible))
+	out := make([]models.ToolSet, 0, len(visible))
+	for _, ts := range visible {
+		if enabledIDs[ts.ID] || (ts.IsDefault && !disabledIDs[ts.ID]) {
+			out = append(out, ts)
+			seen[ts.ID] = true
+		}
+	}
+	// An explicitly-enabled grant may reference a toolset the wallet doesn't
+	// otherwise see in VisibleToolSets (e.g. it's private but was published
+	// when the grant was made, then unpublished) — canSeeToolSet re-checks
+	// each below so that case still drops out rather than leaking.
+	for id := range enabledIDs {
+		if seen[id] {
+			continue
+		}
+		var ts models.ToolSet
+		if err := database.DB.First(&ts, id).Error; err != nil {
+			continue
+		}
+		if canSeeToolSet(&ts, wallet) {
+			out = append(out, ts)
 		}
 	}
 	return out, nil
 }
 
 // GetAgentGrant loads the grant binding agentID to toolSetID. Returns
-// (nil, nil) when no grant row exists — callers decide whether that is a
-// refusal (it is, inside an agent context).
+// (nil, nil) when no grant row exists — callers decide what that means (a
+// refusal for a non-default toolset, an implicit allow for a platform
+// default — see CanAccess).
 func (s *Service) GetAgentGrant(wallet string, agentID, toolSetID uint) (*models.AgentToolSetGrant, error) {
 	if agentID == 0 {
 		return nil, nil
@@ -101,7 +132,10 @@ func (s *Service) GetAgentGrant(wallet string, agentID, toolSetID uint) (*models
 	return &g, nil
 }
 
-// CanAccess answers visibility + grant for one toolset in one call.
+// CanAccess answers visibility + grant for one toolset in one call. When no
+// grant row exists for (agentID, ts), a platform-default toolset (v3.85) is
+// implicitly usable; any other toolset is refused, matching the pre-v3.85
+// behaviour every existing call path relies on.
 func (s *Service) CanAccess(ts *models.ToolSet, wallet string, agentID uint) bool {
 	if !canSeeToolSet(ts, wallet) {
 		return false
@@ -110,8 +144,11 @@ func (s *Service) CanAccess(ts *models.ToolSet, wallet string, agentID uint) boo
 		return true
 	}
 	g, err := s.GetAgentGrant(wallet, agentID, ts.ID)
-	if err != nil || g == nil {
+	if err != nil {
 		return false
+	}
+	if g == nil {
+		return ts.IsDefault
 	}
 	return g.Enabled
 }
@@ -119,11 +156,11 @@ func (s *Service) CanAccess(ts *models.ToolSet, wallet string, agentID uint) boo
 // decodeToolNames parses an EnabledTools allow-list. ok=false marks a corrupt
 // list, which must fail closed rather than silently opening the toolset up
 // (same rule as toolEnabled in mcp_import.go).
-func decodeToolNames(raw json.RawMessage) (names []string, present bool, ok bool) {
+func decodeToolNames(raw models.EnabledToolsJSON) (names []string, present bool, ok bool) {
 	if len(raw) == 0 {
 		return nil, false, true
 	}
-	if err := json.Unmarshal(raw, &names); err != nil || len(names) == 0 {
+	if err := json.Unmarshal([]byte(raw), &names); err != nil || len(names) == 0 {
 		return nil, true, false
 	}
 	return names, true, true

@@ -24,8 +24,13 @@ func RegisterRoutes(v1 *gin.RouterGroup, root gin.IRouter, h *Handler, mh *MCPHa
 	toolsets := v1.Group("/toolsets")
 	toolsets.GET("", optionalAuth, h.ListToolSets)
 	toolsets.GET("/:slug", optionalAuth, h.GetToolSet)
-	toolsets.POST("", authMW, middleware.AdminOnly(isAdmin), createRL.WalletMiddleware(), h.CreateToolSet)
-	toolsets.POST("/import-mcp", authMW, middleware.AdminOnly(isAdmin), createRL.WalletMiddleware(), h.ImportMCPToolSet)
+	// OpenAPI/MCP-server import is open to any authenticated wallet (v3.85) —
+	// rate-limited (createRL, 10/hour/wallet) rather than admin-gated. SSRF
+	// protection (netguard) and quota/spend-gate are already caller-agnostic,
+	// so opening this up adds no new attack surface beyond "unlimited toolset
+	// count per wallet", which the rate limit bounds per hour.
+	toolsets.POST("", authMW, createRL.WalletMiddleware(), h.CreateToolSet)
+	toolsets.POST("/import-mcp", authMW, createRL.WalletMiddleware(), h.ImportMCPToolSet)
 	toolsets.POST("/import-lore", authMW, createRL.WalletMiddleware(), h.ImportLoreToolSet)
 	toolsets.POST("/infer", authMW, middleware.AdminOnly(isAdmin), createRL.WalletMiddleware(), h.InferToolSet)
 	toolsets.POST("/:slug/publish", authMW, h.PublishToolSet)
@@ -35,6 +40,10 @@ func RegisterRoutes(v1 *gin.RouterGroup, root gin.IRouter, h *Handler, mh *MCPHa
 	toolsets.PUT("/:slug/tools", authMW, h.UpdateEnabledTools)
 	toolsets.PUT("/:slug/credential", authMW, h.UpdateCredential)
 	toolsets.PUT("/:slug/quota", authMW, h.UpdateQuota)
+	// Platform-default marking (v3.85) — admin-only: a default toolset is
+	// implicitly usable by every agent that hasn't explicitly opted out (see
+	// authority.go).
+	toolsets.PUT("/:slug/default", authMW, middleware.AdminOnly(isAdmin), h.UpdateDefault)
 	toolsets.DELETE("/:slug", authMW, h.DeleteToolSet)
 	toolsets.GET("/:slug/calls", authMW, h.ListCallLogs)
 	toolsets.GET("/:slug/metrics", authMW, h.ToolSetMetrics)

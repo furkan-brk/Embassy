@@ -1,11 +1,45 @@
 package models
 
 import (
-	"encoding/json"
 	"time"
 
 	"gorm.io/gorm"
 )
+
+// EnabledToolsJSON stores a tool-name allow-list as a JSON array on the wire
+// while persisting as a plain `text` column in the DB. json.RawMessage looked
+// like the natural type for this ("embed whatever JSON came in"), but its
+// underlying []byte only round-trips through database/sql when the driver
+// happens to return []byte for a text column (sqlite does) — Postgres/lib-pq
+// returns a Go string instead, which fails with:
+//
+//	sql: Scan error on column ... unsupported Scan, storing driver.Value
+//	type string into type *json.RawMessage
+//
+// (the same class of bug already documented on Lore.SourceChunkIDs — sqlite-
+// backed tests passed while real Postgres never worked). A named string type
+// sidesteps it: database/sql's generic reflect fallback handles both string
+// and []byte sources into any string-kind destination, so Scan works against
+// both drivers. MarshalJSON/UnmarshalJSON restore the "embed as a real JSON
+// array on the wire" behaviour json.RawMessage gave for free, so the HTTP
+// contract (apps/web, apps/tui) is unchanged.
+type EnabledToolsJSON string
+
+func (e EnabledToolsJSON) MarshalJSON() ([]byte, error) {
+	if e == "" {
+		return []byte("null"), nil
+	}
+	return []byte(e), nil
+}
+
+func (e *EnabledToolsJSON) UnmarshalJSON(b []byte) error {
+	if string(b) == "null" {
+		*e = ""
+		return nil
+	}
+	*e = EnabledToolsJSON(b)
+	return nil
+}
 
 // ToolSet is an external HTTP API "learned" by the MCP bridge and surfaced as a
 // Model Context Protocol toolset. One ToolSet maps to one upstream API (a base
@@ -49,7 +83,7 @@ type ToolSet struct {
 	// too). Meant for upstreams with a large tool surface (e.g. Miro's native
 	// MCP server exposes dozens of tools) where exposing everything would bloat
 	// every chat turn's / Legend node's tool list.
-	EnabledTools json.RawMessage `gorm:"column:enabled_tools;type:text" json:"enabled_tools,omitempty"`
+	EnabledTools EnabledToolsJSON `gorm:"column:enabled_tools;type:text" json:"enabled_tools,omitempty"`
 
 	// Auth applied to every upstream call. CredentialEnc is AES-GCM ciphertext
 	// (pkg/crypto) — never serialised to JSON.
@@ -72,6 +106,12 @@ type ToolSet struct {
 	AccessTokenExpiresAt *time.Time `gorm:"column:access_token_expires_at" json:"-"`
 
 	Visibility string `gorm:"column:visibility;default:'private'" json:"visibility"` // private|published
+	// IsDefault marks a platform-curated toolset (admin-only, v3.85) that every
+	// agent may use without an explicit AgentToolSetGrant — see
+	// mcpbridge/authority.go's resolver. Implies Visibility=="published" (a
+	// default that's invisible to everyone else would be meaningless);
+	// enforced in Service.SetDefault, not at the DB layer.
+	IsDefault bool `gorm:"column:is_default;default:false" json:"is_default"`
 	// SpendCost is the on-chain credit cost charged per tool call to non-owners.
 	SpendCost int64 `gorm:"column:spend_cost;default:1" json:"spend_cost"`
 

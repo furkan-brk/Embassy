@@ -511,3 +511,22 @@ func (h *Handler) UpdateQuota(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"toolset": ts})
 }
+
+// UpdateDefault handles PUT /api/v1/toolsets/:slug/default (admin-only,
+// enforced by the AdminOnly router middleware ahead of this handler as well
+// as inside Service.SetDefault) — marks/unmarks a platform-default toolset.
+func (h *Handler) UpdateDefault(c *gin.Context) {
+	var req struct {
+		IsDefault bool `json:"is_default"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	ts, err := h.svc.SetDefault(c.GetString("wallet"), c.Param("slug"), req.IsDefault, h.admin(c))
+	if err != nil {
+		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"toolset": ts})
+}

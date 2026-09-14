@@ -7,7 +7,6 @@ package mcpbridge
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/agenttale/shared/pkg/database"
@@ -162,8 +161,8 @@ func TestAgentToolSetsZeroMatchesListToolSets(t *testing.T) {
 // TestEffectiveToolsNeverWidens: a grant listing a tool the ToolSet excludes
 // does not make it callable.
 func TestEffectiveToolsNeverWidens(t *testing.T) {
-	ts := &models.ToolSet{EnabledTools: json.RawMessage(`["a","b"]`)}
-	grant := &models.AgentToolSetGrant{EnabledTools: json.RawMessage(`["b","c"]`)}
+	ts := &models.ToolSet{EnabledTools: `["a","b"]`}
+	grant := &models.AgentToolSetGrant{EnabledTools: `["b","c"]`}
 
 	if !CanCallTool(ts, grant, "b") {
 		t.Error("b is in both lists and must be callable")
@@ -180,7 +179,7 @@ func TestEffectiveToolsNeverWidens(t *testing.T) {
 		t.Error("two empty allow-lists mean every tool is callable")
 	}
 	// A corrupt list fails closed.
-	if CanCallTool(&models.ToolSet{EnabledTools: json.RawMessage(`{`)}, nil, "a") {
+	if CanCallTool(&models.ToolSet{EnabledTools: `{`}, nil, "a") {
 		t.Error("corrupt allow-list must fail closed")
 	}
 }
@@ -350,3 +349,76 @@ func TestGrantSurvivesOnlyWhileVisible(t *testing.T) {
 		t.Errorf("grant rows = %d, want 1 (visibility change must not delete grants)", count)
 	}
 }
+
+// TestDefaultToolSetImplicitlyGranted: a platform-default toolset (v3.85) is
+// usable by an agent with no grant row at all — no CreateAgentGrant call.
+func TestDefaultToolSetImplicitlyGranted(t *testing.T) {
+	svc, db := newTestService(t)
+	srv := newFakeMCPServer(t, &fakeMCPServer{})
+	ts, _ := publishedNativeToolSet(t, svc, srv.URL)
+	if err := db.Model(&models.ToolSet{}).Where("id = ?", ts.ID).
+		Update("is_default", true).Error; err != nil {
+		t.Fatalf("mark default: %v", err)
+	}
+	ts, _ = svc.mustGet(t, ts.Slug)
+
+	if !svc.CanAccess(ts, "0xreader", 99) {
+		t.Error("a default toolset must be usable by an agent with no grant row")
+	}
+	sets, err := svc.AgentToolSets("0xreader", 99)
+	if err != nil {
+		t.Fatalf("AgentToolSets: %v", err)
+	}
+	if len(sets) != 1 || sets[0].ID != ts.ID {
+		t.Fatalf("AgentToolSets = %+v, want just the default toolset", sets)
+	}
+}
+
+// TestDefaultToolSetExplicitOptOut: an explicit disabled grant lets a wallet
+// opt an agent out of a default toolset it would otherwise inherit.
+func TestDefaultToolSetExplicitOptOut(t *testing.T) {
+	svc, db := newTestService(t)
+	srv := newFakeMCPServer(t, &fakeMCPServer{})
+	ts, _ := publishedNativeToolSet(t, svc, srv.URL)
+	if err := db.Model(&models.ToolSet{}).Where("id = ?", ts.ID).
+		Update("is_default", true).Error; err != nil {
+		t.Fatalf("mark default: %v", err)
+	}
+	ts, _ = svc.mustGet(t, ts.Slug)
+
+	if _, err := svc.CreateAgentGrant(context.Background(), "0xowner", 99, ts.Slug, nil); err != nil {
+		t.Fatalf("CreateAgentGrant: %v", err)
+	}
+	if err := svc.UpdateAgentGrant(context.Background(), "0xowner", 99, ts.Slug, nil, boolPtr(false)); err != nil {
+		t.Fatalf("UpdateAgentGrant(disable): %v", err)
+	}
+
+	if svc.CanAccess(ts, "0xowner", 99) {
+		t.Error("an explicit disabled grant must override a default toolset's implicit access")
+	}
+	if sets, err := svc.AgentToolSets("0xowner", 99); err != nil || len(sets) != 0 {
+		t.Errorf("AgentToolSets after opt-out = %+v, err=%v, want empty", sets, err)
+	}
+}
+
+// TestDefaultToolSetExplicitEnableIsRedundantButHarmless: an explicit enabled
+// grant on a default toolset behaves the same as the implicit default.
+func TestDefaultToolSetExplicitEnableIsRedundantButHarmless(t *testing.T) {
+	svc, db := newTestService(t)
+	srv := newFakeMCPServer(t, &fakeMCPServer{})
+	ts, _ := publishedNativeToolSet(t, svc, srv.URL)
+	if err := db.Model(&models.ToolSet{}).Where("id = ?", ts.ID).
+		Update("is_default", true).Error; err != nil {
+		t.Fatalf("mark default: %v", err)
+	}
+	ts, _ = svc.mustGet(t, ts.Slug)
+
+	if _, err := svc.CreateAgentGrant(context.Background(), "0xowner", 99, ts.Slug, nil); err != nil {
+		t.Fatalf("CreateAgentGrant: %v", err)
+	}
+	if !svc.CanAccess(ts, "0xowner", 99) {
+		t.Error("an explicit enabled grant on a default toolset must still allow access")
+	}
+}
+
+func boolPtr(b bool) *bool { return &b }

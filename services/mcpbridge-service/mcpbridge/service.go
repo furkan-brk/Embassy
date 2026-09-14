@@ -375,6 +375,31 @@ func (s *Service) UpdateQuota(wallet, slug string, daily, monthly *int64, isAdmi
 	return ts, nil
 }
 
+// SetDefault marks or unmarks a toolset as a platform default (admin-only —
+// the caller passing isAdmin=false always fails, regardless of ownership,
+// unlike UpdateQuota/DeleteToolSet's owner-or-admin rule). Marking a toolset
+// default also force-publishes it: a default that's invisible to everyone
+// else would be meaningless, and authority.go's resolver only grants
+// implicit access through canSeeToolSet's existing published/owner check.
+func (s *Service) SetDefault(wallet, slug string, isDefault bool, isAdmin bool) (*models.ToolSet, error) {
+	if !isAdmin {
+		return nil, ErrForbidden
+	}
+	ts, _, err := s.GetBySlug(slug)
+	if err != nil {
+		return nil, err
+	}
+	updates := map[string]any{"is_default": isDefault}
+	if isDefault && ts.Visibility != "published" {
+		updates["visibility"] = "published"
+	}
+	if err := database.DB.Model(ts).Updates(updates).Error; err != nil {
+		return nil, err
+	}
+	s.cache.DeletePrefix(cachePrefix)
+	return ts, nil
+}
+
 // DeleteToolSet removes a toolset and its tool defs (owner or admin).
 func (s *Service) DeleteToolSet(wallet, slug string, isAdmin bool) error {
 	ts, _, err := s.GetBySlug(slug)

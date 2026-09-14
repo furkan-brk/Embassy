@@ -1,7 +1,6 @@
 package models
 
 import (
-	"encoding/json"
 	"time"
 )
 
@@ -26,8 +25,8 @@ type AgentToolSetGrant struct {
 	// EnabledTools further narrows which tools this agent may call within the
 	// toolset; empty/nil means every tool the ToolSet itself allows. Never
 	// widens beyond ToolSet.EnabledTools.
-	EnabledTools json.RawMessage `gorm:"column:enabled_tools;type:text" json:"enabled_tools,omitempty"`
-	Enabled      bool            `gorm:"column:enabled;default:true" json:"enabled"`
-	CreatedAt    time.Time       `gorm:"column:created_at;autoCreateTime" json:"created_at"`
-	UpdatedAt    time.Time       `gorm:"column:updated_at;autoUpdateTime" json:"updated_at"`
+	EnabledTools EnabledToolsJSON `gorm:"column:enabled_tools;type:text" json:"enabled_tools,omitempty"`
+	Enabled      bool             `gorm:"column:enabled;default:true" json:"enabled"`
+	CreatedAt    time.Time        `gorm:"column:created_at;autoCreateTime" json:"created_at"`
+	UpdatedAt    time.Time        `gorm:"column:updated_at;autoUpdateTime" json:"updated_at"`
 }
