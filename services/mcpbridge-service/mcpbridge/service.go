@@ -447,6 +447,7 @@ func (s *Service) SetDefault(wallet, slug string, isDefault bool, isAdmin bool) 
 		return nil, err
 	}
 	s.cache.DeletePrefix(cachePrefix)
+	s.bustToolsetCaches()
 	return ts, nil
 }
 

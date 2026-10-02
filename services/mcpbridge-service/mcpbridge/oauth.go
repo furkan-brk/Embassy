@@ -169,7 +169,8 @@ func (s *Service) refreshAccessToken(ctx context.Context, ts *models.ToolSet) (s
 		ts.RefreshTokenEnc = rtEnc
 	}
 	// A previously degraded toolset recovers on a successful refresh.
-	if ts.Status == "degraded" {
+	recovered := ts.Status == "degraded"
+	if recovered {
 		updates["status"] = "active"
 		ts.Status = "active"
 	}
@@ -179,6 +180,10 @@ func (s *Service) refreshAccessToken(ctx context.Context, ts *models.ToolSet) (s
 			return "", err
 		}
 		s.cache.DeletePrefix(cachePrefix)
+		if recovered {
+			// Status is part of the published list; a plain token rotation is not.
+			s.bustToolsetCaches()
+		}
 	}
 	return tr.AccessToken, nil
 }
@@ -229,6 +234,7 @@ func (s *Service) markDegraded(ctx context.Context, ts *models.ToolSet, _ string
 	if err := database.DB.WithContext(ctx).Model(&models.ToolSet{}).
 		Where("id = ?", ts.ID).Update("status", "degraded").Error; err == nil {
 		s.cache.DeletePrefix(cachePrefix)
+		s.bustToolsetCaches()
 	}
 }
 
