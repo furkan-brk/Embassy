@@ -128,5 +128,6 @@ func (s *Service) ImportLore(ctx context.Context, ownerWallet, loreSlug, name st
 		return nil, err
 	}
 	s.cache.DeletePrefix(cachePrefix)
+	s.bustToolsetCaches()
 	return ts, nil
 }

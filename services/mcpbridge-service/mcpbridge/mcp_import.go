@@ -251,6 +251,7 @@ func (s *Service) ImportFromMCP(ctx context.Context, ownerWallet, name, descript
 		return nil, err
 	}
 	s.cache.DeletePrefix(cachePrefix)
+	s.bustToolsetCaches()
 	return ts, nil
 }
 
@@ -360,6 +361,7 @@ func (s *Service) ResyncMCP(wallet, slug string) (added, deactivated int, err er
 		return 0, 0, err
 	}
 	s.cache.DeletePrefix(cachePrefix)
+	s.bustToolsetCaches()
 	return added, deactivated, nil
 }
 
@@ -386,6 +388,7 @@ func (s *Service) UpdateEnabledTools(wallet, slug string, tools []string) error 
 		return err
 	}
 	s.cache.DeletePrefix(cachePrefix)
+	s.bustToolsetCaches()
 	return nil
 }
 

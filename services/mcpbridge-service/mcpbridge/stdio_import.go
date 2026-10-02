@@ -138,6 +138,7 @@ func (s *Service) ImportFromStdio(ctx context.Context, ownerWallet, name, descri
 		return nil, err
 	}
 	s.cache.DeletePrefix(cachePrefix)
+	s.bustToolsetCaches()
 	return ts, nil
 }
 
