@@ -30,7 +30,7 @@ func fakeDiscoveryEmbassy(t *testing.T, candidatesJSON string) *httptest.Server 
 		}
 		switch req.Method {
 		case "initialize":
-			write(map[string]any{"serverInfo": map[string]any{"name": "embassy"}})
+			write(map[string]any{"protocolVersion": "2024-11-05", "serverInfo": map[string]any{"name": "embassy"}})
 		case "tools/list":
 			write(map[string]any{"tools": []map[string]any{{"name": "discover_services", "inputSchema": map[string]any{}}}})
 		case "tools/call":

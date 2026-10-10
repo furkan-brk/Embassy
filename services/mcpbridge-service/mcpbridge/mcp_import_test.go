@@ -46,7 +46,7 @@ func newFakeMCPServer(t *testing.T, f *fakeMCPServer) *httptest.Server {
 		var result any
 		switch req.Method {
 		case "initialize":
-			result = map[string]any{"serverInfo": map[string]any{"name": "Fake Miro"}}
+			result = map[string]any{"protocolVersion": "2024-11-05", "serverInfo": map[string]any{"name": "Fake Miro"}}
 		case "tools/list":
 			result = map[string]any{"tools": []map[string]any{
 				{
@@ -67,6 +67,9 @@ func newFakeMCPServer(t *testing.T, f *fakeMCPServer) *httptest.Server {
 				"content": []map[string]any{{"type": "text", "text": req.Params.Name + ":" + string(args)}},
 				"isError": f.failTool,
 			}
+		case "notifications/initialized":
+			w.WriteHeader(http.StatusAccepted)
+			return
 		default:
 			http.Error(w, "unknown method", http.StatusBadRequest)
 			return

@@ -48,7 +48,7 @@ func mcpServer(t *testing.T, name string, tools []string) *httptest.Server {
 		case "initialize":
 			json.NewEncoder(w).Encode(map[string]any{
 				"jsonrpc": "2.0", "id": req.ID,
-				"result": map[string]any{"serverInfo": map[string]any{"name": name}},
+				"result": map[string]any{"protocolVersion": "2024-11-05", "serverInfo": map[string]any{"name": name}},
 			})
 		case "tools/list":
 			list := make([]map[string]any, 0, len(tools))

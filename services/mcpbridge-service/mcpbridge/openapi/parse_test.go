@@ -195,6 +195,105 @@ func TestParseCyclicRefDoesNotHang(t *testing.T) {
 	}
 }
 
+// TestParseOpenAPI31: locks the parser's actual (already-adequate) behaviour
+// on OpenAPI 3.1 documents, recorded when evaluating a switch to libopenapi
+// (docs/surec/SPRINT_HISTORY.md v3.87 — not done: libopenapi's bundler
+// package only builds v3 models, so adopting it would mean keeping this
+// file's Swagger-2 path anyway and bolting on a v3-only integration,
+// growing rather than shrinking this parser). Covers the two 3.1 features
+// the "Parse decodes... only checks openapi key exists" comment implied were
+// untested: nullable-as-type-array ("type":["string","null"]) and plural
+// "examples" — both pass through paramSchema/resolveSchema untouched, which
+// is correct: this parser emits raw JSON-Schema fragments, not a validated
+// object model, so 3.1-only keywords need no special casing. A top-level
+// "webhooks" map (sibling of "paths", also new in 3.1) is silently ignored,
+// since Parse only reads root["paths"] — documented here, not fixed: no
+// caller has asked for webhook-as-tool import.
+func TestParseOpenAPI31(t *testing.T) {
+	const spec31 = `{
+	  "openapi": "3.1.0",
+	  "info": {"title": "Widget API 3.1"},
+	  "paths": {
+	    "/widgets/{id}": {
+	      "get": {
+	        "operationId": "getWidget",
+	        "parameters": [
+	          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}
+	        ]
+	      }
+	    },
+	    "/widgets": {
+	      "post": {
+	        "operationId": "createWidget",
+	        "requestBody": {
+	          "required": true,
+	          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Widget"}}}
+	        }
+	      }
+	    }
+	  },
+	  "webhooks": {
+	    "widgetCreated": {"post": {"operationId": "widgetCreatedHook"}}
+	  },
+	  "components": {
+	    "schemas": {
+	      "Widget": {
+	        "type": "object",
+	        "required": ["name"],
+	        "properties": {
+	          "name": {"type": "string"},
+	          "note": {"type": ["string", "null"], "examples": ["hi", "there"]},
+	          "tag": {"$ref": "#/components/schemas/Tag"}
+	        }
+	      },
+	      "Tag": {"type": ["string", "null"]}
+	    }
+	  }
+	}`
+
+	doc, err := Parse([]byte(spec31))
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	if len(doc.Tools) != 2 {
+		t.Fatalf("tools = %d, want 2 (webhooks are not paths and must not appear): %v", len(doc.Tools), keys(toolMap(doc.Tools)))
+	}
+
+	create := toolMap(doc.Tools)["createWidget"]
+	body, ok := create.InputSchema["properties"].(map[string]any)["body"].(map[string]any)
+	if !ok {
+		t.Fatal("createWidget should have a body property")
+	}
+	props := body["properties"].(map[string]any)
+
+	note, ok := props["note"].(map[string]any)
+	if !ok {
+		t.Fatal("note property missing")
+	}
+	if nt, ok := note["type"].([]any); !ok || len(nt) != 2 || nt[0] != "string" || nt[1] != "null" {
+		t.Errorf(`note["type"] = %#v, want ["string","null"] passed through as-is`, note["type"])
+	}
+	if ex, ok := note["examples"].([]any); !ok || len(ex) != 2 {
+		t.Errorf(`note["examples"] = %#v, want the 2-element array passed through as-is`, note["examples"])
+	}
+
+	tag, ok := props["tag"].(map[string]any)
+	if !ok {
+		t.Fatal("$ref'd Tag schema not resolved into body")
+	}
+	if tt, ok := tag["type"].([]any); !ok || len(tt) != 2 || tt[0] != "string" || tt[1] != "null" {
+		t.Errorf(`resolved $ref tag["type"] = %#v, want ["string","null"]`, tag["type"])
+	}
+}
+
+func toolMap(tools []Tool) map[string]Tool {
+	m := make(map[string]Tool, len(tools))
+	for _, tl := range tools {
+		m[tl.Name] = tl
+	}
+	return m
+}
+
 func keys(m map[string]Tool) []string {
 	out := make([]string, 0, len(m))
 	for k := range m {
