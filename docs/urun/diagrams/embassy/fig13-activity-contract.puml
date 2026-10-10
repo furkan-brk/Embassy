@@ -1,0 +1,17 @@
+@startuml fig13
+!include style.puml
+
+start
+:Requester Officer defines the\nreport template and terms;
+:Requester signs and registers\nthe agreement on Monad;
+:Provider node receives the proposal\nand verifies the hashes;
+if (Provider Officer accepts?) then (yes)
+  :Accept on-chain\n(agreement Active);
+  :Administrator binds the agent\nand the schedule to the agreement;
+  :Ready for execution;
+  stop
+else (no)
+  :Reject on-chain, append\nAGREEMENT_REJECTED;
+  stop
+endif
+@enduml

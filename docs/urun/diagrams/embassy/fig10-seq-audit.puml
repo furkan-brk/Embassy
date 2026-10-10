@@ -1,0 +1,23 @@
+@startuml fig10
+!include style.puml
+autonumber "<b>0</b>"
+
+actor "Auditor" as AU
+participant "Embassy\nnode" as E
+participant "Audit log\nstore" as L
+participant "Monad\ncontract" as C
+
+AU -> E : Open the audit trail\n(filter by agreement or time)
+E -> L : Read entries
+L --> E : Entries 1..n
+E -> E : Recompute entryHash =\nH(prevHash + payloadHash + meta)\nfor every entry
+E -> E : Check chain continuity\nand non-decreasing timestamps
+E -> C : Fetch AgreementProposed,\nAgreementAccepted, ReportAnchored\nand receipt events
+C --> E : Events
+E -> E : Cross-check the on-chain hashes\nagainst the local entries
+alt Any mismatch
+  E --> AU : INTEGRITY FAILURE\n(first broken index, entry type)
+else All consistent
+  E --> AU : VERIFIED\n(chain head hash, last anchored block)
+end
+@enduml

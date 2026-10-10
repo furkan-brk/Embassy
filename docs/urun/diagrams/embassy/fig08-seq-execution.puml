@@ -1,0 +1,41 @@
+@startuml fig08
+!include style.puml
+skinparam maxMessageSize 150
+skinparam wrapWidth 150
+autonumber "<b>0</b>"
+
+participant "Runner\n(Embassy B)" as R
+participant "Local\nLLM" as L
+participant "Embassy MCP\nserver" as M
+participant "Company internal\nservice" as S
+participant "Approval\nqueue" as Q
+actor "Provider\nOfficer" as PO
+
+note over R
+  Trigger (cron or manual): check that the
+  agreement is Active, inside its window and
+  has runs left. Append RUN_STARTED.
+end note
+R -> M : tools/list (allow-listed tools only)
+loop up to maxTurns
+  R -> L : messages and tool definitions
+  L --> R : tool_call(name, args)
+  R -> M : tools/call
+  M -> S : HTTP request inside the company network
+  S --> M : Raw data
+  M --> R : Result (stays inside the node)
+  note right of R : Record ToolCallRecord,\nappend TOOL_CALLED
+end
+L --> R : Final report draft
+R -> R : Validate schema and egress policy
+alt Violation found
+  R -> L : Repair prompt with the violations (one retry)
+  L --> R : Corrected draft
+end
+R -> R : Compute contentHash,\nappend REPORT_VALIDATED
+R -> Q : State = pending_approval
+Q -> PO : Notification (web and mobile)
+PO -> Q : Review content, trace and validation
+PO -> Q : Approve (signed) or reject
+Q --> R : REPORT_APPROVED,\nstart delivery
+@enduml

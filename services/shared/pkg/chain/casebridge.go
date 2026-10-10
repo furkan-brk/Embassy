@@ -2,12 +2,10 @@ package chain
 
 import (
 	"context"
-	"crypto/ecdsa"
 	"errors"
 	"fmt"
 	"math/big"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/ethereum/go-ethereum"
@@ -37,17 +35,20 @@ const caseBridgeABIJSON = `[
 // avoid an extra estimate round-trip.
 const caseBridgeGasLimit = 200_000
 
+// Receipt wait window for CaseBridge writes; vars so tests can shorten them.
+var (
+	caseBridgeReceiptTimeout = 30 * time.Second
+	caseBridgePollInterval   = 2 * time.Second
+)
+
 // CaseBridgeClient writes to the CaseBridgeConsensus contract on Monad.
 type CaseBridgeClient struct {
-	ec      *ethclient.Client
-	abi     abi.ABI
-	addr    common.Address
-	key     *ecdsa.PrivateKey
-	from    common.Address
-	chainID *big.Int
-	// mu serializes nonce acquisition + send across best-effort goroutines that
-	// share the single registrar key.
-	mu sync.Mutex
+	ec   *ethclient.Client
+	abi  abi.ABI
+	addr common.Address
+	// signer serializes nonce acquisition + send across best-effort goroutines
+	// and every other client in this process sharing the registrar key.
+	signer *txSigner
 }
 
 // NewCaseBridgeClient dials the RPC and prepares the signer. The private key
@@ -69,17 +70,15 @@ func NewCaseBridgeClient(rpcURL, contractAddr, privKeyHex string, chainID int64)
 	if !common.IsHexAddress(contractAddr) {
 		return nil, errors.New("chain: invalid casebridge contract address")
 	}
-	ec, err := ethclient.Dial(rpcURL)
+	ec, err := dialRPC(rpcURL)
 	if err != nil {
-		return nil, fmt.Errorf("chain: dial rpc: %w", err)
+		return nil, err
 	}
 	return &CaseBridgeClient{
-		ec:      ec,
-		abi:     parsedABI,
-		addr:    common.HexToAddress(contractAddr),
-		key:     key,
-		from:    crypto.PubkeyToAddress(key.PublicKey),
-		chainID: big.NewInt(chainID),
+		ec:     ec,
+		abi:    parsedABI,
+		addr:   common.HexToAddress(contractAddr),
+		signer: signerFor(key, big.NewInt(chainID)),
 	}, nil
 }
 
@@ -90,9 +89,7 @@ func (c *CaseBridgeClient) RegisterAgreement(ctx context.Context, bridgeID uint,
 	if err != nil {
 		return "", fmt.Errorf("chain: pack registerAgreement: %w", err)
 	}
-	c.mu.Lock()
-	signed, err := signAndSendTx(ctx, c.ec, c.from, c.addr, c.key, c.chainID, caseBridgeGasLimit, data)
-	c.mu.Unlock()
+	signed, err := c.signer.send(ctx, c.ec, c.addr, caseBridgeGasLimit, data)
 	if err != nil {
 		return "", err
 	}
@@ -105,9 +102,7 @@ func (c *CaseBridgeClient) SignOnChain(ctx context.Context, bridgeID uint, sig [
 	if err != nil {
 		return "", fmt.Errorf("chain: pack sign: %w", err)
 	}
-	c.mu.Lock()
-	signed, err := signAndSendTx(ctx, c.ec, c.from, c.addr, c.key, c.chainID, caseBridgeGasLimit, data)
-	c.mu.Unlock()
+	signed, err := c.signer.send(ctx, c.ec, c.addr, caseBridgeGasLimit, data)
 	if err != nil {
 		return "", err
 	}
@@ -122,7 +117,7 @@ func (c *CaseBridgeClient) IsApproved(ctx context.Context, bridgeID uint) (bool,
 	}
 	res, err := c.ec.CallContract(ctx, ethereum.CallMsg{To: &c.addr, Data: callData}, nil)
 	if err != nil {
-		return false, fmt.Errorf("chain: isApproved call: %w", err)
+		return false, fmt.Errorf("chain: isApproved call: %w", redactRPCError(err))
 	}
 	vals, err := c.abi.Unpack("isApproved", res)
 	if err != nil || len(vals) == 0 {
@@ -136,20 +131,12 @@ func (c *CaseBridgeClient) IsApproved(ctx context.Context, bridgeID uint) (bool,
 // post-send outcomes — on ErrReceiptTimeout the caller should treat the write
 // as pending (the off-chain DB remains the source of truth).
 func (c *CaseBridgeClient) waitReceipt(ctx context.Context, txHash common.Hash) (string, error) {
-	deadline := time.Now().Add(30 * time.Second)
-	for time.Now().Before(deadline) {
-		receipt, err := c.ec.TransactionReceipt(ctx, txHash)
-		if err == nil && receipt != nil {
-			if receipt.Status == types.ReceiptStatusSuccessful {
-				return txHash.Hex(), nil
-			}
-			return txHash.Hex(), errors.New("chain: casebridge tx reverted")
-		}
-		select {
-		case <-ctx.Done():
-			return txHash.Hex(), ctx.Err()
-		case <-time.After(2 * time.Second):
-		}
+	receipt, err := waitForReceipt(ctx, c.ec, txHash, caseBridgeReceiptTimeout, caseBridgePollInterval)
+	if err != nil {
+		return txHash.Hex(), err
 	}
-	return txHash.Hex(), ErrReceiptTimeout
+	if receipt.Status == types.ReceiptStatusSuccessful {
+		return txHash.Hex(), nil
+	}
+	return txHash.Hex(), errors.New("chain: casebridge tx reverted")
 }

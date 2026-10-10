@@ -1,0 +1,30 @@
+@startuml fig14
+!include style.puml
+
+start
+repeat
+  :Trigger fires (manual or cron);
+  if (Agreement Active, inside its\nwindow and runs left?) then (no)
+    :Run skipped and audited;
+    stop
+  endif
+  :Agent runs locally through\nthe MCP tools;
+  if (Valid against the\nagreed schema?) then (no)
+    :One automatic repair attempt;
+    if (Valid now?) then (no)
+      :Run failed,\nofficer notified;
+      stop
+    endif
+  endif
+  :Report enters the approval queue;
+  if (Provider Officer decides) then (approve, signed)
+    :Ready for delivery;
+    stop
+  elseif () then (reject)
+    :Report rejected and audited;
+    stop
+  else (reject and re-run)
+    :Append REPORT_REJECTED\nand RUN_REQUESTED;
+  endif
+repeat while (new run with the\nofficer's instruction) is (yes)
+@enduml

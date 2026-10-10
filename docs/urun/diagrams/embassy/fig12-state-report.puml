@@ -1,0 +1,25 @@
+@startuml fig12
+!include style.puml
+hide empty description
+
+[*] --> Running : trigger
+Running --> Validating : draft produced
+Running --> Failed : LLM or tool error,\nmax turns reached
+Validating --> Running : schema violation\n(one repair retry)
+Validating --> Failed : still invalid
+Validating --> PendingApproval : schema and\negress policy valid
+PendingApproval --> Approved : officer approves\n(signed)
+PendingApproval --> Rejected : officer rejects
+Rejected --> Running : re-run requested
+Rejected --> [*] : no re-run
+Approved --> Delivering : hash anchored on-chain
+Delivering --> Delivering : retry with\nback-off
+Delivering --> Delivered : peer acknowledged
+Delivering --> Dead : 12 failed attempts
+Dead --> Delivering : manual retry
+Delivered --> Verified : requester hash and\nschema check passed
+Delivered --> Disputed : requester hash\ncheck failed
+Failed --> [*]
+Verified --> [*]
+Disputed --> [*]
+@enduml

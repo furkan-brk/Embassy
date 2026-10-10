@@ -1,0 +1,89 @@
+@startuml fig05
+!include style.puml
+hide circle
+skinparam classAttributeIconSize 0
+skinparam ArrowFontSize 10
+
+class Company {
+  name
+  walletAddress
+  nodeId
+}
+class Officer {
+  wallet
+  role
+  displayName
+  signIn()
+  approve()
+}
+class EmbassyNode {
+  nodeId
+  publicKey
+  endpointUrl
+  status
+  version
+  start()
+  syncPeers()
+}
+class PeerLink {
+  peerNodeId
+  peerPublicKey
+  peerWallet
+  trustState
+  pair()
+  revoke()
+}
+class McpTool {
+  name
+  description
+  inputSchema
+  sourceEndpoint
+  dataClass
+  allowed
+  call()
+}
+class ReportTemplate {
+  templateId
+  name
+  format
+  jsonSchema
+  version
+  validate()
+}
+class ReportAgreement {
+  agreementId
+  requesterWallet
+  providerWallet
+  templateHash
+  termsHash
+  validFrom
+  validUntil
+  maxRuns
+  status
+  propose()
+  accept()
+  reject()
+  cancel()
+  expire()
+}
+class AuditEntry {
+  index
+  eventType
+  actor
+  payloadHash
+  prevHash
+  entryHash
+  timestamp
+  append()
+  verify()
+}
+
+Company "1" -- "1..*" Officer : employs
+Company "1" -- "1" EmbassyNode : operates
+EmbassyNode "1" -- "*" McpTool : exposes
+EmbassyNode "1" -- "*" ReportTemplate : owns
+EmbassyNode "1" -- "*" PeerLink : trusts
+EmbassyNode "1" -- "*" AuditEntry : appends
+ReportAgreement "*" -- "1" ReportTemplate : uses
+ReportAgreement "*" -- "1" PeerLink : between
+@enduml

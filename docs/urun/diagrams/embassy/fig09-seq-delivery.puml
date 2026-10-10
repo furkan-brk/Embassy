@@ -1,0 +1,33 @@
+@startuml fig09
+!include style.puml
+skinparam maxMessageSize 150
+skinparam wrapWidth 150
+autonumber "<b>0</b>"
+
+participant "Outbox\n(Embassy B)" as O
+participant "Embassy B\n(provider)" as B
+participant "Monad\ncontract" as C
+participant "Embassy A\n(requester)" as A
+actor "Requester\nOfficer" as RO
+
+O -> B : Next pending envelope
+B -> B : Encrypt the report with the public key\nof Embassy A and sign the envelope
+B -> C : anchorReport(agreementId, reportHash)
+C --> B : ReportAnchored event (txHash)
+B -> B : Append audit entry\nREPORT_ANCHORED
+B -> A : POST /peer/v1/reports (ciphertext,\nreportHash, txHash, idempotency key)
+alt Peer offline or HTTP 5xx
+  A -[#C00000]-> B : Timeout
+  B -> O : Reschedule with exponential\nback-off and jitter (max 12 attempts)
+else Success
+  A -> A : Decrypt and recompute SHA-256
+  A -> C : Read the anchored hash\nfor the agreementId
+  C --> A : anchoredHash
+  A -> A : Compare the hashes,\nvalidate the JSON Schema
+  A --> B : 200 acknowledged (delivered)
+  A -> C : confirmReceipt(agreementId, reportHash)
+  A -> RO : Report available in the dashboard
+  B -> B : Append audit entry REPORT_DELIVERED
+  A -> A : Append audit entry REPORT_VERIFIED
+end
+@enduml

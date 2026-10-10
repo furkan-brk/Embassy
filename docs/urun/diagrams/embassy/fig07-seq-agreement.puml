@@ -1,0 +1,29 @@
+@startuml fig07
+!include style.puml
+autonumber "<b>0</b>"
+skinparam sequenceArrowThickness 1
+
+actor "Requester\nOfficer" as RO
+participant "Embassy A\n(requester)" as A
+participant "Monad\ncontract" as C
+participant "Embassy B\n(provider)" as B
+actor "Provider\nOfficer" as PO
+
+RO -> A : Fill in agreement form\n(template, format, terms, validity)
+A -> A : Validate template (JSON Schema),\ncompute templateHash and termsHash
+A -> RO : Request wallet signature (EIP-191)
+RO --> A : Signature
+A -> C : proposeAgreement(id, providerWallet,\ntemplateHash, termsHash, validUntil)
+C --> A : Transaction receipt\nand AgreementProposed event
+A -> A : Append audit entry\nAGREEMENT_PROPOSED (txHash)
+A -> B : POST /peer/v1/agreements\n(full terms, signed)
+B -> C : getAgreement(id)\nand verify the hashes
+C --> B : Registered hashes
+B -> PO : Notify: new agreement\nawaits a decision
+PO -> B : Review terms and accept
+B -> C : acceptAgreement(id, signature)
+C --> B : AgreementAccepted event\n(status Active)
+C --> A : AgreementAccepted event observed
+B -> B : Append audit entry\nAGREEMENT_ACCEPTED
+A -> A : Append audit entry\nAGREEMENT_ACTIVE
+@enduml

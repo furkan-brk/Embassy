@@ -1,0 +1,80 @@
+' Ortak stil — Embassy RAD diyagramları (PlantUML)
+skinparam dpi 220
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam roundCorner 10
+skinparam ArrowColor #44546A
+skinparam ArrowFontSize 11
+skinparam ArrowFontColor #222222
+skinparam ArrowThickness 1
+skinparam nodesep 35
+skinparam ranksep 40
+skinparam wrapWidth 230
+skinparam maxMessageSize 230
+
+skinparam actor {
+  BackgroundColor #FFFFFF
+  BorderColor #44546A
+  FontSize 12
+}
+skinparam usecase {
+  BackgroundColor #D9E2F3
+  BorderColor #44546A
+  FontSize 12
+}
+skinparam rectangle {
+  BackgroundColor #F6F8FC
+  BorderColor #8497B0
+  FontSize 13
+  FontStyle bold
+}
+skinparam package {
+  BackgroundColor #F6F8FC
+  BorderColor #8497B0
+  FontSize 12
+}
+skinparam class {
+  BackgroundColor #EEF2FA
+  BorderColor #44546A
+  HeaderBackgroundColor #D9E2F3
+  FontSize 11
+  AttributeFontSize 10
+}
+skinparam state {
+  BackgroundColor #D9E2F3
+  BorderColor #44546A
+  FontSize 12
+  StartColor #44546A
+  EndColor #44546A
+}
+skinparam activity {
+  BackgroundColor #D9E2F3
+  BorderColor #44546A
+  DiamondBackgroundColor #FFF2CC
+  DiamondBorderColor #BF9000
+  FontSize 12
+  BarColor #44546A
+}
+skinparam sequence {
+  ParticipantBackgroundColor #D9E2F3
+  ParticipantBorderColor #44546A
+  ActorBorderColor #44546A
+  ActorBackgroundColor #FFFFFF
+  LifeLineBorderColor #8497B0
+  GroupBackgroundColor #F6F8FC
+  GroupBorderColor #8497B0
+  BoxBackgroundColor #F6F8FC
+  MessageAlignment center
+  ParticipantPadding 18
+}
+skinparam note {
+  BackgroundColor #FFF2CC
+  BorderColor #BF9000
+  FontSize 11
+}
+skinparam swimlane {
+  BorderColor #8497B0
+  TitleFontSize 12
+}

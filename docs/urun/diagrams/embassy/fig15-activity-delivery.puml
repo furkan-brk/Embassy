@@ -1,0 +1,19 @@
+@startuml fig15
+!include style.puml
+
+start
+:Approved report;
+:Anchor the report hash on-chain;
+:Encrypt, sign and queue in the outbox;
+repeat
+  :Send the envelope to the peer;
+repeat while (Peer acknowledged?) is (no: retry with back-off,\nDead after 12 attempts) not (yes)
+:Requester node decrypts the report\nand recomputes the hash;
+if (Hash and schema valid?) then (yes)
+  :Confirm receipt on-chain,\nseal the audit entries;
+  stop
+else (no)
+  :Raise a dispute on-chain,\nappend REPORT_DISPUTED;
+  stop
+endif
+@enduml

@@ -1,0 +1,23 @@
+@startuml fig12b
+!include style.puml
+hide empty description
+
+[*] --> Open : A: createJob\n(link Active, current key version)
+Open --> Accepted : B: acceptJob\n(link still Active)
+Open --> Rejected : B: rejectJob(reasonCode)
+Open --> Cancelled : A: cancelJob\n(only while Open)
+Accepted --> Completed : B: completeJob\n(resultHash, ok)
+Rejected --> [*]
+Cancelled --> [*]
+Completed --> [*]
+
+note right of Accepted
+  A cannot cancel an accepted job.
+  If no result arrives, A marks the job
+  locally as "expired" (no on-chain deadline).
+end note
+note right of Open
+  accept and cancel both need state Open,
+  so only one of them succeeds.
+end note
+@enduml

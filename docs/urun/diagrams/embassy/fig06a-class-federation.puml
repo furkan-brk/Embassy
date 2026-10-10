@@ -1,0 +1,59 @@
+@startuml fig06a
+!include style.puml
+hide circle
+skinparam classAttributeIconSize 0
+skinparam ArrowFontSize 10
+
+class NodeEntry {
+  nodeWallet
+  encPubKey
+  keyVersion
+  active
+  keyCompromised
+  blobEndpoint
+  displayName
+}
+class Link {
+  from
+  to
+  state
+  pending
+  version
+  agreedScopeHash
+  grantScopeHash
+}
+class ScopeList {
+  linkVersion
+  tools
+  scopeHash
+}
+class Job {
+  jobId
+  from
+  to
+  state
+  linkVersion
+  toKeyVersion
+  payloadHash
+  resultHash
+}
+class Blob {
+  blobId
+  kind
+  size
+  expiresAt
+}
+class LocalPolicy {
+  ratePerPeriod
+  maxOpenJobs
+  maxBlobBytes
+  toolPolicy
+}
+
+NodeEntry "1" -- "*" Link : from / to
+Link "1" -- "1..*" ScopeList : version history
+Link "1" -- "*" Job : authorises
+Job "1" -- "1..2" Blob : payload, result
+NodeEntry "1" -- "*" Job : sends / receives
+Link "1" -- "0..1" LocalPolicy : limited by
+@enduml

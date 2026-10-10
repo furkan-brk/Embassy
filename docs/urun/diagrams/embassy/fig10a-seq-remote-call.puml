@@ -1,0 +1,43 @@
+@startuml fig10a
+!include style.puml
+skinparam maxMessageSize 150
+skinparam wrapWidth 150
+autonumber "<b>0</b>"
+
+participant "Agent /\nworkflow (A)" as G
+participant "Embassy A\n(requester node)" as A
+participant "Monad\ncontracts" as C
+participant "Embassy B\n(provider node)" as B
+participant "Internal\nservice (B)" as S
+
+G -> A : Call remote tool (tool name, arguments)
+A -> C : Read key, key version and blob\nendpoint of node B (node directory)
+C --> A : Node entry
+A -> A : Encrypt the call for node B,\nstore the blob in its own object store
+A -> C : createJob(B, keyVersion, payloadHash,\nblobId, size)  [A pays the gas]
+C --> B : JobCreated event (finalized block)
+B -> B : Cheap checks without the blob: link version,\nsize, rate limit, duplicate blob, key revoked
+alt A check fails
+  B -> C : rejectJob(jobId, reasonCode)
+  C --> A : JobRejected event
+  A --> G : Error with the reason code
+else Checks passed
+  B -> A : GET blob (signed request, network guard)
+  A --> B : Encrypted payload
+  B -> B : Verify hash, decrypt,\ncheck scope and policy
+  opt Policy requires officer approval
+    B -> B : Provider Officer approves the call
+  end
+  B -> C : acceptJob(jobId)
+  C --> B : JobAccepted event (finalized)
+  B -> S : Execute the tool
+  S --> B : Result
+  B -> B : Encrypt the result for node A,\nstore it in its own object store
+  B -> C : completeJob(jobId, resultHash, resultBlobId, ok)
+  C --> A : JobCompleted event
+  A -> B : GET result blob (signed request)
+  B --> A : Encrypted result
+  A -> A : Verify hash and decrypt
+  A --> G : Tool result
+end
+@enduml

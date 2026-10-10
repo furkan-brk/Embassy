@@ -1,0 +1,84 @@
+@startuml fig06
+!include style.puml
+hide circle
+skinparam classAttributeIconSize 0
+skinparam ArrowFontSize 10
+
+class ReportAgreement {
+  agreementId
+  status
+  validUntil
+  maxRuns
+}
+class AgentAssignment {
+  assignmentId
+  promptSnapshot
+  schedule
+  maxTurns
+  toolAllowList
+  enabled
+  trigger()
+}
+class AgentRun {
+  runId
+  startedAt
+  finishedAt
+  llmProvider
+  llmModel
+  status
+  execute()
+}
+class ToolCallRecord {
+  seq
+  toolName
+  argsHash
+  resultDigest
+  isError
+}
+class Report {
+  reportId
+  contentHash
+  format
+  status
+  sizeBytes
+  validate()
+}
+class Approval {
+  approver
+  decision
+  reason
+  decidedAt
+  signature
+}
+class DeliveryEnvelope {
+  envelopeId
+  ciphertext
+  reportHash
+  attempts
+  nextAttemptAt
+  status
+  send()
+}
+class ChainAnchor {
+  txHash
+  blockNumber
+  eventName
+  anchoredHash
+}
+class AuditEntry {
+  index
+  eventType
+  payloadHash
+  prevHash
+  entryHash
+}
+
+ReportAgreement "1" -- "*" AgentAssignment : fulfilled by
+AgentAssignment "1" -- "*" AgentRun : runs
+AgentRun "1" -- "*" ToolCallRecord : records
+AgentRun "1" -- "0..1" Report : produces
+Report "1" -- "*" Approval : decided by
+Report "1" -- "*" DeliveryEnvelope : delivered in
+Report "1" -- "0..1" ChainAnchor : anchored by
+AuditEntry "*" -- "0..1" ChainAnchor : references
+@enduml
