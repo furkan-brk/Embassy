@@ -1,11 +1,11 @@
 # Embassy RAD diyagramları
 
-`RAD_Agent_Tale_Embassy.docx` içindeki Figure 2–15 ve federasyon için eklenen Figure 4a, 6a, 10a–10b, 12a–12b, 15a şekillerinin kaynakları. Use case diyagramları yalnız High öncelikli use case'leri çizer.
+`RAD_Agent_Tale_Embassy.docx` içindeki Figure 2–15 ve federasyon için eklenen Figure 4a, 6a, 10a–10b, 12a–12b, 15a şekillerinin kaynakları. Use case diyagramları RAD'ın 25 use case'ini çizer.
 Üretilen PNG'ler repoda tutulmaz; kaynaklardan yeniden üretilir.
 
 | Tür | Şekiller | Kaynak | Araç |
 |---|---|---|---|
-| Use case (yalnız High) | 2, 3, 4, 4a | `ucd.py` | Python + matplotlib (çizgi kesişimini önlemek için sabit ızgara) |
+| Use case (25 UC) | 2, 3, 4, 4a | `ucd.py` | Python + matplotlib (çizgi kesişimini önlemek için sabit ızgara) |
 | Durum (elle yerleşim) | 11, 12a | `stated.py` | Python + matplotlib |
 | Karar akışı | 15a | `flowd.py` | Python + matplotlib |
 | Sınıf | 5, 6, 6a | `fig05…`, `fig06…`, `fig06a…` `.puml` | PlantUML + Graphviz |

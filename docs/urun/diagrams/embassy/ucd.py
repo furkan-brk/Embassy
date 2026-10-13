@@ -19,8 +19,8 @@ FILL = "#D9E2F3"
 BOUND_FILL = "#F6F8FC"
 BOUND_EDGE = "#8497B0"
 W = 6.5            # şekil genişliği (inç) = docx'teki ~16.5 cm
-EW, EH = 2.7, 0.52  # use case elips boyutu
-PITCH_MIN_GAP = 0.20
+EW, EH = 2.7, 0.50  # use case elips boyutu
+PITCH_MIN_GAP = 0.16
 PITCH_REL_GAP = 0.50
 TOP = 0.62
 ACTOR_H = 0.62
@@ -60,8 +60,8 @@ def draw(name, title, rows, left, right, rels, outdir, boundary_title=None):
             pos.append([label, targets, ay])
         pos.sort(key=lambda p: p[2])
         for i in range(1, len(pos)):
-            if pos[i][2] - pos[i - 1][2] < ACTOR_H + 0.28:
-                pos[i][2] = pos[i - 1][2] + ACTOR_H + 0.28
+            if pos[i][2] - pos[i - 1][2] < ACTOR_H + 0.42:
+                pos[i][2] = pos[i - 1][2] + ACTOR_H + 0.42
         return pos
     lx, rx = 0.62, W - 0.62
     lpos, rpos = place(left, lx), place(right, rx)
@@ -116,63 +116,71 @@ def draw(name, title, rows, left, right, rels, outdir, boundary_title=None):
 
 
 def build(outdir):
-    """Yalnız High öncelikli use case'ler çizilir (UC-01,02,03,05,06,07,08,10–16,18,21,22,24,25)."""
-    # Fig 2 — düğüm yönetimi
-    draw("fig02", "Embassy node administration",
+    """RAD'ın 25 use case'i (Barış Hoca'ya yazılan kapsam): UC-01…UC-25."""
+    # Fig 2 — düğüm yönetimi ve operasyon
+    draw("fig02", "Embassy node administration and operation",
          rows=[("UC-02", "Authenticate with\nwallet signature"),
                ("UC-01", "Register and\nconfigure node"),
                ("UC-03", "Register internal service\nas MCP tools"),
-               ("UC-05", "Connect to a peer\nEmbassy (pairing)")],
+               ("UC-04", "Test MCP tool"),
+               ("UC-05", "Connect to a peer\nEmbassy (pairing)"),
+               ("UC-24", "Manage several Embassies\nfrom one console")],
          left=[("Requester\nOfficer", ["UC-02"]),
                ("Provider\nOfficer", ["UC-02"]),
-               ("Embassy\nAdministrator", ["UC-02", "UC-01", "UC-03", "UC-05"])],
-         right=[("Monad\n(blockchain)", ["UC-01", "UC-05"])],
-         rels=[], outdir=outdir)
+               ("Embassy\nAdministrator", ["UC-02", "UC-01", "UC-03", "UC-04", "UC-05", "UC-24"])],
+         right=[("Monad\n(blockchain)", ["UC-01", "UC-05"]),
+                ("Embassy nodes\n(several)", ["UC-24"])],
+         rels=[("UC-04", "UC-03", "extend")], outdir=outdir)
     # Fig 3 — sözleşme oluşturma
     draw("fig03", "Step 1 – Contract creation",
          rows=[("UC-06", "Define report template\nand format"),
                ("UC-07", "Propose report\nagreement"),
                ("UC-08", "Review and accept or\nreject agreement"),
+               ("UC-09", "Cancel or expire\nagreement"),
                ("UC-10", "Bind agent to\nagreement")],
-         left=[("Requester\nOfficer", ["UC-06", "UC-07"]),
-               ("Provider\nOfficer", ["UC-08"]),
+         left=[("Requester\nOfficer", ["UC-06", "UC-07", "UC-09"]),
+               ("Provider\nOfficer", ["UC-08", "UC-09"]),
                ("Embassy\nAdministrator", ["UC-10"])],
          right=[("Peer Embassy", ["UC-07", "UC-08"]),
-                ("Monad\n(blockchain)", ["UC-07", "UC-08"])],
+                ("Monad\n(blockchain)", ["UC-07", "UC-08", "UC-09"])],
          rels=[("UC-07", "UC-06", "include")], outdir=outdir)
-    # Fig 4 — yürütme ve denetim
-    draw("fig04", "Step 2 – Contract execution and audit",
+    # Fig 4 — yürütme, onay, teslim, denetim, Lore
+    draw("fig04", "Step 2 – Execution, approval, delivery, audit and Lore",
          rows=[("UC-11", "Execute agent locally"),
                ("UC-12", "Validate report against\nformat and egress policy"),
                ("UC-14", "Reject report or\nrequest re-run"),
                ("UC-13", "Review and approve\nreport"),
-               ("UC-15", "Deliver report to\nrequester"),
-               ("UC-16", "Receive and verify\nreport"),
-               ("UC-18", "Verify audit integrity")],
+               ("UC-15", "Deliver and verify\nreport"),
+               ("UC-25", "Chunk verified report and\nadd it to Lore"),
+               ("UC-16", "Verify audit integrity"),
+               ("UC-17", "Inspect audit trail"),
+               ("UC-23", "Delete expired blobs\nand inbound data")],
          left=[("Scheduler /\nAdministrator", ["UC-11"]),
                ("Embassy runner\n(system)", ["UC-12"]),
                ("Provider\nOfficer", ["UC-14", "UC-13"]),
-               ("Embassy node\n(system)", ["UC-15"]),
-               ("Requester\nOfficer", ["UC-16"]),
-               ("Auditor", ["UC-18"])],
+               ("Requester\nOfficer", ["UC-15", "UC-25"]),
+               ("Embassy node\n(system)", ["UC-15", "UC-23"]),
+               ("Auditor", ["UC-16", "UC-17", "UC-23"])],
          right=[("Local or cloud\nLLM runtime", ["UC-11", "UC-12"]),
-                ("Peer Embassy", ["UC-15", "UC-16"]),
-                ("Monad\n(blockchain)", ["UC-15", "UC-16", "UC-18"])],
-         rels=[("UC-11", "UC-12", "include"), ("UC-14", "UC-13", "extend")], outdir=outdir)
-    # Fig 4a — federasyon (link + iş değişimi)
+                ("Peer Embassy", ["UC-15"]),
+                ("Monad\n(blockchain)", ["UC-15", "UC-16"]),
+                ("Lore knowledge\nbase", ["UC-25"])],
+         rels=[("UC-11", "UC-12", "include"), ("UC-14", "UC-13", "extend"), ("UC-25", "UC-15", "extend")], outdir=outdir)
+    # Fig 4a — federasyon
     draw("fig04a", "Federation – links and job exchange (node-to-node)",
-         rows=[("UC-21", "Discover peer Embassies\non the node directory"),
-               ("UC-22", "Propose, counter and\naccept a tool link"),
-               ("UC-24", "Call a remote Embassy\ntool from an agent"),
-               ("UC-25", "Check and accept or\nreject an incoming job")],
-         left=[("Requester\nOfficer", ["UC-21"]),
-               ("Embassy\nAdministrator", ["UC-21", "UC-22"]),
-               ("Agent / workflow\n(requester node)", ["UC-24"]),
-               ("Provider\nOfficer", ["UC-25"]),
-               ("Embassy node\n(system)", ["UC-25"])],
-         right=[("Peer Embassy", ["UC-22", "UC-24", "UC-25"]),
-                ("Monad\n(blockchain)", ["UC-21", "UC-22", "UC-24", "UC-25"]),
-                ("Company internal\nservices", ["UC-25"])],
+         rows=[("UC-18", "Discover peer Embassies\non the node directory"),
+               ("UC-19", "Propose, counter and\naccept a tool link"),
+               ("UC-20", "Grant additional tools\nand revoke a link"),
+               ("UC-21", "Call a remote Embassy\ntool from an agent"),
+               ("UC-22", "Check and accept or\nreject an incoming job")],
+         left=[("Requester\nOfficer", ["UC-18"]),
+               ("Embassy\nAdministrator", ["UC-18", "UC-19", "UC-20"]),
+               ("Agent / workflow\n(requester node)", ["UC-21"]),
+               ("Provider\nOfficer", ["UC-22"]),
+               ("Embassy node\n(system)", ["UC-22"])],
+         right=[("Peer Embassy", ["UC-19", "UC-21", "UC-22"]),
+                ("Monad\n(blockchain)", ["UC-18", "UC-19", "UC-20", "UC-21", "UC-22"]),
+                ("Company internal\nservices", ["UC-22"])],
          rels=[], outdir=outdir)
 
 

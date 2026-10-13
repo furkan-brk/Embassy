@@ -1,136 +1,119 @@
-# Embassy Use Case'leri (High öncelikli)
+# Embassy Use Case'leri (25)
 
-> Bu belge **yalnız High öncelikli** Embassy use case'lerini gösterir (19 adet). Kaynaklar:
-> bitirme projesi RAD'ı (`RAD_Agent_Tale_Embassy.docx`, UC-01…UC-20), zincir federasyonu ADR'ı
-> ([`../rfc/zincir-federasyonu.md`](../rfc/zincir-federasyonu.md), UC-21…UC-32).
-> Medium ve Low use case'ler (13 adet) RAD Table 12 ve UC tablolarında ayrıntılı durur; burada yalnız
-> [sonraki sürüm listesi](#kapsam-dışı-medium-ve-low) olarak anılır. Genel platform senaryoları: [`USE_CASES.md`](USE_CASES.md).
+> Bitirme projesinin kapsamına (iki-node PoC, MCP, sözleşme iş akışı, yerel agent çalıştırma, insan onayı, denetim)
+> giren **25 use case**. Kaynaklar: RAD (`RAD_Agent_Tale_Embassy.docx`) ve zincir federasyonu ADR'ı
+> ([`../rfc/zincir-federasyonu.md`](../rfc/zincir-federasyonu.md)). Genel platform senaryoları: [`USE_CASES.md`](USE_CASES.md).
+> Diyagramlar ve kaynakları: [`diagrams/embassy/`](diagrams/embassy/README.md) (RAD'da Figure 2–4, 4a).
 
-**Embassy** = bir kurumun kendi ağına kurduğu on-prem düğüm: iç servisleri MCP tool'una çevirir, agent'ı veriye
-yakın çalıştırır, ham veri kurum dışına çıkmaz. İki düğüm arasında üst sunucu yoktur; haberleşme Monad üstündedir.
-
-Use case diyagramları ve kaynakları: [`diagrams/embassy/`](diagrams/embassy/README.md)
-(RAD'daki Figure 2–4 ve 4a yalnız bu 19 use case'i çizer).
-
-## İki akış
-
-| Akış | Fikir | High use case'ler |
-|---|---|---|
-| **A — Sözleşmeli rapor** (RAD) | İstek yapan taraf rapor şablonu + anlaşma önerir; sağlayıcı agent'ı yerelde çalıştırır, insan onaylar, şifreli rapor teslim edilir. | UC-01, 02, 03, 05, 06, 07, 08, 10, 11, 12, 13, 14, 15, 16, 18 |
-| **B — Federasyon / iş** (ADR) | İki düğüm arasında tool **linki** kurulur; A'nın agent'ı B'nin tool'unu **iş (job)** olarak çağırır. | UC-21, 22, 24, 25 |
+**Embassy** = bir kurumun kendi ağına kurduğu on-prem düğüm: iç servisleri MCP tool'una çevirir, agent'ı veriye yakın
+çalıştırır, ham veri kurum dışına çıkmaz. İki düğüm arasında üst sunucu yoktur; haberleşme Monad üstündedir.
+"Veriyi paylaşmak" yerine **veriden üretilen, onaylı sonucu** paylaşırız.
 
 ## Aktörler
 
 | Aktör | Rol |
 |---|---|
 | Requester Officer | Raporu / tool sonucunu isteyen kurumun yetkilisi |
-| Provider Officer (Approver) | Verinin sahibi kurumun onaylayıcısı; neyin dışarı çıkacağından sorumlu |
-| Embassy Administrator | Düğümü kurar ve işletir; servis kaydı, eşleşme, link |
-| Auditor | Denetim kaydının bütünlüğünü doğrular |
+| Provider Officer (Approver) | Verinin sahibi kurumun onaylayıcısı |
+| Embassy Administrator | Düğümü kurar ve işletir |
+| Auditor | Denetim kaydını inceler ve bütünlüğünü doğrular |
 | Embassy / Runner / Listener (sistem) | Çalıştırır, doğrular, teslim eder, zincir olaylarını işler |
-| Düğüm **A** / düğüm **B** (ADR) | A: işi gönderen (tool'u çağıran) · B: alıcı (tool'un sahibi) |
-| Monad, LLM runtime, iç servisler, eş Embassy | Dış sistemler |
+| Düğüm **A** / düğüm **B** | A: işi gönderen (tool'u çağıran) · B: alıcı (tool'un sahibi) |
+| Monad, LLM runtime, Lore, iç servisler, eş Embassy | Dış sistemler |
 
----
+## 1. İki-node PoC ve MCP
 
-## Akış A — RAD'daki High use case'ler
+| ID | Use case | Ne yapar? | Aktör | Öncelik |
+|---|---|---|---|---|
+| UC-01 | Embassy düğümünü kaydet ve yapılandır | Anahtar çiftlerini üretir, şirket adı/cüzdan/adres kaydeder, zincirdeki düğüm dizinine yazar | Yönetici | High |
+| UC-02 | Cüzdan imzasıyla giriş | Nonce'u cüzdanla imzalar, kısa ömürlü oturum alır; parola yok | Tüm kullanıcılar | High |
+| UC-03 | İç servisi MCP tool'u olarak kaydet | OpenAPI tanımından (veya otomatik keşifle) iç servisleri MCP tool'una çevirir | Yönetici | High |
+| UC-04 | MCP tool'unu test et | Örnek argümanla dener; kısaltılmış önizleme görür, kaydedilmez | Yönetici | Medium |
+| UC-05 | Eş Embassy'ye bağlan (eşleşme) | İki düğüm kimlik değişir; iki yönetici de onaylar | Yönetici | High |
+| UC-24 | Birden çok Embassy'yi tek arayüzden yönet | Birden fazla elçilik tanımlıysa seçici ekranıyla düğüm seçilir | Yönetici | Low |
 
-Ayrıntılı normal/alternatif akışlar RAD Table 13 ve sonrasındadır; burada özet.
+## 2. Sözleşme iş akışı
 
-| ID | Use case | Birincil aktör | FR |
-|---|---|---|---|
-| UC-01 | Embassy düğümünü kaydet ve yapılandır | Administrator | FR-N1, N2, N6 |
-| UC-02 | Cüzdan imzasıyla giriş | Tüm kullanıcılar | FR-N3, N4 |
-| UC-03 | İç servisi MCP tool'u olarak kaydet (OpenAPI / otomatik keşif) | Administrator | FR-M1–M4, M6 |
-| UC-05 | Eş Embassy'ye bağlan (pairing) | Administrator | FR-N5 |
-| UC-06 | Rapor şablonu ve formatı tanımla | Requester Officer | FR-A1 |
-| UC-07 | Rapor anlaşması öner | Requester Officer | FR-A2–A4, W2 |
-| UC-08 | Anlaşmayı incele; kabul veya ret | Provider Officer | FR-A4, A5 |
-| UC-10 | Agent'ı anlaşmaya bağla | Administrator | FR-E1, E2 |
-| UC-11 | Agent'ı yerelde çalıştır | Scheduler / Administrator | FR-E2–E5, M7 |
-| UC-12 | Raporu şema ve egress politikasına karşı doğrula | Runner (sistem) | FR-E6–E8 |
-| UC-13 | Raporu incele ve onayla | Provider Officer | FR-H1–H3 |
-| UC-14 | Raporu reddet / yeniden çalıştır iste | Provider Officer | FR-H2, H3 |
-| UC-15 | Raporu istekçiye teslim et | Embassy (sağlayıcı) | FR-D1–D3, D6 |
-| UC-16 | Raporu al ve doğrula | Requester Officer / Embassy | FR-D4, D5 |
-| UC-18 | Denetim bütünlüğünü doğrula | Auditor | FR-U3–U5 |
+| ID | Use case | Ne yapar? | Aktör | Öncelik |
+|---|---|---|---|---|
+| UC-06 | Rapor şablonu ve formatı tanımla | İstenen raporun alanlarını, JSON/CSV biçimini, yasak alanlarını belirler | İstekçi yetkili | High |
+| UC-07 | Rapor anlaşması öner | Şablon, süre, maksimum çalıştırma ve koşullarla anlaşmayı imzalayıp zincire kaydeder | İstekçi yetkili | High |
+| UC-08 | Anlaşmayı incele; kabul veya ret | Hash'lerle doğrular, imzalı kabul/ret verir | Sağlayıcı yetkili | High |
+| UC-09 | Anlaşmayı iptal et / süresi dolsun | İptal için iki tarafın onayı gerekir; süre dolunca anlaşma biter | İki taraf | Medium |
+| UC-10 | Agent'ı anlaşmaya bağla | Prompt, izinli tool'lar, maksimum tur ve tetikleyiciyi bağlar | Yönetici | High |
 
----
+## 3. Yerel agent çalıştırma
 
-## Akış B — Federasyon use case'leri (High)
+| ID | Use case | Ne yapar? | Aktör | Öncelik |
+|---|---|---|---|---|
+| UC-11 | Agent'ı yerelde çalıştır | Agent yerel LLM ile şirket içinde çalışır; ham veri dışarı çıkmaz | Zamanlayıcı / yönetici | High |
+| UC-12 | Raporu şema ve egress politikasına karşı doğrula | Şema, yasak alan, kişisel veri deseni ve boyut kontrolü; bir kez otomatik düzeltme dener | Runner (sistem) | High |
+
+## 4. İnsan onayı ve teslim
+
+| ID | Use case | Ne yapar? | Aktör | Öncelik |
+|---|---|---|---|---|
+| UC-13 | Raporu incele ve onayla | İçeriği, tool izini ve hash'i görür; imzalı onay verir (web veya mobil) | Sağlayıcı yetkili | High |
+| UC-14 | Raporu reddet / yeniden çalıştır iste | Reddeder ya da talimatla yeniden çalıştırır | Sağlayıcı yetkili | High |
+| UC-15 | Raporu teslim et ve doğrula | Hash'i zincire çapalar, istekçi anahtarıyla şifreler, kalıcı kuyruktan gönderir; istekçi çözer, hash/şemayı doğrular, alındı onayı verir ya da itiraz açar | Embassy (sağlayıcı), istekçi yetkili | High |
+| UC-25 | Raporu chunk'layıp Lore'a ekle | Doğrulanmış rapor agent'ların anlayacağı parçalara bölünür, metadata ile istekçinin Lore bilgi tabanına eklenir | İstekçi yetkili | Medium |
+
+## 5. Denetim
+
+| ID | Use case | Ne yapar? | Aktör | Öncelik |
+|---|---|---|---|---|
+| UC-16 | Denetim bütünlüğünü doğrula | Hash zincirinin kopmadığını ve zincirdeki olaylarla uyumunu kontrol eder | Denetçi | High |
+| UC-17 | Denetim izini incele | Süzülebilir, değiştirilemez kaydı gösterir | Denetçi | Medium |
+| UC-23 | Süresi dolan blob ve girdileri sil | İş bittikten 7 gün sonra şifreli veri silinir (KVKK); yalnız hash'ler kalır | Embassy (sistem) | Medium |
+
+## 6. Federasyon (düğümler arası iş çağrısı)
+
+| ID | Use case | Ne yapar? | Aktör | Öncelik |
+|---|---|---|---|---|
+| UC-18 | Eş Embassy'leri zincirden keşfet | Düğüm dizininden aktif düğümleri ve aktif linkleri listeler | Yönetici, istekçi yetkili | High |
+| UC-19 | Tool linki öner, karşı öner, kabul et | A'nın B'nin hangi tool'larını çağırabileceği iki taraflı anlaşılır; zincirde yalnız kapsam hash'i durur | Yönetici | High |
+| UC-20 | Ek yetki ver ve linki geri al | Sağlayıcı yeni görüşme olmadan ek tool açar ya da linki kapatır | Yönetici (sağlayıcı) | Medium |
+| UC-21 | Agent'tan uzak Embassy tool'u çağır | Çağrı şifrelenip iş olarak gönderilir; zincire yalnız hash'ler gider | Agent / workflow / asistan | High |
+| UC-22 | Gelen işi kontrol et, kabul veya reddet | Ucuz zincir kontrolleri, blob çekme, kapsam/politika kontrolü, gerekirse onay, sonra çalıştırma | Embassy (sağlayıcı) | High |
+
+## Federasyon use case'leri — ayrıntı
 
 Durum etiketi: **Planlı #n** = `vadededilen_mimariye_geçiş_planı.md` madde numarası; kod henüz yazılmadı
 (ADR durumu: "Kabul edildi — tasarım").
 
-### UC-21 — Uzak Embassy'yi zincirden keşfet
-- **Aktör**: Administrator, Requester Officer · **Dış sistem**: Monad (`EmbassyRegistry`)
-- **Ön koşul**: Kendi düğümümüz kayıtlı ve aktif.
-- **Adımlar**: Kullanıcı "uzak düğüm" listesini açar → Embassy registry'deki aktif düğümleri okur
-  (`displayName`, blob uç noktası, anahtar sürümü; ucuz `eth_call`) → Active linki olan düğümler işaretlenir →
-  kullanıcı çağıracağı düğümü seçer.
-- **Hata / alternatif**: Düğüm `deregister` olmuşsa listeden düşer; RPC erişilemezse önbellekteki liste "bayat" uyarısıyla gösterilir.
-- **Son koşul**: Seçilen düğümün şifreleme anahtarı ve blob uç noktası bilinir.
-- **Modül**: `EmbassyRegistry` (ADR §3.1) · **Durum**: Planlı #15, #20, #21.
+### UC-18 — Eş Embassy'leri zincirden keşfet
+- **Adımlar**: Kullanıcı "uzak düğüm" listesini açar → Embassy registry'deki aktif düğümleri okur (`displayName`, blob uç noktası, anahtar sürümü; `eth_call`) → Active linki olanlar işaretlenir → kullanıcı düğümü seçer.
+- **Hata**: Düğüm `deregister` olduysa listeden düşer; RPC erişilemezse önbellek "bayat" uyarısıyla gösterilir.
+- **Modül**: `EmbassyRegistry` · **Durum**: Planlı #15, #20, #21.
 
-### UC-22 — Tool linki öner, karşı öner, kabul et
-- **Aktör**: Administrator A ↔ Administrator B
+### UC-19 — Tool linki öner, karşı öner, kabul et
 - **Ön koşul**: İki düğüm de registry'de aktif. Link **yönlüdür**: A→B ile B→A ayrıdır.
-- **Normal akış**: A, çağırmak istediği tool listesini (`<toolsetSlug>/<toolName>`) kapsam olarak seçer; düğüm kapsamı
-  kanonikleştirip `scopeHash` hesaplar → `proposeLink` → B kapsamı görür ve `acceptLink(expectedScopeHash)` ile kabul eder →
-  link `Active` olur, her iki taraf açık listeyi `linkVersion` ile saklar.
-- **Alternatif**: B `counterLink` ile daraltılmış kapsam önerir → A `acceptCounter` ile kabul eder. B veya A `rejectLink` ile reddeder.
-- **Hata**: Kabul sırasında hash eşleşmezse `ScopeMismatch` (front-run koruması); kendine link kurulamaz.
-- **Son koşul**: Link Active; kapsam kanıtı (hash) zincirde, açık liste iki tarafın DB'sinde.
-- **Modül**: `EmbassyJobs` (ADR §3.2, §4) · **Durum**: Planlı #15, #18.
+- **Akış**: A tool listesini (`<toolsetSlug>/<toolName>`) seçer → düğüm kapsamı kanonikleştirip `scopeHash` hesaplar → `proposeLink` → B kapsamı görür, `acceptLink(expectedScopeHash)` ile kabul eder → link `Active`.
+- **Alternatif**: B `counterLink` ile daraltılmış kapsam önerir → A `acceptCounter`; ya da `rejectLink`.
+- **Hata**: Hash eşleşmezse `ScopeMismatch` (front-run koruması); kendine link kurulamaz.
+- **Modül**: `EmbassyJobs` · **Durum**: Planlı #15, #18.
 
-### UC-24 — Agent'tan uzak Embassy tool'unu çağır (iş oluştur)
-- **Aktör**: Requester (agent / Legend / assistant akışı) · **Sistem**: düğüm A
-- **Ön koşul**: Link Active, çağrılan tool etkin kapsamda; A ve B aktif.
-- **Normal akış** (ADR §5.2): A, B'nin anahtarıyla tool adı + argümanları şifreler → şifreli blob'u kendi MinIO'suna
-  yazar → `createJob` (A gas öder) → Temporal async activity bekler → B işi kabul edip tool'u çalıştırır, sonucu A'nın
-  anahtarıyla şifreler, `completeJob` yazar → A sonucu çeker, hash'i doğrular, çözer → agent akışı devam eder.
-- **Hata**: B reddederse (`reasonCode`) akış hata alır; sonuç hash'i uyuşmazsa reddedilir; eski anahtar sürümüyle
-  `createJob` zincirde revert eder.
-- **Gizlilik**: Payload zincire **hiç** gitmez; zincirde yalnız hash, blob kimliği, boyut vardır. Çözülmüş içerik Temporal geçmişine girmez.
+### UC-21 — Agent'tan uzak Embassy tool'u çağır
+- **Akış** (ADR §5.2): A, B'nin anahtarıyla tool adı + argümanları şifreler → blob'u kendi MinIO'suna yazar → `createJob` (A gas öder) → B işi kabul edip tool'u çalıştırır, sonucu A'nın anahtarıyla şifreler, `completeJob` yazar → A sonucu çeker, hash'i doğrular, çözer.
+- **Gizlilik**: Payload zincire **hiç** gitmez; zincirde yalnız hash, blob kimliği, boyut vardır.
+- **Hata**: B reddederse `reasonCode` döner; sonuç hash'i uyuşmazsa reddedilir.
 - **Modül**: embassysvc, `embassy-jobs-tq`, `shared/pkg/embassycrypto` · **Durum**: Planlı #14, #16, #17, #21.
 
-### UC-25 — Gelen işi kontrol et, kabul veya reddet
-- **Aktör**: Düğüm B (sistem), Provider Officer (politika gerektirirse)
-- **Normal akış**: `JobCreated(to=self)` olayı → ucuz zincir kontrolleri (link sürümü, boyut, rate limit, tekrarlı blob,
-  anahtar iptali) → blob çekilir (SSRF korumalı) → hash doğrulanır, çözülür → tool etkin kapsamda mı → politika:
-  otomatik onay veya **operatör onayı** (çağrıyı görerek) → `acceptJob` finalize olunca tool çalışır → `completeJob`.
-- **Alternatif**: Herhangi bir kontrol başarısızsa `rejectJob(reasonCode)`: 1 politika/kapsam · 2 kota · 3 boyut ·
-  4 link · 5 operatör reddi · 6 anahtar iptal · 7 blob alınamadı · 8 yinelenen blob.
-- **Son koşul**: Her karar denetim kaydına **hash'lerle** (içerik değil) yazılır.
+### UC-22 — Gelen işi kontrol et, kabul veya reddet
+- **Akış**: `JobCreated(to=self)` → ucuz kontroller (link sürümü, boyut, hız limiti, tekrarlı blob, anahtar iptali) → blob çekilir (SSRF korumalı), hash doğrulanır, çözülür → tool kapsamda mı → politika (otomatik veya **operatör onayı**) → `acceptJob` finalize olunca tool çalışır → `completeJob`.
+- **Ret kodları**: 1 kapsam · 2 kota · 3 boyut · 4 link · 5 operatör · 6 anahtar iptal · 7 blob alınamadı · 8 yinelenen blob.
 - **Modül**: embassysvc, `chain-tq` listener · **Durum**: Planlı #17, #18.
 
----
+### UC-25 — Raporu chunk'layıp Lore'a ekle (yeni)
+- **Aktör**: İstekçi yetkili (istekçi tarafta); sistem: Requester Embassy, Lore.
+- **Tetik**: Rapor "verified" olunca (UC-15, adım 9) ve anlaşmada Lore ekleme açıksa ya da yetkili "Add to Lore" seçince.
+- **Akış**: rapor yapısına göre (bölüm, tablo, satır) chunk'lanır → her chunk'a metadata (anlaşma, rapor kimliği, `contentHash`, şablon sürümü, tarih) eklenir → istekçinin Lore bilgi tabanına yüklenir → `REPORT_LORE_ADDED` denetim kaydı.
+- **Alternatif**: "Remove from Lore" chunk'ları rapor kimliğine göre siler.
+- **Hata**: Rapor doğrulanmamış/itirazlıysa reddedilir; Lore erişilemezse chunk listesi tutulur, yeniden denenir (rapor etkilenmez).
+- **FR**: FR-D7, FR-D8 · **Modül**: `lore-service` Belge KB (Track A) · **Durum**: Planlı.
 
-## Kapsam dışı (Medium ve Low)
+## Eski numaralar
 
-Bu use case'ler RAD Table 12 ve UC tablolarında tanımlıdır; diyagramlarda ve bu belgede gösterilmez.
-
-| ID | Use case | Öncelik |
-|---|---|---|
-| UC-04 | MCP tool'unu test et | Medium |
-| UC-09 | Anlaşmayı iptal et / süresi dolsun | Medium |
-| UC-17 | Denetim izini incele | Medium |
-| UC-19 | Raporu mobilde onayla | Medium |
-| UC-23 | Ek yetki ver ve linki geri al | Medium |
-| UC-26 | Açık işi iptal et / zaman aşımı | Medium |
-| UC-27 | Şifreleme anahtarını döndür | Medium |
-| UC-28 | Süresi dolan blob'ları sil (KVKK) | Medium |
-| UC-29 | Kaçırılan zincir olaylarını yakala | Medium |
-| UC-30 | Gelen işler için yerel kota | Medium |
-| UC-20 | Düğüm sağlığını izle | Low |
-| UC-31 | Birden çok Embassy'yi TUI'den yönet | Low |
-| UC-32 | Çalıştırmayı Lore bağlamıyla zenginleştir | Low |
-
-## İzlenebilirlik (federasyon)
-
-| UC | Kaynak karar / madde | Geçiş planı |
-|---|---|---|
-| UC-21 | ADR §3.1 (Registry) | #15, #20, #21 |
-| UC-22 | K1, K2, §3.2, §4 | #15, #18 |
-| UC-24 | K3, K4, K6, §5, §6.1 | #14, #16, #17, #21 |
-| UC-25 | §5.2 adım 4–8, §6.2 | #17, #18 |
+RAD'ın önceki sürümündeki 32'lik listeden geçiş: UC-16→UC-15'e katıldı · UC-18→UC-16 · UC-21…25→UC-18…22 · UC-28→UC-23 · UC-31→UC-24 · UC-25 yeni.
+Çıkarılanlar: mobil onay (UC-19), düğüm sağlığı (UC-20), iş iptali (UC-26), anahtar rotasyonu (UC-27), olay yakalama (UC-29), yerel kota (UC-30), Lore bağlamı enjeksiyonu (UC-32).
+Mobil onay ve sağlık görünümü RAD'da senaryo/mock-up olarak kalır (FR-H4/H6/W3, FR-N6); çıkarılan diğer use case'lerin FR'leri (FR-F6/F7/F9/F10 eski numaralarıyla) silindi.
