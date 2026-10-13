@@ -7,7 +7,8 @@ start
 :Encrypt, sign and queue in the outbox;
 repeat
   :Send the envelope to the peer;
-repeat while (Peer acknowledged?) is (no: retry with back-off,\nDead after 12 attempts) not (yes)
+  note right: Exponential back-off,\nDead after 12 attempts
+repeat while (Peer acknowledged?) is (no) not (yes)
 :Requester node decrypts the report\nand recomputes the hash;
 if (Hash and schema valid?) then (yes)
   :Confirm receipt on-chain,\nseal the audit entries;

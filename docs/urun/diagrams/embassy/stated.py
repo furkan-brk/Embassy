@@ -106,14 +106,14 @@ def build(outdir):
         ("P", "R", "reject() by provider", (-0.1, 0.20), 0.0),
         ("A", "F", "maxRuns reached and\nlast report verified", (-0.25, -0.30), 0.0),
         ("A", "E", "validUntil\npassed", (-0.12, -0.22), 0.0),
-        ("A", "C", "cancelled by\nmutual consent", (0.30, 0.30), 0.0),
+        ("A", "C", "mutual\nconsent", (0.12, 0.22), 0.0),
     ]
     render("fig11", (6.5, 3.75), nodes, edges, outdir,
            legend="Double border = final state")
 
     # Fig 12a — Link (A = requester, B = provider)
     nodes = {
-        "*": (0.16, 1.25),
+        "*": (0.12, 1.25),
         "N": (1.0, 1.25, "No link", False),
         "P": (3.2, 1.25, "Proposed", False),
         "K": (3.2, 3.25, "Countered", False),

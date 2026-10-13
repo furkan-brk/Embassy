@@ -14,6 +14,12 @@
 Faz etiketleri [`README.md`](README.md#faz-etiketleri)'de tanımlı: `[şimdi]` · `[E9 #NN]` · `[ADR Kn]` · `[RAD]` ·
 `[ADR-değişikliği]` · `[yeni-backend]`.
 
+**Arayüz sözlüğü (2026-10-11):** bu belgedeki Node / Links / Jobs / Agreements başlıkları teknik karşılıktır. Arayüzde ve
+prompt'ta sekmeler **Embassies · Toolsets · Contracts · Approvals · Audit**; Node → Embassy, Link ve Agreement → Contract,
+Job → Run, Pathfinder → Discovery. Güncel iyileştirmeler: [`IYILESTIRME-ONERILERI.md`](IYILESTIRME-ONERILERI.md) (E1–E9).
+**Sekmeler (v4, 2026-10-12):** arayüzde dört sekme: Embassies · Contracts · Approvals · Audit. Toolsets, Embassies › Your embassy içinde
+bir bölümdür; Jobs ve Deliveries ayrı yüz değildir (Contract sayfasındaki koşu zaman çizelgesi). §5'teki ekran listesi bu eşlemeye göre okunmalı.
+
 ---
 
 ## 1. Tek cümlelik model

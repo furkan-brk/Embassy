@@ -59,3 +59,14 @@ Sprint detayı: [[Sprint-Tarihi-MOC]] → v3.67, v3.68.
 ## Kaynak Dosyalar (repo)
 
 - `services/mcpbridge-service/mcpbridge/` · `cmd/mcpbridgesvc/` · sprint: [[v3.15-v3.20-MCP-Bridge-Cagi]]
+
+## "Yerel komut" (stdio_mcp) — sertleştirilmiş (2026-10-12)
+
+`.mcp.json` / "Local command" girdisi bir **paket kimliğine** `(npx|uvx|deno, paket, tam sürüm)` indirgenir
+(`mcpbridge/stdio_catalog.go`); yalnız admin'in onayladığı `models.StdioPackage` kaydı çalışır ve çalışan argv kataloğun
+`CanonicalArgs`'ıdır — kullanıcının yazdığı argv asla. Çözümleme import, dry-run ve **her tool çağrısında** yapılır
+(`ErrStdioNotApproved` → 403, kredi düşmez); bu yüzden eski `stdio_mcp` satırları veri göçü olmadan güvenli.
+Uçlar: `GET /toolsets/capabilities`, `POST /toolsets/stdio/{resolve,requests}` (herkes), `…/stdio/catalog[/:id/{approve,reject}]` (admin).
+Çalıştırma tarafı: `cmd/stdiorunner` (gVisor, non-root, digest'li image, oturum başına `internal` ağ) + `cmd/stdioegress`
+(netguard'lı çıkış proxy'si) + docker-socket-proxy. Güvenlik modeli: `docs/mimari/SECURITY.md`; kurulum/doğrulama:
+`docs/deploy/STDIO_GVISOR.md`. Frontend: `toolset_import_bar.dart` (çözümleme + onay isteme), `stdio_packages_panel.dart` (admin).

@@ -7,7 +7,7 @@ import (
 )
 
 func TestValidateSpec_AllowsExactlyTheAllowlist(t *testing.T) {
-	want := []string{"deno", "node", "npx", "python", "python3", "uvx"}
+	want := []string{"deno", "npx", "uvx"}
 	got := AllowedCommands()
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("AllowedCommands() = %v, want %v", got, want)
@@ -37,6 +37,9 @@ func TestValidateSpec_RejectsEverythingElse(t *testing.T) {
 		"/usr/bin/npx",   // absolute path
 		"./npx",          // relative path
 		`C:\bin\npx.exe`, // windows path
+		"node",           // removed 2026-10-12: arbitrary scripts (-e) cannot map to a catalog package
+		"python",
+		"python3",
 		"bash",
 		"sh",
 		"/bin/sh",
@@ -105,17 +108,54 @@ func TestValidateSpec_ArgsMayContainShellLookingText(t *testing.T) {
 	}
 }
 
-func TestBuildEnv_SandboxDefaultsThenCallerOverrides(t *testing.T) {
-	env := buildEnv(map[string]string{"API_KEY": "secret", "HOME": "/elsewhere"})
+func TestValidateSpec_RejectsReservedEnvKeys(t *testing.T) {
+	for _, k := range []string{
+		"NODE_OPTIONS", "node_options", "NODE_PATH", "LD_PRELOAD", "LD_LIBRARY_PATH",
+		"DYLD_INSERT_LIBRARIES", "PYTHONSTARTUP", "PYTHONPATH", "PIP_INDEX_URL",
+		"UV_INDEX_URL", "npm_config_registry", "NPM_CONFIG_SCRIPT_SHELL", "DENO_DIR",
+		"HOME", "PATH", "XDG_CONFIG_HOME", "HTTP_PROXY", "https_proxy", "NO_PROXY",
+		"NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE",
+	} {
+		if _, err := ValidateSpec("npx", nil, map[string]string{k: "x"}); err == nil {
+			t.Fatalf("reserved env key %q was accepted", k)
+		}
+	}
+	// Ordinary, secret-carrying keys must keep working.
+	if _, err := ValidateSpec("npx", nil, map[string]string{"CLICKUP_TOKEN": "t", "GITHUB_PERSONAL_ACCESS_TOKEN": "t"}); err != nil {
+		t.Fatalf("legitimate env rejected: %v", err)
+	}
+}
+
+func TestBuildEnv_SandboxSettingsAreLastAndWin(t *testing.T) {
+	// Even if a reserved key slipped past ValidateSpec, the platform's own value
+	// is emitted last, and the runtime keeps the last occurrence.
+	env := buildEnv(map[string]string{"API_KEY": "secret", "HOME": "/elsewhere"}, "http://stdioegress:3128")
 	joined := strings.Join(env, "\n")
 	if !strings.Contains(joined, "API_KEY=secret") {
 		t.Fatalf("caller env missing: %v", env)
 	}
-	// The sandbox default comes first, the caller's override later — Docker
-	// takes the last occurrence, so an explicit HOME wins.
-	first := strings.Index(joined, "HOME="+sandboxHome)
-	override := strings.Index(joined, "HOME=/elsewhere")
-	if first < 0 || override < 0 || override < first {
-		t.Fatalf("override ordering wrong: %v", env)
+	caller := strings.Index(joined, "HOME=/elsewhere")
+	platform := strings.Index(joined, "HOME="+sandboxHome)
+	if caller < 0 || platform < 0 || platform < caller {
+		t.Fatalf("sandbox HOME must come after the caller's: %v", env)
+	}
+	for _, want := range []string{
+		"npm_config_ignore_scripts=true", "HTTPS_PROXY=http://stdioegress:3128",
+		"NODE_USE_ENV_PROXY=1", "NO_PROXY=",
+	} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("missing %q in %v", want, env)
+		}
+	}
+	if noProxy := buildEnv(nil, ""); strings.Contains(strings.Join(noProxy, "\n"), "PROXY") {
+		t.Fatalf("proxy variables set without an egress proxy: %v", noProxy)
+	}
+}
+
+func TestRuntimeImages_ArePinnedByDigest(t *testing.T) {
+	for cmd, img := range runtimeImage {
+		if !strings.Contains(img, "@sha256:") {
+			t.Fatalf("image for %q is not digest-pinned: %s", cmd, img)
+		}
 	}
 }

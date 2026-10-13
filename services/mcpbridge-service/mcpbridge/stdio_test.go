@@ -68,8 +68,9 @@ func newStdioTestService(t *testing.T) (*Service, *fakeStdioRunner) {
 
 // The canonical `.mcp.json` entry from the feature request.
 func clickupImport(svc *Service) (*models.ToolSet, error) {
+	seedStdioPackage(nil, "npx", "mcp-remote", "0.1.0", true, `https://\S+`)
 	return svc.ImportFromStdio(context.Background(), "0xowner", "ClickUp", "",
-		"npx", []string{"-y", "mcp-remote", "https://mcp.clickup.com/mcp"},
+		"npx", []string{"-y", "mcp-remote@0.1.0", "https://mcp.clickup.com/mcp"},
 		map[string]string{"CLICKUP_TOKEN": "pk_secret"}, nil)
 }
 

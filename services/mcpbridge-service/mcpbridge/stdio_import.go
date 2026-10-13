@@ -38,7 +38,13 @@ func (s *Service) PreviewStdio(ctx context.Context, sessionKey, command string, 
 	if strings.TrimSpace(command) == "" {
 		return nil, fmt.Errorf("command is required")
 	}
-	return s.stdio.EnsureSession(ctx, sessionKey, command, args, env)
+	// Only a catalog-approved package ever reaches the runner, and what runs is
+	// the catalog's argv — see stdio_catalog.go.
+	res := s.ResolveStdio(command, args)
+	if res.Status != StdioResolveApproved {
+		return nil, stdioNotApproved(res)
+	}
+	return s.stdio.EnsureSession(ctx, sessionKey, command, res.Args, env)
 }
 
 // ImportFromStdio creates a stdio_mcp ToolSet: it starts the server in a
@@ -58,10 +64,16 @@ func (s *Service) ImportFromStdio(ctx context.Context, ownerWallet, name, descri
 	if strings.TrimSpace(name) == "" {
 		return nil, fmt.Errorf("name is required")
 	}
-	tmpKey := "import:" + slugify(name)
+	// Wallet-scoped: the runner reuses a live session per key, so a name-only
+	// key would let two wallets importing the same name share one sandbox.
+	tmpKey := "import:" + ownerWallet + ":" + slugify(name)
 	res, err := s.PreviewStdio(ctx, tmpKey, command, args, env)
 	if err != nil {
 		return nil, err
+	}
+	// Persist the resolved argv (catalog-pinned version), not the user's input.
+	if r := s.ResolveStdio(command, args); r.Status == StdioResolveApproved {
+		args = r.Args
 	}
 	if len(res.Tools) == 0 {
 		return nil, fmt.Errorf("stdio MCP server exposes no tools")

@@ -37,7 +37,7 @@ func statusFor(err error) int {
 	switch {
 	case errors.Is(err, ErrNotFound):
 		return http.StatusNotFound
-	case errors.Is(err, ErrForbidden):
+	case errors.Is(err, ErrForbidden), errors.Is(err, ErrStdioNotApproved):
 		return http.StatusForbidden
 	default:
 		return http.StatusBadRequest
@@ -73,11 +73,10 @@ type ImportMCPRequest struct {
 	// — validated in ImportMCPToolSet, which is why neither carries
 	// binding:"required" any more.
 	McpURL string `json:"mcp_url"`
-	// Command must be one of the stdio runner's allowlisted executables
-	// ("npx", "uvx", "node", "python3", "python", "deno"). The frontend
-	// validates it for the error message; the AUTHORITATIVE check is in
-	// mcpbridge/stdiorunner, which refuses anything else before a container is
-	// ever created.
+	// Command must be npx, uvx or deno, and the entry must resolve to an
+	// admin-approved, version-pinned catalog package (stdio_catalog.go). The
+	// runner's own allowlist (mcpbridge/stdiorunner) is a second, independent
+	// check before any container is created.
 	Command string            `json:"command"`
 	Args    []string          `json:"args"`
 	Env     map[string]string `json:"env"`
@@ -201,7 +200,7 @@ func (h *Handler) importStdioToolSet(c *gin.Context, req *ImportMCPRequest) {
 	if req.DryRun {
 		// Keyed by name, not by id: no row exists yet. The runner reaps this
 		// preview sandbox on idle if the admin never commits.
-		res, err := h.svc.PreviewStdio(c.Request.Context(), "preview:"+slugify(req.Name),
+		res, err := h.svc.PreviewStdio(c.Request.Context(), "preview:"+c.GetString("wallet")+":"+slugify(req.Name),
 			req.Command, req.Args, req.Env)
 		if err != nil {
 			c.JSON(statusFor(err), gin.H{"error": err.Error()})

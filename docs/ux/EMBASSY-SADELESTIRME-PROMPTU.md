@@ -1,5 +1,9 @@
 # Embassy sadeleştirme promptu (EN) — Toolsets, Approvals, Audit
 
+> **Not (2026-10-12):** Bu prompt yerine [`REVIZYON-PROMPTU-v4.md`](REVIZYON-PROMPTU-v4.md) geçer.
+
+> **Not (2026-10-11):** Bu prompt yerine [`REVIZYON-PROMPTU-v3.md`](REVIZYON-PROMPTU-v3.md) geçer (dört alan tek parça).
+
 > **Neden:** `REVIZYON-PROMPTU.md` v2 ile üretilen ekranlar eski yoğun düzene döndü. Ekran görüntülerinde:
 > Toolsets'te üç sıra filtre çipi (Source / Status / Tool / Result), her satırda 3–4 rozet, listede ilerleme çubuğu,
 > sparkline ve 7 sütunlu çağrı tablosu; Approvals'ta üç grup + Delivery listesi tek dar sütunda, her yerde kırmızı

@@ -1,0 +1,27 @@
+@startuml fig10b
+!include style.puml
+skinparam maxMessageSize 130
+skinparam wrapWidth 130
+autonumber "<b>0</b>"
+
+participant "Agent /\nworkflow (A)" as G
+participant "Embassy A\n(requester node)" as A
+participant "Monad\ncontracts" as C
+participant "Embassy B\n(provider node)" as B
+participant "Internal\nservice (B)" as S
+
+note over B, C : Continues after JobAccepted (Figure 10a)
+B -> S : Execute the tool
+S --> B : Result
+B -> B : Encrypt the result for node A,\nstore it in its own object store
+B -> C : completeJob(jobId, resultHash,\nresultBlobId, ok)  [B pays the gas]
+C --> A : JobCompleted event
+A -> B : GET result blob\n(signed request)
+B --> A : Encrypted result
+A -> A : Verify hash and decrypt
+A --> G : Tool result
+note over A
+  If no result arrives, A marks the job
+  locally as "expired" (no on-chain deadline).
+end note
+@enduml

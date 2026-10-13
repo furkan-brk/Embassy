@@ -32,6 +32,15 @@ func RegisterRoutes(v1 *gin.RouterGroup, root gin.IRouter, h *Handler, mh *MCPHa
 	toolsets.POST("", authMW, createRL.WalletMiddleware(), h.CreateToolSet)
 	toolsets.POST("/import-mcp", authMW, createRL.WalletMiddleware(), h.ImportMCPToolSet)
 	toolsets.POST("/import-lore", authMW, createRL.WalletMiddleware(), h.ImportLoreToolSet)
+	// "Local command" (stdio) hardening: every stdio entry must resolve to an
+	// admin-approved, version-pinned package (stdio_catalog.go). Resolving and
+	// requesting are open to any wallet; approving is admin-only.
+	toolsets.GET("/capabilities", authMW, h.StdioCapabilities)
+	toolsets.POST("/stdio/resolve", authMW, h.ResolveStdioEntries)
+	toolsets.POST("/stdio/requests", authMW, createRL.WalletMiddleware(), h.RequestStdioPackage)
+	toolsets.GET("/stdio/catalog", authMW, middleware.AdminOnly(isAdmin), h.ListStdioCatalog)
+	toolsets.POST("/stdio/catalog/:id/approve", authMW, middleware.AdminOnly(isAdmin), h.DecideStdioPackage(true))
+	toolsets.POST("/stdio/catalog/:id/reject", authMW, middleware.AdminOnly(isAdmin), h.DecideStdioPackage(false))
 	toolsets.POST("/infer", authMW, middleware.AdminOnly(isAdmin), createRL.WalletMiddleware(), h.InferToolSet)
 	toolsets.POST("/:slug/publish", authMW, h.PublishToolSet)
 	toolsets.POST("/:slug/tools/:toolId/approve", authMW, h.ApproveTool)

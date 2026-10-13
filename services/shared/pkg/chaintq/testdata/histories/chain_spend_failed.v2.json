@@ -1,0 +1,241 @@
+{
+  "events": [
+    {
+      "eventId": "1",
+      "eventTime": "2026-10-11T22:12:20.067761100Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_EXECUTION_STARTED",
+      "taskId": "1049575",
+      "workflowExecutionStartedEventAttributes": {
+        "workflowType": {
+          "name": "SpendWorkflow"
+        },
+        "taskQueue": {
+          "name": "dump-platform-tq",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJXYWxsZXQiOiIweDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwYWEiLCJBbW91bnQiOjMsIlJlYXNvbiI6InRvb2wiLCJDaGFpblF1ZXVlIjoiZHVtcC1jaGFpbi10cSJ9"
+            }
+          ]
+        },
+        "workflowExecutionTimeout": "0s",
+        "workflowRunTimeout": "0s",
+        "workflowTaskTimeout": "10s",
+        "originalExecutionRunId": "01a12d06-25e3-7b9d-8cd8-97b5844e78ef",
+        "identity": "28884@DESKTOP-APSFAQ7@",
+        "firstExecutionRunId": "01a12d06-25e3-7b9d-8cd8-97b5844e78ef",
+        "attempt": 1,
+        "firstWorkflowTaskBackoff": "0s",
+        "header": {},
+        "workflowId": "chain-spend-3-v2"
+      }
+    },
+    {
+      "eventId": "2",
+      "eventTime": "2026-10-11T22:12:20.068295900Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "1049576",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "dump-platform-tq",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "3",
+      "eventTime": "2026-10-11T22:12:20.070927300Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "1049581",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "2",
+        "identity": "28884@DESKTOP-APSFAQ7@",
+        "requestId": "b70199db-9a86-45e3-8f57-5e402bffb1fb",
+        "historySizeBytes": "399",
+        "workerVersion": {
+          "buildId": "b8195a0d6efbdcaa0dabfeb873c50b42"
+        }
+      }
+    },
+    {
+      "eventId": "4",
+      "eventTime": "2026-10-11T22:12:20.074181500Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "1049585",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "2",
+        "startedEventId": "3",
+        "identity": "28884@DESKTOP-APSFAQ7@",
+        "workerVersion": {
+          "buildId": "b8195a0d6efbdcaa0dabfeb873c50b42"
+        },
+        "sdkMetadata": {
+          "langUsedFlags": [
+            3
+          ],
+          "sdkName": "temporal-go",
+          "sdkVersion": "1.30.0"
+        },
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "5",
+      "eventTime": "2026-10-11T22:12:20.074181500Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "taskId": "1049586",
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "5",
+        "activityType": {
+          "name": "SpendCredits"
+        },
+        "taskQueue": {
+          "name": "dump-chain-tq",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "header": {},
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJXYWxsZXQiOiIweDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwYWEiLCJBbW91bnQiOjMsIlJlYXNvbiI6InRvb2wiLCJDaGFpblF1ZXVlIjoiZHVtcC1jaGFpbi10cSJ9"
+            }
+          ]
+        },
+        "scheduleToCloseTimeout": "0s",
+        "scheduleToStartTimeout": "20s",
+        "startToCloseTimeout": "60s",
+        "heartbeatTimeout": "0s",
+        "workflowTaskCompletedEventId": "4",
+        "retryPolicy": {
+          "initialInterval": "1s",
+          "backoffCoefficient": 2,
+          "maximumInterval": "100s",
+          "maximumAttempts": 1
+        }
+      }
+    },
+    {
+      "eventId": "6",
+      "eventTime": "2026-10-11T22:12:20.076335400Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "taskId": "1049594",
+      "activityTaskStartedEventAttributes": {
+        "scheduledEventId": "5",
+        "identity": "28884@DESKTOP-APSFAQ7@",
+        "requestId": "7bc8a7a1-5fea-4110-b4cd-7c86873031a6",
+        "attempt": 1,
+        "workerVersion": {
+          "buildId": "b8195a0d6efbdcaa0dabfeb873c50b42"
+        }
+      }
+    },
+    {
+      "eventId": "7",
+      "eventTime": "2026-10-11T22:12:20.077980500Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_FAILED",
+      "taskId": "1049595",
+      "activityTaskFailedEventAttributes": {
+        "failure": {
+          "message": "chain: spendCredits transaction reverted",
+          "source": "GoSDK",
+          "applicationFailureInfo": {
+            "type": "ChainTxFailed",
+            "nonRetryable": true
+          }
+        },
+        "scheduledEventId": "5",
+        "startedEventId": "6",
+        "identity": "28884@DESKTOP-APSFAQ7@",
+        "retryState": "RETRY_STATE_NON_RETRYABLE_FAILURE"
+      }
+    },
+    {
+      "eventId": "8",
+      "eventTime": "2026-10-11T22:12:20.077980500Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "1049596",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "DESKTOP-APSFAQ7:bf79f9a1-9621-4cb7-a6f5-fa1ccece8984",
+          "kind": "TASK_QUEUE_KIND_STICKY",
+          "normalName": "dump-platform-tq"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "9",
+      "eventTime": "2026-10-11T22:12:20.080160300Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "1049600",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "8",
+        "identity": "28884@DESKTOP-APSFAQ7@",
+        "requestId": "d9300311-5e47-44ec-aebf-70031ff10f34",
+        "historySizeBytes": "1250",
+        "workerVersion": {
+          "buildId": "b8195a0d6efbdcaa0dabfeb873c50b42"
+        }
+      }
+    },
+    {
+      "eventId": "10",
+      "eventTime": "2026-10-11T22:12:20.082276300Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "1049604",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "8",
+        "startedEventId": "9",
+        "identity": "28884@DESKTOP-APSFAQ7@",
+        "workerVersion": {
+          "buildId": "b8195a0d6efbdcaa0dabfeb873c50b42"
+        },
+        "sdkMetadata": {},
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "11",
+      "eventTime": "2026-10-11T22:12:20.082276300Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_EXECUTION_FAILED",
+      "taskId": "1049605",
+      "workflowExecutionFailedEventAttributes": {
+        "failure": {
+          "message": "activity error",
+          "source": "GoSDK",
+          "cause": {
+            "message": "chain: spendCredits transaction reverted",
+            "source": "GoSDK",
+            "applicationFailureInfo": {
+              "type": "ChainTxFailed",
+              "nonRetryable": true
+            }
+          },
+          "activityFailureInfo": {
+            "scheduledEventId": "5",
+            "startedEventId": "6",
+            "identity": "28884@DESKTOP-APSFAQ7@",
+            "activityType": {
+              "name": "SpendCredits"
+            },
+            "activityId": "5",
+            "retryState": "RETRY_STATE_NON_RETRYABLE_FAILURE"
+          }
+        },
+        "retryState": "RETRY_STATE_RETRY_POLICY_NOT_SET",
+        "workflowTaskCompletedEventId": "10"
+      }
+    }
+  ]
+}

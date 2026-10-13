@@ -36,11 +36,20 @@ const dockerAPIVersion = "v1.43"
 // "agenttale.discover" / "agenttale.base-url" label convention.
 const LabelToolSet = "agenttale.stdio-toolset"
 
-// SandboxNetwork is the dedicated bridge network every sandbox joins. It is
-// NOT the platform's compose network: a sandbox therefore has egress (npx/uvx
-// must fetch their package) but no route to postgres, redis, or any other
-// internal service container.
+// SandboxNetwork is the legacy shared bridge network, used ONLY when no egress
+// proxy is configured (local development). It has open internet egress and is
+// shared by every sandbox, so the runner refuses to use it in production —
+// see Options.EgressContainer.
 const SandboxNetwork = "agenttale-stdio-sandbox"
+
+// LabelNetwork marks the per-session networks this runner creates, so the
+// startup sweep can remove ones orphaned by a crash.
+const LabelNetwork = "agenttale.stdio-sandbox"
+
+// sandboxUser is the unprivileged uid:gid every sandbox runs as. The official
+// node/uv/deno images default to root, which would make a container escape a
+// root-in-container escape.
+const sandboxUser = "10001:10001"
 
 // Resource caps applied to every sandbox container.
 const (
@@ -164,14 +173,14 @@ func (e *dockerError) Error() string {
 	return fmt.Sprintf("docker api: HTTP %d: %s", e.Status, e.Body)
 }
 
-// EnsureNetwork creates the restricted sandbox network if it is missing.
-// A 409 (already exists) is success.
+// EnsureNetwork creates the legacy shared sandbox network if it is missing.
+// A 409 (already exists) is success. Development fallback only.
 func (d *dockerClient) EnsureNetwork(ctx context.Context) error {
 	err := d.do(ctx, http.MethodPost, "/networks/create", map[string]any{
 		"Name":           SandboxNetwork,
 		"Driver":         "bridge",
 		"CheckDuplicate": true,
-		"Labels":         map[string]string{"agenttale.stdio-sandbox": "true"},
+		"Labels":         map[string]string{LabelNetwork: "true"},
 	}, nil)
 	var de *dockerError
 	if err != nil {
@@ -181,6 +190,138 @@ func (d *dockerClient) EnsureNetwork(ctx context.Context) error {
 		return err
 	}
 	return nil
+}
+
+// CreateNetwork creates one isolated bridge network for a single sandbox.
+// Internal means Docker installs no route off the bridge: the sandbox can
+// reach only what is attached to the same network (the egress proxy).
+func (d *dockerClient) CreateNetwork(ctx context.Context, name string, internal bool) error {
+	return d.do(ctx, http.MethodPost, "/networks/create", map[string]any{
+		"Name":           name,
+		"Driver":         "bridge",
+		"Internal":       internal,
+		"CheckDuplicate": true,
+		"Labels":         map[string]string{LabelNetwork: "true"},
+	}, nil)
+}
+
+// EgressAlias is the DNS name sandboxes use for the egress proxy, regardless of
+// the proxy container's own name.
+const EgressAlias = "stdioegress"
+
+// ConnectNetwork attaches an existing container (the egress proxy) to a network
+// under the EgressAlias DNS name.
+func (d *dockerClient) ConnectNetwork(ctx context.Context, network, container string) error {
+	return d.do(ctx, http.MethodPost, "/networks/"+url.PathEscape(network)+"/connect", map[string]any{
+		"Container":      container,
+		"EndpointConfig": map[string]any{"Aliases": []string{EgressAlias}},
+	}, nil)
+}
+
+// EnsureImage makes sure image is present locally, pulling it when it is not.
+// Images are digest-pinned, so what gets pulled is exactly what was reviewed.
+// The pull runs on the Docker host (not in the sandbox), against a client with
+// no overall timeout — the caller's ctx bounds it.
+func (d *dockerClient) EnsureImage(ctx context.Context, image string) error {
+	err := d.do(ctx, http.MethodGet, "/images/"+image+"/json", nil, nil)
+	var de *dockerError
+	if err == nil {
+		return nil
+	}
+	if !asDockerError(err, &de) || de.Status != http.StatusNotFound {
+		return err
+	}
+	// "repo[:tag]@sha256:…" → fromImage=repo, tag=sha256:…
+	repo, digest := image, ""
+	if i := strings.Index(image, "@"); i >= 0 {
+		repo, digest = image[:i], image[i+1:]
+	}
+	if i := strings.LastIndex(repo, ":"); i > strings.LastIndex(repo, "/") {
+		repo = repo[:i]
+	}
+	q := "fromImage=" + url.QueryEscape(repo)
+	if digest != "" {
+		q += "&tag=" + url.QueryEscape(digest)
+	}
+	pc := *d.http
+	pc.Timeout = 0
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, d.urlFor("/images/create?"+q), nil)
+	if err != nil {
+		return err
+	}
+	resp, err := pc.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 400 {
+		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
+		return &dockerError{Status: resp.StatusCode, Body: strings.TrimSpace(string(msg))}
+	}
+	// The body is a JSON progress stream; a failed pull still returns 200 with
+	// an {"error":…} object in it, so it has to be read.
+	dec := json.NewDecoder(io.LimitReader(resp.Body, 64<<20))
+	for {
+		var msg struct {
+			Error string `json:"error"`
+		}
+		if err := dec.Decode(&msg); err != nil {
+			if err == io.EOF {
+				return nil
+			}
+			return err
+		}
+		if msg.Error != "" {
+			return fmt.Errorf("pull %s: %s", image, msg.Error)
+		}
+	}
+}
+
+// RemoveNetwork disconnects the proxy (force) and deletes the network. A 404 is
+// success; failures are returned so the caller can log them — the startup sweep
+// is the backstop.
+func (d *dockerClient) RemoveNetwork(ctx context.Context, network, proxyContainer string) error {
+	if proxyContainer != "" {
+		_ = d.do(ctx, http.MethodPost, "/networks/"+url.PathEscape(network)+"/disconnect",
+			map[string]any{"Container": proxyContainer, "Force": true}, nil)
+	}
+	err := d.do(ctx, http.MethodDelete, "/networks/"+url.PathEscape(network), nil, nil)
+	var de *dockerError
+	if err != nil && asDockerError(err, &de) && de.Status == http.StatusNotFound {
+		return nil
+	}
+	return err
+}
+
+// ListSandboxNetworks returns the names of every per-session network.
+func (d *dockerClient) ListSandboxNetworks(ctx context.Context) ([]string, error) {
+	filters := url.QueryEscape(`{"label":["` + LabelNetwork + `=true"]}`)
+	var out []struct {
+		Name string `json:"Name"`
+	}
+	if err := d.do(ctx, http.MethodGet, "/networks?filters="+filters, nil, &out); err != nil {
+		return nil, err
+	}
+	names := make([]string, 0, len(out))
+	for _, n := range out {
+		if n.Name != SandboxNetwork {
+			names = append(names, n.Name)
+		}
+	}
+	return names, nil
+}
+
+// HasRuntime reports whether the engine has the named OCI runtime registered
+// (e.g. "runsc" for gVisor).
+func (d *dockerClient) HasRuntime(ctx context.Context, name string) (bool, error) {
+	var info struct {
+		Runtimes map[string]json.RawMessage `json:"Runtimes"`
+	}
+	if err := d.do(ctx, http.MethodGet, "/info", nil, &info); err != nil {
+		return false, err
+	}
+	_, ok := info.Runtimes[name]
+	return ok, nil
 }
 
 func asDockerError(err error, out **dockerError) bool {
@@ -197,6 +338,12 @@ type CreateSpec struct {
 	Image     string
 	Cmd       []string
 	Env       []string
+	// Network is the network the sandbox joins (per-session, or the legacy
+	// shared one in development).
+	Network string
+	// Runtime is the OCI runtime ("runsc" = gVisor). Empty uses the engine
+	// default — development only; the runner refuses that in production.
+	Runtime string
 }
 
 // CreateContainer creates a locked-down container for spec and returns its id.
@@ -219,13 +366,16 @@ func (d *dockerClient) CreateContainer(ctx context.Context, spec CreateSpec) (st
 		"StdinOnce":    false,
 		"Tty":          false,
 		"WorkingDir":   sandboxHome,
+		"User":         sandboxUser,
 		"Labels": map[string]string{
 			LabelToolSet: spec.ToolSetID,
 		},
 		"HostConfig": map[string]any{
 			"AutoRemove":     true,
 			"ReadonlyRootfs": true,
-			"NetworkMode":    SandboxNetwork,
+			"NetworkMode":    spec.Network,
+			"IpcMode":        "private",
+			"Runtime":        spec.Runtime,
 			"Memory":         int64(sandboxMemoryBytes),
 			"MemorySwap":     int64(sandboxMemoryBytes), // no swap headroom
 			"PidsLimit":      int64(sandboxPidsLimit),
@@ -236,13 +386,13 @@ func (d *dockerClient) CreateContainer(ctx context.Context, spec CreateSpec) (st
 			"Privileged":     false,
 			// No Binds/Mounts key at all: a sandbox never sees a host path.
 			"Tmpfs": map[string]string{
-				"/tmp":      "rw,noexec,nosuid,size=256m",
-				sandboxHome: "rw,nosuid,size=256m",
+				"/tmp":      "rw,noexec,nosuid,size=256m,uid=10001,gid=10001,mode=0700",
+				sandboxHome: "rw,nosuid,size=256m,uid=10001,gid=10001,mode=0700",
 			},
 		},
 		"NetworkingConfig": map[string]any{
 			"EndpointsConfig": map[string]any{
-				SandboxNetwork: map[string]any{},
+				spec.Network: map[string]any{},
 			},
 		},
 	}

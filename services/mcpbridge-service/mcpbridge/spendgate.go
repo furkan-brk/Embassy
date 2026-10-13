@@ -39,24 +39,43 @@ func (g unavailableSpendGate) Spend(context.Context, string, int64, string) (str
 	return "", g.err
 }
 
+// SpendWriter is the WRITE side of the on-chain gate. This package holds no
+// signing key (E9 #8): the charge is handed to the chain worker through
+// *chaintq.Client, which satisfies this interface by starting a workflow on
+// chain-tq and waiting for its answer. A nil SpendWriter means chain writes are
+// unavailable in this process (Temporal off or not dialled).
+type SpendWriter interface {
+	SpendCredits(ctx context.Context, wallet string, amount int64, reason string) (string, error)
+}
+
 // NewSpendGate picks the spend-gate implementation from config: on-chain
-// (AgentTaleCredits via the registrar/minter key) when the credits contract
-// is configured, the local DB ledger otherwise. notify receives the outcome
-// so callers can log it without this package choosing the log format.
-func NewSpendGate(cfg *config.Config, notify func(*chain.CreditsClient, error)) SpendGate {
-	if cfg.CreditsContract == "" || cfg.RegistryPrivateKey == "" {
+// (AgentTaleCredits) when the credits contract is configured AND writer can
+// reach the chain worker, the local DB ledger otherwise. The balance pre-flight
+// (HasEnough) is a key-less eth_call made here; only the charge goes through
+// writer. notify receives the outcome so callers can log it without this
+// package choosing the log format.
+func NewSpendGate(cfg *config.Config, writer SpendWriter, notify func(*chain.CreditsClient, error)) SpendGate {
+	if cfg.CreditsContract == "" {
 		if notify != nil {
-			notify(nil, errors.New("credits contract or minter key not configured"))
+			notify(nil, errors.New("credits contract not configured"))
 		}
 		return LocalSpendGate{}
 	}
-	client, err := chain.NewCreditsClient(cfg.MonadRPCURL, cfg.CreditsContract, cfg.RegistryPrivateKey, cfg.MonadChainID)
+	var (
+		reader *chain.CreditsClient
+		err    error
+	)
+	if writer == nil {
+		err = errors.New("chain writes unavailable (need USE_TEMPORAL=true and a running chainworker on chain-tq)")
+	} else {
+		reader, err = chain.NewCreditsReader(cfg.MonadRPCURL, cfg.CreditsContract)
+	}
 	if err != nil {
 		// Distinct from the not-configured branch above: the operator ASKED for
 		// on-chain metering and did not get it. Silently metering locally means
 		// spends never reach the chain, so say so loudly — and fail closed
 		// instead when the deployment declares chain metering mandatory.
-		err = fmt.Errorf("credits contract configured but the on-chain client failed to start; spends will NOT be recorded on-chain: %w", err)
+		err = fmt.Errorf("credits contract configured but the on-chain gate failed to start; spends will NOT be recorded on-chain: %w", err)
 		if notify != nil {
 			notify(nil, err)
 		}
@@ -68,14 +87,16 @@ func NewSpendGate(cfg *config.Config, notify func(*chain.CreditsClient, error)) 
 		return LocalSpendGate{}
 	}
 	if notify != nil {
-		notify(client, nil)
+		notify(reader, nil)
 	}
-	return chainSpendGate{client}
+	return chainSpendGate{c: reader, w: writer}
 }
 
-// chainSpendGate adapts chain.CreditsClient to the SpendGate interface.
+// chainSpendGate adapts the key-less credits reader + the chain-tq writer to
+// the SpendGate interface.
 type chainSpendGate struct {
-	c *chain.CreditsClient
+	c *chain.CreditsClient // read-only (HasEnough)
+	w SpendWriter          // charge, signed by the chain worker
 }
 
 func (g chainSpendGate) HasEnough(ctx context.Context, wallet string, amount int64) (bool, error) {
@@ -85,8 +106,10 @@ func (g chainSpendGate) HasEnough(ctx context.Context, wallet string, amount int
 // Spend submits the on-chain charge. A receipt timeout is treated as a
 // pending success — the tx was accepted, the tool call must not be failed
 // retroactively; the hash stays in the audit log for reconciliation.
+// (chaintq already folds a pending receipt into (hash, nil); the check below
+// also covers any other SpendWriter that still reports the raw sentinel.)
 func (g chainSpendGate) Spend(ctx context.Context, wallet string, amount int64, reason string) (string, error) {
-	hash, err := g.c.SpendCredits(ctx, wallet, amount, reason)
+	hash, err := g.w.SpendCredits(ctx, wallet, amount, reason)
 	if errors.Is(err, chain.ErrReceiptTimeout) && hash != "" {
 		return hash, nil
 	}

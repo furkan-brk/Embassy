@@ -11,6 +11,7 @@ import (
 	"github.com/agenttale/shared/pkg/cache"
 	"github.com/agenttale/shared/pkg/cachex"
 	"github.com/agenttale/shared/pkg/chain"
+	"github.com/agenttale/shared/pkg/chaintq"
 	"github.com/agenttale/shared/pkg/claude"
 	"github.com/agenttale/shared/pkg/config"
 	"github.com/agenttale/shared/pkg/database"
@@ -27,6 +28,7 @@ import (
 func main() {
 	_ = godotenv.Load()
 	cfg := config.Load()
+	cfg.WarnStrayChainKey("mcpbridgesvc")
 	// Needed by the agent-ownership lookup below: agent-service's /internal
 	// routes are gated on this shared token (parity with the other svc mains).
 	httputil.InternalToken = cfg.InternalServiceToken
@@ -55,9 +57,22 @@ func main() {
 		log.Printf("[cachex] MCP Bridge L2 enabled (Redis DB %d)", cfg.RedisCacheDB)
 	}
 
-	// Spend gate: on-chain when the credits contract + minter key are
-	// configured, local DB ledger otherwise (air-gap installs).
-	gate := mcpbridge.NewSpendGate(cfg, func(c *chain.CreditsClient, err error) {
+	// Every on-chain WRITE goes to the chain worker over Temporal (E9 #8): this
+	// process holds no wallet key. Without Temporal there are no chain writes.
+	var chainWriter *chaintq.Client
+	if cw, err := chaintq.Dial(cfg); err != nil {
+		log.Printf("[chaintq] chain writes unavailable in mcpbridge: %v", err)
+	} else {
+		chainWriter = cw
+	}
+
+	// Spend gate: on-chain when the credits contract is configured and the chain
+	// worker is reachable, local DB ledger otherwise (air-gap installs).
+	var spendWriter mcpbridge.SpendWriter
+	if chainWriter != nil {
+		spendWriter = chainWriter
+	}
+	gate := mcpbridge.NewSpendGate(cfg, spendWriter, func(c *chain.CreditsClient, err error) {
 		if err != nil {
 			log.Printf("[mcpbridge] on-chain spend gate unavailable (%v) — using local ledger", err)
 		} else {
@@ -114,12 +129,11 @@ func main() {
 		mcpBaseSvc.SetAgentOwnerLookup(mcpbase.NewHTTPAgentOwnerLookup(cfg.AgentServiceURL))
 	}
 	if addr := cfg.CaseBridgeConsensusAddress; addr != "" {
-		cc, err := chain.NewCaseBridgeClient(cfg.MonadRPCURL, addr, cfg.RegistryPrivateKey, cfg.MonadChainID)
-		if err != nil {
-			log.Printf("[mcpbase] on-chain attest init failed: %v — attestation disabled", err)
+		if chainWriter == nil {
+			log.Printf("[mcpbase] on-chain attestation disabled — chain writes unavailable (needs USE_TEMPORAL=true + chainworker)")
 		} else {
-			mcpBaseSvc.SetOnchain(cc)
-			log.Printf("[mcpbase] on-chain attestation enabled (contract=%s)", addr)
+			mcpBaseSvc.SetOnchain(chainWriter)
+			log.Printf("[mcpbase] on-chain attestation enabled via chain-tq (contract=%s)", addr)
 		}
 	}
 	mcpBaseHandler := mcpbase.NewHandler(mcpBaseSvc)

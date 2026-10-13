@@ -10,9 +10,12 @@
 //   - exposes ZERO public routes — only /internal/stdio/*, gated by the shared
 //     INTERNAL_SERVICE_TOKEN, and is expected to be published on no host port
 //     (reachable only over the compose network from mcpbridgesvc);
-//   - runs every server in a locked-down container: no host mounts, read-only
-//     rootfs, all capabilities dropped, memory/PID/CPU caps, and a dedicated
-//     bridge network with no route to the platform's other containers.
+//   - runs every server in a locked-down container: gVisor (runsc), non-root,
+//     no host mounts, read-only rootfs, all capabilities dropped, memory/PID/
+//     CPU caps, digest-pinned images, and a PER-SANDBOX internal network whose
+//     only exit is the egress proxy (cmd/stdioegress), which refuses private,
+//     link-local and metadata addresses. The Docker API is reached through a
+//     docker-socket-proxy, not the raw socket.
 package main
 
 import (
@@ -32,11 +35,39 @@ import (
 
 func main() {
 	_ = godotenv.Load()
-	cfg := config.Load()
+	// Deliberately NOT config.Load(): the runner has no DB and no JWT, and Load
+	// refuses to start in production without their settings. It takes only the
+	// two values it actually uses, so its environment can stay tiny.
+	isProd := config.IsProductionEnvironment()
+	token := os.Getenv("INTERNAL_SERVICE_TOKEN")
+	switch {
+	case token == "" && isProd, token == "dev_internal_token_change_me" && isProd:
+		log.Fatal("FATAL: INTERNAL_SERVICE_TOKEN must be set in production; refusing to start with the default value")
+	case token == "":
+		token = "dev_internal_token_change_me"
+	}
+
+	// Hardened by default: gVisor runtime, one internal network per sandbox,
+	// egress only through the proxy. STDIO_ALLOW_INSECURE_DEV=1 drops all three
+	// for a laptop without gVisor — and is a fatal error in production, so a
+	// forgotten dev flag can never ship.
+	opts := stdiorunner.Options{
+		Runtime:         getenvOr("STDIO_SANDBOX_RUNTIME", "runsc"),
+		EgressContainer: getenvOr("STDIO_EGRESS_CONTAINER", "stdioegress"),
+		EgressProxy:     getenvOr("STDIO_EGRESS_PROXY", "http://stdioegress:3128"),
+	}
+	if os.Getenv("STDIO_ALLOW_INSECURE_DEV") == "1" {
+		if isProd {
+			log.Fatal("FATAL: STDIO_ALLOW_INSECURE_DEV=1 is not allowed in production")
+		}
+		log.Println("WARNING: stdiorunner running WITHOUT gVisor / egress isolation (STDIO_ALLOW_INSECURE_DEV=1) — development only")
+		opts = stdiorunner.Options{}
+	}
 
 	// DOCKER_HOST follows the platform convention ("" → unix socket on Linux,
-	// named pipe on Windows dev). Same env var mcpbase's discovery reads.
-	mgr, err := stdiorunner.NewManager(context.Background(), os.Getenv("DOCKER_HOST"))
+	// named pipe on Windows dev). In deployments it points at the docker-socket-
+	// proxy, never the raw socket.
+	mgr, err := stdiorunner.NewManagerWithOptions(context.Background(), os.Getenv("DOCKER_HOST"), opts)
 	if err != nil {
 		log.Fatalf("stdiorunner: container runtime unavailable: %v", err)
 	}
@@ -48,7 +79,7 @@ func main() {
 	r.GET("/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "ok", "sessions": mgr.Count()})
 	})
-	stdiorunner.RegisterRoutes(r, stdiorunner.NewAPI(mgr), cfg.InternalServiceToken)
+	stdiorunner.RegisterRoutes(r, stdiorunner.NewAPI(mgr), token)
 
 	addr := os.Getenv("STDIO_RUNNER_BIND")
 	if addr == "" {

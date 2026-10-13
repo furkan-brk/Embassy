@@ -166,7 +166,7 @@ func (e *Executor) Call(ctx context.Context, ts *models.ToolSet, defs []models.T
 		body, statusCode, err = e.callNativeMCP(ctx, ts, def, args)
 	case KindStdioMCP:
 		body, statusCode, err = e.callStdioMCP(ctx, ts, def, args)
-	default:
+	case "", KindOpenAPI:
 		var req *http.Request
 		req, err = e.buildRequest(ctx, ts, def, args)
 		if err != nil {
@@ -176,6 +176,9 @@ func (e *Executor) Call(ctx context.Context, ts *models.ToolSet, defs []models.T
 		// The guard validates the final URL and owns the transport, including
 		// redirect checks and DNS-rebinding protection.
 		body, statusCode, err = e.svc.guard.Do(e.http, req, maxUpstreamBody)
+	default:
+		// Unknown kinds used to fall through to the REST path; refuse instead.
+		err = fmt.Errorf("unsupported toolset kind %q", ts.Kind)
 	}
 	if err != nil {
 		finalize(0, "error", 0, "", err.Error())
@@ -298,13 +301,21 @@ func (e *Executor) callStdioMCP(ctx context.Context, ts *models.ToolSet, def *mo
 	if err != nil {
 		return nil, 0, err
 	}
+	// Re-resolve against the catalog on EVERY call: a revoked package stops
+	// working at once, and rows created before the catalog existed (their
+	// stored argv is whatever the user typed) are covered without a migration.
+	// A failure here is a Go error, so nothing is charged.
+	resolved := e.svc.ResolveStdio(ts.Command, payload.Args)
+	if resolved.Status != StdioResolveApproved {
+		return nil, 0, stdioNotApproved(resolved)
+	}
 	// Bound the exchange so a wedged sandbox cannot pin a worker. The runner
 	// applies its own, shorter, per-call deadline as well.
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 
 	res, err := e.svc.stdio.CallTool(ctx, stdioSessionKey(ts), ts.Command,
-		payload.Args, payload.Env, def.Name, args)
+		resolved.Args, payload.Env, def.Name, args)
 	if err != nil {
 		return nil, 0, err
 	}
