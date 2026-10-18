@@ -4,7 +4,7 @@
 |---|---|
 | ClickUp | `z8tj1hfzy1` · Ana görev E9 (`z8tj1hfzxf`) |
 | Tarih | 2026-10-11 |
-| Sürüm | v3.94 |
+| Sürüm | v3.98 |
 | Durum | **Kod tamam; Monad testnet deploy ve testnet smoke yapılmadı** (fonlu cüzdan bekleniyor). Görev tamamlandı olarak kapatılmamalı. |
 | Dayanak | `docs/rfc/zincir-federasyonu.md` §3, §3.4, §12.1 |
 
@@ -47,7 +47,7 @@ Hiçbir servise bağlanmadı (#16/#17).
 
 | İnceleme | Önemli bulgular | Sonuç |
 |---|---|---|
-| ADR (v3.93) | Link kabulünde front-run, `keyVersion` sıfırlanması, onay şifre çözülmeden önce, blob↔iş bağı, Temporal geçmişinde düz veri | ADR'ye işlendi |
+| ADR (v3.97) | Link kabulünde front-run, `keyVersion` sıfırlanması, onay şifre çözülmeden önce, blob↔iş bağı, Temporal geçmişinde düz veri | ADR'ye işlendi |
 | Kontrat kodu | Eski iş diriltme, geri çekilemeyen teklifler, `renounceOwnership` | düzeltildi, test eklendi |
 | Go kodu | Düşen işlemde kalıcı nonce boşluğu (yüksek), kilidin ağ çağrıları boyunca tutulması (yüksek), belirsiz gönderim, RPC adresi sızıntısı, sahte olay | düzeltildi, test eklendi |
 
@@ -85,4 +85,4 @@ Hiçbir servise bağlanmadı (#16/#17).
 | Testler/vektörler | `contracts/test/Embassy*.test.js`, `helpers/embassy.js`, `vectors/{embassy-vectors,embassy-gas}.json` |
 | Betikler/CI | `contracts/scripts/{deploy-embassy,smoke-embassy,check-coverage,measure-embassy-gas}.js`, `.solcover.js`, `package.json`, `.github/workflows/ci.yml` (`contracts-test`) |
 | Go | `services/shared/pkg/chain/{send,registry,credits,casebridge}.go`, `embassy_{registry,jobs,events,errors}.go`, testler, `pkg/config/config.go` |
-| Dokümanlar | ADR (§3.4, §12.1), `GENEL_MIMARI.md`, vault (`EmbassyRegistry`, `EmbassyJobs`, MOC'lar), `COMMANDS.md`, `ARCHITECTURE.md`, playbook `contracts.md`, `SPRINT_HISTORY.md` v3.94, `CLAUDE.md`, `shared/SERVICE.md` |
+| Dokümanlar | ADR (§3.4, §12.1), `GENEL_MIMARI.md`, vault (`EmbassyRegistry`, `EmbassyJobs`, MOC'lar), `COMMANDS.md`, `ARCHITECTURE.md`, playbook `contracts.md`, `SPRINT_HISTORY.md` v3.98, `CLAUDE.md`, `shared/SERVICE.md` |
