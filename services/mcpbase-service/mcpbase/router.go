@@ -28,7 +28,10 @@ func RegisterRoutes(v1 *gin.RouterGroup, h *Handler, authMW gin.HandlerFunc) {
 		bases.PUT("/:id", h.UpdateBase)
 		bases.DELETE("/:id", h.DeleteBase)
 		bases.POST("/:id/check", h.CheckBase)
+		// Pathfinder (E9 #12). /discover is the original path the TUI calls and
+		// stays; /pathfinder is an alias with the identical response shape.
 		bases.POST("/:id/discover", h.Discover)
+		bases.POST("/:id/pathfinder", h.Discover)
 
 		bases.POST("/:id/assignments", h.CreateAssignment)
 		bases.GET("/:id/assignments", h.ListAssignments)

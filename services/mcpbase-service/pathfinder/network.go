@@ -1,8 +1,9 @@
-package discover
+package pathfinder
 
 // network.go sweeps the operator-configured CIDRs for open TCP ports and
 // probes each. This is a scanner: it runs ONLY over ranges the customer put in
-// DISCOVER_SCAN_CIDRS, on their own network, and every probe still passes the
+// PATHFINDER_SCAN_CIDRS (legacy DISCOVER_SCAN_CIDRS), on their own network,
+// and every dial and probe still passes the
 // SSRF guard (whose allow-list must include those same ranges). It never
 // touches a range that was not explicitly opted in.
 
@@ -43,11 +44,15 @@ func (e *Engine) scanNetwork(ctx context.Context) []discovery.Candidate {
 			wg.Add(1)
 			sema <- struct{}{}
 			host, port := host, port
-			safego.Go("discover-network-dial", func() {
+			safego.Go("pathfinder-network-dial", func() {
 				defer wg.Done()
 				defer func() { <-sema }()
 				addr := net.JoinHostPort(host, fmt.Sprintf("%d", port))
-				conn, err := net.DialTimeout("tcp", addr, dialTimeout)
+				// The sweep dial goes through the guard too, so even the raw TCP
+				// connect cannot reach a range outside the allow-list.
+				dctx, cancel := context.WithTimeout(ctx, dialTimeout)
+				conn, err := e.guard.DialContext(dctx, "tcp", addr)
+				cancel()
 				if err != nil {
 					return
 				}
@@ -66,7 +71,7 @@ func (e *Engine) scanNetwork(ctx context.Context) []discovery.Candidate {
 		pwg.Add(1)
 		sema <- struct{}{}
 		o := o
-		safego.Go("discover-network-probe", func() {
+		safego.Go("pathfinder-network-probe", func() {
 			defer pwg.Done()
 			defer func() { <-sema }()
 			base := fmt.Sprintf("http://%s:%d", o.host, o.port)

@@ -1,4 +1,4 @@
-package discover
+package pathfinder
 
 // docker.go scans the Docker Engine API for running containers and derives a
 // probeable base URL for each. It speaks the Engine API as plain HTTP over the
@@ -28,7 +28,10 @@ const dockerAPIVersion = "v1.43"
 
 // Opt-in/out labels a customer sets on their containers.
 const (
-	labelDiscover = "agenttale.discover" // "false" excludes a container
+	labelPathfinder = "agenttale.pathfinder" // "false" excludes a container
+	// labelDiscover is the pre-rename opt-out; still honoured so containers
+	// already labelled stay excluded.
+	labelDiscover = "agenttale.discover"
 	labelBaseURL  = "agenttale.base-url" // explicit override for the probe URL
 )
 
@@ -68,7 +71,7 @@ func (e *Engine) scanDocker(ctx context.Context) []discovery.Candidate {
 	}
 	var targets []target
 	for _, c := range containers {
-		if strings.EqualFold(c.Labels[labelDiscover], "false") {
+		if strings.EqualFold(c.Labels[labelPathfinder], "false") || strings.EqualFold(c.Labels[labelDiscover], "false") {
 			continue
 		}
 		name := containerName(c)
@@ -87,7 +90,7 @@ func (e *Engine) scanDocker(ctx context.Context) []discovery.Candidate {
 		wg.Add(1)
 		sema <- struct{}{}
 		t := t
-		safego.Go("discover-docker-probe", func() {
+		safego.Go("pathfinder-docker-probe", func() {
 			defer wg.Done()
 			defer func() { <-sema }()
 			if cand, ok := e.probe(ctx, "docker", t.name, t.url); ok {

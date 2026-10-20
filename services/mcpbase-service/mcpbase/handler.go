@@ -136,8 +136,9 @@ func (h *Handler) CheckBase(c *gin.Context) {
 	c.JSON(http.StatusOK, detail)
 }
 
-// Discover handles POST /mcp-bases/:id/discover — calls the base's
-// discover_services tool and returns the candidate services it found.
+// Discover handles POST /mcp-bases/:id/discover and its /pathfinder alias —
+// calls the base's Pathfinder tool and returns the candidate services it
+// found as {"candidates": [...]}. Nothing is registered.
 func (h *Handler) Discover(c *gin.Context) {
 	id, ok := parseUintParam(c, "id")
 	if !ok {

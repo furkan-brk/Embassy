@@ -1,6 +1,6 @@
 //go:build windows
 
-package discover
+package pathfinder
 
 import (
 	"context"

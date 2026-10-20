@@ -1,4 +1,4 @@
-package discover
+package pathfinder
 
 // project.go walks a source tree for OpenAPI/Swagger spec files and turns each
 // into a "spec_file" candidate. It reads files only (no execution, no network)

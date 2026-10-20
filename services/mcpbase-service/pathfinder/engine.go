@@ -1,15 +1,18 @@
-// Package discover is the on-prem "elçilik" discovery engine. It scans up to
-// three opt-in sources — Docker containers, a project directory, and a list of
-// network CIDRs — and turns each reachable service into a discovery.Candidate.
-// The binary (cmd/mcpbase) exposes the result as a `discover_services` MCP
-// tool; the platform reads it back with the existing mcp.Client.CallTool, so
-// no new transport, auth, or protocol is introduced.
+// Package pathfinder is the on-prem "elçilik" discovery engine (formerly
+// package discover). It scans up to three opt-in sources — Docker containers,
+// a project directory, and a list of network CIDRs — and turns each reachable
+// service into a discovery.Candidate. The binary (cmd/mcpbase) exposes the
+// result as the `pathfinder_discover` MCP tool (legacy alias
+// `discover_services`); the platform reads it back with the existing
+// mcp.Client.CallTool, so no new transport, auth, or protocol is introduced.
 //
 // Every source is off by default. The engine talks HTTP only — it never
-// mutates a container or writes to a spec file — and every outbound URL passes
-// the shared SSRF guard, whose allow-list the caller widens to the ranges the
-// customer explicitly opted in to scan.
-package discover
+// mutates a container or writes to a spec file — and every outbound request
+// goes through the shared SSRF guard (netguard.Do / DoResponse / DialContext:
+// URL checked, redirects re-checked, dial pinned to the re-validated IP),
+// whose allow-list the caller widens to the ranges the customer explicitly
+// opted in to scan.
+package pathfinder
 
 import (
 	"context"
@@ -29,6 +32,9 @@ import (
 const (
 	// specFetchLimit caps a single spec download (mirrors mcpbridge's limit).
 	specFetchLimit = 2 << 20 // 2 MiB
+	// livenessReadLimit caps the body read of the bare liveness GET — only the
+	// status matters there.
+	livenessReadLimit = 4 << 10 // 4 KiB
 	// defaultConcurrency bounds the network sweep's parallel dials.
 	defaultConcurrency = 32
 	// defaultTimeout is the per-probe HTTP timeout.
@@ -95,7 +101,7 @@ func New(cfg Config, guard *netguard.Guard) *Engine {
 }
 
 // Enabled reports whether any source is switched on. When false the binary
-// omits the discover_services tool entirely.
+// omits the pathfinder_discover tool entirely.
 func (e *Engine) Enabled() bool {
 	return e.cfg.Docker || len(e.cfg.CIDRs) > 0 || strings.TrimSpace(e.cfg.ProjectDir) != ""
 }
@@ -116,15 +122,15 @@ func (e *Engine) Run(ctx context.Context) []discovery.Candidate {
 
 	if e.cfg.Docker {
 		wg.Add(1)
-		safego.Go("discover-scan-docker", func() { defer wg.Done(); collect(e.scanDocker(ctx)) })
+		safego.Go("pathfinder-scan-docker", func() { defer wg.Done(); collect(e.scanDocker(ctx)) })
 	}
 	if len(e.cfg.CIDRs) > 0 {
 		wg.Add(1)
-		safego.Go("discover-scan-network", func() { defer wg.Done(); collect(e.scanNetwork(ctx)) })
+		safego.Go("pathfinder-scan-network", func() { defer wg.Done(); collect(e.scanNetwork(ctx)) })
 	}
 	if strings.TrimSpace(e.cfg.ProjectDir) != "" {
 		wg.Add(1)
-		safego.Go("discover-scan-project", func() { defer wg.Done(); collect(e.scanProject()) })
+		safego.Go("pathfinder-scan-project", func() { defer wg.Done(); collect(e.scanProject()) })
 	}
 	wg.Wait()
 
@@ -158,32 +164,45 @@ func (e *Engine) probe(ctx context.Context, source, name, baseURL string) (disco
 	}
 
 	// 2. Well-known OpenAPI probe.
-	if c, ok := e.probeOpenAPI(source, name, baseURL); ok {
+	if c, ok := e.probeOpenAPI(ctx, source, name, baseURL); ok {
 		return c, true
 	}
 
 	// 3. Bare liveness — something HTTP is here, but we can't enumerate tools.
-	if e.guard.Check(baseURL) == nil {
-		if resp, err := e.http.Get(baseURL); err == nil {
-			resp.Body.Close()
-			if resp.StatusCode < 500 {
-				return discovery.Candidate{
-					Source: source, Name: firstNonEmpty(name, baseURL), BaseURL: baseURL,
-					Kind: "http", Suggested: discovery.SuggestKind("http"),
-					Error: "no MCP or OpenAPI surface found; LLM inference needed",
-				}, true
-			}
-		}
+	if e.alive(ctx, baseURL) {
+		return discovery.Candidate{
+			Source: source, Name: firstNonEmpty(name, baseURL), BaseURL: baseURL,
+			Kind: "http", Suggested: discovery.SuggestKind("http"),
+			Error: "no MCP or OpenAPI surface found; LLM inference needed",
+		}, true
 	}
 	return discovery.Candidate{}, false
 }
 
+// alive reports whether baseURL answers a plain GET with a non-5xx status.
+// It goes through guard.Do rather than a bare client GET: a Check followed by
+// http.Get re-resolved DNS on dial and followed redirects unchecked, so a
+// probed host could rebind or 302 the engine onto loopback / metadata /
+// private addresses outside the operator's allow-list.
+func (e *Engine) alive(ctx context.Context, baseURL string) bool {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL, nil)
+	if err != nil {
+		return false
+	}
+	_, status, err := e.guard.Do(e.http, req, livenessReadLimit)
+	return err == nil && status < 500
+}
+
 // probeOpenAPI walks WellKnownSpecPaths and parses the first valid document.
-func (e *Engine) probeOpenAPI(source, name, baseURL string) (discovery.Candidate, bool) {
+func (e *Engine) probeOpenAPI(ctx context.Context, source, name, baseURL string) (discovery.Candidate, bool) {
 	for _, p := range discovery.WellKnownSpecPaths {
 		specURL := baseURL + p
-		body, err := e.guard.Fetch(e.http, specURL, specFetchLimit)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, specURL, nil)
 		if err != nil {
+			continue
+		}
+		body, status, err := e.guard.Do(e.http, req, specFetchLimit)
+		if err != nil || status != http.StatusOK {
 			continue
 		}
 		doc, err := openapi.Parse(body)

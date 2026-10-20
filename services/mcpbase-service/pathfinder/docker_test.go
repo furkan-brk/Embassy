@@ -1,4 +1,4 @@
-package discover
+package pathfinder
 
 import (
 	"context"
@@ -72,6 +72,10 @@ func TestScanDocker_SkipsOptOutAndProbes(t *testing.T) {
 		{
 			"Names":  []string{"/opted-out"},
 			"Labels": map[string]string{labelDiscover: "false", labelBaseURL: api.URL},
+		},
+		{
+			"Names":  []string{"/opted-out-new-label"},
+			"Labels": map[string]string{labelPathfinder: "false", labelBaseURL: api.URL},
 		},
 	}
 

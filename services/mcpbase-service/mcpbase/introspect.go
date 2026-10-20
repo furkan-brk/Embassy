@@ -32,9 +32,14 @@ const specFetchLimit = 2 << 20 // 2 MiB
 // describeToolName is the well-known self-description tool cmd/mcpbase serves.
 const describeToolName = "describe_project"
 
-// discoverToolName is the well-known discovery tool cmd/mcpbase serves when a
-// DISCOVER_* source is enabled.
-const discoverToolName = "discover_services"
+// pathfinderToolName is the well-known discovery tool cmd/mcpbase serves when a
+// PATHFINDER_* (legacy DISCOVER_*) source is enabled. legacyDiscoverToolName is
+// its pre-rename name: embassies built before the rename only answer to it, so
+// DiscoverServices falls back to it when the new name is unknown.
+const (
+	pathfinderToolName     = "pathfinder_discover"
+	legacyDiscoverToolName = "discover_services"
+)
 
 // wellKnownSpecPaths are probed in order; the first parseable document wins.
 // Canonical list lives in shared/pkg/discovery so the platform, the discovery
@@ -101,16 +106,24 @@ func (in *Introspector) Introspect(ctx context.Context, base *models.McpBase, au
 	return nil, mcpErr
 }
 
-// DiscoverServices calls the base's discover_services MCP tool and decodes the
-// candidate list. The tool exists only on an embassy with a DISCOVER_* source
-// enabled; a base without it returns an error the handler surfaces as an empty
-// result ("discovery not enabled on this embassy"). The introspector never
-// touches the DB or the encryption key — the caller passes the decrypted token.
+// DiscoverServices calls the base's Pathfinder MCP tool (pathfinder_discover,
+// falling back to the legacy discover_services on a pre-rename embassy) and
+// decodes the candidate list. The tool exists only on an embassy with a
+// discovery source enabled; a base without it returns an error the handler
+// surfaces as an empty result ("discovery not enabled on this embassy"). The
+// introspector never touches the DB or the encryption key — the caller passes
+// the decrypted token. The candidates are untrusted embassy output: they are
+// returned for display only and never registered here.
 func (in *Introspector) DiscoverServices(ctx context.Context, base *models.McpBase, authToken string) ([]discovery.Candidate, error) {
 	if strings.TrimSpace(base.McpURL) == "" {
 		return nil, fmt.Errorf("discovery requires an mcp_url")
 	}
-	res, err := in.mcp.CallTool(ctx, base.McpURL, base.AuthHeader, authToken, discoverToolName, nil)
+	tool := pathfinderToolName
+	res, err := in.mcp.CallTool(ctx, base.McpURL, base.AuthHeader, authToken, tool, nil)
+	if err == nil && isUnknownTool(res) {
+		tool = legacyDiscoverToolName
+		res, err = in.mcp.CallTool(ctx, base.McpURL, base.AuthHeader, authToken, tool, nil)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -118,13 +131,22 @@ func (in *Introspector) DiscoverServices(ctx context.Context, base *models.McpBa
 		return nil, nil
 	}
 	if res.IsError {
-		return nil, fmt.Errorf("discover_services: %s", res.Content[0].Text)
+		return nil, fmt.Errorf("%s: %s", tool, res.Content[0].Text)
 	}
 	var candidates []discovery.Candidate
 	if err := json.Unmarshal([]byte(res.Content[0].Text), &candidates); err != nil {
-		return nil, fmt.Errorf("discover_services: invalid result: %w", err)
+		return nil, fmt.Errorf("%s: invalid result: %w", tool, err)
 	}
 	return candidates, nil
+}
+
+// isUnknownTool reports whether an embassy answered "unknown tool: <name>" —
+// what cmd/mcpbase returns for a tool it does not serve, i.e. a pre-rename
+// embassy asked for pathfinder_discover. Any other error (including
+// "discovery is not enabled") is final and must not trigger the fallback.
+func isUnknownTool(res *mcp.CallResult) bool {
+	return res != nil && res.IsError && len(res.Content) > 0 &&
+		strings.HasPrefix(res.Content[0].Text, "unknown tool")
 }
 
 // ListMCPTools runs the MCP handshake and returns the raw tool list — the

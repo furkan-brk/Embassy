@@ -30,6 +30,9 @@ func TestRegisterRoutes(t *testing.T) {
 		"GET /api/v1/mcp-bases":            "",
 		"POST /api/v1/case-runs":           "",
 		"POST /api/v1/mcp-bases/:id/check": "",
+		// Pathfinder: the original route the TUI calls plus the new alias.
+		"POST /api/v1/mcp-bases/:id/discover":   "",
+		"POST /api/v1/mcp-bases/:id/pathfinder": "",
 	}
 	for _, ri := range r.Routes() {
 		delete(want, ri.Method+" "+ri.Path)

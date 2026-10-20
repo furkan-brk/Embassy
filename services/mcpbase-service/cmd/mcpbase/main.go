@@ -9,22 +9,24 @@
 // Env:
 //
 //	PROJECT_NAME       display name reported via describe_project (default: spec title)
-//	UPSTREAM_BASE_URL  the local API to expose (required unless a DISCOVER_* source is on)
+//	UPSTREAM_BASE_URL  the local API to expose (required unless a PATHFINDER_* source is on)
 //	SPEC_FILE          path to an OpenAPI JSON/YAML file (optional)
 //	SPEC_URL           URL of the spec (optional; wins over probing)
 //	MCP_TOKEN          bearer token the platform must present (optional)
 //	PORT               listen port (default 8090)
 //
-// Discovery (all opt-in; any one enables the discover_services MCP tool):
+// Pathfinder discovery (all opt-in; any one enables the pathfinder_discover MCP
+// tool, also callable by its pre-rename name discover_services). Each variable
+// is read under its PATHFINDER_* name first, then the legacy DISCOVER_* name:
 //
-//	DISCOVER_DOCKER               "true" scans the Docker Engine API for containers
-//	DISCOVER_DOCKER_HOST          docker endpoint (unix://, npipe://, tcp://; default per-OS)
-//	DISCOVER_DOCKER_HOST_GATEWAY  host for a container's published port (default localhost)
-//	DISCOVER_SCAN_CIDRS           comma-separated CIDRs to network-scan (own network only)
-//	DISCOVER_SCAN_PORTS           comma-separated ports to sweep (default common web ports)
-//	DISCOVER_PROJECT_DIR          directory to walk for OpenAPI/Swagger spec files
-//	DISCOVER_ALLOW_CIDRS          extra CIDRs to add to the SSRF allow-list
-//	DISCOVER_CONCURRENCY          parallel probe/dial cap (default 32)
+//	PATHFINDER_DOCKER               "true" scans the Docker Engine API for containers
+//	PATHFINDER_DOCKER_HOST          docker endpoint (unix://, npipe://, tcp://; default per-OS)
+//	PATHFINDER_DOCKER_HOST_GATEWAY  host for a container's published port (default localhost)
+//	PATHFINDER_SCAN_CIDRS           comma-separated CIDRs to network-scan (own network only)
+//	PATHFINDER_SCAN_PORTS           comma-separated ports to sweep (default common web ports)
+//	PATHFINDER_PROJECT_DIR          directory to walk for OpenAPI/Swagger spec files
+//	PATHFINDER_ALLOW_CIDRS          extra CIDRs to add to the SSRF allow-list
+//	PATHFINDER_CONCURRENCY          parallel probe/dial cap (default 32)
 //
 // Runner (all opt-in; the embassy stays exactly as above unless
 // PLATFORM_BASE_URL, PLATFORM_API_KEY and PLATFORM_BASE_ID are ALL set — see
@@ -54,6 +56,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -61,8 +64,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/agenttale/mcpbase-service/discover"
 	"github.com/agenttale/mcpbase-service/embassy"
+	"github.com/agenttale/mcpbase-service/pathfinder"
 	"github.com/agenttale/mcpbridge-service/mcpbridge/openapi"
 	"github.com/agenttale/shared/pkg/discovery"
 	"github.com/agenttale/shared/pkg/httpserver"
@@ -89,13 +92,13 @@ func main() {
 		port = "8090"
 	}
 
-	disc := buildDiscoverEngine()
+	disc := buildPathfinderEngine()
 
 	// UPSTREAM_BASE_URL is required only when this embassy proxies a project.
 	// A discovery-only embassy (no upstream) is valid: it serves just
-	// discover_services + /health.
+	// pathfinder_discover + /health.
 	if upstream == "" && !disc.Enabled() {
-		log.Fatal("UPSTREAM_BASE_URL is required (or enable a DISCOVER_* source)")
+		log.Fatal("UPSTREAM_BASE_URL is required (or enable a PATHFINDER_* source)")
 	}
 
 	doc := &openapi.Doc{}
@@ -324,15 +327,24 @@ type baseHandler struct {
 	name     string
 	upstream string
 	doc      *openapi.Doc
-	disc     *discover.Engine
+	disc     *pathfinder.Engine
 	http     *http.Client
 }
+
+// pathfinderToolName is the discovery tool's name; legacyDiscoverToolName is
+// its pre-rename name, still accepted by CallTool so platforms and node
+// configs that call discover_services keep working. Only the new name is
+// advertised in tools/list.
+const (
+	pathfinderToolName     = "pathfinder_discover"
+	legacyDiscoverToolName = "discover_services"
+)
 
 func (h *baseHandler) ServerName() string { return h.name }
 
 // ListTools exposes every parsed operation plus the well-known
 // describe_project self-description tool, and — when any discovery source is
-// enabled — the discover_services tool.
+// enabled — the pathfinder_discover tool.
 func (h *baseHandler) ListTools(_ context.Context) ([]mcp.Tool, error) {
 	tools := make([]mcp.Tool, 0, len(h.doc.Tools)+2)
 	emptySchema := json.RawMessage(`{"type":"object","properties":{}}`)
@@ -343,8 +355,10 @@ func (h *baseHandler) ListTools(_ context.Context) ([]mcp.Tool, error) {
 	})
 	if h.disc != nil && h.disc.Enabled() {
 		tools = append(tools, mcp.Tool{
-			Name:        "discover_services",
-			Description: "Scans the configured sources (Docker/network/project) and returns candidate services to register",
+			Name: pathfinderToolName,
+			Description: "Pathfinder: scans this embassy's configured sources (Docker/network/project) and returns " +
+				"candidate services as JSON. Read-only — it registers nothing; a candidate becomes a McpBase or " +
+				"ToolSet only when a user creates it. (Formerly discover_services, still accepted.)",
 			InputSchema: emptySchema,
 		})
 	}
@@ -370,7 +384,7 @@ func (h *baseHandler) CallTool(ctx context.Context, name string, args map[string
 	if name == "describe_project" {
 		return h.describeProject()
 	}
-	if name == "discover_services" {
+	if name == pathfinderToolName || name == legacyDiscoverToolName {
 		if h.disc == nil || !h.disc.Enabled() {
 			return mcp.TextResult("discovery is not enabled on this embassy", true), nil
 		}
@@ -479,32 +493,65 @@ func (h *baseHandler) buildRequest(ctx context.Context, def *openapi.Tool, args 
 	return req, nil
 }
 
-// buildDiscoverEngine reads the opt-in DISCOVER_* env and constructs the
-// discovery engine behind an SSRF guard whose allow-list is widened to the
-// ranges the operator opted in to scan. Every source is off unless its env is
-// set, so an unconfigured embassy hides the discover_services tool entirely.
-func buildDiscoverEngine() *discover.Engine {
-	cfg := discover.Config{
-		Docker:            strings.EqualFold(strings.TrimSpace(os.Getenv("DISCOVER_DOCKER")), "true"),
-		DockerHost:        strings.TrimSpace(os.Getenv("DISCOVER_DOCKER_HOST")),
-		DockerHostGateway: strings.TrimSpace(os.Getenv("DISCOVER_DOCKER_HOST_GATEWAY")),
-		CIDRs:             splitList(os.Getenv("DISCOVER_SCAN_CIDRS")),
-		Ports:             parsePorts(os.Getenv("DISCOVER_SCAN_PORTS")),
-		ProjectDir:        strings.TrimSpace(os.Getenv("DISCOVER_PROJECT_DIR")),
-		Concurrency:       parseInt(os.Getenv("DISCOVER_CONCURRENCY")),
+// buildPathfinderEngine reads the opt-in PATHFINDER_* env (legacy DISCOVER_*
+// names as fallback) and constructs the Pathfinder engine behind an SSRF guard
+// whose allow-list is widened to the ranges the operator opted in to scan.
+// Every source is off unless its env is set, so an unconfigured embassy hides
+// the pathfinder_discover tool entirely.
+func buildPathfinderEngine() *pathfinder.Engine {
+	cfg := pathfinder.Config{
+		Docker:            strings.EqualFold(strings.TrimSpace(pathfinderEnv("DOCKER")), "true"),
+		DockerHost:        strings.TrimSpace(pathfinderEnv("DOCKER_HOST")),
+		DockerHostGateway: strings.TrimSpace(pathfinderEnv("DOCKER_HOST_GATEWAY")),
+		CIDRs:             splitList(pathfinderEnv("SCAN_CIDRS")),
+		Ports:             parsePorts(pathfinderEnv("SCAN_PORTS")),
+		ProjectDir:        strings.TrimSpace(pathfinderEnv("PROJECT_DIR")),
+		Concurrency:       parseInt(pathfinderEnv("CONCURRENCY")),
 	}
 
 	// Allow-list: the scan CIDRs plus, when Docker is on, the private/loopback
-	// ranges containers and their published ports live on. DISCOVER_ALLOW_CIDRS
-	// adds any extra ranges the operator needs.
-	allow := append([]string{}, cfg.CIDRs...)
-	allow = append(allow, splitList(os.Getenv("DISCOVER_ALLOW_CIDRS"))...)
+	// ranges containers and their published ports live on.
+	// PATHFINDER_ALLOW_CIDRS adds any extra ranges the operator needs.
+	allow := make([]string, 0, len(cfg.CIDRs))
+	for _, c := range cfg.CIDRs {
+		allow = append(allow, asCIDR(c))
+	}
+	for _, c := range splitList(pathfinderEnv("ALLOW_CIDRS")) {
+		allow = append(allow, asCIDR(c))
+	}
 	if cfg.Docker {
 		allow = append(allow, "127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
 	}
 	guard := netguard.New(allow)
 
-	return discover.New(cfg, guard)
+	return pathfinder.New(cfg, guard)
+}
+
+// pathfinderEnv reads PATHFINDER_<suffix>, falling back to the pre-rename
+// DISCOVER_<suffix> so embassies deployed with the old names keep working. A
+// set-but-empty new name still defers to the old one.
+func pathfinderEnv(suffix string) string {
+	if v := strings.TrimSpace(os.Getenv("PATHFINDER_" + suffix)); v != "" {
+		return v
+	}
+	return os.Getenv("DISCOVER_" + suffix)
+}
+
+// asCIDR turns a bare IP (which the scanner accepts as a single host) into a
+// host-length CIDR so the SSRF allow-list covers it too; anything else is
+// returned unchanged for netguard.New to parse.
+func asCIDR(s string) string {
+	if strings.Contains(s, "/") {
+		return s
+	}
+	ip := net.ParseIP(s)
+	if ip == nil {
+		return s
+	}
+	if ip.To4() != nil {
+		return s + "/32"
+	}
+	return s + "/128"
 }
 
 // splitList parses a comma-separated env value into trimmed, non-empty items.

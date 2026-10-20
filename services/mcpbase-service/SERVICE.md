@@ -3,7 +3,8 @@
 Müşterinin on-prem projelerini "elçilik" (MCP base) olarak kaydeden, MCP
 handshake + OpenAPI fallback ile introspect eden ve N≥2 base üzerinde Case 1
 (feature diff) / Case 2 (endpoint merge) çalıştıran servis; ayrıca on-prem
-tarafta çalışan `discover/` otomatik keşif motorunu barındırır.
+tarafta çalışan `pathfinder/` otomatik keşif motorunu (E9 #12'ye kadar adı
+`discover/`) barındırır.
 
 ## Sahiplik
 - Agent: `mcpbase-service-dev` (`.claude/agents/mcpbase-service-dev.md`)
@@ -16,7 +17,7 @@ tarafta çalışan `discover/` otomatik keşif motorunu barındırır.
 - Dil: Go (modül: `github.com/agenttale/mcpbase-service`, go 1.25.0)
 - `services/go.work`'te mi: **evet**
 - Dosya sayısı: 46 `.go` dosyası / 9.091 satır — `mcpbase/` 20, `embassy/` 15,
-  `discover/` 9, `cmd/mcpbase/` 2. Bunların 19'u `_test.go`. (Sayım
+  `discover/` (bugün `pathfinder/`) 9, `cmd/mcpbase/` 2. Bunların 19'u `_test.go`. (Sayım
   2026-08-14; v3.63 denetimindeki 22 dosya/3.404 satır v3.64.1 + v3.65 ile
   büyüdü.)
 - Bağımlılıklar (`replace` ile yerel): `shared`, `agent-service`,
@@ -35,8 +36,13 @@ tarafta çalışan `discover/` otomatik keşif motorunu barındırır.
   OpenAPI yollarının SSRF-korumalı probe'u (`introspect.go`).
 - Sağlık/liveness probe'u: `POST /mcp-bases/:id/check` → `last_status`
   (`online`/`offline`/`unknown`) + `profile_json` cache.
-- On-prem otomatik keşif motoru (`discover/`): Docker konteynerleri, proje
-  dizini spec dosyaları, opt-in CIDR ağ taraması → `discovery.Candidate` listesi.
+- On-prem otomatik keşif motoru **Pathfinder** (`pathfinder/`): Docker
+  konteynerleri, proje dizini spec dosyaları, opt-in CIDR ağ taraması →
+  `discovery.Candidate` listesi. Elçilikte `pathfinder_discover` MCP tool'u
+  (eski ad `discover_services` alias), env `PATHFINDER_*` (eski `DISCOVER_*`
+  fallback), platformda `POST /mcp-bases/:id/discover` + alias `/pathfinder`.
+  Tüm giden istekler `netguard` `Do`/`DoResponse`/`DialContext` üstünden.
+  Kavram: `docs/vault/20-Kavramlar/Auto-Discovery.md`.
 - Case yürütücüleri: Case 1 (feature diff) ve Case 2 (endpoint merge), LLM
   üzerinden, asenkron (`case1_executor.go`, `case2_executor.go`).
 - Opsiyonel on-chain attestation: başarılı bir run'ın output hash'ini zincire
@@ -134,12 +140,17 @@ Keşif sonucu hiçbir şey otomatik kaydedilmiyor:
 - `discovery.Candidate.Suggested` sadece bir **öneri** alanı ("mcp_base" |
   "toolset"), yürütmeyi yönlendirmiyor.
 
-Yani kapı "pending→approve" değil, "auto-register yok" biçiminde. Bu davranışı
-kilitleyen **negatif bir regresyon testi yok** — `TestDiscover_ReturnsCandidates`
-sadece candidate döndüğünü doğruluyor, "discover sonrası DB'de base
-oluşmadığını" doğrulamıyor. Öneri: bu testi ekle (küçük, düşük riskli).
+Yani kapı "pending→approve" değil, "auto-register yok" biçiminde.
+**Kapandı (E9 #12, 2026-10-20):** `TestDiscover_NeverWritesToDB`
+(`mcpbase/discover_test.go`) Discover sırasında GORM create/update/delete/raw
+callback'lerine hiç uğranmadığını ve `mcp_bases` satır sayısının değişmediğini
+doğruluyor.
 
-### 3. `discover/engine.go:167` — korumasız liveness GET'i
+### 3. `discover/engine.go:167` — korumasız liveness GET'i — **KAPANDI (E9 #12, 2026-10-20)**
+Düzeltme: liveness ve OpenAPI adımları artık `guard.Do` (redirect yeniden
+kontrolü + dial anında doğrulanan IP'ye sabitleme), TCP sweep
+`guard.DialContext`. Regresyon testleri `pathfinder/ssrf_test.go`; test için
+`netguard.Guard.WithLookup` (katkısal test dikişi) eklendi. Orijinal bulgu:
 Probe zincirinin 3. adımı:
 ```go
 if e.guard.Check(baseURL) == nil {
@@ -155,8 +166,8 @@ Etki sınırlı — bu kod on-prem embassy binary'sinde, operatörün açıkça
 opt-in ettiği CIDR/Docker aralıklarında çalışıyor ve dönen tek şey
 `Kind: "http"` etiketi. Yine de modülün "her probe netguard'dan geçer"
 kuralının tek istisnası. Düzeltme küçük: `e.guard.Do(e.http, req, smallLimit)`.
-Bu bir denetim bulgusu olarak bırakıldı — salt-okunur denetim olduğu için
-**düzeltilmedi**.
+(2026-08-13 denetiminde salt-okunur olduğu için düzeltilmemişti; E9 #12'de
+düzeltildi.)
 
 ### 4. Test süreleri şüpheli derecede uzun
 `mcpbase` 36,4s, `discover` 20,5s. Muhtemel sebep: erişilemeyen host'lara
@@ -166,9 +177,10 @@ paket saniyeler içinde koşardı. Ölçülmedi, yalnız gözlem.
 
 ### 5. Örtülmeyen probe hata modları
 Mevcut testler MCP başarısı, OpenAPI fallback, ikisinin de erişilemez olması ve
-SSRF bloğunu kapsıyor (`TestProbe_SSRFBlocked`). Kapsanmayanlar: dahili adrese
-redirect, boyut limitini aşan gövde, bozuk JSON, geçerli-ama-boş tool listesi,
-yavaş/asılı sunucu. Table-driven bir hata-modu testi bu boşluğu kapatır.
+SSRF bloğunu kapsıyor (`TestProbe_SSRFBlocked`). E9 #12 ile dahili adrese
+redirect ve DNS rebinding eklendi (`pathfinder/ssrf_test.go`). Hâlâ
+kapsanmayanlar: boyut limitini aşan gövde, bozuk JSON, geçerli-ama-boş tool
+listesi, yavaş/asılı sunucu.
 
 ### 6. Küçük notlar
 - `models.McpBase` ve `models.CaseRun` `shared/testutil/db.go` `AutoMigrate`

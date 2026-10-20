@@ -283,9 +283,12 @@ func (s *Service) CheckBase(ctx context.Context, id uint, ownerWallet string) (*
 	return detail, nil
 }
 
-// Discover calls a registered base's discover_services tool and returns the
-// candidate services it found. Introspection is free (no credit deduction).
-// The base must be an embassy running with a DISCOVER_* source enabled.
+// Discover calls a registered base's Pathfinder tool (pathfinder_discover,
+// legacy discover_services) and returns the candidate services it found.
+// Introspection is free (no credit deduction). The base must be an embassy
+// running with a PATHFINDER_* (legacy DISCOVER_*) source enabled. Discover
+// only reads (the ownership lookup) and never registers a candidate —
+// CreateBase is the sole registration path (TestDiscover_NeverWritesToDB).
 func (s *Service) Discover(ctx context.Context, id uint, ownerWallet string) ([]discovery.Candidate, error) {
 	base, err := s.ownedBase(ctx, id, ownerWallet)
 	if err != nil {
