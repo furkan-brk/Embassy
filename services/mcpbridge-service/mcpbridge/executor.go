@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -13,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/agenttale/shared/pkg/chain"
 	pkgcrypto "github.com/agenttale/shared/pkg/crypto"
 	"github.com/agenttale/shared/pkg/database"
 	"github.com/agenttale/shared/pkg/mcp"
@@ -193,6 +195,14 @@ func (e *Executor) Call(ctx context.Context, ts *models.ToolSet, defs []models.T
 	spendErr := ""
 	if charge && statusCode < 500 {
 		ref, err := e.gate.Spend(ctx, callerWallet, ts.SpendCost, "tool:"+ts.Slug+"/"+def.Name)
+		// A send whose outcome is unknown may still mine: treat it like a receipt
+		// timeout (pending success, hash kept). The chain client has already
+		// started a reconciliation that repairs this log row once the tx is final.
+		var amb *chain.ErrSendAmbiguous
+		if errors.As(err, &amb) {
+			log.Printf("[mcpbridge] spend pending reconciliation (wallet=%s toolset=%s tx=%s): %v", callerWallet, ts.Slug, amb.TxHash.Hex(), err)
+			ref, err = amb.TxHash.Hex(), nil
+		}
 		if err != nil {
 			// The call already happened; never fail it retroactively. Log the
 			// miss for reconciliation — but leave cost at 0: no credits left the

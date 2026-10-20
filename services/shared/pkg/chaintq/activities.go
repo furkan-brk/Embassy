@@ -10,6 +10,7 @@ import (
 	"github.com/agenttale/shared/pkg/chain"
 	"github.com/ethereum/go-ethereum/common"
 	"go.temporal.io/sdk/temporal"
+	"gorm.io/gorm"
 )
 
 // CreditsWriter is the slice of *chain.CreditsClient the spend activity needs.
@@ -28,6 +29,10 @@ type AgreementWriter interface {
 type Activities struct {
 	Credits    CreditsWriter
 	CaseBridge AgreementWriter
+	// Chain and DB serve the reconciliation activities (CheckTx reads receipts,
+	// ApplyReconcile repairs rows). Nil = reconciliation not configured here.
+	Chain TxChecker
+	DB    *gorm.DB
 }
 
 // SpendCredits sends one spendCredits tx. Not retried by Temporal (see the
@@ -78,8 +83,9 @@ func mapOutcome(hash string, err error) (TxResult, error) {
 	}
 	var amb *chain.ErrSendAmbiguous
 	if errors.As(err, &amb) {
+		// The hash rides in Details so the caller can reconcile it.
 		return TxResult{}, temporal.NewNonRetryableApplicationError(
-			fmt.Sprintf("send outcome unknown, tx %s may still mine: %v", amb.TxHash.Hex(), amb.Err), ErrTypeSendAmbiguous, nil)
+			fmt.Sprintf("send outcome unknown, tx %s may still mine: %v", amb.TxHash.Hex(), amb.Err), ErrTypeSendAmbiguous, nil, amb.TxHash.Hex())
 	}
 	return TxResult{}, temporal.NewNonRetryableApplicationError(err.Error(), ErrTypeTxFailed, nil)
 }

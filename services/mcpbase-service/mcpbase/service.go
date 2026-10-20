@@ -23,6 +23,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/agenttale/shared/pkg/chain"
 	appcrypto "github.com/agenttale/shared/pkg/crypto"
 	"github.com/agenttale/shared/pkg/database"
 	"github.com/agenttale/shared/pkg/discovery"
@@ -470,15 +471,30 @@ func (s *Service) AttestRun(ctx context.Context, id uint, ownerWallet string) (*
 	sum := sha256.Sum256([]byte(run.OutputJSON))
 	owner := common.HexToAddress(ownerWallet)
 	tx, err := s.onchain.RegisterAgreement(ctx, run.ID, sum, owner, owner)
+	// A receipt that has not arrived yet (or a send of unknown outcome) is not a
+	// failure: the tx is on its way. Record the hash WITHOUT attested_at, which
+	// marks the anchor pending; the chain client already started a reconciliation
+	// that stamps attested_at once the tx is final, or clears the hash if it is not.
+	pending := false
+	var amb *chain.ErrSendAmbiguous
+	switch {
+	case err == nil:
+	case errors.As(err, &amb):
+		tx, pending, err = amb.TxHash.Hex(), true, nil
+	case errors.Is(err, chain.ErrReceiptTimeout) && tx != "":
+		pending, err = true, nil
+	}
 	if err != nil {
 		return nil, fmt.Errorf("attest: %w", err)
 	}
 
-	now := time.Now()
 	updates := map[string]any{
 		"attest_hash": hex.EncodeToString(sum[:]),
 		"attest_tx":   tx,
-		"attested_at": &now,
+	}
+	if !pending {
+		now := time.Now()
+		updates["attested_at"] = &now
 	}
 	if err := s.gdb().WithContext(ctx).Model(run).Updates(updates).Error; err != nil {
 		return nil, err

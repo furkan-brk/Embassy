@@ -12,6 +12,8 @@ import (
 	"github.com/agenttale/shared/pkg/temporalclient"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/google/uuid"
+	"go.temporal.io/api/enums/v1"
+	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/temporal"
 )
@@ -68,7 +70,17 @@ func (c *Client) SpendCredits(ctx context.Context, wallet string, amount int64, 
 	res, err := c.run(ctx, "chain-spend-"+uuid.NewString(), SpendWorkflow,
 		SpendInput{Wallet: wallet, Amount: amount, Reason: reason, ChainQueue: c.ChainQueue})
 	if err != nil {
+		// An ambiguous send may still mine: watch it, and hand the caller the
+		// typed error (*chain.ErrSendAmbiguous) so it can treat the charge as pending.
+		var amb *chain.ErrSendAmbiguous
+		if errors.As(err, &amb) {
+			_ = c.StartReconcile(ctx, ReconcileSpend, amb.TxHash.Hex(), 0)
+			return amb.TxHash.Hex(), err
+		}
 		return "", err
+	}
+	if res.Pending {
+		_ = c.StartReconcile(ctx, ReconcileSpend, res.TxHash, 0)
 	}
 	return res.TxHash, nil
 }
@@ -84,9 +96,15 @@ func (c *Client) RegisterAgreement(ctx context.Context, id uint, hash [32]byte, 
 		ID: id, HashHex: hex.EncodeToString(hash[:]), PartyA: partyA.Hex(), PartyB: partyB.Hex(), ChainQueue: c.ChainQueue,
 	})
 	if err != nil {
+		var amb *chain.ErrSendAmbiguous
+		if errors.As(err, &amb) {
+			_ = c.StartReconcile(ctx, ReconcileAttest, amb.TxHash.Hex(), id)
+			return amb.TxHash.Hex(), err
+		}
 		return "", err
 	}
 	if res.Pending {
+		_ = c.StartReconcile(ctx, ReconcileAttest, res.TxHash, id)
 		return res.TxHash, chain.ErrReceiptTimeout
 	}
 	return res.TxHash, nil
@@ -125,7 +143,29 @@ func unwrap(err error, waitCtx context.Context) error {
 	}
 	var app *temporal.ApplicationError
 	if errors.As(err, &app) {
+		if app.Type() == ErrTypeSendAmbiguous {
+			var hash string
+			if app.Details(&hash) == nil && hash != "" {
+				return &chain.ErrSendAmbiguous{TxHash: common.HexToHash(hash), Err: errors.New(app.Message())}
+			}
+		}
 		return errors.New(app.Message())
+	}
+	return err
+}
+
+// startWorkflow starts wf without waiting for it. A workflow that already runs
+// (or ran) under the same ID is success: IDs are deterministic dedupe keys.
+func (c *Client) startWorkflow(ctx context.Context, id string, wf interface{}, in interface{}) error {
+	_, err := c.Temporal.ExecuteWorkflow(ctx, client.StartWorkflowOptions{
+		ID:                                       id,
+		TaskQueue:                                c.PlatformQueue,
+		WorkflowIDReusePolicy:                    enums.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE,
+		WorkflowExecutionErrorWhenAlreadyStarted: true,
+	}, wf, in)
+	var already *serviceerror.WorkflowExecutionAlreadyStarted
+	if errors.As(err, &already) {
+		return nil
 	}
 	return err
 }

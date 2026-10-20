@@ -3,6 +3,7 @@ package chaintq
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -32,15 +33,29 @@ func (f fakeRun) Get(ctx context.Context, out interface{}) error {
 	return nil
 }
 
+type startCall struct {
+	opts client.StartWorkflowOptions
+	args []interface{}
+}
+
 type fakeStarter struct {
 	run      fakeRun
 	startErr error
-	gotOpts  client.StartWorkflowOptions
+	gotOpts  client.StartWorkflowOptions // the FIRST start (the write workflow)
 	gotArgs  []interface{}
+	calls    []startCall // every start, including fire-and-forget reconciles
+	// reconcileErr, when set, fails only workflows started under chain-reconcile-*.
+	reconcileErr error
 }
 
 func (f *fakeStarter) ExecuteWorkflow(_ context.Context, o client.StartWorkflowOptions, _ interface{}, args ...interface{}) (client.WorkflowRun, error) {
-	f.gotOpts, f.gotArgs = o, args
+	if len(f.calls) == 0 {
+		f.gotOpts, f.gotArgs = o, args
+	}
+	f.calls = append(f.calls, startCall{o, args})
+	if strings.HasPrefix(o.ID, "chain-reconcile-") && f.reconcileErr != nil {
+		return nil, f.reconcileErr
+	}
 	if f.startErr != nil {
 		return nil, f.startErr
 	}
