@@ -19,12 +19,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/agenttale/shared/pkg/chain"
-	appcrypto "github.com/agenttale/shared/pkg/crypto"
 	"github.com/agenttale/shared/pkg/database"
 	"github.com/agenttale/shared/pkg/discovery"
 	"github.com/agenttale/shared/pkg/models"
@@ -79,7 +79,7 @@ var caseRegistry = map[int]caseDef{
 type Service struct {
 	db         *gorm.DB
 	ai         ClaudeClient
-	encKey     string        // AES-GCM master key for AuthTokenEnc (TOOLSET_ENCRYPTION_KEY)
+	encKey     string        // AES-GCM master key (TOOLSET_ENCRYPTION_KEY), shared with ToolSet.CredentialEnc
 	introspect *Introspector // nil = no auto-input / health checks degrade to error
 	onchain    OnchainAttester
 	// E8: Lore is injected on every agent surface. The embassy binary is
@@ -96,6 +96,9 @@ type Service struct {
 	// the agent's creator when the assignment runs a purchased agent. nil =
 	// best-effort degrade to the caller wallet.
 	agentOwner AgentOwnerLookup
+	// toolsets mirrors every base as a Kind=="embassy" ToolSet and holds the
+	// node token (toolset_sync.go). nil = legacy: token in AuthTokenEnc.
+	toolsets ToolSetSync
 }
 
 // LoreContextBuilder resolves an agent's auto-bound Lore context for one
@@ -166,17 +169,18 @@ func (s *Service) CreateBase(ctx context.Context, ownerWallet string, in BaseInp
 	if base.Name == "" || base.McpURL == "" {
 		return nil, errors.New("name and mcp_url are required")
 	}
-	if in.AuthToken != "" {
-		enc, err := appcrypto.Encrypt(in.AuthToken, s.encKey)
-		if err != nil {
-			return nil, fmt.Errorf("encrypt auth token: %w", err)
-		}
-		base.AuthTokenEnc = enc
-	}
 	if err := s.gdb().WithContext(ctx).Create(&base).Error; err != nil {
 		return nil, err
 	}
-	return &base, nil
+	// Mirror as a Kind=="embassy" toolset; the token goes there. A failed sync
+	// never fails registration (toolset_synced=false, retried on /check).
+	s.syncToolSet(ctx, &base, in.AuthToken, true)
+	if err := s.persistTokenFallback(ctx, &base, in.AuthToken); err != nil {
+		return nil, err
+	}
+	bases := []models.McpBase{base}
+	s.annotateToolSets(ctx, bases)
+	return &bases[0], nil
 }
 
 // ListBases returns the wallet's registered bases, newest first.
@@ -188,6 +192,7 @@ func (s *Service) ListBases(ctx context.Context, ownerWallet string) ([]models.M
 		Find(&bases).Error; err != nil {
 		return nil, err
 	}
+	s.annotateToolSets(ctx, bases)
 	return bases, nil
 }
 
@@ -204,14 +209,38 @@ func (s *Service) GetBase(ctx context.Context, id uint, ownerWallet string) (*Ba
 	if err != nil {
 		return nil, err
 	}
-	detail := &BaseDetail{McpBase: *base}
+	annotated := []models.McpBase{*base}
+	s.annotateToolSets(ctx, annotated)
+	detail := &BaseDetail{McpBase: annotated[0]}
 	if base.ProfileJSON != "" {
 		var p ProjectProfile
 		if json.Unmarshal([]byte(base.ProfileJSON), &p) == nil {
 			detail.Profile = &p
 		}
 	}
+	// An MCP-sourced profile (no SpecURL) is cached without its tool list; the
+	// linked toolset's ToolDefs are the one copy, rebuilt into the same
+	// endpoints shape the clients already read.
+	if detail.Profile != nil && detail.Profile.SpecURL == "" && len(detail.Profile.Endpoints) == 0 {
+		if names, err := s.activeToolNames(ctx, base.ID); err == nil {
+			detail.Profile.Endpoints = endpointsFromToolNames(names)
+		}
+	}
 	return detail, nil
+}
+
+// endpointsFromToolNames renders ToolDef names in the ProjectProfile endpoint
+// shape fetchMCPProfile produces (describe_project is metadata, not an
+// endpoint).
+func endpointsFromToolNames(names []string) []ProfileEndpoint {
+	eps := make([]ProfileEndpoint, 0, len(names))
+	for _, n := range names {
+		if n == describeToolName {
+			continue
+		}
+		eps = append(eps, ProfileEndpoint{Method: "MCP", Path: n})
+	}
+	return eps
 }
 
 // UpdateBase updates an owned base. An empty AuthToken keeps the stored
@@ -227,17 +256,20 @@ func (s *Service) UpdateBase(ctx context.Context, id uint, ownerWallet string, i
 		"auth_header": strings.TrimSpace(in.AuthHeader),
 		"base_url":    strings.TrimSpace(in.BaseURL),
 	}
-	if in.AuthToken != "" {
-		enc, err := appcrypto.Encrypt(in.AuthToken, s.encKey)
-		if err != nil {
-			return nil, fmt.Errorf("encrypt auth token: %w", err)
-		}
-		updates["auth_token_enc"] = enc
-	}
 	if err := s.gdb().WithContext(ctx).Model(base).Updates(updates).Error; err != nil {
 		return nil, err
 	}
-	return s.ownedBase(ctx, id, ownerWallet)
+	updated, err := s.ownedBase(ctx, id, ownerWallet)
+	if err != nil {
+		return nil, err
+	}
+	s.syncToolSet(ctx, updated, in.AuthToken, true)
+	if err := s.persistTokenFallback(ctx, updated, in.AuthToken); err != nil {
+		return nil, err
+	}
+	bases := []models.McpBase{*updated}
+	s.annotateToolSets(ctx, bases)
+	return &bases[0], nil
 }
 
 // DeleteBase removes an owned base. Past CaseRuns keep their snapshot data.
@@ -245,7 +277,17 @@ func (s *Service) DeleteBase(ctx context.Context, id uint, ownerWallet string) e
 	if _, err := s.ownedBase(ctx, id, ownerWallet); err != nil {
 		return err
 	}
-	return s.gdb().WithContext(ctx).Delete(&models.McpBase{}, id).Error
+	if err := s.gdb().WithContext(ctx).Delete(&models.McpBase{}, id).Error; err != nil {
+		return err
+	}
+	// The embassy toolset goes with its base. A failure leaves an orphan the
+	// startup backfill removes; it never resurrects the base.
+	if s.toolsets != nil {
+		if err := s.toolsets.RemoveBase(ctx, id); err != nil {
+			log.Printf("[mcpbase] toolset removal for base %d failed (backfill will retry): %v", id, err)
+		}
+	}
+	return nil
 }
 
 // CheckBase introspects one base and persists the liveness/profile cache.
@@ -266,7 +308,13 @@ func (s *Service) CheckBase(ctx context.Context, id uint, ownerWallet string) (*
 		updates["last_status"] = "offline"
 	} else {
 		updates["last_status"] = "online"
-		if raw, err := json.Marshal(profile); err == nil {
+		// /check is also the toolset sync retry. On success the MCP tool list
+		// lives only in the toolset's ToolDefs, so the cached profile drops it.
+		cached := *profile
+		if s.syncToolSet(ctx, base, "", true) && profile.SpecURL == "" {
+			cached.Endpoints = nil
+		}
+		if raw, err := json.Marshal(cached); err == nil {
 			updates["profile_json"] = string(raw)
 		}
 	}
@@ -274,7 +322,9 @@ func (s *Service) CheckBase(ctx context.Context, id uint, ownerWallet string) (*
 		return nil, err
 	}
 
-	detail := &BaseDetail{McpBase: *base, Profile: profile}
+	annotated := []models.McpBase{*base}
+	s.annotateToolSets(ctx, annotated)
+	detail := &BaseDetail{McpBase: annotated[0], Profile: profile}
 	detail.LastStatus = updates["last_status"].(string)
 	detail.LastCheckedAt = &now
 	if ierr != nil {
@@ -297,26 +347,18 @@ func (s *Service) Discover(ctx context.Context, id uint, ownerWallet string) ([]
 	if s.introspect == nil {
 		return nil, errors.New("introspection is not configured on this deployment")
 	}
-	token := ""
-	if base.AuthTokenEnc != "" {
-		dec, derr := appcrypto.Decrypt(base.AuthTokenEnc, s.encKey)
-		if derr != nil {
-			return nil, fmt.Errorf("decrypt auth token: %w", derr)
-		}
-		token = dec
+	token, err := s.nodeToken(ctx, base)
+	if err != nil {
+		return nil, err
 	}
 	return s.introspect.DiscoverServices(ctx, base, token)
 }
 
 // introspectBase decrypts the base's credential and fetches its profile.
 func (s *Service) introspectBase(ctx context.Context, base *models.McpBase) (*ProjectProfile, error) {
-	token := ""
-	if base.AuthTokenEnc != "" {
-		dec, err := appcrypto.Decrypt(base.AuthTokenEnc, s.encKey)
-		if err != nil {
-			return nil, fmt.Errorf("decrypt auth token: %w", err)
-		}
-		token = dec
+	token, err := s.nodeToken(ctx, base)
+	if err != nil {
+		return nil, err
 	}
 	return s.introspect.Introspect(ctx, base, token)
 }

@@ -163,7 +163,7 @@ func (e *Executor) Call(ctx context.Context, ts *models.ToolSet, defs []models.T
 	switch ts.Kind {
 	case KindLore:
 		body, statusCode, err = e.callLore(ctx, ts, def, callerWallet, args)
-	case KindNativeMCP:
+	case KindNativeMCP, KindEmbassy:
 		body, statusCode, err = e.callNativeMCP(ctx, ts, def, args)
 	case KindStdioMCP:
 		body, statusCode, err = e.callStdioMCP(ctx, ts, def, args)
@@ -229,7 +229,7 @@ func (e *Executor) Call(ctx context.Context, ts *models.ToolSet, defs []models.T
 	// MCP kinds (remote and stdio) already carry the server's own error text;
 	// prefixing "HTTP 400" onto it would be a fiction, since no HTTP exchange
 	// with the tool provider happened.
-	if isErr && ts.Kind != KindNativeMCP && ts.Kind != KindStdioMCP {
+	if isErr && !isMCPKind(ts.Kind) && ts.Kind != KindStdioMCP {
 		text = fmt.Sprintf("HTTP %d\n%s", statusCode, text)
 	}
 	return mcp.TextResult(text, isErr), nil
@@ -245,26 +245,9 @@ func (e *Executor) callNativeMCP(ctx context.Context, ts *models.ToolSet, def *m
 	if endpoint == "" {
 		endpoint = ts.BaseURL
 	}
-	authHeader, authToken := "", ""
-	if ts.AuthType == AuthTypeOAuthRefresh {
-		// Same application mechanism as the static bearer branch — only the
-		// token's source differs (refreshed on demand, oauth.go).
-		tok, err := e.svc.ensureAccessToken(ctx, ts)
-		if err != nil {
-			return nil, 0, err
-		}
-		authHeader = defaultAuthHeader
-		authToken = "Bearer " + tok
-	} else if ts.AuthType != "" && ts.AuthType != "none" && ts.CredentialEnc != "" {
-		cred, err := pkgcrypto.Decrypt(ts.CredentialEnc, e.svc.encKey)
-		if err != nil {
-			return nil, 0, fmt.Errorf("credential decrypt failed (key changed?): %w", err)
-		}
-		authToken = cred
-		authHeader = ts.AuthParamName
-		if authHeader == "" {
-			authHeader = defaultAuthHeader
-		}
+	authHeader, authToken, err := e.svc.mcpCredential(ctx, ts)
+	if err != nil {
+		return nil, 0, err
 	}
 
 	// The MCP client validates the URL through the same SSRF guard and owns the

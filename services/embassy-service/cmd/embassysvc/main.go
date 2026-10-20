@@ -35,10 +35,13 @@ func main() {
 	middleware.ConfigureRedis(cfg.RedisRateLimitURL)
 
 	// Async DB connect — HTTP server starts immediately so healthcheck passes.
+	// schemaReady gates the McpBase → toolset backfill below.
+	schemaReady := make(chan struct{})
 	safego.Go("embassysvc-migrate", func() {
 		database.ConnectWithRetry(cfg.PostgresDSN)
 		embassy.Migrate()
 		mcpbase.Migrate()
+		close(schemaReady)
 	})
 
 	// Platform-wide admin AI provider config (v3.80) — slots "mcpbridge.infer"
@@ -116,6 +119,15 @@ func main() {
 
 	mcpBaseSvc := mcpbase.NewService(nil, mcpbase.ResolvedClaudeClient(aiRes, mcpBaseAIClient), cfg.ToolsetEncryptionKey)
 	mcpBaseSvc.SetIntrospector(mcpbase.NewIntrospector(netguard.New(cfg.AllowedToolCIDRs)))
+	// E9 #13: McpBase rows are mirrored as Kind=="embassy" toolsets. Both
+	// services live in this binary, so the sync is in-process (same as the
+	// monolith); mcpbase.NewHTTPToolSetSync is the adapter for a deployment
+	// that hosts mcpbase without embassy-service.
+	mcpBaseSvc.SetToolSetSync(svc)
+	safego.Go("mcpbase-toolset-backfill", func() {
+		<-schemaReady
+		mcpBaseSvc.BackfillToolSets(context.Background())
+	})
 	// E8: inject the agent's Lore context into embassy assignments at sync and
 	// capture returned reports as L0 memory. Off when LORE_SERVICE_URL is unset.
 	if cfg.LoreServiceURL != "" {
@@ -141,6 +153,10 @@ func main() {
 		func(v1 *gin.RouterGroup, authMW gin.HandlerFunc) {
 			mcpbase.RegisterRoutes(v1, mcpBaseHandler, authMW)
 		})
+	// /internal/* is never routed by core-service or APISIX; the shared
+	// service token is defence in depth.
+	internal := router.Group("/internal", middleware.InternalServiceAuth(cfg.InternalServiceToken))
+	embassy.RegisterInternalRoutes(internal, handler)
 
 	port := cfg.Port
 	log.Printf("MCP Bridge Service starting on :%s", port)

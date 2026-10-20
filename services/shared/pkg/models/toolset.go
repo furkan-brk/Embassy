@@ -68,8 +68,14 @@ type ToolSet struct {
 	// takes tools verbatim from the upstream's own tools/list response and
 	// forwards calls as MCP JSON-RPC (see embassy-service's executor.go);
 	// "stdio_mcp" runs the server as a sandboxed container process and speaks
-	// MCP over its stdin/stdout (Command + StdioPayloadEnc below).
+	// MCP over its stdin/stdout (Command + StdioPayloadEnc below); "embassy"
+	// is a registered on-prem embassy node (McpBase) — executed exactly like
+	// native_mcp, but created/updated/deleted by the McpBase registration.
 	Kind string `gorm:"column:kind;default:'openapi'" json:"kind"`
+	// McpBaseID links a Kind=="embassy" toolset back to its McpBase (one
+	// toolset per base; NULL for every other kind). The toolset's
+	// CredentialEnc is the single source of truth for the node token.
+	McpBaseID *uint `gorm:"column:mcp_base_id;uniqueIndex" json:"mcp_base_id,omitempty"`
 	// Command is the executable name for Kind=="stdio_mcp" toolsets — an MCP
 	// server the platform RUNS itself rather than calls over HTTP. Restricted
 	// to a bare allowlisted name ("npx", "uvx", "node", "python3", "python",

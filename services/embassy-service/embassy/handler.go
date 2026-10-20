@@ -39,6 +39,8 @@ func statusFor(err error) int {
 		return http.StatusNotFound
 	case errors.Is(err, ErrForbidden), errors.Is(err, ErrStdioNotApproved):
 		return http.StatusForbidden
+	case errors.Is(err, ErrManagedByBase):
+		return http.StatusConflict
 	default:
 		return http.StatusBadRequest
 	}

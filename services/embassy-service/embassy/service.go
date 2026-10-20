@@ -460,6 +460,11 @@ func (s *Service) DeleteToolSet(wallet, slug string, isAdmin bool) error {
 	if ts.OwnerWallet != wallet && !isAdmin {
 		return ErrForbidden
 	}
+	// An embassy toolset lives and dies with its McpBase (embassy_toolset.go);
+	// deleting it here would only be recreated by the next sync.
+	if ts.McpBaseID != nil {
+		return ErrManagedByBase
+	}
 	err = database.DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Where("tool_set_id = ?", ts.ID).Delete(&models.ToolDef{}).Error; err != nil {
 			return err

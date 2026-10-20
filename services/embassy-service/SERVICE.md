@@ -37,6 +37,22 @@ kredi kotası + spend gate ve Legend adaptörü.
   spec keşfi (`probe.go`), LLM ile şema çıkarımı (`infer.go`).
 - Legend DAG node'larının çağırdığı adaptör (`legend_adapter.go`) ve toolset
   sağlık kontrolü (`validate.go`), metrikler (`metrics.go`).
+- **`Kind:"embassy"` toolset'leri (E9 #13, `embassy_toolset.go`)**: her
+  McpBase (elçilik düğümü) bir embassy toolset'iyle aynalanır
+  (`ToolSet.McpBaseID`, unique). Yürütme `native_mcp` ile aynı yol
+  (`callNativeMCP` — kota, spend gate, audit aynı); satırı yalnız McpBase
+  kaydı yaratır/günceller/siler (`SyncBase`/`RemoveBase`, mcpbase'in
+  `ToolSetSync` arayüzünü yapısal olarak karşılar). Düğüm token'ının tek
+  kaynağı `ToolSet.CredentialEnc`. `/toolsets/:slug` üzerinden silme 409
+  (`ErrManagedByBase`). Aynı sahip + aynı `mcp_url` ile daha önce import
+  edilmiş bir `native_mcp` toolset'i **sahiplenilir** (slug/grant/geçmiş
+  korunur) — katalogda çift kayıt kalmaz. Bölünmüş mod için
+  `POST|DELETE /internal/embassy-sync[/:baseID]` (`embassy_sync_handler.go`,
+  `InternalServiceAuth`); bugün iki ikili de in-process wire ediyor.
+- **Tek istek kurucu (`openapi/request.go`)**: `openapi.BuildRequest` —
+  executor ile on-prem düğüm (`mcpbase-service/cmd/mcpbase`) aynı saf
+  fonksiyonu çağırır (path/query/body/required/auth applier); SSRF guard
+  çağıranda kalır.
 
 ## Komutlar
 ```bash

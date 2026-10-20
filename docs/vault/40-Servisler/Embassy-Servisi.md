@@ -16,6 +16,8 @@ etiketler: [servis, backend, mcp]
 | `metrics.go` | çağrı/hata/harcama/kota metrikleri |
 | `probe.go` / `infer.go` / `validate.go` | auto-discovery: well-known probe + LLM şema çıkarımı + doğrulama (v3.18) |
 | `openapi/parse.go` | OpenAPI parser (leaf parser [[MCP-Base]] introspection'da da kullanılır) |
+| `openapi/request.go` | `BuildRequest` — executor ile on-prem düğümün paylaştığı tek istek kurucu (E9 #13) |
+| `embassy_toolset.go` / `embassy_sync_handler.go` | `Kind:"embassy"` toolset'leri: McpBase → toolset sync (`SyncBase`/`RemoveBase`), legacy token göçü, `/internal/embassy-sync` (E9 #13) |
 | `mcp_import.go` | native-MCP import (v3.66) + dry-run önizleme + resync (v3.67) + OAuth refresh doğrulaması (v3.68) |
 | `authority.go` / `agent_grants.go` | agent ↔ toolset yetki resolver'ı + grant CRUD (v3.67) |
 | `oauth.go` | etkileşimsiz OAuth refresh-token akışı, `singleflight` korumalı (v3.68) |

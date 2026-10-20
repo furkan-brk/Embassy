@@ -30,8 +30,22 @@ tarafta çalışan `pathfinder/` otomatik keşif motorunu (E9 #12'ye kadar adı
   `mcpbase/` tarafında).
 
 ## Sorumluluklar
-- MCP base (elçilik) kayıt CRUD'u; auth token'ı AES-GCM ile şifreli saklama
-  (`service.go`).
+- MCP base (elçilik) kayıt CRUD'u (`service.go`). **E9 #13**: her base
+  `ToolSetSync` bridge arayüzü üzerinden bir `Kind:"embassy"` ToolSet'le
+  aynalanır (`toolset_sync.go`; monolith ve embassysvc'de in-process
+  `*embassy.Service`, bölünmüş mod için `HTTPToolSetSync` →
+  `/internal/embassy-sync`). Düğüm token'ının tek kaynağı bağlı ToolSet'in
+  `CredentialEnc`'i; `McpBase.AuthTokenEnc` legacy (yalnız sync yokken/başarısızken
+  token kaybolmasın diye yazılır, yalnız göç kaynağı olarak okunur, kolon
+  rollback için duruyor). Sync hatası kaydı düşürmez (`toolset_synced=false`,
+  `/check` veya update'te yeniden denenir). Açılışta idempotent veri göçü:
+  `BackfillToolSets` (her base'e toolset + legacy token taşıma + yetim toolset
+  temizliği; ağ çağrısı yok).
+- Araç listesi tek kopya: MCP kaynaklı profilde `profile_json` artık tool
+  listesini tutmuyor (yalnız proje profili: ad/feature/spec); `GET
+  /mcp-bases/:id` `profile.endpoints`'i bağlı toolset'in aktif ToolDef'lerinden
+  yeniden kurar — yanıt şekli aynı, yeni alanlar (`toolset_slug`,
+  `toolset_synced`) additive.
 - Introspection: MCP `initialize` + `tools/list`, başarısızsa well-known
   OpenAPI yollarının SSRF-korumalı probe'u (`introspect.go`).
 - Sağlık/liveness probe'u: `POST /mcp-bases/:id/check` → `last_status`

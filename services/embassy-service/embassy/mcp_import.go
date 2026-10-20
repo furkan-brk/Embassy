@@ -268,101 +268,17 @@ func (s *Service) ImportFromMCP(ctx context.Context, ownerWallet, name, descript
 // Owner-only, mirroring UpdateCredential: a resync speaks to the upstream with
 // the owner's credential.
 func (s *Service) ResyncMCP(wallet, slug string) (added, deactivated int, err error) {
-	ts, defs, err := s.GetBySlug(slug)
+	ts, _, err := s.GetBySlug(slug)
 	if err != nil {
 		return 0, 0, err
 	}
 	if ts.OwnerWallet != wallet {
 		return 0, 0, ErrForbidden
 	}
-	if ts.Kind != KindNativeMCP {
-		return 0, 0, fmt.Errorf("resync applies to native_mcp toolsets only (kind=%q)", ts.Kind)
+	if !isMCPKind(ts.Kind) {
+		return 0, 0, fmt.Errorf("resync applies to native_mcp and embassy toolsets only (kind=%q)", ts.Kind)
 	}
-
-	authToken := ""
-	if ts.AuthType == AuthTypeOAuthRefresh {
-		tok, oerr := s.ensureAccessToken(context.Background(), ts)
-		if oerr != nil {
-			return 0, 0, oerr
-		}
-		authToken = "Bearer " + tok
-	} else if ts.AuthType != "" && ts.AuthType != "none" && ts.CredentialEnc != "" {
-		cred, derr := pkgcrypto.Decrypt(ts.CredentialEnc, s.encKey)
-		if derr != nil {
-			return 0, 0, fmt.Errorf("credential decrypt failed (key changed?): %w", derr)
-		}
-		authToken = cred
-	}
-
-	endpoint := ts.McpURL
-	if endpoint == "" {
-		endpoint = ts.BaseURL
-	}
-	profile, err := s.IntrospectMCP(context.Background(), endpoint, ts.AuthParamName, authToken)
-	if err != nil {
-		return 0, 0, err
-	}
-
-	existing := make(map[string]models.ToolDef, len(defs))
-	for _, d := range defs {
-		existing[d.Name] = d
-	}
-	upstream := make(map[string]bool, len(profile.Tools))
-
-	err = database.DB.Transaction(func(tx *gorm.DB) error {
-		for _, t := range profile.Tools {
-			upstream[t.Name] = true
-			schema := strings.TrimSpace(string(t.InputSchema))
-			if schema == "" || schema == "null" {
-				schema = emptyInputSchema
-			}
-			if cur, ok := existing[t.Name]; ok {
-				if err := tx.Model(&models.ToolDef{}).Where("id = ?", cur.ID).
-					Updates(map[string]any{
-						"description":  t.Description,
-						"input_schema": schema,
-						"status":       "active",
-					}).Error; err != nil {
-					return err
-				}
-				continue
-			}
-			if err := tx.Create(&models.ToolDef{
-				ToolSetID:   ts.ID,
-				Name:        t.Name,
-				Description: t.Description,
-				InputSchema: schema,
-				Status:      "active",
-			}).Error; err != nil {
-				return err
-			}
-			added++
-		}
-		for _, d := range defs {
-			if upstream[d.Name] || d.Status == "inactive" {
-				continue
-			}
-			if err := tx.Model(&models.ToolDef{}).Where("id = ?", d.ID).
-				Update("status", "inactive").Error; err != nil {
-				return err
-			}
-			deactivated++
-		}
-		// Pin whatever transport this handshake actually resolved.
-		if profile.Transport != "" && profile.Transport != ts.McpTransport {
-			if err := tx.Model(&models.ToolSet{}).Where("id = ?", ts.ID).
-				Update("mcp_transport", profile.Transport).Error; err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		return 0, 0, err
-	}
-	s.cache.DeletePrefix(cachePrefix)
-	s.bustToolsetCaches()
-	return added, deactivated, nil
+	return s.resyncMCPTools(context.Background(), ts)
 }
 
 // UpdateEnabledTools replaces the toolset-level allow-list (owner only). An
