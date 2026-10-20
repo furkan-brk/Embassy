@@ -1,6 +1,6 @@
 package mcpbase
 
-// agent_owner_lookup.go mirrors mcpbridge's HTTPAgentOwnerLookup: a per-consumer
+// agent_owner_lookup.go mirrors embassy's HTTPAgentOwnerLookup: a per-consumer
 // bridge adapter that answers "who created agent N" over agent-service's
 // GET /internal/agents/:id/owner route, without importing agent-service.
 //

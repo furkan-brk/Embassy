@@ -9,7 +9,7 @@ package mcpbase
 // the retired casebridge package).
 //
 // This file imports only leaf utilities (pkg/mcp, pkg/netguard,
-// services/mcpbridge/openapi) — never the mcpbridge service.
+// services/embassy/openapi) — never the embassy service.
 
 import (
 	"context"
@@ -19,14 +19,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/agenttale/mcpbridge-service/mcpbridge/openapi"
+	"github.com/agenttale/embassy-service/embassy/openapi"
 	"github.com/agenttale/shared/pkg/discovery"
 	"github.com/agenttale/shared/pkg/mcp"
 	"github.com/agenttale/shared/pkg/models"
 	"github.com/agenttale/shared/pkg/netguard"
 )
 
-// specFetchLimit caps a single spec download (mirrors mcpbridge's limit).
+// specFetchLimit caps a single spec download (mirrors embassy's limit).
 const specFetchLimit = 2 << 20 // 2 MiB
 
 // describeToolName is the well-known self-description tool cmd/mcpbase serves.

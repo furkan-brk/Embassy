@@ -44,7 +44,7 @@ const (
 	TxReverted = "reverted"
 
 	// spendFailRef is ToolCallLog.SpendTxRef for a charge that did not happen
-	// (the value the mcpbridge executor writes when Spend errors).
+	// (the value the embassy executor writes when Spend errors).
 	spendFailRef = "spend-failed"
 )
 

@@ -3,13 +3,13 @@
 // worker owns the node wallet's private key (E9 #8).
 //
 // Why: shared/pkg/chain serialises nonces per (chainID, key) only inside one
-// process. With the same key held by the aipipeline worker, mcpbridge and
+// process. With the same key held by the aipipeline worker, embassy and
 // mcpbase, they raced each other, and the key sat in every container. Here the
 // callers hold no key; they start a tiny workflow and wait for its result, and
 // the chain worker (concurrency 1, one replica) is the only signer.
 //
 // Shape, following the repo's bridge pattern: services depend on small
-// interfaces (mcpbridge.SpendGate, mcpbase.OnchainAttester); Client below
+// interfaces (embassy.SpendGate, mcpbase.OnchainAttester); Client below
 // satisfies them by starting a workflow, so service code stays Temporal-free.
 //
 // Money writes are NEVER retried by Temporal (MaximumAttempts 1): a repeated

@@ -10,7 +10,7 @@ import (
 // proxyCallRL limits POST .../tools/:name/call per wallet — this route makes
 // an outbound call to a customer's own base on the caller's behalf, so it
 // gets its own budget separate from the platform's other rate limits.
-// Created once at router registration, matching mcpbridge's callRL.
+// Created once at router registration, matching embassy's callRL.
 var proxyCallRL = middleware.NewRateLimiter("mcpbase-proxy-call", 60, time.Minute)
 
 // RegisterRoutes mounts the mcp-base endpoints. The /mcp-bases and /case-runs

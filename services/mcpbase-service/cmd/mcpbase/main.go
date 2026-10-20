@@ -64,9 +64,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/agenttale/embassy-service/embassy/openapi"
 	"github.com/agenttale/mcpbase-service/embassy"
 	"github.com/agenttale/mcpbase-service/pathfinder"
-	"github.com/agenttale/mcpbridge-service/mcpbridge/openapi"
 	"github.com/agenttale/shared/pkg/discovery"
 	"github.com/agenttale/shared/pkg/httpserver"
 	"github.com/agenttale/shared/pkg/llm"

@@ -26,7 +26,7 @@ type starter interface {
 }
 
 // Client starts SpendWorkflow / AttestWorkflow and waits for the answer. It
-// satisfies mcpbridge's spend-write side and mcpbase.OnchainAttester without
+// satisfies embassy's spend-write side and mcpbase.OnchainAttester without
 // either package importing Temporal.
 type Client struct {
 	Temporal      starter
@@ -60,7 +60,7 @@ func NewClient(c client.Client, platformQueue, chainQueue string) *Client {
 }
 
 // SpendCredits charges amount credits on-chain through the chain worker.
-// Same contract as chain.CreditsClient.SpendCredits as wrapped by mcpbridge's
+// Same contract as chain.CreditsClient.SpendCredits as wrapped by embassy's
 // chain gate: a receipt timeout is a pending SUCCESS (hash, nil) — the tool
 // call already ran and is not rolled back.
 func (c *Client) SpendCredits(ctx context.Context, wallet string, amount int64, reason string) (string, error) {

@@ -22,10 +22,10 @@ tarafta çalışan `pathfinder/` otomatik keşif motorunu (E9 #12'ye kadar adı
   büyüdü.)
 - Bağımlılıklar (`replace` ile yerel): `shared`, `agent-service`,
   `aipipeline-service`, `auth-service`, `core-service`, `guild-service`,
-  `mcpbridge-service`, `workspace-service`.
+  `embassy-service`, `workspace-service`.
   Kod düzeyinde fiilen kullanılanlar: `shared/pkg/{crypto,database,discovery,
   mcp,models,netguard,safego,claude,llm,middleware}` ve
-  `mcpbridge-service/mcpbridge/openapi` (yalnız leaf parser — mcpbridge servisi
+  `embassy-service/mcpbridge/openapi` (yalnız leaf parser — mcpbridge servisi
   import edilmiyor). Dış: `robfig/cron/v3` (cron parse, hem `embassy/` hem
   `mcpbase/` tarafında).
 
@@ -115,7 +115,7 @@ tarihte henüz yoktu, aşağıdaki tablo onu **kapsamıyor**.
 |---|---|---|
 | `go vet ./...` | ✅ | Exit 0, hiç teşhis yok. Windows'ta lokal koşuldu. |
 | `go test ./...` | ✅ | `discover` ok (20,5s), `mcpbase` ok (36,4s), `cmd/mcpbase` test dosyası yok. **`-race` KOŞULMADI.** |
-| ApproveTool onay kapısı bypass edilemiyor | ⚠️ **Bu modülde böyle bir kapı yok** | `ApproveTool` `mcpbridge-service`'te (`mcpbridge/infer.go:253`). Ayrıntı aşağıda. |
+| ApproveTool onay kapısı bypass edilemiyor | ⚠️ **Bu modülde böyle bir kapı yok** | `ApproveTool` `embassy-service`'te (`mcpbridge/infer.go:253`). Ayrıntı aşağıda. |
 
 ## Bilinen Boşluklar / Bulgular
 
@@ -123,7 +123,7 @@ tarihte henüz yoktu, aşağıdaki tablo onu **kapsamıyor**.
 Agent tanımı (`.claude/agents/mcpbase-service-dev.md:39`), takım dosyası
 (`backend-core-team.json:62`) ve `AGENTS.md:250` `ApproveTool` HITL kapısını bu
 modülün "temel invariant"ı olarak gösteriyor. Kaynakta bu modülde `approve`
-geçen **tek bir satır bile yok**. Gerçek yer: `services/mcpbridge-service/
+geçen **tek bir satır bile yok**. Gerçek yer: `services/embassy-service/
 mcpbridge/infer.go:253` + `handler.go:148` + `router.go:30`.
 
 Bu, servisin `casebridge`/connector-tunnel yığınından "elçilik" modeline

@@ -55,7 +55,7 @@ ham veri değil, veriden üretilip **yetkili bir kişinin onayladığı rapordur
 | Embassy (şirket kartı) | Embassy node | Düğüm; `EmbassyRegistry.nodes[wallet]` = `{encPubKey, keyVersion, blobEndpoint, displayName, active}` `[E9 #15/#20]` | `models.McpBase` + `cmd/mcpbase` binary (tek şirket, hub-and-spoke) |
 | "Send envoy" | — | — | `POST /mcp-bases/:id/check` + introspection |
 | (eksik) Pairing | UC-05 | **Link A→B**: propose / accept / counter / reject / revoke + B'nin tek taraflı `grant`'i `[ADR §3.2]` | yok |
-| Toolsets | UC-03/04 | Tek `ToolSet`, `Kind:"embassy"` `[E9 #13]`; grant/kota/spend `[E9 #14]`; link kapsamı tool adları `<toolsetSlug>/<toolName>` `[ADR §4]` | `mcpbridge-service` ToolSet + `AgentToolSetGrant` |
+| Toolsets | UC-03/04 | Tek `ToolSet`, `Kind:"embassy"` `[E9 #13]`; grant/kota/spend `[E9 #14]`; link kapsamı tool adları `<toolsetSlug>/<toolName>` `[ADR §4]` | `embassy-service` ToolSet + `AgentToolSetGrant` |
 | Discovery | UC-03 | Pathfinder `[E9 #12]` | `mcpbase-service/pathfinder/` |
 | Contract (CT-0042) | **Agreement** (UC-06..09) | **Link + rapor kapsamı** (§6.1). Kapsam şemasına rapor koşulları eklenir `[ADR-değişikliği]` | yok |
 | Contract → agent/cron/max turns | Bind agent (UC-10) | B'nin yerel assignment'ı | `models.BaseAssignment` (prompt snapshot, cron, enabled) |

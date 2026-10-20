@@ -8,7 +8,7 @@ import (
 // tool allow-list further than the ToolSet's own EnabledTools. A grant can
 // only NARROW an already-visible toolset (owner or published) — it is never
 // a way to reach a toolset the granting wallet couldn't already see; that
-// check happens in mcpbridge-service, not here.
+// check happens in embassy-service, not here.
 //
 // (agent_id, tool_set_id) is UNIQUE: one grant per pair, so re-granting
 // updates rather than duplicates. OwnerWallet stays out of that index — an

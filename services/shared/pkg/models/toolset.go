@@ -49,7 +49,7 @@ func (e *EnabledToolsJSON) UnmarshalJSON(b []byte) error {
 // private, and can be published to the store so other users add it to their
 // library. When a non-owner invokes a tool, the call goes out with the owner's
 // (encrypted) credential but the *spend* is charged to the caller on-chain
-// (see services/mcpbridge/executor.go).
+// (see services/embassy/executor.go).
 type ToolSet struct {
 	ID          uint   `gorm:"primaryKey;autoIncrement" json:"id"`
 	Slug        string `gorm:"column:slug;uniqueIndex;size:80;not null" json:"slug"` // lower-kebab, /mcp/:slug
@@ -66,7 +66,7 @@ type ToolSet struct {
 	// upstream: "openapi" (default) derives tools from an OpenAPI/Swagger spec
 	// and calls them as REST requests (PathTemplate/HTTPMethod); "native_mcp"
 	// takes tools verbatim from the upstream's own tools/list response and
-	// forwards calls as MCP JSON-RPC (see mcpbridge-service's executor.go);
+	// forwards calls as MCP JSON-RPC (see embassy-service's executor.go);
 	// "stdio_mcp" runs the server as a sandboxed container process and speaks
 	// MCP over its stdin/stdout (Command + StdioPayloadEnc below).
 	Kind string `gorm:"column:kind;default:'openapi'" json:"kind"`
@@ -74,7 +74,7 @@ type ToolSet struct {
 	// server the platform RUNS itself rather than calls over HTTP. Restricted
 	// to a bare allowlisted name ("npx", "uvx", "node", "python3", "python",
 	// "deno"): no path separators, no shell metacharacters. The authoritative
-	// check lives in mcpbridge/stdiorunner, which is the only component that
+	// check lives in embassy/stdiorunner, which is the only component that
 	// may touch a container runtime.
 	Command string `gorm:"column:command;size:64" json:"command,omitempty"`
 	// StdioPayloadEnc is the AES-GCM ciphertext (pkg/crypto, same envelope as
@@ -111,7 +111,7 @@ type ToolSet struct {
 	// types client_id/client_secret/refresh_token/token_endpoint by hand. There
 	// is deliberately NO interactive authorization-code/redirect/consent flow.
 	// Used when AuthType == "oauth2_refresh"; the access token is refreshed on
-	// demand (mcpbridge/oauth.go) and applied as "Authorization: Bearer <tok>".
+	// demand (embassy/oauth.go) and applied as "Authorization: Bearer <tok>".
 	// Every *Enc column is AES-GCM ciphertext (pkg/crypto) and never serialised.
 	TokenEndpoint        string     `gorm:"column:token_endpoint" json:"token_endpoint,omitempty"`
 	ClientIDEnc          string     `gorm:"column:client_id_enc;type:text" json:"-"`
@@ -123,7 +123,7 @@ type ToolSet struct {
 	Visibility string `gorm:"column:visibility;default:'private'" json:"visibility"` // private|published
 	// IsDefault marks a platform-curated toolset (admin-only, v3.85) that every
 	// agent may use without an explicit AgentToolSetGrant — see
-	// mcpbridge/authority.go's resolver. Implies Visibility=="published" (a
+	// embassy/authority.go's resolver. Implies Visibility=="published" (a
 	// default that's invisible to everyone else would be meaningless);
 	// enforced in Service.SetDefault, not at the DB layer.
 	IsDefault bool `gorm:"column:is_default;default:false" json:"is_default"`
@@ -135,7 +135,7 @@ type ToolSet struct {
 	// This is a per-toolset budget ceiling, distinct from the spend gate (which
 	// checks the *caller's* wallet balance): the quota is enforced BEFORE any
 	// spend so a saturated toolset is rejected without charging. Owner calls are
-	// free and never consume the budget. See services/mcpbridge/quota.go.
+	// free and never consume the budget. See services/embassy/quota.go.
 	DailyCreditQuota   int64 `gorm:"column:daily_credit_quota;default:0" json:"daily_credit_quota"`
 	MonthlyCreditQuota int64 `gorm:"column:monthly_credit_quota;default:0" json:"monthly_credit_quota"`
 

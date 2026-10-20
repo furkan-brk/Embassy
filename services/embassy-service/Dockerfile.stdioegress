@@ -1,0 +1,23 @@
+# Build context: services/ — egress proxy for stdio sandboxes (see
+# mcpbridge/egressproxy). Publishes NO host port; the stdiorunner attaches it to
+# each sandbox's internal network.
+ARG GO_BUILDER=agenttale/go-builder:latest
+FROM ${GO_BUILDER} AS builder
+WORKDIR /src
+
+COPY shared/ shared/
+COPY aipipeline-service/ aipipeline-service/
+COPY mcpbase-service/ mcpbase-service/
+COPY embassy-service/ embassy-service/
+
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    cd embassy-service && CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/stdioegress ./cmd/stdioegress
+
+FROM alpine:3.19@sha256:6baf43584bcb78f2e5847d1de515f23499913ac9f12bdf834811a3145eb11ca1
+RUN apk --no-cache add ca-certificates tzdata && adduser -D -H -u 10003 egress
+WORKDIR /app
+COPY --from=builder /out/stdioegress .
+USER 10003
+EXPOSE 3128
+ENV GOMEMLIMIT=102MiB GOGC=50
+CMD ["./stdioegress"]

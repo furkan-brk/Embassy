@@ -22,7 +22,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/agenttale/mcpbridge-service/mcpbridge/openapi"
+	"github.com/agenttale/embassy-service/embassy/openapi"
 	"github.com/agenttale/shared/pkg/discovery"
 	"github.com/agenttale/shared/pkg/mcp"
 	"github.com/agenttale/shared/pkg/netguard"
@@ -30,7 +30,7 @@ import (
 )
 
 const (
-	// specFetchLimit caps a single spec download (mirrors mcpbridge's limit).
+	// specFetchLimit caps a single spec download (mirrors embassy's limit).
 	specFetchLimit = 2 << 20 // 2 MiB
 	// livenessReadLimit caps the body read of the bare liveness GET — only the
 	// status matters there.

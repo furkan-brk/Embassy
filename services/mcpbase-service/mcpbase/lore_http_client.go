@@ -1,7 +1,7 @@
 package mcpbase
 
 // lore_http_client.go implements LoreContextBuilder + MemorySink over
-// lore-service's public HTTP surface for the standalone mcpbridgesvc binary
+// lore-service's public HTTP surface for the standalone embassysvc binary
 // (the monolith wires *lore.Service in-process instead). The platform side of
 // the embassy uses these to inject the agent's Lore context into the
 // assignment prompt at sync and to capture the returned report as L0 memory.

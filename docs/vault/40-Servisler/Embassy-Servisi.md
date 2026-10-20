@@ -1,0 +1,72 @@
+---
+tip: servis
+katman: backend
+durum: aktif
+etiketler: [servis, backend, mcp]
+---
+# MCP Bridge Servisi
+
+> [!info] [[MCP-Bridge]] kavramının servis gerçeklemesi: OpenAPI import → araç kaydı, `/mcp/:slug` JSON-RPC 2.0 wire, kota, metrik, auto-discovery. v3.16'da yeni servis olarak eklendi (`cmd/embassysvc/`); connector hub'ı v3.30'da kaldırıldı.
+
+| Dosya | Görev |
+|---|---|
+| `service.go` / `handler.go` | [[ToolSet]] CRUD + JSON-RPC yüzeyi |
+| `executor.go` | araç çağrısı: [[SSRF-Guard|SSRF guard]] + spend gate |
+| `quota.go` | per-toolset günlük/aylık kredi kotası (v3.20) |
+| `metrics.go` | çağrı/hata/harcama/kota metrikleri |
+| `probe.go` / `infer.go` / `validate.go` | auto-discovery: well-known probe + LLM şema çıkarımı + doğrulama (v3.18) |
+| `openapi/parse.go` | OpenAPI parser (leaf parser [[MCP-Base]] introspection'da da kullanılır) |
+| `mcp_import.go` | native-MCP import (v3.66) + dry-run önizleme + resync (v3.67) + OAuth refresh doğrulaması (v3.68) |
+| `authority.go` / `agent_grants.go` | agent ↔ toolset yetki resolver'ı + grant CRUD (v3.67) |
+| `oauth.go` | etkileşimsiz OAuth refresh-token akışı, `singleflight` korumalı (v3.68) |
+
+> [!warning] v3.30: `connector_hub.go` / `connector_handler.go` ve `connector://` yönlendirmesi [[Connector]] ile birlikte silindi.
+
+Endpoint prefix: `/api/v1/toolsets/*` + `/mcp/:slug` + `/api/v1/agents/:id/toolsets` (v3.67). Güvenlik katmanları: [[Guvenlik]].
+
+## Agent ↔ ToolSet Yetkisi (v3.67)
+
+Bir agent'ın çağırabileceği toolset kümesi artık cüzdan-geneli kuralla
+(`published || owner`) SINIRLI DEĞİL — üstüne `models.AgentToolSetGrant`
+ekleniyor. Tek resolver `authority.go`:
+
+- `VisibleToolSets(wallet)` — bugünkü cüzdan-geneli kural (agentID=0 ile
+  aynı sonucu verir, `ListToolSets`'in eski davranışı).
+- `AgentToolSets(wallet, agentID)` — agentID>0 ise grant'lerle daraltılmış
+  liste; grant TEK BAŞINA yetki vermez, toolset hâlâ `published||owner`
+  olmalı (sonradan private'a çekilmiş bir toolset'in grant'i geçersizleşir).
+- `EffectiveTools`/`CanCallTool` — `ToolSet.EnabledTools ∩ Grant.EnabledTools`
+  kesişimi (ikisi de boş = hepsi). Bozuk JSON fail-closed.
+- `Executor.Call`'daki agent kontrolü `toolEnabled`'dan hemen sonra, quota'dan
+  ÖNCE — reddedilen çağrı hiçbir kotaya girmez.
+
+Agent sahipliği modül sınırını aşıyor (mcpbridge, agent-service'i import
+edemez) — `AgentOwnerLookup` bridge-interface: monolith'te in-process,
+mikroserviste `agent-service`'in `GET /internal/agents/:id/owner`'ına HTTP.
+Lookup yoksa fail-safe: yalnız toolset sahibi grant verebilir.
+
+Tüketiciler: `assistant-service/bridge.go` (chat, opsiyonel `agent_id`),
+`mcpbridge/legend_adapter.go` + `workspace.NodeToolRunner` (Legend). **v3.68
+güncellemesi**: node-bazlı gerçek `agentID` akışı tamamlandı — `node.RefID`'den
+parse edilip `runToolLoop`'a taşınıyor (şema değişikliği gerekmedi). Ayrıca
+`NodeToolRunner` artık mikroservis modunda da wire edili (`workspace.
+HTTPToolRunner`, `cmd/workspacesvc/main.go`) — v3.66'dan devreden "yalnız
+monolith'te çalışır" açığı kapandı; `ListTools` node'un istediği slug'ları
+`?agent_id=` sonucuyla kesiştirir, `CallTool` hâlâ sunucu tarafında
+agent-seviyesi yetki uygulayamaz (`/mcp/:slug` agent context taşımıyor).
+Sprint detayı: [[Sprint-Tarihi-MOC]] → v3.67, v3.68.
+
+## Kaynak Dosyalar (repo)
+
+- `services/embassy-service/mcpbridge/` · `cmd/embassysvc/` · sprint: [[v3.15-v3.20-MCP-Bridge-Cagi]]
+
+## "Yerel komut" (stdio_mcp) — sertleştirilmiş (2026-10-12)
+
+`.mcp.json` / "Local command" girdisi bir **paket kimliğine** `(npx|uvx|deno, paket, tam sürüm)` indirgenir
+(`mcpbridge/stdio_catalog.go`); yalnız admin'in onayladığı `models.StdioPackage` kaydı çalışır ve çalışan argv kataloğun
+`CanonicalArgs`'ıdır — kullanıcının yazdığı argv asla. Çözümleme import, dry-run ve **her tool çağrısında** yapılır
+(`ErrStdioNotApproved` → 403, kredi düşmez); bu yüzden eski `stdio_mcp` satırları veri göçü olmadan güvenli.
+Uçlar: `GET /toolsets/capabilities`, `POST /toolsets/stdio/{resolve,requests}` (herkes), `…/stdio/catalog[/:id/{approve,reject}]` (admin).
+Çalıştırma tarafı: `cmd/stdiorunner` (gVisor, non-root, digest'li image, oturum başına `internal` ağ) + `cmd/stdioegress`
+(netguard'lı çıkış proxy'si) + docker-socket-proxy. Güvenlik modeli: `docs/mimari/SECURITY.md`; kurulum/doğrulama:
+`docs/deploy/STDIO_GVISOR.md`. Frontend: `toolset_import_bar.dart` (çözümleme + onay isteme), `stdio_packages_panel.dart` (admin).

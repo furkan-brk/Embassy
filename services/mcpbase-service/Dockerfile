@@ -5,12 +5,12 @@ ARG GO_BUILDER=agenttale/go-builder:latest
 FROM ${GO_BUILDER} AS builder
 WORKDIR /src
 
-# Source — mcpbase imports mcpbridge-service (MCP client/introspect), which
+# Source — mcpbase imports embassy-service (MCP client/introspect), which
 # in turn imports aipipeline-service; both sources must be present for the
 # replace directives to resolve.
 COPY shared/ shared/
 COPY aipipeline-service/ aipipeline-service/
-COPY mcpbridge-service/ mcpbridge-service/
+COPY embassy-service/ embassy-service/
 COPY mcpbase-service/ mcpbase-service/
 
 RUN --mount=type=cache,target=/root/.cache/go-build \

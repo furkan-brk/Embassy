@@ -7,7 +7,7 @@ type Completer interface {
 	Complete(ctx context.Context, prompt string) (string, error)
 }
 
-// Inference matches mcpbridge.InferenceClient (services/mcpbridge-service/mcpbridge/infer.go).
+// Inference matches embassy.InferenceClient (services/embassy-service/embassy/infer.go).
 type Inference interface {
 	Complete(ctx context.Context, system, user string) (string, error)
 }

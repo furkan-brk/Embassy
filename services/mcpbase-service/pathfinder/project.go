@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/agenttale/mcpbridge-service/mcpbridge/openapi"
+	"github.com/agenttale/embassy-service/embassy/openapi"
 	"github.com/agenttale/shared/pkg/discovery"
 )
 
