@@ -16,6 +16,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -134,6 +136,107 @@ func (b *HTTPLoreBridge) ProposeMemory(ctx context.Context, wallet, slug, conten
 		return "", err
 	}
 	return "Proposed memory submitted for approval: " + string(respBody), nil
+}
+
+// SearchMemory searches memory layers only (l1/l2/l3).
+func (b *HTTPLoreBridge) SearchMemory(ctx context.Context, wallet, slug, query, layer string, topK int) (string, error) {
+	layers := []string{"l1", "l2", "l3"}
+	if layer != "" {
+		layers = []string{layer}
+	}
+	body, err := json.Marshal(map[string]any{"query": query, "layers": layers, "top_k": topK})
+	if err != nil {
+		return "", err
+	}
+	respBody, err := b.do(ctx, http.MethodPost, "/api/v1/lore/bases/"+slug+"/search", wallet, body)
+	if err != nil {
+		return "", err
+	}
+	return string(respBody), nil
+}
+
+// GraphNeighbors inspects entity relations in Track C graph.
+func (b *HTTPLoreBridge) GraphNeighbors(ctx context.Context, wallet, slug, entity string) (string, error) {
+	path := "/api/v1/lore/bases/" + slug + "/graph/neighbors?name=" + url.QueryEscape(entity)
+	respBody, err := b.do(ctx, http.MethodGet, path, wallet, nil)
+	if err != nil {
+		return "", err
+	}
+	return string(respBody), nil
+}
+
+// SearchSkills runs hybrid search over procedural LoreSkills.
+func (b *HTTPLoreBridge) SearchSkills(ctx context.Context, wallet, slug, query string, topK int) (string, error) {
+	body, err := json.Marshal(map[string]any{"query": query, "top_k": topK})
+	if err != nil {
+		return "", err
+	}
+	respBody, err := b.do(ctx, http.MethodPost, "/api/v1/lore/bases/"+slug+"/skills/search", wallet, body)
+	if err != nil {
+		return "", err
+	}
+	return string(respBody), nil
+}
+
+// GetSkill fetches a single procedural LoreSkill by slug.
+func (b *HTTPLoreBridge) GetSkill(ctx context.Context, wallet, slug, skillSlug string) (string, error) {
+	path := "/api/v1/lore/bases/" + slug + "/skills/" + url.PathEscape(skillSlug)
+	respBody, err := b.do(ctx, http.MethodGet, path, wallet, nil)
+	if err != nil {
+		return "", err
+	}
+	return string(respBody), nil
+}
+
+// WikiSearch searches Markdown wiki pages inside the Lore.
+func (b *HTTPLoreBridge) WikiSearch(ctx context.Context, wallet, slug, query string, limit int) (string, error) {
+	path := "/api/v1/lore/bases/" + slug + "/wiki/search?q=" + url.QueryEscape(query) + "&limit=" + strconv.Itoa(limit)
+	respBody, err := b.do(ctx, http.MethodGet, path, wallet, nil)
+	if err != nil {
+		return "", err
+	}
+	return string(respBody), nil
+}
+
+// WikiRead reads a Markdown wiki page with multi-hop [[wikilink]] expansion.
+func (b *HTTPLoreBridge) WikiRead(ctx context.Context, wallet, slug, pageSlug string, hops int) (string, error) {
+	path := "/api/v1/lore/bases/" + slug + "/wiki/" + url.PathEscape(pageSlug) + "?hops=" + strconv.Itoa(hops)
+	respBody, err := b.do(ctx, http.MethodGet, path, wallet, nil)
+	if err != nil {
+		return "", err
+	}
+	return string(respBody), nil
+}
+
+// CodeSearch searches AST code symbols inside the Lore's CodeGraph.
+func (b *HTTPLoreBridge) CodeSearch(ctx context.Context, wallet, slug, query, kind string, limit int) (string, error) {
+	path := "/api/v1/lore/bases/" + slug + "/code/search?q=" + url.QueryEscape(query) +
+		"&kind=" + url.QueryEscape(kind) + "&limit=" + strconv.Itoa(limit)
+	respBody, err := b.do(ctx, http.MethodGet, path, wallet, nil)
+	if err != nil {
+		return "", err
+	}
+	return string(respBody), nil
+}
+
+// CodeCallers lists direct callers of a symbol in the CodeGraph.
+func (b *HTTPLoreBridge) CodeCallers(ctx context.Context, wallet, slug, symbol string) (string, error) {
+	path := "/api/v1/lore/bases/" + slug + "/code/callers?symbol=" + url.QueryEscape(symbol)
+	respBody, err := b.do(ctx, http.MethodGet, path, wallet, nil)
+	if err != nil {
+		return "", err
+	}
+	return string(respBody), nil
+}
+
+// CodeImpact computes the transitive reverse-call blast radius for a symbol.
+func (b *HTTPLoreBridge) CodeImpact(ctx context.Context, wallet, slug, symbol string, maxDepth int) (string, error) {
+	path := "/api/v1/lore/bases/" + slug + "/code/impact?symbol=" + url.QueryEscape(symbol) + "&depth=" + strconv.Itoa(maxDepth)
+	respBody, err := b.do(ctx, http.MethodGet, path, wallet, nil)
+	if err != nil {
+		return "", err
+	}
+	return string(respBody), nil
 }
 
 func (b *HTTPLoreBridge) do(ctx context.Context, method, path, wallet string, body []byte) ([]byte, error) {

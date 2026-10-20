@@ -62,15 +62,24 @@ func (RequireApprovalPolicy) Decide(context.Context, PolicyInput) (PolicyDecisio
 	return PolicyDecision{Action: DecisionRequireApproval}, nil
 }
 
-// InboundLimiter is the #19 hook for per-link rate limits and open-job caps
-// (reject(2)). AllowAll is the #17 default.
+// LimitInput is what the limiter sees: the sender, the job's row (already
+// inserted, so it is excluded from "other open jobs") and its on-chain size.
+type LimitInput struct {
+	From        common.Address
+	RowID       uint
+	PayloadSize uint32
+}
+
+// InboundLimiter is the #19 hook for per-link rate limits, open-job caps and
+// byte budgets (reject(2)), evaluated before any blob fetch. DBLimiter is the
+// production implementation; AllowAll is for tests.
 type InboundLimiter interface {
-	Allow(ctx context.Context, from common.Address) (bool, error)
+	Allow(ctx context.Context, in LimitInput) (bool, error)
 }
 
 type AllowAll struct{}
 
-func (AllowAll) Allow(context.Context, common.Address) (bool, error) { return true, nil }
+func (AllowAll) Allow(context.Context, LimitInput) (bool, error) { return true, nil }
 
 // DBScopeProvider reads embassy_link_scopes (written by #18 link management).
 // No row for the version ⇒ empty scope ⇒ nothing allowed.

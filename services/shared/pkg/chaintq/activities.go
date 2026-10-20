@@ -42,6 +42,11 @@ type Activities struct {
 	EmbassyRegistry EmbassyRegistryReader
 	BlobSigner      embassyblob.Signer
 	BlobDomain      embassyblob.Domain
+	// EmbassyLinks backs the E9 #18 link writes (links.go). Nil = not configured.
+	EmbassyLinks LinkWriter
+	// Registry backs this node's own EmbassyRegistry writes (E9 #20,
+	// registry_writes.go). Nil = registry not configured.
+	Registry RegistryWriter
 }
 
 // SpendCredits sends one spendCredits tx. Not retried by Temporal (see the

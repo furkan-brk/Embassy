@@ -78,6 +78,11 @@ type EmbassyJob struct {
 	Error string `gorm:"size:255" json:"error,omitempty"`
 	// DecidedBy is the operator wallet that approved/rejected an inbound job.
 	DecidedBy string `gorm:"size:42" json:"decided_by,omitempty"`
+	// AdmittedAt (inbound): when the job passed every cheap check (link,
+	// size, limits, duplicate, key) and may fetch its blob. The #19 open-job
+	// caps and byte budget count admitted rows only, so a flood that is
+	// rejected early cannot fill another peer's quota.
+	AdmittedAt *time.Time `gorm:"index" json:"admitted_at,omitempty"`
 	// ContentEnc holds the decrypted call (in) / the submitted call and later
 	// the result (out), sealed with ContentKeyEnc's data key.
 	ContentEnc       string     `gorm:"type:text" json:"-"`

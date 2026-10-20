@@ -54,6 +54,15 @@ type LoreBridge interface {
 	ListDocuments(ctx context.Context, wallet, slug string) (string, error)
 	ReadLore(ctx context.Context, wallet, slug, layer string, chunkID uint64) (string, error)
 	ProposeMemory(ctx context.Context, wallet, slug, content, sessionID string) (string, error)
+	SearchMemory(ctx context.Context, wallet, slug, query, layer string, topK int) (string, error)
+	GraphNeighbors(ctx context.Context, wallet, slug, entity string) (string, error)
+	SearchSkills(ctx context.Context, wallet, slug, query string, topK int) (string, error)
+	GetSkill(ctx context.Context, wallet, slug, skillSlug string) (string, error)
+	WikiSearch(ctx context.Context, wallet, slug, query string, topK int) (string, error)
+	WikiRead(ctx context.Context, wallet, slug, pageSlug string, hops int) (string, error)
+	CodeSearch(ctx context.Context, wallet, slug, query, kind string, topK int) (string, error)
+	CodeCallers(ctx context.Context, wallet, slug, symbol string) (string, error)
+	CodeImpact(ctx context.Context, wallet, slug, symbol string, depth int) (string, error)
 }
 
 // SetLoreBridge wires the Lore service into KindLore toolset execution.
