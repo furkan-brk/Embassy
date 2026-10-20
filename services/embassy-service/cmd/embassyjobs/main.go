@@ -1,0 +1,216 @@
+// embassyjobs is the embassy-jobs-tq worker of the chain federation (E9 #17,
+// docs/rfc/zincir-federasyonu.md §5): it runs the outbound/inbound job
+// workflows, the outbox relay that starts them, the jobs HTTP API and this
+// node's signed blob endpoint (GET /v1/blobs/{id}).
+//
+// It holds the node's X25519 encryption keyring (sealed at rest with
+// EMBASSY_KEY_ENCRYPTION_KEY) but NOT the wallet key: every on-chain write
+// and every BlobFetch signature goes to cmd/chainworker over chain-tq.
+//
+//	embassyjobs                 run the worker + HTTP server
+//	embassyjobs -genkey <ver>   create X25519 key <ver> (the keyVersion the
+//	                            registry will show after register/rotateKey,
+//	                            #20), print its public key, exit
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"log"
+	"math/big"
+	"net/http"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/agenttale/embassy-service/embassy"
+	"github.com/agenttale/embassy-service/embassyjobs"
+	"github.com/agenttale/shared/pkg/cache"
+	"github.com/agenttale/shared/pkg/config"
+	"github.com/agenttale/shared/pkg/database"
+	"github.com/agenttale/shared/pkg/embassyblob"
+	"github.com/agenttale/shared/pkg/httpserver"
+	"github.com/agenttale/shared/pkg/middleware"
+	"github.com/agenttale/shared/pkg/models"
+	"github.com/agenttale/shared/pkg/netguard"
+	"github.com/agenttale/shared/pkg/objstore"
+	"github.com/agenttale/shared/pkg/outbox"
+	"github.com/agenttale/shared/pkg/safego"
+	"github.com/agenttale/shared/pkg/temporalclient"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/gin-gonic/gin"
+	"github.com/joho/godotenv"
+	"go.temporal.io/sdk/worker"
+)
+
+func main() {
+	genKey := flag.Uint("genkey", 0, "create X25519 key with this keyVersion, print the public key and exit")
+	flag.Parse()
+
+	_ = godotenv.Load()
+	cfg := config.Load()
+	cfg.WarnStrayChainKey("embassyjobs")
+
+	if cfg.EmbassyKeyEncryptionKey == "" {
+		log.Fatal("embassyjobs: EMBASSY_KEY_ENCRYPTION_KEY is required (it seals the X25519 keys and decrypted job content at rest; keep it out of the DB)")
+	}
+	database.ConnectWithRetry(cfg.PostgresDSN)
+	migrate()
+
+	keys := &embassyjobs.KeyringStore{DB: database.DB, KEK: cfg.EmbassyKeyEncryptionKey}
+	kr, err := keys.Load(context.Background(), cfg.EmbassyKeyGrace, cfg.EmbassyBlobTTL)
+	if err != nil {
+		log.Fatalf("embassyjobs: keyring: %v", err)
+	}
+	if *genKey > 0 {
+		pub, err := keys.Rotate(context.Background(), kr, uint32(*genKey), false, time.Now())
+		if err != nil {
+			log.Fatalf("embassyjobs: genkey: %v", err)
+		}
+		fmt.Printf("keyVersion=%d encPubKey=%s\n", *genKey, pub.Hex())
+		return
+	}
+
+	switch {
+	case !cfg.UseTemporal:
+		log.Fatal("embassyjobs: USE_TEMPORAL=true is required (jobs are Temporal workflows; chain writes go through chain-tq)")
+	case !common.IsHexAddress(cfg.EmbassyJobsAddress) || cfg.EmbassyRegistryAddress == "":
+		log.Fatal("embassyjobs: EMBASSY_JOBS_ADDRESS and EMBASSY_REGISTRY_ADDRESS are required")
+	case !common.IsHexAddress(cfg.EmbassyNodeAddress):
+		log.Fatal("embassyjobs: EMBASSY_NODE_ADDRESS (this node's wallet address — public, the key stays in chainworker) is required")
+	}
+	if v, _, err := kr.Current(); err != nil {
+		log.Print("[embassyjobs] WARNING: no X25519 key yet — inbound jobs will be rejected (6). Create one with -genkey and register it (#20).")
+	} else {
+		log.Printf("[embassyjobs] keyring loaded, current keyVersion=%d", v)
+	}
+	self := common.HexToAddress(cfg.EmbassyNodeAddress)
+
+	var obj embassyblob.ObjectStore
+	if cfg.MinioEndpoint != "" {
+		s, err := objstore.New(cfg.MinioEndpoint, cfg.MinioAccessKey, cfg.MinioSecretKey, cfg.EmbassyBlobBucket)
+		if err != nil {
+			log.Fatalf("embassyjobs: object store: %v", err)
+		}
+		obj = s
+	} else {
+		d, err := embassyblob.NewDirStore(cfg.EmbassyBlobDir)
+		if err != nil {
+			log.Fatalf("embassyjobs: blob dir: %v", err)
+		}
+		obj = d
+		log.Printf("[embassyjobs] MINIO_ENDPOINT empty — blobs on disk at %s", cfg.EmbassyBlobDir)
+	}
+	blobs, err := embassyblob.New(obj, &embassyjobs.DBCatalog{DB: database.DB},
+		embassyblob.Options{TTL: cfg.EmbassyBlobTTL, MaxBlobBytes: int64(cfg.EmbassyMaxBlobBytes)})
+	if err != nil {
+		log.Fatalf("embassyjobs: blob store: %v", err)
+	}
+
+	// Local tool execution for inbound jobs: embassy-service's own Executor.
+	toolSvc := embassy.NewService(cache.NewStore(), cfg.ToolsetEncryptionKey, cfg.AllowedToolCIDRs)
+	exec := embassy.NewExecutor(toolSvc, nil)
+	exec.SetLoreBridge(embassy.NewHTTPLoreBridge(cfg.LoreServiceURL))
+
+	chainID := big.NewInt(cfg.MonadChainID)
+	jobsAddr := common.HexToAddress(cfg.EmbassyJobsAddress)
+	acts := &embassyjobs.Activities{
+		DB: database.DB, Blobs: blobs, Keyring: kr, KEK: cfg.EmbassyKeyEncryptionKey,
+		Self: self, ChainID: chainID, JobsContract: jobsAddr,
+		Guard:        netguard.New(cfg.AllowedToolCIDRs),
+		HTTPClient:   &http.Client{Timeout: 30 * time.Second},
+		MaxBlobBytes: int64(cfg.EmbassyMaxBlobBytes), InboundTTL: cfg.EmbassyInboundTTL,
+		Scopes:  &embassyjobs.DBScopeProvider{DB: database.DB},
+		Policy:  embassyjobs.RequireApprovalPolicy{},
+		Limiter: embassyjobs.AllowAll{},
+		Runner:  &executorRunner{svc: toolSvc, exec: exec},
+		Settings: embassyjobs.Settings{Self: self.Hex(), ChainQueue: cfg.TemporalChainQueue,
+			OpenTimeout: cfg.EmbassyJobOpenTimeout, JobTimeout: cfg.EmbassyJobTimeout, ApprovalTimeout: cfg.EmbassyApprovalTimeout},
+	}
+
+	tc, err := temporalclient.Dial(cfg)
+	if err != nil {
+		log.Fatalf("embassyjobs: temporal: %v", err)
+	}
+	defer tc.Close()
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	relay := outbox.NewRelay(database.DB, map[string]outbox.Handler{
+		embassyjobs.TopicJobSubmit: embassyjobs.SubmitHandler(tc, cfg.EmbassyJobsQueue),
+	}, outbox.Options{})
+	safego.Go("embassyjobs-outbox", func() { relay.Run(ctx) })
+
+	sweeper := &embassyjobs.Sweeper{DB: database.DB, Blobs: blobs, Keyring: kr, KeyStore: keys}
+	safego.Go("embassyjobs-sweeper", func() { sweeper.Run(ctx, 10*time.Minute) })
+
+	svc := &embassyjobs.JobsService{DB: database.DB, KEK: cfg.EmbassyKeyEncryptionKey, Self: self, Temporal: tc, Notify: relay.Notify}
+	blobHandler, err := embassyblob.NewHandler(embassyblob.HandlerConfig{Store: blobs,
+		Jobs:   &embassyjobs.DBJobLookup{DB: database.DB, Self: self},
+		Domain: embassyblob.Domain{ChainID: chainID, Jobs: jobsAddr}, Self: self})
+	if err != nil {
+		log.Fatalf("embassyjobs: blob handler: %v", err)
+	}
+	// Two listeners on purpose: the jobs API trusts the gateway-injected
+	// X-Wallet-Address header and must stay internal, while /v1/blobs is the
+	// one cross-site route (APISIX publishes it, #20). Sharing a port would
+	// turn a mis-scoped edge route into an auth bypass.
+	api := setupAPIRouter(&embassyjobs.Handler{Svc: svc, IsAdmin: cfg.IsAdminWallet})
+	safego.Go("embassyjobs-api", func() {
+		log.Printf("[embassyjobs] internal jobs API on :%s", cfg.EmbassyJobsPort)
+		if err := httpserver.New(":"+cfg.EmbassyJobsPort, api).ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("embassyjobs: api: %v", err)
+		}
+	})
+	safego.Go("embassyjobs-blobs", func() {
+		log.Printf("[embassyjobs] blob endpoint on :%s%s{id}", cfg.EmbassyBlobPort, embassyblob.PathPrefix)
+		if err := httpserver.New(":"+cfg.EmbassyBlobPort, setupBlobRouter(blobHandler)).ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("embassyjobs: blobs: %v", err)
+		}
+	})
+
+	w := worker.New(tc, cfg.EmbassyJobsQueue, worker.Options{})
+	embassyjobs.Register(w, acts)
+	log.Printf("embassyjobs polling queue=%s node=%s jobs=%s", cfg.EmbassyJobsQueue, self.Hex(), jobsAddr.Hex())
+	if err := w.Run(worker.InterruptCh()); err != nil {
+		log.Fatalf("embassyjobs: worker stopped: %v", err)
+	}
+}
+
+func migrate() {
+	if err := database.DB.AutoMigrate(&models.EmbassyJob{}, &models.EmbassyJobEvent{}, &models.EmbassyNodeKey{},
+		&models.EmbassyLinkScope{}, &models.EmbassyBlob{}, &models.OutboxEvent{}); err != nil {
+		log.Fatalf("embassyjobs: migrate: %v", err)
+	}
+}
+
+func health(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"status": "ok", "service": "embassyjobs", "db_ready": database.IsReady()})
+}
+
+func setupAPIRouter(h *embassyjobs.Handler) *gin.Engine {
+	r := gin.New()
+	middleware.ApplyTrustedProxies(r)
+	r.Use(middleware.SecureLogger(), gin.Recovery())
+	r.Use(func(c *gin.Context) {
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 2<<20)
+		c.Next()
+	})
+	embassyjobs.RegisterRoutes(r.Group("/api/v1"), h, middleware.InternalAuth())
+	r.GET("/health", health)
+	return r
+}
+
+// setupBlobRouter serves ONLY the signed blob route (ADR §6.2): read-only,
+// the same 404 for every failure, no-store, no CORS. Nothing here reads
+// identity headers.
+func setupBlobRouter(blobs http.Handler) *gin.Engine {
+	r := gin.New()
+	middleware.ApplyTrustedProxies(r)
+	r.Use(gin.Recovery())
+	r.GET(embassyblob.PathPrefix+":id", gin.WrapH(blobs))
+	r.GET("/health", health)
+	return r
+}

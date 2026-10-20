@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/agenttale/shared/pkg/chain"
+	"github.com/agenttale/shared/pkg/embassyblob"
 	"github.com/ethereum/go-ethereum/common"
 	"go.temporal.io/sdk/temporal"
 	"gorm.io/gorm"
@@ -33,6 +34,14 @@ type Activities struct {
 	// ApplyReconcile repairs rows). Nil = reconciliation not configured here.
 	Chain TxChecker
 	DB    *gorm.DB
+	// EmbassyJobs / EmbassyRegistry back the E9 #17 job writes and the reads
+	// the jobs worker needs (the chain clients require the wallet key, so
+	// even reads run here). BlobSigner signs ONLY BlobFetch digests it builds
+	// itself (BlobDomain) — never a caller-supplied digest. Nil = not configured.
+	EmbassyJobs     EmbassyJobsWriter
+	EmbassyRegistry EmbassyRegistryReader
+	BlobSigner      embassyblob.Signer
+	BlobDomain      embassyblob.Domain
 }
 
 // SpendCredits sends one spendCredits tx. Not retried by Temporal (see the

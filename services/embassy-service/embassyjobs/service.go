@@ -1,0 +1,362 @@
+package embassyjobs
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/agenttale/shared/pkg/embassyblob"
+	"github.com/agenttale/shared/pkg/embassycrypto"
+	"github.com/agenttale/shared/pkg/models"
+	"github.com/agenttale/shared/pkg/outbox"
+	"github.com/ethereum/go-ethereum/common"
+	"go.temporal.io/api/serviceerror"
+	"go.temporal.io/sdk/client"
+	"gorm.io/gorm"
+)
+
+// TopicJobSubmit is the outbox topic Submit emits; its relay handler starts
+// OutboundJobWorkflow. The payload carries ids only (no call content).
+const TopicJobSubmit = "embassy.job.submit"
+
+// SubmitPayload is the outbox body.
+type SubmitPayload struct {
+	RowID      uint   `json:"row_id"`
+	Peer       string `json:"peer"`
+	WorkflowID string `json:"workflow_id"`
+}
+
+// MaxCallBytes caps a submitted call's JSON (the envelope adds overhead and is
+// bounded again by EMBASSY_MAX_BLOB_BYTES when sealed).
+const MaxCallBytes = 1 << 20
+
+// Service errors (mapped to HTTP statuses by the handler).
+var (
+	ErrNotFound    = errors.New("embassyjobs: job not found")
+	ErrBadRequest  = errors.New("embassyjobs: invalid request")
+	ErrConflict    = errors.New("embassyjobs: job is not in a state that allows this")
+	ErrUnavailable = errors.New("embassyjobs: workflow engine unavailable")
+)
+
+// Signaler is the slice of client.Client the service uses to reach workflows.
+type Signaler interface {
+	SignalWorkflow(ctx context.Context, workflowID, runID, signalName string, arg interface{}) error
+}
+
+// JobsService is the entry point for local callers: the HTTP API, and
+// agent/Legend/assistant through CallRemote (via a bridge interface in their
+// own module — they never import this package).
+type JobsService struct {
+	DB       *gorm.DB
+	KEK      string
+	Self     common.Address
+	Temporal Signaler
+	// Notify wakes the in-process outbox relay after a commit (optional).
+	Notify func()
+	// PollEvery is CallRemote's row poll interval (default 500ms).
+	PollEvery time.Duration
+}
+
+// JobView is the API shape of a job. Result is present only for the
+// requester of a completed outbound job whose content was not shredded yet.
+type JobView struct {
+	models.EmbassyJob
+	Result *Result `json:"result,omitempty"`
+}
+
+// Submit records an outbound job and its outbox event in ONE transaction; the
+// relay then starts OutboundJobWorkflow. The call is sealed into the row
+// (KEK + per-row key), never put in the outbox payload or workflow input.
+func (s *JobsService) Submit(ctx context.Context, wallet, peer, tool string, args map[string]any) (*models.EmbassyJob, error) {
+	wallet = strings.ToLower(strings.TrimSpace(wallet))
+	if wallet == "" {
+		return nil, fmt.Errorf("%w: wallet required", ErrBadRequest)
+	}
+	if !common.IsHexAddress(peer) {
+		return nil, fmt.Errorf("%w: peer must be a node address", ErrBadRequest)
+	}
+	peerAddr := common.HexToAddress(peer)
+	if peerAddr == s.Self || peerAddr == (common.Address{}) {
+		return nil, fmt.Errorf("%w: peer must be another node", ErrBadRequest)
+	}
+	if _, _, ok := SplitTool(tool); !ok {
+		return nil, fmt.Errorf("%w: tool must be \"<toolset>/<tool>\"", ErrBadRequest)
+	}
+	if args == nil {
+		args = map[string]any{}
+	}
+	nonce, err := newNonce()
+	if err != nil {
+		return nil, err
+	}
+	plain, err := json.Marshal(Call{V: callVersion, Tool: tool, Args: args, RequestNonce: nonce})
+	if err != nil {
+		return nil, fmt.Errorf("%w: args are not JSON-encodable", ErrBadRequest)
+	}
+	defer clear(plain)
+	if len(plain) > MaxCallBytes {
+		return nil, fmt.Errorf("%w: call exceeds %d bytes", ErrBadRequest, MaxCallBytes)
+	}
+	if _, err := embassycrypto.BucketSize(len(plain)); err != nil {
+		return nil, fmt.Errorf("%w: call too large", ErrBadRequest)
+	}
+	content, key, err := sealContent(s.KEK, plain)
+	if err != nil {
+		return nil, err
+	}
+	row := &models.EmbassyJob{Direction: models.EmbassyJobOut, Peer: peerAddr.Hex(), State: models.EmbassyJobSubmitted,
+		Tool: tool, RequestNonce: nonce, RequesterWallet: wallet, ContentEnc: content, ContentKeyEnc: key}
+	err = s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(row).Error; err != nil {
+			return err
+		}
+		row.WorkflowID = SubmitWorkflowPrefix + strconv.FormatUint(uint64(row.ID), 10) + "-" + nonce[:8]
+		if err := tx.Model(row).Update("workflow_id", row.WorkflowID).Error; err != nil {
+			return err
+		}
+		return outbox.Emit(tx, TopicJobSubmit, strconv.FormatUint(uint64(row.ID), 10),
+			SubmitPayload{RowID: row.ID, Peer: row.Peer, WorkflowID: row.WorkflowID})
+	})
+	if err != nil {
+		return nil, err
+	}
+	if s.Notify != nil {
+		s.Notify()
+	}
+	return row, nil
+}
+
+// SubmitHandler is the outbox handler for TopicJobSubmit.
+func SubmitHandler(c outbox.WorkflowStarter, queue string) outbox.Handler {
+	return outbox.StartWorkflow(c, func(ev outbox.Event) (outbox.WorkflowStart, error) {
+		var p SubmitPayload
+		if err := ev.Decode(&p); err != nil {
+			return outbox.WorkflowStart{}, err
+		}
+		if p.RowID == 0 || p.WorkflowID == "" || !common.IsHexAddress(p.Peer) {
+			return outbox.WorkflowStart{}, errors.New("incomplete submit payload")
+		}
+		return outbox.WorkflowStart{
+			Options:  client.StartWorkflowOptions{ID: p.WorkflowID, TaskQueue: queue},
+			Workflow: OutboundJobWorkflow,
+			Args:     []interface{}{OutboundInput{RowID: p.RowID, Peer: p.Peer}},
+		}, nil
+	})
+}
+
+// List returns jobs visible to wallet: its own outbound jobs; admins (node
+// operators) also see every inbound job. direction "" = both.
+func (s *JobsService) List(ctx context.Context, wallet, direction string, admin bool, limit int) ([]models.EmbassyJob, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	q := s.DB.WithContext(ctx).Model(&models.EmbassyJob{}).Order("id DESC").Limit(limit)
+	own := "direction = ? AND requester_wallet = ?"
+	switch {
+	case direction == models.EmbassyJobOut:
+		q = q.Where(own, models.EmbassyJobOut, strings.ToLower(wallet))
+	case direction == models.EmbassyJobIn && admin:
+		q = q.Where("direction = ?", models.EmbassyJobIn)
+	case direction == models.EmbassyJobIn:
+		return []models.EmbassyJob{}, nil
+	case admin:
+		q = q.Where("("+own+") OR direction = ?", models.EmbassyJobOut, strings.ToLower(wallet), models.EmbassyJobIn)
+	default:
+		q = q.Where(own, models.EmbassyJobOut, strings.ToLower(wallet))
+	}
+	var rows []models.EmbassyJob
+	return rows, q.Find(&rows).Error
+}
+
+// Get returns one job if wallet may see it (owner of an outbound job, or an
+// admin for inbound jobs). Anything else is ErrNotFound (no existence leak).
+func (s *JobsService) Get(ctx context.Context, wallet string, id uint, admin bool) (*JobView, error) {
+	row, err := s.visible(ctx, wallet, id, admin)
+	if err != nil {
+		return nil, err
+	}
+	v := &JobView{EmbassyJob: *row}
+	if row.Direction == models.EmbassyJobOut && row.State == models.EmbassyJobCompleted &&
+		row.RequesterWallet == strings.ToLower(wallet) {
+		if plain, err := openContent(s.KEK, row.ContentEnc, row.ContentKeyEnc); err == nil {
+			var res Result
+			if json.Unmarshal(plain, &res) == nil {
+				v.Result = &res
+			}
+			clear(plain)
+		}
+	}
+	return v, nil
+}
+
+func (s *JobsService) visible(ctx context.Context, wallet string, id uint, admin bool) (*models.EmbassyJob, error) {
+	var row models.EmbassyJob
+	err := s.DB.WithContext(ctx).Where("id = ?", id).Take(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case row.Direction == models.EmbassyJobOut && row.RequesterWallet == strings.ToLower(wallet):
+	case row.Direction == models.EmbassyJobIn && admin:
+	default:
+		return nil, ErrNotFound
+	}
+	return &row, nil
+}
+
+// Cancel asks the job's workflow to cancel. Only a not-yet-accepted outbound
+// job can be cancelled (ADR §5.3; the workflow re-checks on-chain).
+func (s *JobsService) Cancel(ctx context.Context, wallet string, id uint) (*models.EmbassyJob, error) {
+	row, err := s.visible(ctx, wallet, id, false)
+	if err != nil {
+		return nil, err
+	}
+	switch row.State {
+	case models.EmbassyJobSubmitted, models.EmbassyJobCreating, models.EmbassyJobOpen:
+	default:
+		return nil, ErrConflict
+	}
+	if err := s.signal(ctx, row.WorkflowID, SignalCancel, struct{}{}); err != nil {
+		return nil, err
+	}
+	return row, nil
+}
+
+// Decide sends the operator's verdict to an inbound job waiting for approval.
+func (s *JobsService) Decide(ctx context.Context, operator string, id uint, approve bool, reason uint8) (*models.EmbassyJob, error) {
+	row, err := s.visible(ctx, operator, id, true)
+	if err != nil {
+		return nil, err
+	}
+	if row.Direction != models.EmbassyJobIn || row.State != models.EmbassyJobWaitingApproval {
+		return nil, ErrConflict
+	}
+	if !approve && reason > 8 {
+		return nil, fmt.Errorf("%w: unknown reason code", ErrBadRequest)
+	}
+	sig := ApproveSignal{Approve: approve, Reason: reason, Operator: strings.ToLower(operator)}
+	if err := s.signal(ctx, row.WorkflowID, SignalApprove, sig); err != nil {
+		return nil, err
+	}
+	return row, nil
+}
+
+func (s *JobsService) signal(ctx context.Context, workflowID, name string, arg interface{}) error {
+	if s.Temporal == nil || workflowID == "" {
+		return ErrUnavailable
+	}
+	err := s.Temporal.SignalWorkflow(ctx, workflowID, "", name, arg)
+	var nf *serviceerror.NotFound
+	if errors.As(err, &nf) {
+		return ErrConflict // workflow already finished (or not started yet)
+	}
+	if err != nil {
+		log.Printf("[embassyjobs] signal %s to %s failed: %v", name, workflowID, err)
+		return ErrUnavailable
+	}
+	return nil
+}
+
+// CallRemote submits a call to peer and waits up to wait for its end. It is
+// the synchronous surface for agent / Legend / assistant (bridged into their
+// modules by an interface). A job that is still running when wait passes is
+// returned as is; the caller can poll Get later.
+func (s *JobsService) CallRemote(ctx context.Context, wallet, peer, tool string, args map[string]any, wait time.Duration) (*JobView, error) {
+	row, err := s.Submit(ctx, wallet, peer, tool, args)
+	if err != nil {
+		return nil, err
+	}
+	every := s.PollEvery
+	if every <= 0 {
+		every = 500 * time.Millisecond
+	}
+	deadline := time.Now().Add(wait)
+	for {
+		v, err := s.Get(ctx, wallet, row.ID, false)
+		if err != nil {
+			return nil, err
+		}
+		if models.EmbassyJobTerminal(v.State) || !time.Now().Before(deadline) {
+			return v, nil
+		}
+		select {
+		case <-ctx.Done():
+			return v, ctx.Err()
+		case <-time.After(every):
+		}
+	}
+}
+
+// ── TTL cleanup ────────────────────────────────────────────────────────────
+
+// Sweeper deletes what the ADR says must not outlive its TTL (K5, §6.3, §10):
+// decrypted row content (crypto-shred), sent blobs, and retired keys.
+type Sweeper struct {
+	DB       *gorm.DB
+	Blobs    *embassyblob.Store
+	Keyring  *embassycrypto.Keyring
+	KeyStore *KeyringStore
+}
+
+// SweepResult counts what one pass removed.
+type SweepResult struct {
+	Shredded int64
+	Blobs    int
+	Keys     []uint32
+}
+
+// Sweep runs one pass at now.
+func (w *Sweeper) Sweep(ctx context.Context, now time.Time) (SweepResult, error) {
+	var res SweepResult
+	var errs []error
+	now = now.UTC()
+	q := w.DB.WithContext(ctx).Model(&models.EmbassyJob{}).
+		Where("content_expires_at IS NOT NULL AND content_expires_at <= ? AND shredded_at IS NULL", now).
+		Updates(map[string]any{"content_enc": "", "content_key_enc": "", "shredded_at": now})
+	if q.Error != nil {
+		errs = append(errs, q.Error)
+	}
+	res.Shredded = q.RowsAffected
+	if w.Blobs != nil {
+		n, err := w.Blobs.Sweep(ctx, now)
+		res.Blobs = n
+		if err != nil {
+			errs = append(errs, err)
+		}
+	}
+	if w.Keyring != nil {
+		res.Keys = w.Keyring.Prune(now)
+		if len(res.Keys) > 0 && w.KeyStore != nil {
+			if err := w.KeyStore.Save(ctx, w.Keyring); err != nil {
+				errs = append(errs, err)
+			}
+		}
+	}
+	return res, errors.Join(errs...)
+}
+
+// Run sweeps every interval until ctx ends.
+func (w *Sweeper) Run(ctx context.Context, every time.Duration) {
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		if res, err := w.Sweep(ctx, time.Now()); err != nil {
+			log.Printf("[embassyjobs] sweep: %v", err)
+		} else if res.Shredded+int64(res.Blobs)+int64(len(res.Keys)) > 0 {
+			log.Printf("[embassyjobs] sweep: shredded=%d blobs=%d keys=%v", res.Shredded, res.Blobs, res.Keys)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}

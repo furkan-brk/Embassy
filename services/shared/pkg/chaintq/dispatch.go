@@ -44,6 +44,14 @@ type JobEvent struct {
 	OK           bool   `json:"ok,omitempty"`
 	TxHash       string `json:"tx_hash"`
 	Block        uint64 `json:"block"`
+	// JobCreated fields (E9 #17: the inbound workflow needs them for the
+	// cheap checks and the AAD; they are public on-chain data).
+	LinkVersion   uint32 `json:"link_version,omitempty"`
+	ToKeyVersion  uint32 `json:"to_key_version,omitempty"`
+	PayloadHash   string `json:"payload_hash,omitempty"` // 32-byte hex, no 0x
+	PayloadBlobID string `json:"payload_blob_id,omitempty"`
+	PayloadSize   uint32 `json:"payload_size,omitempty"`
+	LogIndex      uint   `json:"log_index,omitempty"`
 }
 
 // OutboundJobWorkflowID / InboundJobWorkflowID are the deterministic IDs of the
@@ -51,6 +59,11 @@ type JobEvent struct {
 // so a replayed log reaches the same workflow, and start is REJECT_DUPLICATE.
 func OutboundJobWorkflowID(jobID string) string { return "embassy-job-out-" + jobID }
 func InboundJobWorkflowID(jobID string) string  { return "embassy-job-in-" + jobID }
+
+// InboundJobWorkflowName is the registered type name of the receiver's job
+// workflow (embassy-service/embassyjobs). The chain worker starts it by NAME
+// so aipipeline-service does not import embassy-service (bridge rule).
+const InboundJobWorkflowName = "EmbassyInboundJob"
 
 // temporalAPI is the slice of client.Client the dispatcher uses (fakeable).
 type temporalAPI interface {
@@ -66,6 +79,12 @@ type temporalAPI interface {
 //   - JobAccepted/Rejected/Completed, From == Self → signal embassy-job-out-<id>
 //   - JobCancelled, To == Self    → signal embassy-job-in-<id>
 //
+// E9 #17 adds, additively: the receiver also gets its OWN finalized
+// JobAccepted/Rejected/Completed (To == Self → embassy-job-in-<id>; B runs the
+// tool only after its finalized JobAccepted), the sender gets JobCancelled
+// (From == Self), and every job event involving Self is first handed to Record
+// (the node's event index, from which a workflow that missed a signal catches up).
+//
 // Signals to a workflow that does not exist (job from before this node's
 // workflows, already finished) are dropped, not retried: the chain is the
 // source of truth and a missing workflow has nothing left to wake.
@@ -80,6 +99,11 @@ type Dispatcher struct {
 	// OnLink receives link/registry events involving Self (#18 link management).
 	// Optional; an error is returned to the listener, which retries the log.
 	OnLink func(ctx context.Context, l types.Log) error
+	// Record, when set, receives every job event involving Self (JobCreated
+	// in both directions included) BEFORE any start/signal. An error is
+	// returned to the listener, which retries the log. Must be idempotent
+	// (key: TxHash + LogIndex). See RecordJobEvents.
+	Record func(ctx context.Context, e JobEvent) error
 }
 
 // Handle is the LogHandler to give to a Listener.
@@ -93,46 +117,87 @@ func (d *Dispatcher) Handle(ctx context.Context, l types.Log) error {
 		if err != nil {
 			return dropMalformed(err)
 		}
-		if ev.To != d.Self {
+		if ev.To != d.Self && ev.From != d.Self {
 			return nil
 		}
-		return d.startInbound(ctx, ev)
+		e := d.event(JobEvent{
+			Kind: JobEventCreated, LinkVersion: ev.LinkVersion, ToKeyVersion: ev.ToKeyVersion,
+			PayloadHash: hex.EncodeToString(ev.PayloadHash[:]), PayloadBlobID: hex.EncodeToString(ev.PayloadBlobID[:]),
+			PayloadSize: ev.PayloadSize,
+		}, ev.JobID, ev.From, ev.To, l)
+		if err := d.record(ctx, e); err != nil {
+			return err
+		}
+		if ev.To != d.Self {
+			return nil // our own outbound job: indexed only
+		}
+		return d.startInbound(ctx, e)
 	case chain.TopicJobAccepted:
 		ev, err := chain.ParseJobAccepted(l)
 		if err != nil {
 			return dropMalformed(err)
 		}
-		return d.signalOut(ctx, JobEvent{Kind: JobEventAccepted}, ev.JobID, ev.From, ev.To, l)
+		return d.route(ctx, d.event(JobEvent{Kind: JobEventAccepted}, ev.JobID, ev.From, ev.To, l), true, true)
 	case chain.TopicJobRejected:
 		ev, err := chain.ParseJobRejected(l)
 		if err != nil {
 			return dropMalformed(err)
 		}
-		return d.signalOut(ctx, JobEvent{Kind: JobEventRejected, ReasonCode: ev.ReasonCode}, ev.JobID, ev.From, ev.To, l)
+		return d.route(ctx, d.event(JobEvent{Kind: JobEventRejected, ReasonCode: ev.ReasonCode}, ev.JobID, ev.From, ev.To, l), true, true)
 	case chain.TopicJobCancelled:
 		ev, err := chain.ParseJobCancelled(l)
 		if err != nil {
 			return dropMalformed(err)
 		}
-		if ev.To != d.Self {
-			return nil
-		}
-		return d.signal(ctx, InboundJobWorkflowID(ev.JobID.String()), d.event(JobEvent{Kind: JobEventCancelled}, ev.JobID, ev.From, ev.To, l))
+		return d.route(ctx, d.event(JobEvent{Kind: JobEventCancelled}, ev.JobID, ev.From, ev.To, l), true, true)
 	case chain.TopicJobCompleted:
 		ev, err := chain.ParseJobCompleted(l)
 		if err != nil {
 			return dropMalformed(err)
 		}
-		return d.signalOut(ctx, JobEvent{
+		return d.route(ctx, d.event(JobEvent{
 			Kind: JobEventCompleted, OK: ev.OK, ResultSize: ev.ResultSize,
 			ResultHash: hex.EncodeToString(ev.ResultHash[:]), ResultBlobID: hex.EncodeToString(ev.ResultBlobID[:]),
-		}, ev.JobID, ev.From, ev.To, l)
+		}, ev.JobID, ev.From, ev.To, l), true, true)
 	default:
 		if d.OnLink != nil {
 			return d.OnLink(ctx, l)
 		}
 		return nil
 	}
+}
+
+// route records a job transition and signals the workflow(s) of this node
+// that drive the job: embassy-job-out-<id> when we sent it, embassy-job-in-<id>
+// when we received it.
+func (d *Dispatcher) route(ctx context.Context, e JobEvent, toOut, toIn bool) error {
+	self := d.Self.Hex()
+	mine := e.From == self || e.To == self
+	if !mine {
+		return nil
+	}
+	if err := d.record(ctx, e); err != nil {
+		return err
+	}
+	if toOut && e.From == self {
+		if err := d.signal(ctx, OutboundJobWorkflowID(e.JobID), e); err != nil {
+			return err
+		}
+	}
+	if toIn && e.To == self {
+		return d.signal(ctx, InboundJobWorkflowID(e.JobID), e)
+	}
+	return nil
+}
+
+func (d *Dispatcher) record(ctx context.Context, e JobEvent) error {
+	if d.Record == nil {
+		return nil
+	}
+	if err := d.Record(ctx, e); err != nil {
+		return fmt.Errorf("record job %s %s: %w", e.JobID, e.Kind, err)
+	}
+	return nil
 }
 
 // dropMalformed: a log that does not decode can never succeed on retry, and
@@ -151,25 +216,15 @@ func (d *Dispatcher) queue() string {
 
 func (d *Dispatcher) event(e JobEvent, id *big.Int, from, to common.Address, l types.Log) JobEvent {
 	e.JobID, e.From, e.To = id.String(), from.Hex(), to.Hex()
-	e.TxHash, e.Block = l.TxHash.Hex(), l.BlockNumber
+	e.TxHash, e.Block, e.LogIndex = l.TxHash.Hex(), l.BlockNumber, l.Index
 	return e
 }
 
-func (d *Dispatcher) signalOut(ctx context.Context, e JobEvent, id *big.Int, from, to common.Address, l types.Log) error {
-	if from != d.Self {
-		return nil
-	}
-	return d.signal(ctx, OutboundJobWorkflowID(id.String()), d.event(e, id, from, to, l))
-}
-
-func (d *Dispatcher) startInbound(ctx context.Context, ev *chain.JobCreatedEvent) error {
+func (d *Dispatcher) startInbound(ctx context.Context, payload JobEvent) error {
 	if d.InboundWorkflow == nil {
-		log.Printf("[chain-dispatch] job %s addressed to this node but no inbound workflow is registered — skipped", ev.JobID)
+		log.Printf("[chain-dispatch] job %s addressed to this node but no inbound workflow is registered — skipped", payload.JobID)
 		return nil
 	}
-	payload := d.event(JobEvent{
-		Kind: JobEventCreated,
-	}, ev.JobID, ev.From, ev.To, ev.Raw)
 	_, err := d.Temporal.ExecuteWorkflow(ctx, client.StartWorkflowOptions{
 		ID:                                       InboundJobWorkflowID(payload.JobID),
 		TaskQueue:                                d.queue(),

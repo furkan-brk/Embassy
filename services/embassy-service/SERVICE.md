@@ -158,3 +158,33 @@ tükenirse `Spend` başarısız oluyor; çağrı geri alınmıyor, satır
 `GET /toolsets/:slug/calls?status=spend-failed` ile listelenebiliyor. Bu
 bilinçli bir tasarım kararı ve dokümante edilmiş; bir kusur olarak değil,
 mutabakat gerektiren bir operasyonel yük olarak kaydedildi.
+
+## Embassy işleri — `embassyjobs` + `cmd/embassyjobs` (E9 #17, 2026-10-20)
+
+Kurumlar arası iş akışı (ADR `docs/rfc/zincir-federasyonu.md` §5). Aynı modülde,
+ayrı paket + ayrı binary; `embassy/` paketinin içine dokunmaz, yalnız
+`Executor.Call`'ı `LocalToolRunner` adaptörüyle çağırır (`cmd/embassyjobs/runner.go`).
+Vault: `docs/vault/40-Servisler/Embassy-Isler.md`.
+
+- **Binary:** `cmd/embassyjobs` — `embassy-jobs-tq` worker'ı (3 workflow + aktiviteler),
+  outbox relay'i (`embassy.job.submit`), iç iş API'si `:8097` (`X-Wallet-Address`'e güvenir,
+  yayımlanmaz) ve **ayrı dinleyicide** imzalı blob uç noktası `:8098` (`GET /v1/blobs/{id}`,
+  sitelerarası tek rota). `-genkey <ver>` X25519 anahtarı üretip açık anahtarı yazar.
+  Docker: `embassy-service/embassyjobs.Dockerfile`; compose bileşeni `embassyjobs` (opt-in, hiçbir profilde yok).
+- **Workflow'lar:** `OutboundJobWorkflow` (`embassy-job-sub-<row>-<nonce>`) → createJob sonrası çocuk
+  `OutboundWatchWorkflow` (`embassy-job-out-<jobId>`); `InboundJobWorkflow` (`embassy-job-in-<jobId>`,
+  chainworker Dispatcher'ı adıyla başlatır: `chaintq.InboundJobWorkflowName`).
+- **Zincir:** bütün yazımlar ve BlobFetch imzası `chain-tq`'da (`chaintq.Activities.CreateJob…CompleteJob`,
+  `EmbassyNode`, `EmbassyLink`, `SignBlobFetch`); bu süreç cüzdan anahtarı tutmaz.
+- **HTTP:** `POST/GET /api/v1/embassy/jobs`, `GET /api/v1/embassy/jobs/:id`, `POST …/:id/cancel`,
+  operatör (admin): `POST …/:id/approve|reject`. Cüzdan yalnız kendi giden işlerini görür; gelen işler admin'e.
+- **Gerekli env:** `USE_TEMPORAL=true`, `EMBASSY_JOBS_ADDRESS`, `EMBASSY_REGISTRY_ADDRESS`,
+  `EMBASSY_NODE_ADDRESS` (açık adres), `EMBASSY_KEY_ENCRYPTION_KEY` (KEK — DB'de durmaz).
+  Ayarlar: `EMBASSY_JOB_OPEN_TIMEOUT` (1sa), `EMBASSY_JOB_TIMEOUT` (24sa), `EMBASSY_APPROVAL_TIMEOUT` (24sa),
+  `EMBASSY_INBOUND_TTL`, `EMBASSY_BLOB_TTL`, `EMBASSY_MAX_BLOB_BYTES`, `EMBASSY_BLOB_DIR` (MinIO yoksa).
+- **Testler:** `embassyjobs/` — iki düğümlü simülasyon gerçek Temporal dev sunucusuna karşı
+  (`testsuite.StartDevServer`, önbellekteki CLI; açılamazsa skip), sahte EmbassyJobs/Registry,
+  gerçek şifreleme/blob/HTTP/Dispatcher; kayıtlı geçmişler `testdata/histories/` (replay testi).
+  `EMBASSY_SKIP_DEVSERVER=1` simülasyonu atlar, `EMBASSY_DUMP_HISTORIES=1` geçmişleri yeniden yazar.
+- **Denetim (2026-10-20):** `go build ./...`, `go vet ./embassyjobs/ ./cmd/embassyjobs/` temiz;
+  `go test ./embassyjobs/` yeşil (aşağıdaki rapora bakın). `-race` koşulmadı.
