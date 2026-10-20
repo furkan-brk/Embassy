@@ -321,10 +321,41 @@ func marshalEnabledTools(tools []string) (models.EnabledToolsJSON, error) {
 	return models.EnabledToolsJSON(b), nil
 }
 
+// nodeMaintenanceTools are advertised by every embassy node next to its real
+// tools. pathfinder_discover scans the node's network (and discover_services is
+// its pre-rename alias); handing that to an agent would let a prompt steer an
+// internal network scan. describe_project is harmless and stays enabled.
+var nodeMaintenanceTools = map[string]bool{
+	"pathfinder_discover": true,
+	"discover_services":   true,
+}
+
+func isNodeMaintenanceTool(name string) bool { return nodeMaintenanceTools[name] }
+
+// explicitlyEnabled is true only when toolName is literally in ts.EnabledTools.
+func explicitlyEnabled(ts *models.ToolSet, toolName string) bool {
+	var names []string
+	if len(ts.EnabledTools) == 0 || json.Unmarshal([]byte(ts.EnabledTools), &names) != nil {
+		return false
+	}
+	for _, n := range names {
+		if n == toolName {
+			return true
+		}
+	}
+	return false
+}
+
 // toolEnabled reports whether toolName may be called on ts. An empty/absent
 // EnabledTools allow-list means every tool is enabled — the pre-existing
 // behaviour for openapi toolsets, kept as the default here.
 func toolEnabled(ts *models.ToolSet, toolName string) bool {
+	// An embassy node also advertises platform-side maintenance tools. They are
+	// for the platform, not for agents: never callable unless the owner lists
+	// them explicitly in the allow-list (E9 #14).
+	if ts.Kind == KindEmbassy && isNodeMaintenanceTool(toolName) {
+		return explicitlyEnabled(ts, toolName)
+	}
 	if len(ts.EnabledTools) == 0 {
 		return true
 	}

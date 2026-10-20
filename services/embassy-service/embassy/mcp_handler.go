@@ -98,7 +98,7 @@ func (s *toolsetSession) ServerName() string { return "agenttale-" + s.ts.Slug }
 func (s *toolsetSession) ListTools(ctx context.Context) ([]mcp.Tool, error) {
 	tools := make([]mcp.Tool, 0, len(s.defs))
 	for _, d := range s.defs {
-		if d.Status != "active" {
+		if d.Status != "active" || !toolEnabled(s.ts, d.Name) {
 			continue
 		}
 		schema := d.InputSchema
