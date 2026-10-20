@@ -13,6 +13,9 @@ type fakeLoreBridge struct {
 	searchWallet, searchSlug, searchQuery string
 	searchTopK                            int
 	listSlug                              string
+	readLayer                             string
+	readChunkID                           uint64
+	proposeContent                        string
 }
 
 func (f *fakeLoreBridge) Search(_ context.Context, wallet, slug, query string, topK int) (string, error) {
@@ -22,6 +25,15 @@ func (f *fakeLoreBridge) Search(_ context.Context, wallet, slug, query string, t
 func (f *fakeLoreBridge) ListDocuments(_ context.Context, _, slug string) (string, error) {
 	f.listSlug = slug
 	return "- Handbook [ready, 4 chunk(s)]\n", nil
+}
+func (f *fakeLoreBridge) ReadLore(_ context.Context, _, slug, layer string, chunkID uint64) (string, error) {
+	f.readLayer = layer
+	f.readChunkID = chunkID
+	return "chunk content from layer " + layer, nil
+}
+func (f *fakeLoreBridge) ProposeMemory(_ context.Context, _, slug, content, _ string) (string, error) {
+	f.proposeContent = content
+	return "proposed: " + content, nil
 }
 
 func TestImportLoreCreatesToolset(t *testing.T) {
@@ -34,8 +46,11 @@ func TestImportLoreCreatesToolset(t *testing.T) {
 
 	_, defs, err := svc.GetBySlug(ts.Slug)
 	require.NoError(t, err)
-	names := []string{defs[0].Name, defs[1].Name}
-	assert.ElementsMatch(t, []string{"search_lore", "list_documents"}, names)
+	names := make([]string, len(defs))
+	for i, d := range defs {
+		names[i] = d.Name
+	}
+	assert.ElementsMatch(t, []string{"search_lore", "list_documents", "read_lore", "propose_memory"}, names)
 }
 
 func TestCallLoreDispatch(t *testing.T) {
@@ -63,6 +78,19 @@ func TestCallLoreDispatch(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, res.Content[0].Text, "Handbook [ready")
 	assert.Equal(t, "handbook", fb.listSlug)
+
+	// read_lore
+	res, err = exec.Call(context.Background(), ts, defs, "0xowner", "test", "read_lore", map[string]any{"layer": "l1", "chunk_id": float64(42)}, 0)
+	require.NoError(t, err)
+	assert.Contains(t, res.Content[0].Text, "chunk content from layer l1")
+	assert.Equal(t, "l1", fb.readLayer)
+	assert.Equal(t, uint64(42), fb.readChunkID)
+
+	// propose_memory
+	res, err = exec.Call(context.Background(), ts, defs, "0xowner", "test", "propose_memory", map[string]any{"content": "New security rule proposed"}, 0)
+	require.NoError(t, err)
+	assert.Contains(t, res.Content[0].Text, "New security rule proposed")
+	assert.Equal(t, "New security rule proposed", fb.proposeContent)
 
 	// missing query → tool error, not a crash
 	res, err = exec.Call(context.Background(), ts, defs, "0xowner", "test", "search_lore", map[string]any{}, 0)

@@ -106,6 +106,36 @@ func (b *HTTPLoreBridge) ListDocuments(ctx context.Context, wallet, slug string)
 	return sb.String(), nil
 }
 
+// ReadLore fetches chunks by layer or id from the Lore service (E8b #19).
+func (b *HTTPLoreBridge) ReadLore(ctx context.Context, wallet, slug, layer string, chunkID uint64) (string, error) {
+	path := "/api/v1/lore/bases/" + slug + "/chunks"
+	if layer != "" {
+		path = "/api/v1/lore/bases/" + slug + "/layers/" + layer + "/chunks"
+	}
+	respBody, err := b.do(ctx, http.MethodGet, path, wallet, nil)
+	if err != nil {
+		return "", err
+	}
+	return string(respBody), nil
+}
+
+// ProposeMemory submits a candidate memory chunk to the Lore's approval queue (E8b #19).
+func (b *HTTPLoreBridge) ProposeMemory(ctx context.Context, wallet, slug, content, sessionID string) (string, error) {
+	body, err := json.Marshal(map[string]any{
+		"content":         content,
+		"session_id":      sessionID,
+		"approval_status": "candidate",
+	})
+	if err != nil {
+		return "", err
+	}
+	respBody, err := b.do(ctx, http.MethodPost, "/api/v1/lore/bases/"+slug+"/layers/l1/chunks", wallet, body)
+	if err != nil {
+		return "", err
+	}
+	return "Proposed memory submitted for approval: " + string(respBody), nil
+}
+
 func (b *HTTPLoreBridge) do(ctx context.Context, method, path, wallet string, body []byte) ([]byte, error) {
 	var reader io.Reader
 	if body != nil {

@@ -50,7 +50,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -58,7 +57,6 @@ import (
 	"log"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -447,50 +445,13 @@ func (h *baseHandler) describeProject() (*mcp.CallResult, error) {
 	return mcp.TextResult(string(out), false), nil
 }
 
-// buildRequest assembles the upstream HTTP request from a tool definition.
+// buildRequest assembles the upstream HTTP request from a tool definition via
+// the shared openapi.BuildRequest — the same function the platform executor
+// uses, so the node and the platform agree on the x-location convention
+// (including schema-required argument checks). No auth: the node talks to its
+// own operator-configured upstream.
 func (h *baseHandler) buildRequest(ctx context.Context, def *openapi.Tool, args map[string]any) (*http.Request, error) {
-	path := def.PathTemplate
-	query := url.Values{}
-	var body []byte
-
-	props, _ := def.InputSchema["properties"].(map[string]any)
-	for key, val := range args {
-		token := "{" + key + "}"
-		switch {
-		case strings.Contains(path, token):
-			path = strings.ReplaceAll(path, token, url.PathEscape(fmt.Sprintf("%v", val)))
-		case key == "body":
-			raw, err := json.Marshal(val)
-			if err != nil {
-				return nil, fmt.Errorf("invalid body: %w", err)
-			}
-			body = raw
-		default:
-			if _, declared := props[key]; declared {
-				query.Set(key, fmt.Sprintf("%v", val))
-			}
-		}
-	}
-	if strings.Contains(path, "{") {
-		return nil, fmt.Errorf("missing path parameter(s) in %s", path)
-	}
-
-	fullURL := h.upstream + path
-	if enc := query.Encode(); enc != "" {
-		fullURL += "?" + enc
-	}
-	var reader io.Reader
-	if body != nil {
-		reader = bytes.NewReader(body)
-	}
-	req, err := http.NewRequestWithContext(ctx, def.HTTPMethod, fullURL, reader)
-	if err != nil {
-		return nil, err
-	}
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	return req, nil
+	return openapi.BuildRequest(ctx, h.upstream, def, args, nil)
 }
 
 // buildPathfinderEngine reads the opt-in PATHFINDER_* env (legacy DISCOVER_*

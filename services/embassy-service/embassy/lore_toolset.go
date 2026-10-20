@@ -49,6 +49,35 @@ func (e *Executor) callLore(ctx context.Context, ts *models.ToolSet, def *models
 		}
 		return []byte(out), http.StatusOK, nil
 
+	case "read_lore":
+		chunkID := uint64(0)
+		if v, ok := args["chunk_id"]; ok {
+			switch n := v.(type) {
+			case float64:
+				chunkID = uint64(n)
+			case int:
+				chunkID = uint64(n)
+			}
+		}
+		layer, _ := args["layer"].(string)
+		out, err := e.lore.ReadLore(ctx, wallet, slug, layer, chunkID)
+		if err != nil {
+			return []byte(err.Error()), http.StatusBadRequest, nil
+		}
+		return []byte(out), http.StatusOK, nil
+
+	case "propose_memory":
+		content, _ := args["content"].(string)
+		if strings.TrimSpace(content) == "" {
+			return []byte("content is required"), http.StatusBadRequest, nil
+		}
+		sessionID, _ := args["session_id"].(string)
+		out, err := e.lore.ProposeMemory(ctx, wallet, slug, content, sessionID)
+		if err != nil {
+			return []byte(err.Error()), http.StatusBadRequest, nil
+		}
+		return []byte(out), http.StatusOK, nil
+
 	default:
 		return nil, 0, fmt.Errorf("unknown lore tool %q", def.Name)
 	}
@@ -74,10 +103,17 @@ const (
 		`"top_k":{"type":"integer","description":"max hits (default 5)"}},` +
 		`"required":["query"]}`
 	loreListSchema = `{"type":"object","properties":{}}`
+	loreReadSchema = `{"type":"object","properties":{` +
+		`"chunk_id":{"type":"integer","description":"chunk id to read"},` +
+		`"layer":{"type":"string","description":"layer to read (l1|l2|l3)"}}}`
+	loreProposeSchema = `{"type":"object","properties":{` +
+		`"content":{"type":"string","description":"memory statement or fact to propose"},` +
+		`"session_id":{"type":"string","description":"optional session context"}},` +
+		`"required":["content"]}`
 )
 
 // ImportLore registers a Lore as an MCP toolset owned by ownerWallet. The
-// toolset exposes two tools; calls are dispatched to the LoreBridge, quota and
+// toolset exposes tools; calls are dispatched to the LoreBridge, quota and
 // the spend gate apply exactly as for any other Kind (they run before the Kind
 // branch in Executor.Call).
 func (s *Service) ImportLore(ctx context.Context, ownerWallet, loreSlug, name string) (*models.ToolSet, error) {
@@ -121,6 +157,8 @@ func (s *Service) ImportLore(ctx context.Context, ownerWallet, loreSlug, name st
 		defs := []models.ToolDef{
 			{ToolSetID: ts.ID, Name: "search_lore", Description: "Semantic search over this Lore.", InputSchema: loreSearchSchema, Status: "active"},
 			{ToolSetID: ts.ID, Name: "list_documents", Description: "List the documents in this Lore.", InputSchema: loreListSchema, Status: "active"},
+			{ToolSetID: ts.ID, Name: "read_lore", Description: "Read a specific chunk or layer from this Lore.", InputSchema: loreReadSchema, Status: "active"},
+			{ToolSetID: ts.ID, Name: "propose_memory", Description: "Propose a new memory item for approval.", InputSchema: loreProposeSchema, Status: "active"},
 		}
 		return tx.Create(&defs).Error
 	})

@@ -1,19 +1,16 @@
 package embassy
 
 import (
-	"bytes"
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 
+	"github.com/agenttale/embassy-service/embassy/openapi"
 	"github.com/agenttale/shared/pkg/chain"
 	pkgcrypto "github.com/agenttale/shared/pkg/crypto"
 	"github.com/agenttale/shared/pkg/database"
@@ -55,6 +52,8 @@ type Executor struct {
 type LoreBridge interface {
 	Search(ctx context.Context, wallet, slug, query string, topK int) (string, error)
 	ListDocuments(ctx context.Context, wallet, slug string) (string, error)
+	ReadLore(ctx context.Context, wallet, slug, layer string, chunkID uint64) (string, error)
+	ProposeMemory(ctx context.Context, wallet, slug, content, sessionID string) (string, error)
 }
 
 // SetLoreBridge wires the Lore service into KindLore toolset execution.
@@ -340,95 +339,22 @@ func (e *Executor) callStdioMCP(ctx context.Context, ts *models.ToolSet, def *mo
 }
 
 // buildRequest assembles the upstream HTTP request from the tool definition
-// and call arguments, using the x-location convention written by the parser:
-// path-template tokens come from same-named args, "body" becomes the JSON
-// body, every other declared property becomes a query parameter.
+// and call arguments via the shared openapi.BuildRequest (the on-prem node in
+// mcpbase-service uses the same function, so the x-location convention cannot
+// drift between the two). The SSRF guard stays here, at the caller: the
+// request is sent through e.svc.guard.Do.
 func (e *Executor) buildRequest(ctx context.Context, ts *models.ToolSet, def *models.ToolDef, args map[string]any) (*http.Request, error) {
-	var schema struct {
-		Properties map[string]map[string]any `json:"properties"`
-		Required   []string                  `json:"required"`
-	}
-	if def.InputSchema != "" {
-		if err := json.Unmarshal([]byte(def.InputSchema), &schema); err != nil {
-			return nil, fmt.Errorf("corrupt input schema: %w", err)
-		}
-	}
-
-	// Every schema-required argument must be present before anything reaches
-	// the third party — an unvalidated body is never forwarded upstream.
-	var missing []string
-	for _, name := range schema.Required {
-		if v, ok := args[name]; !ok || v == nil {
-			missing = append(missing, name)
-		}
-	}
-	if len(missing) > 0 {
-		return nil, fmt.Errorf("missing required parameter(s): %s", strings.Join(missing, ", "))
-	}
-
-	// Path: replace {param} tokens; required params must be present.
-	path := def.PathTemplate
-	used := map[string]bool{}
-	for name, val := range args {
-		token := "{" + name + "}"
-		if strings.Contains(path, token) {
-			path = strings.ReplaceAll(path, token, url.PathEscape(fmt.Sprintf("%v", val)))
-			used[name] = true
-		}
-	}
-	if strings.Contains(path, "{") {
-		return nil, fmt.Errorf("missing path parameter(s) in %s", path)
-	}
-
-	// Body: the single "body" property, JSON-encoded.
-	var bodyReader io.Reader
-	contentType := ""
-	if bodyVal, ok := args["body"]; ok {
-		used["body"] = true
-		b, err := json.Marshal(bodyVal)
-		if err != nil {
-			return nil, fmt.Errorf("encode body: %w", err)
-		}
-		bodyReader = bytes.NewReader(b)
-		contentType = "application/json"
-	}
-
-	// Query: remaining args that are declared properties (undeclared args are
-	// dropped — never let a model invent query params like ?admin=true unless
-	// the spec declared them).
-	query := url.Values{}
-	for name, val := range args {
-		if used[name] {
-			continue
-		}
-		if _, declared := schema.Properties[name]; !declared {
-			continue
-		}
-		query.Set(name, fmt.Sprintf("%v", val))
-	}
-
-	fullURL := strings.TrimRight(ts.BaseURL, "/") + "/" + strings.TrimLeft(path, "/")
-	if enc := query.Encode(); enc != "" {
-		if strings.Contains(fullURL, "?") {
-			fullURL += "&" + enc
-		} else {
-			fullURL += "?" + enc
-		}
-	}
-
-	req, err := http.NewRequestWithContext(ctx, def.HTTPMethod, fullURL, bodyReader)
+	tool, err := openapi.ToolFromStored(def.Name, def.HTTPMethod, def.PathTemplate, def.InputSchema)
 	if err != nil {
 		return nil, err
 	}
-	if contentType != "" {
-		req.Header.Set("Content-Type", contentType)
-	}
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "agenttale-mcpbridge/1.0")
-
-	if err := e.applyAuth(ctx, req, ts); err != nil {
+	req, err := openapi.BuildRequest(ctx, ts.BaseURL, tool, args, func(r *http.Request) error {
+		return e.applyAuth(ctx, r, ts)
+	})
+	if err != nil {
 		return nil, err
 	}
+	req.Header.Set("User-Agent", "agenttale-mcpbridge/1.0")
 	return req, nil
 }
 
