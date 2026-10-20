@@ -188,3 +188,44 @@ Vault: `docs/vault/40-Servisler/Embassy-Isler.md`.
   `EMBASSY_SKIP_DEVSERVER=1` simülasyonu atlar, `EMBASSY_DUMP_HISTORIES=1` geçmişleri yeniden yazar.
 - **Denetim (2026-10-20):** `go build ./...`, `go vet ./embassyjobs/ ./cmd/embassyjobs/` temiz;
   `go test ./embassyjobs/` yeşil (aşağıdaki rapora bakın). `-race` koşulmadı.
+
+### Link yönetimi, onay/politika, kötüye kullanım sınırları (E9 #18/#19, 2026-10-20)
+
+Sözleşme: `docs/mimari/EMBASSY_API.md` (Links / Inbound tool policy / Audit / Inbound limits).
+
+- **Linkler (`links.go`):** `GET/POST /api/v1/embassy/links`, `POST …/links/:peer/{accept,counter,accept-counter,reject,revoke,grant,scope}`.
+  Yazım `chaintq.LinkWorkflow` (embassy-jobs-tq, anahtarsız) → `chain-tq` link aktiviteleri (`chaintq/links.go`,
+  tek deneme, tipli hata). Durum chainworker'ın **finalize olay aynası** `embassy_links`'ten okunur
+  (`chaintq.RecordLinkEvents`, Dispatcher.OnLink); aktive olan her sürüm için bilinen listeler
+  `embassy_link_scopes`'a (agreed ∪ grant) kopyalanır. Liste sözlüğü `embassy_scope_lists` (hash → liste).
+  Karşı tarafın listesi operatörce girilir ve aynadaki pending hash ile birebir eşleşmezse `409 scope_mismatch` (zincire gidilmez).
+- **Onay (#18):** `GET …/jobs?direction=in&state=waiting_approval` operatöre çözülmüş `call`'u (tool + args) istek başına
+  mühürlü satırdan çözerek döner; `approve/reject {reason_code (vars. 5), note}`; politika `embassy_tool_policies`
+  (`DBPolicy`: deny > peer > wildcard > operatör onayı); denetim `embassy_audit` (içeriksiz), `GET …/audit`.
+- **Sınırlar (#19, `policy_db.go` `DBLimiter`):** fetch'ten önce link (zincir **ve** ayna) → boyut → `EMBASSY_LINK_RPM` /
+  `EMBASSY_MAX_OPEN_PER_PEER` / `EMBASSY_MAX_OPEN_INBOUND` / `EMBASSY_PEER_BYTES_PER_HOUR` → reject(2); açık iş/bayt yalnız
+  `admitted_at` olan satırları sayar. Worker `WorkerOptions` (`EMBASSY_JOBS_MAX_ACTIVITIES` / `_MAX_WORKFLOW_TASKS`).
+  Blob uç noktası: `EMBASSY_BLOB_GUARD=memory|db|redis` (`blobguard.go`; replay fail-closed, rate limit in-process'e düşer).
+- **Testler:** `links_policy_test.go` (politika önceliği tablo testi, ayna + sürümlü kapsam, hash doğrulama, REST yetki/
+  cüzdan izolasyonu/çağrı görünürlüğü/içeriksiz denetim, limiter, blob guard'lar), `sim_links_test.go` (dev sunucuda:
+  öner→yanlış liste 409→kabul→v1 kapsamı→auto politika işi; deny; rate limit fetch'siz reject(2); 200 düşmanca
+  JobCreated yük testi + meşru gönderen hizmet alır).
+
+## Düğüm kaydı — `embassyjobs/node.go` + `node_handler.go` (E9 #20, 2026-10-20)
+
+API sözleşmesi: `docs/mimari/EMBASSY_API.md` "## Node (#20)". Vault: `Embassy-Isler.md` "Düğüm kaydı".
+
+- **HTTP (`:8097`, core-service arkasında):** `GET /api/v1/embassy/node` (oturumlu her cüzdan) ·
+  operatör (`ADMIN_WALLETS`): `POST /node/register {displayName, blobEndpoint}`, `PUT /node`,
+  `POST /node/rotate-key {compromised}`, `DELETE /node {confirm: <düğüm adresi>}`.
+- **Zincir:** yazımlar `chaintq.RegistryWorkflow` (bu worker'ın kuyruğunda, `RegisterNodeWorkflows`) →
+  `chain-tq`'da `RegistrySelf` (imzalayan = `EMBASSY_NODE_ADDRESS` mı?) + tek `Registry*` yazımı, yeniden
+  denenmez. Okumalar anahtarsız RPC (`chain.EmbassyNodeReader`: kayıt, bakiye, gas fiyatı) — `MONAD_RPC_URL` şart.
+- **İdempotent:** her yazım önce zinciri okur; yerel anahtar zincir yazımından ÖNCE kurulur, `chain+1` sürümlü
+  yerel anahtar tekrar kullanılır; aktif kayıt + bizim anahtar = `converged` (tx yok).
+- **Gas:** yazımdan önce `bakiye < gasPrice × gasLimit` ise `409 insufficient_gas` (anahtar kurulmaz, tx yok);
+  RPC "insufficient funds" da aynı koda eşlenir. Eşikler `EMBASSY_GAS_LOW_WEI` / `EMBASSY_GAS_CRITICAL_WEI`.
+- **Alarm:** `EMBASSY_KEY_CHECK_INTERVAL` (10 dk) zincirdeki anahtarı yereldekiyle karşılaştırır, uyuşmazlıkta
+  yüksek sesle loglar (yalnız sürüm numaraları) ve `GET /node`'da `keyMismatch` gösterir.
+- **Kayıt defteri:** `embassy_node_ops` (`models.EmbassyNodeOp`) — op, operatör, anahtar sürümü, tx, sonuç tipi.
+- **Testler:** `embassyjobs/node_test.go` 16 test (sahte okuyucu/yazıcı + gerçek keyring/sqlite).

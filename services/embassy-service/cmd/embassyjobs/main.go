@@ -27,6 +27,7 @@ import (
 	"github.com/agenttale/embassy-service/embassy"
 	"github.com/agenttale/embassy-service/embassyjobs"
 	"github.com/agenttale/shared/pkg/cache"
+	"github.com/agenttale/shared/pkg/chaintq"
 	"github.com/agenttale/shared/pkg/config"
 	"github.com/agenttale/shared/pkg/database"
 	"github.com/agenttale/shared/pkg/embassyblob"
@@ -121,10 +122,13 @@ func main() {
 		Guard:        netguard.New(cfg.AllowedToolCIDRs),
 		HTTPClient:   &http.Client{Timeout: 30 * time.Second},
 		MaxBlobBytes: int64(cfg.EmbassyMaxBlobBytes), InboundTTL: cfg.EmbassyInboundTTL,
-		Scopes:  &embassyjobs.DBScopeProvider{DB: database.DB},
-		Policy:  embassyjobs.RequireApprovalPolicy{},
-		Limiter: embassyjobs.AllowAll{},
-		Runner:  &executorRunner{svc: toolSvc, exec: exec},
+		Scopes: &embassyjobs.DBScopeProvider{DB: database.DB},
+		// E9 #18/#19: DB tool policy (default: operator approval) and the
+		// per-link / per-node limits evaluated before any blob fetch.
+		Policy: &embassyjobs.DBPolicy{DB: database.DB},
+		Limiter: &embassyjobs.DBLimiter{DB: database.DB, RPM: cfg.EmbassyLinkRPM, MaxOpenPerPeer: cfg.EmbassyMaxOpenPerPeer,
+			MaxOpenTotal: cfg.EmbassyMaxOpenInbound, BytesPerHour: cfg.EmbassyPeerBytesPerHour},
+		Runner: &executorRunner{svc: toolSvc, exec: exec},
 		Settings: embassyjobs.Settings{Self: self.Hex(), ChainQueue: cfg.TemporalChainQueue,
 			OpenTimeout: cfg.EmbassyJobOpenTimeout, JobTimeout: cfg.EmbassyJobTimeout, ApprovalTimeout: cfg.EmbassyApprovalTimeout},
 	}
@@ -146,10 +150,19 @@ func main() {
 	sweeper := &embassyjobs.Sweeper{DB: database.DB, Blobs: blobs, Keyring: kr, KeyStore: keys}
 	safego.Go("embassyjobs-sweeper", func() { sweeper.Run(ctx, 10*time.Minute) })
 
+	// E9 #20: node registration / key rotation / gas UX + the key-mismatch alarm.
+	node := newNodeService(cfg, keys, kr, self, tc)
+	safego.Go("embassyjobs-keycheck", func() { node.RunKeyCheck(ctx, cfg.EmbassyKeyCheckInterval) })
+
 	svc := &embassyjobs.JobsService{DB: database.DB, KEK: cfg.EmbassyKeyEncryptionKey, Self: self, Temporal: tc, Notify: relay.Notify}
+	replay, limiter, err := embassyjobs.BlobGuards(cfg.EmbassyBlobGuard, database.DB, cfg.RedisURL, cfg.EmbassyBlobRPM)
+	if err != nil {
+		log.Fatalf("embassyjobs: blob guards: %v", err)
+	}
 	blobHandler, err := embassyblob.NewHandler(embassyblob.HandlerConfig{Store: blobs,
 		Jobs:   &embassyjobs.DBJobLookup{DB: database.DB, Self: self},
-		Domain: embassyblob.Domain{ChainID: chainID, Jobs: jobsAddr}, Self: self})
+		Domain: embassyblob.Domain{ChainID: chainID, Jobs: jobsAddr}, Self: self,
+		Replay: replay, RateLimiter: limiter})
 	if err != nil {
 		log.Fatalf("embassyjobs: blob handler: %v", err)
 	}
@@ -157,7 +170,10 @@ func main() {
 	// X-Wallet-Address header and must stay internal, while /v1/blobs is the
 	// one cross-site route (APISIX publishes it, #20). Sharing a port would
 	// turn a mis-scoped edge route into an auth bypass.
-	api := setupAPIRouter(&embassyjobs.Handler{Svc: svc, IsAdmin: cfg.IsAdminWallet})
+	api := setupAPIRouter(&embassyjobs.Handler{Svc: svc, IsAdmin: cfg.IsAdminWallet,
+		Links:    &embassyjobs.LinksService{DB: database.DB, Self: self, Chain: chaintq.NewClient(tc, cfg.EmbassyJobsQueue, cfg.TemporalChainQueue)},
+		Policies: &embassyjobs.PolicyService{DB: database.DB}})
+	embassyjobs.RegisterNodeRoutes(api.Group("/api/v1"), &embassyjobs.NodeHandler{Svc: node, IsAdmin: cfg.IsAdminWallet}, middleware.InternalAuth())
 	safego.Go("embassyjobs-api", func() {
 		log.Printf("[embassyjobs] internal jobs API on :%s", cfg.EmbassyJobsPort)
 		if err := httpserver.New(":"+cfg.EmbassyJobsPort, api).ListenAndServe(); err != nil && err != http.ErrServerClosed {
@@ -171,8 +187,9 @@ func main() {
 		}
 	})
 
-	w := worker.New(tc, cfg.EmbassyJobsQueue, worker.Options{})
+	w := worker.New(tc, cfg.EmbassyJobsQueue, embassyjobs.WorkerOptions(cfg.EmbassyJobsMaxActivities, cfg.EmbassyJobsMaxWorkflowTask))
 	embassyjobs.Register(w, acts)
+	embassyjobs.RegisterNodeWorkflows(w)
 	log.Printf("embassyjobs polling queue=%s node=%s jobs=%s", cfg.EmbassyJobsQueue, self.Hex(), jobsAddr.Hex())
 	if err := w.Run(worker.InterruptCh()); err != nil {
 		log.Fatalf("embassyjobs: worker stopped: %v", err)
@@ -180,8 +197,11 @@ func main() {
 }
 
 func migrate() {
-	if err := database.DB.AutoMigrate(&models.EmbassyJob{}, &models.EmbassyJobEvent{}, &models.EmbassyNodeKey{},
-		&models.EmbassyLinkScope{}, &models.EmbassyBlob{}, &models.OutboxEvent{}); err != nil {
+	if err := database.DB.AutoMigrate(&models.EmbassyJob{}, &models.EmbassyJobEvent{}, &models.EmbassyNodeKey{}, &models.EmbassyNodeOp{},
+		&models.EmbassyLinkScope{}, &models.EmbassyBlob{}, &models.OutboxEvent{},
+		// E9 #18/#19
+		&models.EmbassyLink{}, &models.EmbassyScopeList{}, &models.EmbassyToolPolicy{}, &models.EmbassyAudit{},
+		&models.EmbassyBlobSigUsed{}, &models.EmbassyRateBucket{}); err != nil {
 		log.Fatalf("embassyjobs: migrate: %v", err)
 	}
 }

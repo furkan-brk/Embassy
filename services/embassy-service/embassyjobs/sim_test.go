@@ -160,6 +160,8 @@ type simNode struct {
 	hold    atomic.Bool
 	runner  *fakeRunner
 	svc     *JobsService
+	links   *LinksService
+	pol     *PolicyService
 	relay   *outbox.Relay
 	chain   *fakeChain
 	cancel  context.CancelFunc
@@ -173,10 +175,13 @@ type sim struct {
 }
 
 type simOpts struct {
-	settings func(*Settings)
-	bMax     int64
-	bPolicy  InboundPolicy
-	scope    []string
+	settings  func(*Settings)
+	bMax      int64
+	bPolicy   InboundPolicy
+	scope     []string
+	noLink    bool                          // no pre-activated A→B link (the test negotiates one)
+	bLimit    func(*gorm.DB) InboundLimiter // default AllowAll
+	bDBPolicy bool                          // B uses DBPolicy over its own DB
 }
 
 func newSim(t *testing.T, o simOpts) *sim {
@@ -187,12 +192,20 @@ func newSim(t *testing.T, o simOpts) *sim {
 	s := &sim{t: t, tc: tc, chain: fc}
 	s.a = s.newNode("A", o)
 	s.b = s.newNode("B", o)
-	fc.activateLink(s.a.addr, s.b.addr, 1)
 	scope := o.scope
 	if scope == nil {
 		scope = []string{"tools/echo"}
 	}
-	require.NoError(t, SaveLinkScope(s.b.db, s.a.addr, s.b.addr, 1, models.EmbassyScopeAgreed, scope))
+	if !o.noLink {
+		fc.activateLink(s.a.addr, s.b.addr, 1, scope...)
+		require.NoError(t, SaveLinkScope(s.b.db, s.a.addr, s.b.addr, 1, models.EmbassyScopeAgreed, scope))
+	}
+	if o.bLimit != nil {
+		s.b.acts.Limiter = o.bLimit(s.b.db)
+	}
+	if o.bDBPolicy {
+		s.b.acts.Policy = &DBPolicy{DB: s.b.db}
+	}
 	if o.bMax > 0 {
 		s.b.acts.MaxBlobBytes = o.bMax
 	}
@@ -246,12 +259,14 @@ func (s *sim) newNode(name string, o simOpts) *simNode {
 		Runner: n.runner, Settings: settings}
 	n.dt = &dropTemporal{Client: s.tc}
 	n.disp = &chaintq.Dispatcher{Temporal: n.dt, Self: n.addr, InboundWorkflow: chaintq.InboundJobWorkflowName,
-		Queue: n.jobsQ, Record: chaintq.RecordJobEvents(n.db)}
+		Queue: n.jobsQ, Record: chaintq.RecordJobEvents(n.db), OnLink: chaintq.RecordLinkEvents(n.db, n.addr)}
 	n.feed = make(chan types.Log, 1000)
 	s.chain.subscribe(func(l types.Log) { n.feed <- l })
 	n.relay = outbox.NewRelay(n.db, map[string]outbox.Handler{TopicJobSubmit: SubmitHandler(s.tc, n.jobsQ)},
 		outbox.Options{Interval: 100 * time.Millisecond})
 	n.svc = &JobsService{DB: n.db, KEK: n.kek, Self: n.addr, Temporal: s.tc, Notify: n.relay.Notify, PollEvery: 100 * time.Millisecond}
+	n.links = &LinksService{DB: n.db, Self: n.addr, Chain: chaintq.NewClient(s.tc, n.jobsQ, n.chainQ)}
+	n.pol = &PolicyService{DB: n.db}
 	return n
 }
 
@@ -287,7 +302,8 @@ func (n *simNode) startWorkers() {
 	cw := worker.New(n.tc, n.chainQ, worker.Options{MaxConcurrentActivityExecutionSize: 1, MaxConcurrentActivityTaskPollers: 1})
 	cw.RegisterActivity(&chaintq.Activities{
 		EmbassyJobs: &nodeWriter{c: n.chain, self: n.addr}, EmbassyRegistry: &fakeRegistry{c: n.chain},
-		BlobSigner: embassyblob.NewKeySigner(n.key), BlobDomain: embassyblob.Domain{ChainID: n.chain.chainID, Jobs: n.chain.contract},
+		EmbassyLinks: &nodeWriter{c: n.chain, self: n.addr},
+		BlobSigner:   embassyblob.NewKeySigner(n.key), BlobDomain: embassyblob.Domain{ChainID: n.chain.chainID, Jobs: n.chain.contract},
 	})
 	require.NoError(n.t, jw.Start())
 	require.NoError(n.t, cw.Start())

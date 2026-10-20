@@ -46,13 +46,54 @@ etiketler: [servis, backend, federasyon, temporal, e9]
 - **TTL:** `Sweeper` (10 dk) süresi dolan satır içeriğini crypto-shred eder (satır anahtarını siler), blob'ları
   `EMBASSY_BLOB_TTL` sonrası siler, emekli anahtarları budar.
 
+## Link, onay ve sınırlar (E9 #18/#19)
+
+- **Kapsam listeleri zincirde yok** ([[Zincir-Federasyonu]] §4): düğümün kendi önerdiği liste, yazım gönderilmeden
+  `embassy_scope_lists`'e hash'iyle yazılır; karşı tarafın listesi kanal dışından gelir, operatör kabulde girer ve
+  aynadaki pending hash'e eşit değilse yerelde `scope_mismatch` (kontrat da `expectedScopeHash` ile reddeder).
+- **Ayna:** chainworker finalize link olaylarını `embassy_links`'e yazar; aktive olan/grant değişen her sürüm için
+  bilinen listeleri `embassy_link_scopes`'a kopyalar (gelen işin kapsamı kendi `linkVersion`'ından). Listesi
+  bilinmeyen hash altında hiçbir şeye izin yok, `POST /links/:peer/scope` ile sonradan eklenir.
+- **Yetki:** gelen iş hem zincirde hem aynada Active link ister (yoksa reject 4, fetch yok).
+- **Politika:** `embassy_tool_policies` — deny > peer > wildcard > operatör onayı; operatör çözülmüş çağrıyı istek
+  başına görür; her karar `embassy_audit`'e (içeriksiz).
+- **Sınırlar:** RPM / açık iş (peer + düğüm) / saatlik bayt → reject(2), fetch'ten önce; açık iş ve bayt yalnız
+  kabul edilmiş (`admitted_at`) satırları sayar → kötü bir peer başkasının kotasını dolduramaz. Worker eşzamanlılığı
+  sınırlı (geri basınç), blob uç noktası replay/rate için `memory|db|redis`.
+
 ## Açık
 
-- Canlı Monad testnet / iki gerçek düğüm doğrulaması yok. Gateway (`core-service`) ve APISIX yönlendirmesi yok (#20/#21).
-- #18 link yönetimi + onay UI'ı, #19 rate limit/açık iş sınırı (şimdilik `AllowAll`), #20 kayıt/rotasyon UX'i,
-  #21 TUI/web gönderim yüzeyi. Agent/Legend/assistant için `JobsService.CallRemote` var, köprü arayüzleri yok.
+- Canlı Monad testnet / iki gerçek düğüm doğrulaması yok. Gateway (`core-service`) ve APISIX yönlendirmesi #20'de eklendi (aşağıda "Düğüm kaydı").
+- #18/#19 backend'i var (aşağıda); TUI/web link + onay ekranları ve #21 TUI/web gönderim yüzeyi yok. Agent/Legend/assistant için `JobsService.CallRemote` var, köprü arayüzleri yok.
 - `EMBASSY_JOB_TIMEOUT` sonrası gelen "geç sonuç" çekilmez (workflow bitmiştir).
 
 ## İlişkiler
 
 [[Embassy-Servisi]] · [[EmbassyJobs]] · [[EmbassyRegistry]] · [[Claim-Check]] · [[Outbox]] · [[Shared-Kutuphanesi]]
+
+## Düğüm kaydı (E9 #20)
+
+- **Yüzey:** `GET/PUT/DELETE /api/v1/embassy/node`, `POST …/node/register`, `POST …/node/rotate-key`
+  (yazımlar operatör). Sözleşme: `docs/mimari/EMBASSY_API.md`. **Yalnız mikroservis kipinde:** core-service
+  `/api/v1/embassy/{jobs,links,policies,audit,node}`'u `EMBASSY_JOBS_SERVICE_URL`'e (`embassyjobs:8097`)
+  JWT→`X-Wallet-Address` ile yönlendirir; monolith bu rotaları mount etmez (iş API'si başlığa güvenir, KEK +
+  Temporal + iki dinleyici ister). Catalog: `embassyjobs requires core-service` → monolith ile birlikte seçilemez;
+  opt-in profil `federation` (= microservices + embassyjobs).
+- **Yazım yolu:** `chaintq.RegistryWorkflow` (embassy-jobs-tq) → `RegistrySelf` okuması (imzalayan ≠
+  `EMBASSY_NODE_ADDRESS` ise `EmbassySignerMismatch`, hiçbir şey gönderilmez) → tek `Registry*` aktivitesi
+  (`chain-tq`, tek deneme). Temporal geçmişine yalnız açık anahtar/uç nokta/ad girer.
+- **Çökme yakınsaması:** yerel anahtar zincirden önce kurulur (tersi, zincirin kimsenin tutmadığı anahtarı ilan
+  etmesine yol açardı); yeniden koşturma zinciri okur, `chain+1` yerel anahtarı yeniden kullanır, aktif + bizim
+  anahtar = `converged`. Yarıda kalmış rotasyon `keyMismatchReason: rotation_incomplete`; başka anahtar = `key_mismatch`
+  (§6.3 alarmı, cüzdan çalınmış olabilir → `compromised=true` ile döndür).
+- **Rotasyon:** normal = eski anahtar `EMBASSY_KEY_GRACE + EMBASSY_BLOB_TTL` tutulur; acil = hemen imha + tombstone.
+  Normal rotasyon yerelde kurulup zincire ulaşmadıysa ve acil olarak yeniden koşturulursa aynı yeni anahtar kullanılır,
+  emekliye ayrılan eski anahtar `Keyring.Revoke` ile hemen imha edilir. Karşı düğümler sonucu her işte registry'yi
+  taze okuyarak yeni sürüme mühürler.
+- **Gas:** eşikler ölçülen gas LİMİTLERİNDEN (Monad limiti ücretlendirir): kritik = `fiyat × register`, düşük =
+  `fiyat × (register + 50 × createJob)`; `EMBASSY_GAS_*_WEI` ile ezilir. Yazımdan önce kontrol, `insufficient_gas`.
+- **Blob uç noktası doğrulaması:** https, çıplak köken (`https://host[:port]` — APISIX yalnız `/v1/blobs/*`'ı
+  yayımlar), kimlik/sorgu/parça yok, kontrol baytı yok, ≤256 bayt, netguard ile çözülür ve özel/link-local/metadata
+  adresi reddedilir (çekenlerle aynı `ALLOWED_TOOL_CIDRS` istisnası).
+- **Açık (#20):** canlı testnet doğrulaması yok; Monad'ın "insufficient funds" metni doğrulanmadı (iki yazım eşleniyor);
+  embassyjobs tek replika varsayar (yazımlar süreç içi mutex ile sıralı); TUI/web ekranları sonraki iş.

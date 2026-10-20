@@ -59,12 +59,6 @@ func (c *fakeChain) node(addr common.Address) chain.EmbassyNode {
 	return c.nodes[addr]
 }
 
-func (c *fakeChain) activateLink(from, to common.Address, version uint32) {
-	c.mu.Lock()
-	c.links[[2]common.Address{from, to}] = chain.EmbassyLink{State: chain.LinkStateActive, Version: version}
-	c.mu.Unlock()
-}
-
 func (c *fakeChain) job(id string) chain.EmbassyJob {
 	c.mu.Lock()
 	defer c.mu.Unlock()

@@ -67,6 +67,32 @@ type JobsService struct {
 type JobView struct {
 	models.EmbassyJob
 	Result *Result `json:"result,omitempty"`
+	// Call is the decrypted inbound call, shown to operators only while the
+	// job waits for approval. Decrypted per request from the sealed row —
+	// never cached, never logged.
+	Call *CallView `json:"call,omitempty"`
+}
+
+// CallView is what the operator reviews (ADR §5.2 step 7).
+type CallView struct {
+	Tool string         `json:"tool"`
+	Args map[string]any `json:"args"`
+}
+
+// withCall decrypts the call of an inbound waiting_approval row for an admin.
+func (s *JobsService) withCall(v *JobView, admin bool) {
+	if !admin || v.Direction != models.EmbassyJobIn || v.State != models.EmbassyJobWaitingApproval {
+		return
+	}
+	plain, err := openContent(s.KEK, v.ContentEnc, v.ContentKeyEnc)
+	if err != nil {
+		return
+	}
+	defer clear(plain)
+	var c Call
+	if json.Unmarshal(plain, &c) == nil {
+		v.Call = &CallView{Tool: c.Tool, Args: c.Args}
+	}
 }
 
 // Submit records an outbound job and its outbox event in ONE transaction; the
@@ -152,10 +178,33 @@ func SubmitHandler(c outbox.WorkflowStarter, queue string) outbox.Handler {
 // List returns jobs visible to wallet: its own outbound jobs; admins (node
 // operators) also see every inbound job. direction "" = both.
 func (s *JobsService) List(ctx context.Context, wallet, direction string, admin bool, limit int) ([]models.EmbassyJob, error) {
+	return s.ListState(ctx, wallet, direction, "", admin, limit)
+}
+
+// ListViews is List with an optional state filter and, for admins, the
+// decrypted call of inbound jobs that wait for approval.
+func (s *JobsService) ListViews(ctx context.Context, wallet, direction, state string, admin bool, limit int) ([]JobView, error) {
+	rows, err := s.ListState(ctx, wallet, direction, state, admin, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]JobView, len(rows))
+	for i := range rows {
+		out[i] = JobView{EmbassyJob: rows[i]}
+		s.withCall(&out[i], admin)
+	}
+	return out, nil
+}
+
+// ListState is List with an optional exact state filter.
+func (s *JobsService) ListState(ctx context.Context, wallet, direction, state string, admin bool, limit int) ([]models.EmbassyJob, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
 	q := s.DB.WithContext(ctx).Model(&models.EmbassyJob{}).Order("id DESC").Limit(limit)
+	if state != "" {
+		q = q.Where("state = ?", state)
+	}
 	own := "direction = ? AND requester_wallet = ?"
 	switch {
 	case direction == models.EmbassyJobOut:
@@ -181,6 +230,7 @@ func (s *JobsService) Get(ctx context.Context, wallet string, id uint, admin boo
 		return nil, err
 	}
 	v := &JobView{EmbassyJob: *row}
+	s.withCall(v, admin)
 	if row.Direction == models.EmbassyJobOut && row.State == models.EmbassyJobCompleted &&
 		row.RequesterWallet == strings.ToLower(wallet) {
 		if plain, err := openContent(s.KEK, row.ContentEnc, row.ContentKeyEnc); err == nil {
@@ -232,6 +282,12 @@ func (s *JobsService) Cancel(ctx context.Context, wallet string, id uint) (*mode
 
 // Decide sends the operator's verdict to an inbound job waiting for approval.
 func (s *JobsService) Decide(ctx context.Context, operator string, id uint, approve bool, reason uint8) (*models.EmbassyJob, error) {
+	return s.DecideNote(ctx, operator, id, approve, reason, "")
+}
+
+// DecideNote is Decide with the operator's optional note (audit only; it
+// never reaches the chain or the peer). A reject without a reason code uses 5.
+func (s *JobsService) DecideNote(ctx context.Context, operator string, id uint, approve bool, reason uint8, note string) (*models.EmbassyJob, error) {
 	row, err := s.visible(ctx, operator, id, true)
 	if err != nil {
 		return nil, err
@@ -242,8 +298,33 @@ func (s *JobsService) Decide(ctx context.Context, operator string, id uint, appr
 	if !approve && reason > 8 {
 		return nil, fmt.Errorf("%w: unknown reason code", ErrBadRequest)
 	}
-	sig := ApproveSignal{Approve: approve, Reason: reason, Operator: strings.ToLower(operator)}
-	if err := s.signal(ctx, row.WorkflowID, SignalApprove, sig); err != nil {
+	if !approve && reason == 0 {
+		reason = 5 // chain.ReasonOperator
+	}
+	if approve {
+		reason = 0
+	}
+	op := strings.ToLower(operator)
+	sig := ApproveSignal{Approve: approve, Reason: reason, Operator: op}
+	err = s.signal(ctx, row.WorkflowID, SignalApprove, sig)
+	action, result := AuditJobApprove, "sent"
+	if !approve {
+		action, result = AuditJobReject, fmt.Sprintf("sent reject(%d)", reason)
+	}
+	if err != nil {
+		result = "error"
+	}
+	jobID := ""
+	if row.JobID != nil {
+		jobID = *row.JobID
+	}
+	detail := "tool=" + row.Tool
+	if n := strings.TrimSpace(note); n != "" {
+		detail += " note=" + truncate(n, 500)
+	}
+	writeAudit(ctx, s.DB, models.EmbassyAudit{Actor: op, Action: action, JobRow: row.ID, JobID: jobID, Peer: row.Peer,
+		Result: result, Detail: detail})
+	if err != nil {
 		return nil, err
 	}
 	return row, nil

@@ -353,7 +353,14 @@ func created(id string, size uint32, keyV uint32, blob string) chaintq.JobEvent 
 
 type denyLimiter struct{}
 
-func (denyLimiter) Allow(context.Context, common.Address) (bool, error) { return false, nil }
+func (denyLimiter) Allow(context.Context, LimitInput) (bool, error) { return false, nil }
+
+// activeMirror writes the listener's view of an Active link from → to.
+func activeMirror(t *testing.T, db *gorm.DB, from, to common.Address, version uint32) {
+	t.Helper()
+	require.NoError(t, db.Create(&models.EmbassyLink{FromNode: from.Hex(), ToNode: to.Hex(), State: chain.LinkStateActive.String(),
+		Pending: chain.PendingNone.String(), Version: version}).Error)
+}
 
 func TestRegisterInboundJob_CheapChecksInOrder(t *testing.T) {
 	a, db := inboundActs(t)
@@ -364,6 +371,8 @@ func TestRegisterInboundJob_CheapChecksInOrder(t *testing.T) {
 		require.NoError(t, err)
 		return out
 	}
+	require.EqualValues(t, chain.ReasonLink, reg(created("0", 1024, 1, strings.Repeat("00", 32)), true).Reject, "chain says Active, mirror has no link")
+	activeMirror(t, db, peerB, selfA, 1)
 	require.EqualValues(t, chain.ReasonLink, reg(created("1", 1024, 1, strings.Repeat("01", 32)), false).Reject)
 	require.EqualValues(t, chain.ReasonSize, reg(created("2", 8192, 1, strings.Repeat("02", 32)), true).Reject)
 	require.EqualValues(t, 0, reg(created("3", 1024, 1, blob), true).Reject)
@@ -386,6 +395,7 @@ func TestRegisterInboundJob_CheapChecksInOrder(t *testing.T) {
 func TestRunInboundTool_RefusesWithoutFinalizedAccept(t *testing.T) {
 	a, db := inboundActs(t)
 	ctx := context.Background()
+	activeMirror(t, db, peerB, selfA, 1)
 	out, err := a.RegisterInboundJob(ctx, RegisterInput{Event: created("9", 1024, 1, strings.Repeat("09", 32)), LinkOK: true})
 	require.NoError(t, err)
 	content, key, _ := sealContent("kek", []byte(`{"v":1,"tool":"tools/echo","args":{},"request_nonce":"n"}`))

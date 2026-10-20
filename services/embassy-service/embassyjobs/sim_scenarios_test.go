@@ -12,6 +12,7 @@ import (
 	"github.com/agenttale/shared/pkg/chaintq"
 	"github.com/agenttale/shared/pkg/models"
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/stretchr/testify/require"
 	"go.temporal.io/sdk/workflow"
 )
@@ -249,7 +250,13 @@ func TestSim_DuplicateJobCreatedDelivery(t *testing.T) {
 	s := newSim(t, simOpts{bPolicy: autoApprove()})
 	out := s.submit()
 	r := s.outRow(out.ID, models.EmbassyJobCompleted)
-	var created = s.chain.logs[0]
+	var created types.Log
+	for _, l := range s.chain.logs {
+		if l.Topics[0] == chain.TopicJobCreated {
+			created = l
+			break
+		}
+	}
 	require.Equal(t, chain.TopicJobCreated, created.Topics[0])
 	s.b.feed <- created
 	s.b.feed <- created

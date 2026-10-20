@@ -452,11 +452,30 @@ func (a *Activities) RegisterInboundJob(ctx context.Context, in RegisterInput) (
 
 	out := RegisterOutcome{RowID: row.ID}
 	from := common.HexToAddress(ev.From)
+	if models.EmbassyJobTerminal(row.State) || row.AdmittedAt != nil {
+		return out, nil // replayed activity: verdict already acted on
+	}
+	// ADR §5.2 step 5 order: link (chain AND this node's mirror) → size →
+	// rate/open/bytes limits → duplicate blob → key. All before any fetch.
 	switch {
 	case !in.LinkOK:
 		out.Reject = uint8(chain.ReasonLink)
+	case !a.mirrorActive(ctx, from, ev.LinkVersion):
+		out.Reject = uint8(chain.ReasonLink)
 	case int64(ev.PayloadSize) > a.maxBlob():
 		out.Reject = uint8(chain.ReasonSize)
+	}
+	if out.Reject == 0 && a.Limiter != nil {
+		ok, err := a.Limiter.Allow(ctx, LimitInput{From: from, RowID: row.ID, PayloadSize: ev.PayloadSize})
+		if err != nil {
+			return RegisterOutcome{}, err
+		}
+		if !ok {
+			out.Reject = uint8(chain.ReasonQuota)
+		}
+	}
+	switch {
+	case out.Reject != 0:
 	case row.InboundBlobKey == nil:
 		out.Reject = uint8(chain.ReasonDuplicateBlob)
 	case a.Keyring.IsCompromised(ev.ToKeyVersion):
@@ -467,16 +486,22 @@ func (a *Activities) RegisterInboundJob(ctx context.Context, in RegisterInput) (
 			out.Reject = uint8(chain.ReasonKeyRevoked) // no key held for that version
 		}
 	}
-	if out.Reject == 0 && a.Limiter != nil {
-		ok, err := a.Limiter.Allow(ctx, from)
-		if err != nil {
-			return RegisterOutcome{}, err
-		}
-		if !ok {
-			out.Reject = uint8(chain.ReasonQuota)
-		}
+	if out.Reject != 0 {
+		writeAudit(ctx, a.DB, models.EmbassyAudit{Actor: ActorSystem, Action: AuditJobEarly, JobRow: row.ID, JobID: ev.JobID,
+			Peer: from.Hex(), Result: fmt.Sprintf("reject(%d)", out.Reject)})
+		return out, nil
 	}
-	return out, nil
+	now := a.now().UTC()
+	return out, a.update(ctx, row.ID, map[string]any{"admitted_at": &now})
+}
+
+// mirrorActive: the sender's link must also be Active in this node's own
+// mirror of finalized link events (ADR §8 authorization) and the job must
+// not predate the last revoke.
+func (a *Activities) mirrorActive(ctx context.Context, from common.Address, linkVersion uint32) bool {
+	var l models.EmbassyLink
+	err := a.DB.WithContext(ctx).Where("from_node = ? AND to_node = ?", from.Hex(), a.Self.Hex()).Take(&l).Error
+	return err == nil && l.State == chain.LinkStateActive.String() && linkVersion >= l.RevokedAtVersion && linkVersion <= l.Version
 }
 
 // FetchInboundPayload is ADR §5.2 steps 6–7 in one activity: signed fetch →
@@ -533,7 +558,12 @@ func (a *Activities) FetchInboundPayload(ctx context.Context, in FetchInput) (Fe
 			return FetchOutcome{}, err
 		}
 	}
+	audit := func(result string) {
+		writeAudit(ctx, a.DB, models.EmbassyAudit{Actor: ActorPolicy, Action: AuditJobPolicy, JobRow: row.ID, JobID: ev.JobID,
+			Peer: created.From.Hex(), Result: result, Detail: "tool=" + call.Tool})
+	}
 	if !inScope(scope, call.Tool) {
+		audit("out_of_scope")
 		return FetchOutcome{Reject: uint8(chain.ReasonPolicyScope)}, nil
 	}
 	policy := a.Policy
@@ -546,14 +576,17 @@ func (a *Activities) FetchInboundPayload(ctx context.Context, in FetchInput) (Fe
 	}
 	switch d.Action {
 	case DecisionApprove:
+		audit("auto")
 		return FetchOutcome{}, nil
 	case DecisionReject:
 		r := d.Reason
 		if r == 0 {
 			r = chain.ReasonPolicyScope
 		}
+		audit(fmt.Sprintf("deny reject(%d)", r))
 		return FetchOutcome{Reject: uint8(r)}, nil
 	default:
+		audit("needs_approval")
 		return FetchOutcome{NeedsApproval: true}, nil
 	}
 }
