@@ -4,7 +4,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:agent_tale_v2/model/embassy_models.dart';
+import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
 
 void main() {
   group('EmbassyJob', () {
