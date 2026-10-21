@@ -113,7 +113,10 @@ class CaseOneResult {
       different.isEmpty;
 
   int get totalFeatures =>
-      common.length + compatible.length + incompatible.length + different.length;
+      common.length +
+      compatible.length +
+      incompatible.length +
+      different.length;
 
   /// Every project name mentioned anywhere in the result, in first-seen order.
   /// Used to label the per-project value rows consistently.
@@ -139,7 +142,8 @@ class CaseOneResult {
       incompatible: _featureRows(result['incompatible']),
       different: [
         for (final raw in _list(result['different']))
-          if (raw is Map<String, dynamic> && CaseOwnedFeature.fromJson(raw) != null)
+          if (raw is Map<String, dynamic> &&
+              CaseOwnedFeature.fromJson(raw) != null)
             CaseOwnedFeature.fromJson(raw)!,
       ],
     );
@@ -147,7 +151,8 @@ class CaseOneResult {
 
   static List<CaseFeatureRow> _featureRows(dynamic raw) => [
         for (final item in _list(raw))
-          if (item is Map<String, dynamic> && CaseFeatureRow.fromJson(item) != null)
+          if (item is Map<String, dynamic> &&
+              CaseFeatureRow.fromJson(item) != null)
             CaseFeatureRow.fromJson(item)!,
       ];
 }
@@ -352,7 +357,8 @@ class CaseRunModel {
   /// Parses {runs: [...]} from GET /case-runs, skipping malformed rows.
   static List<CaseRunModel> listFromJson(Map<String, dynamic>? json) => [
         for (final raw in _list(json?['runs']))
-          if (raw is Map<String, dynamic> && fromJson(raw) != null) fromJson(raw)!,
+          if (raw is Map<String, dynamic> && fromJson(raw) != null)
+            fromJson(raw)!,
       ];
 
   static List<int> _baseIds(dynamic raw) {
@@ -381,7 +387,8 @@ class CaseRunModel {
 // Shared tolerant primitives.
 // ---------------------------------------------------------------------------
 
-List<dynamic> _list(dynamic raw) => raw is List<dynamic> ? raw : const <dynamic>[];
+List<dynamic> _list(dynamic raw) =>
+    raw is List<dynamic> ? raw : const <dynamic>[];
 
 List<String> _stringList(dynamic raw) => [
       for (final item in _list(raw))

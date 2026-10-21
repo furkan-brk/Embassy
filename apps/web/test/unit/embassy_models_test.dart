@@ -23,7 +23,12 @@ void main() {
         'create_tx_hash': '0xtx',
         'created_at': '2026-10-20T10:00:00Z',
         'shredded_at': null,
-        'result': {'v': 1, 'ok': true, 'output': {'n': 1}, 'error': ''},
+        'result': {
+          'v': 1,
+          'ok': true,
+          'output': {'n': 1},
+          'error': ''
+        },
         'call': {
           'tool': 'crm/lookup',
           'args': {'q': 'acme'}
@@ -33,7 +38,8 @@ void main() {
       expect(j.direction, 'in');
       expect(j.isWaitingApproval, isTrue);
       expect(j.isTerminal, isFalse);
-      expect(j.canCancel, isFalse, reason: 'inbound jobs are never cancellable');
+      expect(j.canCancel, isFalse,
+          reason: 'inbound jobs are never cancellable');
       expect(j.result!.ok, isTrue);
       expect(j.result!.output, {'n': 1});
       expect(j.call!.args, {'q': 'acme'});
@@ -49,7 +55,8 @@ void main() {
       expect(j.call, isNull);
     });
 
-    test('cancel is offered only for submitted|creating|open outbound jobs', () {
+    test('cancel is offered only for submitted|creating|open outbound jobs',
+        () {
       for (final s in ['submitted', 'creating', 'open']) {
         expect(EmbassyJob(id: 1, state: s).canCancel, isTrue, reason: s);
       }

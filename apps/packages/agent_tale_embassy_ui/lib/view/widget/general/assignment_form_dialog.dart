@@ -102,8 +102,8 @@ class _AssignmentFormDialogState extends State<AssignmentFormDialog> {
                 labelStyle: context.text.bodySmall,
                 helperText: context.l10n.mcpBaseAssignmentFieldScheduleHint,
                 helperMaxLines: 2,
-                helperStyle:
-                    context.text.labelSmall!.copyWith(color: context.colors.textM),
+                helperStyle: context.text.labelSmall!
+                    .copyWith(color: context.colors.textM),
               ),
             ),
           ),
@@ -113,8 +113,8 @@ class _AssignmentFormDialogState extends State<AssignmentFormDialog> {
               liveRegion: true,
               child: Text(
                 _errorText!,
-                style:
-                    context.text.bodySmall!.copyWith(color: context.colors.error),
+                style: context.text.bodySmall!
+                    .copyWith(color: context.colors.error),
               ),
             ),
           ],

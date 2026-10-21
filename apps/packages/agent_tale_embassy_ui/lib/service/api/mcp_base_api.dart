@@ -17,8 +17,7 @@ import '../../model/mcp_call_result_model.dart';
 import '../../model/mcp_tool_model.dart';
 
 Future<T> _mock<T>(ApiService api, Invocation inv) =>
-    ((api as dynamic).noSuchMethod(inv) as Future<T>?) ??
-    Completer<T>().future;
+    ((api as dynamic).noSuchMethod(inv) as Future<T>?) ?? Completer<T>().future;
 
 extension McpBaseApi on ApiService {
   static const String _basesUrl = '${ApiConstants.apiV1}/mcp-bases';
@@ -57,13 +56,15 @@ extension McpBaseApi on ApiService {
     String baseUrl = '',
   }) async {
     if (isMock) {
-      return _mock(this, Invocation.method(#createMcpBase, [], {
-        #name: name,
-        #mcpUrl: mcpUrl,
-        #authHeader: authHeader,
-        #authToken: authToken,
-        #baseUrl: baseUrl,
-      }));
+      return _mock(
+          this,
+          Invocation.method(#createMcpBase, [], {
+            #name: name,
+            #mcpUrl: mcpUrl,
+            #authHeader: authHeader,
+            #authToken: authToken,
+            #baseUrl: baseUrl,
+          }));
     }
     try {
       final res = await httpClient
@@ -102,13 +103,17 @@ extension McpBaseApi on ApiService {
     String baseUrl = '',
   }) async {
     if (isMock) {
-      return _mock(this, Invocation.method(#updateMcpBase, [id], {
-        #name: name,
-        #mcpUrl: mcpUrl,
-        #authHeader: authHeader,
-        #authToken: authToken,
-        #baseUrl: baseUrl,
-      }));
+      return _mock(
+          this,
+          Invocation.method(#updateMcpBase, [
+            id
+          ], {
+            #name: name,
+            #mcpUrl: mcpUrl,
+            #authHeader: authHeader,
+            #authToken: authToken,
+            #baseUrl: baseUrl,
+          }));
     }
     try {
       final res = await httpClient
@@ -184,7 +189,8 @@ extension McpBaseApi on ApiService {
     }
     try {
       final res = await httpClient
-          .get(Uri.parse('$_basesUrl/$baseId/assignments'), headers: authHeaders)
+          .get(Uri.parse('$_basesUrl/$baseId/assignments'),
+              headers: authHeaders)
           .timeout(const Duration(seconds: 10));
       if (res.statusCode == 200) {
         return BaseAssignmentModel.listFromJson(
@@ -225,10 +231,15 @@ extension McpBaseApi on ApiService {
     String? schedule,
   }) async {
     if (isMock) {
-      return _mock(this, Invocation.method(#createBaseAssignment, [baseId, agentId], {
-        #maxTurns: maxTurns,
-        #schedule: schedule,
-      }));
+      return _mock(
+          this,
+          Invocation.method(#createBaseAssignment, [
+            baseId,
+            agentId
+          ], {
+            #maxTurns: maxTurns,
+            #schedule: schedule,
+          }));
     }
     try {
       final res = await httpClient
@@ -270,12 +281,17 @@ extension McpBaseApi on ApiService {
     bool resyncPrompt = false,
   }) async {
     if (isMock) {
-      return _mock(this, Invocation.method(#updateBaseAssignment, [baseId, assignmentId], {
-        #enabled: enabled,
-        #maxTurns: maxTurns,
-        #schedule: schedule,
-        #resyncPrompt: resyncPrompt,
-      }));
+      return _mock(
+          this,
+          Invocation.method(#updateBaseAssignment, [
+            baseId,
+            assignmentId
+          ], {
+            #enabled: enabled,
+            #maxTurns: maxTurns,
+            #schedule: schedule,
+            #resyncPrompt: resyncPrompt,
+          }));
     }
     try {
       final res = await httpClient
@@ -308,7 +324,8 @@ extension McpBaseApi on ApiService {
   /// DELETE /mcp-bases/:id/assignments/:aid → true on success.
   Future<bool> deleteBaseAssignment(int baseId, int assignmentId) async {
     if (isMock) {
-      return _mock(this, Invocation.method(#deleteBaseAssignment, [baseId, assignmentId]));
+      return _mock(this,
+          Invocation.method(#deleteBaseAssignment, [baseId, assignmentId]));
     }
     try {
       final res = await httpClient
@@ -338,11 +355,15 @@ extension McpBaseApi on ApiService {
     int offset = 0,
   }) async {
     if (isMock) {
-      return _mock(this, Invocation.method(#listBaseReports, [baseId], {
-        #status: status,
-        #limit: limit,
-        #offset: offset,
-      }));
+      return _mock(
+          this,
+          Invocation.method(#listBaseReports, [
+            baseId
+          ], {
+            #status: status,
+            #limit: limit,
+            #offset: offset,
+          }));
     }
     try {
       final uri = Uri.parse('$_basesUrl/$baseId/reports').replace(
@@ -426,7 +447,8 @@ extension McpBaseApi on ApiService {
     Map<String, dynamic> arguments,
   ) async {
     if (isMock) {
-      return _mock(this, Invocation.method(#callBaseTool, [baseId, toolName, arguments]));
+      return _mock(this,
+          Invocation.method(#callBaseTool, [baseId, toolName, arguments]));
     }
     try {
       final res = await httpClient
@@ -472,11 +494,13 @@ extension McpBaseApi on ApiService {
     String? inputJson,
   }) async {
     if (isMock) {
-      return _mock(this, Invocation.method(#createCaseRun, [], {
-        #caseNo: caseNo,
-        #baseIds: baseIds,
-        #inputJson: inputJson,
-      }));
+      return _mock(
+          this,
+          Invocation.method(#createCaseRun, [], {
+            #caseNo: caseNo,
+            #baseIds: baseIds,
+            #inputJson: inputJson,
+          }));
     }
     try {
       final res = await httpClient
@@ -492,7 +516,8 @@ extension McpBaseApi on ApiService {
           // Introspection of every selected base happens inline before the
           // 202, so this is slower than a plain create.
           .timeout(const Duration(seconds: 45));
-      if (res.statusCode == 202 || res.statusCode == 201 ||
+      if (res.statusCode == 202 ||
+          res.statusCode == 201 ||
           res.statusCode == 200) {
         return (
           run: CaseRunModel.fromJson(
@@ -512,9 +537,11 @@ extension McpBaseApi on ApiService {
   /// on error so the caller can show ErrorState instead of an empty history.
   Future<List<CaseRunModel>?> listCaseRuns({int? caseNo}) async {
     if (isMock) {
-      return _mock(this, Invocation.method(#listCaseRuns, [], {
-        #caseNo: caseNo,
-      }));
+      return _mock(
+          this,
+          Invocation.method(#listCaseRuns, [], {
+            #caseNo: caseNo,
+          }));
     }
     try {
       final uri = Uri.parse(_runsUrl).replace(

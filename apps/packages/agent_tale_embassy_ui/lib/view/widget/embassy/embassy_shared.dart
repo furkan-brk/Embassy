@@ -55,7 +55,8 @@ String embassyKindText(BuildContext context, EmbassyErrorKind k) {
     EmbassyErrorKind.signerMismatch => l.embassyErrSignerMismatch,
     EmbassyErrorKind.registryPaused => l.embassyErrRegistryPaused,
     EmbassyErrorKind.chainNotConfigured => l.embassyErrChainNotConfigured,
-    EmbassyErrorKind.chainWritesUnavailable => l.embassyErrChainWritesUnavailable,
+    EmbassyErrorKind.chainWritesUnavailable =>
+      l.embassyErrChainWritesUnavailable,
     EmbassyErrorKind.chainReadsUnavailable => l.embassyErrChainReadsUnavailable,
     EmbassyErrorKind.chainReadFailed => l.embassyErrChainReadFailed,
     EmbassyErrorKind.chainTimeout => l.embassyErrChainTimeout,
@@ -220,7 +221,8 @@ class EmbassyKv extends StatelessWidget {
             value,
             style: mono
                 ? context.monoWith(size: 12, color: valueColor ?? c.textH)
-                : context.text.bodySmall?.copyWith(color: valueColor ?? c.textH),
+                : context.text.bodySmall
+                    ?.copyWith(color: valueColor ?? c.textH),
           ),
         ],
       ),
@@ -233,9 +235,18 @@ Color embassyStateColor(BuildContext context, String state) {
   final c = context.colors;
   return switch (state) {
     'completed' || 'active' || 'ok' || 'converged' || 'auto' => c.success,
-    'rejected' || 'failed' || 'expired' || 'revoked' || 'critical' || 'deny' =>
+    'rejected' ||
+    'failed' ||
+    'expired' ||
+    'revoked' ||
+    'critical' ||
+    'deny' =>
       c.error,
-    'waiting_approval' || 'low' || 'proposed' || 'countered' || 'approve' ||
+    'waiting_approval' ||
+    'low' ||
+    'proposed' ||
+    'countered' ||
+    'approve' ||
     'pending' =>
       c.warning,
     'cancelled' || 'none' || 'unknown' => c.textM,
@@ -333,8 +344,8 @@ class EmbassyScopeField extends StatelessWidget {
   }
 }
 
-String? scopeIssueText(
-    BuildContext context, ({List<String> tools, ScopeIssue? issue, String bad}) r) {
+String? scopeIssueText(BuildContext context,
+    ({List<String> tools, ScopeIssue? issue, String bad}) r) {
   return switch (r.issue) {
     null => null,
     ScopeIssue.empty => context.l10n.embassyScopeEmpty,

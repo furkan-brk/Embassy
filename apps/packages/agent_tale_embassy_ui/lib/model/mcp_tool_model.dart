@@ -35,7 +35,9 @@ class McpToolInfo {
   /// Parses {tools: [...]} from GET /mcp-bases/:id/tools, skipping
   /// malformed rows.
   static List<McpToolInfo> listFromJson(Map<String, dynamic>? json) => [
-        for (final raw in (json?['tools'] as List<dynamic>?) ?? const <dynamic>[])
-          if (raw is Map<String, dynamic> && fromJson(raw) != null) fromJson(raw)!,
+        for (final raw
+            in (json?['tools'] as List<dynamic>?) ?? const <dynamic>[])
+          if (raw is Map<String, dynamic> && fromJson(raw) != null)
+            fromJson(raw)!,
       ];
 }

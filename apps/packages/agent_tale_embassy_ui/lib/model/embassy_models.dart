@@ -40,7 +40,8 @@ class EmbassyResult<T> {
 }
 
 String _s(Object? v) => v is String ? v : (v == null ? '' : '$v');
-int _i(Object? v) => v is int ? v : (v is num ? v.toInt() : int.tryParse('$v') ?? 0);
+int _i(Object? v) =>
+    v is int ? v : (v is num ? v.toInt() : int.tryParse('$v') ?? 0);
 bool _b(Object? v) => v is bool ? v : v == 'true';
 DateTime? _t(Object? v) => v is String ? DateTime.tryParse(v) : null;
 Map<String, dynamic> _m(Object? v) =>
@@ -449,7 +450,8 @@ class EmbassyNode {
       keyMismatchReason: _s(j['keyMismatchReason']),
       compromised: _b(j['compromised']),
       // Absent → assume readable; only an explicit false raises the banner.
-      chainReadable: j['chainReadable'] is bool ? j['chainReadable'] as bool : true,
+      chainReadable:
+          j['chainReadable'] is bool ? j['chainReadable'] as bool : true,
       chainError: _s(j['chainError']),
       keyCheckedAt: _t(j['keyCheckedAt']),
       gas: EmbassyGas.fromJson(_m(j['gas'])),
@@ -470,7 +472,11 @@ class EmbassyNodeWrite {
   final String note;
   final EmbassyNode? node;
   const EmbassyNodeWrite(
-      {this.op = '', this.status = '', this.txHash = '', this.note = '', this.node});
+      {this.op = '',
+      this.status = '',
+      this.txHash = '',
+      this.note = '',
+      this.node});
 
   factory EmbassyNodeWrite.fromJson(Map<String, dynamic> j) {
     final node = j['node'];

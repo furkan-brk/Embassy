@@ -37,7 +37,8 @@ class McpCallResult {
       content: [
         for (final raw
             in (json['content'] as List<dynamic>?) ?? const <dynamic>[])
-          if (raw is Map<String, dynamic> && McpContentBlock.fromJson(raw) != null)
+          if (raw is Map<String, dynamic> &&
+              McpContentBlock.fromJson(raw) != null)
             McpContentBlock.fromJson(raw)!,
       ],
       isError: json['isError'] == true,

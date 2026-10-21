@@ -129,7 +129,8 @@ class BaseReportModel {
     final reports = <BaseReportModel>[
       for (final raw
           in (json?['reports'] as List<dynamic>?) ?? const <dynamic>[])
-        if (raw is Map<String, dynamic> && fromJson(raw) != null) fromJson(raw)!,
+        if (raw is Map<String, dynamic> && fromJson(raw) != null)
+          fromJson(raw)!,
     ];
     final total = (json?['total'] as num?)?.toInt();
     return (reports: reports, total: total ?? reports.length);
@@ -137,7 +138,8 @@ class BaseReportModel {
 
   static List<ToolCallView> _toolCalls(dynamic raw) => [
         for (final item in raw is List<dynamic> ? raw : const <dynamic>[])
-          if (item is Map<String, dynamic> && ToolCallView.fromJson(item) != null)
+          if (item is Map<String, dynamic> &&
+              ToolCallView.fromJson(item) != null)
             ToolCallView.fromJson(item)!,
       ];
 

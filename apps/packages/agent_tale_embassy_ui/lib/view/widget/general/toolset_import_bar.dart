@@ -369,7 +369,8 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
 
   /// What the verdict in [_resolution] was computed for. Any edit to the
   /// command or its arguments changes this, which retires the verdict.
-  String get _localSignature => [_mcpCommand.text.trim(), ..._argValues].join('\n');
+  String get _localSignature =>
+      [_mcpCommand.text.trim(), ..._argValues].join('\n');
 
   bool get _verdictIsCurrent =>
       _resolution != null && _resolvedFor == _localSignature;
@@ -1396,9 +1397,9 @@ class _McpConfigPasteDialogState extends State<_McpConfigPasteDialog> {
     return widget.stdioEnabled && (_resolutions[e.key]?.isApproved ?? false);
   }
 
-  bool _envReady(McpConfigEntry e) => (_envInputs[e.key]?.values ??
-          const <TextEditingController>[])
-      .every((c) => c.text.trim().isNotEmpty);
+  bool _envReady(McpConfigEntry e) =>
+      (_envInputs[e.key]?.values ?? const <TextEditingController>[])
+          .every((c) => c.text.trim().isNotEmpty);
 
   bool get _canImport =>
       !_busy &&
@@ -1420,10 +1421,12 @@ class _McpConfigPasteDialogState extends State<_McpConfigPasteDialog> {
       // once the catalog has approved them (below).
       _selected
         ..clear()
-        ..addAll(
-            result.entries.where((e) => e.supported && !e.isStdio).map((e) => e.key));
+        ..addAll(result.entries
+            .where((e) => e.supported && !e.isStdio)
+            .map((e) => e.key));
     });
-    final stdio = result.entries.where((e) => e.isStdio).toList(growable: false);
+    final stdio =
+        result.entries.where((e) => e.isStdio).toList(growable: false);
     if (stdio.isEmpty || !widget.stdioEnabled) return;
 
     setState(() => _resolving = true);

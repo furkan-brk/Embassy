@@ -122,7 +122,8 @@ class McpToolCallForm extends StatefulWidget {
 }
 
 class _McpToolCallFormState extends State<McpToolCallForm> {
-  late final List<McpFormField> _fields = buildMcpFormFields(widget.inputSchema);
+  late final List<McpFormField> _fields =
+      buildMcpFormFields(widget.inputSchema);
   String? _error;
   bool _submitting = false;
 
@@ -206,9 +207,8 @@ class _McpToolCallFormState extends State<McpToolCallForm> {
             value: f.boolValue,
             title: Text(label,
                 style: context.text.bodySmall!.copyWith(color: c.textH)),
-            onChanged: _submitting
-                ? null
-                : (v) => setState(() => f.boolValue = v),
+            onChanged:
+                _submitting ? null : (v) => setState(() => f.boolValue = v),
           ),
           if (hint != null) hint,
         ],

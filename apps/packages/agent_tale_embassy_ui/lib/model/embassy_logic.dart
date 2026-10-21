@@ -141,15 +141,11 @@ enum ScopeIssue { empty, badEntry, tooMany }
   String raw, {
   bool allowEmpty = false,
 }) {
-  final items = raw
-      .split(RegExp(r'[\n,]'))
-      .map((s) => s.trim())
-      .where((s) => s.isNotEmpty)
-      .toSet()
-      .toList()
-    ..sort();
+  final items = raw.split(RegExp(r'[\n,]')).map((s) => s.trim()).where((s) => s.isNotEmpty).toSet().toList()..sort();
   for (final t in items) {
-    if (!isToolRef(t)) return (tools: const [], issue: ScopeIssue.badEntry, bad: t);
+    if (!isToolRef(t)) {
+      return (tools: const [], issue: ScopeIssue.badEntry, bad: t);
+    }
   }
   if (items.isEmpty && !allowEmpty) {
     return (tools: const [], issue: ScopeIssue.empty, bad: '');
@@ -189,8 +185,7 @@ bool isValidBlobEndpoint(String s) {
 // ── Display helpers ─────────────────────────────────────────────────────────
 
 /// `0x1234…abcd`.
-String shortAddress(String a) =>
-    a.length > 12 ? '${a.substring(0, 6)}…${a.substring(a.length - 4)}' : a;
+String shortAddress(String a) => a.length > 12 ? '${a.substring(0, 6)}…${a.substring(a.length - 4)}' : a;
 
 /// Wei (decimal string) → native units with [decimals] fraction digits,
 /// truncated. Empty/unparseable → empty string.
