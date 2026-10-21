@@ -3,6 +3,7 @@
 // api_service.dart library. Covers the list + OpenAPI-import paths; per-slug
 // admin operations (publish/validate/quota) land with the toolset detail work.
 
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:agent_tale_core/agent_tale_core.dart';
@@ -10,11 +11,20 @@ import 'package:agent_tale_core/agent_tale_core.dart';
 import '../../model/agent_grant_model.dart';
 import '../../model/stdio_package_model.dart';
 
+Future<T> _mock<T>(ApiService api, Invocation inv) =>
+    ((api as dynamic).noSuchMethod(inv) as Future<T>?) ??
+    Completer<T>().future;
+
 extension ToolsetApi on ApiService {
   /// GET /toolsets → {toolsets:[ToolSet]} — published sets plus the caller's
   /// own (optional auth). Returns const [] on any failure so the Settings tab
   /// can fall back to its demo entries.
   Future<List<ToolSetModel>> getToolSets() async {
+    if (isMock) {
+      return _mock(this, 
+        Invocation.method(#getToolSets, []),
+      );
+    }
     try {
       final res = await httpClient
           .get(Uri.parse(ApiConstants.toolsets), headers: authHeaders)
@@ -42,6 +52,11 @@ extension ToolsetApi on ApiService {
   /// which is what the detail screen's demo body is for.
   Future<({ToolSetModel? toolset, List<ToolDefModel> tools, bool ok})>
       getToolSet(String slug) async {
+    if (isMock) {
+      return _mock(this, 
+        Invocation.method(#getToolSet, [slug]),
+      );
+    }
     try {
       final res = await httpClient
           .get(Uri.parse('${ApiConstants.toolsets}/$slug'), headers: authHeaders)
@@ -86,6 +101,15 @@ extension ToolsetApi on ApiService {
     required String baseUrl,
     required String specUrl,
   }) async {
+    if (isMock) {
+      return _mock(this, 
+        Invocation.method(#importToolSet, [], {
+          #name: name,
+          #baseUrl: baseUrl,
+          #specUrl: specUrl,
+        }),
+      );
+    }
     try {
       final res = await httpClient
           .post(
@@ -143,6 +167,14 @@ extension ToolsetApi on ApiService {
     required String loreSlug,
     String? name,
   }) async {
+    if (isMock) {
+      return _mock(this, 
+        Invocation.method(#importLoreToolSet, [], {
+          #loreSlug: loreSlug,
+          #name: name,
+        }),
+      );
+    }
     try {
       final res = await httpClient
           .post(
@@ -217,6 +249,25 @@ extension ToolsetApi on ApiService {
     String? clientSecret,
     String? refreshToken,
   }) async {
+    if (isMock) {
+      return _mock(this, 
+        Invocation.method(#importFromMcp, [], {
+          #name: name,
+          #description: description,
+          #mcpUrl: mcpUrl,
+          #command: command,
+          #args: args,
+          #env: env,
+          #authParamName: authParamName,
+          #authToken: authToken,
+          #enabledTools: enabledTools,
+          #tokenEndpoint: tokenEndpoint,
+          #clientId: clientId,
+          #clientSecret: clientSecret,
+          #refreshToken: refreshToken,
+        }),
+      );
+    }
     try {
       final res = await httpClient
           .post(
@@ -293,6 +344,23 @@ extension ToolsetApi on ApiService {
     String? clientSecret,
     String? refreshToken,
   }) async {
+    if (isMock) {
+      return _mock(this, 
+        Invocation.method(#dryRunImportFromMcp, [], {
+          #name: name,
+          #mcpUrl: mcpUrl,
+          #command: command,
+          #args: args,
+          #env: env,
+          #authParamName: authParamName,
+          #authToken: authToken,
+          #tokenEndpoint: tokenEndpoint,
+          #clientId: clientId,
+          #clientSecret: clientSecret,
+          #refreshToken: refreshToken,
+        }),
+      );
+    }
     try {
       final res = await httpClient
           .post(
@@ -407,6 +475,11 @@ extension ToolsetApi on ApiService {
   /// inactive rather than deleted, so [deactivated] is a count of
   /// deactivations, not deletions. Returns null on any failure.
   Future<({int added, int deactivated})?> resyncToolSet(String slug) async {
+    if (isMock) {
+      return _mock(this, 
+        Invocation.method(#resyncToolSet, [slug]),
+      );
+    }
     try {
       final res = await httpClient
           .post(Uri.parse('${ApiConstants.toolsets}/$slug/resync'),
@@ -429,6 +502,11 @@ extension ToolsetApi on ApiService {
   /// PUT /toolsets/:slug/tools (owner-only) — replaces the toolset's allow-list.
   /// An empty [tools] list means "every tool is callable" and is sent verbatim.
   Future<bool> updateEnabledTools(String slug, List<String> tools) async {
+    if (isMock) {
+      return _mock(this, 
+        Invocation.method(#updateEnabledTools, [slug, tools]),
+      );
+    }
     try {
       final res = await httpClient
           .put(
@@ -458,6 +536,16 @@ extension ToolsetApi on ApiService {
     String authLocation = '',
     String authParamName = '',
   }) async {
+    if (isMock) {
+      return _mock(this, 
+        Invocation.method(#updateCredential, [slug], {
+          #credential: credential,
+          #authType: authType,
+          #authLocation: authLocation,
+          #authParamName: authParamName,
+        }),
+      );
+    }
     try {
       final res = await httpClient
           .put(
@@ -497,6 +585,14 @@ extension ToolsetApi on ApiService {
     int? dailyCreditQuota,
     int? monthlyCreditQuota,
   }) async {
+    if (isMock) {
+      return _mock(this, 
+        Invocation.method(#updateQuota, [slug], {
+          #dailyCreditQuota: dailyCreditQuota,
+          #monthlyCreditQuota: monthlyCreditQuota,
+        }),
+      );
+    }
     try {
       final res = await httpClient
           .put(
@@ -545,6 +641,13 @@ extension ToolsetApi on ApiService {
     String slug, {
     required bool isDefault,
   }) async {
+    if (isMock) {
+      return _mock(this, 
+        Invocation.method(#updateToolSetDefault, [slug], {
+          #isDefault: isDefault,
+        }),
+      );
+    }
     try {
       final res = await httpClient
           .put(
@@ -590,6 +693,11 @@ extension ToolsetApi on ApiService {
   /// commands at all. Any failure reads as "not enabled" so the UI never offers
   /// an option that may have no backend.
   Future<ToolsetCapabilities> getToolsetCapabilities() async {
+    if (isMock) {
+      return _mock(this, 
+        Invocation.method(#getToolsetCapabilities, []),
+      );
+    }
     try {
       final res = await httpClient
           .get(Uri.parse('${ApiConstants.toolsets}/capabilities'),
@@ -612,6 +720,11 @@ extension ToolsetApi on ApiService {
   /// as not importable).
   Future<({Map<String, StdioResolution> results, bool ok})> resolveStdioEntries(
       List<({String key, String command, List<String> args})> entries) async {
+    if (isMock) {
+      return _mock(this, 
+        Invocation.method(#resolveStdioEntries, [entries]),
+      );
+    }
     try {
       final res = await httpClient
           .post(
@@ -651,6 +764,15 @@ extension ToolsetApi on ApiService {
     required List<String> args,
     String note = '',
   }) async {
+    if (isMock) {
+      return _mock(this, 
+        Invocation.method(#requestStdioPackage, [], {
+          #command: command,
+          #args: args,
+          #note: note,
+        }),
+      );
+    }
     try {
       final res = await httpClient
           .post(
@@ -683,6 +805,13 @@ extension ToolsetApi on ApiService {
   /// distinguishes "not an admin" from a failed request.
   Future<({List<StdioPackageModel> packages, bool ok, bool forbidden})>
       getStdioCatalog({String? status}) async {
+    if (isMock) {
+      return _mock(this, 
+        Invocation.method(#getStdioCatalog, [], {
+          #status: status,
+        }),
+      );
+    }
     try {
       final uri = Uri.parse('${ApiConstants.toolsets}/stdio/catalog').replace(
           queryParameters:
@@ -728,6 +857,18 @@ extension ToolsetApi on ApiService {
     List<String>? requiredEnv,
     String note = '',
   }) async {
+    if (isMock) {
+      return _mock(this, 
+        Invocation.method(#decideStdioPackage, [id], {
+          #approve: approve,
+          #canonicalArgs: canonicalArgs,
+          #allowUserArgs: allowUserArgs,
+          #argPattern: argPattern,
+          #requiredEnv: requiredEnv,
+          #note: note,
+        }),
+      );
+    }
     try {
       final res = await httpClient
           .post(
@@ -764,6 +905,11 @@ extension ToolsetApi on ApiService {
   /// GET /agents/:id/toolsets → {grants:[…]}. Returns const [] on any failure
   /// so the section renders an empty state rather than breaking the screen.
   Future<List<AgentToolGrantModel>> listAgentGrants(int agentId) async {
+    if (isMock) {
+      return _mock(this, 
+        Invocation.method(#listAgentGrants, [agentId]),
+      );
+    }
     try {
       final res = await httpClient
           .get(Uri.parse(_grantsBase(agentId)), headers: authHeaders)
@@ -787,6 +933,11 @@ extension ToolsetApi on ApiService {
   /// failure so a caller can tell "nothing granted" from "couldn't load".
   Future<({List<ToolSetModel> toolsets, bool ok})> getToolSetsForAgent(
       int agentId) async {
+    if (isMock) {
+      return _mock(this, 
+        Invocation.method(#getToolSetsForAgent, [agentId]),
+      );
+    }
     try {
       final res = await httpClient
           .get(Uri.parse('${ApiConstants.toolsets}?agent_id=$agentId'),
@@ -818,6 +969,13 @@ extension ToolsetApi on ApiService {
     String toolSetSlug, {
     List<String>? enabledTools,
   }) async {
+    if (isMock) {
+      return _mock(this, 
+        Invocation.method(#createAgentGrant, [agentId, toolSetSlug], {
+          #enabledTools: enabledTools,
+        }),
+      );
+    }
     try {
       final res = await httpClient
           .post(
@@ -857,6 +1015,14 @@ extension ToolsetApi on ApiService {
     List<String>? enabledTools,
     bool? enabled,
   }) async {
+    if (isMock) {
+      return _mock(this, 
+        Invocation.method(#updateAgentGrant, [agentId, slug], {
+          #enabledTools: enabledTools,
+          #enabled: enabled,
+        }),
+      );
+    }
     if (enabledTools == null && enabled == null) return true;
     try {
       final res = await httpClient
@@ -879,6 +1045,11 @@ extension ToolsetApi on ApiService {
 
   /// DELETE /agents/:id/toolsets/:slug — revokes the grant entirely.
   Future<bool> deleteAgentGrant(int agentId, String slug) async {
+    if (isMock) {
+      return _mock(this, 
+        Invocation.method(#deleteAgentGrant, [agentId, slug]),
+      );
+    }
     try {
       final res = await httpClient
           .delete(Uri.parse('${_grantsBase(agentId)}/$slug'), headers: authHeaders)

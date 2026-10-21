@@ -4,6 +4,7 @@
 // delete, the /check liveness probe, assignments, reports, the server-side
 // tool proxy and the /case-runs cross-base comparison surface.
 
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:agent_tale_core/agent_tale_core.dart';
@@ -15,6 +16,10 @@ import '../../model/mcp_base_model.dart';
 import '../../model/mcp_call_result_model.dart';
 import '../../model/mcp_tool_model.dart';
 
+Future<T> _mock<T>(ApiService api, Invocation inv) =>
+    ((api as dynamic).noSuchMethod(inv) as Future<T>?) ??
+    Completer<T>().future;
+
 extension McpBaseApi on ApiService {
   static const String _basesUrl = '${ApiConstants.apiV1}/mcp-bases';
 
@@ -22,6 +27,9 @@ extension McpBaseApi on ApiService {
   /// Returns null on error (so the screen can show ErrorState instead of
   /// silently rendering an empty list).
   Future<List<McpBaseModel>?> listMcpBases() async {
+    if (isMock) {
+      return _mock(this, Invocation.method(#listMcpBases, []));
+    }
     try {
       final res = await httpClient
           .get(Uri.parse(_basesUrl), headers: authHeaders)
@@ -48,6 +56,15 @@ extension McpBaseApi on ApiService {
     String authToken = '',
     String baseUrl = '',
   }) async {
+    if (isMock) {
+      return _mock(this, Invocation.method(#createMcpBase, [], {
+        #name: name,
+        #mcpUrl: mcpUrl,
+        #authHeader: authHeader,
+        #authToken: authToken,
+        #baseUrl: baseUrl,
+      }));
+    }
     try {
       final res = await httpClient
           .post(
@@ -84,6 +101,15 @@ extension McpBaseApi on ApiService {
     String authToken = '',
     String baseUrl = '',
   }) async {
+    if (isMock) {
+      return _mock(this, Invocation.method(#updateMcpBase, [id], {
+        #name: name,
+        #mcpUrl: mcpUrl,
+        #authHeader: authHeader,
+        #authToken: authToken,
+        #baseUrl: baseUrl,
+      }));
+    }
     try {
       final res = await httpClient
           .put(
@@ -111,6 +137,9 @@ extension McpBaseApi on ApiService {
 
   /// DELETE /mcp-bases/:id → true on success.
   Future<bool> deleteMcpBase(int id) async {
+    if (isMock) {
+      return _mock(this, Invocation.method(#deleteMcpBase, [id]));
+    }
     try {
       final res = await httpClient
           .delete(Uri.parse('$_basesUrl/$id'), headers: authHeaders)
@@ -126,6 +155,9 @@ extension McpBaseApi on ApiService {
   /// POST /mcp-bases/:id/check → liveness probe; returns the refreshed base
   /// (BaseDetail embeds McpBase, so the same parser applies) or null.
   Future<McpBaseModel?> checkMcpBase(int id) async {
+    if (isMock) {
+      return _mock(this, Invocation.method(#checkMcpBase, [id]));
+    }
     try {
       final res = await httpClient
           .post(Uri.parse('$_basesUrl/$id/check'), headers: authHeaders)
@@ -147,6 +179,9 @@ extension McpBaseApi on ApiService {
 
   /// GET /mcp-bases/:id/assignments → null on error.
   Future<List<BaseAssignmentModel>?> listBaseAssignments(int baseId) async {
+    if (isMock) {
+      return _mock(this, Invocation.method(#listBaseAssignments, [baseId]));
+    }
     try {
       final res = await httpClient
           .get(Uri.parse('$_basesUrl/$baseId/assignments'), headers: authHeaders)
@@ -189,6 +224,12 @@ extension McpBaseApi on ApiService {
     int? maxTurns,
     String? schedule,
   }) async {
+    if (isMock) {
+      return _mock(this, Invocation.method(#createBaseAssignment, [baseId, agentId], {
+        #maxTurns: maxTurns,
+        #schedule: schedule,
+      }));
+    }
     try {
       final res = await httpClient
           .post(
@@ -228,6 +269,14 @@ extension McpBaseApi on ApiService {
     String? schedule,
     bool resyncPrompt = false,
   }) async {
+    if (isMock) {
+      return _mock(this, Invocation.method(#updateBaseAssignment, [baseId, assignmentId], {
+        #enabled: enabled,
+        #maxTurns: maxTurns,
+        #schedule: schedule,
+        #resyncPrompt: resyncPrompt,
+      }));
+    }
     try {
       final res = await httpClient
           .put(
@@ -258,6 +307,9 @@ extension McpBaseApi on ApiService {
 
   /// DELETE /mcp-bases/:id/assignments/:aid → true on success.
   Future<bool> deleteBaseAssignment(int baseId, int assignmentId) async {
+    if (isMock) {
+      return _mock(this, Invocation.method(#deleteBaseAssignment, [baseId, assignmentId]));
+    }
     try {
       final res = await httpClient
           .delete(
@@ -285,6 +337,13 @@ extension McpBaseApi on ApiService {
     int limit = 50,
     int offset = 0,
   }) async {
+    if (isMock) {
+      return _mock(this, Invocation.method(#listBaseReports, [baseId], {
+        #status: status,
+        #limit: limit,
+        #offset: offset,
+      }));
+    }
     try {
       final uri = Uri.parse('$_basesUrl/$baseId/reports').replace(
         queryParameters: {
@@ -310,6 +369,9 @@ extension McpBaseApi on ApiService {
   /// GET /mcp-bases/:id/reports/:reportId → the full report with tool_calls
   /// expanded into a real array.
   Future<BaseReportModel?> getBaseReport(int baseId, int reportId) async {
+    if (isMock) {
+      return _mock(this, Invocation.method(#getBaseReport, [baseId, reportId]));
+    }
     try {
       final res = await httpClient
           .get(Uri.parse('$_basesUrl/$baseId/reports/$reportId'),
@@ -337,6 +399,9 @@ extension McpBaseApi on ApiService {
 
   /// GET /mcp-bases/:id/tools → null on error.
   Future<List<McpToolInfo>?> listBaseTools(int baseId) async {
+    if (isMock) {
+      return _mock(this, Invocation.method(#listBaseTools, [baseId]));
+    }
     try {
       final res = await httpClient
           .get(Uri.parse('$_basesUrl/$baseId/tools'), headers: authHeaders)
@@ -360,6 +425,9 @@ extension McpBaseApi on ApiService {
     String toolName,
     Map<String, dynamic> arguments,
   ) async {
+    if (isMock) {
+      return _mock(this, Invocation.method(#callBaseTool, [baseId, toolName, arguments]));
+    }
     try {
       final res = await httpClient
           .post(
@@ -403,6 +471,13 @@ extension McpBaseApi on ApiService {
     required List<int> baseIds,
     String? inputJson,
   }) async {
+    if (isMock) {
+      return _mock(this, Invocation.method(#createCaseRun, [], {
+        #caseNo: caseNo,
+        #baseIds: baseIds,
+        #inputJson: inputJson,
+      }));
+    }
     try {
       final res = await httpClient
           .post(
@@ -436,6 +511,11 @@ extension McpBaseApi on ApiService {
   /// GET /case-runs[?case_no=] → the wallet's runs, newest first. Returns null
   /// on error so the caller can show ErrorState instead of an empty history.
   Future<List<CaseRunModel>?> listCaseRuns({int? caseNo}) async {
+    if (isMock) {
+      return _mock(this, Invocation.method(#listCaseRuns, [], {
+        #caseNo: caseNo,
+      }));
+    }
     try {
       final uri = Uri.parse(_runsUrl).replace(
         queryParameters: {
@@ -459,6 +539,9 @@ extension McpBaseApi on ApiService {
   /// GET /case-runs/:id → the run row, or null on error. Polled while the run
   /// is pending/running.
   Future<CaseRunModel?> getCaseRun(int id) async {
+    if (isMock) {
+      return _mock(this, Invocation.method(#getCaseRun, [id]));
+    }
     try {
       final res = await httpClient
           .get(Uri.parse('$_runsUrl/$id'), headers: authHeaders)
@@ -483,6 +566,9 @@ extension McpBaseApi on ApiService {
   /// (e.g. 400 "only a successful run can be attested") arrives in `error`.
   Future<({CaseRunModel? run, bool notConfigured, String? error})>
       attestCaseRun(int id) async {
+    if (isMock) {
+      return _mock(this, Invocation.method(#attestCaseRun, [id]));
+    }
     try {
       final res = await httpClient
           .post(Uri.parse('$_runsUrl/$id/attest'), headers: authHeaders)

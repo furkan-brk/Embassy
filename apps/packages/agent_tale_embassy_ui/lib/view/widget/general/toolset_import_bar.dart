@@ -188,6 +188,24 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
   String? _selectedLoreSlug;
 
   Future<List<LoreBaseOption>> _fetchLoreBases() async {
+    if (ApiService.instance.isMock) {
+      try {
+        final dynamic raw = (ApiService.instance as dynamic).getLoreBases();
+        final list = await raw;
+        if (list is List) {
+          return [
+            for (final b in list)
+              LoreBaseOption(
+                slug: (b as dynamic).slug as String,
+                name: (b as dynamic).name as String,
+              ),
+          ];
+        }
+      } catch (e) {
+        debugPrint('_fetchLoreBases (mock): $e');
+        return const [];
+      }
+    }
     try {
       final res = await ApiService.instance.httpClient
           .get(Uri.parse(ApiConstants.loreBases),
