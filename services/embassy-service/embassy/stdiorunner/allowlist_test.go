@@ -60,6 +60,31 @@ func TestValidateSpec_RejectsEverythingElse(t *testing.T) {
 	}
 }
 
+// A caller's mistake is a 400, never a 502 ("the sandbox failed"): found on a
+// live runner, where a reserved NODE_OPTIONS was refused but reported as 5xx.
+func TestValidateSpec_CallerMistakesAre400NotBadGateway(t *testing.T) {
+	cases := map[string]error{}
+	_, cases["reserved env key"] = ValidateSpec("npx", []string{"-y", "p@1.0.0"}, map[string]string{"NODE_OPTIONS": "--require /x"})
+	_, cases["reserved prefix"] = ValidateSpec("npx", []string{"-y", "p@1.0.0"}, map[string]string{"ld_preload": "/x"})
+	_, cases["bad env key"] = ValidateSpec("npx", nil, map[string]string{"A=B": "x"})
+	_, cases["too many args"] = ValidateSpec("npx", make([]string, maxArgs+1), nil)
+	_, cases["NUL in arg"] = ValidateSpec("npx", []string{"a\x00b"}, nil)
+	for name, err := range cases {
+		var invalid *ErrInvalidSpec
+		if !errors.As(err, &invalid) {
+			t.Errorf("%s: err = %T (%v), want *ErrInvalidSpec", name, err, err)
+			continue
+		}
+		if got := statusFor(err); got != 400 {
+			t.Errorf("%s: statusFor = %d, want 400", name, got)
+		}
+	}
+	// A runner-side failure is still a 502.
+	if got := statusFor(errors.New("docker api: boom")); got != 502 {
+		t.Errorf("runner failure: statusFor = %d, want 502", got)
+	}
+}
+
 func TestValidateSpec_DisallowedCommandIsTypedForA400(t *testing.T) {
 	_, err := ValidateSpec("bash", nil, nil)
 	var notAllowed *ErrCommandNotAllowed

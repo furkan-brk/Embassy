@@ -129,31 +129,31 @@ func ValidateSpec(command string, args []string, env map[string]string) (image s
 		return "", &ErrCommandNotAllowed{Command: command}
 	}
 	if len(args) > maxArgs {
-		return "", fmt.Errorf("too many args (%d > %d)", len(args), maxArgs)
+		return "", invalidSpec("too many args (%d > %d)", len(args), maxArgs)
 	}
 	for _, a := range args {
 		if len(a) > maxValueLen {
-			return "", fmt.Errorf("arg too long (%d > %d bytes)", len(a), maxValueLen)
+			return "", invalidSpec("arg too long (%d > %d bytes)", len(a), maxValueLen)
 		}
 		if strings.ContainsRune(a, 0) {
-			return "", fmt.Errorf("arg contains a NUL byte")
+			return "", invalidSpec("arg contains a NUL byte")
 		}
 	}
 	if len(env) > maxEnv {
-		return "", fmt.Errorf("too many env entries (%d > %d)", len(env), maxEnv)
+		return "", invalidSpec("too many env entries (%d > %d)", len(env), maxEnv)
 	}
 	for k, v := range env {
 		if k == "" || strings.ContainsAny(k, "=\x00\n\r") {
-			return "", fmt.Errorf("invalid env key %q", k)
+			return "", invalidSpec("invalid env key %q", k)
 		}
 		if isReservedEnvKey(k) {
-			return "", fmt.Errorf("env key %q is reserved by the sandbox and cannot be set", k)
+			return "", invalidSpec("env key %q is reserved by the sandbox and cannot be set", k)
 		}
 		if len(k)+len(v) > maxValueLen {
-			return "", fmt.Errorf("env entry %q too long", k)
+			return "", invalidSpec("env entry %q too long", k)
 		}
 		if strings.ContainsRune(v, 0) {
-			return "", fmt.Errorf("env value for %q contains a NUL byte", k)
+			return "", invalidSpec("env value for %q contains a NUL byte", k)
 		}
 	}
 	return img, nil
@@ -201,4 +201,16 @@ func buildEnv(env map[string]string, egressProxy string) []string {
 		)
 	}
 	return out
+}
+
+// ErrInvalidSpec is a request the caller got wrong (too many args, a reserved
+// env key, a malformed name…). It is a distinct type so the API answers 400 —
+// as a plain error it fell through to 502, reporting the caller's mistake as a
+// runner-side failure.
+type ErrInvalidSpec struct{ Reason string }
+
+func (e *ErrInvalidSpec) Error() string { return e.Reason }
+
+func invalidSpec(format string, a ...any) error {
+	return &ErrInvalidSpec{Reason: fmt.Sprintf(format, a...)}
 }

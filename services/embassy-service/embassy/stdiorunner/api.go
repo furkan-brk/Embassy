@@ -144,8 +144,9 @@ func (a *API) DropSession(c *gin.Context) {
 // everything else is a runner-side failure (502 — the sandbox is "upstream").
 func statusFor(err error) int {
 	var notAllowed *ErrCommandNotAllowed
+	var invalid *ErrInvalidSpec
 	switch {
-	case errors.As(err, &notAllowed):
+	case errors.As(err, &notAllowed), errors.As(err, &invalid):
 		return http.StatusBadRequest
 	case errors.Is(err, ErrNoSession):
 		return http.StatusConflict
