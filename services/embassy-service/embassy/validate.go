@@ -24,6 +24,12 @@ func (s *Service) ValidateToolSet(ctx context.Context, exec *Executor, slug stri
 	if err != nil {
 		return 0, 0, err
 	}
+	// A peer toolset has nothing to probe — a "probe" would submit a federation
+	// job to another institution — and its status belongs to the embassyjobs
+	// sync (it follows the link), which this pass must not overwrite.
+	if ts.Kind == KindEmbassyPeer {
+		return 0, 0, nil
+	}
 	checked, broken := 0, 0
 	for i := range defs {
 		def := &defs[i]

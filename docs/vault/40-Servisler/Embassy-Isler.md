@@ -97,3 +97,20 @@ etiketler: [servis, backend, federasyon, temporal, e9]
   adresi reddedilir (çekenlerle aynı `ALLOWED_TOOL_CIDRS` istisnası).
 - **Açık (#20):** canlı testnet doğrulaması yok; Monad'ın "insufficient funds" metni doğrulanmadı (iki yazım eşleniyor);
   embassyjobs tek replika varsayar (yazımlar süreç içi mutex ile sıralı); TUI/web ekranları sonraki iş.
+
+## Agent / Legend / asistan → uzak düğüm (E9 #A1)
+
+Aktif **giden** her link, embassyjobs worker'ı tarafından 30 sn'de bir `ToolSet{Kind:"embassy_peer"}` olarak aynalanır
+(`embassyjobs/peer_toolsets.go`; slug `peer-<adresin tamamı>`, `published`, `SpendCost` 0 — kurumlar arası ücret yok).
+Uzak düğümün araç şemaları görünmediği için iki genel araç vardır: **`call_remote_tool {tool, args}`** ve
+**`get_remote_job {job_id}`**. Yürütme `embassy/peer_toolset.go`: çağıran cüzdan olarak embassyjobs'un iç API'sine
+`POST /embassy/jobs` (`wait_seconds` 25) atar; uzak operatör onayı dakikalar sürebildiğinden süre dolarsa job id döner
+ve model `get_remote_job` ile sorar. Link kapsamı, operatör politikası ve karşı tarafın onayı TUI/web gönderimiyle **aynen** işler.
+- **Yetki:** agent yine `AgentToolSetGrant` ister (grant'siz çağrı reddedilir); görünürlük `published`, yani düğümün her cüzdanı toolset'i görür.
+- **Röle yasağı:** gelen federasyon işi (`source = embassy-inbound`) bir peer toolset'ine ulaşamaz (`ErrPeerRelay`) — aksi halde
+  bir peer bu düğümü başka bir düğüme röle olarak kullanırdı. embassyjobs sürecinde `PeerCaller` de yoktur.
+- **Link kalkınca:** toolset ve araçlar `inactive` olur (jobs API zaten reddeder); yeniden bağlanınca döner.
+- **Sağlık denetimi** peer toolset'lerini atlar (yoklama başka kuruma iş göndermek olurdu; durumu sync yönetir).
+- **Tuzak:** `ToolSet.SpendCost` `default:1` taşır — GORM sıfır değeri `1` yazar. Sync `Create`'ten sonra `spend_cost = 0` yazar; yeni kod aynısını yapmalı.
+- **Açık:** Legend'de çağrı 25 sn'den uzun beklemez (HITL pause ile iş bitene kadar bekleme yapılmadı); agent sohbetinden
+  uçtan uca doğrulama canlı yığında koşulmadı.

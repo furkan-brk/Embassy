@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 
 	"github.com/agenttale/embassy-service/embassy"
@@ -24,7 +25,15 @@ func (r *executorRunner) RunTool(ctx context.Context, slug, tool string, args ma
 	if err != nil {
 		return nil, false, err
 	}
-	res, err := r.exec.Call(ctx, ts, defs, ts.OwnerWallet, "embassy-inbound", tool, args, 0)
+	// A peer toolset forwards to ANOTHER node. An inbound job must never reach
+	// it: a peer could otherwise use this node as a relay, spending this
+	// node's links and gas on its behalf. (This process also has no
+	// PeerCaller, so the call would fail anyway — this makes the refusal
+	// explicit rather than incidental.)
+	if ts.Kind == embassy.KindEmbassyPeer {
+		return nil, false, errors.New("remote node toolsets cannot be run by an inbound job")
+	}
+	res, err := r.exec.Call(ctx, ts, defs, ts.OwnerWallet, embassy.SourceEmbassyInbound, tool, args, 0)
 	if err != nil {
 		return nil, false, err
 	}

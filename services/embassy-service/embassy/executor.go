@@ -44,6 +44,7 @@ type Executor struct {
 	gate SpendGate
 	http *http.Client
 	lore LoreBridge
+	peer PeerCaller // nil = Kind "embassy_peer" calls are refused (see peer_toolset.go)
 }
 
 // LoreBridge dispatches a KindLore toolset's tool calls to the Lore service.
@@ -96,6 +97,13 @@ func (e *Executor) Call(ctx context.Context, ts *models.ToolSet, defs []models.T
 	}
 	if def == nil {
 		return mcp.TextResult("unknown or inactive tool: "+toolName, true), nil
+	}
+
+	// A peer toolset forwards to ANOTHER node. A call that itself arrived from
+	// a peer (an inbound federation job) must never reach it: the peer could
+	// otherwise relay through this node, spending its links and gas.
+	if ts.Kind == KindEmbassyPeer && source == SourceEmbassyInbound {
+		return mcp.TextResult(ErrPeerRelay.Error(), true), nil
 	}
 
 	// A tool outside the toolset's allow-list is refused before the quota and
@@ -176,6 +184,8 @@ func (e *Executor) Call(ctx context.Context, ts *models.ToolSet, defs []models.T
 		body, statusCode, err = e.callNativeMCP(ctx, ts, def, args)
 	case KindStdioMCP:
 		body, statusCode, err = e.callStdioMCP(ctx, ts, def, args)
+	case KindEmbassyPeer:
+		body, statusCode, err = e.callPeer(ctx, ts, def, callerWallet, args)
 	case "", KindOpenAPI:
 		var req *http.Request
 		req, err = e.buildRequest(ctx, ts, def, args)
@@ -238,7 +248,7 @@ func (e *Executor) Call(ctx context.Context, ts *models.ToolSet, defs []models.T
 	// MCP kinds (remote and stdio) already carry the server's own error text;
 	// prefixing "HTTP 400" onto it would be a fiction, since no HTTP exchange
 	// with the tool provider happened.
-	if isErr && !isMCPKind(ts.Kind) && ts.Kind != KindStdioMCP {
+	if isErr && !isMCPKind(ts.Kind) && ts.Kind != KindStdioMCP && ts.Kind != KindEmbassyPeer {
 		text = fmt.Sprintf("HTTP %d\n%s", statusCode, text)
 	}
 	return mcp.TextResult(text, isErr), nil

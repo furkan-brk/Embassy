@@ -175,8 +175,11 @@ func main() {
 	// X-Wallet-Address header and must stay internal, while /v1/blobs is the
 	// one cross-site route (APISIX publishes it, #20). Sharing a port would
 	// turn a mis-scoped edge route into an auth bypass.
+	links := &embassyjobs.LinksService{DB: database.DB, Self: self, Chain: chaintq.NewClient(tc, cfg.EmbassyJobsQueue, cfg.TemporalChainQueue), Peers: peers}
+	// E9 #A1: mirror Active outbound links as callable "embassy_peer" toolsets.
+	safego.Go("embassyjobs-peer-toolsets", func() { links.RunPeerToolSetSync(ctx, 30*time.Second) })
 	api := setupAPIRouter(&embassyjobs.Handler{Svc: svc, IsAdmin: cfg.IsAdminWallet,
-		Links:    &embassyjobs.LinksService{DB: database.DB, Self: self, Chain: chaintq.NewClient(tc, cfg.EmbassyJobsQueue, cfg.TemporalChainQueue), Peers: peers},
+		Links:    links,
 		Policies: &embassyjobs.PolicyService{DB: database.DB},
 		Peers:    peers})
 	embassyjobs.RegisterNodeRoutes(api.Group("/api/v1"), &embassyjobs.NodeHandler{Svc: node, IsAdmin: cfg.IsAdminWallet}, middleware.InternalAuth())

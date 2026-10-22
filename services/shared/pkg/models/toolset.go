@@ -50,6 +50,12 @@ func (e *EnabledToolsJSON) UnmarshalJSON(b []byte) error {
 // library. When a non-owner invokes a tool, the call goes out with the owner's
 // (encrypted) credential but the *spend* is charged to the caller on-chain
 // (see services/embassy/executor.go).
+// ToolSetKindEmbassyPeer marks a toolset the embassyjobs worker keeps in sync
+// with one Active outbound federation link: it fronts the remote node's tools
+// behind a generic call_remote_tool / get_remote_job pair. embassyjobs writes
+// the rows (it owns the links); embassy-service executes them.
+const ToolSetKindEmbassyPeer = "embassy_peer"
+
 type ToolSet struct {
 	ID          uint   `gorm:"primaryKey;autoIncrement" json:"id"`
 	Slug        string `gorm:"column:slug;uniqueIndex;size:80;not null" json:"slug"` // lower-kebab, /mcp/:slug

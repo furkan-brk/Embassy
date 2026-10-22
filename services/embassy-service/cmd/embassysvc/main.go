@@ -99,6 +99,12 @@ func main() {
 	// returned "lore bridge not available on this deployment" outside the
 	// monolith.
 	exec.SetLoreBridge(embassy.NewHTTPLoreBridge(cfg.LoreServiceURL))
+	// E9 #A1: Kind "embassy_peer" toolsets submit federation jobs through the
+	// opt-in embassyjobs worker's internal API. Without that component the
+	// rows simply do not exist and nothing here is reachable.
+	if cfg.EmbassyJobsServiceURL != "" {
+		exec.SetPeerCaller(embassy.NewHTTPPeerCaller(cfg.EmbassyJobsServiceURL))
+	}
 	svc.StartHealthChecker(exec)
 
 	isAdmin := cfg.IsAdminWallet
