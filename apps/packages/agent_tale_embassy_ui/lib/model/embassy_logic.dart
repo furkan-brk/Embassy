@@ -187,6 +187,13 @@ bool isValidBlobEndpoint(String s) {
 /// `0x1234…abcd`.
 String shortAddress(String a) => a.length > 12 ? '${a.substring(0, 6)}…${a.substring(a.length - 4)}' : a;
 
+/// A peer as a person recognises it: `Acme · 0x1234…abcd`, or just the short
+/// address when the registry name is unknown. [full] keeps the whole address.
+String peerLabel(String name, String address, {bool full = false}) {
+  final a = full ? address : shortAddress(address);
+  return name.isEmpty ? a : '$name · $a';
+}
+
 /// Wei (decimal string) → native units with [decimals] fraction digits,
 /// truncated. Empty/unparseable → empty string.
 String formatWei(String wei, {int decimals = 4}) {

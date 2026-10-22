@@ -94,6 +94,9 @@ class EmbassyJob {
   final String direction;
   final String jobId;
   final String peer;
+
+  /// The peer's registry displayName ("" = unknown / not resolved in time).
+  final String peerName;
   final String state;
   final String chainState;
   final String tool;
@@ -117,6 +120,7 @@ class EmbassyJob {
     this.direction = 'out',
     this.jobId = '',
     this.peer = '',
+    this.peerName = '',
     this.state = '',
     this.chainState = '',
     this.tool = '',
@@ -144,6 +148,7 @@ class EmbassyJob {
       direction: _s(j['direction']).isEmpty ? 'out' : _s(j['direction']),
       jobId: _s(j['job_id']),
       peer: _s(j['peer']),
+      peerName: _s(j['peer_name']),
       state: _s(j['state']),
       chainState: _s(j['chain_state']),
       tool: _s(j['tool']),
@@ -179,6 +184,9 @@ class EmbassyLink {
   /// `out` = self → peer (we call the peer's tools); `in` = peer → self.
   final String direction;
   final String peer;
+
+  /// The peer's registry displayName ("" = unknown / not resolved in time).
+  final String peerName;
   final String state; // none | active | revoked
   final String pending; // none | proposed | countered
   final String offeredBy;
@@ -198,6 +206,7 @@ class EmbassyLink {
     this.to = '',
     this.direction = 'out',
     this.peer = '',
+    this.peerName = '',
     this.state = 'none',
     this.pending = 'none',
     this.offeredBy = '',
@@ -218,6 +227,7 @@ class EmbassyLink {
         to: _s(j['to']),
         direction: _s(j['direction']) == 'in' ? 'in' : 'out',
         peer: _s(j['peer']),
+        peerName: _s(j['peer_name']),
         state: _s(j['state']).isEmpty ? 'none' : _s(j['state']),
         pending: _s(j['pending']).isEmpty ? 'none' : _s(j['pending']),
         offeredBy: _s(j['offered_by']),
