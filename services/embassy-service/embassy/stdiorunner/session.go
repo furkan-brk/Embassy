@@ -130,6 +130,7 @@ func NewManagerWithOptions(ctx context.Context, dockerHost string, opts Options)
 	if err != nil {
 		return nil, err
 	}
+	dc.negotiate(ctx)
 	if opts.Runtime != "" {
 		ok, err := dc.HasRuntime(ctx, opts.Runtime)
 		if err != nil {

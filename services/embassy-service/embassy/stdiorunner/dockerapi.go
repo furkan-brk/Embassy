@@ -28,8 +28,13 @@ import (
 	"time"
 )
 
-// dockerAPIVersion pins the Engine API path prefix; 1.43 ships with Docker 24+.
-const dockerAPIVersion = "v1.43"
+// dockerAPIVersion is the Engine API path prefix this package prefers, and the
+// one used when the engine cannot be asked (see negotiate). It was pinned to
+// v1.43 and every call then failed with "client version 1.43 is too old" on
+// Docker Engine 29, whose minimum supported API is 1.44. Every call here exists
+// unchanged in 1.44; newDockerClient's negotiate moves off it only when the
+// engine's range excludes it (Docker 24 tops out at 1.43).
+const dockerAPIVersion = "v1.44"
 
 // LabelToolSet marks every container this runner creates, so a restart can
 // sweep containers orphaned by a crash. Mirrors discover/docker.go's
@@ -63,6 +68,8 @@ const (
 type dockerClient struct {
 	http    *http.Client
 	apiBase string
+	// apiVersion is the negotiated path prefix ("" = dockerAPIVersion).
+	apiVersion string
 	// dial opens a fresh connection to the same endpoint, used for the
 	// hijacked bidirectional attach stream (which http.Client cannot serve).
 	dial func(ctx context.Context) (net.Conn, error)
@@ -126,8 +133,69 @@ func npipePath(p string) string {
 	return `\\` + strings.ReplaceAll(strings.TrimLeft(p, "/"), "/", `\`)
 }
 
+// version is the API path prefix in effect.
+func (d *dockerClient) version() string {
+	if d.apiVersion != "" {
+		return d.apiVersion
+	}
+	return dockerAPIVersion
+}
+
+// negotiate asks the engine which API versions it serves (GET /version is
+// answered on the unversioned path by every engine, and passes the socket proxy
+// by default) and picks the closest to dockerAPIVersion. It never fails the
+// caller: an engine or proxy that will not answer simply keeps the preferred
+// version, which is what the hardening tests' fake engines rely on too.
+func (d *dockerClient) negotiate(ctx context.Context) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, d.apiBase+"/version", nil)
+	if err != nil {
+		return
+	}
+	resp, err := d.http.Do(req)
+	if err != nil {
+		return
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return
+	}
+	var v struct {
+		APIVersion    string `json:"ApiVersion"`
+		MinAPIVersion string `json:"MinAPIVersion"`
+	}
+	if json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&v) != nil {
+		return
+	}
+	d.apiVersion = pickAPIVersion(dockerAPIVersion, v.APIVersion, v.MinAPIVersion)
+}
+
+// pickAPIVersion clamps preferred ("v1.44") into the engine's [min, max]
+// range ("1.52", "1.44"). Unparseable bounds are ignored.
+func pickAPIVersion(preferred, serverMax, serverMin string) string {
+	want, ok := parseAPIVersion(preferred)
+	if !ok {
+		return preferred
+	}
+	if hi, ok := parseAPIVersion(serverMax); ok && hi < want {
+		want = hi
+	}
+	if lo, ok := parseAPIVersion(serverMin); ok && want < lo {
+		want = lo
+	}
+	return fmt.Sprintf("v%d.%d", want/1000, want%1000)
+}
+
+// parseAPIVersion turns "v1.44" / "1.44" into major*1000+minor.
+func parseAPIVersion(s string) (int, bool) {
+	var major, minor int
+	if _, err := fmt.Sscanf(strings.TrimPrefix(strings.TrimSpace(s), "v"), "%d.%d", &major, &minor); err != nil {
+		return 0, false
+	}
+	return major*1000 + minor, true
+}
+
 func (d *dockerClient) urlFor(path string) string {
-	return d.apiBase + "/" + dockerAPIVersion + path
+	return d.apiBase + "/" + d.version() + path
 }
 
 // do performs one Engine API request with a JSON body and decodes into dest.
@@ -386,8 +454,14 @@ func (d *dockerClient) CreateContainer(ctx context.Context, spec CreateSpec) (st
 			"Privileged":     false,
 			// No Binds/Mounts key at all: a sandbox never sees a host path.
 			"Tmpfs": map[string]string{
-				"/tmp":      "rw,noexec,nosuid,size=256m,uid=10001,gid=10001,mode=0700",
-				sandboxHome: "rw,nosuid,size=256m,uid=10001,gid=10001,mode=0700",
+				"/tmp": "rw,noexec,nosuid,size=256m,uid=10001,gid=10001,mode=0700",
+				// "exec" is NOT optional: Docker adds noexec,nosuid,nodev to every
+				// tmpfs unless told otherwise, and npx/uvx run the package they
+				// just unpacked into HOME — without it every launch died with
+				// "sh: <bin>: Permission denied" (found by the first real-engine
+				// run). It stays nosuid and non-root, with all capabilities
+				// dropped and (in production) gVisor; /tmp remains noexec.
+				sandboxHome: "rw,exec,nosuid,size=256m,uid=10001,gid=10001,mode=0700",
 			},
 		},
 		"NetworkingConfig": map[string]any{
@@ -466,7 +540,7 @@ func (d *dockerClient) Attach(ctx context.Context, id string) (*attachConn, erro
 	if err != nil {
 		return nil, err
 	}
-	path := "/" + dockerAPIVersion + "/containers/" + url.PathEscape(id) +
+	path := "/" + d.version() + "/containers/" + url.PathEscape(id) +
 		"/attach?stream=1&stdin=1&stdout=1&stderr=1"
 	req := "POST " + path + " HTTP/1.1\r\n" +
 		"Host: docker\r\n" +

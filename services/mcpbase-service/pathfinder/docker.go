@@ -23,8 +23,11 @@ import (
 	"github.com/agenttale/shared/pkg/safego"
 )
 
-// dockerAPIVersion pins the Engine API path prefix; 1.43 ships with Docker 24+.
-const dockerAPIVersion = "v1.43"
+// The container list is requested on the UNVERSIONED path, so the engine answers
+// with its own newest API. It used to be pinned to /v1.43, which Docker Engine 29
+// rejects ("client version 1.43 is too old", minimum 1.44) — silently ending
+// Docker discovery. The fields read (Id, Names, Labels, Ports) are stable across
+// engine versions.
 
 // Opt-in/out labels a customer sets on their containers.
 const (
@@ -153,7 +156,7 @@ func containerName(c dockerContainer) string {
 
 // listContainers calls GET /containers/json and decodes the running set.
 func listContainers(ctx context.Context, client *http.Client, apiBase string) ([]dockerContainer, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, apiBase+"/"+dockerAPIVersion+"/containers/json", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, apiBase+"/containers/json", nil)
 	if err != nil {
 		return nil, err
 	}

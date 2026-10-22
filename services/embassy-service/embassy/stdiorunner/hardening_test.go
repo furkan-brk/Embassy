@@ -122,6 +122,39 @@ func TestEnsure_DifferentSpecReplacesTheLiveSession(t *testing.T) {
 	}
 }
 
+// Docker silently adds noexec,nosuid,nodev to every tmpfs that does not say
+// otherwise. HOME must be executable (npx/uvx run what they just unpacked there)
+// or every launch fails with "Permission denied"; /tmp must stay noexec. The
+// first real-engine run found the sandbox could not start any package.
+func TestCreateContainer_HomeTmpfsIsExecutableAndTmpIsNot(t *testing.T) {
+	m, rd := newRecordingManager(t, Options{})
+	_, _ = m.Ensure(context.Background(), Spec{ToolSetID: "9", Command: "npx", Args: []string{"-y", "p@1.0.0"}})
+
+	var cc struct {
+		HostConfig struct {
+			Tmpfs map[string]string `json:"Tmpfs"`
+		} `json:"HostConfig"`
+	}
+	if err := json.Unmarshal([]byte(rd.bodies["POST /"+dockerAPIVersion+"/containers/create"]), &cc); err != nil {
+		t.Fatal(err)
+	}
+	has := func(opts, flag string) bool {
+		for _, o := range strings.Split(opts, ",") {
+			if o == flag {
+				return true
+			}
+		}
+		return false
+	}
+	home := cc.HostConfig.Tmpfs[sandboxHome]
+	if !has(home, "exec") || has(home, "noexec") || !has(home, "nosuid") {
+		t.Fatalf("HOME tmpfs must be exec (not noexec) and nosuid: %q", home)
+	}
+	if tmp := cc.HostConfig.Tmpfs["/tmp"]; !has(tmp, "noexec") || !has(tmp, "nosuid") {
+		t.Fatalf("/tmp tmpfs must stay noexec,nosuid: %q", tmp)
+	}
+}
+
 func TestStart_UsesPerSessionInternalNetworkWithEgressProxyAndCleansUp(t *testing.T) {
 	m, rd := newRecordingManager(t, Options{
 		Runtime: "runsc", EgressContainer: "stdioegress", EgressProxy: "http://stdioegress:3128",
