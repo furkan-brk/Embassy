@@ -72,7 +72,8 @@ does not allow it, `503` job engine unavailable.
 | Method | Path | Who | Body / query |
 | --- | --- | --- | --- |
 | POST | `/api/v1/embassy/jobs` | any wallet | `{peer, tool: "<toolset>/<tool>", args?: {}, wait_seconds?: 0..120}` |
-| GET | `/api/v1/embassy/jobs` | any wallet | `?direction=out\|in&state=<state>&limit=1..200` (default 50, newest first) |
+| GET | `/api/v1/embassy/me` | any wallet | → `{"operator": bool}` (whether the signed-in wallet is a node operator; use instead of probing an operator-only endpoint for a 403) |
+| GET | `/api/v1/embassy/jobs` | any wallet | `?direction=out\|in&state=<state>&limit=1..200&before=<id>` (default 50, newest first) |
 | GET | `/api/v1/embassy/jobs/:id` | owner (out) / operator (in) | — |
 | POST | `/api/v1/embassy/jobs/:id/cancel` | owner of an outbound job | — (only `submitted\|creating\|open`) |
 | POST | `/api/v1/embassy/jobs/:id/approve` | operator | `{note?}` |
@@ -80,6 +81,11 @@ does not allow it, `503` job engine unavailable.
 
 - POST without `wait_seconds` → `202` + the job row; with it → `200` + `JobView` once
   terminal or when the wait ends (poll `GET /:id` afterwards).
+- Paging: the list is cursor-paged by job id. A full page that has older rows carries
+  `next_before`; pass it as `?before=` for the next page. `next_before` absent = last page.
+- `POST …/cancel` → `202 {"id", "status": "cancel requested"}`; the cancel travels as a
+  Temporal signal, so watch the row (`state` → `cancelled`). `409` once the job is past
+  `open` (accepted/running/terminal); `404` for a job that is not yours.
 - Visibility: a wallet sees only its own **outbound** jobs; inbound jobs are
   operator-only (`direction=in` returns `[]` for others).
 - approve/reject → `202 {"id", "status": "decision sent"}`; `409` unless the job is

@@ -8,6 +8,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -360,6 +361,71 @@ func activeMirror(t *testing.T, db *gorm.DB, from, to common.Address, version ui
 	t.Helper()
 	require.NoError(t, db.Create(&models.EmbassyLink{FromNode: from.Hex(), ToNode: to.Hex(), State: chain.LinkStateActive.String(),
 		Pending: chain.PendingNone.String(), Version: version}).Error)
+}
+
+func TestHTTP_ListPagesByIDCursor(t *testing.T) {
+	r, db := newAPI(t)
+	for i := 0; i < 5; i++ {
+		require.NoError(t, db.Create(&models.EmbassyJob{Direction: models.EmbassyJobOut, Peer: peerB.Hex(),
+			State: models.EmbassyJobOpen, RequesterWallet: alice}).Error)
+	}
+	// Someone else's job must never show up in alice's pages.
+	require.NoError(t, db.Create(&models.EmbassyJob{Direction: models.EmbassyJobOut, Peer: peerB.Hex(),
+		State: models.EmbassyJobOpen, RequesterWallet: mallet}).Error)
+
+	type page struct {
+		Jobs       []struct{ ID uint } `json:"jobs"`
+		NextBefore uint                `json:"next_before"`
+	}
+	get := func(q string) page {
+		w := do(r, http.MethodGet, "/api/v1/embassy/jobs"+q, alice, "")
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		var p page
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &p))
+		return p
+	}
+
+	var seen []uint
+	p := get("?limit=2")
+	for round := 0; ; round++ {
+		require.Less(t, round, 5, "cursor must terminate")
+		for _, j := range p.Jobs {
+			seen = append(seen, j.ID)
+		}
+		if p.NextBefore == 0 {
+			break
+		}
+		require.Len(t, p.Jobs, 2, "a page with a next cursor is full")
+		p = get("?limit=2&before=" + strconv.FormatUint(uint64(p.NextBefore), 10))
+	}
+	require.Len(t, seen, 5, "every own job exactly once, none of mallory's")
+	for i := 1; i < len(seen); i++ {
+		require.Less(t, seen[i], seen[i-1], "newest first, no repeats")
+	}
+
+	// A single page that fits everything carries no cursor.
+	require.Zero(t, get("?limit=50").NextBefore)
+}
+
+func TestHTTP_MeReportsOperatorRole(t *testing.T) {
+	r, _ := newAPI(t)
+	cases := []struct {
+		wallet string
+		code   int
+		op     bool
+	}{{alice, http.StatusOK, false}, {"0xadmin", http.StatusOK, true}, {"", http.StatusUnauthorized, false}}
+	for _, tc := range cases {
+		w := do(r, http.MethodGet, "/api/v1/embassy/me", tc.wallet, "")
+		require.Equal(t, tc.code, w.Code, "wallet %q", tc.wallet)
+		if tc.code != http.StatusOK {
+			continue
+		}
+		var body struct {
+			Operator bool `json:"operator"`
+		}
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+		require.Equal(t, tc.op, body.Operator, "wallet %q", tc.wallet)
+	}
 }
 
 func TestRegisterInboundJob_CheapChecksInOrder(t *testing.T) {

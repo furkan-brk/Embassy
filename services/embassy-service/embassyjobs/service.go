@@ -184,24 +184,55 @@ func (s *JobsService) List(ctx context.Context, wallet, direction string, admin 
 // ListViews is List with an optional state filter and, for admins, the
 // decrypted call of inbound jobs that wait for approval.
 func (s *JobsService) ListViews(ctx context.Context, wallet, direction, state string, admin bool, limit int) ([]JobView, error) {
-	rows, err := s.ListState(ctx, wallet, direction, state, admin, limit)
+	page, err := s.ListViewsPage(ctx, wallet, direction, state, admin, 0, limit)
+	return page.Jobs, err
+}
+
+// JobsPage is one page of jobs, newest first.
+type JobsPage struct {
+	Jobs       []JobView
+	NextBefore uint // pass as before= for the next page; 0 = last page
+}
+
+// ListViewsPage pages ListViews by id cursor (before=0 → newest), the same
+// shape as the audit trail's.
+func (s *JobsService) ListViewsPage(ctx context.Context, wallet, direction, state string, admin bool, before uint, limit int) (JobsPage, error) {
+	limit = clampListLimit(limit)
+	rows, err := s.listRows(ctx, wallet, direction, state, admin, before, limit+1)
 	if err != nil {
-		return nil, err
+		return JobsPage{Jobs: []JobView{}}, err
 	}
-	out := make([]JobView, len(rows))
+	page := JobsPage{}
+	if len(rows) > limit {
+		rows = rows[:limit]
+		page.NextBefore = rows[limit-1].ID
+	}
+	page.Jobs = make([]JobView, len(rows))
 	for i := range rows {
-		out[i] = JobView{EmbassyJob: rows[i]}
-		s.withCall(&out[i], admin)
+		page.Jobs[i] = JobView{EmbassyJob: rows[i]}
+		s.withCall(&page.Jobs[i], admin)
 	}
-	return out, nil
+	return page, nil
+}
+
+func clampListLimit(limit int) int {
+	if limit <= 0 || limit > 200 {
+		return 50
+	}
+	return limit
 }
 
 // ListState is List with an optional exact state filter.
 func (s *JobsService) ListState(ctx context.Context, wallet, direction, state string, admin bool, limit int) ([]models.EmbassyJob, error) {
-	if limit <= 0 || limit > 200 {
-		limit = 50
-	}
+	return s.listRows(ctx, wallet, direction, state, admin, 0, clampListLimit(limit))
+}
+
+// listRows runs the visibility-scoped job query; limit is used as given.
+func (s *JobsService) listRows(ctx context.Context, wallet, direction, state string, admin bool, before uint, limit int) ([]models.EmbassyJob, error) {
 	q := s.DB.WithContext(ctx).Model(&models.EmbassyJob{}).Order("id DESC").Limit(limit)
+	if before > 0 {
+		q = q.Where("id < ?", before)
+	}
 	if state != "" {
 		q = q.Where("state = ?", state)
 	}

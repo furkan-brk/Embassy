@@ -25,12 +25,14 @@ type Handler struct {
 // RegisterRoutes mounts /embassy/jobs on an authenticated /api/v1 group.
 //
 //	POST /embassy/jobs               submit {peer, tool, args, wait_seconds?}
-//	GET  /embassy/jobs               list (?direction=out|in)
+//	GET  /embassy/jobs               list (?direction=out|in&state=&limit=&before=<id>)
 //	GET  /embassy/jobs/:id           one job (+ result for its requester)
+//	GET  /embassy/me                 {operator} for the signed-in wallet
 //	POST /embassy/jobs/:id/cancel    cancel (only while not accepted)
 //	POST /embassy/jobs/:id/approve   operator: approve an inbound job (admin)
 //	POST /embassy/jobs/:id/reject    operator: reject {reason_code?} (admin)
 func RegisterRoutes(v1 *gin.RouterGroup, h *Handler, authMW gin.HandlerFunc) {
+	v1.GET("/embassy/me", authMW, h.me)
 	g := v1.Group("/embassy/jobs", authMW)
 	g.POST("", h.submit)
 	g.GET("", h.list)
@@ -99,12 +101,23 @@ func (h *Handler) submit(c *gin.Context) {
 
 func (h *Handler) list(c *gin.Context) {
 	limit, _ := strconv.Atoi(c.Query("limit"))
-	rows, err := h.Svc.ListViews(c.Request.Context(), c.GetString("wallet"), c.Query("direction"), c.Query("state"), h.admin(c), limit)
+	before, _ := strconv.ParseUint(c.Query("before"), 10, 32)
+	page, err := h.Svc.ListViewsPage(c.Request.Context(), c.GetString("wallet"), c.Query("direction"), c.Query("state"), h.admin(c), uint(before), limit)
 	if err != nil {
 		writeErr(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"jobs": rows})
+	body := gin.H{"jobs": page.Jobs}
+	if page.NextBefore > 0 {
+		body["next_before"] = page.NextBefore
+	}
+	c.JSON(http.StatusOK, body)
+}
+
+// me tells a client what the signed-in wallet may do on this node, so screens
+// need not probe an operator-only endpoint and read the 403.
+func (h *Handler) me(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"operator": h.admin(c)})
 }
 
 func (h *Handler) get(c *gin.Context) {
