@@ -352,6 +352,35 @@ class EmbassyAuditPage {
   }
 }
 
+/// One page of `GET /jobs`, newest first.
+class EmbassyJobsPage {
+  final List<EmbassyJob> jobs;
+
+  /// Absent = last page; pass as `before` for the next one.
+  final int? nextBefore;
+  const EmbassyJobsPage({this.jobs = const [], this.nextBefore});
+
+  factory EmbassyJobsPage.fromJson(Map<String, dynamic> j) {
+    final next = j['next_before'];
+    return EmbassyJobsPage(
+      jobs: ((j['jobs'] as List?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(EmbassyJob.fromJson)
+          .toList(growable: false),
+      nextBefore: next == null ? null : _i(next),
+    );
+  }
+}
+
+/// `GET /embassy/me` — what the signed-in wallet may do on this node.
+class EmbassyMe {
+  final bool operator;
+  const EmbassyMe({this.operator = false});
+
+  factory EmbassyMe.fromJson(Map<String, dynamic> j) =>
+      EmbassyMe(operator: j['operator'] == true);
+}
+
 // ── Node ────────────────────────────────────────────────────────────────────
 
 class EmbassyGas {
