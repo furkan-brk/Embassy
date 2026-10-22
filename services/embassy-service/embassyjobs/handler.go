@@ -20,6 +20,8 @@ type Handler struct {
 	// Links / Policies back the #18 link + policy surface (nil = not mounted).
 	Links    *LinksService
 	Policies *PolicyService
+	// Peers backs GET /embassy/peers/:address (nil = not mounted).
+	Peers *PeerDirectory
 }
 
 // RegisterRoutes mounts /embassy/jobs on an authenticated /api/v1 group.
@@ -53,6 +55,11 @@ func RegisterRoutes(v1 *gin.RouterGroup, h *Handler, authMW gin.HandlerFunc) {
 			l.POST("/:peer/"+op, h.operator(h.linkOp(op, false)))
 		}
 		l.POST("/:peer/scope", h.operator(h.attachScope))
+	}
+	if h.Peers != nil {
+		// A lookup costs a chain read for an address the caller chose, so it is
+		// operator-only like the link writes it serves.
+		v1.GET("/embassy/peers/:address", authMW, h.operator(h.lookupPeer))
 	}
 	if h.Policies != nil {
 		p := v1.Group("/embassy/policies", authMW)
@@ -211,6 +218,20 @@ func (h *Handler) operator(next gin.HandlerFunc) gin.HandlerFunc {
 			return
 		}
 		next(c)
+	}
+}
+
+func (h *Handler) lookupPeer(c *gin.Context) {
+	info, err := h.Peers.Lookup(c.Request.Context(), c.Param("address"))
+	switch {
+	case err == nil:
+		c.JSON(http.StatusOK, info)
+	case errors.Is(err, ErrBadRequest):
+		c.JSON(http.StatusBadRequest, gin.H{"error": "address must be a node address", "code": "bad_request"})
+	case errors.Is(err, ErrPeerNotRegistered):
+		c.JSON(http.StatusNotFound, gin.H{"error": "no node is registered at this address", "code": "peer_not_registered"})
+	default:
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "the registry could not be read; try again shortly", "code": "registry_unavailable"})
 	}
 }
 

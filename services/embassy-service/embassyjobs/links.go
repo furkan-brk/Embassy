@@ -46,6 +46,8 @@ type LinksService struct {
 	DB    *gorm.DB
 	Self  common.Address
 	Chain LinkChain
+	// Peers names the peers in List (optional; nil = addresses only).
+	Peers *PeerDirectory
 }
 
 // Link directions as seen from this node.
@@ -59,6 +61,9 @@ type LinkView struct {
 	models.EmbassyLink
 	Direction string `json:"direction"`
 	Peer      string `json:"peer"`
+	// PeerName is the peer's registry displayName ("" when unregistered or
+	// the registry could not be read in time).
+	PeerName string `json:"peer_name,omitempty"`
 	// OfferedBy is the node whose offer is pending ("" when none).
 	OfferedBy string `json:"offered_by,omitempty"`
 	// *Tools are nil when the list behind the hash is unknown locally.
@@ -193,6 +198,14 @@ func (s *LinksService) List(ctx context.Context) ([]LinkView, error) {
 		sort.Strings(eff)
 		v.EffectiveTools = eff
 		out = append(out, v)
+	}
+	peers := make([]string, len(out))
+	for i := range out {
+		peers[i] = out[i].Peer
+	}
+	names := s.Peers.Names(ctx, peers)
+	for i := range out {
+		out[i].PeerName = names[strings.ToLower(out[i].Peer)]
 	}
 	return out, nil
 }

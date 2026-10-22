@@ -126,7 +126,8 @@ blocks after it returns.
 
 | Method | Path | Who | Body | Chain call |
 | --- | --- | --- | --- | --- |
-| GET | `/api/v1/embassy/links` | any wallet | — | — |
+| GET | `/api/v1/embassy/links` | any wallet | — | — (each link carries `peer_name`: the peer's registry `displayName`, omitted when unregistered or the registry could not be read in time) |
+| GET | `/api/v1/embassy/peers/:address` | operator | — | `eth_call` registry read, cached 2 min (failures 30 s) → `200 {address, display_name, blob_endpoint, key_version, active, key_compromised}` · `404 peer_not_registered` · `400 bad_request` · `503 registry_unavailable`. A **lookup**, not a listing: the registry cannot be enumerated and indexing every node is separate work. Job rows carry the same best-effort `peer_name`. |
 | POST | `/api/v1/embassy/links` | operator | `{to, tools: [..]}` | `proposeLink(to, H(tools))` (self → to) |
 | POST | `/api/v1/embassy/links/:peer/accept` | operator | `{tools}` | `acceptLink(peer, H(tools))` (peer → self) |
 | POST | `/api/v1/embassy/links/:peer/counter` | operator | `{tools}` | `counterLink(peer, H(tools))` |

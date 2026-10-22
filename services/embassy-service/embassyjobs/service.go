@@ -60,13 +60,17 @@ type JobsService struct {
 	Notify func()
 	// PollEvery is CallRemote's row poll interval (default 500ms).
 	PollEvery time.Duration
+	// Peers names the peer of listed/fetched jobs (optional; nil = address only).
+	Peers *PeerDirectory
 }
 
 // JobView is the API shape of a job. Result is present only for the
 // requester of a completed outbound job whose content was not shredded yet.
 type JobView struct {
 	models.EmbassyJob
-	Result *Result `json:"result,omitempty"`
+	// PeerName is the peer's registry displayName when it could be resolved.
+	PeerName string  `json:"peer_name,omitempty"`
+	Result   *Result `json:"result,omitempty"`
 	// Call is the decrypted inbound call, shown to operators only while the
 	// job waits for approval. Decrypted per request from the sealed row —
 	// never cached, never logged.
@@ -208,9 +212,15 @@ func (s *JobsService) ListViewsPage(ctx context.Context, wallet, direction, stat
 		page.NextBefore = rows[limit-1].ID
 	}
 	page.Jobs = make([]JobView, len(rows))
+	peers := make([]string, len(rows))
 	for i := range rows {
 		page.Jobs[i] = JobView{EmbassyJob: rows[i]}
 		s.withCall(&page.Jobs[i], admin)
+		peers[i] = rows[i].Peer
+	}
+	names := s.Peers.Names(ctx, peers)
+	for i := range page.Jobs {
+		page.Jobs[i].PeerName = names[strings.ToLower(page.Jobs[i].Peer)]
 	}
 	return page, nil
 }
@@ -261,6 +271,7 @@ func (s *JobsService) Get(ctx context.Context, wallet string, id uint, admin boo
 		return nil, err
 	}
 	v := &JobView{EmbassyJob: *row}
+	v.PeerName = s.Peers.Names(ctx, []string{row.Peer})[strings.ToLower(row.Peer)]
 	s.withCall(v, admin)
 	if row.Direction == models.EmbassyJobOut && row.State == models.EmbassyJobCompleted &&
 		row.RequesterWallet == strings.ToLower(wallet) {

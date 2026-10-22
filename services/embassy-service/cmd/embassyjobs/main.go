@@ -154,7 +154,12 @@ func main() {
 	node := newNodeService(cfg, keys, kr, self, tc)
 	safego.Go("embassyjobs-keycheck", func() { node.RunKeyCheck(ctx, cfg.EmbassyKeyCheckInterval) })
 
-	svc := &embassyjobs.JobsService{DB: database.DB, KEK: cfg.EmbassyKeyEncryptionKey, Self: self, Temporal: tc, Notify: relay.Notify}
+	// One directory (and cache) for the jobs service, the links service and
+	// the peer-lookup endpoint. A nil node.Reader (no MONAD_RPC_URL) leaves
+	// names empty and the lookup endpoint answering 503.
+	peers := &embassyjobs.PeerDirectory{Reader: node.Reader}
+
+	svc := &embassyjobs.JobsService{DB: database.DB, KEK: cfg.EmbassyKeyEncryptionKey, Self: self, Temporal: tc, Notify: relay.Notify, Peers: peers}
 	replay, limiter, err := embassyjobs.BlobGuards(cfg.EmbassyBlobGuard, database.DB, cfg.RedisURL, cfg.EmbassyBlobRPM)
 	if err != nil {
 		log.Fatalf("embassyjobs: blob guards: %v", err)
@@ -171,8 +176,9 @@ func main() {
 	// one cross-site route (APISIX publishes it, #20). Sharing a port would
 	// turn a mis-scoped edge route into an auth bypass.
 	api := setupAPIRouter(&embassyjobs.Handler{Svc: svc, IsAdmin: cfg.IsAdminWallet,
-		Links:    &embassyjobs.LinksService{DB: database.DB, Self: self, Chain: chaintq.NewClient(tc, cfg.EmbassyJobsQueue, cfg.TemporalChainQueue)},
-		Policies: &embassyjobs.PolicyService{DB: database.DB}})
+		Links:    &embassyjobs.LinksService{DB: database.DB, Self: self, Chain: chaintq.NewClient(tc, cfg.EmbassyJobsQueue, cfg.TemporalChainQueue), Peers: peers},
+		Policies: &embassyjobs.PolicyService{DB: database.DB},
+		Peers:    peers})
 	embassyjobs.RegisterNodeRoutes(api.Group("/api/v1"), &embassyjobs.NodeHandler{Svc: node, IsAdmin: cfg.IsAdminWallet}, middleware.InternalAuth())
 	safego.Go("embassyjobs-api", func() {
 		log.Printf("[embassyjobs] internal jobs API on :%s", cfg.EmbassyJobsPort)
