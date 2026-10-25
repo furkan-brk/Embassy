@@ -18,10 +18,10 @@ import (
 // tool list the platform introspects; mounting it is conditional on
 // MCP_ADMIN_TOKEN (see Config.AdminEnabled).
 type AdminHandler struct {
-	store          Store
-	runner         *Runner
-	providerName   string
-	providerModel  string
+	store         Store
+	runner        *Runner
+	providerName  string
+	providerModel string
 }
 
 var _ mcp.Handler = (*AdminHandler)(nil)
