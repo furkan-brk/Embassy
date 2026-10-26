@@ -238,13 +238,19 @@ class _PackageCardState extends State<_PackageCard> {
           if (!p.isApproved) ...[
             _field(context.l10n.stdioPkgEditArgs, _args),
             const Gap(AppSpacing.x8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              value: _allowArgs,
-              onChanged: _busy ? null : (v) => setState(() => _allowArgs = v),
-              title: Text(context.l10n.stdioPkgAllowArgs,
-                  style: context.text.bodySmall?.copyWith(color: c.textB)),
+            // ListTile paints on the nearest Material; the card Container above
+            // has a background colour, so give the tile its own transparent one.
+            Material(
+              type: MaterialType.transparency,
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                value: _allowArgs,
+                onChanged:
+                    _busy ? null : (v) => setState(() => _allowArgs = v),
+                title: Text(context.l10n.stdioPkgAllowArgs,
+                    style: context.text.bodySmall?.copyWith(color: c.textB)),
+              ),
             ),
             if (_allowArgs) ...[
               _field(context.l10n.stdioPkgArgPattern, _pattern,
