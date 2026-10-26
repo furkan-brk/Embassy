@@ -1,4 +1,4 @@
-// Toolset Detail — design port of design_spec/Agent Tale.dc.html lines
+// Toolset Detail (editorial layout, redesign-2026-10) — design port of design_spec/Agent Tale.dc.html lines
 // 1763-1798 (+ toolsetTools 3141-3147). Reached from the Settings →
 // Developer → MCP Bridge toolset grid (`/settings/toolsets/:slug`).
 //
@@ -15,24 +15,21 @@ import 'package:go_router/go_router.dart';
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_embassy_ui/service/api/toolset_api.dart';
 
-Color _acc(Color a, double pct) => a.withValues(alpha: pct / 100);
-
-const _stripeAccent = AppAccents.toolsetStripeDemo;
-
+/// One row of the DEMO DATA fallback. The method tint is resolved from the
+/// theme at render time (see `_CallableTools.methodColor`).
 class ToolsetTool {
   final String method;
-  final Color mc;
   final String path;
   final String calls;
-  const ToolsetTool(this.method, this.mc, this.path, this.calls);
+  const ToolsetTool(this.method, this.path, this.calls);
 }
 
 const _demoToolsetTools = <ToolsetTool>[
-  ToolsetTool('POST', Color(0xFF10B981), '/v1/charges', '412 calls'),
-  ToolsetTool('GET', Color(0xFF0EA5E9), '/v1/customers', '1.1k calls'),
-  ToolsetTool('POST', Color(0xFF10B981), '/v1/refunds', '38 calls'),
-  ToolsetTool('GET', Color(0xFF0EA5E9), '/v1/balance', '690 calls'),
-  ToolsetTool('DELETE', Color(0xFFEF4444), '/v1/subscriptions/:id', '12 calls'),
+  ToolsetTool('POST', '/v1/charges', '412 calls'),
+  ToolsetTool('GET', '/v1/customers', '1.1k calls'),
+  ToolsetTool('POST', '/v1/refunds', '38 calls'),
+  ToolsetTool('GET', '/v1/balance', '690 calls'),
+  ToolsetTool('DELETE', '/v1/subscriptions/:id', '12 calls'),
 ];
 
 class ToolsetDetailScreen extends StatefulWidget {
@@ -130,137 +127,78 @@ class _ToolsetDetailScreenState extends State<ToolsetDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Scaffold gives this route an opaque backdrop so GoRouter's cross-fade
-    // transition doesn't show the outgoing screen through this one — see
-    // discover_store_screen.dart for the full explanation.
-    return Scaffold(
-      backgroundColor: context.colors.bg,
-      body: _body(context),
-    );
-  }
-
-  Widget _body(BuildContext context) {
-    if (_loading) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: AppSpacing.x120),
-          child: CircularProgressIndicator(),
-        ),
-      );
-    }
-    if (_failed) {
-      return SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _BackLink(),
-              const SizedBox(height: AppSpacing.lg),
-              ErrorStatePanel(
-                title: context.l10n.toolsetLoadFailedTitle,
-                message: context.l10n.toolsetLoadFailedBody,
-                actionLabel: context.l10n.commonRetry,
-                onAction: _load,
-              ),
-            ],
-          ),
+    final l10n = context.l10n;
+    if (_loading || _failed) {
+      return ModulePage(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ModulePageHeader(
+              eyebrow: l10n.toolsetEyebrow,
+              title: widget.slug,
+              backLabel: l10n.toolsetBackLink,
+              onBack: () => context.go('/settings'),
+            ),
+            const Gap(AppSpacing.x28),
+            _loading
+                ? ModuleStateView(
+                    kind: ModuleStateKind.loading,
+                    eyebrow: l10n.toolsetEyebrow,
+                    skeletonRows: 5)
+                : ModuleStateView(
+                    kind: ModuleStateKind.error,
+                    eyebrow: l10n.toolsetEyebrow,
+                    message: l10n.toolsetLoadFailedTitle,
+                    detail: l10n.toolsetLoadFailedBody,
+                    actionLabel: l10n.commonRetry,
+                    onAction: _load,
+                  ),
+          ],
         ),
       );
     }
     final demo = _toolset == null;
-    return SingleChildScrollView(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1240),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-                AppSpacing.xl, AppSpacing.xl, AppSpacing.xl, AppSpacing.x96),
-            child: Column(
+    return ModulePage(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _Header(toolset: _toolset, isDemo: demo),
+          LayoutBuilder(builder: (context, cons) {
+            final left = _CallableTools(
+              tools: _tools,
+              isDemo: demo,
+              enabledTools: _enabled,
+              saving: _savingAccess,
+              onToggleTool: demo ? null : _toggleTool,
+            );
+            final right = _RightColumn(
+              toolset: _toolset,
+              isDemo: demo,
+              resyncing: _resyncing,
+              showAdminConfig: widget.showAdminConfig,
+              // Re-sync only makes sense for a toolset whose tools come from a
+              // live upstream tools/list — openapi toolsets are regenerated by
+              // re-importing the spec instead.
+              onResync: !demo && _toolset!.isNativeMcp ? _resync : null,
+              onChanged: demo ? null : _load,
+            );
+            final twoCol = !AppBreakpoints.isMobile(cons.maxWidth);
+            if (!twoCol) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [left, right],
+              );
+            }
+            return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _BackLink(),
-                const SizedBox(height: AppSpacing.lg),
-                _Header(toolset: _toolset, isDemo: demo),
-                const SizedBox(height: AppSpacing.x20),
-                LayoutBuilder(builder: (context, cons) {
-                  final left = _CallableTools(
-                    tools: _tools,
-                    isDemo: demo,
-                    enabledTools: _enabled,
-                    saving: _savingAccess,
-                    onToggleTool: demo ? null : _toggleTool,
-                  );
-                  final right = _RightColumn(
-                    toolset: _toolset,
-                    isDemo: demo,
-                    resyncing: _resyncing,
-                    showAdminConfig: widget.showAdminConfig,
-                    // Re-sync only makes sense for a toolset whose tools come
-                    // from a live upstream tools/list — openapi toolsets are
-                    // regenerated by re-importing the spec instead.
-                    onResync: !demo && _toolset!.isNativeMcp ? _resync : null,
-                    onChanged: demo ? null : _load,
-                  );
-                  final twoCol = cons.maxWidth >= 260 * 2 + 18;
-                  if (!twoCol) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        left,
-                        const SizedBox(height: AppSpacing.x18),
-                        right
-                      ],
-                    );
-                  }
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: left),
-                      const SizedBox(width: AppSpacing.x18),
-                      Expanded(child: right),
-                    ],
-                  );
-                }),
+                Expanded(child: left),
+                const Gap(AppSpacing.x32),
+                Expanded(child: right),
               ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _BackLink extends StatefulWidget {
-  @override
-  State<_BackLink> createState() => _BackLinkState();
-}
-
-class _BackLinkState extends State<_BackLink> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final fg = _hovered ? c.textH : c.textM;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        onTap: () {
-          context.go('/settings');
-        },
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            LineIcon(LineIconGlyph.arrowL, size: 15, color: fg),
-            const SizedBox(width: AppSpacing.x6),
-            Text(context.l10n.toolsetBackLink,
-                style: TextStyle(
-                    color: fg, fontSize: 12.5, fontWeight: FontWeight.w600)),
-          ],
-        ),
+            );
+          }),
+        ],
       ),
     );
   }
@@ -274,132 +212,37 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final l10n = context.l10n;
     final name = toolset?.name ?? 'Stripe';
     final source = toolset != null
-        ? context.l10n.toolsetImportedFrom(toolset!.sourceHost)
+        ? l10n.toolsetImportedFrom(toolset!.sourceHost)
         : 'imported from openapi.stripe.com · v2024-10';
-    final initials = name.isEmpty
-        ? '?'
-        : name.length >= 2
-            ? name.substring(0, 2)
-            : name;
     final (Color badgeColor, String badgeLabel) = switch (toolset?.status) {
-      null => (
-          c.success,
-          context.l10n.toolsetStatusEnabled
-        ), // demo body mirrors the prototype
-      'active' => (c.success, context.l10n.toolsetStatusEnabled),
-      'degraded' => (c.warning, context.l10n.toolsetStatusDegraded),
-      _ => (c.error, context.l10n.toolsetStatusBroken),
+      // The demo body mirrors the prototype.
+      null => (c.success, l10n.toolsetStatusEnabled),
+      'active' => (c.success, l10n.toolsetStatusEnabled),
+      'degraded' => (c.warning, l10n.toolsetStatusDegraded),
+      _ => (c.error, l10n.toolsetStatusBroken),
     };
-    return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: AppSpacing.x14,
-      runSpacing: AppSpacing.md,
-      children: [
-        Container(
-          width: 52,
-          height: 52,
-          decoration: BoxDecoration(
-            color: _acc(_stripeAccent, 14),
-            borderRadius: BorderRadius.circular(13),
-          ),
-          alignment: Alignment.center,
-          child: Text(initials,
-              style: context.monoWith(
-                  size: 20, weight: FontWeight.w800, color: _stripeAccent)),
-        ),
-        ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 180),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(name,
-                  style: TextStyle(
-                      color: c.textH,
-                      fontSize: 24,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.4)),
-              Text(source, style: context.monoWith(size: 12, color: c.textM)),
-            ],
-          ),
-        ),
-        Container(
-          padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.x13, vertical: AppSpacing.x7),
-          decoration: BoxDecoration(
-            color: _acc(badgeColor, 12),
-            borderRadius: BorderRadius.circular(9),
-            border: Border.all(color: _acc(badgeColor, 35)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration:
-                    BoxDecoration(color: badgeColor, shape: BoxShape.circle),
-              ),
-              const SizedBox(width: AppSpacing.x6),
-              Text(badgeLabel,
-                  style: TextStyle(
-                      color: badgeColor,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700)),
-            ],
-          ),
-        ),
-        if (!isDemo && toolset!.isDefault) const _DefaultChip(),
-        if (isDemo) const _DemoChip(),
+    return ModulePageHeader(
+      eyebrow: l10n.toolsetEyebrow,
+      title: name,
+      subtitle: source,
+      backLabel: l10n.toolsetBackLink,
+      onBack: () => context.go('/settings'),
+      actions: [
+        StatusDot(color: badgeColor, label: badgeLabel),
+        // Marks a platform-curated (admin-set) default toolset — see
+        // mcpbridge's authority.go resolver for what this actually grants.
+        if (!isDemo && toolset!.isDefault)
+          StatusPill(
+              label: l10n.toolsetDefaultBadge, color: c.gold, showDot: false),
+        // Explicit "this is sample data" marker whenever the slug couldn't be
+        // resolved against the live registry.
+        if (isDemo)
+          StatusPill(
+              label: l10n.toolsetDemoData, color: c.gold, showDot: false),
       ],
-    );
-  }
-}
-
-/// Marks a platform-curated (admin-set) default toolset — see
-/// mcpbridge's authority.go resolver for what this actually grants.
-class _DefaultChip extends StatelessWidget {
-  const _DefaultChip();
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.x10, vertical: AppSpacing.x5),
-      decoration: BoxDecoration(
-        color: _acc(c.gold, 12),
-        borderRadius: BorderRadius.circular(7),
-        border: Border.all(color: _acc(c.gold, 35)),
-      ),
-      child: Text(context.l10n.toolsetDefaultBadge,
-          style: context.text.labelSmall!.copyWith(
-              color: c.gold, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
-    );
-  }
-}
-
-/// Explicit "this is sample data" marker shown whenever the slug couldn't be
-/// resolved against the live registry.
-class _DemoChip extends StatelessWidget {
-  const _DemoChip();
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.x10, vertical: AppSpacing.x5),
-      decoration: BoxDecoration(
-        color: _acc(c.gold, 12),
-        borderRadius: BorderRadius.circular(7),
-        border: Border.all(color: _acc(c.gold, 35)),
-      ),
-      child: Text(context.l10n.toolsetDemoData,
-          style: context.text.labelSmall!.copyWith(
-              color: c.gold, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
     );
   }
 }
@@ -439,51 +282,68 @@ class _CallableTools extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ModuleSection(
+      label: context.l10n.toolsetCallableTools,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (isDemo)
+            // Demo fallback: the prototype's static Stripe tool list.
+            for (final t in _demoToolsetTools) _DemoToolRow(tool: t)
+          else if (tools.isEmpty)
+            Text(context.l10n.toolsetNoTools, style: context.type.small)
+          else
+            for (final t in tools)
+              _ToolRow(
+                tool: t,
+                // Empty allow-list means "every tool callable" — the same rule
+                // mcpbridge's toolEnabled() applies server-side.
+                enabled: enabledTools.isEmpty || enabledTools.contains(t.name),
+                onChanged: onToggleTool == null || saving
+                    ? null
+                    : (v) => onToggleTool!(t.name, v),
+              ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One hairline-ruled tool row: method · path · trailing.
+class _ToolLine extends StatelessWidget {
+  final String method;
+  final String path;
+  final Widget trailing;
+  const _ToolLine(
+      {required this.method, required this.path, required this.trailing});
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.colors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(context.l10n.toolsetCallableTools,
-            style: TextStyle(
-                color: c.textM,
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.4)),
-        const SizedBox(height: AppSpacing.md),
-        if (isDemo)
-          // Demo fallback: the prototype's static Stripe tool list.
-          for (var i = 0; i < _demoToolsetTools.length; i++) ...[
-            if (i > 0) const SizedBox(height: AppSpacing.sm),
-            _DemoToolRow(tool: _demoToolsetTools[i]),
-          ]
-        else if (tools.isEmpty)
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            decoration: BoxDecoration(
-              color: c.card,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: c.border),
-            ),
-            child: Text(context.l10n.toolsetNoTools,
-                style: context.text.bodySmall!.copyWith(color: c.textM)),
-          )
-        else
-          for (var i = 0; i < tools.length; i++) ...[
-            if (i > 0) const SizedBox(height: AppSpacing.sm),
-            _ToolRow(
-              tool: tools[i],
-              // Empty allow-list means "every tool callable" — the same rule
-              // mcpbridge's toolEnabled() applies server-side.
-              enabled:
-                  enabledTools.isEmpty || enabledTools.contains(tools[i].name),
-              onChanged: onToggleTool == null
-                  ? null
-                  : saving
-                      ? null
-                      : (v) => onToggleTool!(tools[i].name, v),
-            ),
-          ],
-      ],
+    final mc = _CallableTools.methodColor(context, method);
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.x11),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: c.hairline)),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: AppSpacing.x60,
+            child: Text(method,
+                style: context.type.mono
+                    .copyWith(color: mc, fontWeight: FontWeight.w800)),
+          ),
+          Expanded(
+            child: Text(path,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.type.mono.copyWith(color: c.textH)),
+          ),
+          const Gap(AppSpacing.sm),
+          trailing,
+        ],
+      ),
     );
   }
 }
@@ -501,36 +361,12 @@ class _ToolRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final mc = _CallableTools.methodColor(context, tool.httpMethod);
-    return Container(
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.x13, vertical: AppSpacing.x11),
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: c.border),
-      ),
-      child: Row(
+    return _ToolLine(
+      method: tool.httpMethod,
+      path: tool.pathTemplate,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.x7, vertical: AppSpacing.x3),
-            decoration: BoxDecoration(
-              color: _acc(mc, 16),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(tool.httpMethod,
-                style: context.monoWith(
-                    size: 9, weight: FontWeight.w800, color: mc)),
-          ),
-          const SizedBox(width: AppSpacing.x11),
-          Expanded(
-            child: Text(tool.pathTemplate,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: context.monoWith(size: 12, color: c.textH)),
-          ),
-          const SizedBox(width: AppSpacing.sm),
           Text(
             switch (tool.status) {
               'pending' => context.l10n.toolsetToolPending,
@@ -539,7 +375,7 @@ class _ToolRow extends StatelessWidget {
             },
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: context.text.bodySmall!.copyWith(
+            style: context.type.small.copyWith(
                 color: switch (tool.status) {
               'pending' => c.warning,
               'broken' => c.error,
@@ -547,7 +383,7 @@ class _ToolRow extends StatelessWidget {
             }),
           ),
           if (onChanged != null) ...[
-            const SizedBox(width: AppSpacing.md),
+            const Gap(AppSpacing.md),
             ToggleSwitch(
               value: enabled,
               semanticLabel: tool.name,
@@ -567,42 +403,11 @@ class _DemoToolRow extends StatelessWidget {
   const _DemoToolRow({required this.tool});
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.x13, vertical: AppSpacing.x11),
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: c.border),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.x7, vertical: AppSpacing.x3),
-            decoration: BoxDecoration(
-              color: _acc(tool.mc, 16),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(tool.method,
-                style: context.monoWith(
-                    size: 9, weight: FontWeight.w800, color: tool.mc)),
-          ),
-          const SizedBox(width: AppSpacing.x11),
-          Expanded(
-            child: Text(tool.path,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: context.monoWith(size: 12, color: c.textH)),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Text(tool.calls, style: TextStyle(color: c.textM, fontSize: 11)),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _ToolLine(
+        method: tool.method,
+        path: tool.path,
+        trailing: Text(tool.calls, style: context.type.small),
+      );
 }
 
 class _RightColumn extends StatelessWidget {
@@ -617,7 +422,7 @@ class _RightColumn extends StatelessWidget {
   final VoidCallback? onResync;
 
   /// Reloads the toolset after a successful credential/quota edit — null in
-  /// the demo body, where both cards are decorative.
+  /// the demo body, where both sections are decorative.
   final Future<void> Function()? onChanged;
   const _RightColumn({
     required this.toolset,
@@ -634,152 +439,111 @@ class _RightColumn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final l10n = context.l10n;
     final ts = toolset;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (onResync != null) ...[
-          SecondaryButton(
-            label: context.l10n.toolsetResync,
-            isLoading: resyncing,
-            onPressed: resyncing ? null : onResync,
-          ),
-          const SizedBox(height: AppSpacing.lg),
-        ],
         // Platform-default toggle (v3.85, admin-only) — reuses the same
         // reactive admin probe as the AI Configuration tab
         // (/api/v1/ai-config 403s for non-admins) rather than a new endpoint.
-        if (!isDemo && ts != null && showAdminConfig)
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                decoration: BoxDecoration(
-                  color: c.card,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: c.border),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(context.l10n.toolsetSetDefaultLabel,
-                              style: context.text.labelMedium?.copyWith(
-                                  color: c.textH, fontWeight: FontWeight.w700)),
-                          const SizedBox(height: AppSpacing.x4),
-                          Text(context.l10n.toolsetSetDefaultHint,
-                              style: context.text.labelSmall
-                                  ?.copyWith(color: c.textM)),
-                        ],
+        if (onResync != null || (!isDemo && ts != null && showAdminConfig))
+          ModuleSection(
+            label: l10n.toolsetManageSection,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (onResync != null)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: SecondaryButton(
+                      label: l10n.toolsetResync,
+                      isLoading: resyncing,
+                      onPressed: resyncing ? null : onResync,
+                    ),
+                  ),
+                if (onResync != null &&
+                    !isDemo &&
+                    ts != null &&
+                    showAdminConfig)
+                  const Gap(AppSpacing.lg),
+                if (!isDemo && ts != null && showAdminConfig)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(l10n.toolsetSetDefaultLabel,
+                                style: context.text.labelMedium?.copyWith(
+                                    color: c.textH,
+                                    fontWeight: FontWeight.w700)),
+                            const Gap(AppSpacing.x4),
+                            Text(l10n.toolsetSetDefaultHint,
+                                style: context.type.small),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    ToggleSwitch(
-                      value: ts.isDefault,
-                      semanticLabel: context.l10n.toolsetSetDefaultLabel,
-                      onChanged: (v) => _setDefault(context, v),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-            ],
+                      const Gap(AppSpacing.md),
+                      ToggleSwitch(
+                        value: ts.isDefault,
+                        semanticLabel: l10n.toolsetSetDefaultLabel,
+                        onChanged: (v) => _setDefault(context, v),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
           ),
-        // Quota card — live limits (usage aggregation is owner-only via
+        // Quota — live limits (usage aggregation is owner-only via
         // /toolsets/:slug/metrics and not shown here); demo keeps the
         // prototype's illustrative bars.
-        Container(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          decoration: BoxDecoration(
-            color: c.card,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: c.border),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(context.l10n.toolsetQuota,
-                        style: TextStyle(
-                            color: c.textM,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.2)),
+        ModuleSection(
+          label: l10n.toolsetQuota,
+          trailing: isDemo
+              ? null
+              : TextLinkButton(
+                  label: l10n.toolsetQuotaEdit,
+                  onPressed: () => _editQuota(context),
+                ),
+          child: isDemo
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _QuotaLine(
+                        label: l10n.toolsetQuotaDaily,
+                        value: '1,240 / 5,000⚡',
+                        pct: 25,
+                        color: c.info),
+                    const Gap(AppSpacing.x14),
+                    _QuotaLine(
+                        label: l10n.toolsetQuotaMonthly,
+                        value: '38k / 100k⚡',
+                        pct: 38,
+                        color: c.gold),
+                  ],
+                )
+              : KeyValueList(rows: [
+                  (
+                    l10n.toolsetDailyLimit,
+                    MonoText(_quota(context, ts!.dailyCreditQuota))
                   ),
-                  if (!isDemo)
-                    TextLinkButton(
-                      label: context.l10n.toolsetQuotaEdit,
-                      onPressed: () => _editQuota(context),
-                    ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-              if (isDemo) ...[
-                _QuotaLine(
-                    label: context.l10n.toolsetQuotaDaily,
-                    value: '1,240 / 5,000⚡',
-                    pct: 25,
-                    color: c.info),
-                const SizedBox(height: AppSpacing.x14),
-                _QuotaLine(
-                    label: context.l10n.toolsetQuotaMonthly,
-                    value: '38k / 100k⚡',
-                    pct: 38,
-                    color: c.gold),
-              ] else ...[
-                _KvLine(
-                    label: context.l10n.toolsetDailyLimit,
-                    value: _quota(context, ts!.dailyCreditQuota)),
-                const SizedBox(height: AppSpacing.x10),
-                _KvLine(
-                    label: context.l10n.toolsetMonthlyLimit,
-                    value: _quota(context, ts.monthlyCreditQuota)),
-                const SizedBox(height: AppSpacing.x10),
-                _KvLine(
-                    label: context.l10n.toolsetSpendPerCall,
-                    value: '${ts.spendCost}⚡'),
-              ],
-            ],
-          ),
+                  (
+                    l10n.toolsetMonthlyLimit,
+                    MonoText(_quota(context, ts.monthlyCreditQuota))
+                  ),
+                  (l10n.toolsetSpendPerCall, MonoText('${ts.spendCost}⚡')),
+                ]),
         ),
-        const SizedBox(height: AppSpacing.lg),
-        // Credentials card.
-        Container(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          decoration: BoxDecoration(
-            color: c.card,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: c.border),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(context.l10n.toolsetCredentials,
-                        style: TextStyle(
-                            color: c.textM,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.2)),
-                  ),
-                  if (!isDemo)
-                    TextLinkButton(
-                      label: context.l10n.toolsetCredentialEdit,
-                      onPressed: () => _editCredential(context),
-                    ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.x10),
-              _credentialRow(context),
-            ],
-          ),
+        ModuleSection(
+          label: l10n.toolsetCredentials,
+          trailing: isDemo
+              ? null
+              : TextLinkButton(
+                  label: l10n.toolsetCredentialEdit,
+                  onPressed: () => _editCredential(context),
+                ),
+          child: _credentialRow(context),
         ),
       ],
     );
@@ -793,33 +557,20 @@ class _RightColumn extends StatelessWidget {
         : hasCredential
             ? context.l10n.toolsetCredentialStored(toolset!.authType)
             : context.l10n.toolsetCredentialNone;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md, vertical: AppSpacing.x10),
-      decoration: BoxDecoration(
-        color: c.bg,
-        borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: c.border),
-      ),
-      child: Row(
-        children: [
-          LineIcon(hasCredential ? LineIconGlyph.check : LineIconGlyph.shield,
-              size: 16, color: hasCredential ? c.success : c.textM),
-          const SizedBox(width: AppSpacing.x10),
-          Expanded(
-            child:
-                Text(label, style: context.monoWith(size: 12, color: c.textM)),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Text(
-              hasCredential
-                  ? context.l10n.toolsetCredStored
-                  : context.l10n.toolsetCredNone,
-              style: context.text.labelSmall!.copyWith(
-                  color: hasCredential ? c.success : c.textM,
-                  fontWeight: FontWeight.w700)),
-        ],
-      ),
+    return Row(
+      children: [
+        LineIcon(hasCredential ? LineIconGlyph.check : LineIconGlyph.shield,
+            size: AppSpacing.x16, color: hasCredential ? c.success : c.textM),
+        const Gap(AppSpacing.x10),
+        Expanded(child: MonoText(label, color: c.textM)),
+        const Gap(AppSpacing.sm),
+        StatusDot(
+          color: hasCredential ? c.success : c.textM,
+          label: hasCredential
+              ? context.l10n.toolsetCredStored
+              : context.l10n.toolsetCredNone,
+        ),
+      ],
     );
   }
 
@@ -1156,24 +907,6 @@ class _CredentialFormDialogState extends State<_CredentialFormDialog> {
   }
 }
 
-class _KvLine extends StatelessWidget {
-  final String label;
-  final String value;
-  const _KvLine({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Row(
-      children: [
-        Text(label, style: TextStyle(color: c.textM, fontSize: 12)),
-        const Spacer(),
-        Text(value, style: context.monoWith(size: 12, color: c.textB)),
-      ],
-    );
-  }
-}
-
 class _QuotaLine extends StatelessWidget {
   final String label;
   final String value;
@@ -1194,7 +927,7 @@ class _QuotaLine extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(label, style: TextStyle(color: c.textM, fontSize: 12)),
+            Text(label, style: context.type.small),
             const Spacer(),
             Text(value, style: context.monoWith(size: 12, color: c.textB)),
           ],
