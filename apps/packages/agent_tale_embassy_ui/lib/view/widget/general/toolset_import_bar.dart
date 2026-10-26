@@ -615,7 +615,7 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
   /// posture as OpenAPI import); the dialog returns how many succeeded so
   /// this bar can refresh the caller's registry once.
   Future<void> _openConfigPasteDialog() async {
-    final imported = await showDialog<int>(
+    final imported = await showAppDialog<int>(
       context: context,
       builder: (_) => _McpConfigPasteDialog(stdioEnabled: _stdioEnabled),
     );
@@ -1068,10 +1068,9 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
         button: true,
         enabled: onPressed != null,
         label: label,
-        child: IconButton(
-          icon: Icon(icon, size: AppSpacing.x18),
+        child: AppIconButton(
+          icon: icon,
           tooltip: label,
-          visualDensity: VisualDensity.compact,
           onPressed: onPressed,
         ),
       );
@@ -1222,7 +1221,7 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
           return const Center(
               child: Padding(
             padding: EdgeInsets.symmetric(vertical: AppSpacing.x12),
-            child: CircularProgressIndicator(strokeWidth: 2),
+            child: AppSpinner(size: AppSpinnerSize.lg),
           ));
         }
         if (bases.isEmpty) {
@@ -1240,22 +1239,13 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            DropdownButtonFormField<String>(
+            AppDropdown<String>(
               value: validSlug,
-              isExpanded: true,
-              decoration: InputDecoration(
-                isDense: true,
-                labelText: context.l10n.toolsetImportLoreSlug,
-                helperText: context.l10n.toolsetImportLoreHint,
-                helperMaxLines: 2,
-              ),
+              label: context.l10n.toolsetImportLoreSlug,
+              helper: context.l10n.toolsetImportLoreHint,
               items: [
                 for (final b in bases)
-                  DropdownMenuItem(
-                    value: b.slug,
-                    child: Text(_loreOptionLabel(b),
-                        overflow: TextOverflow.ellipsis),
-                  ),
+                  AppDropdownItem(b.slug, _loreOptionLabel(b)),
               ],
               onChanged:
                   _busy ? null : (v) => setState(() => _selectedLoreSlug = v),
@@ -1292,25 +1282,18 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
     return Semantics(
       textField: true,
       label: label,
-      child: TextField(
+      child: AppTextField(
         controller: controller,
         enabled: !_busy,
         obscureText: obscure,
         onChanged: (_) => setState(() {}),
         onSubmitted: onSubmitted == null ? null : (_) => onSubmitted(),
         style: context.monoWith(size: 12, color: c.textH),
-        decoration: InputDecoration(
-          isDense: true,
-          labelText: label,
-          labelStyle: context.text.bodySmall,
-          hintText: hint,
-          hintStyle: context.monoWith(size: 12, color: c.textM),
-          helperText: helper,
-          helperMaxLines: 2,
-          helperStyle: context.text.labelSmall!.copyWith(color: c.textM),
-          errorText: errorText,
-          errorMaxLines: 2,
-        ),
+        label: label,
+        hint: hint,
+        helper: helper,
+        errorText: errorText,
+        dense: true,
       ),
     );
   }
@@ -1536,17 +1519,14 @@ class _McpConfigPasteDialogState extends State<_McpConfigPasteDialog> {
             Semantics(
               textField: true,
               label: context.l10n.toolsetImportMcpConfigDialogTitle,
-              child: TextField(
+              child: AppTextField(
                 controller: _text,
                 minLines: 4,
                 maxLines: 6,
                 onChanged: (_) => setState(() => _result = null),
                 style: context.monoWith(size: 11.5, color: c.textH),
-                decoration: InputDecoration(
-                  isDense: true,
-                  hintText: context.l10n.toolsetImportMcpConfigFieldHint,
-                  hintStyle: context.monoWith(size: 11.5, color: c.textM),
-                ),
+                hint: context.l10n.toolsetImportMcpConfigFieldHint,
+                dense: true,
               ),
             ),
             const SizedBox(height: AppSpacing.x10),
@@ -1701,17 +1681,14 @@ class _McpConfigEntryRow extends StatelessWidget {
             child: Semantics(
               textField: true,
               label: kv.key,
-              child: TextField(
+              child: AppTextField(
                 controller: kv.value,
                 enabled: enabled,
                 obscureText: true,
                 onChanged: (_) => onEnvChanged?.call(),
                 style: context.monoWith(size: 12, color: c.textH),
-                decoration: InputDecoration(
-                  isDense: true,
-                  labelText: kv.key,
-                  labelStyle: context.text.bodySmall,
-                ),
+                label: kv.key,
+                dense: true,
               ),
             ),
           ),
@@ -1747,10 +1724,7 @@ class _McpConfigEntryRow extends StatelessWidget {
                         color: c.textH, fontWeight: FontWeight.w700)),
               ),
               if (inFlight)
-                const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2)),
+                const AppSpinner(size: AppSpinnerSize.sm),
             ],
           ),
           if (entry.isStdio) ...[

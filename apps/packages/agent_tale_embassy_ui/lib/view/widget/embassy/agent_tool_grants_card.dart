@@ -153,7 +153,7 @@ class _AgentToolGrantsCardState extends State<AgentToolGrantsCard> {
         ...detail.tools.map((t) => t.name),
     };
     if (!mounted) return;
-    final saved = await showDialog<bool>(
+    final saved = await showAppDialog<bool>(
       context: context,
       builder: (dialogCtx) => StatefulBuilder(
         builder: (dialogCtx, setDialogState) => AppDialog(

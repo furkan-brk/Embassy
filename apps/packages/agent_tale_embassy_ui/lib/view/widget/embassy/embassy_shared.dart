@@ -9,24 +9,6 @@ import 'package:agent_tale_embassy_ui/model/embassy_logic.dart';
 import 'package:agent_tale_embassy_ui/model/embassy_models.dart';
 import 'package:agent_tale_core/agent_tale_core.dart';
 
-class SettingsEyebrow extends StatelessWidget {
-  final String text;
-  final Color color;
-  const SettingsEyebrow(this.text, {super.key, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: context.text.labelSmall!.copyWith(
-        color: color,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 1.4,
-      ),
-    );
-  }
-}
-
 /// Localized explanation of a failed embassy call. Known codes get a specific
 /// sentence; otherwise the server's own text (when present) beats a generic.
 String embassyErrorText(BuildContext context, EmbassyResult<dynamic> r) {
@@ -115,10 +97,9 @@ class EmbassyStateSwitch extends StatelessWidget {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.x12),
         child: Center(
-          child: Semantics(
-            label: context.l10n.commonLoading,
-            liveRegion: true,
-            child: const CircularProgressIndicator(strokeWidth: 2),
+          child: AppSpinner(
+            size: AppSpinnerSize.lg,
+            semanticLabel: context.l10n.commonLoading,
           ),
         ),
       );
@@ -164,7 +145,8 @@ class EmbassySectionHeader extends StatelessWidget {
             Expanded(
               child: Semantics(
                 header: true,
-                child: SettingsEyebrow(title.toUpperCase(), color: c.gold),
+                child: Text(title.toUpperCase(),
+                    style: context.type.label.copyWith(color: c.gold)),
               ),
             ),
             if (trailing != null) trailing!,
@@ -324,21 +306,16 @@ class EmbassyScopeField extends StatelessWidget {
     return Semantics(
       textField: true,
       label: text,
-      child: TextField(
+      child: AppTextField(
         controller: controller,
         enabled: enabled,
         minLines: 2,
         maxLines: 6,
         style: context.monoWith(size: 12, color: c.textH),
-        decoration: InputDecoration(
-          isDense: true,
-          labelText: text,
-          labelStyle: context.text.bodySmall,
-          helperText: context.l10n.embassyScopeHelper,
-          helperMaxLines: 2,
-          errorText: errorText,
-          errorMaxLines: 3,
-        ),
+        label: text,
+        helper: context.l10n.embassyScopeHelper,
+        errorText: errorText,
+        dense: true,
       ),
     );
   }
@@ -382,24 +359,18 @@ class EmbassyField extends StatelessWidget {
     return Semantics(
       textField: true,
       label: label,
-      child: TextField(
+      child: AppTextField(
         controller: controller,
         enabled: enabled,
         onChanged: onChanged,
         maxLines: maxLines,
         minLines: maxLines > 1 ? 3 : 1,
         style: context.monoWith(size: 12, color: c.textH),
-        decoration: InputDecoration(
-          isDense: true,
-          labelText: label,
-          labelStyle: context.text.bodySmall,
-          hintText: hint,
-          hintStyle: context.monoWith(size: 12, color: c.textM),
-          helperText: helper,
-          helperMaxLines: 2,
-          errorText: errorText,
-          errorMaxLines: 3,
-        ),
+        label: label,
+        hint: hint,
+        helper: helper,
+        errorText: errorText,
+        dense: true,
       ),
     );
   }
@@ -431,20 +402,14 @@ class EmbassyDropdown<T> extends StatelessWidget {
         : context.text.bodySmall?.copyWith(color: c.textH);
     return Semantics(
       label: label,
-      child: DropdownButtonFormField<T>(
-        value: items.contains(value) ? value : null,
-        isExpanded: true,
-        isDense: true,
-        dropdownColor: c.elevated,
-        decoration: InputDecoration(
-          isDense: true,
-          labelText: label,
-          labelStyle: context.text.bodySmall,
-        ),
+      child: AppDropdown<T>(
+        value: value,
+        label: label,
         items: [
           for (final it in items)
-            DropdownMenuItem<T>(
-              value: it,
+            AppDropdownItem(
+              it,
+              itemLabel(it),
               child: Text(itemLabel(it),
                   overflow: TextOverflow.ellipsis, style: style),
             ),

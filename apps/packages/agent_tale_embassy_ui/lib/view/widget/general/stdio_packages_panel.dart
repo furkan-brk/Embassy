@@ -71,7 +71,7 @@ class _StdioPackagesPanelState extends State<StdioPackagesPanel> {
           const Center(
               child: Padding(
             padding: EdgeInsets.symmetric(vertical: AppSpacing.x12),
-            child: CircularProgressIndicator(strokeWidth: 2),
+            child: AppSpinner(size: AppSpinnerSize.lg),
           ))
         else if (_failed)
           Row(
@@ -181,17 +181,13 @@ class _PackageCardState extends State<_PackageCard> {
     return Semantics(
       textField: true,
       label: label,
-      child: TextField(
+      child: AppTextField(
         controller: ctrl,
         enabled: !_busy,
         style: context.monoWith(size: 12, color: c.textH),
-        decoration: InputDecoration(
-          isDense: true,
-          labelText: label,
-          labelStyle: context.text.bodySmall,
-          helperText: helper,
-          helperMaxLines: 2,
-        ),
+        label: label,
+        helper: helper,
+        dense: true,
       ),
     );
   }

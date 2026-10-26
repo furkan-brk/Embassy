@@ -75,36 +75,25 @@ class _AssignmentFormDialogState extends State<AssignmentFormDialog> {
           Semantics(
             textField: true,
             label: context.l10n.mcpBaseAssignmentFieldAgentId,
-            child: TextField(
+            child: AppTextField(
               controller: _agentId,
               keyboardType: TextInputType.number,
               enabled: !_submitting,
               onChanged: (_) => setState(() {}),
-              style: context.text.bodySmall,
-              decoration: InputDecoration(
-                isDense: true,
-                labelText: context.l10n.mcpBaseAssignmentFieldAgentId,
-                labelStyle: context.text.bodySmall,
-              ),
+              label: context.l10n.mcpBaseAssignmentFieldAgentId,
+              dense: true,
             ),
           ),
           const Gap(AppSpacing.x12),
           Semantics(
             textField: true,
             label: context.l10n.mcpBaseAssignmentFieldSchedule,
-            child: TextField(
+            child: AppTextField(
               controller: _schedule,
               enabled: !_submitting,
-              style: context.text.bodySmall,
-              decoration: InputDecoration(
-                isDense: true,
-                labelText: context.l10n.mcpBaseAssignmentFieldSchedule,
-                labelStyle: context.text.bodySmall,
-                helperText: context.l10n.mcpBaseAssignmentFieldScheduleHint,
-                helperMaxLines: 2,
-                helperStyle: context.text.labelSmall!
-                    .copyWith(color: context.colors.textM),
-              ),
+              label: context.l10n.mcpBaseAssignmentFieldSchedule,
+              helper: context.l10n.mcpBaseAssignmentFieldScheduleHint,
+              dense: true,
             ),
           ),
           if (_errorText != null) ...[

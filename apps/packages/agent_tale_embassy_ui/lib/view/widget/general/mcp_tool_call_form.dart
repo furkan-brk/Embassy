@@ -224,17 +224,13 @@ class _McpToolCallFormState extends State<McpToolCallForm> {
         Semantics(
           textField: true,
           label: label,
-          child: TextField(
+          child: AppTextField(
             controller: f.controller,
             enabled: !_submitting,
             keyboardType: numeric ? TextInputType.number : null,
             maxLines: f.kind == McpFieldKind.other ? 3 : 1,
-            style: context.text.bodySmall,
-            decoration: InputDecoration(
-              isDense: true,
-              labelText: label,
-              labelStyle: context.text.bodySmall,
-            ),
+            label: label,
+            dense: true,
           ),
         ),
         if (hint != null) hint,
