@@ -100,7 +100,12 @@ class _AgentMcpToolsState extends State<AgentMcpTools> {
             Text(l10n.agentDetailToolsNone, style: muted)
           else
             for (final ts in _toolsets)
-              _McpChip(toolset: ts, accent: widget.accent),
+              KickerChip(
+                kicker: l10n.agentDetailToolsMcpBadge,
+                label: ts.name,
+                accent: widget.accent,
+                tooltip: l10n.agentDetailToolsMcpTooltip(ts.slug),
+              ),
           TextLinkButton(
             label: _expanded
                 ? l10n.agentDetailToolsDone
@@ -144,45 +149,3 @@ class _AgentMcpToolsState extends State<AgentMcpTools> {
 
 /// A granted MCP toolset — the free-text tool chip's shape with an accent
 /// border and a small "MCP" marker so it reads as a real, callable binding.
-class _McpChip extends StatelessWidget {
-  final ToolSetModel toolset;
-  final Color accent;
-  const _McpChip({required this.toolset, required this.accent});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final badge = context.l10n.agentDetailToolsMcpBadge;
-    return Tooltip(
-      message: context.l10n.agentDetailToolsMcpTooltip(toolset.slug),
-      child: Semantics(
-        label: '$badge ${toolset.name}',
-        excludeSemantics: true,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.x11, vertical: AppSpacing.x6),
-          decoration: BoxDecoration(
-            color: Color.alphaBlend(accent.withValues(alpha: 0.08), c.card),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: accent.withValues(alpha: 0.45)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(badge,
-                  style: context.monoWith(
-                      size: 9.5, weight: FontWeight.w800, color: accent)),
-              const Gap(AppSpacing.x6),
-              Flexible(
-                child: Text(toolset.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.monoWith(size: 12, color: c.textB)),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}

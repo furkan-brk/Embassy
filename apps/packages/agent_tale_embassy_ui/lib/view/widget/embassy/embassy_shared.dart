@@ -1,7 +1,7 @@
 // lib/view/widget/embassy/embassy_shared.dart — pieces every Embassy sub-view
 // shares: localized error messages for the backend codes, the inline
 // loading/error/empty switch used by the Settings developer sections, the
-// hairline section header and row, state colours, and the scope-list field.
+// hairline section header, state colours, and the scope-list field.
 
 import 'package:flutter/material.dart';
 
@@ -155,25 +155,6 @@ class EmbassySectionHeader extends StatelessWidget {
         const Gap(AppSpacing.x6),
         Divider(height: 1, thickness: 1, color: c.hairline),
       ],
-    );
-  }
-}
-
-/// One hairline-separated row.
-class EmbassyRow extends StatelessWidget {
-  final Widget child;
-  const EmbassyRow({super.key, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: context.colors.hairline)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.x12),
-        child: child,
-      ),
     );
   }
 }
