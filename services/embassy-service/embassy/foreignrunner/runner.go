@@ -36,7 +36,7 @@ import (
 // neither runner can reap the other's sandboxes.
 const LabelSandbox = "agenttale.foreign-sandbox"
 
-// RuntimePython is the only runtime so far.
+// RuntimePython runs plain Python in a stock interpreter image.
 const RuntimePython = "python"
 
 // Limits of one call.
@@ -77,6 +77,11 @@ type Options struct {
 	MaxConcurrent int
 	// PerWallet bounds one wallet's calls in flight (default 2).
 	PerWallet int
+	// LangflowImage is the image for the langflow runtime (the lfx image built
+	// from runners/lfx-runner). Empty turns that runtime off: it is then not in
+	// the manifest and a call for it is refused. See ValidateLangflowImage for
+	// the production rule.
+	LangflowImage string
 }
 
 // RunRequest is one call.
@@ -88,9 +93,16 @@ type RunRequest struct {
 	RunKey string `json:"run_key"`
 	NodeID string `json:"node_id"`
 	Code   string `json:"code"`
-	// Input is the node's text input; Vars are the outputs of earlier nodes.
-	Input     string            `json:"input"`
-	Vars      map[string]string `json:"vars"`
+	// Input is the node's text input; Vars are the outputs of earlier nodes
+	// (python runtime).
+	Input string            `json:"input"`
+	Vars  map[string]string `json:"vars"`
+	// Inputs are the field values of a Langflow component, as text; Secrets are
+	// its credential fields (never logged); Output names the output to read
+	// (langflow runtime). Code is the component's source there.
+	Inputs    map[string]string `json:"inputs"`
+	Secrets   map[string]string `json:"secrets"`
+	Output    string            `json:"output"`
 	TimeoutMS int               `json:"timeout_ms"`
 }
 
@@ -101,13 +113,6 @@ type RunResult struct {
 	StdoutTail string `json:"stdout_tail,omitempty"`
 	Error      string `json:"error,omitempty"`
 	DurationMS int64  `json:"duration_ms"`
-}
-
-// stdinLine is what the bootstrap script reads.
-type stdinLine struct {
-	Code  string            `json:"code"`
-	Input string            `json:"input"`
-	Vars  map[string]string `json:"vars"`
 }
 
 // Runner executes calls.
@@ -121,8 +126,11 @@ type Runner struct {
 	mu        sync.Mutex
 	perWallet map[string]int
 
+	// specs are the runtimes that exist, by name.
+	specs map[string]*runtimeSpec
+
 	imageMu    sync.Mutex
-	imageReady bool
+	imageReady map[string]bool
 }
 
 // New connects to the container runtime (host "" = the platform default),
@@ -148,13 +156,15 @@ func New(ctx context.Context, dockerHost string, opts Options) (*Runner, error) 
 	// Pull the image now, in the background, so the first call does not wait
 	// for it. A call that arrives meanwhile shares this pull (ensureImage
 	// serialises); a failure here is retried by the first call.
-	go func() {
-		pullCtx, cancel := context.WithTimeout(context.Background(), pullTimeout)
-		defer cancel()
-		if err := r.ensureImage(pullCtx); err != nil {
-			log.Printf("[foreignrunner] image pre-pull failed (will retry on first use): %v", err)
-		}
-	}()
+	for _, spec := range r.specs {
+		go func(spec *runtimeSpec) {
+			pullCtx, cancel := context.WithTimeout(context.Background(), pullTimeout)
+			defer cancel()
+			if err := r.ensureImage(pullCtx, spec); err != nil {
+				log.Printf("[foreignrunner] %s image pre-pull failed (will retry on first use): %v", spec.name, err)
+			}
+		}(spec)
+	}
 	return r, nil
 }
 
@@ -165,13 +175,30 @@ func newRunner(dc *sandbox.Docker, opts Options) *Runner {
 	if opts.PerWallet <= 0 {
 		opts.PerWallet = 2
 	}
+	specs := map[string]*runtimeSpec{RuntimePython: pythonSpec()}
+	if img := strings.TrimSpace(opts.LangflowImage); img != "" {
+		specs[RuntimeLangflow] = langflowSpec(img)
+	}
 	return &Runner{
 		docker:      dc,
 		opts:        opts,
 		sem:         make(chan struct{}, opts.MaxConcurrent),
 		acquireWait: acquireWait,
 		perWallet:   map[string]int{},
+		specs:       specs,
+		imageReady:  map[string]bool{},
 	}
+}
+
+// Runtimes lists the runtimes this runner can start, in a stable order.
+func (r *Runner) Runtimes() []string {
+	var out []string
+	for _, name := range []string{RuntimePython, RuntimeLangflow} {
+		if _, ok := r.specs[name]; ok {
+			out = append(out, name)
+		}
+	}
+	return out
 }
 
 // InFlight is the number of calls running now.
@@ -200,10 +227,16 @@ func (r *Runner) sweepOrphans(ctx context.Context) {
 	}
 }
 
-func (req *RunRequest) validate() error {
-	if req.Runtime != RuntimePython {
-		return fmt.Errorf("%w: unsupported runtime %q", ErrBadRequest, req.Runtime)
+// validate checks a call and returns the runtime it is for.
+func (r *Runner) validate(req *RunRequest) (*runtimeSpec, error) {
+	spec, ok := r.specs[req.Runtime]
+	if !ok {
+		return nil, fmt.Errorf("%w: unsupported runtime %q", ErrBadRequest, req.Runtime)
 	}
+	return spec, req.validate()
+}
+
+func (req *RunRequest) validate() error {
 	if strings.TrimSpace(req.Wallet) == "" {
 		return fmt.Errorf("%w: wallet is required", ErrBadRequest)
 	}
@@ -219,23 +252,13 @@ func (req *RunRequest) validate() error {
 	return nil
 }
 
-func (req *RunRequest) timeout() time.Duration {
-	d := time.Duration(req.TimeoutMS) * time.Millisecond
-	switch {
-	case d <= 0:
-		return DefaultTimeout
-	case d > MaxTimeout:
-		return MaxTimeout
-	}
-	return d
-}
-
 // Run executes one call and always cleans up its container.
 func (r *Runner) Run(ctx context.Context, req RunRequest) (*RunResult, error) {
-	if err := req.validate(); err != nil {
+	spec, err := r.validate(&req)
+	if err != nil {
 		return nil, err
 	}
-	line, err := json.Marshal(stdinLine{Code: req.Code, Input: req.Input, Vars: req.Vars})
+	line, err := json.Marshal(spec.stdin(&req))
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrBadRequest, err)
 	}
@@ -250,14 +273,14 @@ func (r *Runner) Run(ctx context.Context, req RunRequest) (*RunResult, error) {
 	defer release()
 
 	started := time.Now()
-	res, err := r.exec(ctx, append(line, '\n'), req.timeout())
+	res, err := r.exec(ctx, spec, append(line, '\n'), spec.timeout(req.TimeoutMS))
 	if err != nil {
 		log.Printf("[foreignrunner] run wallet=%s node=%s failed after %s: %v", short(req.Wallet), req.NodeID, time.Since(started).Round(time.Millisecond), err)
 		return nil, err
 	}
 	res.DurationMS = time.Since(started).Milliseconds()
 	// Never the code or the input: both belong to the wallet.
-	log.Printf("[foreignrunner] run wallet=%s node=%s run=%s %dms user_error=%t", short(req.Wallet), req.NodeID, req.RunKey, res.DurationMS, res.Error != "")
+	log.Printf("[foreignrunner] run runtime=%s wallet=%s node=%s run=%s %dms user_error=%t", spec.name, short(req.Wallet), req.NodeID, req.RunKey, res.DurationMS, res.Error != "")
 	return res, nil
 }
 
@@ -296,31 +319,31 @@ func (r *Runner) acquire(ctx context.Context, wallet string) (func(), error) {
 
 // ensureImage pulls the pinned image the first time. The pull runs on the
 // Docker host, not in a sandbox.
-func (r *Runner) ensureImage(ctx context.Context) error {
+func (r *Runner) ensureImage(ctx context.Context, spec *runtimeSpec) error {
 	r.imageMu.Lock()
 	defer r.imageMu.Unlock()
-	if r.imageReady {
+	if r.imageReady[spec.name] {
 		return nil
 	}
 	pullCtx, cancel := context.WithTimeout(ctx, pullTimeout)
 	defer cancel()
-	if err := r.docker.EnsureImage(pullCtx, pythonImage); err != nil {
+	if err := r.docker.EnsureImage(pullCtx, spec.image); err != nil {
 		return err
 	}
-	r.imageReady = true
+	r.imageReady[spec.name] = true
 	return nil
 }
 
-func (r *Runner) forgetImage() {
+func (r *Runner) forgetImage(spec *runtimeSpec) {
 	r.imageMu.Lock()
-	r.imageReady = false
+	r.imageReady[spec.name] = false
 	r.imageMu.Unlock()
 }
 
 // exec runs one sandbox. An error return means the runner failed; the user's
 // code failing (or timing out) is a result with Error set.
-func (r *Runner) exec(ctx context.Context, stdin []byte, timeout time.Duration) (*RunResult, error) {
-	if err := r.ensureImage(ctx); err != nil {
+func (r *Runner) exec(ctx context.Context, spec *runtimeSpec, stdin []byte, timeout time.Duration) (*RunResult, error) {
+	if err := r.ensureImage(ctx, spec); err != nil {
 		return nil, fmt.Errorf("sandbox image: %w", err)
 	}
 
@@ -328,18 +351,18 @@ func (r *Runner) exec(ctx context.Context, stdin []byte, timeout time.Duration) 
 	defer cancel()
 	id, err := r.docker.Create(setupCtx, sandbox.Spec{
 		LabelKey:   LabelSandbox,
-		LabelValue: RuntimePython,
-		Image:      pythonImage,
+		LabelValue: spec.name,
+		Image:      spec.image,
 		// Our own fixed script; the user's code is on stdin, never in argv.
-		Cmd:        []string{"python", "-I", "-S", "-c", pythonBootstrap},
-		Env:        []string{"HOME=" + sandbox.Home, "PYTHONDONTWRITEBYTECODE=1", "PYTHONUNBUFFERED=1", "PYTHONHASHSEED=0"},
+		Cmd:        spec.cmd,
+		Env:        spec.env,
 		Network:    sandbox.NetworkNone,
 		Runtime:    r.opts.Runtime,
-		Limits:     sandbox.Limits{MemoryBytes: sandboxMemoryBytes, PidsLimit: sandboxPidsLimit},
+		Limits:     spec.limits,
 		HomeNoExec: true,
 	})
 	if err != nil {
-		r.forgetImage() // a pruned image shows up here as a 404; re-check next time
+		r.forgetImage(spec) // a pruned image shows up here as a 404; re-check next time
 		return nil, fmt.Errorf("create sandbox: %w", err)
 	}
 	defer func() {

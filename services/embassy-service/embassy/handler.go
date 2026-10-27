@@ -35,7 +35,7 @@ func (h *Handler) admin(c *gin.Context) bool {
 // statusFor maps service errors to HTTP codes.
 func statusFor(err error) int {
 	switch {
-	case errors.Is(err, ErrNotFound):
+	case errors.Is(err, ErrNotFound), errors.Is(err, ErrCredentialNotFound):
 		return http.StatusNotFound
 	case errors.Is(err, ErrForbidden), errors.Is(err, ErrStdioNotApproved):
 		return http.StatusForbidden

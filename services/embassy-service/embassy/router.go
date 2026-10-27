@@ -20,6 +20,7 @@ func RegisterRoutes(v1 *gin.RouterGroup, root gin.IRouter, h *Handler, mh *MCPHa
 
 	createRL := middleware.NewRateLimiter("toolset-create", 10, 1*time.Hour)
 	callRL := middleware.NewRateLimiter("mcp-call", 120, 1*time.Minute)
+	credRL := middleware.NewRateLimiter("foreign-credential", 30, 1*time.Hour)
 
 	toolsets := v1.Group("/toolsets")
 	toolsets.GET("", optionalAuth, h.ListToolSets)
@@ -56,6 +57,14 @@ func RegisterRoutes(v1 *gin.RouterGroup, root gin.IRouter, h *Handler, mh *MCPHa
 	toolsets.DELETE("/:slug", authMW, h.DeleteToolSet)
 	toolsets.GET("/:slug/calls", authMW, h.ListCallLogs)
 	toolsets.GET("/:slug/metrics", authMW, h.ToolSetMetrics)
+
+	// Secrets for imported components (a Langflow node's API key). Owner-only by
+	// construction: every call is for the signed-in wallet, and values are
+	// write-only (the list shows names and a masked tail).
+	creds := v1.Group("/foreign-credentials")
+	creds.GET("", authMW, h.ListForeignCredentials)
+	creds.PUT("/:name", authMW, credRL.WalletMiddleware(), h.PutForeignCredential)
+	creds.DELETE("/:name", authMW, h.DeleteForeignCredential)
 
 	// Agent → toolset grants (v3.67). Auth only: ownership is enforced in the
 	// service layer, so no admin gate here. The wildcard is ":id" to match

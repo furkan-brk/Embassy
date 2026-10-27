@@ -1,0 +1,3 @@
+# Direct dependencies of the Langflow sandbox image. Everything else comes from
+# the hash-locked requirements.lock (regenerate with dev/build-lfx-runner.sh --lock).
+lfx==1.13.0

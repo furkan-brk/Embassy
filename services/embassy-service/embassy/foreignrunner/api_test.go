@@ -128,12 +128,17 @@ func TestAPI_Manifest(t *testing.T) {
 	defer resp.Body.Close()
 	var m struct {
 		Runtimes []string `json:"runtimes"`
-		Max      int      `json:"timeout_max_ms"`
+		Limits   map[string]struct {
+			Max int `json:"timeout_max_ms"`
+		} `json:"limits"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&m); err != nil {
 		t.Fatal(err)
 	}
-	if len(m.Runtimes) != 1 || m.Runtimes[0] != "python" || m.Max != 60000 {
+	if len(m.Runtimes) != 1 || m.Runtimes[0] != "python" || m.Limits["python"].Max != 60000 {
 		t.Errorf("manifest = %+v", m)
+	}
+	if _, ok := m.Limits["langflow"]; ok {
+		t.Error("the langflow runtime is off, but the manifest advertises it")
 	}
 }

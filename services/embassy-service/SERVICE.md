@@ -159,6 +159,15 @@ tükenirse `Spend` başarısız oluyor; çağrı geri alınmıyor, satır
 bilinçli bir tasarım kararı ve dokümante edilmiş; bir kusur olarak değil,
 mutabakat gerektiren bir operasyonel yük olarak kaydedildi.
 
+## Sandbox runner'lar — `embassy/sandbox`, `cmd/foreignrunner` (v3.157-v3.158, 2026-10-27)
+
+`embassy/sandbox`: Docker Engine istemcisi + sertleştirilmiş `Create` (stdiorunner ile ortak). `cmd/foreignrunner`:
+Legend `python` düğümü ve içe aktarılan Langflow bileşenleri için çağrı başına tek seferlik, **ağsız** konteyner;
+runtime tablosu `foreignrunner/runtimes.go`. Langflow runtime'ı `FOREIGN_LANGFLOW_IMAGE` ile açılır
+(`docs/deploy/LFX_RUNNER.md`). Credential'lar: `embassy/foreign_credentials.go`. Komutlar:
+`go test ./embassy/sandbox ./embassy/foreignrunner`; gerçek Docker: `DOCKER_INTEGRATION=1 go test ./embassy/foreignrunner -run Integration`
+(+ `FOREIGN_LANGFLOW_IMAGE=agenttale/lfx-runner:dev` ile `LangflowIntegration`).
+
 ## Embassy işleri — `embassyjobs` + `cmd/embassyjobs` (E9 #17, 2026-10-20)
 
 Kurumlar arası iş akışı (ADR `docs/rfc/zincir-federasyonu.md` §5). Aynı modülde,

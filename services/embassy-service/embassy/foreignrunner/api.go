@@ -51,15 +51,22 @@ func (a *API) Run(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
-// Manifest handles GET /internal/foreign/manifest: what this runner can run,
-// so a caller can hide components the deployment cannot back.
+// Manifest handles GET /internal/foreign/manifest: which runtimes this runner
+// can start and their clocks, so a caller can hide components the deployment
+// cannot back.
 func (a *API) Manifest(c *gin.Context) {
+	limits := map[string]gin.H{}
+	for name, spec := range a.r.specs {
+		limits[name] = gin.H{
+			"timeout_default_ms": spec.defaultTimeout / time.Millisecond,
+			"timeout_max_ms":     spec.maxTimeout / time.Millisecond,
+		}
+	}
 	c.JSON(http.StatusOK, gin.H{
-		"runtimes":           []string{RuntimePython},
-		"timeout_default_ms": DefaultTimeout / time.Millisecond,
-		"timeout_max_ms":     MaxTimeout / time.Millisecond,
-		"code_max_bytes":     MaxCodeBytes,
-		"result_max_bytes":   MaxResultBytes,
+		"runtimes":         a.r.Runtimes(),
+		"limits":           limits,
+		"code_max_bytes":   MaxCodeBytes,
+		"result_max_bytes": MaxResultBytes,
 	})
 }
 

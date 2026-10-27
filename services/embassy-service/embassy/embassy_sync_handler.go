@@ -31,6 +31,7 @@ type EmbassySyncRequest struct {
 func RegisterInternalRoutes(internal gin.IRouter, h *Handler) {
 	internal.POST("/embassy-sync", h.InternalSyncBase)
 	internal.DELETE("/embassy-sync/:baseID", h.InternalRemoveBase)
+	internal.POST("/foreign-credentials/resolve", h.InternalResolveForeignCredentials)
 }
 
 // InternalSyncBase handles POST /internal/embassy-sync. A phase-2 (tools/list)

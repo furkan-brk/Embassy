@@ -50,6 +50,13 @@ func main() {
 		Runtime:       getenvOr("FOREIGN_SANDBOX_RUNTIME", "runsc"),
 		MaxConcurrent: getenvInt("FOREIGN_MAX_CONCURRENT", 8),
 		PerWallet:     getenvInt("FOREIGN_PER_WALLET", 2),
+		// The Langflow runtime exists only when an image is named. Empty = off.
+		LangflowImage: os.Getenv("FOREIGN_LANGFLOW_IMAGE"),
+	}
+	// In production that image must be pinned by digest (a moved tag could swap
+	// the runtime under us); a locally built tag is fine on a laptop.
+	if err := foreignrunner.ValidateLangflowImage(opts.LangflowImage, isProd); err != nil {
+		log.Fatalf("FATAL: %v", err)
 	}
 	if os.Getenv("FOREIGN_ALLOW_INSECURE_DEV") == "1" {
 		if isProd {
@@ -92,8 +99,8 @@ func main() {
 		runner.Shutdown()
 	}()
 
-	log.Printf("foreignrunner listening on %s (internal routes only, runtime=%q, max %d concurrent, %d per wallet)",
-		addr, opts.Runtime, opts.MaxConcurrent, opts.PerWallet)
+	log.Printf("foreignrunner listening on %s (internal routes only, sandbox=%q, runtimes=%v, max %d concurrent, %d per wallet)",
+		addr, opts.Runtime, runner.Runtimes(), opts.MaxConcurrent, opts.PerWallet)
 	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatalf("foreignrunner: %v", err)
 	}

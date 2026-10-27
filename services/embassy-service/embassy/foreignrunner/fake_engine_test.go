@@ -24,6 +24,7 @@ const (
 	modeHang                        // read stdin, then never answer
 	modeDie                         // close without answering (OOM-kill, PID limit…)
 	modeHuge                        // answer with a line over the result cap
+	modeCanned                      // answer with fakeEngine.reply, remembering the stdin line
 )
 
 // fakeEngine is a Docker Engine API double: it records what the runner creates
@@ -37,7 +38,10 @@ type fakeEngine struct {
 	createBody []byte
 	creates    int
 	removed    []string
-	listed     []string // ids the label listing returns (orphans)
+	listed     []string            // ids the label listing returns (orphans)
+	reply      string              // modeCanned's answer (one JSON line)
+	stdin      []byte              // the stdin line the sandbox received
+	onRequest  func(*http.Request) // sees every engine call (optional)
 	runtimes   map[string]json.RawMessage
 }
 
@@ -59,6 +63,13 @@ func (f *fakeEngine) client() *sandbox.Docker {
 	return d
 }
 
+// lastStdin is the line the sandbox received.
+func (f *fakeEngine) lastStdin() []byte {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]byte(nil), f.stdin...)
+}
+
 func (f *fakeEngine) snapshot() (creates int, removed []string, body []byte) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -67,6 +78,12 @@ func (f *fakeEngine) snapshot() (creates int, removed []string, body []byte) {
 
 func (f *fakeEngine) handle(w http.ResponseWriter, r *http.Request) {
 	p := r.URL.Path
+	f.mu.Lock()
+	hook := f.onRequest
+	f.mu.Unlock()
+	if hook != nil {
+		hook(r)
+	}
 	switch {
 	case strings.HasSuffix(p, "/info"):
 		_ = json.NewEncoder(w).Encode(map[string]any{"Runtimes": f.runtimes})
@@ -120,7 +137,15 @@ func (f *fakeEngine) attach(w http.ResponseWriter) {
 	if err != nil {
 		return // the runner went away first (cancellation, timeout)
 	}
+	f.mu.Lock()
+	f.stdin = append([]byte(nil), line...)
+	f.mu.Unlock()
 	switch f.mode {
+	case modeCanned:
+		f.mu.Lock()
+		reply := f.reply
+		f.mu.Unlock()
+		_, _ = conn.Write(frame(1, reply+"\n"))
 	case modeHang:
 		_, _ = io.Copy(io.Discard, conn) // until the runner closes it
 	case modeDie:

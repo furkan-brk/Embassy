@@ -149,10 +149,17 @@ func TestRun_TimeoutIsAnAnswerAndTheSandboxIsRemoved(t *testing.T) {
 }
 
 func TestRun_TimeoutIsClamped(t *testing.T) {
-	cases := map[int]time.Duration{0: DefaultTimeout, 250: 250 * time.Millisecond, 999999: MaxTimeout}
-	for ms, want := range cases {
-		if got := (&RunRequest{TimeoutMS: ms}).timeout(); got != want {
-			t.Errorf("timeout(%d) = %s, want %s", ms, got, want)
+	py := map[int]time.Duration{0: DefaultTimeout, 250: 250 * time.Millisecond, 999999: MaxTimeout}
+	for ms, want := range py {
+		if got := pythonSpec().timeout(ms); got != want {
+			t.Errorf("python timeout(%d) = %s, want %s", ms, got, want)
+		}
+	}
+	// Langflow has a longer clock: a cold start imports pandas and langchain.
+	lf := map[int]time.Duration{0: langflowDefaultTimeout, 5000: 5 * time.Second, 999999: langflowMaxTimeout}
+	for ms, want := range lf {
+		if got := langflowSpec("img").timeout(ms); got != want {
+			t.Errorf("langflow timeout(%d) = %s, want %s", ms, got, want)
 		}
 	}
 }
