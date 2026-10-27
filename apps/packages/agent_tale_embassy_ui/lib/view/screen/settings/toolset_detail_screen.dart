@@ -905,7 +905,7 @@ class _QuotaLine extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.x6),
         ClipRRect(
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: BorderRadius.circular(AppRadius.pill),
           child: LinearProgressIndicator(
             value: pct / 100,
             minHeight: 7,

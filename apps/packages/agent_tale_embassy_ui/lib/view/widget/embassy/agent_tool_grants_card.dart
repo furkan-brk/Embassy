@@ -236,7 +236,7 @@ class _AgentToolGrantsCardState extends State<AgentToolGrantsCard> {
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
         color: col.card,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(color: col.border),
       ),
       child: Column(
@@ -297,7 +297,7 @@ class _AgentToolGrantsCardState extends State<AgentToolGrantsCard> {
           horizontal: AppSpacing.md, vertical: AppSpacing.x10),
       decoration: BoxDecoration(
         color: col.bg,
-        borderRadius: BorderRadius.circular(9),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
         border: Border.all(color: col.border2),
       ),
       child: Row(
