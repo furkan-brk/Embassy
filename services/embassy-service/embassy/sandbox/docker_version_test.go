@@ -1,4 +1,4 @@
-package stdiorunner
+package sandbox
 
 import (
 	"context"
@@ -28,7 +28,7 @@ func TestPickAPIVersion(t *testing.T) {
 	}
 }
 
-func fakeEngine(t *testing.T, versionBody string, versionStatus int) *dockerClient {
+func fakeEngine(t *testing.T, versionBody string, versionStatus int) *Docker {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/version" {
@@ -39,7 +39,7 @@ func fakeEngine(t *testing.T, versionBody string, versionStatus int) *dockerClie
 		w.WriteHeader(http.StatusNotFound)
 	}))
 	t.Cleanup(srv.Close)
-	d, err := newDockerClient("tcp://" + strings.TrimPrefix(srv.URL, "http://"))
+	d, err := NewDocker("tcp://" + strings.TrimPrefix(srv.URL, "http://"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,13 +48,13 @@ func fakeEngine(t *testing.T, versionBody string, versionStatus int) *dockerClie
 
 func TestNegotiate_FollowsTheEnginesRange(t *testing.T) {
 	d := fakeEngine(t, `{"ApiVersion":"1.43","MinAPIVersion":"1.24"}`, http.StatusOK)
-	d.negotiate(context.Background())
+	d.Negotiate(context.Background())
 	if got := d.urlFor("/containers/json"); !strings.Contains(got, "/v1.43/containers/json") {
 		t.Fatalf("old engine: %s", got)
 	}
 
 	d = fakeEngine(t, `{"ApiVersion":"1.52","MinAPIVersion":"1.44"}`, http.StatusOK)
-	d.negotiate(context.Background())
+	d.Negotiate(context.Background())
 	if got := d.urlFor("/containers/json"); !strings.Contains(got, "/v1.44/containers/json") {
 		t.Fatalf("Docker 29: %s", got)
 	}
@@ -67,13 +67,13 @@ func TestNegotiate_FollowsTheEnginesRange(t *testing.T) {
 func TestNegotiate_NeverFailsTheCaller(t *testing.T) {
 	// A socket proxy that blocks /version, or garbage back: keep the preferred
 	// version rather than refusing to start.
-	for name, d := range map[string]*dockerClient{
+	for name, d := range map[string]*Docker{
 		"blocked": fakeEngine(t, `forbidden`, http.StatusForbidden),
 		"garbage": fakeEngine(t, `<html>`, http.StatusOK),
 	} {
-		d.negotiate(context.Background())
-		if d.version() != dockerAPIVersion {
-			t.Errorf("%s: version %s, want the default %s", name, d.version(), dockerAPIVersion)
+		d.Negotiate(context.Background())
+		if d.version() != APIVersion {
+			t.Errorf("%s: version %s, want the default %s", name, d.version(), APIVersion)
 		}
 	}
 }

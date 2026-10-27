@@ -18,9 +18,16 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"github.com/agenttale/embassy-service/embassy/sandbox"
 	"github.com/agenttale/shared/pkg/mcp"
 	"sort"
 )
+
+// LabelToolSet marks every container this runner creates, so a restart can
+// sweep containers orphaned by a crash. Mirrors discover/docker.go's
+// "agenttale.discover" / "agenttale.base-url" label convention. The foreign
+// runner uses its own key, so neither reaps the other's sandboxes.
+const LabelToolSet = "agenttale.stdio-toolset"
 
 // Lifecycle timings.
 const (
@@ -74,7 +81,7 @@ type session struct {
 	// specHash fingerprints command+args+env+image, so Ensure can tell a
 	// re-warm of the same spec from a different spec reusing the key.
 	specHash   string
-	conn       *attachConn
+	conn       *sandbox.AttachConn
 	rpc        *stdioConn
 	serverName string
 	tools      []mcp.Tool
@@ -100,7 +107,7 @@ func (s *session) idleFor(now time.Time) time.Duration {
 
 // Manager tracks every live sandbox session.
 type Manager struct {
-	docker *dockerClient
+	docker *sandbox.Docker
 	opts   Options
 
 	idleTimeout time.Duration
@@ -126,11 +133,11 @@ func NewManager(ctx context.Context, dockerHost string) (*Manager, error) {
 
 // NewManagerWithOptions is NewManager with explicit hardening options.
 func NewManagerWithOptions(ctx context.Context, dockerHost string, opts Options) (*Manager, error) {
-	dc, err := newDockerClient(dockerHost)
+	dc, err := sandbox.NewDocker(dockerHost)
 	if err != nil {
 		return nil, err
 	}
-	dc.negotiate(ctx)
+	dc.Negotiate(ctx)
 	if opts.Runtime != "" {
 		ok, err := dc.HasRuntime(ctx, opts.Runtime)
 		if err != nil {
@@ -164,13 +171,13 @@ func NewManagerWithOptions(ctx context.Context, dockerHost string, opts Options)
 // are recognisable by the LabelToolSet label — nothing else in the platform
 // sets it.
 func (m *Manager) sweepOrphans(ctx context.Context) {
-	ids, err := m.docker.ListStdioContainers(ctx)
+	ids, err := m.docker.ListByLabel(ctx, LabelToolSet)
 	if err != nil {
 		log.Printf("[stdiorunner] orphan sweep skipped: %v", err)
 		return
 	}
 	for _, id := range ids {
-		if err := m.docker.RemoveContainer(ctx, id); err != nil {
+		if err := m.docker.Remove(ctx, id); err != nil {
 			log.Printf("[stdiorunner] orphan %s not removed: %v", short(id), err)
 			continue
 		}
@@ -256,7 +263,7 @@ func (m *Manager) destroy(s *session) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	if err := m.docker.RemoveContainer(ctx, s.containerID); err != nil {
+	if err := m.docker.Remove(ctx, s.containerID); err != nil {
 		log.Printf("[stdiorunner] remove %s failed: %v", short(s.containerID), err)
 	}
 	m.dropNetwork(ctx, s.networkName)
@@ -378,7 +385,7 @@ func (m *Manager) start(ctx context.Context, spec Spec, image string) (*session,
 	ctx, cancel := context.WithTimeout(ctx, startupTimeout)
 	defer cancel()
 
-	network := SandboxNetwork
+	network := sandbox.SandboxNetwork
 	netName := ""
 	if m.opts.EgressContainer != "" {
 		// One internal network per sandbox: no route to the platform, to other
@@ -395,13 +402,14 @@ func (m *Manager) start(ctx context.Context, spec Spec, image string) (*session,
 	}
 
 	cmd := append([]string{spec.Command}, spec.Args...)
-	id, err := m.docker.CreateContainer(ctx, CreateSpec{
-		ToolSetID: spec.ToolSetID,
-		Image:     image,
-		Cmd:       cmd,
-		Env:       buildEnv(spec.Env, m.opts.EgressProxy),
-		Network:   network,
-		Runtime:   m.opts.Runtime,
+	id, err := m.docker.Create(ctx, sandbox.Spec{
+		LabelKey:   LabelToolSet,
+		LabelValue: spec.ToolSetID,
+		Image:      image,
+		Cmd:        cmd,
+		Env:        buildEnv(spec.Env, m.opts.EgressProxy),
+		Network:    network,
+		Runtime:    m.opts.Runtime,
 	})
 	if err != nil {
 		m.dropNetwork(context.Background(), netName)
@@ -410,7 +418,7 @@ func (m *Manager) start(ctx context.Context, spec Spec, image string) (*session,
 	cleanup := func() {
 		rmCtx, rmCancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer rmCancel()
-		_ = m.docker.RemoveContainer(rmCtx, id)
+		_ = m.docker.Remove(rmCtx, id)
 		m.dropNetwork(rmCtx, netName)
 	}
 
@@ -419,7 +427,7 @@ func (m *Manager) start(ctx context.Context, spec Spec, image string) (*session,
 		cleanup()
 		return nil, fmt.Errorf("attach sandbox: %w", err)
 	}
-	if err := m.docker.StartContainer(ctx, id); err != nil {
+	if err := m.docker.Start(ctx, id); err != nil {
 		_ = conn.Close()
 		cleanup()
 		return nil, fmt.Errorf("start sandbox: %w", err)

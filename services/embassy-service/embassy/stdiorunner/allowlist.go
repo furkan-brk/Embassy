@@ -1,7 +1,7 @@
 package stdiorunner
 
 // allowlist.go is the security boundary's front door. Everything that reaches
-// CreateContainer has passed through ValidateSpec, and ValidateSpec is the
+// sandbox.Docker.Create has passed through ValidateSpec, and ValidateSpec is the
 // AUTHORITATIVE check — the frontend validates too, but only for the error
 // message. Any new caller must go through here.
 
@@ -9,11 +9,13 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+
+	"github.com/agenttale/embassy-service/embassy/sandbox"
 )
 
 // sandboxHome is the writable HOME inside a sandbox (a tmpfs; the root
 // filesystem is read-only). npx and uvx both need somewhere to unpack.
-const sandboxHome = "/home/sandbox"
+const sandboxHome = sandbox.Home
 
 // runtimeImage maps an allowlisted command to the minimal image that can run
 // it. The map's keys ARE the command allowlist — there is deliberately one

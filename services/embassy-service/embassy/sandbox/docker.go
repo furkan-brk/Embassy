@@ -1,17 +1,15 @@
-package stdiorunner
-
-// dockerapi.go speaks the Docker Engine API as plain HTTP over the runtime's
-// socket (unix), named pipe (npipe, Windows dev) or a TCP endpoint —
+// Package sandbox is the hardened container layer shared by the runners that
+// execute untrusted code: cmd/stdiorunner (MCP servers) and cmd/foreignrunner
+// (user Python). It speaks the Docker Engine API as plain HTTP over the
+// runtime's socket (unix), named pipe (npipe, Windows dev) or a TCP endpoint —
 // deliberately NOT importing github.com/docker/docker, whose dependency tree
-// would blow up the pinned go.mod (see CLAUDE.md). The read-only half of this
-// pattern already exists in mcpbase-service/discover/docker.go; this file adds
-// the mutating calls (create/start/attach/remove) that the stdio MCP sandbox
-// needs.
+// would blow up the pinned go.mod (see CLAUDE.md).
 //
 // SECURITY: this package is the ONLY place in the repo that holds a Docker
-// socket handle. It is compiled into cmd/stdiorunner, a binary with zero
-// public routes. embassy-service itself never links it — it reaches the
-// runner over the narrow internal HTTP API in api.go.
+// socket handle. It is linked only into the runner binaries, which have zero
+// public routes. embassy-service itself never links it — it reaches a runner
+// over that runner's narrow internal HTTP API.
+package sandbox
 
 import (
 	"bufio"
@@ -28,18 +26,13 @@ import (
 	"time"
 )
 
-// dockerAPIVersion is the Engine API path prefix this package prefers, and the
-// one used when the engine cannot be asked (see negotiate). It was pinned to
+// APIVersion is the Engine API path prefix this package prefers, and the
+// one used when the engine cannot be asked (see Negotiate). It was pinned to
 // v1.43 and every call then failed with "client version 1.43 is too old" on
 // Docker Engine 29, whose minimum supported API is 1.44. Every call here exists
-// unchanged in 1.44; newDockerClient's negotiate moves off it only when the
+// unchanged in 1.44; Negotiate moves off it only when the
 // engine's range excludes it (Docker 24 tops out at 1.43).
-const dockerAPIVersion = "v1.44"
-
-// LabelToolSet marks every container this runner creates, so a restart can
-// sweep containers orphaned by a crash. Mirrors discover/docker.go's
-// "agenttale.discover" / "agenttale.base-url" label convention.
-const LabelToolSet = "agenttale.stdio-toolset"
+const APIVersion = "v1.44"
 
 // SandboxNetwork is the legacy shared bridge network, used ONLY when no egress
 // proxy is configured (local development). It has open internet egress and is
@@ -51,10 +44,15 @@ const SandboxNetwork = "agenttale-stdio-sandbox"
 // startup sweep can remove ones orphaned by a crash.
 const LabelNetwork = "agenttale.stdio-sandbox"
 
-// sandboxUser is the unprivileged uid:gid every sandbox runs as. The official
+// User is the unprivileged uid:gid every sandbox runs as. The official
 // node/uv/deno images default to root, which would make a container escape a
 // root-in-container escape.
-const sandboxUser = "10001:10001"
+// User is the unprivileged uid:gid every sandbox runs as.
+const User = "10001:10001"
+
+// Home is the writable HOME inside a sandbox (a tmpfs; the root filesystem is
+// read-only).
+const Home = "/home/sandbox"
 
 // Resource caps applied to every sandbox container.
 const (
@@ -64,21 +62,21 @@ const (
 	sandboxCPUQuota    = 50000  // → 0.5 CPU
 )
 
-// dockerClient is a minimal Engine API client over one runtime endpoint.
-type dockerClient struct {
+// Docker is a minimal Engine API client over one runtime endpoint.
+type Docker struct {
 	http    *http.Client
 	apiBase string
-	// apiVersion is the negotiated path prefix ("" = dockerAPIVersion).
+	// apiVersion is the negotiated path prefix ("" = APIVersion).
 	apiVersion string
 	// dial opens a fresh connection to the same endpoint, used for the
 	// hijacked bidirectional attach stream (which http.Client cannot serve).
 	dial func(ctx context.Context) (net.Conn, error)
 }
 
-// newDockerClient builds a client for the given host. Supported forms:
+// NewDocker builds a client for the given host. Supported forms:
 // "unix:///path", "npipe:////./pipe/name", "tcp://host:port". Empty host
 // defaults to the platform's conventional endpoint.
-func newDockerClient(host string) (*dockerClient, error) {
+func NewDocker(host string) (*Docker, error) {
 	host = strings.TrimSpace(host)
 	if host == "" {
 		host = defaultDockerHost()
@@ -114,7 +112,7 @@ func newDockerClient(host string) (*dockerClient, error) {
 	tr := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return dial(ctx)
 	}}
-	return &dockerClient{
+	return &Docker{
 		http:    &http.Client{Transport: tr, Timeout: 60 * time.Second},
 		apiBase: apiBase,
 		dial:    dial,
@@ -134,19 +132,19 @@ func npipePath(p string) string {
 }
 
 // version is the API path prefix in effect.
-func (d *dockerClient) version() string {
+func (d *Docker) version() string {
 	if d.apiVersion != "" {
 		return d.apiVersion
 	}
-	return dockerAPIVersion
+	return APIVersion
 }
 
-// negotiate asks the engine which API versions it serves (GET /version is
+// Negotiate asks the engine which API versions it serves (GET /version is
 // answered on the unversioned path by every engine, and passes the socket proxy
-// by default) and picks the closest to dockerAPIVersion. It never fails the
+// by default) and picks the closest to APIVersion. It never fails the
 // caller: an engine or proxy that will not answer simply keeps the preferred
 // version, which is what the hardening tests' fake engines rely on too.
-func (d *dockerClient) negotiate(ctx context.Context) {
+func (d *Docker) Negotiate(ctx context.Context) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, d.apiBase+"/version", nil)
 	if err != nil {
 		return
@@ -166,7 +164,7 @@ func (d *dockerClient) negotiate(ctx context.Context) {
 	if json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&v) != nil {
 		return
 	}
-	d.apiVersion = pickAPIVersion(dockerAPIVersion, v.APIVersion, v.MinAPIVersion)
+	d.apiVersion = pickAPIVersion(APIVersion, v.APIVersion, v.MinAPIVersion)
 }
 
 // pickAPIVersion clamps preferred ("v1.44") into the engine's [min, max]
@@ -194,12 +192,12 @@ func parseAPIVersion(s string) (int, bool) {
 	return major*1000 + minor, true
 }
 
-func (d *dockerClient) urlFor(path string) string {
+func (d *Docker) urlFor(path string) string {
 	return d.apiBase + "/" + d.version() + path
 }
 
 // do performs one Engine API request with a JSON body and decodes into dest.
-func (d *dockerClient) do(ctx context.Context, method, path string, body, dest any) error {
+func (d *Docker) do(ctx context.Context, method, path string, body, dest any) error {
 	var rdr io.Reader
 	if body != nil {
 		b, err := json.Marshal(body)
@@ -222,7 +220,7 @@ func (d *dockerClient) do(ctx context.Context, method, path string, body, dest a
 	defer resp.Body.Close()
 	if resp.StatusCode >= 400 {
 		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
-		return &dockerError{Status: resp.StatusCode, Body: strings.TrimSpace(string(msg))}
+		return &DockerError{Status: resp.StatusCode, Body: strings.TrimSpace(string(msg))}
 	}
 	if dest != nil {
 		return json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(dest)
@@ -230,27 +228,27 @@ func (d *dockerClient) do(ctx context.Context, method, path string, body, dest a
 	return nil
 }
 
-// dockerError carries an Engine API failure so callers can branch on status
+// DockerError carries an Engine API failure so callers can branch on status
 // (e.g. 409 "network already exists" is benign).
-type dockerError struct {
+type DockerError struct {
 	Status int
 	Body   string
 }
 
-func (e *dockerError) Error() string {
+func (e *DockerError) Error() string {
 	return fmt.Sprintf("docker api: HTTP %d: %s", e.Status, e.Body)
 }
 
 // EnsureNetwork creates the legacy shared sandbox network if it is missing.
 // A 409 (already exists) is success. Development fallback only.
-func (d *dockerClient) EnsureNetwork(ctx context.Context) error {
+func (d *Docker) EnsureNetwork(ctx context.Context) error {
 	err := d.do(ctx, http.MethodPost, "/networks/create", map[string]any{
 		"Name":           SandboxNetwork,
 		"Driver":         "bridge",
 		"CheckDuplicate": true,
 		"Labels":         map[string]string{LabelNetwork: "true"},
 	}, nil)
-	var de *dockerError
+	var de *DockerError
 	if err != nil {
 		if asDockerError(err, &de) && (de.Status == http.StatusConflict || de.Status == http.StatusNotModified) {
 			return nil
@@ -263,7 +261,7 @@ func (d *dockerClient) EnsureNetwork(ctx context.Context) error {
 // CreateNetwork creates one isolated bridge network for a single sandbox.
 // Internal means Docker installs no route off the bridge: the sandbox can
 // reach only what is attached to the same network (the egress proxy).
-func (d *dockerClient) CreateNetwork(ctx context.Context, name string, internal bool) error {
+func (d *Docker) CreateNetwork(ctx context.Context, name string, internal bool) error {
 	return d.do(ctx, http.MethodPost, "/networks/create", map[string]any{
 		"Name":           name,
 		"Driver":         "bridge",
@@ -279,7 +277,7 @@ const EgressAlias = "stdioegress"
 
 // ConnectNetwork attaches an existing container (the egress proxy) to a network
 // under the EgressAlias DNS name.
-func (d *dockerClient) ConnectNetwork(ctx context.Context, network, container string) error {
+func (d *Docker) ConnectNetwork(ctx context.Context, network, container string) error {
 	return d.do(ctx, http.MethodPost, "/networks/"+url.PathEscape(network)+"/connect", map[string]any{
 		"Container":      container,
 		"EndpointConfig": map[string]any{"Aliases": []string{EgressAlias}},
@@ -290,9 +288,9 @@ func (d *dockerClient) ConnectNetwork(ctx context.Context, network, container st
 // Images are digest-pinned, so what gets pulled is exactly what was reviewed.
 // The pull runs on the Docker host (not in the sandbox), against a client with
 // no overall timeout — the caller's ctx bounds it.
-func (d *dockerClient) EnsureImage(ctx context.Context, image string) error {
+func (d *Docker) EnsureImage(ctx context.Context, image string) error {
 	err := d.do(ctx, http.MethodGet, "/images/"+image+"/json", nil, nil)
-	var de *dockerError
+	var de *DockerError
 	if err == nil {
 		return nil
 	}
@@ -324,7 +322,7 @@ func (d *dockerClient) EnsureImage(ctx context.Context, image string) error {
 	defer resp.Body.Close()
 	if resp.StatusCode >= 400 {
 		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
-		return &dockerError{Status: resp.StatusCode, Body: strings.TrimSpace(string(msg))}
+		return &DockerError{Status: resp.StatusCode, Body: strings.TrimSpace(string(msg))}
 	}
 	// The body is a JSON progress stream; a failed pull still returns 200 with
 	// an {"error":…} object in it, so it has to be read.
@@ -348,13 +346,13 @@ func (d *dockerClient) EnsureImage(ctx context.Context, image string) error {
 // RemoveNetwork disconnects the proxy (force) and deletes the network. A 404 is
 // success; failures are returned so the caller can log them — the startup sweep
 // is the backstop.
-func (d *dockerClient) RemoveNetwork(ctx context.Context, network, proxyContainer string) error {
+func (d *Docker) RemoveNetwork(ctx context.Context, network, proxyContainer string) error {
 	if proxyContainer != "" {
 		_ = d.do(ctx, http.MethodPost, "/networks/"+url.PathEscape(network)+"/disconnect",
 			map[string]any{"Container": proxyContainer, "Force": true}, nil)
 	}
 	err := d.do(ctx, http.MethodDelete, "/networks/"+url.PathEscape(network), nil, nil)
-	var de *dockerError
+	var de *DockerError
 	if err != nil && asDockerError(err, &de) && de.Status == http.StatusNotFound {
 		return nil
 	}
@@ -362,7 +360,7 @@ func (d *dockerClient) RemoveNetwork(ctx context.Context, network, proxyContaine
 }
 
 // ListSandboxNetworks returns the names of every per-session network.
-func (d *dockerClient) ListSandboxNetworks(ctx context.Context) ([]string, error) {
+func (d *Docker) ListSandboxNetworks(ctx context.Context) ([]string, error) {
 	filters := url.QueryEscape(`{"label":["` + LabelNetwork + `=true"]}`)
 	var out []struct {
 		Name string `json:"Name"`
@@ -381,7 +379,7 @@ func (d *dockerClient) ListSandboxNetworks(ctx context.Context) ([]string, error
 
 // HasRuntime reports whether the engine has the named OCI runtime registered
 // (e.g. "runsc" for gVisor).
-func (d *dockerClient) HasRuntime(ctx context.Context, name string) (bool, error) {
+func (d *Docker) HasRuntime(ctx context.Context, name string) (bool, error) {
 	var info struct {
 		Runtimes map[string]json.RawMessage `json:"Runtimes"`
 	}
@@ -392,37 +390,77 @@ func (d *dockerClient) HasRuntime(ctx context.Context, name string) (bool, error
 	return ok, nil
 }
 
-func asDockerError(err error, out **dockerError) bool {
-	if de, ok := err.(*dockerError); ok {
+func asDockerError(err error, out **DockerError) bool {
+	if de, ok := err.(*DockerError); ok {
 		*out = de
 		return true
 	}
 	return false
 }
 
-// CreateSpec describes one sandbox container.
-type CreateSpec struct {
-	ToolSetID string
-	Image     string
-	Cmd       []string
-	Env       []string
-	// Network is the network the sandbox joins (per-session, or the legacy
-	// shared one in development).
-	Network string
-	// Runtime is the OCI runtime ("runsc" = gVisor). Empty uses the engine
-	// default — development only; the runner refuses that in production.
-	Runtime string
+// Limits caps one sandbox's resources. A zero field takes the default.
+type Limits struct {
+	MemoryBytes int64
+	PidsLimit   int64
+	// CPUQuota is microseconds of CPU per 100ms period (50000 = 0.5 CPU).
+	CPUQuota int64
 }
 
-// CreateContainer creates a locked-down container for spec and returns its id.
+func (l Limits) withDefaults() Limits {
+	if l.MemoryBytes == 0 {
+		l.MemoryBytes = sandboxMemoryBytes
+	}
+	if l.PidsLimit == 0 {
+		l.PidsLimit = sandboxPidsLimit
+	}
+	if l.CPUQuota == 0 {
+		l.CPUQuota = sandboxCPUQuota
+	}
+	return l
+}
+
+// NetworkNone is the Network value for a sandbox with no networking at all (no
+// interface but loopback). Nothing needs to be attached to it.
+const NetworkNone = "none"
+
+// Spec describes one sandbox container.
+type Spec struct {
+	// LabelKey/LabelValue mark the container, so a runner's startup sweep can
+	// find — and only find — its own leftovers. Required.
+	LabelKey, LabelValue string
+	Image                string
+	Cmd                  []string
+	Env                  []string
+	// Network is the network the sandbox joins (per-session, or the legacy
+	// shared one in development), or NetworkNone.
+	Network string
+	// Runtime is the OCI runtime ("runsc" = gVisor). Empty uses the engine
+	// default — development only; the runners refuse that in production.
+	Runtime string
+	Limits  Limits
+	// HomeNoExec mounts HOME noexec. npx/uvx must run what they unpack into
+	// HOME, so the MCP runner leaves it exec; code that unpacks nothing should
+	// set this.
+	HomeNoExec bool
+}
+
+// Create creates a locked-down container for spec and returns its id.
 //
 // Every hardening knob here is load-bearing: the command and its arguments are
-// user-supplied by definition, so the container gets no host mounts, a
-// read-only root filesystem (with tmpfs for the package caches npx/uvx need),
-// all capabilities dropped, no privilege escalation, hard memory/PID/CPU caps,
-// and only the restricted sandbox network. Cmd is the argv array verbatim —
-// never "/bin/sh -c", so there is no shell to interpolate into.
-func (d *dockerClient) CreateContainer(ctx context.Context, spec CreateSpec) (string, error) {
+// user-influenced by definition, so the container gets no host mounts, a
+// read-only root filesystem (with tmpfs for the caches a runtime needs), all
+// capabilities dropped, no privilege escalation, hard memory/PID/CPU caps, and
+// only the restricted sandbox network. Cmd is the argv array verbatim — never
+// "/bin/sh -c", so there is no shell to interpolate into.
+func (d *Docker) Create(ctx context.Context, spec Spec) (string, error) {
+	if spec.LabelKey == "" {
+		return "", fmt.Errorf("sandbox spec has no label key (its leftovers could not be swept)")
+	}
+	lim := spec.Limits.withDefaults()
+	homeOpts := "rw,exec,nosuid,size=256m,uid=10001,gid=10001,mode=0700"
+	if spec.HomeNoExec {
+		homeOpts = "rw,noexec,nosuid,size=256m,uid=10001,gid=10001,mode=0700"
+	}
 	payload := map[string]any{
 		"Image":        spec.Image,
 		"Cmd":          spec.Cmd,
@@ -433,10 +471,10 @@ func (d *dockerClient) CreateContainer(ctx context.Context, spec CreateSpec) (st
 		"OpenStdin":    true,
 		"StdinOnce":    false,
 		"Tty":          false,
-		"WorkingDir":   sandboxHome,
-		"User":         sandboxUser,
+		"WorkingDir":   Home,
+		"User":         User,
 		"Labels": map[string]string{
-			LabelToolSet: spec.ToolSetID,
+			spec.LabelKey: spec.LabelValue,
 		},
 		"HostConfig": map[string]any{
 			"AutoRemove":     true,
@@ -444,31 +482,33 @@ func (d *dockerClient) CreateContainer(ctx context.Context, spec CreateSpec) (st
 			"NetworkMode":    spec.Network,
 			"IpcMode":        "private",
 			"Runtime":        spec.Runtime,
-			"Memory":         int64(sandboxMemoryBytes),
-			"MemorySwap":     int64(sandboxMemoryBytes), // no swap headroom
-			"PidsLimit":      int64(sandboxPidsLimit),
+			"Memory":         lim.MemoryBytes,
+			"MemorySwap":     lim.MemoryBytes, // no swap headroom
+			"PidsLimit":      lim.PidsLimit,
 			"CpuPeriod":      int64(sandboxCPUPeriod),
-			"CpuQuota":       int64(sandboxCPUQuota),
+			"CpuQuota":       lim.CPUQuota,
 			"CapDrop":        []string{"ALL"},
 			"SecurityOpt":    []string{"no-new-privileges"},
 			"Privileged":     false,
 			// No Binds/Mounts key at all: a sandbox never sees a host path.
 			"Tmpfs": map[string]string{
 				"/tmp": "rw,noexec,nosuid,size=256m,uid=10001,gid=10001,mode=0700",
-				// "exec" is NOT optional: Docker adds noexec,nosuid,nodev to every
-				// tmpfs unless told otherwise, and npx/uvx run the package they
-				// just unpacked into HOME — without it every launch died with
+				// "exec" is NOT optional for npx/uvx: Docker adds noexec,nosuid,nodev
+				// to every tmpfs unless told otherwise, and they run the package
+				// they just unpacked into HOME — without it every launch died with
 				// "sh: <bin>: Permission denied" (found by the first real-engine
 				// run). It stays nosuid and non-root, with all capabilities
 				// dropped and (in production) gVisor; /tmp remains noexec.
-				sandboxHome: "rw,exec,nosuid,size=256m,uid=10001,gid=10001,mode=0700",
+				Home: homeOpts,
 			},
 		},
-		"NetworkingConfig": map[string]any{
+	}
+	if spec.Network != NetworkNone {
+		payload["NetworkingConfig"] = map[string]any{
 			"EndpointsConfig": map[string]any{
 				spec.Network: map[string]any{},
 			},
-		},
+		}
 	}
 	var out struct {
 		ID string `json:"Id"`
@@ -482,27 +522,28 @@ func (d *dockerClient) CreateContainer(ctx context.Context, spec CreateSpec) (st
 	return out.ID, nil
 }
 
-// StartContainer starts a created container.
-func (d *dockerClient) StartContainer(ctx context.Context, id string) error {
+// Start starts a created container.
+func (d *Docker) Start(ctx context.Context, id string) error {
 	return d.do(ctx, http.MethodPost, "/containers/"+url.PathEscape(id)+"/start", nil, nil)
 }
 
-// RemoveContainer force-removes a container and its anonymous volumes. A 404
+// Remove force-removes a container and its anonymous volumes. A 404
 // is treated as success (AutoRemove may have won the race).
-func (d *dockerClient) RemoveContainer(ctx context.Context, id string) error {
+func (d *Docker) Remove(ctx context.Context, id string) error {
 	err := d.do(ctx, http.MethodDelete, "/containers/"+url.PathEscape(id)+"?force=1&v=1", nil, nil)
-	var de *dockerError
+	var de *DockerError
 	if err != nil && asDockerError(err, &de) && de.Status == http.StatusNotFound {
 		return nil
 	}
 	return err
 }
 
-// ListStdioContainers returns the ids of every container labelled as a sandbox
-// of this runner — used by the startup sweep to reap leftovers from a previous
-// process that crashed before its shutdown hook ran.
-func (d *dockerClient) ListStdioContainers(ctx context.Context) ([]string, error) {
-	filters := url.QueryEscape(`{"label":["` + LabelToolSet + `"]}`)
+// ListByLabel returns the ids of every container carrying the label key — used
+// by a runner's startup sweep to reap leftovers from a previous process that
+// crashed before its shutdown hook ran. Each runner uses its own key, so one
+// never reaps the other's sandboxes.
+func (d *Docker) ListByLabel(ctx context.Context, labelKey string) ([]string, error) {
+	filters := url.QueryEscape(`{"label":["` + labelKey + `"]}`)
 	var out []struct {
 		ID string `json:"Id"`
 	}
@@ -516,8 +557,8 @@ func (d *dockerClient) ListStdioContainers(ctx context.Context) ([]string, error
 	return ids, nil
 }
 
-// attachConn is the hijacked bidirectional stream to a container's stdio.
-type attachConn struct {
+// AttachConn is the hijacked bidirectional stream to a container's stdio.
+type AttachConn struct {
 	conn net.Conn
 	// br buffers the demultiplexed frame reader; stdout payloads are copied
 	// out of the frames by Read.
@@ -535,7 +576,7 @@ type attachConn struct {
 // write the request line by hand, consume the response head with
 // http.ReadResponse, and then read/write on the net.Conn itself — the same
 // shape Docker's own CLI uses.
-func (d *dockerClient) Attach(ctx context.Context, id string) (*attachConn, error) {
+func (d *Docker) Attach(ctx context.Context, id string) (*AttachConn, error) {
 	conn, err := d.dial(ctx)
 	if err != nil {
 		return nil, err
@@ -567,7 +608,7 @@ func (d *dockerClient) Attach(ctx context.Context, id string) (*attachConn, erro
 	}
 	// Clear the handshake deadline; per-call deadlines are set by the session.
 	_ = conn.SetDeadline(time.Time{})
-	return &attachConn{conn: conn, br: br}, nil
+	return &AttachConn{conn: conn, br: br}, nil
 }
 
 // Docker's attach stream frame header, present whenever Tty is false:
@@ -586,9 +627,9 @@ const maxFramePayload = 8 << 20 // 8 MiB
 
 // Read demultiplexes the attach stream and yields only stdout payload bytes;
 // stderr frames are discarded here (the session logs them separately when it
-// needs diagnostics). This makes attachConn an io.Reader over clean stdout,
+// needs diagnostics). This makes AttachConn an io.Reader over clean stdout,
 // which is exactly what the newline-delimited JSON-RPC framing needs.
-func (a *attachConn) Read(p []byte) (int, error) {
+func (a *AttachConn) Read(p []byte) (int, error) {
 	for {
 		if len(a.pending) > 0 {
 			n := copy(p, a.pending)
@@ -620,9 +661,9 @@ func (a *attachConn) Read(p []byte) (int, error) {
 
 // Write sends bytes to the container's stdin. The stdin direction of a hijacked
 // attach stream is NOT framed — raw bytes go straight through.
-func (a *attachConn) Write(p []byte) (int, error) { return a.conn.Write(p) }
+func (a *AttachConn) Write(p []byte) (int, error) { return a.conn.Write(p) }
 
 // SetDeadline bounds one exchange on the raw stream.
-func (a *attachConn) SetDeadline(t time.Time) error { return a.conn.SetDeadline(t) }
+func (a *AttachConn) SetDeadline(t time.Time) error { return a.conn.SetDeadline(t) }
 
-func (a *attachConn) Close() error { return a.conn.Close() }
+func (a *AttachConn) Close() error { return a.conn.Close() }

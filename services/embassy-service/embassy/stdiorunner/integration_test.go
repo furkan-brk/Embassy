@@ -59,7 +59,7 @@ func TestIntegration_RealSandboxListsAndCallsTools(t *testing.T) {
 	t.Logf("server %q exposed %d tools in container %s", s.serverName, len(s.tools), short(s.containerID))
 
 	// The container must really exist right now.
-	ids, err := m.docker.ListStdioContainers(ctx)
+	ids, err := m.docker.ListByLabel(ctx, LabelToolSet)
 	if err != nil {
 		t.Fatalf("list containers: %v", err)
 	}
@@ -96,7 +96,7 @@ func TestIntegration_RealSandboxListsAndCallsTools(t *testing.T) {
 	}
 	deadline := time.Now().Add(30 * time.Second)
 	for {
-		ids, err = m.docker.ListStdioContainers(ctx)
+		ids, err = m.docker.ListByLabel(ctx, LabelToolSet)
 		if err == nil && !contains(ids, s.containerID) {
 			break
 		}
@@ -114,11 +114,11 @@ func TestIntegration_DisallowedCommandCreatesNothing(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	before, _ := m.docker.ListStdioContainers(ctx)
+	before, _ := m.docker.ListByLabel(ctx, LabelToolSet)
 	if _, err := m.Ensure(ctx, Spec{ToolSetID: "evil", Command: "bash", Args: []string{"-c", "id"}}); err == nil {
 		t.Fatal("bash was executed against a real daemon")
 	}
-	after, _ := m.docker.ListStdioContainers(ctx)
+	after, _ := m.docker.ListByLabel(ctx, LabelToolSet)
 	if len(after) != len(before) {
 		t.Fatalf("container count changed (%d → %d) for a rejected command", len(before), len(after))
 	}

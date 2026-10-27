@@ -8,6 +8,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/agenttale/embassy-service/embassy/sandbox"
 )
 
 // fakeDocker stands in for the Engine API so lifecycle logic can be tested
@@ -43,7 +45,7 @@ func newFakeDockerManager(t *testing.T) (*Manager, *fakeDocker) {
 	}))
 	t.Cleanup(srv.Close)
 
-	dc, err := newDockerClient("tcp://" + strings.TrimPrefix(srv.URL, "http://"))
+	dc, err := sandbox.NewDocker("tcp://" + strings.TrimPrefix(srv.URL, "http://"))
 	if err != nil {
 		t.Fatalf("newDockerClient: %v", err)
 	}

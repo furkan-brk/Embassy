@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/agenttale/embassy-service/embassy/sandbox"
 )
 
 // recordingDocker is a fake Engine API that records every request. Container
@@ -49,7 +51,7 @@ func newRecordingManager(t *testing.T, opts Options) (*Manager, *recordingDocker
 		}
 	}))
 	t.Cleanup(srv.Close)
-	dc, err := newDockerClient("tcp://" + strings.TrimPrefix(srv.URL, "http://"))
+	dc, err := sandbox.NewDocker("tcp://" + strings.TrimPrefix(srv.URL, "http://"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +112,7 @@ func TestEnsure_DifferentSpecReplacesTheLiveSession(t *testing.T) {
 	_, _ = m.Ensure(context.Background(), other) // start fails against the fake; irrelevant
 	removed := false
 	for _, c := range rd.called() {
-		if c == "DELETE /"+dockerAPIVersion+"/containers/c-old" {
+		if c == "DELETE /"+sandbox.APIVersion+"/containers/c-old" {
 			removed = true
 		}
 	}
@@ -135,7 +137,7 @@ func TestCreateContainer_HomeTmpfsIsExecutableAndTmpIsNot(t *testing.T) {
 			Tmpfs map[string]string `json:"Tmpfs"`
 		} `json:"HostConfig"`
 	}
-	if err := json.Unmarshal([]byte(rd.bodies["POST /"+dockerAPIVersion+"/containers/create"]), &cc); err != nil {
+	if err := json.Unmarshal([]byte(rd.bodies["POST /"+sandbox.APIVersion+"/containers/create"]), &cc); err != nil {
 		t.Fatal(err)
 	}
 	has := func(opts, flag string) bool {
@@ -165,21 +167,21 @@ func TestStart_UsesPerSessionInternalNetworkWithEgressProxyAndCleansUp(t *testin
 	}
 	calls := strings.Join(rd.called(), "\n")
 	for _, want := range []string{
-		"POST /" + dockerAPIVersion + "/networks/create",
+		"POST /" + sandbox.APIVersion + "/networks/create",
 		"/connect",
-		"POST /" + dockerAPIVersion + "/containers/create",
+		"POST /" + sandbox.APIVersion + "/containers/create",
 		"/disconnect", // failure path tears the network down again
 	} {
 		if !strings.Contains(calls, want) {
 			t.Fatalf("missing call %q in:\n%s", want, calls)
 		}
 	}
-	netCreate := rd.bodies["POST /"+dockerAPIVersion+"/networks/create"]
+	netCreate := rd.bodies["POST /"+sandbox.APIVersion+"/networks/create"]
 	var nc struct {
 		Name     string `json:"Name"`
 		Internal bool   `json:"Internal"`
 	}
-	if err := json.Unmarshal([]byte(netCreate), &nc); err != nil || !nc.Internal || nc.Name == SandboxNetwork {
+	if err := json.Unmarshal([]byte(netCreate), &nc); err != nil || !nc.Internal || nc.Name == sandbox.SandboxNetwork {
 		t.Fatalf("network must be per-session and internal: %s", netCreate)
 	}
 
@@ -195,10 +197,10 @@ func TestStart_UsesPerSessionInternalNetworkWithEgressProxyAndCleansUp(t *testin
 		} `json:"HostConfig"`
 		Env []string `json:"Env"`
 	}
-	if err := json.Unmarshal([]byte(rd.bodies["POST /"+dockerAPIVersion+"/containers/create"]), &cc); err != nil {
+	if err := json.Unmarshal([]byte(rd.bodies["POST /"+sandbox.APIVersion+"/containers/create"]), &cc); err != nil {
 		t.Fatal(err)
 	}
-	if cc.User != sandboxUser || cc.User == "" || strings.HasPrefix(cc.User, "0") {
+	if cc.User != sandbox.User || cc.User == "" || strings.HasPrefix(cc.User, "0") {
 		t.Fatalf("sandbox must be non-root, got %q", cc.User)
 	}
 	if cc.HostConfig.Runtime != "runsc" || cc.HostConfig.NetworkMode != nc.Name ||
