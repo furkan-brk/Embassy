@@ -85,7 +85,7 @@ class _AgentMcpToolsState extends State<AgentMcpTools> {
           Text(l10n.agentDetailToolsLoadFailed, style: muted),
           TextLinkButton(
             label: l10n.agentDetailToolsRetry,
-            icon: Icons.refresh_rounded,
+            icon: LineIconGlyph.refresh,
             onPressed: () => _fetch(initial: true),
           ),
         ],
@@ -113,10 +113,10 @@ class _AgentMcpToolsState extends State<AgentMcpTools> {
                     ? l10n.agentDetailToolsAdd
                     : l10n.agentDetailToolsManage,
             icon: _expanded
-                ? Icons.expand_less_rounded
+                ? LineIconGlyph.caretUp
                 : _toolsets.isEmpty
-                    ? Icons.add_rounded
-                    : Icons.tune_rounded,
+                    ? LineIconGlyph.plus
+                    : LineIconGlyph.sliders,
             color: widget.accent,
             onPressed: _toggle,
           ),

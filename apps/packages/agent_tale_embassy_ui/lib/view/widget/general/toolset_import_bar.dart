@@ -961,13 +961,13 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
                 ),
                 _rowIconButton(
                   context,
-                  icon: Icons.arrow_upward,
+                  icon: LineIconGlyph.arrowUp,
                   label: context.l10n.toolsetImportMcpArgMoveUp,
                   onPressed: _busy || i == 0 ? null : () => _moveArg(i, i - 1),
                 ),
                 _rowIconButton(
                   context,
-                  icon: Icons.arrow_downward,
+                  icon: LineIconGlyph.arrowDown,
                   label: context.l10n.toolsetImportMcpArgMoveDown,
                   onPressed: _busy || i == _mcpArgs.length - 1
                       ? null
@@ -975,7 +975,7 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
                 ),
                 _rowIconButton(
                   context,
-                  icon: Icons.close,
+                  icon: LineIconGlyph.close,
                   label: context.l10n.toolsetImportMcpArgRemove,
                   onPressed: _busy
                       ? null
@@ -1010,7 +1010,7 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
                 ),
                 _rowIconButton(
                   context,
-                  icon: Icons.close,
+                  icon: LineIconGlyph.close,
                   label: context.l10n.toolsetImportMcpEnvRemove,
                   onPressed: _busy
                       ? null
@@ -1060,7 +1060,7 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
 
   Widget _rowIconButton(
     BuildContext context, {
-    required IconData icon,
+    required LineIconGlyph icon,
     required String label,
     VoidCallback? onPressed,
   }) =>

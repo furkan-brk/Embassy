@@ -67,7 +67,7 @@ class _AssignmentFormDialogState extends State<AssignmentFormDialog> {
   Widget build(BuildContext context) {
     return AppDialog(
       title: context.l10n.mcpBaseAssignmentAdd,
-      icon: Icons.smart_toy_outlined,
+      icon: LineIconGlyph.bot,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
