@@ -42,14 +42,31 @@ else
     echo "[embassy-local-ai] Model '${PULL_MODEL}' already cached in volume."
 fi
 
-# Create friendly aliases so both Foundry Local ("phi-3.5-mini") and plan default
-# ("llama3.1:8b") resolve to the installed Phi-3.5-mini model out of the box.
-if [ "${PULL_MODEL}" != "${TARGET_ALIAS}" ]; then
-    echo "[embassy-local-ai] Registering alias '${TARGET_ALIAS}' -> '${PULL_MODEL}'"
-    ollama cp "${PULL_MODEL}" "${TARGET_ALIAS}" || true
-fi
-if [ "${PULL_MODEL}" != "phi-3.5-mini" ]; then
-    ollama cp "${PULL_MODEL}" "phi-3.5-mini" || true
+# Build a tool-enabled Modelfile wrapper around phi3.5 so Ollama's /v1/chat/completions
+# accepts the OpenAI `tools` array on `phi-3.5-mini` without returning HTTP 400.
+cat >/tmp/Modelfile.phi <<EOF
+FROM ${PULL_MODEL}
+TEMPLATE """{{ if .System }}<|system|>
+{{ .System }}{{ if .Tools }}
+
+You may call tools by responding ONLY with JSON: {"tool_calls":[{"name":"<tool_name>","arguments":{...}}]}
+Available tools:
+{{ .Tools }}{{ end }}<|end|>
+{{ else if .Tools }}<|system|>
+You may call tools by responding ONLY with JSON: {"tool_calls":[{"name":"<tool_name>","arguments":{...}}]}
+Available tools:
+{{ .Tools }}<|end|>
+{{ end }}{{ if .Prompt }}<|user|>
+{{ .Prompt }}<|end|>
+{{ end }}<|assistant|>
+{{ .Response }}<|end|>
+"""
+EOF
+
+echo "[embassy-local-ai] Registering tool-enabled model '${TARGET_ALIAS}' -> '${PULL_MODEL}'"
+ollama create "${TARGET_ALIAS}" -f /tmp/Modelfile.phi || ollama cp "${PULL_MODEL}" "${TARGET_ALIAS}" || true
+if [ "${TARGET_ALIAS}" != "phi-3.5-mini" ]; then
+    ollama create "phi-3.5-mini" -f /tmp/Modelfile.phi || ollama cp "${PULL_MODEL}" "phi-3.5-mini" || true
 fi
 
 echo "[embassy-local-ai] Ready! Serving '${TARGET_ALIAS}' at http://0.0.0.0:11434/v1"

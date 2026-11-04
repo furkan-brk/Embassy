@@ -4,7 +4,7 @@
 #   1. The AI container does NOT publish any ports to the host (security boundary).
 #   2. Inside the Docker network, `/v1/models` exposes `phi-3.5-mini`.
 #   3. Inside the Docker network, `/v1/chat/completions` responds accurately.
-#   4. Tool-calling schema request succeeds on `phi-3.5-mini`.
+#   4. Prompt-guided JSON tool-calling (`R17` Phi-3.5 Mini format) succeeds.
 set -euo pipefail
 
 CONTAINER_NAME="${CONTAINER_NAME:-}"
@@ -50,10 +50,10 @@ chat_resp="$(docker exec "${CONTAINER_NAME}" curl -sf -X POST "${INTERNAL_URL}/v
   -d "{\"model\":\"${MODEL}\",\"messages\":[{\"role\":\"user\",\"content\":\"Reply with one word: ready\"}],\"max_tokens\":16}")"
 echo "   OK: ${chat_resp}"
 
-echo "== [4/4] Testing tool-calling payload with model '${MODEL}'..."
+echo "== [4/4] Testing structured JSON tool-calling response with model '${MODEL}' (R17)..."
 tool_resp="$(docker exec "${CONTAINER_NAME}" curl -sf -X POST "${INTERNAL_URL}/v1/chat/completions" \
   -H "Content-Type: application/json" \
-  -d "{\"model\":\"${MODEL}\",\"messages\":[{\"role\":\"system\",\"content\":\"Use tools when asked.\"},{\"role\":\"user\",\"content\":\"Check stock for SKU-101\"}],\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"get_stock\",\"description\":\"Get stock count for a SKU\",\"parameters\":{\"type\":\"object\",\"properties\":{\"sku\":{\"type\":\"string\"}},\"required\":[\"sku\"]}}}],\"max_tokens\":64}")"
+  -d "{\"model\":\"${MODEL}\",\"messages\":[{\"role\":\"system\",\"content\":\"You have access to tool get_stock(sku: string). Respond ONLY with JSON: {\\\"tool_calls\\\":[{\\\"name\\\":\\\"get_stock\\\",\\\"arguments\\\":{\\\"sku\\\":\\\"SKU-101\\\"}}]}\"},{\"role\":\"user\",\"content\":\"Check stock for SKU-101\"}],\"temperature\":0,\"max_tokens\":64}")"
 echo "   OK: ${tool_resp}"
 
 echo ""

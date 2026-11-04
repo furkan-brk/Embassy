@@ -133,9 +133,24 @@ func (p *openAICompatProvider) call(ctx context.Context, msgs []Message, tools [
 	}
 	resp, status, raw, err := p.doCall(ctx, p.model, effectiveMsgs, tools)
 	if err != nil && (status == http.StatusBadRequest || status == http.StatusNotFound) {
+		// If the runtime rejects native OpenAI `tools` (e.g. Ollama vanilla phi3.5
+		// returning 400 "does not support tools"), retry with prompt-injected tools
+		// and nil native tools so extractEmbeddedToolCalls handles the response.
+		if len(tools) > 0 && status == http.StatusBadRequest {
+			promptMsgs := injectPhiToolPrompt(msgs, tools)
+			if retryResp, _, _, retryErr := p.doCall(ctx, p.model, promptMsgs, nil); retryErr == nil {
+				return retryResp, nil
+			}
+		}
 		if resolved := p.resolveModelAlias(ctx, p.model); resolved != "" && resolved != p.model {
 			if retryResp, _, _, retryErr := p.doCall(ctx, resolved, effectiveMsgs, tools); retryErr == nil {
 				return retryResp, nil
+			}
+			if len(tools) > 0 {
+				promptMsgs := injectPhiToolPrompt(msgs, tools)
+				if retryResp, _, _, retryErr := p.doCall(ctx, resolved, promptMsgs, nil); retryErr == nil {
+					return retryResp, nil
+				}
 			}
 		}
 		_ = raw
