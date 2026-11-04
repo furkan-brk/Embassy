@@ -127,8 +127,25 @@ type oaResponse struct {
 // --- request ----------------------------------------------------------------
 
 func (p *openAICompatProvider) call(ctx context.Context, msgs []Message, tools []Tool) (*Response, error) {
+	effectiveMsgs := msgs
+	if len(tools) > 0 && isPhiModel(p.model) {
+		effectiveMsgs = injectPhiToolPrompt(msgs, tools)
+	}
+	resp, status, raw, err := p.doCall(ctx, p.model, effectiveMsgs, tools)
+	if err != nil && (status == http.StatusBadRequest || status == http.StatusNotFound) {
+		if resolved := p.resolveModelAlias(ctx, p.model); resolved != "" && resolved != p.model {
+			if retryResp, _, _, retryErr := p.doCall(ctx, resolved, effectiveMsgs, tools); retryErr == nil {
+				return retryResp, nil
+			}
+		}
+		_ = raw
+	}
+	return resp, err
+}
+
+func (p *openAICompatProvider) doCall(ctx context.Context, model string, msgs []Message, tools []Tool) (*Response, int, []byte, error) {
 	body := map[string]any{
-		"model":    p.model,
+		"model":    model,
 		"messages": toOpenAIMessages(msgs),
 	}
 	if len(tools) > 0 {
@@ -138,12 +155,12 @@ func (p *openAICompatProvider) call(ctx context.Context, msgs []Message, tools [
 
 	payload, err := json.Marshal(body)
 	if err != nil {
-		return nil, fmt.Errorf("llm: marshal request: %w", err)
+		return nil, 0, nil, fmt.Errorf("llm: marshal request: %w", err)
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.baseURL+"/chat/completions", bytes.NewReader(payload))
 	if err != nil {
-		return nil, fmt.Errorf("llm: create request: %w", err)
+		return nil, 0, nil, fmt.Errorf("llm: create request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	if p.apiKey != "" {
@@ -152,36 +169,49 @@ func (p *openAICompatProvider) call(ctx context.Context, msgs []Message, tools [
 
 	httpResp, err := p.http.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("llm: %s request: %w", p.Name(), err)
+		return nil, 0, nil, fmt.Errorf("llm: %s request: %w", p.Name(), err)
 	}
 	defer httpResp.Body.Close()
 
 	raw, err := io.ReadAll(io.LimitReader(httpResp.Body, openAIMaxBody))
 	if err != nil {
-		return nil, fmt.Errorf("llm: read response: %w", err)
+		return nil, httpResp.StatusCode, nil, fmt.Errorf("llm: read response: %w", err)
 	}
 
 	if httpResp.StatusCode < 200 || httpResp.StatusCode > 299 {
-		return nil, fmt.Errorf("llm: %s API error %d: %s", p.Name(), httpResp.StatusCode, snippet(raw))
+		return nil, httpResp.StatusCode, raw, fmt.Errorf("llm: %s API error %d: %s", p.Name(), httpResp.StatusCode, snippet(raw))
 	}
 
 	var parsed oaResponse
 	if err := json.Unmarshal(raw, &parsed); err != nil {
-		return nil, fmt.Errorf("llm: parse response: %w (body: %s)", err, snippet(raw))
+		return nil, httpResp.StatusCode, raw, fmt.Errorf("llm: parse response: %w (body: %s)", err, snippet(raw))
 	}
 	if parsed.Error != nil && parsed.Error.Message != "" {
-		return nil, fmt.Errorf("llm: %s API error: %s", p.Name(), parsed.Error.Message)
+		return nil, httpResp.StatusCode, raw, fmt.Errorf("llm: %s API error: %s", p.Name(), parsed.Error.Message)
 	}
 	if len(parsed.Choices) == 0 {
-		return nil, fmt.Errorf("llm: %s returned no choices", p.Name())
+		return nil, httpResp.StatusCode, raw, fmt.Errorf("llm: %s returned no choices", p.Name())
 	}
 
 	choice := parsed.Choices[0]
 	out := &Response{StopReason: mapFinishReason(choice.FinishReason)}
-	if choice.Message.Content != "" {
-		out.Content = append(out.Content, ContentBlock{Type: "text", Text: choice.Message.Content})
+	toolCalls := choice.Message.ToolCalls
+	contentText := choice.Message.Content
+
+	// R17: Small local models (e.g. Microsoft Foundry Local phi-3.5-mini or
+	// Ollama phi3.5/llama3.1) sometimes emit tool calls as JSON inside
+	// message.content instead of populating message.tool_calls.
+	if len(toolCalls) == 0 && len(tools) > 0 && contentText != "" {
+		if extracted, remaining := extractEmbeddedToolCalls(contentText, tools); len(extracted) > 0 {
+			toolCalls = extracted
+			contentText = remaining
+		}
 	}
-	for _, tc := range choice.Message.ToolCalls {
+
+	if contentText != "" {
+		out.Content = append(out.Content, ContentBlock{Type: "text", Text: contentText})
+	}
+	for _, tc := range toolCalls {
 		out.Content = append(out.Content, ContentBlock{
 			Type:  "tool_use",
 			ID:    tc.ID,
@@ -191,10 +221,178 @@ func (p *openAICompatProvider) call(ctx context.Context, msgs []Message, tools [
 	}
 	// Some runtimes report finish_reason "stop" while still emitting
 	// tool_calls; trust the payload over the label.
-	if out.StopReason != "tool_use" && len(choice.Message.ToolCalls) > 0 {
+	if out.StopReason != "tool_use" && len(toolCalls) > 0 {
 		out.StopReason = "tool_use"
 	}
-	return out, nil
+	return out, httpResp.StatusCode, raw, nil
+}
+
+// isPhiModel reports whether model identifies a Microsoft Phi family model
+// (e.g. "phi-3.5-mini", "phi3.5", "phi-3.5-mini-instruct-trtrtx-gpu").
+func isPhiModel(model string) bool {
+	m := strings.ToLower(strings.TrimSpace(model))
+	return strings.HasPrefix(m, "phi") || strings.Contains(m, "/phi")
+}
+
+// injectPhiToolPrompt appends a compact JSON tool-calling instruction to the
+// system message for Phi models running on runtimes (such as Microsoft Foundry
+// Local ONNX Runtime GenAI) whose chat template ignores the OpenAI `tools`
+// field unless tool schemas are also present in the system prompt.
+func injectPhiToolPrompt(msgs []Message, tools []Tool) []Message {
+	type compactTool struct {
+		Name        string          `json:"name"`
+		Description string          `json:"description,omitempty"`
+		Parameters  json.RawMessage `json:"parameters"`
+	}
+	list := make([]compactTool, 0, len(tools))
+	for _, t := range tools {
+		list = append(list, compactTool{
+			Name:        t.Name,
+			Description: t.Description,
+			Parameters:  rawJSONOrEmptyObject(string(t.InputSchema)),
+		})
+	}
+	schemaBytes, err := json.Marshal(list)
+	if err != nil {
+		return msgs
+	}
+	hint := "\n\nAvailable tools JSON: " + string(schemaBytes) +
+		"\nTo invoke a tool, respond ONLY with JSON: {\"tool_calls\":[{\"name\":\"<tool_name>\",\"arguments\":{...}}]}"
+
+	out := make([]Message, len(msgs))
+	copy(out, msgs)
+	if len(out) > 0 && out[0].Role == "system" {
+		if s, ok := out[0].Content.(string); ok {
+			out[0] = TextMessage("system", s+hint)
+			return out
+		}
+	}
+	return append([]Message{TextMessage("system", strings.TrimSpace(hint))}, out...)
+}
+
+// extractEmbeddedToolCalls inspects assistant text for JSON tool call blocks
+// (`{"tool_calls":[{"name":"...","arguments":{...}}]}` or `{"name":"...","arguments":{...}}`)
+// matching one of the offered tools.
+func extractEmbeddedToolCalls(content string, offered []Tool) ([]oaToolCall, string) {
+	allowed := make(map[string]bool, len(offered))
+	for _, t := range offered {
+		allowed[t.Name] = true
+	}
+
+	repaired := repairJSONObject(content)
+	if repaired == "" {
+		return nil, content
+	}
+
+	var raw struct {
+		ToolCalls []struct {
+			ID        string          `json:"id"`
+			Name      string          `json:"name"`
+			Arguments json.RawMessage `json:"arguments"`
+			Function  *struct {
+				Name      string          `json:"name"`
+				Arguments json.RawMessage `json:"arguments"`
+			} `json:"function"`
+		} `json:"tool_calls"`
+		Name      string          `json:"name"`
+		Arguments json.RawMessage `json:"arguments"`
+	}
+	if err := json.Unmarshal([]byte(repaired), &raw); err != nil {
+		return nil, content
+	}
+
+	var out []oaToolCall
+	for i, tc := range raw.ToolCalls {
+		name := tc.Name
+		args := tc.Arguments
+		if tc.Function != nil && tc.Function.Name != "" {
+			name = tc.Function.Name
+			args = tc.Function.Arguments
+		}
+		if !allowed[name] {
+			continue
+		}
+		id := tc.ID
+		if id == "" {
+			id = fmt.Sprintf("call_local_%d", i+1)
+		}
+		var call oaToolCall
+		call.ID = id
+		call.Type = "function"
+		call.Function.Name = name
+		call.Function.Arguments = normalizeRawArgs(args)
+		out = append(out, call)
+	}
+	if len(out) == 0 && raw.Name != "" && allowed[raw.Name] {
+		var call oaToolCall
+		call.ID = "call_local_1"
+		call.Type = "function"
+		call.Function.Name = raw.Name
+		call.Function.Arguments = normalizeRawArgs(raw.Arguments)
+		out = append(out, call)
+	}
+	if len(out) == 0 {
+		return nil, content
+	}
+	return out, ""
+}
+
+func normalizeRawArgs(raw json.RawMessage) string {
+	if len(raw) == 0 {
+		return "{}"
+	}
+	// If arguments was already a JSON string (OpenAI style), unquote it first.
+	var asString string
+	if err := json.Unmarshal(raw, &asString); err == nil {
+		return string(rawJSONOrEmptyObject(asString))
+	}
+	return string(rawJSONOrEmptyObject(string(raw)))
+}
+
+// resolveModelAlias queries GET {baseURL}/models to resolve a friendly alias
+// (such as "phi-3.5-mini" or "phi3.5") to the runtime's concrete model ID
+// (such as Foundry Local's "phi-3.5-mini-instruct-trtrtx-gpu").
+func (p *openAICompatProvider) resolveModelAlias(ctx context.Context, wanted string) string {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.baseURL+"/models", nil)
+	if err != nil {
+		return ""
+	}
+	if p.apiKey != "" {
+		req.Header.Set("Authorization", "Bearer "+p.apiKey)
+	}
+	resp, err := p.http.Do(req)
+	if err != nil {
+		return ""
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return ""
+	}
+	var list struct {
+		Data []struct {
+			ID     string `json:"id"`
+			Parent string `json:"parent"`
+		} `json:"data"`
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, openAIMaxBody))
+	if err != nil || json.Unmarshal(body, &list) != nil {
+		return ""
+	}
+	norm := func(s string) string {
+		s = strings.ToLower(strings.TrimSpace(s))
+		s = strings.ReplaceAll(s, "phi3.5", "phi-3.5")
+		return s
+	}
+	w := norm(wanted)
+	for _, m := range list.Data {
+		if strings.EqualFold(m.ID, wanted) || strings.EqualFold(m.Parent, wanted) {
+			return m.ID
+		}
+		if w != "" && (strings.HasPrefix(norm(m.ID), w) || strings.HasPrefix(norm(m.Parent), w)) {
+			return m.ID
+		}
+	}
+	return ""
 }
 
 // mapFinishReason translates the OpenAI finish_reason vocabulary into the

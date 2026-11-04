@@ -57,10 +57,10 @@ func ConfigFromEnv() Config {
 		SyncInterval: envDuration("SYNC_INTERVAL", DefaultSyncInterval),
 		ScheduleTick: envDuration("SCHEDULE_TICK", DefaultScheduleTick),
 
-		LLMProvider: env("LLM_PROVIDER"),
-		LLMBaseURL:  strings.TrimRight(env("LLM_BASE_URL"), "/"),
-		LLMModel:    env("LLM_MODEL"),
-		LLMAPIKey:   env("LLM_API_KEY"),
+		LLMProvider: firstNonEmptyEnv("LLM_PROVIDER", "EMBASSY_LLM_PROVIDER"),
+		LLMBaseURL:  strings.TrimRight(firstNonEmptyEnv("LLM_BASE_URL", "EMBASSY_LLM_BASE_URL"), "/"),
+		LLMModel:    firstNonEmptyEnv("LLM_MODEL", "EMBASSY_LLM_MODEL"),
+		LLMAPIKey:   firstNonEmptyEnv("LLM_API_KEY", "EMBASSY_LLM_API_KEY"),
 
 		MaxToolTurns: envInt("MAX_TOOL_TURNS", DefaultMaxToolTurns),
 
@@ -98,6 +98,15 @@ func (c Config) MaskedAPIKey() string {
 }
 
 func env(key string) string { return strings.TrimSpace(os.Getenv(key)) }
+
+func firstNonEmptyEnv(keys ...string) string {
+	for _, k := range keys {
+		if v := env(k); v != "" {
+			return v
+		}
+	}
+	return ""
+}
 
 func envInt(key string, def int) int {
 	n, err := strconv.Atoi(env(key))

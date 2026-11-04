@@ -1,0 +1,37 @@
+# Standalone Local AI Docker Compose (F-EXE-01 / F-FND-08)
+# Tek başına Yerel AI servisini (Phi-3.5 Mini) ayağa kaldırır:
+# - Windows'ta Microsoft Foundry Local çalışıyorsa (:5272) model indirmeden ona köprülenir.
+# - GitHub Codespaces / Linux ortamında otomatik olarak Ollama başlatır, `phi3.5`
+#   (Phi-3.5 Mini 3.8B Instruct) modelini çeker ve `phi-3.5-mini` olarak sunar.
+#
+# Kullanım:
+#   docker compose -f dev/embassy/docker-compose.local-ai.yml up -d --build
+name: agent-tale-local-ai
+
+services:
+  local-ai:
+    build:
+      context: ./local-ai
+      dockerfile: Dockerfile
+    container_name: agent_tale_local_ai
+    environment:
+      LOCAL_AI_MODEL: ${EMBASSY_LLM_MODEL:-phi-3.5-mini}
+      OLLAMA_PULL_MODEL: ${OLLAMA_PULL_MODEL:-phi3.5}
+      FOUNDRY_HOST_URL: ${FOUNDRY_HOST_URL:-http://host.docker.internal:5272}
+      LOCAL_AI_AUTO_DETECT_FOUNDRY: ${LOCAL_AI_AUTO_DETECT_FOUNDRY:-true}
+    ports:
+      - "${OLLAMA_HOST_PORT:-11434}:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:11434/v1/models"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    restart: unless-stopped
+
+volumes:
+  ollama_data:

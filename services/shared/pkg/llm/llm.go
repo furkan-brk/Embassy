@@ -133,12 +133,87 @@ func blocksOf(content any) []ContentBlock {
 
 // rawJSONOrEmptyObject guards against invalid or empty tool arguments. OpenAI
 // sends function.arguments as a JSON-encoded *string*, which may be empty for
-// zero-argument tools; an empty or malformed value is not valid json.RawMessage
-// and would break every downstream Unmarshal.
+// zero-argument tools; small local models (Phi-3.5-mini, Llama-3.1-8B on
+// Foundry Local / Ollama) also occasionally wrap arguments in markdown fences
+// or leave trailing commas (R17). Repair those before falling back to {}.
 func rawJSONOrEmptyObject(s string) json.RawMessage {
 	t := strings.TrimSpace(s)
-	if t == "" || !json.Valid([]byte(t)) {
+	if t == "" {
 		return json.RawMessage(`{}`)
 	}
-	return json.RawMessage(t)
+	if json.Valid([]byte(t)) && strings.HasPrefix(t, "{") {
+		return json.RawMessage(t)
+	}
+	if repaired := repairJSONObject(t); repaired != "" {
+		return json.RawMessage(repaired)
+	}
+	return json.RawMessage(`{}`)
+}
+
+// repairJSONObject strips markdown code fences, extracts the outermost {...}
+// object, and removes trailing commas before '}' or ']'. Returns "" if the
+// result is still not a valid JSON object.
+func repairJSONObject(s string) string {
+	t := strings.TrimSpace(s)
+	if strings.HasPrefix(t, "```") {
+		if nl := strings.IndexByte(t, '\n'); nl >= 0 {
+			t = t[nl+1:]
+		}
+		if end := strings.LastIndex(t, "```"); end >= 0 {
+			t = t[:end]
+		}
+		t = strings.TrimSpace(t)
+	}
+	start := strings.IndexByte(t, '{')
+	end := strings.LastIndexByte(t, '}')
+	if start < 0 || end <= start {
+		return ""
+	}
+	t = t[start : end+1]
+	if json.Valid([]byte(t)) {
+		return t
+	}
+	cleaned := stripTrailingJSONCommas(t)
+	if json.Valid([]byte(cleaned)) {
+		return cleaned
+	}
+	return ""
+}
+
+// stripTrailingJSONCommas removes commas that immediately precede '}' or ']'
+// outside of JSON string literals.
+func stripTrailingJSONCommas(s string) string {
+	var out strings.Builder
+	out.Grow(len(s))
+	inStr := false
+	escaped := false
+	for i := 0; i < len(s); i++ {
+		ch := s[i]
+		if escaped {
+			out.WriteByte(ch)
+			escaped = false
+			continue
+		}
+		if ch == '\\' && inStr {
+			out.WriteByte(ch)
+			escaped = true
+			continue
+		}
+		if ch == '"' {
+			inStr = !inStr
+			out.WriteByte(ch)
+			continue
+		}
+		if !inStr && ch == ',' {
+			j := i + 1
+			for j < len(s) && (s[j] == ' ' || s[j] == '\t' || s[j] == '\n' || s[j] == '\r') {
+				j++
+			}
+			if j < len(s) && (s[j] == '}' || s[j] == ']') {
+				continue
+			}
+		}
+		out.WriteByte(ch)
+	}
+	return out.String()
 }

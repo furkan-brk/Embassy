@@ -1,0 +1,54 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Kuzey Logistics WMS (Synthetic)",
+    "version": "1.0.0",
+    "description": "Synthetic Warehouse Management System for Agent Tale Embassy Node B (NFR-L5)."
+  },
+  "paths": {
+    "/stock": {
+      "get": {
+        "operationId": "get_stock",
+        "summary": "Get warehouse stock summary or filter by SKU",
+        "parameters": [
+          {
+            "name": "sku",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Optional SKU code (e.g. SKU-101)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current stock items"
+          }
+        }
+      }
+    },
+    "/shipments": {
+      "get": {
+        "operationId": "list_shipments",
+        "summary": "List recent warehouse shipments and on-time status",
+        "parameters": [
+          {
+            "name": "region",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Optional region filter (Marmara, Ege, IcAnadolu)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Shipment summary list"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+MODE="${LOCAL_AI_MODE:-auto}"
+FOUNDRY_URL="${FOUNDRY_HOST_URL%/}"
+TARGET_ALIAS="${EMBASSY_LLM_MODEL:-phi-3.5-mini}"
+PULL_MODEL="${OLLAMA_PULL_MODEL:-phi3.5}"
+
+echo "[embassy-local-ai] mode=${MODE} target_alias=${TARGET_ALIAS} pull_model=${PULL_MODEL}"
+
+check_foundry_host() {
+    curl -sf --max-time 3 "${FOUNDRY_URL}/v1/models" >/dev/null 2>&1
+}
+
+if [ "${MODE}" = "foundry-host" ]; then
+    echo "[embassy-local-ai] Starting in Microsoft Foundry Local host-bridge mode -> ${FOUNDRY_URL}"
+    exec python3 /usr/local/bin/foundry_bridge.py
+fi
+
+if [ "${MODE}" = "auto" ] && check_foundry_host; then
+    echo "[embassy-local-ai] Detected running Microsoft Foundry Local on host (${FOUNDRY_URL})!"
+    echo "[embassy-local-ai] Using host Phi-3.5-mini without re-downloading model weights."
+    exec python3 /usr/local/bin/foundry_bridge.py
+fi
+
+echo "[embassy-local-ai] Starting containerized Ollama runtime on :11434..."
+ollama serve &
+OLLAMA_PID=$!
+
+echo "[embassy-local-ai] Waiting for Ollama API to become ready..."
+for i in $(seq 1 60); do
+    if curl -sf http://127.0.0.1:11434/api/tags >/dev/null 2>&1; then
+        break
+    fi
+    sleep 1
+done
+
+if ! ollama list | awk 'NR>1 {print $1}' | grep -q "^${PULL_MODEL}"; then
+    echo "[embassy-local-ai] Pulling local model '${PULL_MODEL}' (Phi-3.5 Mini 3.8B Instruct)..."
+    ollama pull "${PULL_MODEL}"
+else
+    echo "[embassy-local-ai] Model '${PULL_MODEL}' already cached in volume."
+fi
+
+# Create friendly aliases so both Foundry Local ("phi-3.5-mini") and plan default
+# ("llama3.1:8b") resolve to the installed Phi-3.5-mini model out of the box.
+if [ "${PULL_MODEL}" != "${TARGET_ALIAS}" ]; then
+    echo "[embassy-local-ai] Registering alias '${TARGET_ALIAS}' -> '${PULL_MODEL}'"
+    ollama cp "${PULL_MODEL}" "${TARGET_ALIAS}" || true
+fi
+if [ "${PULL_MODEL}" != "phi-3.5-mini" ]; then
+    ollama cp "${PULL_MODEL}" "phi-3.5-mini" || true
+fi
+
+echo "[embassy-local-ai] Ready! Serving '${TARGET_ALIAS}' at http://0.0.0.0:11434/v1"
+wait "${OLLAMA_PID}"

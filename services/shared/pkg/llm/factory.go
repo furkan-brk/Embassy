@@ -11,25 +11,55 @@ import (
 // ErrNotConfigured means no provider could be resolved from the environment.
 var ErrNotConfigured = errors.New("llm: no provider configured — set LLM_BASE_URL (+LLM_MODEL) for a local OpenAI-compatible model, or CLAUDE_API_KEY for Anthropic")
 
+// ErrCloudDisabled is returned when a cloud provider (Anthropic/Claude) is
+// selected while LLM_CLOUD_ENABLED / EMBASSY_LLM_CLOUD_ENABLED is explicitly
+// set to "false" (FR-E3 / F-EXE-01).
+var ErrCloudDisabled = errors.New("llm: cloud provider is disabled (EMBASSY_LLM_CLOUD_ENABLED=false)")
+
+// Default endpoints and model for local AI runtimes (Ollama & Microsoft Foundry Local).
+const (
+	DefaultOllamaBaseURL  = "http://ollama:11434/v1"
+	DefaultFoundryBaseURL = "http://host.docker.internal:5272/v1"
+	DefaultLocalModel     = "phi-3.5-mini"
+)
+
 // FromEnv resolves a Provider from the process environment.
 //
-//	LLM_PROVIDER   "anthropic" | "openai" (empty = infer)
-//	LLM_BASE_URL   OpenAI-compatible endpoint root, e.g. http://localhost:11434/v1
-//	LLM_MODEL      model id ("qwen2.5:14b"); for anthropic a short name
-//	               (haiku|sonnet|opus), default sonnet
-//	LLM_API_KEY    key for either provider; falls back to CLAUDE_API_KEY then
+//	LLM_PROVIDER / EMBASSY_LLM_PROVIDER
+//	               "openai" | "openai-compat" | "ollama" | "foundry" |
+//	               "foundry-local" | "anthropic" | "stub" (empty = infer)
+//	LLM_MODE / EMBASSY_LLM_MODE
+//	               "stub" forces the deterministic StubProvider (CI / e2e)
+//	LLM_BASE_URL / EMBASSY_LLM_BASE_URL
+//	               OpenAI-compatible endpoint root, e.g. http://ollama:11434/v1
+//	               or http://host.docker.internal:5272/v1 (Foundry Local)
+//	LLM_MODEL / EMBASSY_LLM_MODEL
+//	               model id ("phi-3.5-mini", "phi3.5", "llama3.1:8b"); for
+//	               anthropic a short name (haiku|sonnet|opus), default sonnet
+//	LLM_API_KEY / EMBASSY_LLM_API_KEY
+//	               key for either provider; falls back to CLAUDE_API_KEY then
 //	               ANTHROPIC_API_KEY (CLAUDE_API_KEY is what pkg/config reads)
+//	LLM_CLOUD_ENABLED / EMBASSY_LLM_CLOUD_ENABLED
+//	               when explicitly "false", cloud providers are rejected
 //
 // When LLM_PROVIDER is set it decides. When it is empty, a non-empty
 // LLM_BASE_URL wins (a deployment that pointed at a local model meant it);
 // otherwise an Anthropic key selects Anthropic.
 func FromEnv() (Provider, error) {
 	var (
-		provider = strings.ToLower(strings.TrimSpace(os.Getenv("LLM_PROVIDER")))
-		baseURL  = strings.TrimSpace(os.Getenv("LLM_BASE_URL"))
-		model    = strings.TrimSpace(os.Getenv("LLM_MODEL"))
-		apiKey   = strings.TrimSpace(os.Getenv("LLM_API_KEY"))
+		mode     = strings.ToLower(firstEnv("LLM_MODE", "EMBASSY_LLM_MODE"))
+		provider = strings.ToLower(firstEnv("LLM_PROVIDER", "EMBASSY_LLM_PROVIDER"))
+		baseURL  = firstEnv("LLM_BASE_URL", "EMBASSY_LLM_BASE_URL")
+		model    = firstEnv("LLM_MODEL", "EMBASSY_LLM_MODEL")
+		apiKey   = firstEnv("LLM_API_KEY", "EMBASSY_LLM_API_KEY")
+		cloudEnv = strings.ToLower(firstEnv("LLM_CLOUD_ENABLED", "EMBASSY_LLM_CLOUD_ENABLED"))
 	)
+
+	if mode == "stub" || provider == "stub" {
+		return NewStub(model), nil
+	}
+
+	cloudDisabled := cloudEnv == "false" || cloudEnv == "0"
 
 	anthropicKey := apiKey
 	if anthropicKey == "" {
@@ -45,7 +75,26 @@ func FromEnv() (Provider, error) {
 			return nil, ErrNoBaseURL
 		}
 		return NewOpenAICompat(baseURL, model, apiKey)
+	case "ollama":
+		if baseURL == "" {
+			baseURL = DefaultOllamaBaseURL
+		}
+		if model == "" {
+			model = DefaultLocalModel
+		}
+		return NewOpenAICompat(baseURL, model, apiKey)
+	case "foundry", "foundry-local", "foundry_local":
+		if baseURL == "" {
+			baseURL = DefaultFoundryBaseURL
+		}
+		if model == "" {
+			model = DefaultLocalModel
+		}
+		return NewOpenAICompat(baseURL, model, apiKey)
 	case "anthropic", "claude":
+		if cloudDisabled {
+			return nil, ErrCloudDisabled
+		}
 		if anthropicKey == "" {
 			return nil, ErrNoAnthropicClient
 		}
@@ -55,10 +104,22 @@ func FromEnv() (Provider, error) {
 			return NewOpenAICompat(baseURL, model, apiKey)
 		}
 		if anthropicKey != "" {
+			if cloudDisabled {
+				return nil, ErrCloudDisabled
+			}
 			return NewAnthropic(claude.NewClient(anthropicKey), model)
 		}
 		return nil, ErrNotConfigured
 	default:
 		return nil, errors.New("llm: unknown LLM_PROVIDER " + provider)
 	}
+}
+
+func firstEnv(keys ...string) string {
+	for _, k := range keys {
+		if v := strings.TrimSpace(os.Getenv(k)); v != "" {
+			return v
+		}
+	}
+	return ""
 }
