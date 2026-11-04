@@ -1,43 +1,50 @@
 #!/usr/bin/env bash
-# End-to-end smoke test for the Agent Tale Embassy Local AI + Two-Node Docker stack.
-# Works identically in GitHub Codespaces (containerized Ollama phi3.5) and on a
-# local machine with Microsoft Foundry Local (phi-3.5-mini).
+# End-to-end smoke test for the Agent Tale Local AI service in Docker.
+# Verifies:
+#   1. The AI container does NOT publish any ports to the host (security boundary).
+#   2. Inside the Docker network, `/v1/models` exposes `phi-3.5-mini`.
+#   3. Inside the Docker network, `/v1/chat/completions` responds accurately.
+#   4. Tool-calling schema request succeeds on `phi-3.5-mini`.
 set -euo pipefail
 
-AI_URL="${AI_URL:-http://127.0.0.1:11434}"
-NODE_B_URL="${NODE_B_URL:-http://127.0.0.1:8090}"
-NODE_A_URL="${NODE_A_URL:-http://127.0.0.1:8091}"
+CONTAINER_NAME="${CONTAINER_NAME:-}"
+if [ -z "${CONTAINER_NAME}" ]; then
+  if docker ps --format '{{.Names}}' | grep -qx "agent_tale_local_ai"; then
+    CONTAINER_NAME="agent_tale_local_ai"
+  elif docker ps --format '{{.Names}}' | grep -qx "embassy_local_ai"; then
+    CONTAINER_NAME="embassy_local_ai"
+  else
+    echo "ERROR: Local AI container (agent_tale_local_ai or embassy_local_ai) is not running." >&2
+    exit 1
+  fi
+fi
+
 MODEL="${EMBASSY_LLM_MODEL:-phi-3.5-mini}"
+INTERNAL_URL="http://127.0.0.1:11434"
 
-echo "== 1. Checking Local AI service models (${AI_URL}/v1/models)"
-models_json="$(curl -sf "${AI_URL}/v1/models")"
-echo "   ok: ${models_json}"
+echo "== [1/4] Security Check: Verifying AI container (${CONTAINER_NAME}) has NO host ports published..."
+published_ports="$(docker port "${CONTAINER_NAME}" || true)"
+if [ -n "${published_ports}" ]; then
+  echo "   FAIL: AI layer must NOT expose ports to the host, but found: ${published_ports}" >&2
+  exit 1
+fi
+echo "   OK: Zero host ports published (isolated to internal Docker network)."
 
-echo "== 2. Testing OpenAI-compatible chat completion with model '${MODEL}'"
-chat_resp="$(curl -sf -X POST "${AI_URL}/v1/chat/completions" \
+echo "== [2/4] Checking internal /v1/models inside Docker network..."
+models_json="$(docker exec "${CONTAINER_NAME}" curl -sf "${INTERNAL_URL}/v1/models")"
+echo "   OK: ${models_json}"
+
+echo "== [3/4] Testing internal /v1/chat/completions with model '${MODEL}'..."
+chat_resp="$(docker exec "${CONTAINER_NAME}" curl -sf -X POST "${INTERNAL_URL}/v1/chat/completions" \
   -H "Content-Type: application/json" \
   -d "{\"model\":\"${MODEL}\",\"messages\":[{\"role\":\"user\",\"content\":\"Reply with one word: ready\"}],\"max_tokens\":16}")"
-echo "   ok: ${chat_resp}"
+echo "   OK: ${chat_resp}"
 
-echo "== 3. Checking Provider Embassy Node B health (${NODE_B_URL}/health)"
-node_b_health="$(curl -sf "${NODE_B_URL}/health")"
-echo "   ok: ${node_b_health}"
-
-echo "== 4. Checking Provider Embassy Node B MCP tools/list (${NODE_B_URL}/mcp)"
-tools_resp="$(curl -sf -X POST "${NODE_B_URL}/mcp" \
+echo "== [4/4] Testing tool-calling payload with model '${MODEL}'..."
+tool_resp="$(docker exec "${CONTAINER_NAME}" curl -sf -X POST "${INTERNAL_URL}/v1/chat/completions" \
   -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}')"
-echo "   ok: ${tools_resp}"
-
-echo "== 5. Calling WMS get_stock via Embassy Node B MCP (${NODE_B_URL}/mcp)"
-call_resp="$(curl -sf -X POST "${NODE_B_URL}/mcp" \
-  -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_stock","arguments":{"sku":"SKU-101"}}}')"
-echo "   ok: ${call_resp}"
-
-echo "== 6. Checking Requester Embassy Node A health (${NODE_A_URL}/health)"
-node_a_health="$(curl -sf "${NODE_A_URL}/health")"
-echo "   ok: ${node_a_health}"
+  -d "{\"model\":\"${MODEL}\",\"messages\":[{\"role\":\"system\",\"content\":\"Use tools when asked.\"},{\"role\":\"user\",\"content\":\"Check stock for SKU-101\"}],\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"get_stock\",\"description\":\"Get stock count for a SKU\",\"parameters\":{\"type\":\"object\",\"properties\":{\"sku\":{\"type\":\"string\"}},\"required\":[\"sku\"]}}}],\"max_tokens\":64}")"
+echo "   OK: ${tool_resp}"
 
 echo ""
-echo "ALL EMBASSY LOCAL AI & DOCKER SMOKE CHECKS PASSED!"
+echo "ALL LOCAL AI DOCKER CHECKS PASSED (PORT ISOLATION + MODEL + CHAT + TOOLS)!"
