@@ -30,8 +30,18 @@ if [ -n "${published_ports}" ]; then
 fi
 echo "   OK: Zero host ports published (isolated to internal Docker network)."
 
-echo "== [2/4] Checking internal /v1/models inside Docker network..."
-models_json="$(docker exec "${CONTAINER_NAME}" curl -sf "${INTERNAL_URL}/v1/models")"
+echo "== [2/4] Waiting for internal /v1/models inside Docker network to be ready..."
+models_json=""
+for i in $(seq 1 60); do
+  if models_json="$(docker exec "${CONTAINER_NAME}" curl -sf "${INTERNAL_URL}/v1/models" 2>/dev/null)" && echo "${models_json}" | grep -q "${MODEL}"; then
+    break
+  fi
+  sleep 2
+done
+if [ -z "${models_json}" ]; then
+  echo "   FAIL: /v1/models did not become ready in time." >&2
+  exit 1
+fi
 echo "   OK: ${models_json}"
 
 echo "== [3/4] Testing internal /v1/chat/completions with model '${MODEL}'..."

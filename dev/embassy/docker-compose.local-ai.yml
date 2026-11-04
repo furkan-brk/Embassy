@@ -22,6 +22,10 @@ services:
       OLLAMA_PULL_MODEL: ${OLLAMA_PULL_MODEL:-phi3.5}
       FOUNDRY_HOST_URL: ${FOUNDRY_HOST_URL:-http://host.docker.internal:5272}
       LOCAL_AI_AUTO_DETECT_FOUNDRY: ${LOCAL_AI_AUTO_DETECT_FOUNDRY:-true}
+      # Low-memory guardrails for GitHub Codespaces / 2-core VMs:
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_KEEP_ALIVE: "5m"
     # No ports published: AI katmanı dışarıya/host'a port açmaz; yalnızca
     # Docker iç ağındaki servisler `http://ollama:11434/v1` üzerinden erişir.
     expose:
@@ -41,7 +45,8 @@ services:
       timeout: 5s
       retries: 30
       start_period: 60s
-    restart: unless-stopped
+    # Do not auto-start on Codespace boot to prevent boot-time RAM spikes:
+    restart: "no"
 
 volumes:
   ollama_data:
