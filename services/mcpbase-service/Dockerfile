@@ -3,6 +3,7 @@
 # go.mod/go.sum değişince önce base'i yeniden build et (dev/build.sh yapar).
 ARG GO_BUILDER=agenttale/go-builder:latest
 FROM ${GO_BUILDER} AS builder
+ENV GOWORK=off
 WORKDIR /src
 
 # Source — mcpbase imports embassy-service (MCP client/introspect), which
@@ -17,7 +18,7 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
     cd mcpbase-service && CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/service ./cmd/mcpbase
 
 FROM alpine:3.19
-RUN apk --no-cache add ca-certificates tzdata && \
+RUN apk --no-cache add ca-certificates tzdata curl && \
     addgroup -S appgroup && adduser -S appuser -G appgroup
 WORKDIR /app
 COPY --from=builder /out/service .

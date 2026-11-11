@@ -48,6 +48,36 @@ services:
     # Do not auto-start on Codespace boot to prevent boot-time RAM spikes:
     restart: "no"
 
+  embassy-ai:
+    build:
+      context: ../../services
+      dockerfile: mcpbase-service/Dockerfile
+      args:
+        GO_BUILDER: ${GO_BUILDER:-golang:1.25-alpine}
+    container_name: agent_tale_embassy_ai
+    hostname: embassy-ai
+    environment:
+      PROJECT_NAME: ${PROJECT_NAME:-Kuzey Logistics AI}
+      PORT: "8090"
+      LLM_PROVIDER: ${EMBASSY_LLM_PROVIDER:-openai-compat}
+      LLM_BASE_URL: ${EMBASSY_LLM_BASE_URL:-http://ollama:11434/v1}
+      LLM_MODEL: ${EMBASSY_LLM_MODEL:-phi-3.5-mini}
+    expose:
+      - "8090"
+    depends_on:
+      ollama:
+        condition: service_healthy
+    networks:
+      local-ai-net:
+        aliases:
+          - embassy-ai
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:8090/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: "no"
+
 volumes:
   ollama_data:
 

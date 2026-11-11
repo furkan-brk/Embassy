@@ -131,24 +131,50 @@ func (p *openAICompatProvider) call(ctx context.Context, msgs []Message, tools [
 	if len(tools) > 0 && isPhiModel(p.model) {
 		effectiveMsgs = injectPhiToolPrompt(msgs, tools)
 	}
-	resp, status, raw, err := p.doCall(ctx, p.model, effectiveMsgs, tools)
+	rf, hasRF := ResponseFormatFromContext(ctx)
+	if hasRF && len(tools) == 0 {
+		effectiveMsgs = injectStructuredSchemaPrompt(effectiveMsgs, rf)
+	}
+	var rfPtr *ResponseFormat
+	if hasRF && len(tools) == 0 {
+		rfPtr = &rf
+	}
+
+	resp, status, raw, err := p.doCall(ctx, p.model, effectiveMsgs, tools, rfPtr)
 	if err != nil && (status == http.StatusBadRequest || status == http.StatusNotFound) {
+		// If the runtime rejects `structured_outputs` or `json_schema` (HTTP 400),
+		// fall back to `response_format: {"type": "json_object"}` and then to
+		// prompt-enforced JSON so all OpenAI-compatible runtimes work seamlessly.
+		if rfPtr != nil && status == http.StatusBadRequest {
+			fallbackRF := &ResponseFormat{Type: ResponseFormatJSONObject}
+			if retryResp, _, _, retryErr := p.doCall(ctx, p.model, effectiveMsgs, tools, fallbackRF); retryErr == nil {
+				return retryResp, nil
+			}
+			if retryResp, _, _, retryErr := p.doCall(ctx, p.model, effectiveMsgs, tools, nil); retryErr == nil {
+				return retryResp, nil
+			}
+		}
 		// If the runtime rejects native OpenAI `tools` (e.g. Ollama vanilla phi3.5
 		// returning 400 "does not support tools"), retry with prompt-injected tools
 		// and nil native tools so extractEmbeddedToolCalls handles the response.
 		if len(tools) > 0 && status == http.StatusBadRequest {
 			promptMsgs := injectPhiToolPrompt(msgs, tools)
-			if retryResp, _, _, retryErr := p.doCall(ctx, p.model, promptMsgs, nil); retryErr == nil {
+			if retryResp, _, _, retryErr := p.doCall(ctx, p.model, promptMsgs, nil, nil); retryErr == nil {
 				return retryResp, nil
 			}
 		}
 		if resolved := p.resolveModelAlias(ctx, p.model); resolved != "" && resolved != p.model {
-			if retryResp, _, _, retryErr := p.doCall(ctx, resolved, effectiveMsgs, tools); retryErr == nil {
+			if retryResp, _, _, retryErr := p.doCall(ctx, resolved, effectiveMsgs, tools, rfPtr); retryErr == nil {
 				return retryResp, nil
+			}
+			if rfPtr != nil {
+				if retryResp, _, _, retryErr := p.doCall(ctx, resolved, effectiveMsgs, tools, nil); retryErr == nil {
+					return retryResp, nil
+				}
 			}
 			if len(tools) > 0 {
 				promptMsgs := injectPhiToolPrompt(msgs, tools)
-				if retryResp, _, _, retryErr := p.doCall(ctx, resolved, promptMsgs, nil); retryErr == nil {
+				if retryResp, _, _, retryErr := p.doCall(ctx, resolved, promptMsgs, nil, nil); retryErr == nil {
 					return retryResp, nil
 				}
 			}
@@ -158,7 +184,7 @@ func (p *openAICompatProvider) call(ctx context.Context, msgs []Message, tools [
 	return resp, err
 }
 
-func (p *openAICompatProvider) doCall(ctx context.Context, model string, msgs []Message, tools []Tool) (*Response, int, []byte, error) {
+func (p *openAICompatProvider) doCall(ctx context.Context, model string, msgs []Message, tools []Tool, rf *ResponseFormat) (*Response, int, []byte, error) {
 	body := map[string]any{
 		"model":    model,
 		"messages": toOpenAIMessages(msgs),
@@ -166,6 +192,14 @@ func (p *openAICompatProvider) doCall(ctx context.Context, model string, msgs []
 	if len(tools) > 0 {
 		body["tools"] = toOpenAITools(tools)
 		body["tool_choice"] = "auto"
+	}
+	if rf != nil {
+		if wireRF := rf.WireResponseFormat(); wireRF != nil {
+			body["response_format"] = wireRF
+		}
+		if !rf.StructuredOutputs.IsEmpty() {
+			body["structured_outputs"] = rf.StructuredOutputs
+		}
 	}
 
 	payload, err := json.Marshal(body)
@@ -223,6 +257,14 @@ func (p *openAICompatProvider) doCall(ctx context.Context, model string, msgs []
 		}
 	}
 
+	// When structured JSON output was requested, strip any markdown fences or
+	// trailing commas so the caller receives canonical JSON text.
+	if rf != nil && len(toolCalls) == 0 && contentText != "" {
+		if extracted, ok := ExtractJSONBytes(contentText); ok {
+			contentText = string(extracted)
+		}
+	}
+
 	if contentText != "" {
 		out.Content = append(out.Content, ContentBlock{Type: "text", Text: contentText})
 	}
@@ -240,6 +282,28 @@ func (p *openAICompatProvider) doCall(ctx context.Context, model string, msgs []
 		out.StopReason = "tool_use"
 	}
 	return out, httpResp.StatusCode, raw, nil
+}
+
+func injectStructuredSchemaPrompt(msgs []Message, rf ResponseFormat) []Message {
+	supp := BuildSchemaSystemSupplement(rf)
+	if supp == "" {
+		return msgs
+	}
+	out := make([]Message, 0, len(msgs)+1)
+	injected := false
+	for _, m := range msgs {
+		if m.Role == "system" && !injected {
+			if !strings.Contains(m.Content, "CRITICAL OUTPUT REQUIREMENT:") {
+				m.Content = strings.TrimSpace(m.Content) + "\n\n" + supp
+			}
+			injected = true
+		}
+		out = append(out, m)
+	}
+	if !injected {
+		out = append([]Message{TextMessage("system", supp)}, out...)
+	}
+	return out
 }
 
 // isPhiModel reports whether model identifies a Microsoft Phi family model

@@ -101,10 +101,42 @@ class BridgeHandler(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length", "0"))
         raw_body = self.rfile.read(length) if length > 0 else b"{}"
 
+        is_structured = False
         if self.path == "/v1/chat/completions":
             try:
                 payload = json.loads(raw_body.decode("utf-8"))
                 payload["model"] = resolve_foundry_model(payload.get("model", DEFAULT_ALIAS))
+                # Migrate legacy lm-format-enforcer guided_json -> response_format.json_schema
+                payload.pop("guided_decoding_backend", None)
+                guided_json = payload.pop("guided_json", None)
+                structured_outputs = payload.pop("structured_outputs", None)
+                rf = payload.get("response_format")
+
+                schema_obj = None
+                if isinstance(rf, dict):
+                    if rf.get("type") in ("json_schema", "json_object"):
+                        is_structured = True
+                    js = rf.get("json_schema") or {}
+                    schema_obj = js.get("schema")
+                if schema_obj is None and isinstance(structured_outputs, dict) and structured_outputs.get("json"):
+                    schema_obj = structured_outputs.get("json")
+                    is_structured = True
+                if schema_obj is None and guided_json is not None:
+                    schema_obj = guided_json if isinstance(guided_json, dict) else json.loads(str(guided_json))
+                    is_structured = True
+
+                if is_structured:
+                    supp = "CRITICAL OUTPUT REQUIREMENT: Respond with ONLY a single valid JSON object. Do NOT include markdown fences or explanations."
+                    if schema_obj is not None:
+                        supp += "\nJSON_SCHEMA:\n" + json.dumps(schema_obj)
+                    msgs = payload.get("messages") or []
+                    if msgs and msgs[0].get("role") == "system":
+                        if "CRITICAL OUTPUT REQUIREMENT:" not in (msgs[0].get("content") or ""):
+                            msgs[0]["content"] = (msgs[0].get("content") or "") + "\n\n" + supp
+                    else:
+                        msgs.insert(0, {"role": "system", "content": supp})
+                    payload["messages"] = msgs
+
                 raw_body = json.dumps(payload).encode("utf-8")
             except Exception:
                 pass
@@ -119,6 +151,22 @@ class BridgeHandler(BaseHTTPRequestHandler):
             )
             with urllib.request.urlopen(req, timeout=120) as resp:
                 body = resp.read()
+                if is_structured:
+                    try:
+                        parsed = json.loads(body.decode("utf-8"))
+                        for ch in parsed.get("choices", []):
+                            msg = ch.get("message") or {}
+                            txt = (msg.get("content") or "").strip()
+                            if txt.startswith("```"):
+                                lines = txt.splitlines()
+                                if lines and lines[0].startswith("```"):
+                                    lines = lines[1:]
+                                if lines and lines[-1].strip().startswith("```"):
+                                    lines = lines[:-1]
+                                msg["content"] = "\n".join(lines).strip()
+                        body = json.dumps(parsed).encode("utf-8")
+                    except Exception:
+                        pass
                 self.send_response(resp.status)
                 self.send_header("Content-Type", resp.headers.get("Content-Type", "application/json"))
                 self.send_header("Content-Length", str(len(body)))

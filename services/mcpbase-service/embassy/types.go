@@ -6,7 +6,10 @@
 // up with `tar`.
 package embassy
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // ReportSchemaVersion is stamped into every report written to disk. Bump it
 // when a stored field changes meaning; readers may then migrate per record.
@@ -38,15 +41,16 @@ const (
 // The snapshot is deliberate: an agent owner editing the prompt upstream must
 // not silently change what runs on-prem.
 type Assignment struct {
-	ID            uint      `json:"id"`
-	AgentID       uint      `json:"agent_id"`
-	AgentTitle    string    `json:"agent_title"`
-	Prompt        string    `json:"prompt"`
-	PromptVersion int       `json:"prompt_version"`
-	MaxTurns      int       `json:"max_turns"`
-	Schedule      string    `json:"schedule"`
-	Enabled       bool      `json:"enabled"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	ID            uint            `json:"id"`
+	AgentID       uint            `json:"agent_id"`
+	AgentTitle    string          `json:"agent_title"`
+	Prompt        string          `json:"prompt"`
+	PromptVersion int             `json:"prompt_version"`
+	MaxTurns      int             `json:"max_turns"`
+	Schedule      string          `json:"schedule"`
+	Enabled       bool            `json:"enabled"`
+	OutputSchema  json.RawMessage `json:"output_schema,omitempty"`
+	UpdatedAt     time.Time       `json:"updated_at"`
 
 	// NextRunAt and LastRunAt are embassy-local schedule bookkeeping: only
 	// ScheduleLoop writes them, they are never sent to or received from the

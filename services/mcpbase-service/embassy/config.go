@@ -81,6 +81,16 @@ func (c Config) Enabled() bool {
 	return c.PlatformBaseURL != "" && c.PlatformAPIKey != "" && c.PlatformBaseID != ""
 }
 
+// AIEnabled reports whether an LLM provider is configured, either as part of
+// the platform runner or standalone via LLM_* / EMBASSY_LLM_* environment variables.
+func (c Config) AIEnabled() bool {
+	return c.Enabled() ||
+		c.LLMProvider != "" ||
+		c.LLMBaseURL != "" ||
+		c.LLMModel != "" ||
+		firstNonEmptyEnv("LLM_MODE", "EMBASSY_LLM_MODE") != ""
+}
+
 // AdminEnabled reports whether the local approval surface may be mounted. No
 // token means no admin route at all, rather than an unauthenticated one.
 func (c Config) AdminEnabled() bool { return c.MCPAdminToken != "" }

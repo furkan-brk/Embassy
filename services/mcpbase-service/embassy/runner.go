@@ -72,16 +72,25 @@ func (r *Runner) RunAssignment(ctx context.Context, a Assignment) (Report, error
 		return r.finish(report, "listing tools failed: "+err.Error(), "")
 	}
 
+	runCtx := ctx
+	if len(a.OutputSchema) > 0 {
+		runCtx = llm.WithJSONSchema(ctx, "assignment_output", a.OutputSchema, true)
+	}
+
 	msgs := []llm.Message{llm.TextMessage("user", kickoffMessage)}
 
 	for turn := 0; turn < maxTurns; turn++ {
-		resp, err := r.complete(ctx, a.Prompt, msgs, tools)
+		resp, err := r.complete(runCtx, a.Prompt, msgs, tools)
 		if err != nil {
 			return r.finish(report, "model call failed: "+err.Error(), "")
 		}
 		if resp.StopReason != "tool_use" {
+			finalText, repairNote, repairErr := r.ensureSchemaCompliance(runCtx, a.Prompt, msgs, resp.Text(), a.OutputSchema)
+			if repairErr != nil {
+				return r.finish(report, finalText, repairErr.Error())
+			}
 			report.Status = StatusSuccess
-			return r.finish(report, resp.Text(), "")
+			return r.finish(report, finalText, repairNote)
 		}
 
 		msgs = append(msgs, llm.BlockMessage("assistant", resp.Content))
@@ -108,12 +117,75 @@ func (r *Runner) RunAssignment(ctx context.Context, a Assignment) (Report, error
 
 	// Turn budget exhausted — one tool-less call forces a summary. The run was
 	// cut short, not broken, so it stays a success with a note.
-	resp, err := r.complete(ctx, a.Prompt, msgs, nil)
+	resp, err := r.complete(runCtx, a.Prompt, msgs, nil)
 	if err != nil {
 		return r.finish(report, "model call failed after turn budget: "+err.Error(), "")
 	}
+	finalText, _, repairErr := r.ensureSchemaCompliance(runCtx, a.Prompt, msgs, resp.Text(), a.OutputSchema)
+	if repairErr != nil {
+		return r.finish(report, finalText, repairErr.Error())
+	}
 	report.Status = StatusSuccess
-	return r.finish(report, resp.Text(), fmt.Sprintf("tool turn budget (%d) exhausted; summarised without tools", maxTurns))
+	return r.finish(report, finalText, fmt.Sprintf("tool turn budget (%d) exhausted; summarised without tools", maxTurns))
+}
+
+// ensureSchemaCompliance validates rawText against schema (when provided) and
+// runs a single repair turn (F-EXE-07) if the model output violates the schema.
+func (r *Runner) ensureSchemaCompliance(
+	ctx context.Context,
+	system string,
+	msgs []llm.Message,
+	rawText string,
+	schema json.RawMessage,
+) (string, string, error) {
+	if len(schema) == 0 {
+		return rawText, "", nil
+	}
+	extracted, ok := llm.ExtractJSONBytes(rawText)
+	var violations []string
+	var valErr error
+	if !ok {
+		violations = []string{"response did not contain a valid JSON object"}
+		valErr = fmt.Errorf("response is not valid JSON")
+	} else {
+		violations, valErr = llm.ValidateStructuredJSON(extracted, schema)
+	}
+	if valErr == nil {
+		return string(extracted), "", nil
+	}
+
+	// Single repair retry (F-EXE-07).
+	rf := llm.ResponseFormat{
+		Type: llm.ResponseFormatJSONSchema,
+		JSONSchema: &llm.JSONSchemaConfig{
+			Name:   "assignment_output",
+			Schema: schema,
+		},
+	}
+	repairPrompt := fmt.Sprintf(
+		"Your previous response failed JSON Schema validation (%v).\nRequired JSON Schema:\n%s\n\nRespond ONLY with the corrected valid JSON object.",
+		violations,
+		string(schema),
+	)
+	repairMsgs := make([]llm.Message, 0, len(msgs)+2)
+	repairMsgs = append(repairMsgs, msgs...)
+	repairMsgs = append(repairMsgs,
+		llm.TextMessage("assistant", rawText),
+		llm.TextMessage("user", repairPrompt),
+	)
+	augSystem := system + "\n\n" + llm.BuildSchemaSystemSupplement(rf)
+	retryResp, err := r.complete(ctx, augSystem, repairMsgs, nil)
+	if err != nil {
+		return rawText, "", fmt.Errorf("schema repair call failed: %w", err)
+	}
+	retryExtracted, retryOK := llm.ExtractJSONBytes(retryResp.Text())
+	if !retryOK {
+		return retryResp.Text(), "", fmt.Errorf("schema repair failed: output is not valid JSON")
+	}
+	if _, retryValErr := llm.ValidateStructuredJSON(retryExtracted, schema); retryValErr != nil {
+		return string(retryExtracted), "", retryValErr
+	}
+	return string(retryExtracted), "repaired structured output on retry 1", nil
 }
 
 // finish stamps the terminal fields, chooses the approval state and persists.

@@ -28,14 +28,21 @@ func NewStub(model string) *StubProvider {
 func (s *StubProvider) Name() string  { return "stub" }
 func (s *StubProvider) Model() string { return s.model }
 
-func (s *StubProvider) Complete(_ context.Context, _, prompt string) (string, error) {
+func (s *StubProvider) Complete(ctx context.Context, _, prompt string) (string, error) {
+	if rf, ok := ResponseFormatFromContext(ctx); ok {
+		if schema := rf.EffectiveSchema(); len(schema) > 0 {
+			if b, err := stubJSONFromSchema(schema); err == nil {
+				return string(b), nil
+			}
+		}
+	}
 	if strings.TrimSpace(prompt) == "" {
 		return `{"status":"ok","mode":"stub"}`, nil
 	}
 	return `{"status":"ok","mode":"stub"}`, nil
 }
 
-func (s *StubProvider) CompleteWithTools(_ context.Context, _ string, msgs []Message, tools []Tool) (*Response, error) {
+func (s *StubProvider) CompleteWithTools(ctx context.Context, _ string, msgs []Message, tools []Tool) (*Response, error) {
 	hasToolResult := false
 	var lastResult string
 	for _, m := range msgs {
@@ -66,6 +73,17 @@ func (s *StubProvider) CompleteWithTools(_ context.Context, _ string, msgs []Mes
 		}, nil
 	}
 
+	if rf, ok := ResponseFormatFromContext(ctx); ok {
+		if schema := rf.EffectiveSchema(); len(schema) > 0 {
+			if b, err := stubJSONFromSchema(schema); err == nil {
+				return &Response{
+					StopReason: "end_turn",
+					Content:    []ContentBlock{{Type: "text", Text: string(b)}},
+				}, nil
+			}
+		}
+	}
+
 	summary := map[string]any{
 		"status":      "ok",
 		"mode":        "stub",
@@ -80,4 +98,47 @@ func (s *StubProvider) CompleteWithTools(_ context.Context, _ string, msgs []Mes
 		StopReason: "end_turn",
 		Content:    []ContentBlock{{Type: "text", Text: string(b)}},
 	}, nil
+}
+
+func stubJSONFromSchema(schemaRaw json.RawMessage) ([]byte, error) {
+	var schema map[string]any
+	if err := json.Unmarshal(schemaRaw, &schema); err != nil {
+		return nil, err
+	}
+	val := stubValueForSchema(schema)
+	return json.Marshal(val)
+}
+
+func stubValueForSchema(schema map[string]any) any {
+	if enumVals, ok := schema["enum"].([]any); ok && len(enumVals) > 0 {
+		return enumVals[0]
+	}
+	t, _ := schema["type"].(string)
+	switch t {
+	case "string":
+		return "stub"
+	case "integer", "number":
+		return 0
+	case "boolean":
+		return true
+	case "array":
+		if items, ok := schema["items"].(map[string]any); ok {
+			return []any{stubValueForSchema(items)}
+		}
+		return []any{}
+	case "object", "":
+		out := map[string]any{}
+		if props, ok := schema["properties"].(map[string]any); ok {
+			for k, v := range props {
+				if propMap, ok := v.(map[string]any); ok {
+					out[k] = stubValueForSchema(propMap)
+				} else {
+					out[k] = "stub"
+				}
+			}
+		}
+		return out
+	default:
+		return "stub"
+	}
 }

@@ -91,12 +91,12 @@ func main() {
 	}
 
 	disc := buildPathfinderEngine()
+	rcfg := embassy.ConfigFromEnv()
 
 	// UPSTREAM_BASE_URL is required only when this embassy proxies a project.
-	// A discovery-only embassy (no upstream) is valid: it serves just
-	// pathfinder_discover + /health.
-	if upstream == "" && !disc.Enabled() {
-		log.Fatal("UPSTREAM_BASE_URL is required (or enable a PATHFINDER_* source)")
+	// A discovery-only or AI-enabled embassy (no upstream) is valid.
+	if upstream == "" && !disc.Enabled() && !rcfg.AIEnabled() {
+		log.Fatal("UPSTREAM_BASE_URL is required (or enable a PATHFINDER_* or LLM_* source)")
 	}
 
 	doc := &openapi.Doc{}
@@ -132,19 +132,24 @@ func main() {
 	// Runner wiring is entirely opt-in: without all three PLATFORM_* values the
 	// binary below behaves exactly as it did before this feature existed (see
 	// TestZeroConfigStillTwoRoutes) — no store, no outbound calls, no admin
-	// route.
-	rcfg := embassy.ConfigFromEnv()
+	// route. When LLM_* / EMBASSY_LLM_* is set, the structured AI endpoint is
+	// mounted at /ai/structured and /api/v1/ai/structured.
 	var (
 		runnerStore  embassy.Store
 		provider     llm.Provider
 		adminHandler *embassy.AdminHandler
 	)
-	if rcfg.Enabled() {
+	if rcfg.AIEnabled() {
 		var err error
 		provider, err = llm.FromEnv()
 		if err != nil {
 			log.Fatalf("embassy: %v", err)
 		}
+		log.Printf("embassy: structured AI endpoint enabled at POST /ai/structured (provider=%s model=%s)",
+			provider.Name(), provider.Model())
+	}
+	if rcfg.Enabled() {
+		var err error
 		runnerStore, err = embassy.NewFileStore(rcfg.StateDir)
 		if err != nil {
 			log.Fatalf("embassy: state store: %v", err)
@@ -190,7 +195,26 @@ func newMux(h *baseHandler, mcpToken string, admin *embassy.AdminHandler, adminT
 		// enforces it explicitly rather than trusting that invariant blindly.
 		mux.HandleFunc("/admin/mcp", serveMCP(admin, adminToken))
 	}
+	if provider != nil {
+		structuredHandler := serveWithToken(embassy.NewStructuredAIHandler(provider, h, embassy.DefaultMaxToolTurns), mcpToken)
+		mux.HandleFunc("/ai/structured", structuredHandler)
+		mux.HandleFunc("/api/v1/ai/structured", structuredHandler)
+	}
 	return mux
+}
+
+func serveWithToken(next http.HandlerFunc, token string) http.HandlerFunc {
+	if token == "" {
+		return next
+	}
+	return func(w http.ResponseWriter, r *http.Request) {
+		presented := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if !embassy.ConstantTimeTokenEqual(presented, token) {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		next(w, r)
+	}
 }
 
 // serveMCP wires one mcp.Handler onto the standard JSON-RPC-over-HTTP
