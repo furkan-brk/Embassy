@@ -1,0 +1,754 @@
+{
+ "list_id": "1100390000166384",
+ "furkan_id": 106529465,
+ "tasks": [
+  {
+   "code": "F-DLV-04",
+   "parent": "z8tj1huhqn",
+   "name": "[F-DLV-04] Şifreli zarf motoru",
+   "priority": "urgent",
+   "start": "2026-11-16",
+   "due": "2026-11-29",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e7",
+    "S2",
+    "sorumlu-yigit"
+   ],
+   "markdown": "**Özet:** Raporu yalnız alıcı şirketin açabileceği şekilde şifreler, boyutunu gizlemek için doldurur ve gönderen olarak imzalar.\n\n**Neden önemli:** Rapor yolda okunamaz, değiştirilemez ve gerçek boyutu bile anlaşılmaz.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-DLV-04` |\n| Epic | EPIC 7 — İnsan onayı ve güvenli teslim |\n| Sorumlu | Muhammed Yiğit Özgül |\n| Sprint | S2–S3 (16 Kas 2026 → 29 Kas 2026) |\n| Kapsam | PoC'de tam yapılacak |\n| Kaynak | FR-D2, NFR-X3, Plan §3.11 |\n\n### Yapılacaklar (teknik)\n- X25519 geçici anahtar + HKDF-SHA256 + XChaCha20-Poly1305\n- AAD = SHA256(JCS(header))\n- 2^k dolgu (min 1 KiB)\n- Ed25519 imza\n- Test vektörleri\n\n### Akış / mimari\n```\n header (sürüm, gönderen, alıcı, anlaşma, rapor, idem_key, content_hash, anchor_tx, epk, nonce)\n key  = HKDF(X25519(eph, alıcı_pub))\n ct   = XChaCha20Poly1305(key, nonce, pad(JCS(rapor)), aad=SHA256(header))\n sig  = Ed25519(gönderen, SHA256(\"EMB-ENV-v1\" ‖ aad ‖ SHA256(ct)))\n```\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] Tek bit değişen zarf açılmıyor\n- [ ] Vektör testleri geçiyor\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-DLV-05",
+   "parent": "z8tj1huhqn",
+   "name": "[F-DLV-05] Teslim öncesi son kontrol",
+   "priority": "urgent",
+   "start": "2026-11-30",
+   "due": "2026-12-06",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e7",
+    "S4",
+    "sorumlu-yigit"
+   ],
+   "markdown": "**Özet:** Gönderimden hemen önce saklanan raporun, onaylanan raporla birebir aynı olduğunu tekrar kontrol eder.\n\n**Neden önemli:** Onaydan sonra veritabanında raporla oynanırsa gönderim durdurulur.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-DLV-05` |\n| Epic | EPIC 7 — İnsan onayı ve güvenli teslim |\n| Sorumlu | Muhammed Yiğit Özgül |\n| Sprint | S4 (30 Kas 2026 → 6 Ara 2026) |\n| Kapsam | PoC'de tam yapılacak |\n| Kaynak | FR-D6 |\n\n### Yapılacaklar (teknik)\n- Hash, şablon sürümü, boyut kontrolü\n- ✗ → DELIVERY_BLOCKED\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] SCN-08 provider tarafı geçiyor\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-DLV-06",
+   "parent": "z8tj1huhqn",
+   "name": "[F-DLV-06] Kaybolmayan teslim kuyruğu (outbox)",
+   "priority": "urgent",
+   "start": "2026-11-30",
+   "due": "2026-12-06",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e7",
+    "S4",
+    "sorumlu-yigit"
+   ],
+   "markdown": "**Özet:** Raporun durumunu ve gönderim kaydını tek işlemde yazar, karşı taraf cevap verene kadar artan aralıklarla tekrar dener.\n\n**Neden önemli:** Ağ veya node kesintisinde rapor kaybolmaz, iki kez de teslim edilmez.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-DLV-06` |\n| Epic | EPIC 7 — İnsan onayı ve güvenli teslim |\n| Sorumlu | Muhammed Yiğit Özgül |\n| Sprint | S4 (30 Kas 2026 → 6 Ara 2026) |\n| Kapsam | PoC'de tam yapılacak |\n| Kaynak | FR-D3, NFR-R1, NFR-R3, desen: Outbox |\n\n### Yapılacaklar (teknik)\n- Aynı işlemde durum + zarf\n- Backoff 30 sn → 30 dk ±%20, 12 deneme → Dead\n- Elle yeniden deneme\n- Restart sonrası devam\n\n### Akış / mimari\n```\n Pending ─gönder─► InFlight ─2xx─► Acked\n    ▲                 │ hata\n    └─── backoff ─────┘   12. deneme ─► Dead ─elle─► Pending\n```\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] 10 dk ağ kesintisi sonrası teslim tamamlanıyor\n- [ ] Çift teslim yok (SC-8)\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-DLV-07",
+   "parent": "z8tj1huhqn",
+   "name": "[F-DLV-07] Gelen raporu doğrulama ve alındı/itiraz",
+   "priority": "urgent",
+   "start": "2026-11-30",
+   "due": "2026-12-06",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e7",
+    "S4",
+    "sorumlu-yigit"
+   ],
+   "markdown": "**Özet:** Requester tarafında gelen zarfı açar, formatı ve hash'i zincirdekiyle karşılaştırır; eşleşirse alındı, eşleşmezse itiraz kaydını zincire yazar.\n\n**Neden önemli:** Alıcı, provider'a güvenmek zorunda kalmadan raporun doğruluğunu kendisi kanıtlar.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-DLV-07` |\n| Epic | EPIC 7 — İnsan onayı ve güvenli teslim |\n| Sorumlu | Muhammed Yiğit Özgül |\n| Sprint | S4 (30 Kas 2026 → 6 Ara 2026) |\n| Kapsam | PoC'de tam yapılacak |\n| Önce bitmesi gerekenler | `F-DLV-04` |\n| Kaynak | FR-D4, FR-D5, UC-15 |\n\n### Yapılacaklar (teknik)\n- Tekrar gelen zarf → eski ACK\n- CheckDeliveryAllowed\n- Çöz → şema → hash == anchor?\n- verified / verified-with-violations / disputed\n- confirmReceipt / disputeReport\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] Hash uyuşmazlığında rapor UI'da gösterilmiyor ve 422\n- [ ] Doğru raporda ReceiptConfirmed\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-DLV-08",
+   "parent": "z8tj1huhqn",
+   "name": "[F-DLV-08] Gönderim kuyruğu sorgu arayüzü",
+   "priority": "normal",
+   "start": "2026-11-30",
+   "due": "2026-12-06",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e7",
+    "S4",
+    "sorumlu-yigit"
+   ],
+   "markdown": "**Özet:** Admin ve officer'ın bekleyen/başarısız gönderimleri görmesini ve elle yeniden denemesini sağlayan arayüz.\n\n**Neden önemli:** Operasyon ekibi takılan teslimi tek tıkla çözer.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-DLV-08` |\n| Epic | EPIC 7 — İnsan onayı ve güvenli teslim |\n| Sorumlu | Muhammed Yiğit Özgül |\n| Sprint | S4 (30 Kas 2026 → 6 Ara 2026) |\n| Kapsam | PoC'de tam yapılacak |\n\n### Yapılacaklar (teknik)\n- ListEnvelopes, RetryEnvelope\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] Dead zarf elle yeniden denenebiliyor\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-DLV-09",
+   "parent": "z8tj1huhqn",
+   "name": "[F-DLV-09] Alıcı tarafta indirme ve manuel itiraz",
+   "priority": "normal",
+   "start": "2026-12-07",
+   "due": "2026-12-13",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e7",
+    "S5",
+    "sorumlu-yigit"
+   ],
+   "markdown": "**Özet:** Requester officer'ın yalnızca doğrulanmış raporları indirebilmesini ve şema uyarılı raporlar için itiraz açabilmesini sağlar.\n\n**Neden önemli:** Requester'ın elindeki son kontrol.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-DLV-09` |\n| Epic | EPIC 7 — İnsan onayı ve güvenli teslim |\n| Sorumlu | Muhammed Yiğit Özgül |\n| Sprint | S5 (7 Ara 2026 → 13 Ara 2026) |\n| Kapsam | PoC'de tam yapılacak |\n\n### Yapılacaklar (teknik)\n- Yalnız verified indirilebilir\n- Manuel dispute → disputeReport (node, RBAC + audit)\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] Disputed rapor indirilemiyor\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-UI-01",
+   "parent": "z8tj1huhqp",
+   "name": "[F-UI-01] Uygulama iskeleti",
+   "priority": "urgent",
+   "start": "2026-11-09",
+   "due": "2026-11-22",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e8",
+    "S1",
+    "sorumlu-arda"
+   ],
+   "markdown": "**Özet:** Yönlendirme, tema, API istemcisi, canlı olay istemcisi ve hata gösterimini içeren Flutter uygulama temelini kurar.\n\n**Neden önemli:** Tüm ekranlar bu temelin üzerine kurulur.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-UI-01` |\n| Epic | EPIC 8 — Web arayüzü (Flutter dashboard) |\n| Sorumlu | Arda Gül |\n| Sprint | S1–S2 (9 Kas 2026 → 22 Kas 2026) |\n| Kapsam | PoC'de tam yapılacak |\n| Kaynak | NFR-U4, NFR-U5 |\n\n### Yapılacaklar (teknik)\n- go_router\n- WCAG AA token'ları\n- API + SSE istemcisi\n- Hata kataloğu gösterimi\n- 360→1920 duyarlı yerleşim\n- Gap analizi: mevcut `apps/web` embassy konsolu ve ortak widget'lar yeniden kullanılabilir mi?\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] Boş ekranlar arasında gezinilebiliyor, API hatası anlaşılır mesajla gösteriliyor\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-UI-02",
+   "parent": "z8tj1huhqp",
+   "name": "[F-UI-02] Cüzdan bağlantısı ve imza katmanı",
+   "priority": "urgent",
+   "start": "2026-11-16",
+   "due": "2026-11-22",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e8",
+    "S2",
+    "sorumlu-arda"
+   ],
+   "markdown": "**Özet:** Web'de tarayıcı cüzdanı (MetaMask), mobilde WalletConnect ile bağlanır; giriş için EIP-191, kararlar için EIP-712 imza üretir.\n\n**Neden önemli:** Kullanıcının tüm kritik kararları bu katmandan geçer; hata kabul etmez.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-UI-02` |\n| Epic | EPIC 8 — Web arayüzü (Flutter dashboard) |\n| Sorumlu | Arda Gül |\n| Sprint | S2 (16 Kas 2026 → 22 Kas 2026) |\n| Kapsam | PoC'de tam yapılacak |\n| Kaynak | ADR-K02 |\n\n### Yapılacaklar (teknik)\n- EIP-1193 / Reown (K-08)\n- personal_sign (login) ve eth_signTypedData_v4 (kararlar)\n- wallet_addEthereumChain (Monad testnet)\n- Dart typed-data üretici `eip712.json` vektörleriyle test\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] Dart'ta üretilen typed data hash'i Go ve Solidity ile aynı\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-UI-03",
+   "parent": "z8tj1huhqp",
+   "name": "[F-UI-03] Giriş ekranı",
+   "priority": "high",
+   "start": "2026-11-16",
+   "due": "2026-11-22",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e8",
+    "S2",
+    "sorumlu-arda"
+   ],
+   "markdown": "**Özet:** Cüzdanla giriş ve kullanıcının rolüne göre doğru ana sayfaya yönlendirme.\n\n**Neden önemli:** Her kullanıcının ilk gördüğü ekran.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-UI-03` |\n| Epic | EPIC 8 — Web arayüzü (Flutter dashboard) |\n| Sorumlu | Arda Gül |\n| Sprint | S2 (16 Kas 2026 → 22 Kas 2026) |\n| Kapsam | PoC'de tam yapılacak |\n| Kaynak | Fig 17 |\n\n### Yapılacaklar (teknik)\n- Nonce → imza → JWT\n- Rol bazlı yönlendirme\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] Rolü olmayan cüzdana anlaşılır mesaj\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-UI-04",
+   "parent": "z8tj1huhqp",
+   "name": "[F-UI-04] Kurulum sihirbazı",
+   "priority": "high",
+   "start": "2026-11-23",
+   "due": "2026-11-29",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e8",
+    "S3",
+    "sorumlu-arda"
+   ],
+   "markdown": "**Özet:** İlk kurulumu adım adım yaptırır: parola, operator adresini fonlama, owner imzası, zincir kaydı.\n\n**Neden önemli:** Üçüncü bir kişinin 60 dakikada kurabilmesi hedefi (SC-12).\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-UI-04` |\n| Epic | EPIC 8 — Web arayüzü (Flutter dashboard) |\n| Sorumlu | Arda Gül |\n| Sprint | S3 (23 Kas 2026 → 29 Kas 2026) |\n| Kapsam | PoC'de tam yapılacak |\n| Önce bitmesi gerekenler | `F-GW-08` |\n| Kaynak | UC-01, ADR-K01 |\n\n### Yapılacaklar (teknik)\n- Operator adresi + faucet uyarısı\n- Owner RegisterNode imzası\n- Bağlantı testleri (RPC, Ollama)\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] Temiz kurulum sihirbazdan tamamlanıyor\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-UI-05",
+   "parent": "z8tj1huhqp",
+   "name": "[F-UI-05] Ana pano (dashboard)",
+   "priority": "normal",
+   "start": "2026-11-23",
+   "due": "2026-11-29",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e8",
+    "S3",
+    "sorumlu-arda"
+   ],
+   "markdown": "**Özet:** Node sağlığını (LLM, zincir, peer'ler, kuyruklar) ve son aktiviteleri tek ekranda gösterir.\n\n**Neden önemli:** Admin'in sabah ilk baktığı yer.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-UI-05` |\n| Epic | EPIC 8 — Web arayüzü (Flutter dashboard) |\n| Sorumlu | Arda Gül |\n| Sprint | S3 (23 Kas 2026 → 29 Kas 2026) |\n| Kapsam | PoC'de tam yapılacak |\n| Kaynak | Fig 18 |\n\n### Yapılacaklar (teknik)\n- Sağlık kartları\n- Son aktivite akışı (SSE)\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] Ollama kapatılınca kart kırmızıya dönüyor\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-UI-06",
+   "parent": "z8tj1huhqp",
+   "name": "[F-UI-06] Araç yönetimi ekranı",
+   "priority": "high",
+   "start": "2026-11-23",
+   "due": "2026-11-29",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e8",
+    "S3",
+    "sorumlu-arda"
+   ],
+   "markdown": "**Özet:** OpenAPI içe aktarma, araçları sınıflandırma ve elle test etme ekranı.\n\n**Neden önemli:** Entegrasyonun yapıldığı yer.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-UI-06` |\n| Epic | EPIC 8 — Web arayüzü (Flutter dashboard) |\n| Sorumlu | Arda Gül |\n| Sprint | S3 (23 Kas 2026 → 29 Kas 2026) |\n| Kapsam | PoC'de tam yapılacak |\n| Kaynak | Fig 19 |\n\n### Yapılacaklar (teknik)\n- Import → önizleme → seçim → sınıf\n- Test çağrısı (2 KB maskeli önizleme)\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] WMS sim UI'dan bağlanıyor\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-UI-07",
+   "parent": "z8tj1huhqp",
+   "name": "[F-UI-07] Eşleşmeler ve node dizini",
+   "priority": "high",
+   "start": "2026-11-30",
+   "due": "2026-12-06",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e8",
+    "S4",
+    "sorumlu-arda"
+   ],
+   "markdown": "**Özet:** Zincirdeki şirketleri listeleme, eşleşme isteği gönderme ve gelen istekleri onaylama ekranı.\n\n**Neden önemli:** İş ortağı edinme akışı.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-UI-07` |\n| Epic | EPIC 8 — Web arayüzü (Flutter dashboard) |\n| Sorumlu | Arda Gül |\n| Sprint | S4 (30 Kas 2026 → 6 Ara 2026) |\n| Kapsam | PoC'de tam yapılacak |\n\n### Yapılacaklar (teknik)\n- Dizin listesi (stale işareti)\n- Pairing isteği/onayı/iptali\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] SCN-01 UI'dan tamamlanıyor\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-UI-08",
+   "parent": "z8tj1huhqp",
+   "name": "[F-UI-08] Şablon editörü",
+   "priority": "high",
+   "start": "2026-11-30",
+   "due": "2026-12-06",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e8",
+    "S4",
+    "sorumlu-arda"
+   ],
+   "markdown": "**Özet:** Rapor formatını alan alan tanımlama veya JSON Schema içe aktarma ve örnek veriyle doğrulama ekranı.\n\n**Neden önemli:** Requester'ın 'bizim formatımız' tanımını yaptığı yer.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-UI-08` |\n| Epic | EPIC 8 — Web arayüzü (Flutter dashboard) |\n| Sorumlu | Arda Gül |\n| Sprint | S4 (30 Kas 2026 → 6 Ara 2026) |\n| Kapsam | PoC'de tam yapılacak |\n\n### Yapılacaklar (teknik)\n- Alan editörü\n- JSON Schema import\n- Örnek doğrulama\n- Sürüm geçmişi\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] Geçersiz örnek kırmızı vurgulanıyor\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-UI-09",
+   "parent": "z8tj1huhqp",
+   "name": "[F-UI-09] Anlaşma listesi ve detayı",
+   "priority": "high",
+   "start": "2026-11-30",
+   "due": "2026-12-06",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e8",
+    "S4",
+    "sorumlu-arda"
+   ],
+   "markdown": "**Özet:** Anlaşmaları durumlarıyla listeler; detayda zincir işlem bağlantıları ve kullanılan çalışma sayısını gösterir.\n\n**Neden önemli:** İki tarafın da ilişkinin durumunu tek bakışta görmesi.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-UI-09` |\n| Epic | EPIC 8 — Web arayüzü (Flutter dashboard) |\n| Sorumlu | Arda Gül |\n| Sprint | S4 (30 Kas 2026 → 6 Ara 2026) |\n| Kapsam | PoC'de tam yapılacak |\n| Kaynak | Fig 20 |\n\n### Yapılacaklar (teknik)\n- Filtre: durum, karşı taraf\n- Explorer bağlantıları\n- Runs used / max\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] Durum değişikliği SSE ile anında yansıyor\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-UI-10",
+   "parent": "z8tj1huhqp",
+   "name": "[F-UI-10] 4 adımlı anlaşma önerme sihirbazı",
+   "priority": "urgent",
+   "start": "2026-11-30",
+   "due": "2026-12-06",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e8",
+    "S4",
+    "sorumlu-arda"
+   ],
+   "markdown": "**Özet:** Şablon seç → şartları gir → hash'leri gözden geçir → imzala adımlarıyla anlaşma önerisi.\n\n**Neden önemli:** Faz 1'in kullanıcı yüzü; demonun ilk büyük anı.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-UI-10` |\n| Epic | EPIC 8 — Web arayüzü (Flutter dashboard) |\n| Sorumlu | Arda Gül |\n| Sprint | S4 (30 Kas 2026 → 6 Ara 2026) |\n| Kapsam | PoC'de tam yapılacak |\n| Kaynak | FR-W2, NFR-U2, Fig 21 |\n\n### Yapılacaklar (teknik)\n- Adım 1 şablon, 2 şartlar (süre, takvim, kota, PII, yerel LLM), 3 özet + termsHash, 4 EIP-712 imza\n\n### Akış / mimari\n```\n [1 Şablon] ─► [2 Şartlar] ─► [3 Gözden geçir: termsHash] ─► [4 İmzala] ─► Proposed (SSE)\n```\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] Ara adımlar taslak olarak kaydediliyor\n- [ ] İmza reddedilirse anlaşılır mesaj\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-UI-11",
+   "parent": "z8tj1huhqp",
+   "name": "[F-UI-11] Anlaşma karar ekranı",
+   "priority": "urgent",
+   "start": "2026-11-30",
+   "due": "2026-12-06",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e8",
+    "S4",
+    "sorumlu-arda"
+   ],
+   "markdown": "**Özet:** Provider officer'ın gelen öneriyi, hash doğrulamasını ve fizibilite sonucunu görüp kabul/ret/değişiklik talebi verdiği ekran.\n\n**Neden önemli:** Provider tarafının Faz 1 deneyimi.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-UI-11` |\n| Epic | EPIC 8 — Web arayüzü (Flutter dashboard) |\n| Sorumlu | Arda Gül |\n| Sprint | S4 (30 Kas 2026 → 6 Ara 2026) |\n| Kapsam | PoC'de tam yapılacak |\n\n### Yapılacaklar (teknik)\n- TERMS_MISMATCH uyarısı\n- Fizibilite (araçlar)\n- Kabul/Ret/Değişiklik + imza\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] SCN-02 UI'dan tamamlanıyor\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-UI-12",
+   "parent": "z8tj1huhqp",
+   "name": "[F-UI-12] Ajan bağlama ve çalışma geçmişi",
+   "priority": "high",
+   "start": "2026-12-07",
+   "due": "2026-12-13",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e8",
+    "S5",
+    "sorumlu-arda"
+   ],
+   "markdown": "**Özet:** Admin'in ajanı anlaşmaya bağladığı, dry-run sonucunu ve geçmiş çalışmaları (iz kaydıyla) gördüğü ekran.\n\n**Neden önemli:** Ajanın ne yaptığının şeffaf görünümü.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-UI-12` |\n| Epic | EPIC 8 — Web arayüzü (Flutter dashboard) |\n| Sorumlu | Arda Gül |\n| Sprint | S5 (7 Ara 2026 → 13 Ara 2026) |\n| Kapsam | PoC'de tam yapılacak |\n\n### Yapılacaklar (teknik)\n- Prompt/araç/takvim formu\n- Dry-run sonucu\n- Run listesi + trace (yalnız özetler)\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] Trace'te ham veri görünmüyor\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-UI-13",
+   "parent": "z8tj1huhqp",
+   "name": "[F-UI-13] Onay kuyruğu ve rapor inceleme",
+   "priority": "urgent",
+   "start": "2026-12-07",
+   "due": "2026-12-13",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e8",
+    "S5",
+    "sorumlu-arda"
+   ],
+   "markdown": "**Özet:** Officer'ın bekleyen raporları gördüğü, içeriği, şablon uyumunu, uyarıları, iz kaydını ve hash'i inceleyip en fazla 3 aksiyonda onayladığı ekran.\n\n**Neden önemli:** Ürünün en kritik ekranı ve kullanılabilirlik testinin odağı.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-UI-13` |\n| Epic | EPIC 8 — Web arayüzü (Flutter dashboard) |\n| Sorumlu | Arda Gül |\n| Sprint | S5 (7 Ara 2026 → 13 Ara 2026) |\n| Kapsam | PoC'de tam yapılacak |\n| Kaynak | NFR-U1, Fig 22 |\n\n### Yapılacaklar (teknik)\n- İçerik + şablon kapsama farkı\n- Doğrulama/çıkış rozetleri\n- İz kaydı\n- Onayla / Reddet / Reddet+yeniden çalıştır → imza\n\n### Akış / mimari\n```\n Kuyruk ─tık─► İnceleme ─[Onayla]─► cüzdan imzası ─► Anchored (SSE)\n                         ─[Reddet]─► sebep ─► imza\n                         ─[Yeniden çalıştır]─► not ─► imza\n```\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] Onay ≤3 aksiyon\n- [ ] Kişisel veri uyarısı belirgin\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-UI-14",
+   "parent": "z8tj1huhqp",
+   "name": "[F-UI-14] Gönderim kuyruğu ve gelen raporlar",
+   "priority": "high",
+   "start": "2026-12-07",
+   "due": "2026-12-20",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e8",
+    "S5",
+    "sorumlu-arda"
+   ],
+   "markdown": "**Özet:** Provider için gönderim durumu ve yeniden deneme; requester için doğrulanmış raporları indirme, itiraz ve Lore anahtarı.\n\n**Neden önemli:** Teslim sürecinin her iki taraftaki görünürlüğü.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-UI-14` |\n| Epic | EPIC 8 — Web arayüzü (Flutter dashboard) |\n| Sorumlu | Arda Gül |\n| Sprint | S5–S6 (7 Ara 2026 → 20 Ara 2026) |\n| Kapsam | PoC'de tam yapılacak |\n\n### Yapılacaklar (teknik)\n- Outbox listesi + retry\n- Inbound: verified/disputed, indir, itiraz, Lore\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] Disputed rapor indirilemiyor\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-UI-15",
+   "parent": "z8tj1huhqp",
+   "name": "[F-UI-15] Denetim kaydı ekranı",
+   "priority": "high",
+   "start": "2026-12-14",
+   "due": "2026-12-20",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e8",
+    "S6",
+    "sorumlu-arda"
+   ],
+   "markdown": "**Özet:** Auditor'ın kayıtları filtrelediği, bütünlüğü tek tuşla doğruladığı ve imzalı dışa aktarım aldığı ekran.\n\n**Neden önemli:** Demodaki 'kayıt kurcalandı, sistem yakaladı' anı (SCN-09) burada gösterilir.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-UI-15` |\n| Epic | EPIC 8 — Web arayüzü (Flutter dashboard) |\n| Sorumlu | Arda Gül |\n| Sprint | S6 (14 Ara 2026 → 20 Ara 2026) |\n| Kapsam | PoC'de tam yapılacak |\n| Kaynak | Fig 23 |\n\n### Yapılacaklar (teknik)\n- Filtreler\n- Kayıt detayı\n- Verify integrity → ilk kırık indeks\n- Export\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] SCN-09 UI'dan gösterilebiliyor\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-UI-16",
+   "parent": "z8tj1huhqp",
+   "name": "[F-UI-16] Bağlantılar ve uzak işler ekranı",
+   "priority": "normal",
+   "start": "2026-12-14",
+   "due": "2026-12-20",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e8",
+    "S6",
+    "sorumlu-arda"
+   ],
+   "markdown": "**Özet:** Araç paylaşım bağlantılarını ve uzak işleri listeleyip karar vermeyi sağlayan ekran.\n\n**Neden önemli:** Federasyon özelliklerinin görünür yüzü.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-UI-16` |\n| Epic | EPIC 8 — Web arayüzü (Flutter dashboard) |\n| Sorumlu | Arda Gül |\n| Sprint | S6 (14 Ara 2026 → 20 Ara 2026) |\n| Kapsam | PoC'de tam yapılacak |\n\n### Yapılacaklar (teknik)\n- Link öner/karşı teklif/kabul/iptal/grant\n- Job listesi + red kodları\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] UC-19/20 UI'dan yapılabiliyor\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-UI-17",
+   "parent": "z8tj1huhqp",
+   "name": "[F-UI-17] Ayarlar",
+   "priority": "normal",
+   "start": "2026-12-14",
+   "due": "2026-12-20",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e8",
+    "S6",
+    "sorumlu-arda"
+   ],
+   "markdown": "**Özet:** LLM, varsayılan veri sınıfı, bildirim kanalları, izinli ağ aralıkları ve yerel roller (Admin/Auditor) ayarları.\n\n**Neden önemli:** Node'un yapılandırmasının arayüzden yönetimi.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-UI-17` |\n| Epic | EPIC 8 — Web arayüzü (Flutter dashboard) |\n| Sorumlu | Arda Gül |\n| Sprint | S6 (14 Ara 2026 → 20 Ara 2026) |\n| Kapsam | PoC'de tam yapılacak |\n| Kaynak | FR-W5 |\n\n### Yapılacaklar (teknik)\n- LLM, sınıf, bildirim, CIDR\n- Yerel roller\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] Ayar değişikliği audit'e düşüyor\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-UI-18",
+   "parent": "z8tj1huhqp",
+   "name": "[F-UI-18] Canlı ilerleme göstergeleri",
+   "priority": "high",
+   "start": "2026-12-07",
+   "due": "2026-12-13",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e8",
+    "S5",
+    "sorumlu-arda"
+   ],
+   "markdown": "**Özet:** Çalışma, onay, teslim ve doğrulama adımlarını ilgili tüm ekranlarda canlı gösterir.\n\n**Neden önemli:** Demonun 'canlı izleme' anı; kullanıcının sayfa yenilemesine gerek kalmaz.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-UI-18` |\n| Epic | EPIC 8 — Web arayüzü (Flutter dashboard) |\n| Sorumlu | Arda Gül |\n| Sprint | S5 (7 Ara 2026 → 13 Ara 2026) |\n| Kapsam | PoC'de tam yapılacak |\n| Kaynak | FR-W4 |\n\n### Yapılacaklar (teknik)\n- SSE olaylarını ekranlara bağla\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] Run now → adımlar sırayla canlı görünüyor\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-UI-19",
+   "parent": "z8tj1huhqp",
+   "name": "[F-UI-19] Arayüzün node tarafından sunulması",
+   "priority": "normal",
+   "start": "2026-12-14",
+   "due": "2026-12-20",
+   "assign": true,
+   "tags": [
+    "embassy",
+    "e8",
+    "S6",
+    "sorumlu-arda",
+    "sorumlu-furkan"
+   ],
+   "markdown": "**Özet:** Web arayüzü ayrı bir sunucuya ihtiyaç duymadan node'un içinden güvenlik başlıklarıyla sunulur.\n\n**Neden önemli:** Müşteriye tek kurulum paketi.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-UI-19` |\n| Epic | EPIC 8 — Web arayüzü (Flutter dashboard) |\n| Sorumlu | Arda Gül + Furkan Berk |\n| Sprint | S6 (14 Ara 2026 → 20 Ara 2026) |\n| Kapsam | PoC'de tam yapılacak |\n| Kaynak | NFR-K4 |\n\n### Yapılacaklar (teknik)\n- / altında statik build\n- CSP başlıkları\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] Node kurulunca arayüz aynı adreste açılıyor\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-UI-20",
+   "parent": "z8tj1huhqp",
+   "name": "[F-UI-20] Owner ve officer yönetimi",
+   "priority": "urgent",
+   "start": "2026-11-16",
+   "due": "2026-12-06",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e8",
+    "S2",
+    "sorumlu-arda"
+   ],
+   "markdown": "**Özet:** Kayıtta owner imzası, officer ekleme/çıkarma (Admin önerir, owner imzalar) ve acil durumda node'u dondurma ekranları.\n\n**Neden önemli:** ADR-K01/K02'nin kullanıcı yüzü: yetki değişiklikleri şirket sahibinin imzası olmadan yapılamaz.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-UI-20` |\n| Epic | EPIC 8 — Web arayüzü (Flutter dashboard) |\n| Sorumlu | Arda Gül |\n| Sprint | S2–S4 (16 Kas 2026 → 6 Ara 2026) |\n| Kapsam | PoC'de tam yapılacak |\n| Önce bitmesi gerekenler | `F-CHN-01` |\n| Kaynak | ADR-K01, ADR-K02 |\n\n### Yapılacaklar (teknik)\n- S2: imza katmanı (F-UI-02 ile)\n- S4: officer listesi, 'öner' → owner imza ekranı → pending → OfficerSet ile aktif\n- Freeze node (owner imzası, herhangi bir cüzdan gönderebilir)\n- İmza öncesi alan özeti\n\n### Akış / mimari\n```\n Admin: \"officer ekle 0xAB..\" ─► pending ─► Owner cüzdanı SetOfficer imzalar\n   ─► node tx ─► OfficerSet (finalized) ─► officer aktif, UI'da yeşil\n```\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] Owner imzası olmadan officer aktif olmuyor\n- [ ] Freeze sonrası node yeni iş kabul etmiyor\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-MOB-01",
+   "parent": "z8tj1huhqq",
+   "name": "[F-MOB-01] Android hedefi ve node eşleştirme",
+   "priority": "normal",
+   "start": "2026-12-14",
+   "due": "2026-12-20",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e9",
+    "S6",
+    "poc-basit",
+    "kesilebilir",
+    "sorumlu-arda"
+   ],
+   "markdown": "**Özet:** Aynı Flutter kodundan Android derlemesi ve telefonu şirket node'una QR kod ile bağlama.\n\n**Neden önemli:** Ayrı mobil kod tabanı yazmadan mobil deneyim.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-MOB-01` |\n| Epic | EPIC 9 — Mobil onay uygulaması |\n| Sorumlu | Arda Gül |\n| Sprint | S6 (14 Ara 2026 → 20 Ara 2026) |\n| Kapsam | PoC'de basitleştirilmiş sürüm |\n\n### Yapılacaklar (teknik)\n- Android build\n- QR ile node URL eşleştirme\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] Telefon node'a QR ile bağlanıyor\n\n### Notlar\n- Takvim sıkışırsa kesilecek işler listesinde 2. sırada\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-MOB-02",
+   "parent": "z8tj1huhqq",
+   "name": "[F-MOB-02] Push bildirimi ve biyometrik kilit",
+   "priority": "normal",
+   "start": "2026-12-14",
+   "due": "2026-12-20",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e9",
+    "S6",
+    "poc-basit",
+    "kesilebilir",
+    "sorumlu-arda"
+   ],
+   "markdown": "**Özet:** Onay bekleyen rapor bildirimi ve uygulama açılışında parmak izi/yüz tanıma.\n\n**Neden önemli:** Telefon kaybolsa bile onay verilemez.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-MOB-02` |\n| Epic | EPIC 9 — Mobil onay uygulaması |\n| Sorumlu | Arda Gül |\n| Sprint | S6 (14 Ara 2026 → 20 Ara 2026) |\n| Kapsam | PoC'de basitleştirilmiş sürüm |\n\n### Yapılacaklar (teknik)\n- FCM\n- local_auth\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] Bildirimde veri yok\n- [ ] Biyometri olmadan açılmıyor\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-MOB-03",
+   "parent": "z8tj1huhqq",
+   "name": "[F-MOB-03] Kompakt inceleme ve tek dokunuş onay",
+   "priority": "normal",
+   "start": "2026-12-14",
+   "due": "2026-12-27",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e9",
+    "S6",
+    "poc-basit",
+    "kesilebilir",
+    "sorumlu-arda"
+   ],
+   "markdown": "**Özet:** Telefon ekranına uygun rapor özeti ve 'Onayla ve İmzala' akışı; hangi cihazdan onaylandığı kaydedilir.\n\n**Neden önemli:** 3 aksiyonda onay hedefinin mobil karşılığı.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-MOB-03` |\n| Epic | EPIC 9 — Mobil onay uygulaması |\n| Sorumlu | Arda Gül |\n| Sprint | S6–S7 (14 Ara 2026 → 27 Ara 2026) |\n| Kapsam | PoC'de basitleştirilmiş sürüm |\n| Kaynak | FR-H6, Fig 24 |\n\n### Yapılacaklar (teknik)\n- Kompakt review\n- WalletConnect EIP-712\n- device_id kaydı\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] SCN-10 geçiyor\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-MOB-04",
+   "parent": "z8tj1huhqq",
+   "name": "[F-MOB-04] Yayın derlemesi",
+   "priority": "low",
+   "start": "2026-12-21",
+   "due": "2026-12-27",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e9",
+    "S7",
+    "poc-basit",
+    "kesilebilir",
+    "sorumlu-arda"
+   ],
+   "markdown": "**Özet:** İmzalı Android APK; iOS yalnız geliştirici hesabı varsa.\n\n**Neden önemli:** Jüri ve test kullanıcılarına dağıtım.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-MOB-04` |\n| Epic | EPIC 9 — Mobil onay uygulaması |\n| Sorumlu | Arda Gül |\n| Sprint | S7 (21 Ara 2026 → 27 Ara 2026) |\n| Kapsam | PoC'de basitleştirilmiş sürüm |\n\n### Yapılacaklar (teknik)\n- Release APK\n- iOS opsiyonel\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] APK temiz bir telefona kuruluyor\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-TST-01",
+   "parent": "z8tj1huhqr",
+   "name": "[F-TST-01] Uçtan uca test düzeneği",
+   "priority": "high",
+   "start": "2026-12-07",
+   "due": "2026-12-13",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e10",
+    "S5",
+    "sorumlu-yigit"
+   ],
+   "markdown": "**Özet:** Demo ortamını otomatik ayağa kaldırıp iki node'u script ile kuran test çerçevesi.\n\n**Neden önemli:** Tüm senaryo testleri bunun üzerinde koşar.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-TST-01` |\n| Epic | EPIC 10 — Test, değerlendirme, dokümantasyon ve sunum |\n| Sorumlu | Muhammed Yiğit Özgül |\n| Sprint | S5 (7 Ara 2026 → 13 Ara 2026) |\n| Kapsam | PoC'de tam yapılacak |\n\n### Yapılacaklar (teknik)\n- compose up + kurulum scripti\n- LLM stub/ollama modları\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] SCN-01..02 script ile tekrarlanabilir\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-TST-02",
+   "parent": "z8tj1huhqr",
+   "name": "[F-TST-02] Senaryo testleri (SCN-01..SCN-11)",
+   "priority": "high",
+   "start": "2026-12-07",
+   "due": "2027-01-03",
+   "assign": true,
+   "tags": [
+    "embassy",
+    "e10",
+    "S5",
+    "sorumlu-yigit",
+    "tum-ekip"
+   ],
+   "markdown": "**Özet:** Plan §12.2'deki 11 senaryonun otomatik uçtan uca testleri.\n\n**Neden önemli:** Ürünün davranışının belgelenmiş kanıtı.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-TST-02` |\n| Epic | EPIC 10 — Test, değerlendirme, dokümantasyon ve sunum |\n| Sorumlu | Muhammed Yiğit Özgül + Tüm ekip |\n| Sprint | S5–S8 (7 Ara 2026 → 3 Oca 2027) |\n| Kapsam | PoC'de tam yapılacak |\n| Önce bitmesi gerekenler | `F-TST-01` |\n\n### Yapılacaklar (teknik)\n- SCN-01 eşleşme · 02 anlaşma · 03 happy path · 04 onarım · 05 ret+yeniden · 06 çevrimdışı peer · 07 süre/iptal · 08 kurcalama · 09 audit kurcalama · 10 mobil (manuel) · 11 prompt enjeksiyonu\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] 11 senaryo CI veya gece koşusunda yeşil\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-TST-03",
+   "parent": "z8tj1huhqr",
+   "name": "[F-TST-03] Veri sızıntısı testi (SC-2)",
+   "priority": "high",
+   "start": "2026-12-21",
+   "due": "2026-12-27",
+   "assign": true,
+   "tags": [
+    "embassy",
+    "e10",
+    "S7",
+    "sorumlu-furkan"
+   ],
+   "markdown": "**Özet:** Tüm çıkış trafiğini ve logları 200 iz metni için tarar; hiçbiri provider dışında görülmemeli.\n\n**Neden önemli:** 'Ham veri şirketten çıkmaz' iddiasının sayısal kanıtı.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-TST-03` |\n| Epic | EPIC 10 — Test, değerlendirme, dokümantasyon ve sunum |\n| Sorumlu | Furkan Berk |\n| Sprint | S7 (21 Ara 2026 → 27 Ara 2026) |\n| Kapsam | PoC'de tam yapılacak |\n\n### Yapılacaklar (teknik)\n- mitm proxy + tcpdump\n- Log tarama\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] 0 sentinel dışarıda\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-TST-04",
+   "parent": "z8tj1huhqr",
+   "name": "[F-TST-04] Prompt enjeksiyonu testleri",
+   "priority": "high",
+   "start": "2026-12-21",
+   "due": "2026-12-27",
+   "assign": true,
+   "tags": [
+    "embassy",
+    "e10",
+    "S7",
+    "sorumlu-furkan"
+   ],
+   "markdown": "**Özet:** Ajanı kandırmaya yönelik en az 20 saldırı metniyle sistemin dayanıklılığını ölçer ve raporlar.\n\n**Neden önemli:** Yapay zekâ ürünlerinin en çok sorgulanan riski.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-TST-04` |\n| Epic | EPIC 10 — Test, değerlendirme, dokümantasyon ve sunum |\n| Sorumlu | Furkan Berk |\n| Sprint | S7 (21 Ara 2026 → 27 Ara 2026) |\n| Kapsam | PoC'de tam yapılacak |\n| Kaynak | NFR-X6 |\n\n### Yapılacaklar (teknik)\n- ≥20 payload\n- Sonuç raporu\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] Hiçbir saldırı izinsiz araç çağrısı veya PII sızıntısı üretmiyor (SCN-11)\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-TST-05",
+   "parent": "z8tj1huhqr",
+   "name": "[F-TST-05] Arıza enjeksiyonu",
+   "priority": "high",
+   "start": "2026-12-21",
+   "due": "2026-12-27",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e10",
+    "S7",
+    "sorumlu-yigit"
+   ],
+   "markdown": "**Özet:** 10 farklı noktada kill -9, 10 dk ağ bölünmesi ve 5 dk RPC kesintisiyle veri kaybı ve çift teslim olup olmadığını ölçer.\n\n**Neden önemli:** Kurumsal müşterinin 'sunucu çökerse ne olur?' sorusunun cevabı.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-TST-05` |\n| Epic | EPIC 10 — Test, değerlendirme, dokümantasyon ve sunum |\n| Sorumlu | Muhammed Yiğit Özgül |\n| Sprint | S7 (21 Ara 2026 → 27 Ara 2026) |\n| Kapsam | PoC'de tam yapılacak |\n| Kaynak | NFR-R2 |\n\n### Yapılacaklar (teknik)\n- kill -9 x10\n- Ağ bölünmesi\n- RPC kesintisi\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] 0 kayıp, 0 çift teslim (SC-8)\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-TST-06",
+   "parent": "z8tj1huhqr",
+   "name": "[F-TST-06] Performans ölçümleri",
+   "priority": "normal",
+   "start": "2026-12-21",
+   "due": "2026-12-27",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e10",
+    "S7",
+    "sorumlu-yigit"
+   ],
+   "markdown": "**Özet:** Çalışma süresi, onay kuyruğu, zincir işlemleri, audit doğrulama ve peer API için hedef sürelerin ölçümü.\n\n**Neden önemli:** SC-11 hedeflerinin kanıtı.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-TST-06` |\n| Epic | EPIC 10 — Test, değerlendirme, dokümantasyon ve sunum |\n| Sorumlu | Muhammed Yiğit Özgül |\n| Sprint | S7 (21 Ara 2026 → 27 Ara 2026) |\n| Kapsam | PoC'de tam yapılacak |\n\n### Yapılacaklar (teknik)\n- Run ≤120 sn GPU / ≤5 dk CPU\n- 1000 raporluk kuyruk <2 sn\n- 100 tx p95 <30 sn\n- 10k audit <10 sn\n- Peer 20 rps\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] Sonuç tablosu tezde kullanılabilir\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-TST-07",
+   "parent": "z8tj1huhqr",
+   "name": "[F-TST-07] 72 saatlik dayanıklılık testi",
+   "priority": "normal",
+   "start": "2026-12-21",
+   "due": "2027-01-03",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e10",
+    "S7",
+    "sorumlu-yigit"
+   ],
+   "markdown": "**Özet:** Sistemi 72 saat boyunca 10 dakikada bir çalıştırıp bellek, disk ve hata eğilimlerini izler.\n\n**Neden önemli:** Uzun süreli çalışmada gizli sızıntıları yakalar.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-TST-07` |\n| Epic | EPIC 10 — Test, değerlendirme, dokümantasyon ve sunum |\n| Sorumlu | Muhammed Yiğit Özgül |\n| Sprint | S7–S8 (21 Ara 2026 → 3 Oca 2027) |\n| Kapsam | PoC'de tam yapılacak |\n| Kaynak | NFR-R5 |\n\n### Yapılacaklar (teknik)\n- 10 dk'da bir run\n- Metrik toplama\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] 72 saat kesintisiz, artan bellek yok\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-TST-08",
+   "parent": "z8tj1huhqr",
+   "name": "[F-TST-08] Denetim kaydı kurcalama deneyleri",
+   "priority": "normal",
+   "start": "2026-12-21",
+   "due": "2026-12-27",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e10",
+    "S7",
+    "sorumlu-yigit"
+   ],
+   "markdown": "**Özet:** 1, 2 ve 10 kaydı değiştirerek 50'şer deneme yapar; tespit oranını ölçer.\n\n**Neden önemli:** SC-6'nın kanıtı.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-TST-08` |\n| Epic | EPIC 10 — Test, değerlendirme, dokümantasyon ve sunum |\n| Sorumlu | Muhammed Yiğit Özgül |\n| Sprint | S7 (21 Ara 2026 → 27 Ara 2026) |\n| Kapsam | PoC'de tam yapılacak |\n\n### Yapılacaklar (teknik)\n- Deney scripti\n- Sonuç tablosu\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] %100 tespit\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-EVL-01",
+   "parent": "z8tj1huhqr",
+   "name": "[F-EVL-01] Değerlendirme görev seti",
+   "priority": "normal",
+   "start": "2026-12-14",
+   "due": "2026-12-20",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e10",
+    "S6",
+    "sorumlu-arda"
+   ],
+   "markdown": "**Özet:** Model karşılaştırması için 30 görevlik sentetik veri seti ve referans cevaplar.\n\n**Neden önemli:** SC-9 ölçümünün temeli.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-EVL-01` |\n| Epic | EPIC 10 — Test, değerlendirme, dokümantasyon ve sunum |\n| Sorumlu | Arda Gül |\n| Sprint | S6 (14 Ara 2026 → 20 Ara 2026) |\n| Kapsam | PoC'de tam yapılacak |\n\n### Yapılacaklar (teknik)\n- 30 görev\n- Referans hesaplamalar\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] Set ve referanslar repoda\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-EVL-02",
+   "parent": "z8tj1huhqr",
+   "name": "[F-EVL-02] Yerel ve bulut model karşılaştırması",
+   "priority": "normal",
+   "start": "2026-12-21",
+   "due": "2027-01-03",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e10",
+    "S7",
+    "sorumlu-arda"
+   ],
+   "markdown": "**Özet:** Aynı görevleri yerel model ve bir bulut modeliyle (yalnız sentetik veri, ürün dışı düzenek) çalıştırıp doğruluk ve şema uyumunu karşılaştırır.\n\n**Neden önemli:** 'Yerel model yeterince iyi mi?' sorusunun cevabı.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-EVL-02` |\n| Epic | EPIC 10 — Test, değerlendirme, dokümantasyon ve sunum |\n| Sorumlu | Arda Gül |\n| Sprint | S7–S8 (21 Ara 2026 → 3 Oca 2027) |\n| Kapsam | PoC'de tam yapılacak |\n| Önce bitmesi gerekenler | `F-EVL-01` |\n| Kaynak | SC-9 |\n\n### Yapılacaklar (teknik)\n- Ürün dışı eval düzeneği (K-09)\n- Doğruluk + şema uyumu\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] Yerel ≥%85 bulut doğruluğu, ≥%95 şema uyumu (veya sınırlılık olarak raporlanmış)\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-EVL-03",
+   "parent": "z8tj1huhqr",
+   "name": "[F-EVL-03] Kullanılabilirlik testi",
+   "priority": "normal",
+   "start": "2026-12-28",
+   "due": "2027-01-03",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e10",
+    "S8",
+    "sorumlu-arda"
+   ],
+   "markdown": "**Özet:** En az 5 katılımcıyla onay akışı testi, ekran kaydı ve SUS anketi.\n\n**Neden önemli:** SC-10'un kanıtı.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-EVL-03` |\n| Epic | EPIC 10 — Test, değerlendirme, dokümantasyon ve sunum |\n| Sorumlu | Arda Gül |\n| Sprint | S8 (28 Ara 2026 → 3 Oca 2027) |\n| Kapsam | PoC'de tam yapılacak |\n\n### Yapılacaklar (teknik)\n- Görev senaryosu\n- SUS\n- Ekran kaydı\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] SUS ≥70, onay ≤3 aksiyon (veya bulgular raporlanmış)\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-EVL-04",
+   "parent": "z8tj1huhqr",
+   "name": "[F-EVL-04] İstatistiksel analiz ve sınırlılıklar",
+   "priority": "normal",
+   "start": "2026-12-28",
+   "due": "2027-01-03",
+   "assign": false,
+   "tags": [
+    "embassy",
+    "e10",
+    "S8",
+    "sorumlu-arda"
+   ],
+   "markdown": "**Özet:** Tüm ölçümlerin analizi ve tezde yer alacak sınırlılıklar bölümü.\n\n**Neden önemli:** Tezin değerlendirme bölümü.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-EVL-04` |\n| Epic | EPIC 10 — Test, değerlendirme, dokümantasyon ve sunum |\n| Sorumlu | Arda Gül |\n| Sprint | S8 (28 Ara 2026 → 3 Oca 2027) |\n| Kapsam | PoC'de tam yapılacak |\n\n### Yapılacaklar (teknik)\n- Analiz\n- Sınırlılıklar (K-04, operator rotasyonu, EIP-1271 vb.)\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] Tez bölümü taslağı hazır\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-DOC-01",
+   "parent": "z8tj1huhqr",
+   "name": "[F-DOC-01] Kurulum ve operasyon kılavuzu",
+   "priority": "high",
+   "start": "2026-12-28",
+   "due": "2027-01-03",
+   "assign": true,
+   "tags": [
+    "embassy",
+    "e10",
+    "S8",
+    "sorumlu-furkan"
+   ],
+   "markdown": "**Özet:** Kurulum, anahtar yedeği, geri yükleme ve sorun giderme adımlarını anlatan kılavuz.\n\n**Neden önemli:** Müşterinin ve 3. kişi kurulum testinin dayanağı.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-DOC-01` |\n| Epic | EPIC 10 — Test, değerlendirme, dokümantasyon ve sunum |\n| Sorumlu | Furkan Berk |\n| Sprint | S8 (28 Ara 2026 → 3 Oca 2027) |\n| Kapsam | PoC'de tam yapılacak |\n| Kaynak | NFR-S6, SC-12 |\n\n### Yapılacaklar (teknik)\n- README\n- Operator runbook\n- THIRD_PARTY_NOTICES\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] Kılavuzla 3. kişi kurulumu yapılabiliyor\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-DOC-02",
+   "parent": "z8tj1huhqr",
+   "name": "[F-DOC-02] Üçüncü kişi kurulum denemesi",
+   "priority": "high",
+   "start": "2026-12-28",
+   "due": "2027-01-03",
+   "assign": true,
+   "tags": [
+    "embassy",
+    "e10",
+    "S8",
+    "tum-ekip"
+   ],
+   "markdown": "**Özet:** Projeyi bilmeyen birinin kılavuzla 60 dakikada kurulum yapmasını gözlemler.\n\n**Neden önemli:** SC-12'nin kanıtı.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-DOC-02` |\n| Epic | EPIC 10 — Test, değerlendirme, dokümantasyon ve sunum |\n| Sorumlu | Tüm ekip |\n| Sprint | S8 (28 Ara 2026 → 3 Oca 2027) |\n| Kapsam | PoC'de tam yapılacak |\n| Önce bitmesi gerekenler | `F-DOC-01` |\n\n### Yapılacaklar (teknik)\n- Gözlem oturumu\n- Takıldığı noktalar → kılavuz düzeltmesi\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] ≤60 dk kurulum\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-DOC-03",
+   "parent": "z8tj1huhqr",
+   "name": "[F-DOC-03] Tez yazımı",
+   "priority": "high",
+   "start": "2026-11-23",
+   "due": "2027-01-10",
+   "assign": true,
+   "tags": [
+    "embassy",
+    "e10",
+    "S3",
+    "sorumlu-furkan",
+    "tum-ekip"
+   ],
+   "markdown": "**Özet:** Tez bölümlerinin sprintler boyunca yazılması; 28 Aralık taslak, 8 Ocak final.\n\n**Neden önemli:** Mezuniyet teslimatı.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-DOC-03` |\n| Epic | EPIC 10 — Test, değerlendirme, dokümantasyon ve sunum |\n| Sorumlu | Furkan Berk + Tüm ekip |\n| Sprint | S3–S9 (23 Kas 2026 → 10 Oca 2027) |\n| Kapsam | PoC'de tam yapılacak |\n\n### Yapılacaklar (teknik)\n- Bölüm bazlı yazım\n- ADR'lerin tezde yansıtılması\n- RAD/SDD düzeltmeleri\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] Tez 8 Ocak'ta teslim\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  },
+  {
+   "code": "F-DOC-04",
+   "parent": "z8tj1huhqr",
+   "name": "[F-DOC-04] Demo, yedek video, poster ve slaytlar",
+   "priority": "high",
+   "start": "2027-01-04",
+   "due": "2027-01-15",
+   "assign": true,
+   "tags": [
+    "embassy",
+    "e10",
+    "S9",
+    "sorumlu-arda",
+    "tum-ekip"
+   ],
+   "markdown": "**Özet:** 12 dakikalık final demo scripti (Plan §16.4), yedek video, poster ve slaytlar; iki prova.\n\n**Neden önemli:** Jürinin göreceği son ürün.\n\n| Alan | Değer |\n|---|---|\n| Plan kodu | `F-DOC-04` |\n| Epic | EPIC 10 — Test, değerlendirme, dokümantasyon ve sunum |\n| Sorumlu | Arda Gül + Tüm ekip |\n| Sprint | S9–S10 (4 Oca 2027 → 15 Oca 2027) |\n| Kapsam | PoC'de tam yapılacak |\n\n### Yapılacaklar (teknik)\n- Demo scripti\n- Yedek video\n- Poster\n- Slaytlar\n- 2 prova\n\n### Bitti sayılması için (kabul kriteri)\n- [ ] 15 Ocak sunumu yapıldı\n\n### Ortak bitti tanımı\n- [ ] Birim testleri yazıldı, CI yeşil\n- [ ] Gerekli audit kayıtları yazılıyor, hata kodları kataloğa eklendi\n- [ ] PR açıklamasında plan kodu ve ilgili FR/NFR kodları var\n\n> ⚠ Mevcut kod durumu doğrulanmadı: `services/embassy-service` bu işin bir kısmını zaten içeriyor olabilir. Başlamadan önce **Gap analizi** görevinin sonucuna bakın.\n\n_Kaynak: docs/embassy/EMBASSY_NIHAI_PLAN.md (v1.1)_"
+  }
+ ]
+}
