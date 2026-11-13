@@ -34,7 +34,7 @@ func TestStructuredAIHandler_OpenAIJSONSchemaAndLegacyGuidedMigration(t *testing
 	}))
 	defer upstreamLLM.Close()
 
-	provider, err := llm.NewOpenAICompat(upstreamLLM.URL, "", "phi-3.5-mini")
+	provider, err := llm.NewOpenAICompat(upstreamLLM.URL, "phi-3.5-mini", "")
 	if err != nil {
 		t.Fatalf("NewOpenAICompat: %v", err)
 	}
@@ -135,7 +135,7 @@ func TestRunnerAssignmentWithOutputSchemaRepairsInvalidFirstTurn(t *testing.T) {
 	}))
 	defer upstreamLLM.Close()
 
-	provider, err := llm.NewOpenAICompat(upstreamLLM.URL, "", "phi-3.5-mini")
+	provider, err := llm.NewOpenAICompat(upstreamLLM.URL, "phi-3.5-mini", "")
 	if err != nil {
 		t.Fatalf("NewOpenAICompat: %v", err)
 	}

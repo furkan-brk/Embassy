@@ -74,7 +74,7 @@ func TestOpenAICompatSendsResponseFormatJSONSchema(t *testing.T) {
 		_, _ = w.Write([]byte("{\"choices\":[{\"finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"```json\\n{\\\"sku\\\":\\\"SKU-101\\\",\\\"qty\\\":42,}\\n```\"}}]}"))
 	})
 
-	p, err := NewOpenAICompat(srv.URL, "", "phi-3.5-mini")
+	p, err := NewOpenAICompat(srv.URL, "phi-3.5-mini", "")
 	if err != nil {
 		t.Fatalf("NewOpenAICompat: %v", err)
 	}
@@ -122,7 +122,7 @@ func TestOpenAICompatFallsBackWhenRuntimeRejectsJSONSchema(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	p, err := NewOpenAICompat(srv.URL, "", "phi-3.5-mini")
+	p, err := NewOpenAICompat(srv.URL, "phi-3.5-mini", "")
 	if err != nil {
 		t.Fatalf("NewOpenAICompat: %v", err)
 	}
@@ -161,7 +161,7 @@ func TestCompleteStructuredPerformsSingleRepairRetryOnSchemaViolation(t *testing
 	}))
 	defer srv.Close()
 
-	p, err := NewOpenAICompat(srv.URL, "", "phi-3.5-mini")
+	p, err := NewOpenAICompat(srv.URL, "phi-3.5-mini", "")
 	if err != nil {
 		t.Fatalf("NewOpenAICompat: %v", err)
 	}
