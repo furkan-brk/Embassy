@@ -7,8 +7,15 @@ ENV GOWORK=off
 WORKDIR /src
 
 # Source — mcpbase imports embassy-service (MCP client/introspect), which
-# in turn imports aipipeline-service; both sources must be present for the
-# replace directives to resolve.
+# in turn imports aipipeline-service; sibling go.mod files must also be
+# present when building directly from golang:1.25-alpine without go-builder.
+COPY agent-service/go.mod agent-service/go.sum agent-service/
+COPY assistant-service/go.mod assistant-service/go.sum assistant-service/
+COPY auth-service/go.mod auth-service/go.sum auth-service/
+COPY core-service/go.mod core-service/go.sum core-service/
+COPY guild-service/go.mod guild-service/go.sum guild-service/
+COPY lore-service/go.mod lore-service/go.sum lore-service/
+COPY workspace-service/go.mod workspace-service/go.sum workspace-service/
 COPY shared/ shared/
 COPY aipipeline-service/ aipipeline-service/
 COPY embassy-service/ embassy-service/
