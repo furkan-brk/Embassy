@@ -293,8 +293,9 @@ func injectStructuredSchemaPrompt(msgs []Message, rf ResponseFormat) []Message {
 	injected := false
 	for _, m := range msgs {
 		if m.Role == "system" && !injected {
-			if !strings.Contains(m.Content, "CRITICAL OUTPUT REQUIREMENT:") {
-				m.Content = strings.TrimSpace(m.Content) + "\n\n" + supp
+			s, _ := m.Content.(string)
+			if !strings.Contains(s, "CRITICAL OUTPUT REQUIREMENT:") {
+				m = TextMessage("system", strings.TrimSpace(s)+"\n\n"+supp)
 			}
 			injected = true
 		}

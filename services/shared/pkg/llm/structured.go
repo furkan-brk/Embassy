@@ -453,6 +453,47 @@ func extractMarkdownCodeBlock(s string) string {
 	return strings.TrimSpace(rest)
 }
 
+func extractBalancedObject(s string, open byte) string {
+	closeCh := byte('}')
+	if open == '[' {
+		closeCh = ']'
+	}
+	start := strings.IndexByte(s, open)
+	if start < 0 {
+		return ""
+	}
+	depth := 0
+	inStr := false
+	esc := false
+	for i := start; i < len(s); i++ {
+		c := s[i]
+		if esc {
+			esc = false
+			continue
+		}
+		if c == '\\' && inStr {
+			esc = true
+			continue
+		}
+		if c == '"' {
+			inStr = !inStr
+			continue
+		}
+		if inStr {
+			continue
+		}
+		if c == open {
+			depth++
+		} else if c == closeCh {
+			depth--
+			if depth == 0 {
+				return s[start : i+1]
+			}
+		}
+	}
+	return ""
+}
+
 func closeTruncatedJSONObject(s string) string {
 	s = strings.TrimSpace(s)
 	if !strings.HasPrefix(s, "{") {
@@ -651,7 +692,7 @@ type StructuredResponse struct {
 	Repaired       bool            `json:"repaired"`
 	Repairs        int             `json:"repairs"`
 	Violations     []string        `json:"violations,omitempty"`
-	ToolCalls      []ToolCall      `json:"tool_calls,omitempty"`
+	ToolCalls      []ContentBlock  `json:"tool_calls,omitempty"`
 	StopReason     string          `json:"stop_reason,omitempty"`
 	ResponseFormat ResponseFormat  `json:"response_format"`
 }
@@ -688,19 +729,22 @@ func CompleteStructured(
 		return nil, err
 	}
 
+	respText := resp.Text()
+	toolUses := resp.ToolUses()
+
 	// If the model requested tool calls on this turn, return them immediately so
 	// the caller's tool loop can execute the tools first.
-	if len(resp.ToolCalls) > 0 {
+	if len(toolUses) > 0 {
 		return &StructuredResponse{
-			RawText:        resp.Text,
-			ToolCalls:      resp.ToolCalls,
+			RawText:        respText,
+			ToolCalls:      toolUses,
 			StopReason:     resp.StopReason,
 			ResponseFormat: rf,
 		}, nil
 	}
 
-	extracted, ok := ExtractJSONBytes(resp.Text)
-	repairedSyntax := ok && strings.TrimSpace(resp.Text) != string(extracted)
+	extracted, ok := ExtractJSONBytes(respText)
+	repairedSyntax := ok && strings.TrimSpace(respText) != string(extracted)
 	var violations []string
 	var valErr error
 	if !ok {
@@ -713,7 +757,7 @@ func CompleteStructured(
 	if valErr == nil {
 		return &StructuredResponse{
 			Output:         extracted,
-			RawText:        resp.Text,
+			RawText:        respText,
 			Repaired:       repairedSyntax,
 			StopReason:     resp.StopReason,
 			ResponseFormat: rf,
@@ -721,28 +765,29 @@ func CompleteStructured(
 	}
 
 	// F-EXE-07: Single repair retry turn with explicit violation feedback.
-	repairPrompt := buildRepairUserMessage(resp.Text, violations, schema)
+	repairPrompt := buildRepairUserMessage(respText, violations, schema)
 	repairMsgs := make([]Message, 0, len(msgs)+2)
 	repairMsgs = append(repairMsgs, msgs...)
 	repairMsgs = append(repairMsgs,
-		Message{Role: "assistant", Content: resp.Text},
-		Message{Role: "user", Content: repairPrompt},
+		TextMessage("assistant", respText),
+		TextMessage("user", repairPrompt),
 	)
 
 	retryResp, retryErr := p.CompleteWithTools(ctxWithRF, augSystem, repairMsgs, nil)
 	if retryErr != nil {
 		return &StructuredResponse{
-			RawText:        resp.Text,
+			RawText:        respText,
 			Violations:     violations,
 			StopReason:     resp.StopReason,
 			ResponseFormat: rf,
 		}, fmt.Errorf("structured output validation failed (%v) and repair turn errored: %w", valErr, retryErr)
 	}
 
-	retryExtracted, retryOK := ExtractJSONBytes(retryResp.Text)
+	retryText := retryResp.Text()
+	retryExtracted, retryOK := ExtractJSONBytes(retryText)
 	if !retryOK {
 		return &StructuredResponse{
-			RawText:        retryResp.Text,
+			RawText:        retryText,
 			Repaired:       true,
 			Repairs:        1,
 			Violations:     []string{"repair response did not contain a valid JSON object"},
@@ -755,7 +800,7 @@ func CompleteStructured(
 	if retryValErr != nil {
 		return &StructuredResponse{
 			Output:         retryExtracted,
-			RawText:        retryResp.Text,
+			RawText:        retryText,
 			Repaired:       true,
 			Repairs:        1,
 			Violations:     retryViolations,
@@ -766,7 +811,7 @@ func CompleteStructured(
 
 	return &StructuredResponse{
 		Output:         retryExtracted,
-		RawText:        retryResp.Text,
+		RawText:        retryText,
 		Repaired:       true,
 		Repairs:        1,
 		StopReason:     retryResp.StopReason,
