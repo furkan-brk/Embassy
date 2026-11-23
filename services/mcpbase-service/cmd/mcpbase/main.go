@@ -175,7 +175,7 @@ func main() {
 		MaxBodyBytes: maxRequestBody,
 	})
 
-	startOptionalNodeEdges(edgeHandler)
+	startOptionalNodeEdges(adminHandler)
 
 	listenAddr := normalizeListenAddr(os.Getenv("EMBASSY_LISTEN_MCP"), ":"+port)
 	log.Printf("mcpbase %q serving %d tools for %s on %s", name, len(doc.Tools), upstream, listenAddr)
@@ -212,13 +212,19 @@ func listenAndServeMaybeTLS(addr string, handler http.Handler) error {
 
 // startOptionalNodeEdges starts the dedicated dashboard (:8443), peer (:9443),
 // and blob (:8098) TLS/HTTP edge listeners when configured via EMBASSY_LISTEN_*
-// environment variables (Plan §3.5, §8 F-GW-01/F-GW-04, §16.3).
-func startOptionalNodeEdges(_ http.Handler) {
+// environment variables (Plan §3.5, §8 F-GW-01/F-GW-04/F-GW-09, §16.3).
+func startOptionalNodeEdges(adminHandler *embassy.AdminHandler) {
 	if apiAddr := strings.TrimSpace(os.Getenv("EMBASSY_LISTEN_API")); apiAddr != "" {
 		addr := normalizeListenAddr(apiAddr, gateway.DefaultListenAPI)
 		// Each subsystem port in gateway.Ports is wired with a single line here
 		// as EPIC 1..7 land; nil fields use contract-first MockPorts (F-GW-04).
-		dashRouter := gateway.NewDashboardRouter(gateway.RouterConfig{})
+		var adminFacade http.Handler
+		if adminHandler != nil {
+			adminFacade = gateway.NewAdminMCPFacade(adminHandler, nil, nil, adminHandler.IsProductionMode())
+		}
+		dashRouter := gateway.NewDashboardRouter(gateway.RouterConfig{
+			AdminMCPHandler: adminFacade,
+		})
 		dashEdge := gateway.NewEdgeReverseProxy(dashRouter, gateway.EdgeConfig{
 			Surface:      gateway.SurfaceDashboard,
 			MaxBodyBytes: maxRequestBody,

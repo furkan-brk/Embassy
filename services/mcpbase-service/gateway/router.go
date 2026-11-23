@@ -7,16 +7,17 @@ import (
 	"strings"
 )
 
-// RouterConfig configures DashboardRouter (Plan §6.1, §8 F-GW-04..08).
+// RouterConfig configures DashboardRouter (Plan §6.1, §8 F-GW-04..10).
 type RouterConfig struct {
 	Auth            *WalletAuthGuard
 	Resolver        *NodeRoleResolver
 	Ports           Ports
 	Audit           AuditSink
-	HealthMonitor   *HealthMonitor // Optional live HealthMonitor (F-GW-06)
-	SetupWizard     *SetupWizard   // Optional cold-start SetupWizard (F-GW-08)
-	EventsHandler   http.Handler   // Optional custom SSE handler (F-GW-05)
-	AdminMCPHandler http.Handler   // Optional custom /admin/mcp handler (F-GW-09)
+	HealthMonitor   *HealthMonitor        // Optional live HealthMonitor (F-GW-06)
+	SetupWizard     *SetupWizard          // Optional cold-start SetupWizard (F-GW-08)
+	EventsHandler   http.Handler          // Optional custom SSE handler (F-GW-05)
+	PushNotifier    *ApprovalPushNotifier // Optional zero-data push notifier (F-GW-10)
+	AdminMCPHandler http.Handler          // Optional custom /admin/mcp handler (F-GW-09)
 }
 
 // DashboardRouter implements the Plan §6.1 REST facade over subsystem ports,
@@ -31,6 +32,7 @@ type DashboardRouter struct {
 	healthMonitor *HealthMonitor
 	setupWizard   *SetupWizard
 	eventsHandler http.Handler
+	pushNotifier  *ApprovalPushNotifier
 	adminMCP      http.Handler
 	handler       http.Handler
 }
@@ -38,7 +40,10 @@ type DashboardRouter struct {
 // NewDashboardRouter constructs a DashboardRouter with contract-first mock
 // fallbacks for any unconfigured subsystem port.
 func NewDashboardRouter(cfg RouterConfig) *DashboardRouter {
-	memAudit := NewMemoryAuditRecorder()
+	memAudit, ok := cfg.Audit.(*MemoryAuditRecorder)
+	if !ok || memAudit == nil {
+		memAudit = NewMemoryAuditRecorder()
+	}
 	audit := cfg.Audit
 	if audit == nil {
 		audit = memAudit
@@ -52,10 +57,14 @@ func NewDashboardRouter(cfg RouterConfig) *DashboardRouter {
 	})
 	setupWiz := cfg.SetupWizard
 	if setupWiz == nil {
+		// Production default uses full Plan §7 Argon2id parameters (t=3, m=64MiB, p=2).
 		setupWiz, _ = NewSetupWizard(SetupWizardConfig{
-			Audit:   audit,
-			FastKDF: true,
+			Audit: audit,
 		})
+	}
+	pushNotif := cfg.PushNotifier
+	if pushNotif == nil {
+		pushNotif = NewApprovalPushNotifier(nil, audit)
 	}
 	dr := &DashboardRouter{
 		auth:          cfg.Auth,
@@ -67,6 +76,7 @@ func NewDashboardRouter(cfg RouterConfig) *DashboardRouter {
 		healthMonitor: cfg.HealthMonitor,
 		setupWizard:   setupWiz,
 		eventsHandler: cfg.EventsHandler,
+		pushNotifier:  pushNotif,
 		adminMCP:      cfg.AdminMCPHandler,
 	}
 	dr.handler = RecoverAndCatalogMiddleware(rbac.Wrap(http.HandlerFunc(dr.dispatch)))
@@ -642,7 +652,13 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 15. ADMIN JSON-RPC (§6.1 /admin/mcp)
+	// 15. PUSH DEVICES (F-GW-10, F-MOB-01)
+	if cleanPath == "/api/v1/devices/register" && method == http.MethodPost {
+		dr.pushNotifier.HandleRegisterDevice(w, r)
+		return
+	}
+
+	// 16. ADMIN JSON-RPC (§6.1 /admin/mcp)
 	if cleanPath == "/admin/mcp" && method == http.MethodPost {
 		if dr.adminMCP != nil {
 			dr.adminMCP.ServeHTTP(w, r)

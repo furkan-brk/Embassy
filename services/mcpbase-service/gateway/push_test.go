@@ -44,19 +44,26 @@ func TestFGW10_GatewayApprovalPushNotifierZeroDataAndJWTFetchFlow(t *testing.T) 
 
 	_, resolver, auth, auditRec := buildTestRoleFixture(t, false)
 	notifier := NewApprovalPushNotifier(sender, auditRec)
+	router := NewDashboardRouter(RouterConfig{
+		Auth:         auth,
+		Resolver:     resolver,
+		Audit:        auditRec,
+		PushNotifier: notifier,
+	})
+	jwtNow := time.Now().UTC()
+	officerJWT, err := auth.mintJWT(testOfficerWallet, string(RoleOfficer), jwtNow, jwtNow, jwtNow.Add(15*time.Minute))
+	if err != nil {
+		t.Fatalf("mintJWT: %v", err)
+	}
 
-	// Step 1: Officer registers device_id via HandleRegisterDevice.
+	// Step 1: Officer registers device_id via POST /api/v1/devices/register through DashboardRouter + RBAC.
 	regBody := `{"device_id":"android-officer-dev-01","fcm_token":"fcm-device-tok-99"}`
 	regReq := httptest.NewRequest(http.MethodPost, "/api/v1/devices/register", bytes.NewBufferString(regBody))
-	regReq = regReq.WithContext(WithAuthClaims(regReq.Context(), &AuthClaims{
-		Wallet:   testOfficerWallet,
-		Role:     string(RoleOfficer),
-		NodeAddr: testNodeOperatorWallet,
-	}))
+	regReq.Header.Set("Authorization", "Bearer "+officerJWT)
 	regRec := httptest.NewRecorder()
-	notifier.HandleRegisterDevice(regRec, regReq)
+	router.ServeHTTP(regRec, regReq)
 	if regRec.Code != http.StatusOK {
-		t.Fatalf("HandleRegisterDevice status = %d, body = %s", regRec.Code, regRec.Body.String())
+		t.Fatalf("POST /api/v1/devices/register status = %d, body = %s", regRec.Code, regRec.Body.String())
 	}
 
 	// Step 2: Trigger push notification for 2 pending reports.
@@ -103,15 +110,6 @@ func TestFGW10_GatewayApprovalPushNotifierZeroDataAndJWTFetchFlow(t *testing.T) 
 
 	// Step 5: Officer device uses its JWT to fetch the actual pending reports
 	// from the node's /api/v1/approvals endpoint.
-	router := NewDashboardRouter(RouterConfig{
-		Auth:     auth,
-		Resolver: resolver,
-		Audit:    auditRec,
-	})
-	officerJWT, err := auth.mintJWT(testOfficerWallet, string(RoleOfficer), now, now, now.Add(15*time.Minute))
-	if err != nil {
-		t.Fatalf("mintJWT: %v", err)
-	}
 	fetchReq := httptest.NewRequest(http.MethodGet, "/api/v1/approvals", nil)
 	fetchReq.Header.Set("Authorization", "Bearer "+officerJWT)
 	fetchRec := httptest.NewRecorder()

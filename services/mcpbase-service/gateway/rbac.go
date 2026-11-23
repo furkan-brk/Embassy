@@ -464,6 +464,9 @@ var DefaultRouteMatrix = []RoutePermission{
 	{Method: http.MethodPost, Pattern: "/api/v1/audit/export", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleAuditor}},
 	{Method: http.MethodGet, Pattern: "/api/v1/events", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
 
+	// PUSH DEVICES (F-GW-10, F-MOB-01: Officer registers mobile/web device_id for zero-data push)
+	{Method: http.MethodPost, Pattern: "/api/v1/devices/register", AllowedRoles: []Role{RoleOfficer}},
+
 	// ADMIN JSON-RPC (§6.1, §8 F-GW-09: Operator surface, but approve_report is blocked!)
 	{Method: http.MethodPost, Pattern: "/admin/mcp", AllowedRoles: []Role{RoleOperator}},
 }

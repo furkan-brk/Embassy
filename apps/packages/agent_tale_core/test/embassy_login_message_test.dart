@@ -5,7 +5,9 @@ import 'package:agent_tale_core/auth/embassy_login_message.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('formatEmbassyLoginMessage matches shared Go test vectors (Plan §7 F-GW-02)', () {
+  test(
+      'formatEmbassyLoginMessage matches shared Go test vectors (Plan §7 F-GW-02)',
+      () {
     final file = File(
       '../../../services/shared/pkg/walletauth/testdata/embassy_login_vectors.json',
     );

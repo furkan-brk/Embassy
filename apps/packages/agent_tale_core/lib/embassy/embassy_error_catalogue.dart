@@ -83,7 +83,8 @@ class EmbassyErrorCatalogue {
           'Administrators and Operators are not permitted to approve reports.',
       nextStepEn: 'Sign in with an on-chain registered Officer wallet.',
       messageTr: 'Düğüm yöneticileri (Admin/Operator) rapor onaylayamaz.',
-      nextStepTr: 'Zincirde kayıtlı bir Yetkili (Officer) cüzdanıyla giriş yapın.',
+      nextStepTr:
+          'Zincirde kayıtlı bir Yetkili (Officer) cüzdanıyla giriş yapın.',
     ),
     codeAgreementNotActive: EmbassyErrorEntry(
       code: codeAgreementNotActive,
@@ -131,7 +132,8 @@ class EmbassyErrorCatalogue {
       messageEn: 'An internal node error occurred.',
       nextStepEn: 'Check node logs with the request ID.',
       messageTr: 'Düğüm içinde beklenmeyen bir hata oluştu.',
-      nextStepTr: 'İstek kimliği (request_id) ile düğüm kayıtlarını kontrol edin.',
+      nextStepTr:
+          'İstek kimliği (request_id) ile düğüm kayıtlarını kontrol edin.',
     ),
     codeLlmUnreachable: EmbassyErrorEntry(
       code: codeLlmUnreachable,
@@ -219,13 +221,10 @@ class EmbassyErrorCatalogue {
     codeSetupInvalidState: EmbassyErrorEntry(
       code: codeSetupInvalidState,
       httpStatus: 409,
-      messageEn:
-          'Setup operation is not permitted in the current node state.',
+      messageEn: 'Setup operation is not permitted in the current node state.',
       nextStepEn: 'Check /setup/status and proceed from the active setup step.',
-      messageTr:
-          'Bu kurulum adımı düğümün mevcut durumunda çalıştırılamaz.',
-      nextStepTr:
-          '/setup/status üzerinden aktif kurulum adımını kontrol edin.',
+      messageTr: 'Bu kurulum adımı düğümün mevcut durumunda çalıştırılamaz.',
+      nextStepTr: '/setup/status üzerinden aktif kurulum adımını kontrol edin.',
     ),
     codeRpcUnreachable: EmbassyErrorEntry(
       code: codeRpcUnreachable,

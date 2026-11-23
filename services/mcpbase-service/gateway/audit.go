@@ -53,7 +53,7 @@ const (
 	AuditEventLinkRevoked           = "LINK_REVOKED"
 	AuditEventJobCreated            = "JOB_CREATED"
 	AuditEventJobAccepted           = "JOB_ACCEPTED"
-	AuditEventJobRejected           = "JOB_REJECTJA"
+	AuditEventJobRejected           = "JOB_REJECTED"
 	AuditEventJobCompleted          = "JOB_COMPLETED"
 	AuditEventIntegrityVerified     = "INTEGRITY_VERIFIED"
 	AuditEventIntegrityFailure      = "INTEGRITY_FAILURE"

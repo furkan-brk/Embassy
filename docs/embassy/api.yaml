@@ -743,6 +743,13 @@ paths:
       responses:
         "200":
           description: text/event-stream
+  /api/v1/devices/register:
+    post:
+      operationId: devices_register
+      summary: Register Officer device_id for zero-data FCM / Web Push approval notifications (F-GW-10 / F-MOB-01)
+      responses:
+        "200":
+          description: Device registered
   /admin/mcp:
     post:
       operationId: admin_mcp_rpc

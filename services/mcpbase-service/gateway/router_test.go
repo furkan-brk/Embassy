@@ -50,7 +50,7 @@ func TestFGW04_Step1_AllSection61EndpointsWorkWithContractFirstMocks(t *testing.
 		}
 
 		t.Run(perm.Method+"_"+perm.Pattern, func(t *testing.T) {
-			req := httptest.NewRequest(perm.Method, reqPath, strings.NewReader(`{"name":"demo","decision":"accept"}`))
+			req := httptest.NewRequest(perm.Method, reqPath, strings.NewReader(`{"name":"demo","decision":"accept","device_id":"demo-dev-01"}`))
 			req = req.WithContext(WithAuthClaims(req.Context(), &AuthClaims{
 				Wallet:   wallet,
 				Role:     string(role),
