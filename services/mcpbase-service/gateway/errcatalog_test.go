@@ -1,0 +1,156 @@
+package gateway
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// TestFGW07_Step1_AllCatalogEntriesValidAndLocalized verifies F-GW-07 Step 1 & §7:
+//   - Every Plan §16.1 core code and EPIC 3 gateway code is present in the
+//     catalogue with a valid HTTP status, EN message/next_step, TR message/next_step,
+//     and transitional "error" mirror field.
+//   - Every typed Err* sentinel resolves via errors.Is and WriteError.
+func TestFGW07_Step1_AllCatalogEntriesValidAndLocalized(t *testing.T) {
+	requiredSection161Codes := []string{
+		ErrCodeAuthFailed,
+		ErrCodeWalletBlocked,
+		ErrCodeRoleMissing,
+		ErrCodeRPCUnreachable,
+		ErrCodeLLMUnreachable,
+		ErrCodeSSRFBlocked,
+		ErrCodeSpecParse,
+		ErrCodePeerUntrusted,
+		ErrCodeTermsMismatch,
+		ErrCodeAgreementNotActive,
+		ErrCodeQuotaExhausted,
+		ErrCodeToolDenied,
+		ErrCodeSignatureInvalid,
+		ErrCodeReportVoid,
+		ErrCodeHashMismatch,
+		ErrCodeStorageFull,
+		ErrCodeUnsupportedVersion,
+		ErrCodePayloadTooLarge,
+		ErrCodeRateLimited,
+		ErrCodeForbiddenRoute,
+		ErrCodeAdminCannotApprove,
+		ErrCodeOfficerPendingChain,
+		ErrCodeSetupInvalidState,
+		ErrCodePassphraseTooShort,
+		ErrCodeNotFound,
+		ErrCodeBadRequest,
+		ErrCodeInternal,
+	}
+
+	entries := CatalogEntries()
+	if len(entries) != len(requiredSection161Codes) {
+		t.Fatalf("CatalogEntries count = %d, want %d", len(entries), len(requiredSection161Codes))
+	}
+
+	for _, code := range requiredSection161Codes {
+		t.Run(code, func(t *testing.T) {
+			statusEN, bodyEN := LookupError(code, "en-US", "req-test-123")
+			if statusEN < 400 || statusEN > 599 {
+				t.Fatalf("%s: invalid HTTP status %d", code, statusEN)
+			}
+			if bodyEN.Code != code || bodyEN.Message == "" || bodyEN.NextStep == "" || bodyEN.RequestID != "req-test-123" {
+				t.Fatalf("%s: incomplete EN ErrorBody: %+v", code, bodyEN)
+			}
+			if bodyEN.Error != bodyEN.Message {
+				t.Fatalf("%s: transitional Error field %q != Message %q", code, bodyEN.Error, bodyEN.Message)
+			}
+
+			statusTR, bodyTR := LookupError(code, "tr-TR,tr;q=0.9", "req-test-123")
+			if statusTR != statusEN {
+				t.Fatalf("%s: TR status %d != EN status %d", code, statusTR, statusEN)
+			}
+			if bodyTR.Message == "" || bodyTR.NextStep == "" || bodyTR.Message == bodyEN.Message {
+				t.Fatalf("%s: expected distinct Turkish Message, got TR=%q EN=%q", code, bodyTR.Message, bodyEN.Message)
+			}
+		})
+	}
+}
+
+// TestFGW07_Step2_UnknownErrorsAndPanicsMapToInternalWithoutStackTrace verifies
+// F-GW-07 Step 2 & §8:
+//   - Unknown Go errors and panics map to 500 INTERNAL + request_id.
+//   - Internal error strings, file names, and stack traces NEVER appear in the
+//     HTTP response body.
+func TestFGW07_Step2_UnknownErrorsAndPanicsMapToInternalWithoutStackTrace(t *testing.T) {
+	// 1. Unknown raw error via WriteError -> 500 INTERNAL, secret internal details redacted.
+	reqErr := httptest.NewRequest(http.MethodGet, "/api/v1/node", nil)
+	reqErr = reqErr.WithContext(WithRequestID(reqErr.Context(), "req-secret-err-01"))
+	recErr := httptest.NewRecorder()
+	WriteError(recErr, reqErr, errors.New("sqlite3: disk I/O error at /data/embassy.db:goroutine 42 [running] runtime/debug.Stack"))
+
+	if recErr.Code != http.StatusInternalServerError {
+		t.Fatalf("unknown error status = %d, want 500", recErr.Code)
+	}
+	rawBody := recErr.Body.String()
+	for _, forbidden := range []string{"sqlite3", "/data/embassy.db", "goroutine", "runtime/debug", ".go:"} {
+		if strings.Contains(rawBody, forbidden) {
+			t.Fatalf("500 response leaked internal detail %q: %s", forbidden, rawBody)
+		}
+	}
+	var errBody ErrorBody
+	if err := json.Unmarshal([]byte(rawBody), &errBody); err != nil {
+		t.Fatalf("decode 500 ErrorBody: %v", err)
+	}
+	if errBody.Code != ErrCodeInternal || errBody.RequestID != "req-secret-err-01" {
+		t.Fatalf("unexpected 500 ErrorBody: %+v", errBody)
+	}
+
+	// 2. Panic inside handler wrapped by RecoverAndCatalogMiddleware -> 500 INTERNAL, no stack trace.
+	panicHandler := RecoverAndCatalogMiddleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		panic("secret-key-0xdeadbeef-panicked at internal/storage/keyring.go:99")
+	}))
+	reqPanic := httptest.NewRequest(http.MethodGet, "/api/v1/node", nil)
+	recPanic := httptest.NewRecorder()
+	panicHandler.ServeHTTP(recPanic, reqPanic)
+
+	if recPanic.Code != http.StatusInternalServerError {
+		t.Fatalf("panic recovery status = %d, want 500", recPanic.Code)
+	}
+	panicRaw := recPanic.Body.String()
+	for _, forbidden := range []string{"secret-key", "0xdeadbeef", "keyring.go", "goroutine", "panic"} {
+		if strings.Contains(panicRaw, forbidden) {
+			t.Fatalf("panic response leaked internal detail %q: %s", forbidden, panicRaw)
+		}
+	}
+}
+
+// TestFGW07_Step3_CatalogJSONExportMatchesCommittedFile verifies F-GW-07 Step 3:
+//   - ExportCatalogJSON() matches testdata/error_catalogue.json byte-for-byte
+//     so Go and Flutter/Dart stay locked to the exact same error catalogue.
+func TestFGW07_Step3_CatalogJSONExportMatchesCommittedFile(t *testing.T) {
+	exported, err := ExportCatalogJSON()
+	if err != nil {
+		t.Fatalf("ExportCatalogJSON: %v", err)
+	}
+	path := filepath.Join("testdata", "error_catalogue.json")
+	if os.Getenv("EMBASSY_WRITE_ERROR_CATALOG") == "1" {
+		if err := os.MkdirAll("testdata", 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, exported, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	committed, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read %s: %v", path, err)
+	}
+	// Normalize CRLF vs LF on Windows git checkouts before comparing.
+	normExported := bytes.ReplaceAll(exported, []byte("\r\n"), []byte("\n"))
+	normCommitted := bytes.ReplaceAll(committed, []byte("\r\n"), []byte("\n"))
+	if !bytes.Equal(normExported, normCommitted) {
+		t.Fatalf("testdata/error_catalogue.json is out of sync with errcatalog.go!\ngot:\n%s\nwant:\n%s",
+			string(normCommitted), string(normExported))
+	}
+}

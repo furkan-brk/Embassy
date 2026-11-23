@@ -1,0 +1,18 @@
+[
+  {
+    "name": "node-a-requester-login",
+    "nodeAddr": "0x1111111111111111111111111111111111111111",
+    "walletAddr": "0xAbCDEF0123456789AbcDef0123456789aBCdEf01",
+    "nonce": "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+    "issued": "2026-11-23T19:00:00Z",
+    "expectedMessage": "Agent Tale Embassy login\nNode: 0x1111111111111111111111111111111111111111\nWallet: 0xabcdef0123456789abcdef0123456789abcdef01\nNonce: a1b2c3d4e5f60718293a4b5c6d7e8f90\nIssued: 2026-11-23T19:00:00Z"
+  },
+  {
+    "name": "node-b-provider-login",
+    "nodeAddr": "0x2222222222222222222222222222222222222222",
+    "walletAddr": "0x9876543210fedcba9876543210fedcba98765432",
+    "nonce": "00112233445566778899aabbccddeeff",
+    "issued": "2026-11-23T21:30:45Z",
+    "expectedMessage": "Agent Tale Embassy login\nNode: 0x2222222222222222222222222222222222222222\nWallet: 0x9876543210fedcba9876543210fedcba98765432\nNonce: 00112233445566778899aabbccddeeff\nIssued: 2026-11-23T21:30:45Z"
+  }
+]

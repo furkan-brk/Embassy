@@ -1,0 +1,218 @@
+[
+  {
+    "code": "ADMIN_CANNOT_APPROVE",
+    "http_status": 403,
+    "message_en": "Administrators and Operators are not permitted to approve reports.",
+    "next_step_en": "Sign in with an on-chain registered Officer wallet.",
+    "message_tr": "Düğüm yöneticileri (Admin/Operator) rapor onaylayamaz.",
+    "next_step_tr": "Zincirde kayıtlı bir Yetkili (Officer) cüzdanıyla giriş yapın."
+  },
+  {
+    "code": "AGREEMENT_NOT_ACTIVE",
+    "http_status": 409,
+    "message_en": "Agreement is not active.",
+    "next_step_en": "Check status/validity.",
+    "message_tr": "Anlaşma aktif durumda değil.",
+    "next_step_tr": "Anlaşma durumunu ve geçerlilik süresini kontrol edin."
+  },
+  {
+    "code": "AUTH_FAILED",
+    "http_status": 401,
+    "message_en": "Authentication failed.",
+    "next_step_en": "Reconnect wallet and retry.",
+    "message_tr": "Kimlik doğrulama başarısız oldu.",
+    "next_step_tr": "Cüzdanınızı yeniden bağlayıp tekrar deneyin."
+  },
+  {
+    "code": "BAD_REQUEST",
+    "http_status": 400,
+    "message_en": "Invalid request payload or parameters.",
+    "next_step_en": "Verify request fields and retry.",
+    "message_tr": "Geçersiz istek gövdesi veya parametreler.",
+    "next_step_tr": "İstek alanlarını kontrol edip tekrar deneyin."
+  },
+  {
+    "code": "FORBIDDEN_ROUTE",
+    "http_status": 403,
+    "message_en": "Route is not accessible on this port.",
+    "next_step_en": "Use the designated port for this endpoint.",
+    "message_tr": "Bu rotaya bu port üzerinden erişilemez.",
+    "next_step_tr": "İlgili servis için ayrılmış portu kullanın."
+  },
+  {
+    "code": "HASH_MISMATCH",
+    "http_status": 422,
+    "message_en": "Report does not match the anchored hash.",
+    "next_step_en": "Dispute raised automatically.",
+    "message_tr": "Rapor özeti zincirdeki mühürlü özetle eşleşmiyor.",
+    "next_step_tr": "Otomatik itiraz (dispute) kaydı oluşturuldu."
+  },
+  {
+    "code": "INTERNAL",
+    "http_status": 500,
+    "message_en": "An internal node error occurred.",
+    "next_step_en": "Check node logs with the request ID.",
+    "message_tr": "Düğüm içinde beklenmeyen bir hata oluştu.",
+    "next_step_tr": "İstek kimliği (request_id) ile düğüm kayıtlarını kontrol edin."
+  },
+  {
+    "code": "LLM_UNREACHABLE",
+    "http_status": 503,
+    "message_en": "LLM runtime is unreachable.",
+    "next_step_en": "Check Ollama at Settings \u003e LLM.",
+    "message_tr": "Yerel LLM çalışma zamanına ulaşılamıyor.",
+    "next_step_tr": "Ayarlar \u003e LLM bölümünden Ollama durumunu kontrol edin."
+  },
+  {
+    "code": "NOT_FOUND",
+    "http_status": 404,
+    "message_en": "Requested resource was not found.",
+    "next_step_en": "Check the endpoint path and identifier.",
+    "message_tr": "İstenen kaynak bulunamadı.",
+    "next_step_tr": "Adresi ve kaynak kimliğini kontrol edin."
+  },
+  {
+    "code": "OFFICER_PENDING_ONCHAIN",
+    "http_status": 403,
+    "message_en": "Officer registration is awaiting finalized on-chain confirmation.",
+    "next_step_en": "Wait for the OfficerSet transaction to finalize on Monad.",
+    "message_tr": "Yetkili (Officer) kaydı zincirde kesinleşme (finalized) bekliyor.",
+    "next_step_tr": "OfficerSet işleminin zincirde kesinleşmesini bekleyin."
+  },
+  {
+    "code": "PASSPHRASE_TOO_SHORT",
+    "http_status": 400,
+    "message_en": "Vault passphrase must be at least 12 characters.",
+    "next_step_en": "Choose a strong passphrase with 12 or more characters.",
+    "message_tr": "Kasa parolası en az 12 karakter olmalıdır.",
+    "next_step_tr": "12 veya daha fazla karakterden oluşan güçlü bir parola girin."
+  },
+  {
+    "code": "PAYLOAD_TOO_LARGE",
+    "http_status": 413,
+    "message_en": "Request body exceeds the 2 MB limit.",
+    "next_step_en": "Reduce the payload size below 2 MB and retry.",
+    "message_tr": "İstek gövdesi 2 MB sınırını aşıyor.",
+    "next_step_tr": "İstek boyutunu 2 MB altına düşürüp tekrar deneyin."
+  },
+  {
+    "code": "PEER_UNTRUSTED",
+    "http_status": 409,
+    "message_en": "Peer is not trusted.",
+    "next_step_en": "Pair the peer first.",
+    "message_tr": "Karşı düğüm güvenilir olarak eşleştirilmemiş.",
+    "next_step_tr": "Önce karşı düğümle eşleşme (pairing) yapın."
+  },
+  {
+    "code": "QUOTA_EXHAUSTED",
+    "http_status": 409,
+    "message_en": "Maximum number of runs reached.",
+    "next_step_en": "Propose a new agreement.",
+    "message_tr": "Maksimum çalıştırma sayısına ulaşıldı.",
+    "next_step_tr": "Yeni bir anlaşma önerin."
+  },
+  {
+    "code": "RATE_LIMITED",
+    "http_status": 429,
+    "message_en": "Rate limit exceeded for this IP address.",
+    "next_step_en": "Wait briefly before sending more requests.",
+    "message_tr": "Bu IP adresi için istek hız sınırı aşıldı.",
+    "next_step_tr": "Yeni istek göndermeden önce kısa bir süre bekleyin."
+  },
+  {
+    "code": "REPORT_VOID",
+    "http_status": 409,
+    "message_en": "Agreement expired before decision.",
+    "next_step_en": "—",
+    "message_tr": "Karar verilmeden önce anlaşma süresi doldu.",
+    "next_step_tr": "—"
+  },
+  {
+    "code": "ROLE_MISSING",
+    "http_status": 403,
+    "message_en": "This wallet has no role on this node.",
+    "next_step_en": "Ask the Administrator.",
+    "message_tr": "Bu cüzdanın bu düğümde tanımlı bir rolü yok.",
+    "next_step_tr": "Düğüm yöneticisiyle iletişime geçin."
+  },
+  {
+    "code": "RPC_UNREACHABLE",
+    "http_status": 503,
+    "message_en": "Blockchain RPC is unreachable.",
+    "next_step_en": "Check RPC URL in Settings.",
+    "message_tr": "Blokzincir RPC noktasına ulaşılamıyor.",
+    "next_step_tr": "Ayarlar \u003e RPC adresini kontrol edin."
+  },
+  {
+    "code": "SETUP_INVALID_STATE",
+    "http_status": 409,
+    "message_en": "Setup operation is not permitted in the current node state.",
+    "next_step_en": "Check /setup/status and proceed from the active setup step.",
+    "message_tr": "Bu kurulum adımı düğümün mevcut durumunda çalıştırılamaz.",
+    "next_step_tr": "/setup/status üzerinden aktif kurulum adımını kontrol edin."
+  },
+  {
+    "code": "SIGNATURE_INVALID",
+    "http_status": 400,
+    "message_en": "Signature could not be verified.",
+    "next_step_en": "Sign again with the officer wallet.",
+    "message_tr": "Kriptografik imza doğrulanamadı.",
+    "next_step_tr": "Yetkili (Officer) cüzdanıyla yeniden imzalayın."
+  },
+  {
+    "code": "SPEC_PARSE",
+    "http_status": 422,
+    "message_en": "Specification could not be parsed.",
+    "next_step_en": "Fix the spec and re-import.",
+    "message_tr": "API spesifikasyonu ayrıştırılamadı.",
+    "next_step_tr": "Spesifikasyon dosyasını düzeltip yeniden içe aktarın."
+  },
+  {
+    "code": "SSRF_BLOCKED",
+    "http_status": 400,
+    "message_en": "Target address is not allow-listed.",
+    "next_step_en": "Add the range in Settings.",
+    "message_tr": "Hedef adres izin verilen ağ aralığında değil.",
+    "next_step_tr": "Ayarlar bölümünden CIDR aralığını ekleyin."
+  },
+  {
+    "code": "STORAGE_FULL",
+    "http_status": 507,
+    "message_en": "Storage is full; operation refused.",
+    "next_step_en": "Free disk space.",
+    "message_tr": "Depolama alanı dolu; işlem reddedildi.",
+    "next_step_tr": "Disk alanı açın."
+  },
+  {
+    "code": "TERMS_MISMATCH",
+    "http_status": 409,
+    "message_en": "Terms do not match the on-chain record.",
+    "next_step_en": "Reject the proposal.",
+    "message_tr": "Anlaşma şartları zincirdeki kayıtla eşleşmiyor.",
+    "next_step_tr": "Anlaşma önerisini reddedin."
+  },
+  {
+    "code": "TOOL_DENIED",
+    "http_status": 403,
+    "message_en": "Tool is not allowed for agents.",
+    "next_step_en": "Reclassify or choose another tool.",
+    "message_tr": "Bu aracın ajanlar tarafından çağrılmasına izin verilmiyor.",
+    "next_step_tr": "Veri sınıfını güncelleyin veya başka bir araç seçin."
+  },
+  {
+    "code": "UNSUPPORTED_VERSION",
+    "http_status": 400,
+    "message_en": "Peer API version not supported.",
+    "next_step_en": "Upgrade the node.",
+    "message_tr": "Peer API sürümü desteklenmiyor.",
+    "next_step_tr": "Düğüm yazılımını güncelleyin."
+  },
+  {
+    "code": "WALLET_BLOCKED",
+    "http_status": 429,
+    "message_en": "Too many attempts.",
+    "next_step_en": "Try again in 15 minutes.",
+    "message_tr": "Çok fazla hatalı giriş denemesi.",
+    "next_step_tr": "15 dakika sonra tekrar deneyin."
+  }
+]

@@ -1,0 +1,752 @@
+openapi: 3.0.3
+info:
+  title: Agent Tale Embassy Node — Dashboard & Admin REST API
+  version: 1.1.0
+  description: >
+    Plan §6.1 Dashboard REST API specification served at https://node:8443/api/v1
+    (plus /health and /admin/mcp). All error responses conform to Plan §16.1
+    ErrorBody: {code, message, next_step, request_id, error}.
+servers:
+  - url: https://localhost:8443
+    description: On-prem Embassy Node TLS 1.3 Dashboard Edge (:8443)
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ErrorBody:
+      type: object
+      required: [code, message, next_step, request_id]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        next_step:
+          type: string
+        request_id:
+          type: string
+        error:
+          type: string
+          description: Transitional compatibility mirror of message (F-GW-04 §4)
+security:
+  - bearerAuth: []
+paths:
+  /setup/init:
+    post:
+      operationId: setup_init_root
+      summary: Initialize node vault with Argon2id passphrase (>=12 chars; uninitialized -> locked)
+      security: []
+      responses:
+        "200":
+          description: SetupStatus
+  /setup/keys:
+    post:
+      operationId: setup_keys_root
+      summary: Generate and AES-256-GCM seal X25519, Ed25519, operator secp256k1, and JWT keys (locked -> keys_ready)
+      security: []
+      responses:
+        "200":
+          description: SetupStatus
+  /setup/owner-typed-data:
+    get:
+      operationId: setup_owner_typed_data_root
+      summary: Build EIP-712 RegisterNode typed data and digest for Owner wallet signature
+      security: []
+      responses:
+        "200":
+          description: EIP-712 RegisterNode TypedData
+  /setup/register:
+    post:
+      operationId: setup_register_root
+      summary: Verify Owner EIP-712 signature and submit EmbassyRegistry v2 registration (keys_ready -> registering -> registered)
+      security: []
+      responses:
+        "200":
+          description: SetupStatus
+  /setup/status:
+    get:
+      operationId: setup_status_root
+      summary: Get current node setup state (uninitialized, locked, keys_ready, registering, registered)
+      security: []
+      responses:
+        "200":
+          description: SetupStatus
+  /api/v1/setup/init:
+    post:
+      operationId: setup_init
+      summary: Initialize node vault with Argon2id passphrase (>=12 chars; uninitialized -> locked)
+      security: []
+      responses:
+        "200":
+          description: SetupStatus
+  /api/v1/setup/keys:
+    post:
+      operationId: setup_keys
+      summary: Generate and AES-256-GCM seal X25519, Ed25519, operator secp256k1, and JWT keys (locked -> keys_ready)
+      security: []
+      responses:
+        "200":
+          description: SetupStatus
+  /api/v1/setup/owner-typed-data:
+    get:
+      operationId: setup_owner_typed_data
+      summary: Build EIP-712 RegisterNode typed data and digest for Owner wallet signature
+      security: []
+      responses:
+        "200":
+          description: EIP-712 RegisterNode TypedData
+  /api/v1/setup/register:
+    post:
+      operationId: setup_register
+      summary: Verify Owner EIP-712 signature and submit EmbassyRegistry v2 registration (keys_ready -> registering -> registered)
+      security: []
+      responses:
+        "200":
+          description: SetupStatus
+  /api/v1/setup/status:
+    get:
+      operationId: setup_status
+      summary: Get current node setup state (uninitialized, locked, keys_ready, registering, registered)
+      security: []
+      responses:
+        "200":
+          description: SetupStatus
+  /health:
+    get:
+      operationId: get_root_health
+      summary: Public node health probe
+      security: []
+      responses:
+        "200":
+          description: NodeHealthDTO
+  /api/v1/health:
+    get:
+      operationId: get_api_health
+      summary: NodeHealthDTO {mcp, llm, rpc, peers[], outbox, queue, lastAudit}
+      security: []
+      responses:
+        "200":
+          description: NodeHealthDTO
+  /api/v1/auth/nonce:
+    post:
+      operationId: auth_get_nonce
+      summary: Issue single-use 5-minute login challenge nonce
+      security: []
+      responses:
+        "200":
+          description: "{nonce, message, issuedAt, expiresAt}"
+        "400":
+          description: Invalid wallet address
+        "429":
+          description: WALLET_BLOCKED
+  /api/v1/auth/verify:
+    post:
+      operationId: auth_verify_signature
+      summary: Verify EIP-191 personal_sign signature and issue 30m HS256 JWT
+      security: []
+      responses:
+        "200":
+          description: "{token, role, expiresAt}"
+        "401":
+          description: AUTH_FAILED
+        "403":
+          description: ROLE_MISSING
+        "429":
+          description: WALLET_BLOCKED
+  /api/v1/auth/refresh:
+    post:
+      operationId: auth_refresh_token
+      summary: Refresh HS256 JWT within the 8-hour session ceiling
+      responses:
+        "200":
+          description: "{token, expiresAt}"
+        "401":
+          description: AUTH_FAILED
+  /api/v1/node:
+    get:
+      operationId: node_get_identity
+      summary: Node identity, addresses, key_version, contract addresses
+      responses:
+        "200":
+          description: Node identity info
+  /api/v1/node/register:
+    post:
+      operationId: node_register
+      summary: Register node on EmbassyRegistry v2 with Owner EIP-712 signature
+      responses:
+        "200":
+          description: Registration submitted
+  /api/v1/node/update:
+    post:
+      operationId: node_update
+      summary: Update node endpoint or display name (Operator only)
+      responses:
+        "200":
+          description: Update submitted
+  /api/v1/node/freeze:
+    post:
+      operationId: node_freeze
+      summary: Emergency freeze node on-chain with Owner EIP-712 signature
+      responses:
+        "200":
+          description: Node frozen
+  /api/v1/settings:
+    get:
+      operationId: settings_get
+      summary: Get LLM, defaultDataClass, notifications, and allowed CIDRs
+      responses:
+        "200":
+          description: Settings object
+    put:
+      operationId: settings_put
+      summary: Update node settings (Operator only)
+      responses:
+        "200":
+          description: Updated settings
+  /api/v1/officers:
+    get:
+      operationId: officers_list
+      summary: List officers and role assignments
+      responses:
+        "200":
+          description: Officer list
+    put:
+      operationId: officers_update
+      summary: Propose or update officer role assignments (Owner / Operator)
+      responses:
+        "200":
+          description: Updated officer assignments
+  /api/v1/mcp/services/import:
+    post:
+      operationId: mcp_import_service
+      summary: Import OpenAPI/Swagger specification preview
+      responses:
+        "200":
+          description: ImportResultDTO preview
+  /api/v1/mcp/services/import/confirm:
+    post:
+      operationId: mcp_confirm_import
+      summary: Confirm imported MCP tools and data classifications
+      responses:
+        "200":
+          description: Import confirmed
+  /api/v1/mcp/services/discover:
+    post:
+      operationId: mcp_discover_services
+      summary: Discover candidate services across allow-listed CIDRs
+      responses:
+        "200":
+          description: CandidateSpecDTO list
+  /api/v1/mcp/services/{id}/resync:
+    post:
+      operationId: mcp_resync_service
+      summary: Resynchronize an imported service specification
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Resync result
+  /api/v1/mcp/tools:
+    get:
+      operationId: mcp_list_tools
+      summary: List catalogued MCP tools filtered by data class or agent allowance
+      parameters:
+        - name: class
+          in: query
+          schema:
+            type: string
+        - name: agent
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Tool list
+  /api/v1/mcp/tools/{id}:
+    patch:
+      operationId: mcp_update_tool
+      summary: Update tool dataClass and agentAllowed flag
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated tool
+  /api/v1/mcp/tools/{id}/test:
+      post:
+        operationId: mcp_test_tool
+        summary: Execute a non-persistent 2KB masked test call against an MCP tool
+        parameters:
+          - name: id
+            in: path
+            required: true
+            schema:
+              type: string
+        responses:
+          "200":
+            description: "{status, ms, preview}"
+  /api/v1/peers:
+    get:
+      operationId: peers_list
+      summary: List paired peer nodes
+      responses:
+        "200":
+          description: Peer list
+  /api/v1/peers/pair:
+    post:
+      operationId: peers_pair
+      summary: Initiate pairing request with a peer node
+      responses:
+        "200":
+          description: Pairing initiated
+  /api/v1/peers/{wallet}/confirm:
+    post:
+      operationId: peers_confirm
+      summary: Confirm inbound pairing request from peer wallet
+      parameters:
+        - name: wallet
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Peer trusted
+  /api/v1/peers/{wallet}/revoke:
+    post:
+      operationId: peers_revoke
+      summary: Revoke trust for peer wallet
+      parameters:
+        - name: wallet
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Peer revoked
+  /api/v1/directory:
+    get:
+      operationId: directory_list
+      summary: List on-chain node directory with link indicators
+      responses:
+        "200":
+          description: Directory list
+  /api/v1/templates:
+    get:
+      operationId: templates_list
+      summary: List report templates
+      responses:
+        "200":
+          description: Template list
+    post:
+      operationId: templates_create
+      summary: Create a new report template (Officer only)
+      responses:
+        "200":
+          description: Created template
+  /api/v1/templates/{id}/versions:
+    get:
+      operationId: templates_list_versions
+      summary: List versions of a report template
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Template versions
+    post:
+      operationId: templates_create_version
+      summary: Create a new version of a report template (Officer only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Created template version
+  /api/v1/agreements:
+    get:
+      operationId: agreements_list
+      summary: List report agreements filtered by status and counterparty
+      responses:
+        "200":
+          description: Agreement list
+    post:
+      operationId: agreements_propose
+      summary: Propose a new report agreement with Requester Officer EIP-712 signature
+      responses:
+        "200":
+          description: Agreement proposed
+  /api/v1/agreements/drafts:
+    post:
+      operationId: agreements_create_draft
+      summary: Save wizard intermediate draft locally (no on-chain write)
+      responses:
+        "200":
+          description: Draft saved
+  /api/v1/agreements/{id}:
+    get:
+      operationId: agreements_get
+      summary: Get agreement detail
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Agreement detail
+  /api/v1/agreements/{id}/decision:
+    post:
+      operationId: agreements_decide
+      summary: Submit Provider Officer accept or reject decision (EIP-712)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Decision submitted
+  /api/v1/agreements/{id}/withdraw:
+    post:
+      operationId: agreements_withdraw
+      summary: Withdraw a Proposed agreement (Requester Officer)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Agreement withdrawn
+  /api/v1/agreements/{id}/cancel-request:
+    post:
+      operationId: agreements_cancel_request
+      summary: Request mutual cancellation of an Active agreement (Officer)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Cancellation requested
+  /api/v1/agreements/{id}/change-request:
+    post:
+      operationId: agreements_change_request
+      summary: Send change request comment on a Proposed agreement (Officer)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Change request sent
+  /api/v1/agreements/{id}/lore:
+    patch:
+      operationId: agreements_set_lore
+      summary: Toggle automatic Lore ingestion on verified reports (Requester Officer)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Lore toggle updated
+  /api/v1/agreements/{id}/assignments:
+    post:
+      operationId: assignments_create
+      summary: Bind local agent prompt, tool allow-list, and cron to an active agreement (Operator)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Assignment created
+  /api/v1/assignments/{id}/trigger:
+    post:
+      operationId: assignments_trigger
+      summary: Trigger a manual or dry-run execution of an assignment (Operator)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Run triggered
+  /api/v1/runs:
+    get:
+      operationId: runs_list
+      summary: List agent runs for an assignment (digest-only traces)
+      responses:
+        "200":
+          description: Run list
+  /api/v1/runs/{id}:
+    get:
+      operationId: runs_get
+      summary: Get single agent run with digest-only tool trace
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Run detail
+  /api/v1/approvals:
+    get:
+      operationId: approvals_list
+      summary: List pending report drafts awaiting Officer review
+      responses:
+        "200":
+          description: Page<ReportReviewDTO>
+  /api/v1/approvals/{reportId}:
+    get:
+      operationId: approvals_get
+      summary: Get report draft review detail (Officer only)
+      parameters:
+        - name: reportId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ReportReviewDTO
+  /api/v1/approvals/{reportId}/decision:
+    post:
+      operationId: approvals_decide
+      summary: Submit Officer approve, reject, or reject_rerun decision (Admin/Operator forbidden)
+      parameters:
+        - name: reportId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Decision recorded
+        "403":
+          description: ADMIN_CANNOT_APPROVE or OFFICER_PENDING_ONCHAIN
+  /api/v1/outbox:
+    get:
+      operationId: outbox_list
+      summary: List outbound delivery envelopes
+      responses:
+        "200":
+          description: Outbox envelope list
+  /api/v1/outbox/{id}/retry:
+    post:
+      operationId: outbox_retry
+      summary: Manually retry a Dead outbox envelope (Operator)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Envelope reset to Pending
+  /api/v1/inbound:
+    get:
+      operationId: inbound_list
+      summary: List inbound received reports
+      responses:
+        "200":
+          description: Inbound report list
+  /api/v1/inbound/{id}:
+    get:
+      operationId: inbound_get
+      summary: Get inbound verified report metadata
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Inbound report detail
+  /api/v1/inbound/{id}/download:
+    get:
+      operationId: inbound_download
+      summary: Download verified inbound report payload (Requester Officer only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Verified report download
+  /api/v1/inbound/{id}/dispute:
+    post:
+      operationId: inbound_dispute
+      summary: Raise manual dispute on a verified-with-violations inbound report (Requester Officer)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Dispute submitted
+  /api/v1/inbound/{id}/lore:
+    post:
+      operationId: inbound_add_lore
+      summary: Ingest verified report into local Lore index (Requester Officer)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Added to Lore
+    delete:
+      operationId: inbound_remove_lore
+      summary: Remove report chunks from local Lore index (Requester Officer)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Removed from Lore
+  /api/v1/links:
+    get:
+      operationId: links_list
+      summary: List directional tool links
+      responses:
+        "200":
+          description: Tool link list
+    post:
+      operationId: links_create
+      summary: Propose a new directional tool link (Operator)
+      responses:
+        "200":
+          description: Link proposed
+  /api/v1/links/{id}/decision:
+    post:
+      operationId: links_decide
+      summary: Accept, counter, or reject a proposed tool link (Operator)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Link decision submitted
+  /api/v1/links/{id}/grant:
+    post:
+      operationId: links_grant
+      summary: Update unilateral tool grant on an active link (Operator)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Grant updated
+  /api/v1/links/{id}/revoke:
+    post:
+      operationId: links_revoke
+      summary: Revoke an active tool link (Operator)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Link revoked
+  /api/v1/jobs:
+    get:
+      operationId: jobs_list
+      summary: List remote tool execution jobs
+      responses:
+        "200":
+          description: Job list
+    post:
+      operationId: jobs_create
+      summary: Manually dispatch a remote tool execution job (Operator)
+      responses:
+        "200":
+          description: Job created
+  /api/v1/audit:
+    get:
+      operationId: audit_query
+      summary: Query hash-chained audit trail entries
+      responses:
+        "200":
+          description: Audit entry list
+  /api/v1/audit/verify:
+    post:
+      operationId: audit_verify
+      summary: Verify hash-chain integrity across an entry range
+      responses:
+        "200":
+          description: Integrity verification report
+  /api/v1/audit/export:
+    post:
+      operationId: audit_export
+      summary: Export Ed25519-signed audit entries in JSON or CSV format
+      responses:
+        "200":
+          description: Signed audit export
+  /api/v1/events:
+    get:
+      operationId: events_stream
+      summary: Server-Sent Events (SSE) live stream backed by IAuditLog.Subscribe (Last-Event-ID)
+      responses:
+        "200":
+          description: text/event-stream
+  /admin/mcp:
+    post:
+      operationId: admin_mcp_rpc
+      summary: Operator JSON-RPC 2.0 admin console surface (approve_report forbidden)
+      responses:
+        "200":
+          description: JSON-RPC 2.0 response
