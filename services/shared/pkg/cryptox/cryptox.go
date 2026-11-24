@@ -188,6 +188,11 @@ func NewX25519() (priv, pub []byte, err error) {
 	return priv, pub, nil
 }
 
+// X25519PublicKey returns the public point for a private scalar.
+func X25519PublicKey(priv []byte) ([]byte, error) {
+	return curve25519.X25519(priv, curve25519.Basepoint)
+}
+
 // X25519 computes the shared secret, refusing the all-zero output a
 // low-order peer point produces (RFC 7748 §6.1).
 func X25519(priv, peerPub []byte) ([]byte, error) {

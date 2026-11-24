@@ -160,3 +160,14 @@ func TestNewKeyPairs(t *testing.T) {
 		t.Fatal("fresh X25519 pairs disagree")
 	}
 }
+
+func TestX25519PublicKeyMatchesNewX25519(t *testing.T) {
+	priv, pub, err := NewX25519()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := X25519PublicKey(priv)
+	if err != nil || !bytes.Equal(got, pub) {
+		t.Fatalf("pub = %x, want %x (%v)", got, pub, err)
+	}
+}
