@@ -66,6 +66,11 @@ Durum        : v1.1 — K-01/K-02/K-03 kapatıldı (ADR); diğer kararlar ekip o
 > Bu belgedeki §3.4 "yeni `embassy-node` modülü" yerleşimi ve EPIC sahiplikleri **mevcut kodla eşleştirilmeli**
 > (gap analizi: hangi F-kodu zaten var / kısmen var / yok). Gap analizi tamamlanana kadar §3.4 hedef mimari
 > olarak okunmalı, yeni modül açılmamalıdır.
+>
+> **v1.2 GÜNCELLEMESİ (24 Kas 2026):** Gap analizi tamamlandı → `docs/embassy/00-gap-analizi.md`.
+> K-04..K-12 S0 varsayılan kuralıyla plan önerileri doğrultusunda kapatıldı; gap analizinden çıkan
+> K-13 (yerleşim + veritabanı) ve K-14 (onay kimliği geçişi) eklendi → `docs/embassy/adr/ADR-K04..K14`.
+> Uygulanan yerleşim ADR-K13'tür: §3.4 "hedef mimari" olarak kalır, kod mevcut servislerde büyür.
 
 ---
 
@@ -309,6 +314,10 @@ IKeyringVault        storage             federation,delivery,chain,gw    Yiğit
 ```
 
 ### 3.4 Go paket yapısı ve import kuralı
+
+> **Uygulanan yerleşim: ADR-K13** (24 Kas 2026). Aşağıdaki yeni modül hedef mimari olarak okunur;
+> kod `services/embassy-service` + `services/mcpbase-service` + `services/shared/pkg/{canon,cryptox,elog,embassyports}`
+> içinde büyür, yeni Go modülü açılmaz.
 
 Önerilen yeni modül (mevcut `services/` go.work düzenine eklenir):
 
@@ -1502,42 +1511,51 @@ YENİ R17 Ollama tool calling kararsızlığı      Orta      LLMAdapter'da tool
        yasak, değişiklik/replace yasak, THIRD_PARTY_NOTICES + image içi lisans dosyaları; CI kapısı.
        Yeniden açılma koşulu: kapalı kaynak ticari binary dağıtımı.
 
-⚠K-04  ONAY/RECEIPT SÜRESİ VS. BİTİŞ
+✔K-04  ONAY/RECEIPT SÜRESİ VS. BİTİŞ — KAPANDI → ADR-K04 (S0 varsayılan kuralı, 24 Kas 2026)
        RAD UC-15 PRE-1: "approval happened before expiry" ise teslim edilebilir; ama Registry
        anchorReport "Active and not expired" ister. Süre bitimine yakın onaylanan rapor anchor
        edilemez. ÖNERİ: kabul et (rapor Void olur) ve teze sınırlama olarak yaz; ya da
        anchorReport'a 24 sa grace ekle. PoC: grace YOK (basit).
 
-⚠K-05  ÇALIŞTIRMA SAYACI NEREDE SAYILIR?
+✔K-05  ÇALIŞTIRMA SAYACI NEREDE SAYILIR? — KAPANDI → ADR-K05 (S0 varsayılan kuralı, 24 Kas 2026)
        Kontrat: confirmReceipt run limitine sayılır. Node: CheckRunAllowed "below run limit";
        UC-14: rerun sadece onayda hak tüketir. ÖNERİ: on-chain kaynak = confirmed; yerel kontrol =
        runs_approved + runs_pending_delivery < maxRuns (onaysız/başarısız run hak tüketmez).
 
-⚠K-06  CSV KANONİK FORMU
+✔K-06  CSV KANONİK FORMU — KAPANDI → ADR-K06 (S0 varsayılan kuralı, 24 Kas 2026)
        SDD/RAD "JCS over canonical form" der; CSV için tanım yok. ÖNERİ: CSV → [{col: typedValue}]
        satır dizisi → JCS → SHA256. Teslim edilen dosya CSV, hash'lenen JSON görünümü.
 
-⚠K-07  audit_entries.anchor_tx GÜNCELLEMESİ
+✔K-07  audit_entries.anchor_tx GÜNCELLEMESİ — KAPANDI → ADR-K07 (S0 varsayılan kuralı, 24 Kas 2026)
        BEFORE UPDATE trigger her güncellemeyi engeller; ama anchor_tx sonradan yazılır.
        ÖNERİ: ayrı `audit_anchors(idx PK, head_hash, tx_hash, anchored_at)` tablosu (20 tablo
        sayısı korunursa chain_checkpoint ile birleştirme ya da tez şemasında "21. tablo" notu).
 
-⚠K-08  FLUTTER CÜZDAN KÜTÜPHANESİ
+✔K-08  FLUTTER CÜZDAN KÜTÜPHANESİ — KAPANDI → ADR-K08 (S0 varsayılan kuralı, 24 Kas 2026)
        Web: EIP-1193 (window.ethereum) JS interop; Mobil: Reown AppKit. Paket lisanslarını S0'da
        lisans kapısından geçirin.
 
-⚠K-09  BULUT LLM: PoC'de "GELECEK" ama SC-9 karşılaştırma ister.
+✔K-09  BULUT LLM: PoC'de "GELECEK" ama SC-9 karşılaştırma ister. — KAPANDI → ADR-K09 (S0 varsayılan kuralı, 24 Kas 2026)
        ÖNERİ: Bulut adaptörü ÜRÜN olarak kapalı/yok; değerlendirme harness'ı (eval/) sentetik veri
        üzerinde ayrı bir istemciyle bulut modeli çağırır. Tezde net ayrım yazılır.
 
-⚠K-10  NFR-R4 "configured number of confirmations" (RAD) vs. SDD "finalized tag".
+✔K-10  NFR-R4 "configured number of confirmations" (RAD) vs. SDD "finalized tag". — KAPANDI → ADR-K10 (S0 varsayılan kuralı, 24 Kas 2026)
        ÖNERİ: SDD geçerli; RAD'ın sonraki sürümünde düzeltme notu.
 
-⚠K-11  Approval imza mesajında reportId
+✔K-11  Approval imza mesajında reportId — KAPANDI → ADR-K11 (S0 varsayılan kuralı, 24 Kas 2026)
        SDD tuple'ı (contentHash, agreementId, decision, timestamp) — reportId yok. Aynı içerikli iki
        rapor imzayı yeniden kullanabilir. ÖNERİ: reportId mesaja eklenir (Bölüm 7).
 
-⚠K-12  Saf requester node'da LLM opsiyonel → health "llm: disabled" geçerli durum olmalı (UC-01 2b).
+✔K-12  Saf requester node'da LLM opsiyonel → health "llm: disabled" geçerli durum olmalı (UC-01 2b). — KAPANDI → ADR-K12 (S0 varsayılan kuralı, 24 Kas 2026)
+
+✔K-13  KOD YERLEŞİMİ + VERİTABANI (gap analizinden) — KAPANDI → ADR-K13
+       Yeni Go modülü yok: embassy-service (federasyon/anlaşma) + mcpbase-service (düğüm) genişler,
+       ortak kod shared/pkg/{canon,cryptox,elog,embassyports}. Postgres/GORM kalır, sürümlü SQL
+       migration; SQLite yalnız "tek düğüm demo" notu. Flutter: agent_tale_embassy_ui + main_embassy.dart.
+
+✔K-14  ONAY KİMLİĞİ GEÇİŞİ (gap analizinden) — KAPANDI → ADR-K14
+       ADMIN_WALLETS / MCP_ADMIN_TOKEN yolu yalnız geliştirmede (EMBASSY_DEV_KEYS, EMBASSY_ENV=prod'da
+       approve_report kapalı); hedef Officer EIP-712 imzası (F-DLV-02); embassyjobs operatör onayı F-GW-03b.
 ```
 
 ---

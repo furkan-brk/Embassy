@@ -19,7 +19,7 @@ void main() {
   group('jcs', () {
     for (final tc in vectors['jcs'] as List<dynamic>) {
       final m = tc as Map<String, dynamic>;
-      test(m['name'], () {
+      test(m['name'] as String, () {
         expect(embassyCanonicalize(jsonDecode(m['input'] as String)),
             m['canonical']);
       });
@@ -29,8 +29,7 @@ void main() {
   test('numbers use the ECMAScript format', () {
     for (final tc in vectors['numbers'] as List<dynamic>) {
       final m = tc as Map<String, dynamic>;
-      expect(embassyCanonicalize(jsonDecode(m['input'] as String)),
-          m['output'],
+      expect(embassyCanonicalize(jsonDecode(m['input'] as String)), m['output'],
           reason: m['input'] as String);
     }
   });
