@@ -431,3 +431,25 @@ func TestConstantTimeTokenEqual(t *testing.T) {
 		t.Fatal("two empty strings must not compare equal — otherwise a missing token accepts a missing header")
 	}
 }
+
+// F-EXE-07: a failed run (e.g. output that broke its schema twice) cannot be
+// approved and delivered; the operator rejects or re-runs it.
+func TestAdminApproveReportRefusesFailedRun(t *testing.T) {
+	store := newTestStore(t)
+	seeded := seedReport(t, store, Report{State: StateReportPendingApproval, Status: StatusFailed, LastError: "schema repair failed"})
+	admin := NewAdminHandler(store, nil, "fake", "fake-model")
+
+	res, err := admin.CallTool(context.Background(), ToolApproveReport, map[string]any{
+		"report_id": seeded.UID, "approved_by": "operator@acme",
+	})
+	if err != nil {
+		t.Fatalf("approve_report: %v", err)
+	}
+	if !res.IsError {
+		t.Fatal("approving a failed run must be refused")
+	}
+	stored, _, _ := store.LoadReport(seeded.UID)
+	if stored.State != StateReportPendingApproval || stored.ApprovedBy != "" {
+		t.Fatalf("failed report changed: state=%q approvedBy=%q", stored.State, stored.ApprovedBy)
+	}
+}

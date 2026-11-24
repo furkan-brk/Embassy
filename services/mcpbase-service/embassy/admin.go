@@ -348,6 +348,11 @@ func (h *AdminHandler) approveReport(ctx context.Context, args map[string]any) (
 		if r.State != StateReportPendingApproval {
 			return fmt.Errorf("report is %s, not %s", r.State, StateReportPendingApproval)
 		}
+		// A failed run (including output that broke its schema twice,
+		// F-EXE-07) must never be delivered: reject it or re-run it.
+		if r.Status == StatusFailed {
+			return fmt.Errorf("report run failed (%s); reject it or run the assignment again", r.LastError)
+		}
 		now := time.Now().UTC()
 		r.State = StateReportApproved
 		r.ApprovedBy = approvedBy

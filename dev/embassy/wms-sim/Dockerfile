@@ -1,8 +1,8 @@
 FROM python:3.12-alpine
 
 WORKDIR /app
-COPY openapi.json /app/openapi.json
-COPY server.py /app/server.py
+COPY openapi.json wms_data.py server.py /app/
+RUN mkdir -p /data
 
 EXPOSE 8080
 

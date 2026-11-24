@@ -188,7 +188,7 @@ func (r *Runner) ensureSchemaCompliance(
 		return retryResp.Text(), "", fmt.Errorf("schema repair failed: output is not valid JSON")
 	}
 	if _, retryValErr := llm.ValidateStructuredJSON(retryExtracted, schema); retryValErr != nil {
-		return string(retryExtracted), "", retryValErr
+		return string(retryExtracted), "", fmt.Errorf("schema repair failed: %w", retryValErr)
 	}
 	return string(retryExtracted), "repaired structured output on retry 1", nil
 }
@@ -201,7 +201,9 @@ func (r *Runner) finish(report Report, summary, lastErr string) (Report, error) 
 	}
 	report.FinishedAt = time.Now().UTC()
 	report.State = StateReportPendingApproval
-	if r.autoApprove {
+	// Auto-approve only ever applies to a run that worked; a failed run waits
+	// for the operator, who can reject or re-run it but not approve it.
+	if r.autoApprove && report.Status == StatusSuccess {
 		report.State = StateReportApproved
 	}
 	// OutputJSON carries a structured result when the model produced one;

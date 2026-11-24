@@ -14,7 +14,7 @@ import os
 import sys
 import urllib.error
 import urllib.request
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 FOUNDRY_HOST_URL = os.environ.get("FOUNDRY_HOST_URL", "http://host.docker.internal:5272").rstrip("/")
 DEFAULT_ALIAS = os.environ.get("EMBASSY_LLM_MODEL", "phi-3.5-mini")
@@ -184,6 +184,9 @@ class BridgeHandler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    server = HTTPServer(("0.0.0.0", LISTEN_PORT), BridgeHandler)
+    # One thread per request: a long model call must not block /v1/models
+    # health checks or a second caller.
+    server = ThreadingHTTPServer(("0.0.0.0", LISTEN_PORT), BridgeHandler)
+    server.daemon_threads = True
     sys.stderr.write(f"[foundry-bridge] Listening on 0.0.0.0:{LISTEN_PORT} -> {FOUNDRY_HOST_URL}\n")
     server.serve_forever()

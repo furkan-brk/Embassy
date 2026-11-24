@@ -112,3 +112,55 @@ func TestFromEnvPlatformBehaviourUnchanged(t *testing.T) {
 		t.Fatalf("err = %v, want ErrNoBaseURL", err)
 	}
 }
+
+// A base URL that is itself a hosted API is a cloud provider on a node,
+// whatever LLM_PROVIDER says.
+func TestFromNodeEnvCloudBaseURLNeedsOptIn(t *testing.T) {
+	for _, tc := range []struct{ provider, url string }{
+		{"openai", "https://api.openai.com/v1"},
+		{"openai_compat", "https://my-res.openai.azure.com/openai/v1"},
+		{"", "https://openrouter.ai/api/v1"},
+		{"ollama", "https://api.groq.com/openai/v1"},
+	} {
+		t.Run(tc.provider+" "+tc.url, func(t *testing.T) {
+			clearAllLLMEnv(t)
+			t.Setenv("LLM_PROVIDER", tc.provider)
+			t.Setenv("LLM_BASE_URL", tc.url)
+			t.Setenv("LLM_API_KEY", "sk-x")
+			if _, err := FromNodeEnv(); !errors.Is(err, ErrCloudDisabled) {
+				t.Fatalf("err = %v, want ErrCloudDisabled", err)
+			}
+			t.Setenv("EMBASSY_LLM_CLOUD_ENABLED", "true")
+			if _, err := FromNodeEnv(); err != nil {
+				t.Fatalf("with opt-in: %v", err)
+			}
+		})
+	}
+}
+
+func TestIsCloudLLMEndpoint(t *testing.T) {
+	for url, want := range map[string]bool{
+		"https://api.openai.com/v1":         true,
+		"https://eu.api.openai.com/v1":      true,
+		"https://API.OpenAI.com./v1":        true,
+		"http://ollama:11434/v1":            false,
+		"http://vllm.internal:8000/v1":      false,
+		"https://notapi.openai.com.evil/v1": false,
+		"https://evilapi.openai.com/v1":     false,
+		"::not a url":                       false,
+	} {
+		if got := IsCloudLLMEndpoint(url); got != want {
+			t.Errorf("IsCloudLLMEndpoint(%q) = %v, want %v", url, got, want)
+		}
+	}
+}
+
+// The platform resolver does not apply the node host rule.
+func TestFromEnvAllowsCloudBaseURLOnPlatform(t *testing.T) {
+	clearAllLLMEnv(t)
+	t.Setenv("LLM_PROVIDER", "openai")
+	t.Setenv("LLM_BASE_URL", "https://api.openai.com/v1")
+	if _, err := FromEnv(); err != nil {
+		t.Fatalf("FromEnv: %v", err)
+	}
+}

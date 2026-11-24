@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"github.com/google/jsonschema-go/jsonschema"
 )
 
 // ResponseFormatType identifies the OpenAI / vLLM structured output mode.
@@ -545,9 +547,11 @@ func closeTruncatedJSONObject(s string) string {
 }
 
 // ValidateStructuredJSON checks whether data is valid JSON and, when schemaRaw
-// is non-empty, validates it against the JSON Schema (checking `type`,
-// `required`, `properties`, `additionalProperties`, `enum`, and nested objects
-// or array items). It returns the list of human-readable schema violations.
+// is non-empty, validates it against the schema with a full JSON Schema
+// draft 2020-12 (and draft-07) validator (F-EXE-05). It returns
+// human-readable violations: the validator's verdict first, then any extra
+// type/required/enum/additionalProperties findings from a tree walk, so a
+// repair turn (F-EXE-07) can tell the model everything that is wrong at once.
 func ValidateStructuredJSON(data []byte, schemaRaw json.RawMessage) ([]string, error) {
 	trimmed := bytes.TrimSpace(data)
 	if len(trimmed) == 0 {
@@ -564,11 +568,25 @@ func ValidateStructuredJSON(data []byte, schemaRaw json.RawMessage) ([]string, e
 	if err := json.Unmarshal(schemaRaw, &schema); err != nil {
 		return nil, fmt.Errorf("invalid schema JSON: %w", err)
 	}
-	violations := validateJSONValue("$", val, schema)
-	if len(violations) > 0 {
-		return violations, fmt.Errorf("json schema validation failed: %s", strings.Join(violations, "; "))
+	var full jsonschema.Schema
+	if err := json.Unmarshal(schemaRaw, &full); err != nil {
+		return nil, fmt.Errorf("invalid JSON Schema: %w", err)
 	}
-	return nil, nil
+	resolved, err := full.Resolve(nil)
+	if err != nil {
+		return nil, fmt.Errorf("invalid JSON Schema: %w", err)
+	}
+	verdict := resolved.Validate(val)
+	walk := validateJSONValue("$", val, schema)
+	if verdict == nil && len(walk) == 0 {
+		return nil, nil
+	}
+	var violations []string
+	if verdict != nil {
+		violations = append(violations, verdict.Error())
+	}
+	violations = append(violations, walk...)
+	return violations, fmt.Errorf("json schema validation failed: %s", strings.Join(violations, "; "))
 }
 
 func validateJSONValue(path string, val any, schema map[string]any) []string {
