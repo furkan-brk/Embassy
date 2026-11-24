@@ -21,6 +21,10 @@ RUN apk --no-cache add ca-certificates tzdata && \
     addgroup -S appgroup && adduser -S appuser -G appgroup
 WORKDIR /app
 COPY --from=builder /out/service .
+# ADR-K03 L3/L4: third-party notices, LGPL/GPL texts and the exact source.
+ARG SOURCE_COMMIT=unknown
+COPY licenses/ /licenses/
+RUN printf 'Agent Tale source: https://github.com/furkan-brk/Agent-Tale/tree/%s\n' "$SOURCE_COMMIT" > /licenses/SOURCE
 RUN chown appuser:appgroup ./service
 USER appuser
 EXPOSE 8086
