@@ -32,6 +32,7 @@ import (
 	"github.com/agenttale/shared/pkg/config"
 	"github.com/agenttale/shared/pkg/database"
 	"github.com/agenttale/shared/pkg/embassyblob"
+	"github.com/agenttale/shared/pkg/embassydb"
 	"github.com/agenttale/shared/pkg/httpserver"
 	"github.com/agenttale/shared/pkg/middleware"
 	"github.com/agenttale/shared/pkg/models"
@@ -214,6 +215,15 @@ func migrate() {
 		&models.EmbassyLink{}, &models.EmbassyScopeList{}, &models.EmbassyToolPolicy{}, &models.EmbassyAudit{},
 		&models.EmbassyBlobSigUsed{}, &models.EmbassyRateBucket{}); err != nil {
 		log.Fatalf("embassyjobs: migrate: %v", err)
+	}
+	// Plan §4 tables are owned by versioned SQL (F-STO-01, ADR-K13), not
+	// AutoMigrate. A database newer than this binary stops the start.
+	applied, err := embassydb.Migrate(context.Background(), database.DB)
+	if err != nil {
+		log.Fatalf("embassyjobs: embassy schema: %v", err)
+	}
+	if len(applied) > 0 {
+		log.Printf("embassyjobs: applied embassy schema migrations %v", applied)
 	}
 }
 
