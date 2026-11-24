@@ -114,3 +114,21 @@ ve model `get_remote_job` ile sorar. Link kapsamı, operatör politikası ve kar
 - **Tuzak:** `ToolSet.SpendCost` `default:1` taşır — GORM sıfır değeri `1` yazar. Sync `Create`'ten sonra `spend_cost = 0` yazar; yeni kod aynısını yapmalı.
 - **Açık:** Legend'de çağrı 25 sn'den uzun beklemez (HITL pause ile iş bitene kadar bekleme yapılmadı); agent sohbetinden
   uçtan uca doğrulama canlı yığında koşulmadı.
+
+## Depolama katmanı (dalga 2: F-FND-02, F-STO-01..05)
+
+- **Sözleşmeler:** `shared/pkg/embassyports` — SDD adlarıyla 23 arayüz + DTO + typed hata; `mocks/` `go generate` ile
+  üretilir, eskiyse test kırılır. İmzalar plandan/koddan; SDD Bölüm 4 ile karşılaştırılmadı.
+- **Şema:** `shared/pkg/embassydb/migrations/0001_init.sql` — plan §4'ün 20 tablosu + `embassy_audit_anchors` (ADR-K07),
+  hepsi `embassy_` önekli. Sahibi SQL; bu tablolar AutoMigrate'e **eklenmez**. Audit tabloları tetikleyiciyle append-only
+  (Postgres'te TRUNCATE dahil).
+- **Koşucu:** `embassydb.Migrate` — ileri yönlü, sürüm + checksum tablosu (`embassy_schema_migrations`), her migration kendi
+  transaction'ında, Postgres advisory lock. DB binary'den yeniyse `ErrSchemaTooNew` → `embassyjobs` açılmaz.
+- **Repository:** `embassydb.Repository.WithTx` + aggregate repo'ları; `Save` `version=0` → insert, aksi halde
+  `WHERE version=?` → 0 satır `ErrConflict`.
+- **Dosya:** `shared/pkg/atomicfs` — temp → fsync → rename → dizin fsync. `embassyblob.DirStore` daha önce fsync'siz
+  yazıyordu (düzeldi); mcpbase `FileStore` da buradan yazıyor.
+- **Anahtarlar:** `shared/pkg/keyring.Vault` — amaç başına ayrı 32 B anahtar (Ed25519, X25519, HMAC, secp256k1),
+  Argon2id → AES-GCM, `Lock` sıfırlar, hiçbir biçimde (fmt/JSON/slog/elog) anahtar basmaz.
+- **Açık:** mevcut 12 `models.Embassy*` tablosu hâlâ AutoMigrate'te (baseline'a alınmadı); `embassyjobs` servisleri
+  repository'ye taşınmadı; gateway `SetupWizard` JWT sırrını kendi mühürlüyor (F-GW-08'de keyring'e).
