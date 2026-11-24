@@ -151,6 +151,10 @@ func main() {
 		log.Printf("embassy: structured AI endpoint enabled at POST /ai/structured (provider=%s model=%s)",
 			provider.Name(), provider.Model())
 	}
+	node, err := newNodeAPI()
+	if err != nil {
+		log.Fatalf("embassy: %v", err)
+	}
 	if rcfg.Enabled() {
 		var err error
 		runnerStore, err = embassy.NewFileStore(rcfg.StateDir)
@@ -158,6 +162,7 @@ func main() {
 			log.Fatalf("embassy: state store: %v", err)
 		}
 		runner := embassy.NewRunner(provider, h, runnerStore, rcfg.MaxToolTurns, rcfg.RunnerAutoApprove)
+		node.attachRunner(context.Background(), runnerStore, runner)
 		client := embassy.NewPlatformClient(rcfg.PlatformBaseURL, rcfg.PlatformAPIKey, rcfg.PlatformBaseID)
 		deliverer := embassy.NewDeliverer(runnerStore, client, 0)
 
@@ -176,10 +181,6 @@ func main() {
 			provider.Name(), provider.Model(), rcfg.PlatformBaseID, rcfg.PlatformBaseURL, rcfg.SyncInterval)
 	}
 
-	node, err := newNodeAPI()
-	if err != nil {
-		log.Fatalf("embassy: %v", err)
-	}
 	mux := newMux(h, mcpToken, adminHandler, rcfg.MCPAdminToken, runnerStore, provider)
 	edgeHandler := gateway.NewEdgeReverseProxy(mux, node.edgeConfig(gateway.SurfaceDashboard))
 
@@ -310,19 +311,19 @@ func serveWithToken(next http.HandlerFunc, token string) http.HandlerFunc {
 func serveMCP(h mcp.Handler, token string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
-			http.Error(w, "POST only", http.StatusMethodNotAllowed)
+			gateway.WriteCatalogError(w, r, gateway.ErrCodeMethodNotAllowed)
 			return
 		}
 		if token != "" {
 			presented := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 			if !embassy.ConstantTimeTokenEqual(presented, token) {
-				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				gateway.WriteCatalogError(w, r, gateway.ErrCodeAuthFailed)
 				return
 			}
 		}
 		body, err := io.ReadAll(io.LimitReader(r.Body, maxRequestBody))
 		if err != nil {
-			http.Error(w, "read error", http.StatusBadRequest)
+			gateway.WriteCatalogError(w, r, gateway.ErrCodeBadRequest)
 			return
 		}
 		resp := mcp.HandleRaw(r.Context(), body, h)

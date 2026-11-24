@@ -3,14 +3,18 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/ecdsa"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/agenttale/mcpbase-service/embassy"
 	"github.com/agenttale/mcpbase-service/gateway"
+	"github.com/agenttale/shared/pkg/llm"
 	"github.com/agenttale/shared/pkg/walletauth"
 	"github.com/ethereum/go-ethereum/crypto"
 )
@@ -211,5 +215,132 @@ func TestServeWithTokenUsesCatalogueError(t *testing.T) {
 	}
 	if body["code"] != gateway.ErrCodeAuthFailed || body["next_step"] == nil {
 		t.Fatalf("body = %v, want catalogue {code: AUTH_FAILED, next_step}", body)
+	}
+}
+
+// loginOfficer runs the real nonce → personal_sign → verify flow and returns
+// the JWT for a wallet listed in EMBASSY_OFFICER_WALLETS.
+func loginOfficer(t *testing.T, h http.Handler, priv *ecdsa.PrivateKey, wallet string) string {
+	t.Helper()
+	rec := postJSON(t, h, "/api/v1/auth/nonce", gateway.NonceRequest{WalletAddress: wallet}, "")
+	var nonce gateway.NonceResponse
+	if err := json.NewDecoder(rec.Body).Decode(&nonce); err != nil {
+		t.Fatalf("nonce: %v (%d)", err, rec.Code)
+	}
+	sig, err := walletauth.SignPersonalMessage(priv, nonce.Message)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec = postJSON(t, h, "/api/v1/auth/verify", gateway.VerifyRequest{Wallet: wallet, Nonce: nonce.Nonce, Signature: sig}, "")
+	var v gateway.VerifyResponse
+	if err := json.NewDecoder(rec.Body).Decode(&v); err != nil || v.Token == "" {
+		t.Fatalf("verify: %v (%d %s)", err, rec.Code, rec.Body)
+	}
+	return v.Token
+}
+
+// With the runner on, a finished run lands in the officer's approval list
+// (F-GW-04 Step 2) and the registered device gets the content-free
+// {type:"approval_pending", count} push (F-GW-10).
+func TestDashboardEdgeApprovalsAndPushFromRealRunner(t *testing.T) {
+	type push struct {
+		body  string
+		count string
+	}
+	pushes := make(chan push, 4)
+	fcm := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		pushes <- push{body: string(raw), count: r.Header.Get("X-Embassy-Pending-Count")}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer fcm.Close()
+
+	priv, err := crypto.GenerateKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wallet := strings.ToLower(crypto.PubkeyToAddress(priv.PublicKey).Hex())
+	t.Setenv("EMBASSY_NODE_ADDR", testNodeAddr)
+	t.Setenv("EMBASSY_JWT_SECRET", strings.Repeat("k", minJWTSecretBytes))
+	t.Setenv("EMBASSY_OFFICER_WALLETS", wallet)
+	t.Setenv("EMBASSY_FCM_ENDPOINT", fcm.URL)
+	t.Setenv("EMBASSY_FCM_SERVER_KEY", "test-server-key")
+
+	node, err := newNodeAPI()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	store, err := embassy.NewFileStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	runner := embassy.NewRunner(llm.NewStub(""), testBaseHandler(), store, 3, false)
+	node.attachRunner(ctx, store, runner)
+	router, err := node.dashboardRouter(ctx, nil, nil, embassy.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := gateway.NewEdgeReverseProxy(router, node.edgeConfig(gateway.SurfaceDashboard))
+
+	token := loginOfficer(t, h, priv, wallet)
+	if rec := postJSON(t, h, "/api/v1/devices/register", map[string]string{"device_id": "phone-1", "fcm_token": "tok-1"}, token); rec.Code != http.StatusOK {
+		t.Fatalf("register device = %d: %s", rec.Code, rec.Body)
+	}
+
+	report, err := runner.RunAssignment(ctx, embassy.Assignment{ID: 1, Prompt: "p"})
+	if err != nil {
+		t.Fatalf("RunAssignment: %v", err)
+	}
+
+	select {
+	case p := <-pushes:
+		if p.count != "1" {
+			t.Fatalf("pending count header = %q, want 1", p.count)
+		}
+		var body map[string]any
+		if err := json.Unmarshal([]byte(p.body), &body); err != nil {
+			t.Fatalf("push body not JSON: %q", p.body)
+		}
+		if len(body) != 2 || body["type"] != "approval_pending" || body["count"] != float64(1) {
+			t.Fatalf("push body = %v, want exactly {type: approval_pending, count: 1}", body)
+		}
+		if strings.Contains(p.body, report.UID) {
+			t.Fatal("push leaked the report id")
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("no approval push was sent")
+	}
+
+	rec := get(t, h, "/api/v1/approvals", token)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), report.UID) {
+		t.Fatalf("GET /api/v1/approvals = %d %s, want the new report %s", rec.Code, rec.Body, report.UID)
+	}
+}
+
+// Transport-level errors on the JSON-RPC routes use the catalogue too (F-GW-07).
+func TestServeMCPTransportErrorsUseCatalogue(t *testing.T) {
+	h := serveMCP(testBaseHandler(), "secret")
+	cases := []struct {
+		name, method, auth string
+		status             int
+		code               string
+	}{
+		{"wrong method", http.MethodGet, "Bearer secret", http.StatusMethodNotAllowed, gateway.ErrCodeMethodNotAllowed},
+		{"bad token", http.MethodPost, "Bearer nope", http.StatusUnauthorized, gateway.ErrCodeAuthFailed},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(tc.method, "/mcp", strings.NewReader(`{}`))
+			req.Header.Set("Authorization", tc.auth)
+			rec := httptest.NewRecorder()
+			h(rec, req)
+			var body map[string]any
+			_ = json.NewDecoder(rec.Body).Decode(&body)
+			if rec.Code != tc.status || body["code"] != tc.code || body["next_step"] == nil {
+				t.Fatalf("got %d %v, want %d {code: %s, next_step}", rec.Code, body, tc.status, tc.code)
+			}
+		})
 	}
 }

@@ -64,6 +64,14 @@
     "next_step_tr": "Ayarlar \u003e LLM bölümünden Ollama durumunu kontrol edin."
   },
   {
+    "code": "METHOD_NOT_ALLOWED",
+    "http_status": 405,
+    "message_en": "This endpoint does not accept that HTTP method.",
+    "next_step_en": "Use POST for JSON-RPC endpoints.",
+    "message_tr": "Bu uç nokta bu HTTP yöntemini kabul etmiyor.",
+    "next_step_tr": "JSON-RPC uçları için POST kullanın."
+  },
+  {
     "code": "NOT_FOUND",
     "http_status": 404,
     "message_en": "Requested resource was not found.",

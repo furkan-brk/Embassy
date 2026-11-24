@@ -45,6 +45,7 @@ func TestFGW07_Step1_AllCatalogEntriesValidAndLocalized(t *testing.T) {
 		ErrCodePassphraseTooShort,
 		ErrCodeNotFound,
 		ErrCodeBadRequest,
+		ErrCodeMethodNotAllowed,
 		ErrCodeInternal,
 	}
 

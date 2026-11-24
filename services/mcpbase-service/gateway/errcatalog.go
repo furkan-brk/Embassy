@@ -46,6 +46,7 @@ const (
 	ErrCodePassphraseTooShort  = "PASSPHRASE_TOO_SHORT"
 	ErrCodeNotFound            = "NOT_FOUND"
 	ErrCodeBadRequest          = "BAD_REQUEST"
+	ErrCodeMethodNotAllowed    = "METHOD_NOT_ALLOWED"
 	ErrCodeInternal            = "INTERNAL"
 )
 
@@ -77,6 +78,7 @@ var (
 	ErrPassphraseTooShort  = &CatalogError{Code: ErrCodePassphraseTooShort}
 	ErrNotFound            = &CatalogError{Code: ErrCodeNotFound}
 	ErrBadRequest          = &CatalogError{Code: ErrCodeBadRequest}
+	ErrMethodNotAllowed    = &CatalogError{Code: ErrCodeMethodNotAllowed}
 	ErrInternal            = &CatalogError{Code: ErrCodeInternal}
 )
 
@@ -311,6 +313,14 @@ var defaultCatalog = map[string]CatalogEntry{
 		NextStepEN: "Verify request fields and retry.",
 		MessageTR:  "Geçersiz istek gövdesi veya parametreler.",
 		NextStepTR: "İstek alanlarını kontrol edip tekrar deneyin.",
+	},
+	ErrCodeMethodNotAllowed: {
+		Code:       ErrCodeMethodNotAllowed,
+		HTTPStatus: http.StatusMethodNotAllowed,
+		MessageEN:  "This endpoint does not accept that HTTP method.",
+		NextStepEN: "Use POST for JSON-RPC endpoints.",
+		MessageTR:  "Bu uç nokta bu HTTP yöntemini kabul etmiyor.",
+		NextStepTR: "JSON-RPC uçları için POST kullanın.",
 	},
 	ErrCodeInternal: {
 		Code:       ErrCodeInternal,

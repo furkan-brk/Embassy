@@ -1,0 +1,312 @@
+package gateway
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/agenttale/mcpbase-service/embassy"
+)
+
+// Real port adapters over the node's existing runner state (F-GW-04 Step 2).
+// Each adapter embeds the contract-first mock and overrides only the methods
+// that have a real subsystem behind them today; the rest stay mock until
+// their EPIC lands (agreements, inbound delivery, signed approvals,
+// hash-chained audit).
+
+// AssignmentRunner is the part of embassy.Runner the execution port needs.
+type AssignmentRunner interface {
+	RunAssignment(ctx context.Context, a embassy.Assignment) (embassy.Report, error)
+}
+
+// EmbassyPortsConfig wires the adapters.
+type EmbassyPortsConfig struct {
+	Store  embassy.Store
+	Runner AssignmentRunner
+	Audit  *MemoryAuditRecorder
+}
+
+// NewEmbassyPorts returns Ports whose Execution, Approval, Delivery and Audit
+// ports read the runner's report store. With a nil Store it returns empty
+// Ports, so every port falls back to the mocks.
+func NewEmbassyPorts(cfg EmbassyPortsConfig) Ports {
+	mock := NewMockPorts(cfg.Audit)
+	var p Ports
+	if cfg.Store != nil {
+		p.Execution = &embassyExecutionPort{ExecutionPort: mock.Execution, store: cfg.Store, runner: cfg.Runner}
+		p.Approval = &embassyApprovalPort{ApprovalPort: mock.Approval, store: cfg.Store}
+		p.Delivery = &embassyDeliveryPort{DeliveryPort: mock.Delivery, store: cfg.Store}
+	}
+	if cfg.Audit != nil {
+		p.Audit = &recorderAuditPort{AuditPort: mock.Audit, rec: cfg.Audit}
+	}
+	return p
+}
+
+func reportNotFound(id string) error {
+	return NewCatalogError(ErrCodeNotFound, "report "+id+" not found")
+}
+
+// reportSummary is the list view of a report: metadata only, no tool results.
+func reportSummary(r embassy.Report) map[string]any {
+	return map[string]any{
+		"reportId":     r.UID,
+		"assignmentId": r.AssignmentID,
+		"agentId":      r.AgentID,
+		"status":       r.Status,
+		"state":        string(r.State),
+		"provider":     r.Provider,
+		"model":        r.Model,
+		"startedAt":    r.StartedAt,
+		"finishedAt":   r.FinishedAt,
+		"toolCalls":    len(r.ToolCalls),
+		"lastError":    r.LastError,
+	}
+}
+
+// reportDetail is the full view an officer reviews: what the model actually did.
+func reportDetail(r embassy.Report) map[string]any {
+	d := reportSummary(r)
+	d["summary"] = r.Summary
+	d["outputJson"] = r.OutputJSON
+	d["toolCallLog"] = r.ToolCalls
+	d["attempts"] = r.Attempts
+	d["approvedBy"] = r.ApprovedBy
+	d["approvedAt"] = r.ApprovedAt
+	d["deliveredAt"] = r.DeliveredAt
+	return d
+}
+
+func summaries(rs []embassy.Report) []map[string]any {
+	out := make([]map[string]any, 0, len(rs))
+	for _, r := range rs {
+		out = append(out, reportSummary(r))
+	}
+	return out
+}
+
+// --- Execution ---------------------------------------------------------------
+
+type embassyExecutionPort struct {
+	ExecutionPort
+	store  embassy.Store
+	runner AssignmentRunner
+}
+
+func (p *embassyExecutionPort) ListRuns(_ context.Context, assignmentID string) (map[string]any, error) {
+	var want uint64
+	if assignmentID != "" {
+		v, err := strconv.ParseUint(assignmentID, 10, 64)
+		if err != nil {
+			return nil, NewCatalogError(ErrCodeBadRequest, "assignment must be a numeric id")
+		}
+		want = v
+	}
+	reports, err := p.store.ListReports(func(r embassy.Report) bool {
+		return want == 0 || uint64(r.AssignmentID) == want
+	})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"runs": summaries(reports), "assignment": assignmentID, "total": len(reports)}, nil
+}
+
+func (p *embassyExecutionPort) GetRun(_ context.Context, runID string) (map[string]any, error) {
+	r, ok, err := p.store.LoadReport(runID)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, reportNotFound(runID)
+	}
+	return reportDetail(r), nil
+}
+
+// TriggerAssignment starts a run in the background: a run can take minutes
+// (several model turns) and must not be tied to the HTTP request. The report
+// appears in ListRuns when it finishes.
+func (p *embassyExecutionPort) TriggerAssignment(_ context.Context, actor, assignmentID string, req map[string]any) (map[string]any, error) {
+	if p.runner == nil {
+		return nil, NewCatalogError(ErrCodeBadRequest, "no local runner is configured on this node")
+	}
+	id, err := strconv.ParseUint(assignmentID, 10, 64)
+	if err != nil {
+		return nil, NewCatalogError(ErrCodeBadRequest, "assignment must be a numeric id")
+	}
+	assignments, err := p.store.LoadAssignments()
+	if err != nil {
+		return nil, err
+	}
+	var found *embassy.Assignment
+	for i := range assignments {
+		if uint64(assignments[i].ID) == id {
+			found = &assignments[i]
+			break
+		}
+	}
+	if found == nil {
+		return nil, NewCatalogError(ErrCodeNotFound, "assignment "+assignmentID+" not found")
+	}
+	a := *found
+	go func() {
+		if _, err := p.runner.RunAssignment(context.Background(), a); err != nil {
+			log.Printf("embassy: triggered run of assignment %d failed to persist: %v", a.ID, err)
+		}
+	}()
+	return map[string]any{
+		"assignmentId": assignmentID,
+		"status":       "started",
+		"triggeredBy":  actor,
+		"mode":         req["mode"],
+	}, nil
+}
+
+// --- Approval (read side only) -------------------------------------------------
+
+// embassyApprovalPort lists and shows reports waiting for approval. The
+// decision itself (SubmitApprovalDecision) stays on the mock until officer
+// EIP-712 approval signatures (F-DLV-02) exist.
+type embassyApprovalPort struct {
+	ApprovalPort
+	store embassy.Store
+}
+
+func (p *embassyApprovalPort) ListApprovals(_ context.Context) (map[string]any, error) {
+	pending, err := p.store.ListReports(func(r embassy.Report) bool {
+		return r.State == embassy.StateReportPendingApproval
+	})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"items": summaries(pending), "total": len(pending)}, nil
+}
+
+func (p *embassyApprovalPort) GetApproval(_ context.Context, reportID string) (map[string]any, error) {
+	r, ok, err := p.store.LoadReport(reportID)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, reportNotFound(reportID)
+	}
+	return reportDetail(r), nil
+}
+
+// --- Delivery (outbox) ----------------------------------------------------------
+
+type embassyDeliveryPort struct {
+	DeliveryPort
+	store embassy.Store
+}
+
+func (p *embassyDeliveryPort) ListOutbox(_ context.Context) (map[string]any, error) {
+	reports, err := p.store.ListReports(func(r embassy.Report) bool {
+		switch r.State {
+		case embassy.StateReportApproved, embassy.StateReportDelivering, embassy.StateReportDead, embassy.StateReportDelivered:
+			return true
+		}
+		return false
+	})
+	if err != nil {
+		return nil, err
+	}
+	envelopes := make([]map[string]any, 0, len(reports))
+	for _, r := range reports {
+		e := reportSummary(r)
+		e["envelopeId"] = r.UID
+		e["attempts"] = r.Attempts
+		e["nextAttemptAt"] = r.NextAttemptAt
+		envelopes = append(envelopes, e)
+	}
+	return map[string]any{"envelopes": envelopes, "total": len(envelopes)}, nil
+}
+
+// RetryOutbox requeues a dead delivery, the same transition as the admin
+// retry_report tool.
+func (p *embassyDeliveryPort) RetryOutbox(_ context.Context, _, envelopeID string) (map[string]any, error) {
+	var state embassy.ReportState
+	err := p.store.UpdateReport(envelopeID, func(r *embassy.Report) error {
+		if r.State != embassy.StateReportDead {
+			return NewCatalogError(ErrCodeBadRequest, fmt.Sprintf("report is %s, only %s deliveries can be retried", r.State, embassy.StateReportDead))
+		}
+		r.State = embassy.StateReportApproved
+		r.Attempts = 0
+		r.NextAttemptAt = time.Time{}
+		r.LastError = ""
+		state = r.State
+		return nil
+	})
+	if errors.Is(err, embassy.ErrReportNotFound) {
+		return nil, reportNotFound(envelopeID)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"envelopeId": envelopeID, "status": string(state)}, nil
+}
+
+// --- Audit (query side) ---------------------------------------------------------
+
+// recorderAuditPort filters the node's audit recorder. Integrity verification
+// and signed export stay on the mock until the hash-chained log (F-STO-06).
+type recorderAuditPort struct {
+	AuditPort
+	rec *MemoryAuditRecorder
+}
+
+func (p *recorderAuditPort) QueryEntries(_ context.Context, eventType, actor, agreement, from, to string) (map[string]any, error) {
+	fromMs, err := parseAuditTime(from)
+	if err != nil {
+		return nil, NewCatalogError(ErrCodeBadRequest, "from: "+err.Error())
+	}
+	toMs, err := parseAuditTime(to)
+	if err != nil {
+		return nil, NewCatalogError(ErrCodeBadRequest, "to: "+err.Error())
+	}
+	entries := make([]AuditEvent, 0)
+	for _, ev := range p.rec.Events() {
+		if eventType != "" && ev.EventType != eventType {
+			continue
+		}
+		if actor != "" && !strings.EqualFold(ev.Actor, actor) {
+			continue
+		}
+		if agreement != "" && ev.PayloadRefs["agreement"] != agreement {
+			continue
+		}
+		if fromMs != 0 && ev.Timestamp < fromMs {
+			continue
+		}
+		if toMs != 0 && ev.Timestamp > toMs {
+			continue
+		}
+		entries = append(entries, ev)
+	}
+	return map[string]any{
+		"entries": entries,
+		"total":   len(entries),
+		"filters": map[string]string{"type": eventType, "actor": actor, "agreement": agreement, "from": from, "to": to},
+		// The in-memory recorder is not hash-chained; claiming "ok" would be false.
+		"integrity": "unverified",
+	}, nil
+}
+
+// parseAuditTime accepts RFC 3339 or unix milliseconds; empty means unbounded.
+func parseAuditTime(v string) (int64, error) {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return 0, nil
+	}
+	if ms, err := strconv.ParseInt(v, 10, 64); err == nil {
+		return ms, nil
+	}
+	t, err := time.Parse(time.RFC3339, v)
+	if err != nil {
+		return 0, fmt.Errorf("want RFC 3339 or unix milliseconds")
+	}
+	return t.UTC().UnixMilli(), nil
+}

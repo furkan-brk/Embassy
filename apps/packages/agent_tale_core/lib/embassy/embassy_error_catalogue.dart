@@ -73,6 +73,7 @@ class EmbassyErrorCatalogue {
   static const String codePassphraseTooShort = 'PASSPHRASE_TOO_SHORT';
   static const String codeNotFound = 'NOT_FOUND';
   static const String codeBadRequest = 'BAD_REQUEST';
+  static const String codeMethodNotAllowed = 'METHOD_NOT_ALLOWED';
   static const String codeInternal = 'INTERNAL';
 
   static const Map<String, EmbassyErrorEntry> entries = {
@@ -109,6 +110,14 @@ class EmbassyErrorCatalogue {
       nextStepEn: 'Verify request fields and retry.',
       messageTr: 'Geçersiz istek gövdesi veya parametreler.',
       nextStepTr: 'İstek alanlarını kontrol edip tekrar deneyin.',
+    ),
+    codeMethodNotAllowed: EmbassyErrorEntry(
+      code: codeMethodNotAllowed,
+      httpStatus: 405,
+      messageEn: 'This endpoint does not accept that HTTP method.',
+      nextStepEn: 'Use POST for JSON-RPC endpoints.',
+      messageTr: 'Bu uç nokta bu HTTP yöntemini kabul etmiyor.',
+      nextStepTr: 'JSON-RPC uçları için POST kullanın.',
     ),
     codeForbiddenRoute: EmbassyErrorEntry(
       code: codeForbiddenRoute,

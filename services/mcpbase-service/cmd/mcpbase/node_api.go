@@ -14,7 +14,6 @@ import (
 	"github.com/agenttale/mcpbase-service/embassy"
 	"github.com/agenttale/mcpbase-service/gateway"
 	"github.com/agenttale/shared/pkg/llm"
-	"github.com/agenttale/shared/pkg/notify"
 )
 
 // Node dashboard API wiring (EPIC 3, F-GW-01..10). The gateway package holds
@@ -42,14 +41,64 @@ const minJWTSecretBytes = 32
 type nodeAPI struct {
 	audit   *gateway.MemoryAuditRecorder
 	limiter *gateway.IPRateLimiter
+	push    *gateway.ApprovalPushNotifier
+
+	// Set by attachRunner when the runner is enabled; the dashboard ports
+	// then read this store instead of the mocks (F-GW-04 Step 2).
+	store  embassy.Store
+	runner gateway.AssignmentRunner
 }
+
+// reminderTick is how often the approval-pending reminder cadence is checked;
+// the sender itself enforces the F-DLV-01 reminder interval.
+const reminderTick = time.Minute
 
 func newNodeAPI() (*nodeAPI, error) {
 	limiter, err := rateLimiterFromEnv()
 	if err != nil {
 		return nil, err
 	}
-	return &nodeAPI{audit: gateway.NewMemoryAuditRecorder(), limiter: limiter}, nil
+	audit := gateway.NewMemoryAuditRecorder()
+	return &nodeAPI{
+		audit:   audit,
+		limiter: limiter,
+		// A nil sender reads EMBASSY_FCM_* itself; with no key and no devices a
+		// push is a no-op.
+		push: gateway.NewApprovalPushNotifier(nil, audit),
+	}, nil
+}
+
+// attachRunner connects the runner's report store to the dashboard ports and
+// sends the content-free "approval pending" push whenever a report starts
+// waiting (F-GW-10), plus periodic reminders while any are still pending.
+func (n *nodeAPI) attachRunner(ctx context.Context, store embassy.Store, runner *embassy.Runner) {
+	n.store = store
+	n.runner = runner
+	runner.OnReportPending = func(ctx context.Context, pending int) {
+		if _, err := n.push.NotifyApprovalPending(ctx, "", pending); err != nil {
+			log.Printf("embassy: approval push failed: %v", err)
+		}
+	}
+	go func() {
+		t := time.NewTicker(reminderTick)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				pending, err := store.ListReports(func(r embassy.Report) bool {
+					return r.State == embassy.StateReportPendingApproval
+				})
+				if err != nil || len(pending) == 0 {
+					continue
+				}
+				if _, _, err := n.push.MaybeSendReminder(ctx, len(pending)); err != nil {
+					log.Printf("embassy: approval reminder failed: %v", err)
+				}
+			}
+		}
+	}()
 }
 
 // edgeConfig returns the EdgeReverseProxy config for one listener surface.
@@ -100,12 +149,6 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 		Audit:        n.audit,
 	})
 
-	var sender *notify.FCMSender
-	if fcm := notify.LoadFCMSenderConfigFromEnv(); fcm.ServerKey != "" || fcm.WebPushFallbackURL != "" {
-		sender = notify.NewFCMSender(fcm)
-	}
-	push := gateway.NewApprovalPushNotifier(sender, n.audit)
-
 	health := gateway.NewHealthMonitor(gateway.HealthMonitorConfig{
 		Probes: nodeHealthProbes(provider, rcfg),
 		Audit:  n.audit,
@@ -123,12 +166,19 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 	}
 
 	return gateway.NewDashboardRouter(gateway.RouterConfig{
-		Auth:            auth,
-		Resolver:        resolver,
+		Auth:     auth,
+		Resolver: resolver,
+		// Execution, Approval (read side), Delivery (outbox) and Audit query
+		// are real when the runner is on; the rest stay mocks (F-GW-04).
+		Ports: gateway.NewEmbassyPorts(gateway.EmbassyPortsConfig{
+			Store:  n.store,
+			Runner: n.runner,
+			Audit:  n.audit,
+		}),
 		Audit:           n.audit,
 		HealthMonitor:   health,
 		EventsHandler:   events,
-		PushNotifier:    push,
+		PushNotifier:    n.push,
 		AdminMCPHandler: adminFacade,
 	}), nil
 }

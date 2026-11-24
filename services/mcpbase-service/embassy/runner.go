@@ -29,6 +29,11 @@ type Runner struct {
 	store       Store
 	maxTurns    int
 	autoApprove bool
+
+	// OnReportPending, when set, is called after a report is saved as
+	// pending_approval, with the number of reports now waiting. The node uses
+	// it to send the content-free "approval pending" push (F-GW-10).
+	OnReportPending func(ctx context.Context, pending int)
 }
 
 // NewRunner wires a runner. maxTurns below 1 falls back to the config default.
@@ -213,6 +218,14 @@ func (r *Runner) finish(report Report, summary, lastErr string) (Report, error) 
 	}
 	if err := r.store.SaveReport(report); err != nil {
 		return report, fmt.Errorf("embassy: save report: %w", err)
+	}
+	if report.State == StateReportPendingApproval && r.OnReportPending != nil {
+		pending, err := r.store.ListReports(func(x Report) bool { return x.State == StateReportPendingApproval })
+		if err == nil {
+			// The push carries no report data and must not hold up the run's
+			// caller, hence a detached context.
+			r.OnReportPending(context.Background(), len(pending))
+		}
 	}
 	return report, nil
 }
