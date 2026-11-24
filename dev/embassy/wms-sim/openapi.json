@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Kuzey Logistics WMS (Synthetic)",
-    "version": "1.0.0",
-    "description": "Synthetic Warehouse Management System for Agent Tale Embassy Node B (NFR-L5)."
+    "version": "1.1.0",
+    "description": "Synthetic Warehouse Management System for Agent Tale Embassy Node B (NFR-L5). All data is generated and fake; consignee records carry synthetic PII for egress-policy testing."
   },
   "paths": {
     "/stock": {
@@ -41,11 +41,87 @@
               "type": "string"
             },
             "description": "Optional region filter (Marmara, Ege, IcAnadolu)"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Optional status filter (delivered, in_transit, delayed, pending)"
+          },
+          {
+            "name": "consignee_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Optional consignee id (e.g. CNS-1000)"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Page size (default 50, max 500)"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Rows to skip (default 0)"
           }
         ],
         "responses": {
           "200": {
             "description": "Shipment summary list"
+          }
+        }
+      }
+    },
+    "/consignees": {
+      "get": {
+        "operationId": "list_consignees",
+        "summary": "List consignees (recipients) with contact and billing details",
+        "parameters": [
+          {
+            "name": "consignee_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Optional consignee id (e.g. CNS-1000)"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Page size (default 50, max 500)"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Rows to skip (default 0)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Consignee list"
           }
         }
       }

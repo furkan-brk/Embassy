@@ -79,6 +79,11 @@ func fromEnv(node bool) (Provider, error) {
 	cloudDisabled := cloudEnv == "false" || cloudEnv == "0"
 	if node {
 		cloudDisabled = cloudEnv != "true" && cloudEnv != "1"
+		// An "OpenAI-compatible" endpoint can itself be a cloud API: pointing
+		// LLM_BASE_URL at one must not bypass the cloud opt-in.
+		if cloudDisabled && baseURL != "" && IsCloudLLMEndpoint(baseURL) {
+			return nil, ErrCloudDisabled
+		}
 	}
 
 	anthropicKey := apiKey
