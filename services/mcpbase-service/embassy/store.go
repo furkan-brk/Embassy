@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/agenttale/shared/pkg/atomicfs"
 	"github.com/google/uuid"
 )
 
@@ -224,49 +225,7 @@ func writeJSONAtomic(path string, v any) error {
 	if err != nil {
 		return err
 	}
-	data = append(data, '\n')
-
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, dirPerm); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(dir, ".tmp-*")
-	if err != nil {
-		return err
-	}
-	tmpName := tmp.Name()
-	cleanup := func() {
-		tmp.Close()
-		os.Remove(tmpName)
-	}
-	// CreateTemp already makes the file owner-only on POSIX; this restates the
-	// intent and is a no-op on Windows.
-	_ = tmp.Chmod(filePerm)
-	if _, err := tmp.Write(data); err != nil {
-		cleanup()
-		return err
-	}
-	if err := tmp.Sync(); err != nil {
-		cleanup()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		os.Remove(tmpName)
-		return err
-	}
-	if err := os.Rename(tmpName, path); err != nil {
-		// Windows refuses the replace while another handle holds the target;
-		// drop it first, then retry.
-		if removeErr := os.Remove(path); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
-			os.Remove(tmpName)
-			return err
-		}
-		if err2 := os.Rename(tmpName, path); err2 != nil {
-			os.Remove(tmpName)
-			return err2
-		}
-	}
-	return nil
+	return atomicfs.WriteFile(path, append(data, '\n'), filePerm)
 }
 
 func readJSON(path string, v any) error {

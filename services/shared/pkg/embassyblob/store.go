@@ -27,6 +27,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/agenttale/shared/pkg/atomicfs"
 	"github.com/agenttale/shared/pkg/embassycrypto"
 	"github.com/agenttale/shared/pkg/objstore"
 	"github.com/ethereum/go-ethereum/common"
@@ -463,29 +464,15 @@ func (d *DirStore) path(key string) (string, error) {
 	return filepath.Join(d.root, filepath.FromSlash(key)), nil
 }
 
+// Put writes data atomically: temp file, fsync, rename, directory fsync
+// (F-STO-04). Before this, the temp file was renamed without fsync and a
+// crash could leave an empty or torn envelope under the final key.
 func (d *DirStore) Put(_ context.Context, key string, data []byte, _ string) error {
 	p, err := d.path(key)
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(p), ".tmp-*")
-	if err != nil {
-		return err
-	}
-	_, werr := tmp.Write(data)
-	cerr := tmp.Close()
-	if werr != nil || cerr != nil {
-		_ = os.Remove(tmp.Name())
-		return errors.Join(werr, cerr)
-	}
-	if err := os.Chmod(tmp.Name(), 0o600); err != nil {
-		_ = os.Remove(tmp.Name())
-		return err
-	}
-	return os.Rename(tmp.Name(), p)
+	return atomicfs.WriteFile(p, data, 0o600)
 }
 
 func (d *DirStore) Get(_ context.Context, key string) ([]byte, error) {
