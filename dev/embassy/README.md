@@ -67,4 +67,4 @@ docker compose -f dev/embassy/docker-compose.local-ai.yml up -d --build && bash 
 docker compose -f dev/embassy/docker-compose.two-node.yml exec wms-sim cat /data/sentinels.txt
 ```
 
-wms-sim testleri: `python -I dev/embassy/wms-sim/test_server.py -v`
+wms-sim testleri: `cd dev/embassy/wms-sim && go test ./...` (Go stdlib, OAS 3.1; `-seed`, `-rows` bayrakları)

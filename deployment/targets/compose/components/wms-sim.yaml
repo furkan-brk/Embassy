@@ -1,0 +1,20 @@
+# Synthetic WMS for the two-node Embassy demo (F-FND-07). Go stdlib binary;
+# planted sentinels land in /data/sentinels.txt for the leak test (F-TST-03).
+service:
+  build:
+    context: ${EMBASSY_DEV_DIR:-../../dev/embassy}/wms-sim
+    dockerfile: Dockerfile
+  container_name: embassy_wms_sim
+  environment:
+  - PORT=8080
+  - WMS_SEED=${WMS_SEED:-20261124}
+  - SENTINEL_FILE=/data/sentinels.txt
+  expose:
+  - "8080"
+  volumes:
+  - embassy_wms_data:/data
+  networks:
+    net-b:
+      aliases:
+      - wms-sim
+  restart: unless-stopped

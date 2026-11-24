@@ -1,9 +1,13 @@
 {
-  "openapi": "3.0.3",
+  "openapi": "3.1.0",
   "info": {
     "title": "Kuzey Logistics WMS (Synthetic)",
-    "version": "1.1.0",
-    "description": "Synthetic Warehouse Management System for Agent Tale Embassy Node B (NFR-L5). All data is generated and fake; consignee records carry synthetic PII for egress-policy testing."
+    "version": "1.2.0",
+    "description": "Synthetic Warehouse Management System for Agent Tale Embassy Node B (NFR-L5). All data is generated and fake; consignee records carry synthetic PII for egress-policy testing.",
+    "license": {
+      "name": "Apache-2.0",
+      "identifier": "Apache-2.0"
+    }
   },
   "paths": {
     "/stock": {
@@ -23,7 +27,25 @@
         ],
         "responses": {
           "200": {
-            "description": "Current stock items"
+            "description": "Current stock items",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Stock"
+                      }
+                    },
+                    "total_skus": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -81,7 +103,34 @@
         ],
         "responses": {
           "200": {
-            "description": "Shipment summary list"
+            "description": "Shipment list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "shipments": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Shipment"
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid limit/offset"
           }
         }
       }
@@ -121,7 +170,150 @@
         ],
         "responses": {
           "200": {
-            "description": "Consignee list"
+            "description": "Consignee list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "consignees": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Consignee"
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid limit/offset"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Stock": {
+        "type": "object",
+        "required": [
+          "sku",
+          "warehouse",
+          "available",
+          "reserved",
+          "unit"
+        ],
+        "properties": {
+          "sku": {
+            "type": "string"
+          },
+          "warehouse": {
+            "type": "string"
+          },
+          "available": {
+            "type": "integer"
+          },
+          "reserved": {
+            "type": "integer"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "pallet",
+              "box",
+              "crate"
+            ]
+          }
+        }
+      },
+      "Shipment": {
+        "type": "object",
+        "required": [
+          "shipment_id",
+          "consignee_id",
+          "region",
+          "status",
+          "on_time",
+          "weight_kg"
+        ],
+        "properties": {
+          "shipment_id": {
+            "type": "string"
+          },
+          "consignee_id": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "delivered",
+              "in_transit",
+              "delayed",
+              "pending"
+            ]
+          },
+          "on_time": {
+            "type": "boolean"
+          },
+          "weight_kg": {
+            "type": "integer"
+          }
+        }
+      },
+      "Consignee": {
+        "type": "object",
+        "required": [
+          "consignee_id",
+          "full_name",
+          "phone",
+          "email",
+          "tckn",
+          "iban",
+          "city",
+          "delivery_note"
+        ],
+        "description": "Synthetic person data (fake PII) — classify the tool Confidential (F-MCP-03).",
+        "properties": {
+          "consignee_id": {
+            "type": "string"
+          },
+          "full_name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "tckn": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{10}$"
+          },
+          "iban": {
+            "type": "string",
+            "pattern": "^TR[0-9]{24}$"
+          },
+          "city": {
+            "type": "string"
+          },
+          "delivery_note": {
+            "type": "string"
           }
         }
       }

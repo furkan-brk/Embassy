@@ -1,0 +1,55 @@
+# Embassy node B — Kuzey Logistics, the provider: WMS tools + local AI
+# (F-FND-08). TLS from the dev CA (dev/embassy/certs/gen.sh); host ports are
+# bound to 127.0.0.1 only.
+service:
+  build:
+    context: ${SERVICES_DIR:-../../services}
+    dockerfile: mcpbase-service/Dockerfile
+  container_name: embassy_node_b
+  hostname: embassy-node-b
+  environment:
+  - PROJECT_NAME=${EMBASSY_B_NAME:-Kuzey Logistics}
+  - UPSTREAM_BASE_URL=http://wms-sim:8080
+  - SPEC_URL=http://wms-sim:8080/openapi.json
+  - PORT=8090
+  - MCP_TOKEN=${EMBASSY_B_MCP_TOKEN:-dev-mcp-token-b}
+  - MCP_ADMIN_TOKEN=${EMBASSY_B_ADMIN_TOKEN:-dev-admin-token-b}
+  - STATE_DIR=/data/state
+  - EMBASSY_TLS_CERT=/certs/node-b.pem
+  - EMBASSY_TLS_KEY=/certs/node-b-key.pem
+  - EMBASSY_LISTEN_API=:8443
+  - EMBASSY_NODE_ADDR=${EMBASSY_B_NODE_ADDR:-}
+  - EMBASSY_JWT_SECRET=${EMBASSY_B_JWT_SECRET:-}
+  - EMBASSY_OWNER_WALLET=${EMBASSY_B_OWNER_WALLET:-}
+  - EMBASSY_OFFICER_WALLETS=${EMBASSY_B_OFFICER_WALLETS:-}
+  - EMBASSY_OPERATOR_WALLETS=${EMBASSY_B_OPERATOR_WALLETS:-}
+  - EMBASSY_LLM_PROVIDER=${EMBASSY_LLM_PROVIDER:-ollama}
+  - EMBASSY_LLM_BASE_URL=${EMBASSY_LLM_BASE_URL:-http://ollama:11434/v1}
+  - EMBASSY_LLM_MODEL=${EMBASSY_LLM_MODEL:-phi-3.5-mini}
+  - EMBASSY_LLM_CLOUD_ENABLED=${EMBASSY_LLM_CLOUD_ENABLED:-false}
+  - EMBASSY_LLM_MODE=${EMBASSY_LLM_MODE:-}
+  - MAX_TOOL_TURNS=${EMBASSY_MAX_TURNS:-5}
+  - EMBASSY_LOG_LEVEL=${EMBASSY_LOG_LEVEL:-info}
+  ports:
+  - 127.0.0.1:${EMBASSY_B_PORT:-8090}:8090
+  - 127.0.0.1:${EMBASSY_B_API_PORT:-8443}:8443
+  volumes:
+  - embassy_node_b_data:/data
+  - ${EMBASSY_DEV_DIR:-../../dev/embassy}/certs:/certs:ro
+  depends_on:
+    ollama:
+      condition: service_healthy
+    wms-sim:
+      condition: service_healthy
+  networks:
+    net-b: {}
+    peer-net:
+      aliases:
+      - embassy-node-b
+    chain-net: {}
+  healthcheck:
+    test: ["CMD-SHELL", "curl -fsk https://127.0.0.1:8090/health >/dev/null"]
+    interval: 10s
+    timeout: 5s
+    retries: 5
+  restart: unless-stopped

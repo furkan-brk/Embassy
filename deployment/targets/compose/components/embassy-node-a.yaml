@@ -1,0 +1,40 @@
+# Embassy node A — NovaRetail, a pure requester with no local LLM (K-12).
+service:
+  build:
+    context: ${SERVICES_DIR:-../../services}
+    dockerfile: mcpbase-service/Dockerfile
+  container_name: embassy_node_a
+  hostname: embassy-node-a
+  environment:
+  - PROJECT_NAME=${EMBASSY_A_NAME:-NovaRetail}
+  - PATHFINDER_SCAN_CIDRS=127.0.0.1/32
+  - PORT=8090
+  - MCP_TOKEN=${EMBASSY_A_MCP_TOKEN:-dev-mcp-token-a}
+  - STATE_DIR=/data/state
+  - EMBASSY_TLS_CERT=/certs/node-a.pem
+  - EMBASSY_TLS_KEY=/certs/node-a-key.pem
+  - EMBASSY_LISTEN_API=:8443
+  - EMBASSY_NODE_ADDR=${EMBASSY_A_NODE_ADDR:-}
+  - EMBASSY_JWT_SECRET=${EMBASSY_A_JWT_SECRET:-}
+  - EMBASSY_OWNER_WALLET=${EMBASSY_A_OWNER_WALLET:-}
+  - EMBASSY_OFFICER_WALLETS=${EMBASSY_A_OFFICER_WALLETS:-}
+  - EMBASSY_OPERATOR_WALLETS=${EMBASSY_A_OPERATOR_WALLETS:-}
+  - EMBASSY_LOG_LEVEL=${EMBASSY_LOG_LEVEL:-info}
+  ports:
+  - 127.0.0.1:${EMBASSY_A_PORT:-8091}:8090
+  - 127.0.0.1:${EMBASSY_A_API_PORT:-8444}:8443
+  volumes:
+  - embassy_node_a_data:/data
+  - ${EMBASSY_DEV_DIR:-../../dev/embassy}/certs:/certs:ro
+  networks:
+    net-a: {}
+    peer-net:
+      aliases:
+      - embassy-node-a
+    chain-net: {}
+  healthcheck:
+    test: ["CMD-SHELL", "curl -fsk https://127.0.0.1:8090/health >/dev/null"]
+    interval: 10s
+    timeout: 5s
+    retries: 5
+  restart: unless-stopped

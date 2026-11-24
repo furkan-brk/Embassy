@@ -1,12 +1,15 @@
-FROM python:3.12-alpine
+# Synthetic WMS (F-FND-07) — Go standard library only.
+FROM golang:1.25-alpine AS build
+WORKDIR /src
+COPY go.mod ./
+COPY *.go openapi.json ./
+RUN CGO_ENABLED=0 GOWORK=off go build -ldflags="-s -w" -o /out/wms-sim .
 
-WORKDIR /app
-COPY openapi.json wms_data.py server.py /app/
-RUN mkdir -p /data
-
+FROM alpine:3.19
+RUN mkdir -p /data && adduser -S -D wms && chown wms /data
+COPY --from=build /out/wms-sim /usr/local/bin/wms-sim
+USER wms
 EXPOSE 8080
-
 HEALTHCHECK --interval=5s --timeout=3s --retries=5 \
   CMD wget -q -O /dev/null http://127.0.0.1:8080/health || exit 1
-
-CMD ["python3", "/app/server.py"]
+ENTRYPOINT ["/usr/local/bin/wms-sim"]
