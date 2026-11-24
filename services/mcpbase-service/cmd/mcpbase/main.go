@@ -40,7 +40,7 @@
 //	STATE_DIR           report/assignment store (default ./mcpbase-state)
 //	SYNC_INTERVAL       assignment poll cadence (default 5m)
 //	SCHEDULE_TICK       how often the schedule loop checks for due assignments (default 30s)
-//	LLM_PROVIDER/LLM_BASE_URL/LLM_MODEL/LLM_API_KEY  see shared/pkg/llm.FromEnv
+//	LLM_PROVIDER/LLM_BASE_URL/LLM_MODEL/LLM_API_KEY  see shared/pkg/llm.FromNodeEnv
 //	MAX_TOOL_TURNS      tool-use turns per run (default 5)
 //	MCP_ADMIN_TOKEN     bearer token for the local approval surface at
 //	                    POST /admin/mcp; empty means that route is not mounted
@@ -142,7 +142,9 @@ func main() {
 	)
 	if rcfg.AIEnabled() {
 		var err error
-		provider, err = llm.FromEnv()
+		// Node rules (F-EXE-01): cloud only with EMBASSY_LLM_CLOUD_ENABLED=true,
+		// local Ollama is the default.
+		provider, err = llm.FromNodeEnv()
 		if err != nil {
 			log.Fatalf("embassy: %v", err)
 		}
@@ -174,13 +176,16 @@ func main() {
 			provider.Name(), provider.Model(), rcfg.PlatformBaseID, rcfg.PlatformBaseURL, rcfg.SyncInterval)
 	}
 
+	node, err := newNodeAPI()
+	if err != nil {
+		log.Fatalf("embassy: %v", err)
+	}
 	mux := newMux(h, mcpToken, adminHandler, rcfg.MCPAdminToken, runnerStore, provider)
-	edgeHandler := gateway.NewEdgeReverseProxy(mux, gateway.EdgeConfig{
-		Surface:      gateway.SurfaceDashboard,
-		MaxBodyBytes: maxRequestBody,
-	})
+	edgeHandler := gateway.NewEdgeReverseProxy(mux, node.edgeConfig(gateway.SurfaceDashboard))
 
-	startOptionalNodeEdges(adminHandler)
+	if err := startOptionalNodeEdges(context.Background(), node, adminHandler, provider, rcfg); err != nil {
+		log.Fatalf("embassy: %v", err)
+	}
 
 	listenAddr := normalizeListenAddr(os.Getenv("EMBASSY_LISTEN_MCP"), ":"+port)
 	log.Printf("mcpbase %q serving %d tools for %s on %s", name, len(doc.Tools), upstream, listenAddr)
@@ -218,22 +223,17 @@ func listenAndServeMaybeTLS(addr string, handler http.Handler) error {
 // startOptionalNodeEdges starts the dedicated dashboard (:8443), peer (:9443),
 // and blob (:8098) TLS/HTTP edge listeners when configured via EMBASSY_LISTEN_*
 // environment variables (Plan §3.5, §8 F-GW-01/F-GW-04/F-GW-09, §16.3).
-func startOptionalNodeEdges(adminHandler *embassy.AdminHandler) {
+func startOptionalNodeEdges(ctx context.Context, node *nodeAPI, adminHandler *embassy.AdminHandler, provider llm.Provider, rcfg embassy.Config) error {
 	if apiAddr := strings.TrimSpace(os.Getenv("EMBASSY_LISTEN_API")); apiAddr != "" {
 		addr := normalizeListenAddr(apiAddr, gateway.DefaultListenAPI)
-		// Each subsystem port in gateway.Ports is wired with a single line here
-		// as EPIC 1..7 land; nil fields use contract-first MockPorts (F-GW-04).
-		var adminFacade http.Handler
-		if adminHandler != nil {
-			adminFacade = gateway.NewAdminMCPFacade(adminHandler, nil, nil, adminHandler.IsProductionMode())
+		// Auth, RBAC, health, SSE and push are real (node_api.go); subsystem
+		// ports in gateway.Ports stay contract-first MockPorts until EPIC 1..7
+		// land, each then wired with a single line (F-GW-04).
+		dashRouter, err := node.dashboardRouter(ctx, adminHandler, provider, rcfg)
+		if err != nil {
+			return err
 		}
-		dashRouter := gateway.NewDashboardRouter(gateway.RouterConfig{
-			AdminMCPHandler: adminFacade,
-		})
-		dashEdge := gateway.NewEdgeReverseProxy(dashRouter, gateway.EdgeConfig{
-			Surface:      gateway.SurfaceDashboard,
-			MaxBodyBytes: maxRequestBody,
-		})
+		dashEdge := gateway.NewEdgeReverseProxy(dashRouter, node.edgeConfig(gateway.SurfaceDashboard))
 		go func() {
 			log.Printf("embassy: dashboard edge listening on %s", addr)
 			if err := listenAndServeMaybeTLS(addr, dashEdge); err != nil && err != http.ErrServerClosed {
@@ -243,10 +243,7 @@ func startOptionalNodeEdges(adminHandler *embassy.AdminHandler) {
 	}
 	if peerAddr := strings.TrimSpace(os.Getenv("EMBASSY_LISTEN_PEER")); peerAddr != "" {
 		addr := normalizeListenAddr(peerAddr, gateway.DefaultListenPeer)
-		peerEdge := gateway.NewEdgeReverseProxy(http.NotFoundHandler(), gateway.EdgeConfig{
-			Surface:      gateway.SurfacePeer,
-			MaxBodyBytes: maxRequestBody,
-		})
+		peerEdge := gateway.NewEdgeReverseProxy(http.NotFoundHandler(), node.edgeConfig(gateway.SurfacePeer))
 		go func() {
 			log.Printf("embassy: peer edge listening on %s", addr)
 			if err := listenAndServeMaybeTLS(addr, peerEdge); err != nil && err != http.ErrServerClosed {
@@ -256,10 +253,7 @@ func startOptionalNodeEdges(adminHandler *embassy.AdminHandler) {
 	}
 	if blobAddr := strings.TrimSpace(os.Getenv("EMBASSY_LISTEN_BLOB")); blobAddr != "" {
 		addr := normalizeListenAddr(blobAddr, gateway.DefaultListenBlob)
-		blobEdge := gateway.NewEdgeReverseProxy(http.NotFoundHandler(), gateway.EdgeConfig{
-			Surface:      gateway.SurfaceBlob,
-			MaxBodyBytes: maxRequestBody,
-		})
+		blobEdge := gateway.NewEdgeReverseProxy(http.NotFoundHandler(), node.edgeConfig(gateway.SurfaceBlob))
 		go func() {
 			log.Printf("embassy: blob edge listening on %s", addr)
 			if err := listenAndServeMaybeTLS(addr, blobEdge); err != nil && err != http.ErrServerClosed {
@@ -267,6 +261,7 @@ func startOptionalNodeEdges(adminHandler *embassy.AdminHandler) {
 			}
 		}()
 	}
+	return nil
 }
 
 // newMux builds the routing table. Split out of main so a test can assert the
@@ -298,7 +293,8 @@ func serveWithToken(next http.HandlerFunc, token string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		presented := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if !embassy.ConstantTimeTokenEqual(presented, token) {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			// Same catalogue body as the edge's own rejections (F-GW-07).
+			gateway.WriteCatalogError(w, r, gateway.ErrCodeAuthFailed)
 			return
 		}
 		next(w, r)

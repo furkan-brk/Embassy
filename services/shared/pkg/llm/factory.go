@@ -12,9 +12,10 @@ import (
 var ErrNotConfigured = errors.New("llm: no provider configured — set LLM_BASE_URL (+LLM_MODEL) for a local OpenAI-compatible model, or CLAUDE_API_KEY for Anthropic")
 
 // ErrCloudDisabled is returned when a cloud provider (Anthropic/Claude) is
-// selected while LLM_CLOUD_ENABLED / EMBASSY_LLM_CLOUD_ENABLED is explicitly
-// set to "false" (FR-E3 / F-EXE-01).
-var ErrCloudDisabled = errors.New("llm: cloud provider is disabled (EMBASSY_LLM_CLOUD_ENABLED=false)")
+// selected while cloud use is not allowed: on the platform (FromEnv) when
+// LLM_CLOUD_ENABLED / EMBASSY_LLM_CLOUD_ENABLED is explicitly "false"; on an
+// Embassy node (FromNodeEnv) unless it is explicitly "true" (FR-E3 / F-EXE-01).
+var ErrCloudDisabled = errors.New("llm: cloud provider is disabled (set EMBASSY_LLM_CLOUD_ENABLED=true to allow it)")
 
 // Default endpoints and model for local AI runtimes (Ollama & Microsoft Foundry Local).
 const (
@@ -45,7 +46,23 @@ const (
 // When LLM_PROVIDER is set it decides. When it is empty, a non-empty
 // LLM_BASE_URL wins (a deployment that pointed at a local model meant it);
 // otherwise an Anthropic key selects Anthropic.
-func FromEnv() (Provider, error) {
+//
+// FromEnv is the platform resolver (cloud allowed unless switched off). An
+// on-prem Embassy node uses FromNodeEnv instead.
+func FromEnv() (Provider, error) { return fromEnv(false) }
+
+// FromNodeEnv resolves a Provider for an on-prem Embassy node (F-EXE-01,
+// FR-E3, NFR-E4). It reads the same variables as FromEnv with node defaults:
+//
+//   - Cloud providers (Anthropic) are rejected unless LLM_CLOUD_ENABLED /
+//     EMBASSY_LLM_CLOUD_ENABLED is explicitly "true" or "1". A stray
+//     CLAUDE_API_KEY in the node's environment never selects the cloud.
+//   - "openai_compat" / "openai" without LLM_BASE_URL, and an empty
+//     LLM_PROVIDER with no LLM_BASE_URL, fall back to the local Ollama
+//     endpoint (DefaultOllamaBaseURL, DefaultLocalModel).
+func FromNodeEnv() (Provider, error) { return fromEnv(true) }
+
+func fromEnv(node bool) (Provider, error) {
 	var (
 		mode     = strings.ToLower(firstEnv("LLM_MODE", "EMBASSY_LLM_MODE"))
 		provider = strings.ToLower(firstEnv("LLM_PROVIDER", "EMBASSY_LLM_PROVIDER"))
@@ -60,6 +77,9 @@ func FromEnv() (Provider, error) {
 	}
 
 	cloudDisabled := cloudEnv == "false" || cloudEnv == "0"
+	if node {
+		cloudDisabled = cloudEnv != "true" && cloudEnv != "1"
+	}
 
 	anthropicKey := apiKey
 	if anthropicKey == "" {
@@ -70,9 +90,12 @@ func FromEnv() (Provider, error) {
 	}
 
 	switch provider {
-	case "openai", "openai-compat", "openai_compatible":
+	case "openai", "openai-compat", "openai_compat", "openai_compatible":
 		if baseURL == "" {
-			return nil, ErrNoBaseURL
+			if !node {
+				return nil, ErrNoBaseURL
+			}
+			return newNodeLocalDefault(model, apiKey)
 		}
 		return NewOpenAICompat(baseURL, model, apiKey)
 	case "ollama":
@@ -103,6 +126,14 @@ func FromEnv() (Provider, error) {
 		if baseURL != "" {
 			return NewOpenAICompat(baseURL, model, apiKey)
 		}
+		if node {
+			// A node never infers the cloud from a stray key: only an
+			// explicit opt-in plus a key selects Anthropic; otherwise Ollama.
+			if !cloudDisabled && anthropicKey != "" {
+				return NewAnthropic(claude.NewClient(anthropicKey), model)
+			}
+			return newNodeLocalDefault(model, apiKey)
+		}
 		if anthropicKey != "" {
 			if cloudDisabled {
 				return nil, ErrCloudDisabled
@@ -113,6 +144,15 @@ func FromEnv() (Provider, error) {
 	default:
 		return nil, errors.New("llm: unknown LLM_PROVIDER " + provider)
 	}
+}
+
+// newNodeLocalDefault is the Embassy node's default provider: the local
+// Ollama OpenAI-compatible endpoint (F-EXE-01 target defaults).
+func newNodeLocalDefault(model, apiKey string) (Provider, error) {
+	if model == "" {
+		model = DefaultLocalModel
+	}
+	return NewOpenAICompat(DefaultOllamaBaseURL, model, apiKey)
 }
 
 func firstEnv(keys ...string) string {
