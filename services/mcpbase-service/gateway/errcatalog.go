@@ -1,0 +1,517 @@
+// Package gateway implements EPIC 3 (EmbassyAPIGateway) for the on-prem
+// Embassy node: the TLS 1.3 edge reverse proxy (F-GW-01), wallet auth guard
+// (F-GW-02), RBAC authorizer (F-GW-03), REST/SSE/Health surfaces (F-GW-04..06),
+// unified error catalogue (F-GW-07), node init (F-GW-08), and operator tools
+// (F-GW-09..10).
+package gateway
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"net/http"
+	"sort"
+	"strings"
+)
+
+// Error codes defined in Plan §16.1 plus EPIC 3 gateway codes (F-GW-01..07).
+const (
+	ErrCodeAuthFailed         = "AUTH_FAILED"
+	ErrCodeWalletBlocked      = "WALLET_BLOCKED"
+	ErrCodeRoleMissing        = "ROLE_MISSING"
+	ErrCodeRPCUnreachable     = "RPC_UNREACHABLE"
+	ErrCodeLLMUnreachable     = "LLM_UNREACHABLE"
+	ErrCodeSSRFBlocked        = "SSRF_BLOCKED"
+	ErrCodeSpecParse          = "SPEC_PARSE"
+	ErrCodePeerUntrusted      = "PEER_UNTRUSTED"
+	ErrCodeTermsMismatch      = "TERMS_MISMATCH"
+	ErrCodeAgreementNotActive = "AGREEMENT_NOT_ACTIVE"
+	ErrCodeQuotaExhausted     = "QUOTA_EXHAUSTED"
+	ErrCodeToolDenied         = "TOOL_DENIED"
+	ErrCodeSignatureInvalid   = "SIGNATURE_INVALID"
+	ErrCodeReportVoid         = "REPORT_VOID"
+	ErrCodeHashMismatch       = "HASH_MISMATCH"
+	ErrCodeStorageFull        = "STORAGE_FULL"
+	ErrCodeUnsupportedVersion = "UNSUPPORTED_VERSION"
+
+	// Edge & Gateway codes (F-GW-01 / F-GW-03 / F-GW-07 / F-GW-08)
+	ErrCodePayloadTooLarge     = "PAYLOAD_TOO_LARGE"
+	ErrCodeRateLimited         = "RATE_LIMITED"
+	ErrCodeForbiddenRoute      = "FORBIDDEN_ROUTE"
+	ErrCodeAdminCannotApprove  = "ADMIN_CANNOT_APPROVE"
+	ErrCodeOfficerPendingChain = "OFFICER_PENDING_ONCHAIN"
+	ErrCodeSetupInvalidState   = "SETUP_INVALID_STATE"
+	ErrCodePassphraseTooShort  = "PASSPHRASE_TOO_SHORT"
+	ErrCodeNotFound            = "NOT_FOUND"
+	ErrCodeBadRequest          = "BAD_REQUEST"
+	ErrCodeInternal            = "INTERNAL"
+)
+
+// Typed Err* sentinels corresponding to each catalogue code (Plan §8 F-GW-07).
+var (
+	ErrAuthFailed          = &CatalogError{Code: ErrCodeAuthFailed}
+	ErrWalletBlocked       = &CatalogError{Code: ErrCodeWalletBlocked}
+	ErrRoleMissing         = &CatalogError{Code: ErrCodeRoleMissing}
+	ErrRPCUnreachable      = &CatalogError{Code: ErrCodeRPCUnreachable}
+	ErrLLMUnreachable      = &CatalogError{Code: ErrCodeLLMUnreachable}
+	ErrSSRFBlocked         = &CatalogError{Code: ErrCodeSSRFBlocked}
+	ErrSpecParse           = &CatalogError{Code: ErrCodeSpecParse}
+	ErrPeerUntrusted       = &CatalogError{Code: ErrCodePeerUntrusted}
+	ErrTermsMismatch       = &CatalogError{Code: ErrCodeTermsMismatch}
+	ErrAgreementNotActive  = &CatalogError{Code: ErrCodeAgreementNotActive}
+	ErrQuotaExhausted      = &CatalogError{Code: ErrCodeQuotaExhausted}
+	ErrToolDenied          = &CatalogError{Code: ErrCodeToolDenied}
+	ErrSignatureInvalid    = &CatalogError{Code: ErrCodeSignatureInvalid}
+	ErrReportVoid          = &CatalogError{Code: ErrCodeReportVoid}
+	ErrHashMismatch        = &CatalogError{Code: ErrCodeHashMismatch}
+	ErrStorageFull         = &CatalogError{Code: ErrCodeStorageFull}
+	ErrUnsupportedVersion  = &CatalogError{Code: ErrCodeUnsupportedVersion}
+	ErrPayloadTooLarge     = &CatalogError{Code: ErrCodePayloadTooLarge}
+	ErrRateLimited         = &CatalogError{Code: ErrCodeRateLimited}
+	ErrForbiddenRoute      = &CatalogError{Code: ErrCodeForbiddenRoute}
+	ErrAdminCannotApprove  = &CatalogError{Code: ErrCodeAdminCannotApprove}
+	ErrOfficerPendingChain = &CatalogError{Code: ErrCodeOfficerPendingChain}
+	ErrSetupInvalidState   = &CatalogError{Code: ErrCodeSetupInvalidState}
+	ErrPassphraseTooShort  = &CatalogError{Code: ErrCodePassphraseTooShort}
+	ErrNotFound            = &CatalogError{Code: ErrCodeNotFound}
+	ErrBadRequest          = &CatalogError{Code: ErrCodeBadRequest}
+	ErrInternal            = &CatalogError{Code: ErrCodeInternal}
+)
+
+// ErrorBody is the canonical error payload returned by every gateway surface
+// (Plan §6.1, §16.1, NFR-U4). Stack traces are never included. The transitional
+// Error field mirrors Message for backward compatibility with legacy clients
+// (F-GW-04 §4, F-GW-07 §6).
+type ErrorBody struct {
+	Code      string `json:"code"`
+	Message   string `json:"message"`
+	NextStep  string `json:"next_step"`
+	RequestID string `json:"request_id"`
+	Error     string `json:"error,omitempty"`
+}
+
+// CatalogEntry defines the HTTP status and localized user-facing copy for one
+// error code. JSON tags match the Dart generator export schema (F-GW-07 §4).
+type CatalogEntry struct {
+	Code       string `json:"code"`
+	HTTPStatus int    `json:"http_status"`
+	MessageEN  string `json:"message_en"`
+	NextStepEN string `json:"next_step_en"`
+	MessageTR  string `json:"message_tr"`
+	NextStepTR string `json:"next_step_tr"`
+}
+
+var defaultCatalog = map[string]CatalogEntry{
+	ErrCodeAuthFailed: {
+		Code:       ErrCodeAuthFailed,
+		HTTPStatus: http.StatusUnauthorized,
+		MessageEN:  "Authentication failed.",
+		NextStepEN: "Reconnect wallet and retry.",
+		MessageTR:  "Kimlik doğrulama başarısız oldu.",
+		NextStepTR: "Cüzdanınızı yeniden bağlayıp tekrar deneyin.",
+	},
+	ErrCodeWalletBlocked: {
+		Code:       ErrCodeWalletBlocked,
+		HTTPStatus: http.StatusTooManyRequests,
+		MessageEN:  "Too many attempts.",
+		NextStepEN: "Try again in 15 minutes.",
+		MessageTR:  "Çok fazla hatalı giriş denemesi.",
+		NextStepTR: "15 dakika sonra tekrar deneyin.",
+	},
+	ErrCodeRoleMissing: {
+		Code:       ErrCodeRoleMissing,
+		HTTPStatus: http.StatusForbidden,
+		MessageEN:  "This wallet has no role on this node.",
+		NextStepEN: "Ask the Administrator.",
+		MessageTR:  "Bu cüzdanın bu düğümde tanımlı bir rolü yok.",
+		NextStepTR: "Düğüm yöneticisiyle iletişime geçin.",
+	},
+	ErrCodeRPCUnreachable: {
+		Code:       ErrCodeRPCUnreachable,
+		HTTPStatus: http.StatusServiceUnavailable,
+		MessageEN:  "Blockchain RPC is unreachable.",
+		NextStepEN: "Check RPC URL in Settings.",
+		MessageTR:  "Blokzincir RPC noktasına ulaşılamıyor.",
+		NextStepTR: "Ayarlar > RPC adresini kontrol edin.",
+	},
+	ErrCodeLLMUnreachable: {
+		Code:       ErrCodeLLMUnreachable,
+		HTTPStatus: http.StatusServiceUnavailable,
+		MessageEN:  "LLM runtime is unreachable.",
+		NextStepEN: "Check Ollama at Settings > LLM.",
+		MessageTR:  "Yerel LLM çalışma zamanına ulaşılamıyor.",
+		NextStepTR: "Ayarlar > LLM bölümünden Ollama durumunu kontrol edin.",
+	},
+	ErrCodeSSRFBlocked: {
+		Code:       ErrCodeSSRFBlocked,
+		HTTPStatus: http.StatusBadRequest,
+		MessageEN:  "Target address is not allow-listed.",
+		NextStepEN: "Add the range in Settings.",
+		MessageTR:  "Hedef adres izin verilen ağ aralığında değil.",
+		NextStepTR: "Ayarlar bölümünden CIDR aralığını ekleyin.",
+	},
+	ErrCodeSpecParse: {
+		Code:       ErrCodeSpecParse,
+		HTTPStatus: http.StatusUnprocessableEntity,
+		MessageEN:  "Specification could not be parsed.",
+		NextStepEN: "Fix the spec and re-import.",
+		MessageTR:  "API spesifikasyonu ayrıştırılamadı.",
+		NextStepTR: "Spesifikasyon dosyasını düzeltip yeniden içe aktarın.",
+	},
+	ErrCodePeerUntrusted: {
+		Code:       ErrCodePeerUntrusted,
+		HTTPStatus: http.StatusConflict,
+		MessageEN:  "Peer is not trusted.",
+		NextStepEN: "Pair the peer first.",
+		MessageTR:  "Karşı düğüm güvenilir olarak eşleştirilmemiş.",
+		NextStepTR: "Önce karşı düğümle eşleşme (pairing) yapın.",
+	},
+	ErrCodeTermsMismatch: {
+		Code:       ErrCodeTermsMismatch,
+		HTTPStatus: http.StatusConflict,
+		MessageEN:  "Terms do not match the on-chain record.",
+		NextStepEN: "Reject the proposal.",
+		MessageTR:  "Anlaşma şartları zincirdeki kayıtla eşleşmiyor.",
+		NextStepTR: "Anlaşma önerisini reddedin.",
+	},
+	ErrCodeAgreementNotActive: {
+		Code:       ErrCodeAgreementNotActive,
+		HTTPStatus: http.StatusConflict,
+		MessageEN:  "Agreement is not active.",
+		NextStepEN: "Check status/validity.",
+		MessageTR:  "Anlaşma aktif durumda değil.",
+		NextStepTR: "Anlaşma durumunu ve geçerlilik süresini kontrol edin.",
+	},
+	ErrCodeQuotaExhausted: {
+		Code:       ErrCodeQuotaExhausted,
+		HTTPStatus: http.StatusConflict,
+		MessageEN:  "Maximum number of runs reached.",
+		NextStepEN: "Propose a new agreement.",
+		MessageTR:  "Maksimum çalıştırma sayısına ulaşıldı.",
+		NextStepTR: "Yeni bir anlaşma önerin.",
+	},
+	ErrCodeToolDenied: {
+		Code:       ErrCodeToolDenied,
+		HTTPStatus: http.StatusForbidden,
+		MessageEN:  "Tool is not allowed for agents.",
+		NextStepEN: "Reclassify or choose another tool.",
+		MessageTR:  "Bu aracın ajanlar tarafından çağrılmasına izin verilmiyor.",
+		NextStepTR: "Veri sınıfını güncelleyin veya başka bir araç seçin.",
+	},
+	ErrCodeSignatureInvalid: {
+		Code:       ErrCodeSignatureInvalid,
+		HTTPStatus: http.StatusBadRequest,
+		MessageEN:  "Signature could not be verified.",
+		NextStepEN: "Sign again with the officer wallet.",
+		MessageTR:  "Kriptografik imza doğrulanamadı.",
+		NextStepTR: "Yetkili (Officer) cüzdanıyla yeniden imzalayın.",
+	},
+	ErrCodeReportVoid: {
+		Code:       ErrCodeReportVoid,
+		HTTPStatus: http.StatusConflict,
+		MessageEN:  "Agreement expired before decision.",
+		NextStepEN: "—",
+		MessageTR:  "Karar verilmeden önce anlaşma süresi doldu.",
+		NextStepTR: "—",
+	},
+	ErrCodeHashMismatch: {
+		Code:       ErrCodeHashMismatch,
+		HTTPStatus: http.StatusUnprocessableEntity,
+		MessageEN:  "Report does not match the anchored hash.",
+		NextStepEN: "Dispute raised automatically.",
+		MessageTR:  "Rapor özeti zincirdeki mühürlü özetle eşleşmiyor.",
+		NextStepTR: "Otomatik itiraz (dispute) kaydı oluşturuldu.",
+	},
+	ErrCodeStorageFull: {
+		Code:       ErrCodeStorageFull,
+		HTTPStatus: http.StatusInsufficientStorage,
+		MessageEN:  "Storage is full; operation refused.",
+		NextStepEN: "Free disk space.",
+		MessageTR:  "Depolama alanı dolu; işlem reddedildi.",
+		NextStepTR: "Disk alanı açın.",
+	},
+	ErrCodeUnsupportedVersion: {
+		Code:       ErrCodeUnsupportedVersion,
+		HTTPStatus: http.StatusBadRequest,
+		MessageEN:  "Peer API version not supported.",
+		NextStepEN: "Upgrade the node.",
+		MessageTR:  "Peer API sürümü desteklenmiyor.",
+		NextStepTR: "Düğüm yazılımını güncelleyin.",
+	},
+	ErrCodePayloadTooLarge: {
+		Code:       ErrCodePayloadTooLarge,
+		HTTPStatus: http.StatusRequestEntityTooLarge,
+		MessageEN:  "Request body exceeds the 2 MB limit.",
+		NextStepEN: "Reduce the payload size below 2 MB and retry.",
+		MessageTR:  "İstek gövdesi 2 MB sınırını aşıyor.",
+		NextStepTR: "İstek boyutunu 2 MB altına düşürüp tekrar deneyin.",
+	},
+	ErrCodeRateLimited: {
+		Code:       ErrCodeRateLimited,
+		HTTPStatus: http.StatusTooManyRequests,
+		MessageEN:  "Rate limit exceeded for this IP address.",
+		NextStepEN: "Wait briefly before sending more requests.",
+		MessageTR:  "Bu IP adresi için istek hız sınırı aşıldı.",
+		NextStepTR: "Yeni istek göndermeden önce kısa bir süre bekleyin.",
+	},
+	ErrCodeForbiddenRoute: {
+		Code:       ErrCodeForbiddenRoute,
+		HTTPStatus: http.StatusForbidden,
+		MessageEN:  "Route is not accessible on this port.",
+		NextStepEN: "Use the designated port for this endpoint.",
+		MessageTR:  "Bu rotaya bu port üzerinden erişilemez.",
+		NextStepTR: "İlgili servis için ayrılmış portu kullanın.",
+	},
+	ErrCodeAdminCannotApprove: {
+		Code:       ErrCodeAdminCannotApprove,
+		HTTPStatus: http.StatusForbidden,
+		MessageEN:  "Administrators and Operators are not permitted to approve reports.",
+		NextStepEN: "Sign in with an on-chain registered Officer wallet.",
+		MessageTR:  "Düğüm yöneticileri (Admin/Operator) rapor onaylayamaz.",
+		NextStepTR: "Zincirde kayıtlı bir Yetkili (Officer) cüzdanıyla giriş yapın.",
+	},
+	ErrCodeOfficerPendingChain: {
+		Code:       ErrCodeOfficerPendingChain,
+		HTTPStatus: http.StatusForbidden,
+		MessageEN:  "Officer registration is awaiting finalized on-chain confirmation.",
+		NextStepEN: "Wait for the OfficerSet transaction to finalize on Monad.",
+		MessageTR:  "Yetkili (Officer) kaydı zincirde kesinleşme (finalized) bekliyor.",
+		NextStepTR: "OfficerSet işleminin zincirde kesinleşmesini bekleyin.",
+	},
+	ErrCodeSetupInvalidState: {
+		Code:       ErrCodeSetupInvalidState,
+		HTTPStatus: http.StatusConflict,
+		MessageEN:  "Setup operation is not permitted in the current node state.",
+		NextStepEN: "Check /setup/status and proceed from the active setup step.",
+		MessageTR:  "Bu kurulum adımı düğümün mevcut durumunda çalıştırılamaz.",
+		NextStepTR: "/setup/status üzerinden aktif kurulum adımını kontrol edin.",
+	},
+	ErrCodePassphraseTooShort: {
+		Code:       ErrCodePassphraseTooShort,
+		HTTPStatus: http.StatusBadRequest,
+		MessageEN:  "Vault passphrase must be at least 12 characters.",
+		NextStepEN: "Choose a strong passphrase with 12 or more characters.",
+		MessageTR:  "Kasa parolası en az 12 karakter olmalıdır.",
+		NextStepTR: "12 veya daha fazla karakterden oluşan güçlü bir parola girin.",
+	},
+	ErrCodeNotFound: {
+		Code:       ErrCodeNotFound,
+		HTTPStatus: http.StatusNotFound,
+		MessageEN:  "Requested resource was not found.",
+		NextStepEN: "Check the endpoint path and identifier.",
+		MessageTR:  "İstenen kaynak bulunamadı.",
+		NextStepTR: "Adresi ve kaynak kimliğini kontrol edin.",
+	},
+	ErrCodeBadRequest: {
+		Code:       ErrCodeBadRequest,
+		HTTPStatus: http.StatusBadRequest,
+		MessageEN:  "Invalid request payload or parameters.",
+		NextStepEN: "Verify request fields and retry.",
+		MessageTR:  "Geçersiz istek gövdesi veya parametreler.",
+		NextStepTR: "İstek alanlarını kontrol edip tekrar deneyin.",
+	},
+	ErrCodeInternal: {
+		Code:       ErrCodeInternal,
+		HTTPStatus: http.StatusInternalServerError,
+		MessageEN:  "An internal node error occurred.",
+		NextStepEN: "Check node logs with the request ID.",
+		MessageTR:  "Düğüm içinde beklenmeyen bir hata oluştu.",
+		NextStepTR: "İstek kimliği (request_id) ile düğüm kayıtlarını kontrol edin.",
+	},
+}
+
+// CatalogEntries returns all error catalogue entries sorted deterministically
+// by code (used for tests and JSON export to Dart/Flutter; F-GW-07 §4).
+func CatalogEntries() []CatalogEntry {
+	keys := make([]string, 0, len(defaultCatalog))
+	for k := range defaultCatalog {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	out := make([]CatalogEntry, 0, len(keys))
+	for _, k := range keys {
+		out = append(out, defaultCatalog[k])
+	}
+	return out
+}
+
+// ExportCatalogJSON serializes the entire error catalogue as deterministic
+// indented JSON for Dart/Flutter synchronization (F-GW-07 Step 3).
+func ExportCatalogJSON() ([]byte, error) {
+	b, err := json.MarshalIndent(CatalogEntries(), "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	return append(b, '\n'), nil
+}
+
+// CatalogError is a typed domain error that maps directly to an ErrorCatalogue
+// entry. Detail is for server-side logs only and is NEVER sent to the client.
+type CatalogError struct {
+	Code   string
+	Detail string
+}
+
+func (e *CatalogError) Error() string {
+	if e.Detail != "" {
+		return e.Code + ": " + e.Detail
+	}
+	return e.Code
+}
+
+// Is allows errors.Is comparisons against sentinel *CatalogError instances by
+// matching on Code.
+func (e *CatalogError) Is(target error) bool {
+	t, ok := target.(*CatalogError)
+	if !ok {
+		return false
+	}
+	return e.Code == t.Code
+}
+
+// NewCatalogError creates a typed error for the given catalogue code.
+func NewCatalogError(code, detail string) *CatalogError {
+	return &CatalogError{Code: code, Detail: detail}
+}
+
+// LookupError resolves an error code to its HTTP status and localized
+// ErrorBody. Unknown codes (or legacy "INTERNAL_ERROR") map safely to
+// ErrCodeInternal ("INTERNAL", 500; F-GW-07 §4).
+func LookupError(code, lang, requestID string) (int, ErrorBody) {
+	if code == "INTERNAL_ERROR" {
+		code = ErrCodeInternal
+	}
+	entry, ok := defaultCatalog[code]
+	if !ok {
+		entry = defaultCatalog[ErrCodeInternal]
+		code = ErrCodeInternal
+	}
+	useTR := isTurkish(lang)
+	msg := entry.MessageEN
+	next := entry.NextStepEN
+	if useTR && entry.MessageTR != "" {
+		msg = entry.MessageTR
+		next = entry.NextStepTR
+	}
+	return entry.HTTPStatus, ErrorBody{
+		Code:      code,
+		Message:   msg,
+		NextStep:  next,
+		RequestID: requestID,
+		Error:     msg,
+	}
+}
+
+// WriteCatalogError writes a standardized JSON error response for the given
+// catalogue code, pulling the request ID and language preference from r.
+func WriteCatalogError(w http.ResponseWriter, r *http.Request, code string) {
+	reqID := ensureRequestID(w, r)
+	lang := ""
+	if r != nil {
+		lang = r.Header.Get("Accept-Language")
+	}
+	status, body := LookupError(code, lang, reqID)
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(body)
+}
+
+// WriteError maps any Go error (including *CatalogError, http.MaxBytesError, or
+// unknown internal errors) to a standardized ErrorBody response. For 5xx or
+// unknown errors, internal details are logged server-side with request_id and
+// NEVER leaked into the HTTP response (F-GW-07 §3, §4).
+func WriteError(w http.ResponseWriter, r *http.Request, err error) {
+	reqID := ensureRequestID(w, r)
+	var catErr *CatalogError
+	if errors.As(err, &catErr) {
+		status, _ := LookupError(catErr.Code, "", reqID)
+		if status >= 500 && catErr.Detail != "" {
+			log.Printf("[gateway] 5xx catalog error code=%s request_id=%s detail=%s", catErr.Code, reqID, catErr.Detail)
+		}
+		WriteCatalogError(w, r, catErr.Code)
+		return
+	}
+	var maxBytesErr *http.MaxBytesError
+	if errors.As(err, &maxBytesErr) {
+		WriteCatalogError(w, r, ErrCodePayloadTooLarge)
+		return
+	}
+	if err != nil {
+		log.Printf("[gateway] internal error code=%s request_id=%s detail=%v", ErrCodeInternal, reqID, err)
+	}
+	WriteCatalogError(w, r, ErrCodeInternal)
+}
+
+// RecoverAndCatalogMiddleware catches any panic in next, logs the panic value
+// server-side with the request ID (without sending any stack trace to the
+// client), and writes a clean 500 INTERNAL ErrorBody response (F-GW-07 Step 2).
+func RecoverAndCatalogMiddleware(next http.Handler) http.Handler {
+	if next == nil {
+		next = http.NotFoundHandler()
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if rec := recover(); rec != nil {
+				reqID := ensureRequestID(w, r)
+				log.Printf("[gateway] recovered panic code=%s request_id=%s panic=%v", ErrCodeInternal, reqID, rec)
+				WriteCatalogError(w, r, ErrCodeInternal)
+			}
+		}()
+		next.ServeHTTP(w, r)
+	})
+}
+
+func ensureRequestID(w http.ResponseWriter, r *http.Request) string {
+	reqID := RequestIDFromRequest(r)
+	if reqID == "" {
+		reqID = newRequestID()
+		if r != nil {
+			r.Header.Set(HeaderRequestID, reqID)
+		}
+	}
+	if w != nil {
+		w.Header().Set(HeaderRequestID, reqID)
+	}
+	return reqID
+}
+
+func isTurkish(acceptLang string) bool {
+	primary := strings.ToLower(strings.TrimSpace(acceptLang))
+	if idx := strings.IndexAny(primary, ",;"); idx >= 0 {
+		primary = primary[:idx]
+	}
+	return primary == "tr" || strings.HasPrefix(primary, "tr-")
+}
+
+type reqIDKeyType struct{}
+
+// HeaderRequestID is the canonical request correlation header set by the edge.
+const HeaderRequestID = "X-Request-Id"
+
+// WithRequestID returns a copy of ctx carrying the request ID.
+func WithRequestID(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, reqIDKeyType{}, id)
+}
+
+// RequestIDFromContext extracts the request ID stored by the edge middleware.
+func RequestIDFromContext(ctx context.Context) string {
+	if ctx == nil {
+		return ""
+	}
+	id, _ := ctx.Value(reqIDKeyType{}).(string)
+	return id
+}
+
+// RequestIDFromRequest extracts the request ID from r's context or header.
+func RequestIDFromRequest(r *http.Request) string {
+	if r == nil {
+		return ""
+	}
+	if id := RequestIDFromContext(r.Context()); id != "" {
+		return id
+	}
+	return fmt.Sprint(strings.TrimSpace(r.Header.Get(HeaderRequestID)))
+}

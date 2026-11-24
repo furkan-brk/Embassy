@@ -10,6 +10,7 @@ import (
 
 	"github.com/agenttale/embassy-service/embassy/openapi"
 	"github.com/agenttale/mcpbase-service/embassy"
+	"github.com/agenttale/mcpbase-service/gateway"
 	"github.com/agenttale/shared/pkg/llm"
 	"github.com/agenttale/shared/pkg/mcp"
 )
@@ -208,4 +209,48 @@ func (fakeLLMProvider) Complete(context.Context, string, string) (string, error)
 }
 func (fakeLLMProvider) CompleteWithTools(context.Context, string, []llm.Message, []llm.Tool) (*llm.Response, error) {
 	return &llm.Response{StopReason: "end_turn"}, nil
+}
+
+// TestEdgeWrappedMuxEnforcesRouteAndSizeGuards verifies that wrapping the
+// mcpbase mux in gateway.EdgeReverseProxy (F-GW-01) preserves /health and /mcp
+// while blocking /internal/* and /peer/v1/* on the dashboard/MCP edge.
+func TestEdgeWrappedMuxEnforcesRouteAndSizeGuards(t *testing.T) {
+	h := testBaseHandler()
+	mux := newMux(h, "", nil, "", nil, nil)
+	edge := gateway.NewEdgeReverseProxy(mux, gateway.EdgeConfig{
+		Surface:      gateway.SurfaceDashboard,
+		MaxBodyBytes: maxRequestBody,
+	})
+	srv := httptest.NewServer(edge)
+	defer srv.Close()
+
+	respHealth, err := http.Get(srv.URL + "/health")
+	if err != nil {
+		t.Fatalf("GET /health: %v", err)
+	}
+	respHealth.Body.Close()
+	if respHealth.StatusCode != http.StatusOK {
+		t.Fatalf("/health status = %d, want 200", respHealth.StatusCode)
+	}
+	if respHealth.Header.Get(gateway.HeaderRequestID) == "" {
+		t.Fatal("expected X-Request-Id header on response from edge")
+	}
+
+	respInternal, err := http.Get(srv.URL + "/internal/status")
+	if err != nil {
+		t.Fatalf("GET /internal/status: %v", err)
+	}
+	respInternal.Body.Close()
+	if respInternal.StatusCode != http.StatusForbidden {
+		t.Fatalf("/internal/status status = %d, want 403", respInternal.StatusCode)
+	}
+
+	respPeer, err := http.Get(srv.URL + "/peer/v1/health")
+	if err != nil {
+		t.Fatalf("GET /peer/v1/health: %v", err)
+	}
+	respPeer.Body.Close()
+	if respPeer.StatusCode != http.StatusForbidden {
+		t.Fatalf("/peer/v1/health on dashboard edge status = %d, want 403", respPeer.StatusCode)
+	}
 }

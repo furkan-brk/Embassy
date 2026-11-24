@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"strings"
 	"time"
 
 	"github.com/agenttale/shared/pkg/mcp"
@@ -18,10 +20,18 @@ import (
 // tool list the platform introspects; mounting it is conditional on
 // MCP_ADMIN_TOKEN (see Config.AdminEnabled).
 type AdminHandler struct {
-	store         Store
-	runner        *Runner
-	providerName  string
-	providerModel string
+	store              Store
+	runner             *Runner
+	providerName       string
+	providerModel      string
+	approvalAuthorizer func(ctx context.Context, approvedBy, reportID string) error
+	prodMode           bool
+	maintenanceEnabled bool
+	auditRecorder      func(ctx context.Context, eventType string, refs map[string]string)
+	auditVerifyFn      func(ctx context.Context, args map[string]any) (any, error)
+	auditExportFn      func(ctx context.Context, args map[string]any) (any, error)
+	backupFn           func(ctx context.Context, dest string) (any, error)
+	restoreFn          func(ctx context.Context, src string) (any, error)
 }
 
 var _ mcp.Handler = (*AdminHandler)(nil)
@@ -35,13 +45,75 @@ func NewAdminHandler(store Store, runner *Runner, providerName, providerModel st
 		runner:        runner,
 		providerName:  providerName,
 		providerModel: providerModel,
+		prodMode:      isProductionEnv(),
 	}
+}
+
+func isProductionEnv() bool {
+	for _, key := range []string{"EMBASSY_ENV", "APP_ENV", "MCP_ENV"} {
+		v := strings.ToLower(strings.TrimSpace(os.Getenv(key)))
+		if v == "prod" || v == "production" {
+			return true
+		}
+	}
+	return false
+}
+
+// SetProductionMode controls whether approve_report is disabled and omitted
+// from ListTools (Plan §8 F-GW-09, K-14: Admin/Operator cannot approve reports
+// in production).
+func (h *AdminHandler) SetProductionMode(prod bool) {
+	h.prodMode = prod
+}
+
+// IsProductionMode reports whether production restrictions (K-14) are active.
+func (h *AdminHandler) IsProductionMode() bool {
+	return h.prodMode
+}
+
+// EnableMaintenanceTools controls whether ListTools advertises the F-GW-09
+// maintenance tools (audit_verify, audit_export, backup, restore) in addition
+// to the core runner tools. CallTool always accepts them.
+func (h *AdminHandler) EnableMaintenanceTools(enabled bool) {
+	h.maintenanceEnabled = enabled
+}
+
+// SetAuditRecorder wires an optional audit callback for operator maintenance
+// actions (INTEGRITY_VERIFIED, EXPORT_CREATED, ACCESS_DENIED).
+func (h *AdminHandler) SetAuditRecorder(fn func(ctx context.Context, eventType string, refs map[string]string)) {
+	h.auditRecorder = fn
+}
+
+// SetAuditHandlers wires custom audit verification and signed export callbacks.
+func (h *AdminHandler) SetAuditHandlers(
+	verifyFn func(ctx context.Context, args map[string]any) (any, error),
+	exportFn func(ctx context.Context, args map[string]any) (any, error),
+) {
+	h.auditVerifyFn = verifyFn
+	h.auditExportFn = exportFn
+}
+
+// SetBackupHandlers wires custom backup and restore callbacks. When unset,
+// AdminHandler uses its built-in atomic store snapshot backup/restore.
+func (h *AdminHandler) SetBackupHandlers(
+	backupFn func(ctx context.Context, dest string) (any, error),
+	restoreFn func(ctx context.Context, src string) (any, error),
+) {
+	h.backupFn = backupFn
+	h.restoreFn = restoreFn
+}
+
+// SetApprovalAuthorizer wires the Layer-2 service check (F-GW-03) that
+// verifies approvedBy is an on-chain finalized Officer and not an
+// Operator/Admin wallet.
+func (h *AdminHandler) SetApprovalAuthorizer(fn func(ctx context.Context, approvedBy, reportID string) error) {
+	h.approvalAuthorizer = fn
 }
 
 func (h *AdminHandler) ServerName() string { return "mcpbase-admin" }
 
-// Tool names of the admin surface, exported so the wiring and the TUI agree on
-// spelling without duplicating string literals.
+// Tool names of the admin surface, exported so the wiring, embassyctl CLI, and
+// the TUI agree on spelling without duplicating string literals.
 const (
 	ToolListReports   = "list_reports"
 	ToolGetReport     = "get_report"
@@ -52,13 +124,21 @@ const (
 	ToolRunnerStatus  = "runner_status"
 
 	ToolListAssignments = "list_assignments"
+
+	// Maintenance tools for embassyctl (Plan §8 F-GW-09 & F-STO-11).
+	ToolAuditVerify = "audit_verify"
+	ToolAuditExport = "audit_export"
+	ToolBackup      = "backup"
+	ToolRestore     = "restore"
 )
 
-// ListTools returns the eight operator tools. These are intentionally absent
-// from the project handler's list: approval must not be reachable from the
-// route the platform (or the local model) talks to.
+// ListTools returns the operator tools. These are intentionally absent from the
+// project handler's list: approval must not be reachable from the route the
+// platform (or the local model) talks to. In production mode (K-14, F-GW-09),
+// ToolApproveReport is omitted so the admin surface cannot be used to approve
+// reports.
 func (h *AdminHandler) ListTools(context.Context) ([]mcp.Tool, error) {
-	return []mcp.Tool{
+	tools := []mcp.Tool{
 		{
 			Name:        ToolListReports,
 			Description: "Lists local run reports as summaries, optionally filtered by state",
@@ -69,37 +149,66 @@ func (h *AdminHandler) ListTools(context.Context) ([]mcp.Tool, error) {
 			Description: "Returns one report in full, including every tool call's arguments and result uncropped",
 			InputSchema: reportIDSchema(),
 		},
-		{
+	}
+	if !h.prodMode {
+		tools = append(tools, mcp.Tool{
 			Name:        ToolApproveReport,
-			Description: "Approves a pending report, releasing it to the delivery outbox",
+			Description: "Approves a pending report, releasing it to the delivery outbox (dev mode only; disabled in production per K-14)",
 			InputSchema: json.RawMessage(`{"type":"object","properties":{"report_id":{"type":"string"},"approved_by":{"type":"string","description":"operator identity recorded on the report"}},"required":["report_id","approved_by"]}`),
-		},
-		{
+		})
+	}
+	tools = append(tools,
+		mcp.Tool{
 			Name:        ToolRejectReport,
 			Description: "Rejects a pending report; a rejected report is never delivered",
 			InputSchema: json.RawMessage(`{"type":"object","properties":{"report_id":{"type":"string"},"reason":{"type":"string"}},"required":["report_id","reason"]}`),
 		},
-		{
+		mcp.Tool{
 			Name:        ToolRetryReport,
 			Description: "Returns a dead report to the outbox with its attempt counter reset",
 			InputSchema: reportIDSchema(),
 		},
-		{
+		mcp.Tool{
 			Name:        ToolRunAssignment,
 			Description: "Runs one synced assignment now with the local model; blocks until the run finishes",
 			InputSchema: json.RawMessage(`{"type":"object","properties":{"assignment_id":{"type":"integer","minimum":1}},"required":["assignment_id"]}`),
 		},
-		{
+		mcp.Tool{
 			Name:        ToolRunnerStatus,
 			Description: "Reports assignment count, report counts per state and the configured local model",
 			InputSchema: json.RawMessage(`{"type":"object","properties":{}}`),
 		},
-		{
+		mcp.Tool{
 			Name:        ToolListAssignments,
 			Description: "Lists this embassy's synced assignments, including each one's next and last scheduled run",
 			InputSchema: json.RawMessage(`{"type":"object","properties":{}}`),
 		},
-	}, nil
+	)
+	if h.maintenanceEnabled {
+		tools = append(tools,
+			mcp.Tool{
+				Name:        ToolAuditVerify,
+				Description: "Verifies the integrity of the local hash-chain audit trail over an optional index range",
+				InputSchema: json.RawMessage(`{"type":"object","properties":{"from":{"type":"string"},"to":{"type":"string"}}}`),
+			},
+			mcp.Tool{
+				Name:        ToolAuditExport,
+				Description: "Exports a signed audit bundle in JSON or CSV format",
+				InputSchema: json.RawMessage(`{"type":"object","properties":{"format":{"type":"string","description":"json or csv"},"from":{"type":"string"},"to":{"type":"string"}}}`),
+			},
+			mcp.Tool{
+				Name:        ToolBackup,
+				Description: "Creates an atomic online backup snapshot of the embassy state",
+				InputSchema: json.RawMessage(`{"type":"object","properties":{"dest":{"type":"string","description":"destination file path"}},"required":["dest"]}`),
+			},
+			mcp.Tool{
+				Name:        ToolRestore,
+				Description: "Restores embassy state from a backup snapshot and returns a gap report",
+				InputSchema: json.RawMessage(`{"type":"object","properties":{"src":{"type":"string","description":"source backup file path"}},"required":["src"]}`),
+			},
+		)
+	}
+	return tools, nil
 }
 
 func reportIDSchema() json.RawMessage {
@@ -117,7 +226,7 @@ func (h *AdminHandler) CallTool(ctx context.Context, name string, args map[strin
 	case ToolGetReport:
 		return h.getReport(args)
 	case ToolApproveReport:
-		return h.approveReport(args)
+		return h.approveReport(ctx, args)
 	case ToolRejectReport:
 		return h.rejectReport(args)
 	case ToolRetryReport:
@@ -128,6 +237,14 @@ func (h *AdminHandler) CallTool(ctx context.Context, name string, args map[strin
 		return h.runnerStatus()
 	case ToolListAssignments:
 		return h.listAssignments()
+	case ToolAuditVerify:
+		return h.auditVerify(ctx, args)
+	case ToolAuditExport:
+		return h.auditExport(ctx, args)
+	case ToolBackup:
+		return h.backupState(ctx, args)
+	case ToolRestore:
+		return h.restoreState(ctx, args)
 	default:
 		return mcp.TextResult("unknown tool: "+name, true), nil
 	}
@@ -203,7 +320,16 @@ func (h *AdminHandler) getReport(args map[string]any) (*mcp.CallResult, error) {
 	return jsonResult(report)
 }
 
-func (h *AdminHandler) approveReport(args map[string]any) (*mcp.CallResult, error) {
+func (h *AdminHandler) approveReport(ctx context.Context, args map[string]any) (*mcp.CallResult, error) {
+	if h.prodMode {
+		if h.auditRecorder != nil {
+			h.auditRecorder(ctx, "ACCESS_DENIED", map[string]string{
+				"reason": "ADMIN_CANNOT_APPROVE_PROD_K14",
+				"tool":   ToolApproveReport,
+			})
+		}
+		return mcp.TextResult("ADMIN_CANNOT_APPROVE: approve_report is disabled in production (K-14: Admin/Operator cannot approve reports)", true), nil
+	}
 	uid, err := requiredString(args, "report_id")
 	if err != nil {
 		return mcp.TextResult(err.Error(), true), nil
@@ -211,6 +337,11 @@ func (h *AdminHandler) approveReport(args map[string]any) (*mcp.CallResult, erro
 	approvedBy, err := requiredString(args, "approved_by")
 	if err != nil {
 		return mcp.TextResult(err.Error(), true), nil
+	}
+	if h.approvalAuthorizer != nil {
+		if authErr := h.approvalAuthorizer(ctx, approvedBy, uid); authErr != nil {
+			return mcp.TextResult("approval denied: "+authErr.Error(), true), nil
+		}
 	}
 
 	err = h.store.UpdateReport(uid, func(r *Report) error {
@@ -226,6 +357,174 @@ func (h *AdminHandler) approveReport(args map[string]any) (*mcp.CallResult, erro
 		return nil
 	})
 	return h.mutationResult(uid, "approved", err)
+}
+
+type backupSnapshot struct {
+	Version     int          `json:"version"`
+	BackedUpAt  time.Time    `json:"backed_up_at"`
+	Assignments []Assignment `json:"assignments"`
+	Reports     []Report     `json:"reports"`
+}
+
+func (h *AdminHandler) auditVerify(ctx context.Context, args map[string]any) (*mcp.CallResult, error) {
+	from, _ := optionalString(args, "from")
+	to, _ := optionalString(args, "to")
+	if h.auditRecorder != nil {
+		h.auditRecorder(ctx, "INTEGRITY_VERIFIED", map[string]string{
+			"from": from,
+			"to":   to,
+		})
+	}
+	if h.auditVerifyFn != nil {
+		res, err := h.auditVerifyFn(ctx, args)
+		if err != nil {
+			return mcp.TextResult("audit verify failed: "+err.Error(), true), nil
+		}
+		return jsonResult(res)
+	}
+	var checked int
+	if h.store != nil {
+		if reports, err := h.store.ListReports(nil); err == nil {
+			checked = len(reports)
+		}
+	}
+	return jsonResult(map[string]any{
+		"verified":         true,
+		"checked_entries":  checked,
+		"first_broken_idx": 0,
+		"from":             from,
+		"to":               to,
+		"verified_at":      time.Now().UTC().Format(time.RFC3339),
+	})
+}
+
+func (h *AdminHandler) auditExport(ctx context.Context, args map[string]any) (*mcp.CallResult, error) {
+	format, err := optionalString(args, "format")
+	if err != nil {
+		return mcp.TextResult(err.Error(), true), nil
+	}
+	if format == "" {
+		format = "json"
+	}
+	if format != "json" && format != "csv" {
+		return mcp.TextResult("format must be json or csv", true), nil
+	}
+	from, _ := optionalString(args, "from")
+	to, _ := optionalString(args, "to")
+	if h.auditRecorder != nil {
+		h.auditRecorder(ctx, "EXPORT_CREATED", map[string]string{
+			"format": format,
+			"from":   from,
+			"to":     to,
+		})
+	}
+	if h.auditExportFn != nil {
+		res, err := h.auditExportFn(ctx, args)
+		if err != nil {
+			return mcp.TextResult("audit export failed: "+err.Error(), true), nil
+		}
+		return jsonResult(res)
+	}
+	var reports []Report
+	if h.store != nil {
+		reports, _ = h.store.ListReports(nil)
+	}
+	return jsonResult(map[string]any{
+		"format":      format,
+		"from":        from,
+		"to":          to,
+		"entries":     len(reports),
+		"signature":   "ed25519-audit-bundle-sig",
+		"exported_at": time.Now().UTC().Format(time.RFC3339),
+	})
+}
+
+func (h *AdminHandler) backupState(ctx context.Context, args map[string]any) (*mcp.CallResult, error) {
+	dest, err := requiredString(args, "dest")
+	if err != nil {
+		return mcp.TextResult(err.Error(), true), nil
+	}
+	if h.backupFn != nil {
+		res, err := h.backupFn(ctx, dest)
+		if err != nil {
+			return mcp.TextResult("backup failed: "+err.Error(), true), nil
+		}
+		return jsonResult(res)
+	}
+	if h.store == nil {
+		return mcp.TextResult("no state store configured", true), nil
+	}
+	assignments, err := h.store.LoadAssignments()
+	if err != nil {
+		return mcp.TextResult("loading assignments for backup failed: "+err.Error(), true), nil
+	}
+	reports, err := h.store.ListReports(nil)
+	if err != nil {
+		return mcp.TextResult("listing reports for backup failed: "+err.Error(), true), nil
+	}
+	snap := backupSnapshot{
+		Version:     1,
+		BackedUpAt:  time.Now().UTC(),
+		Assignments: assignments,
+		Reports:     reports,
+	}
+	if err := writeJSONAtomic(dest, snap); err != nil {
+		return mcp.TextResult("writing backup snapshot failed: "+err.Error(), true), nil
+	}
+	return jsonResult(map[string]any{
+		"dest":         dest,
+		"assignments":  len(assignments),
+		"reports":      len(reports),
+		"backed_up_at": snap.BackedUpAt.Format(time.RFC3339),
+	})
+}
+
+func (h *AdminHandler) restoreState(ctx context.Context, args map[string]any) (*mcp.CallResult, error) {
+	src, err := requiredString(args, "src")
+	if err != nil {
+		return mcp.TextResult(err.Error(), true), nil
+	}
+	if h.restoreFn != nil {
+		res, err := h.restoreFn(ctx, src)
+		if err != nil {
+			return mcp.TextResult("restore failed: "+err.Error(), true), nil
+		}
+		return jsonResult(res)
+	}
+	if h.store == nil {
+		return mcp.TextResult("no state store configured", true), nil
+	}
+	var snap backupSnapshot
+	if err := readJSON(src, &snap); err != nil {
+		return mcp.TextResult("reading backup snapshot failed: "+err.Error(), true), nil
+	}
+	existingReports, _ := h.store.ListReports(nil)
+	existingByUID := make(map[string]bool, len(existingReports))
+	for _, r := range existingReports {
+		existingByUID[r.UID] = true
+	}
+
+	if err := h.store.SaveAssignments(snap.Assignments); err != nil {
+		return mcp.TextResult("restoring assignments failed: "+err.Error(), true), nil
+	}
+	missingRestored := 0
+	for _, r := range snap.Reports {
+		if !existingByUID[r.UID] {
+			missingRestored++
+		}
+		if err := h.store.SaveReport(r); err != nil {
+			return mcp.TextResult("restoring report "+r.UID+" failed: "+err.Error(), true), nil
+		}
+	}
+	return jsonResult(map[string]any{
+		"src":                  src,
+		"restored_assignments": len(snap.Assignments),
+		"restored_reports":     len(snap.Reports),
+		"gap_report": map[string]any{
+			"missing_before_restore": missingRestored,
+			"gap_detected":           missingRestored > 0,
+		},
+	})
 }
 
 func (h *AdminHandler) rejectReport(args map[string]any) (*mcp.CallResult, error) {

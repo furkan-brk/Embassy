@@ -64,6 +64,7 @@ import (
 
 	"github.com/agenttale/embassy-service/embassy/openapi"
 	"github.com/agenttale/mcpbase-service/embassy"
+	"github.com/agenttale/mcpbase-service/gateway"
 	"github.com/agenttale/mcpbase-service/pathfinder"
 	"github.com/agenttale/shared/pkg/discovery"
 	"github.com/agenttale/shared/pkg/httpserver"
@@ -174,10 +175,97 @@ func main() {
 	}
 
 	mux := newMux(h, mcpToken, adminHandler, rcfg.MCPAdminToken, runnerStore, provider)
+	edgeHandler := gateway.NewEdgeReverseProxy(mux, gateway.EdgeConfig{
+		Surface:      gateway.SurfaceDashboard,
+		MaxBodyBytes: maxRequestBody,
+	})
 
-	log.Printf("mcpbase %q serving %d tools for %s on :%s", name, len(doc.Tools), upstream, port)
-	if err := httpserver.New(":"+port, mux).ListenAndServe(); err != nil {
+	startOptionalNodeEdges(adminHandler)
+
+	listenAddr := normalizeListenAddr(os.Getenv("EMBASSY_LISTEN_MCP"), ":"+port)
+	log.Printf("mcpbase %q serving %d tools for %s on %s", name, len(doc.Tools), upstream, listenAddr)
+	if err := listenAndServeMaybeTLS(listenAddr, edgeHandler); err != nil {
 		log.Fatalf("mcpbase error: %v", err)
+	}
+}
+
+func normalizeListenAddr(raw, fallback string) string {
+	v := strings.TrimSpace(raw)
+	if v == "" {
+		return fallback
+	}
+	if !strings.Contains(v, ":") {
+		return ":" + v
+	}
+	return v
+}
+
+func listenAndServeMaybeTLS(addr string, handler http.Handler) error {
+	srv := httpserver.New(addr, handler)
+	certFile := strings.TrimSpace(os.Getenv("EMBASSY_TLS_CERT"))
+	keyFile := strings.TrimSpace(os.Getenv("EMBASSY_TLS_KEY"))
+	if certFile != "" && keyFile != "" {
+		tlsCfg, err := gateway.LoadTLSConfig(certFile, keyFile)
+		if err != nil {
+			return err
+		}
+		srv.TLSConfig = tlsCfg
+		return srv.ListenAndServeTLS("", "")
+	}
+	return srv.ListenAndServe()
+}
+
+// startOptionalNodeEdges starts the dedicated dashboard (:8443), peer (:9443),
+// and blob (:8098) TLS/HTTP edge listeners when configured via EMBASSY_LISTEN_*
+// environment variables (Plan §3.5, §8 F-GW-01/F-GW-04/F-GW-09, §16.3).
+func startOptionalNodeEdges(adminHandler *embassy.AdminHandler) {
+	if apiAddr := strings.TrimSpace(os.Getenv("EMBASSY_LISTEN_API")); apiAddr != "" {
+		addr := normalizeListenAddr(apiAddr, gateway.DefaultListenAPI)
+		// Each subsystem port in gateway.Ports is wired with a single line here
+		// as EPIC 1..7 land; nil fields use contract-first MockPorts (F-GW-04).
+		var adminFacade http.Handler
+		if adminHandler != nil {
+			adminFacade = gateway.NewAdminMCPFacade(adminHandler, nil, nil, adminHandler.IsProductionMode())
+		}
+		dashRouter := gateway.NewDashboardRouter(gateway.RouterConfig{
+			AdminMCPHandler: adminFacade,
+		})
+		dashEdge := gateway.NewEdgeReverseProxy(dashRouter, gateway.EdgeConfig{
+			Surface:      gateway.SurfaceDashboard,
+			MaxBodyBytes: maxRequestBody,
+		})
+		go func() {
+			log.Printf("embassy: dashboard edge listening on %s", addr)
+			if err := listenAndServeMaybeTLS(addr, dashEdge); err != nil && err != http.ErrServerClosed {
+				log.Fatalf("embassy dashboard edge (%s): %v", addr, err)
+			}
+		}()
+	}
+	if peerAddr := strings.TrimSpace(os.Getenv("EMBASSY_LISTEN_PEER")); peerAddr != "" {
+		addr := normalizeListenAddr(peerAddr, gateway.DefaultListenPeer)
+		peerEdge := gateway.NewEdgeReverseProxy(http.NotFoundHandler(), gateway.EdgeConfig{
+			Surface:      gateway.SurfacePeer,
+			MaxBodyBytes: maxRequestBody,
+		})
+		go func() {
+			log.Printf("embassy: peer edge listening on %s", addr)
+			if err := listenAndServeMaybeTLS(addr, peerEdge); err != nil && err != http.ErrServerClosed {
+				log.Fatalf("embassy peer edge (%s): %v", addr, err)
+			}
+		}()
+	}
+	if blobAddr := strings.TrimSpace(os.Getenv("EMBASSY_LISTEN_BLOB")); blobAddr != "" {
+		addr := normalizeListenAddr(blobAddr, gateway.DefaultListenBlob)
+		blobEdge := gateway.NewEdgeReverseProxy(http.NotFoundHandler(), gateway.EdgeConfig{
+			Surface:      gateway.SurfaceBlob,
+			MaxBodyBytes: maxRequestBody,
+		})
+		go func() {
+			log.Printf("embassy: blob edge listening on %s", addr)
+			if err := listenAndServeMaybeTLS(addr, blobEdge); err != nil && err != http.ErrServerClosed {
+				log.Fatalf("embassy blob edge (%s): %v", addr, err)
+			}
+		}()
 	}
 }
 

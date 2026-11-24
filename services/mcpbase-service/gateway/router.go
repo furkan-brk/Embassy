@@ -1,0 +1,737 @@
+package gateway
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"strings"
+)
+
+// RouterConfig configures DashboardRouter (Plan §6.1, §8 F-GW-04..10).
+type RouterConfig struct {
+	Auth            *WalletAuthGuard
+	Resolver        *NodeRoleResolver
+	Ports           Ports
+	Audit           AuditSink
+	HealthMonitor   *HealthMonitor        // Optional live HealthMonitor (F-GW-06)
+	SetupWizard     *SetupWizard          // Optional cold-start SetupWizard (F-GW-08)
+	EventsHandler   http.Handler          // Optional custom SSE handler (F-GW-05)
+	PushNotifier    *ApprovalPushNotifier // Optional zero-data push notifier (F-GW-10)
+	AdminMCPHandler http.Handler          // Optional custom /admin/mcp handler (F-GW-09)
+}
+
+// DashboardRouter implements the Plan §6.1 REST facade over subsystem ports,
+// guarded by RBACAuthorizer and ApprovalServiceGuard.
+type DashboardRouter struct {
+	auth          *WalletAuthGuard
+	resolver      *NodeRoleResolver
+	rbac          *RBACAuthorizer
+	approvalGuard *ApprovalServiceGuard
+	ports         Ports
+	audit         AuditSink
+	healthMonitor *HealthMonitor
+	setupWizard   *SetupWizard
+	eventsHandler http.Handler
+	pushNotifier  *ApprovalPushNotifier
+	adminMCP      http.Handler
+	handler       http.Handler
+}
+
+// NewDashboardRouter constructs a DashboardRouter with contract-first mock
+// fallbacks for any unconfigured subsystem port.
+func NewDashboardRouter(cfg RouterConfig) *DashboardRouter {
+	memAudit, ok := cfg.Audit.(*MemoryAuditRecorder)
+	if !ok || memAudit == nil {
+		memAudit = NewMemoryAuditRecorder()
+	}
+	audit := cfg.Audit
+	if audit == nil {
+		audit = memAudit
+	}
+	ports := cfg.Ports.withDefaults(memAudit)
+	rbac := NewRBACAuthorizer(RBACConfig{
+		Auth:     cfg.Auth,
+		Resolver: cfg.Resolver,
+		Matrix:   DefaultRouteMatrix,
+		Audit:    audit,
+	})
+	setupWiz := cfg.SetupWizard
+	if setupWiz == nil {
+		// Production default uses full Plan §7 Argon2id parameters (t=3, m=64MiB, p=2).
+		setupWiz, _ = NewSetupWizard(SetupWizardConfig{
+			Audit: audit,
+		})
+	}
+	pushNotif := cfg.PushNotifier
+	if pushNotif == nil {
+		pushNotif = NewApprovalPushNotifier(nil, audit)
+	}
+	dr := &DashboardRouter{
+		auth:          cfg.Auth,
+		resolver:      cfg.Resolver,
+		rbac:          rbac,
+		approvalGuard: NewApprovalServiceGuard(cfg.Resolver, audit),
+		ports:         ports,
+		audit:         audit,
+		healthMonitor: cfg.HealthMonitor,
+		setupWizard:   setupWiz,
+		eventsHandler: cfg.EventsHandler,
+		pushNotifier:  pushNotif,
+		adminMCP:      cfg.AdminMCPHandler,
+	}
+	dr.handler = RecoverAndCatalogMiddleware(rbac.Wrap(http.HandlerFunc(dr.dispatch)))
+	return dr
+}
+
+// ServeHTTP dispatches the request through RBACAuthorizer to the thin port facade.
+func (dr *DashboardRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	dr.handler.ServeHTTP(w, r)
+}
+
+func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
+	cleanPath := normalizeRoutePath(r.URL.Path)
+	method := r.Method
+	actor := actorFromRequest(r)
+
+	// 0. SETUP / COLD-START ONBOARDING (UC-01 / UC-B1 / F-GW-08)
+	if (cleanPath == "/setup/init" || cleanPath == "/api/v1/setup/init") && method == http.MethodPost {
+		dr.setupWizard.HandleInit(w, r)
+		return
+	}
+	if (cleanPath == "/setup/keys" || cleanPath == "/api/v1/setup/keys") && method == http.MethodPost {
+		dr.setupWizard.HandleKeys(w, r)
+		return
+	}
+	if (cleanPath == "/setup/owner-typed-data" || cleanPath == "/api/v1/setup/owner-typed-data") && method == http.MethodGet {
+		dr.setupWizard.HandleOwnerTypedData(w, r)
+		return
+	}
+	if (cleanPath == "/setup/register" || cleanPath == "/api/v1/setup/register") && method == http.MethodPost {
+		dr.setupWizard.HandleRegister(w, r)
+		return
+	}
+	if (cleanPath == "/setup/status" || cleanPath == "/api/v1/setup/status") && method == http.MethodGet {
+		dr.setupWizard.HandleStatus(w, r)
+		return
+	}
+
+	// 1. AUTH (§6.1)
+	if cleanPath == "/api/v1/auth/nonce" && method == http.MethodPost {
+		if dr.auth != nil {
+			dr.auth.HandleNonce(w, r)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"nonce": "mock-nonce"})
+		return
+	}
+	if cleanPath == "/api/v1/auth/verify" && method == http.MethodPost {
+		if dr.auth != nil {
+			dr.auth.HandleVerify(w, r)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"token": "mock-jwt", "role": "officer"})
+		return
+	}
+	if cleanPath == "/api/v1/auth/refresh" && method == http.MethodPost {
+		if dr.auth != nil {
+			dr.auth.HandleRefresh(w, r)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"token": "mock-jwt-refreshed"})
+		return
+	}
+
+	// 2. HEALTH & NODE (§6.1, F-GW-06)
+	if (cleanPath == "/health" || cleanPath == "/api/v1/health") && method == http.MethodGet {
+		if dr.healthMonitor != nil {
+			dr.healthMonitor.ServeHTTP(w, r)
+			return
+		}
+		res, err := dr.ports.Node.GetHealth(r.Context())
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if cleanPath == "/api/v1/node" && method == http.MethodGet {
+		res, err := dr.ports.Node.GetNode(r.Context())
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if cleanPath == "/api/v1/node/register" && method == http.MethodPost {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.Node.RegisterNode(r.Context(), actor, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if cleanPath == "/api/v1/node/update" && method == http.MethodPost {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.Node.UpdateNode(r.Context(), actor, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if cleanPath == "/api/v1/node/freeze" && method == http.MethodPost {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.Node.FreezeNode(r.Context(), actor, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+
+	// 3. SETTINGS & OFFICERS (§6.1)
+	if cleanPath == "/api/v1/settings" {
+		if method == http.MethodGet {
+			res, err := dr.ports.Node.GetSettings(r.Context())
+			dr.respond(w, r, http.StatusOK, res, err)
+			return
+		}
+		if method == http.MethodPut {
+			body, ok := decodeJSONMap(w, r)
+			if !ok {
+				return
+			}
+			res, err := dr.ports.Node.UpdateSettings(r.Context(), actor, body)
+			dr.respond(w, r, http.StatusOK, res, err)
+			return
+		}
+	}
+	if cleanPath == "/api/v1/officers" {
+		if method == http.MethodGet {
+			res, err := dr.ports.Node.ListOfficers(r.Context())
+			dr.respond(w, r, http.StatusOK, res, err)
+			return
+		}
+		if method == http.MethodPut {
+			body, ok := decodeJSONMap(w, r)
+			if !ok {
+				return
+			}
+			res, err := dr.ports.Node.UpdateOfficers(r.Context(), actor, body)
+			dr.respond(w, r, http.StatusOK, res, err)
+			return
+		}
+	}
+
+	// 4. MCP TOOLS (§6.1)
+	if cleanPath == "/api/v1/mcp/services/import" && method == http.MethodPost {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.MCPAdmin.ImportService(r.Context(), actor, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if cleanPath == "/api/v1/mcp/services/import/confirm" && method == http.MethodPost {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.MCPAdmin.ConfirmImport(r.Context(), actor, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if cleanPath == "/api/v1/mcp/services/discover" && method == http.MethodPost {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.MCPAdmin.DiscoverServices(r.Context(), actor, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if id, ok := extractSingleParam("/api/v1/mcp/services/{id}/resync", cleanPath); ok && method == http.MethodPost {
+		res, err := dr.ports.MCPAdmin.ResyncService(r.Context(), actor, id)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if cleanPath == "/api/v1/mcp/tools" && method == http.MethodGet {
+		q := r.URL.Query()
+		res, err := dr.ports.MCPAdmin.ListTools(r.Context(), q.Get("class"), q.Get("agent"))
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if id, ok := extractSingleParam("/api/v1/mcp/tools/{id}", cleanPath); ok && method == http.MethodPatch {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.MCPAdmin.UpdateTool(r.Context(), actor, id, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if id, ok := extractSingleParam("/api/v1/mcp/tools/{id}/test", cleanPath); ok && method == http.MethodPost {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.MCPAdmin.TestTool(r.Context(), actor, id, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+
+	// 5. PEERS & DIRECTORY (§6.1)
+	if cleanPath == "/api/v1/peers" && method == http.MethodGet {
+		res, err := dr.ports.Federation.ListPeers(r.Context())
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if cleanPath == "/api/v1/peers/pair" && method == http.MethodPost {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.Federation.PairPeer(r.Context(), actor, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if peer, ok := extractSingleParam("/api/v1/peers/{wallet}/confirm", cleanPath); ok && method == http.MethodPost {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.Federation.ConfirmPeer(r.Context(), actor, peer, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if peer, ok := extractSingleParam("/api/v1/peers/{wallet}/revoke", cleanPath); ok && method == http.MethodPost {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.Federation.RevokePeer(r.Context(), actor, peer, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if cleanPath == "/api/v1/directory" && method == http.MethodGet {
+		res, err := dr.ports.Federation.ListDirectory(r.Context())
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+
+	// 6. TEMPLATES (§6.1)
+	if cleanPath == "/api/v1/templates" {
+		if method == http.MethodGet {
+			res, err := dr.ports.Agreement.ListTemplates(r.Context())
+			dr.respond(w, r, http.StatusOK, res, err)
+			return
+		}
+		if method == http.MethodPost {
+			body, ok := decodeJSONMap(w, r)
+			if !ok {
+				return
+			}
+			res, err := dr.ports.Agreement.CreateTemplate(r.Context(), actor, body)
+			dr.respond(w, r, http.StatusOK, res, err)
+			return
+		}
+	}
+	if id, ok := extractSingleParam("/api/v1/templates/{id}/versions", cleanPath); ok {
+		if method == http.MethodGet {
+			res, err := dr.ports.Agreement.ListTemplateVersions(r.Context(), id)
+			dr.respond(w, r, http.StatusOK, res, err)
+			return
+		}
+		if method == http.MethodPost {
+			body, ok := decodeJSONMap(w, r)
+			if !ok {
+				return
+			}
+			res, err := dr.ports.Agreement.CreateTemplateVersion(r.Context(), actor, id, body)
+			dr.respond(w, r, http.StatusOK, res, err)
+			return
+		}
+	}
+
+	// 7. AGREEMENTS (§6.1)
+	if cleanPath == "/api/v1/agreements" {
+		if method == http.MethodGet {
+			q := r.URL.Query()
+			res, err := dr.ports.Agreement.ListAgreements(r.Context(), q.Get("status"), q.Get("counterparty"), q.Get("page"))
+			dr.respond(w, r, http.StatusOK, res, err)
+			return
+		}
+		if method == http.MethodPost {
+			body, ok := decodeJSONMap(w, r)
+			if !ok {
+				return
+			}
+			res, err := dr.ports.Agreement.ProposeAgreement(r.Context(), actor, body)
+			dr.respond(w, r, http.StatusOK, res, err)
+			return
+		}
+	}
+	if cleanPath == "/api/v1/agreements/drafts" && method == http.MethodPost {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.Agreement.CreateAgreementDraft(r.Context(), actor, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if id, ok := extractSingleParam("/api/v1/agreements/{id}", cleanPath); ok && method == http.MethodGet {
+		res, err := dr.ports.Agreement.GetAgreement(r.Context(), id)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if id, ok := extractSingleParam("/api/v1/agreements/{id}/decision", cleanPath); ok && method == http.MethodPost {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.Agreement.DecideAgreement(r.Context(), actor, id, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if id, ok := extractSingleParam("/api/v1/agreements/{id}/withdraw", cleanPath); ok && method == http.MethodPost {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.Agreement.WithdrawAgreement(r.Context(), actor, id, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if id, ok := extractSingleParam("/api/v1/agreements/{id}/cancel-request", cleanPath); ok && method == http.MethodPost {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.Agreement.RequestCancelAgreement(r.Context(), actor, id, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if id, ok := extractSingleParam("/api/v1/agreements/{id}/change-request", cleanPath); ok && method == http.MethodPost {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.Agreement.RequestChangeAgreement(r.Context(), actor, id, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if id, ok := extractSingleParam("/api/v1/agreements/{id}/lore", cleanPath); ok && method == http.MethodPatch {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.Agreement.SetAgreementLore(r.Context(), actor, id, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+
+	// 8. ASSIGNMENTS & RUNS (§6.1)
+	if id, ok := extractSingleParam("/api/v1/agreements/{id}/assignments", cleanPath); ok && method == http.MethodPost {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.Execution.CreateAssignment(r.Context(), actor, id, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if id, ok := extractSingleParam("/api/v1/assignments/{id}/trigger", cleanPath); ok && method == http.MethodPost {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.Execution.TriggerAssignment(r.Context(), actor, id, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if cleanPath == "/api/v1/runs" && method == http.MethodGet {
+		res, err := dr.ports.Execution.ListRuns(r.Context(), r.URL.Query().Get("assignment"))
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if id, ok := extractSingleParam("/api/v1/runs/{id}", cleanPath); ok && method == http.MethodGet {
+		res, err := dr.ports.Execution.GetRun(r.Context(), id)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+
+	// 9. APPROVALS (§6.1 + Layer 2 ApprovalServiceGuard from F-GW-03)
+	if cleanPath == "/api/v1/approvals" && method == http.MethodGet {
+		res, err := dr.ports.Approval.ListApprovals(r.Context())
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if reportID, ok := extractSingleParam("/api/v1/approvals/{reportId}", cleanPath); ok && method == http.MethodGet {
+		res, err := dr.ports.Approval.GetApproval(r.Context(), reportID)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if reportID, ok := extractSingleParam("/api/v1/approvals/{reportId}/decision", cleanPath); ok && method == http.MethodPost {
+		if dr.resolver != nil {
+			if err := dr.approvalGuard.AuthorizeApprovalDecision(r.Context(), actor, reportID); err != nil {
+				WriteError(w, r, err)
+				return
+			}
+		}
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.Approval.SubmitApprovalDecision(r.Context(), actor, reportID, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+
+	// 10. OUTBOX (§6.1)
+	if cleanPath == "/api/v1/outbox" && method == http.MethodGet {
+		res, err := dr.ports.Delivery.ListOutbox(r.Context())
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if id, ok := extractSingleParam("/api/v1/outbox/{id}/retry", cleanPath); ok && method == http.MethodPost {
+		res, err := dr.ports.Delivery.RetryOutbox(r.Context(), actor, id)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+
+	// 11. INBOUND (§6.1)
+	if cleanPath == "/api/v1/inbound" && method == http.MethodGet {
+		res, err := dr.ports.Delivery.ListInbound(r.Context())
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if id, ok := extractSingleParam("/api/v1/inbound/{id}", cleanPath); ok && method == http.MethodGet {
+		res, err := dr.ports.Delivery.GetInbound(r.Context(), id)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if id, ok := extractSingleParam("/api/v1/inbound/{id}/download", cleanPath); ok && method == http.MethodGet {
+		res, err := dr.ports.Delivery.DownloadInbound(r.Context(), id)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if id, ok := extractSingleParam("/api/v1/inbound/{id}/dispute", cleanPath); ok && method == http.MethodPost {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.Delivery.DisputeInbound(r.Context(), actor, id, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if id, ok := extractSingleParam("/api/v1/inbound/{id}/lore", cleanPath); ok {
+		if method == http.MethodPost {
+			res, err := dr.ports.Delivery.AddInboundLore(r.Context(), actor, id)
+			dr.respond(w, r, http.StatusOK, res, err)
+			return
+		}
+		if method == http.MethodDelete {
+			res, err := dr.ports.Delivery.RemoveInboundLore(r.Context(), actor, id)
+			dr.respond(w, r, http.StatusOK, res, err)
+			return
+		}
+	}
+
+	// 12. FEDERATION LINKS & JOBS (§6.1)
+	if cleanPath == "/api/v1/links" {
+		if method == http.MethodGet {
+			res, err := dr.ports.Federation.ListLinks(r.Context())
+			dr.respond(w, r, http.StatusOK, res, err)
+			return
+		}
+		if method == http.MethodPost {
+			body, ok := decodeJSONMap(w, r)
+			if !ok {
+				return
+			}
+			res, err := dr.ports.Federation.CreateLink(r.Context(), actor, body)
+			dr.respond(w, r, http.StatusOK, res, err)
+			return
+		}
+	}
+	if id, ok := extractSingleParam("/api/v1/links/{id}/decision", cleanPath); ok && method == http.MethodPost {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.Federation.DecideLink(r.Context(), actor, id, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if id, ok := extractSingleParam("/api/v1/links/{id}/grant", cleanPath); ok && method == http.MethodPost {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.Federation.GrantLink(r.Context(), actor, id, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if id, ok := extractSingleParam("/api/v1/links/{id}/revoke", cleanPath); ok && method == http.MethodPost {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.Federation.RevokeLink(r.Context(), actor, id, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if cleanPath == "/api/v1/jobs" {
+		if method == http.MethodGet {
+			res, err := dr.ports.Federation.ListJobs(r.Context())
+			dr.respond(w, r, http.StatusOK, res, err)
+			return
+		}
+		if method == http.MethodPost {
+			body, ok := decodeJSONMap(w, r)
+			if !ok {
+				return
+			}
+			res, err := dr.ports.Federation.CreateJob(r.Context(), actor, body)
+			dr.respond(w, r, http.StatusOK, res, err)
+			return
+		}
+	}
+
+	// 13. AUDIT (§6.1 + §16.2 AUDIT_VIEWED / EXPORT_CREATED events)
+	if cleanPath == "/api/v1/audit" && method == http.MethodGet {
+		q := r.URL.Query()
+		if dr.audit != nil {
+			dr.audit.RecordAudit(r.Context(), AuditEvent{
+				EventType: AuditEventAuditViewed,
+				Actor:     actor,
+				PayloadRefs: map[string]string{
+					"type":       q.Get("type"),
+					"request_id": RequestIDFromRequest(r),
+				},
+			})
+		}
+		res, err := dr.ports.Audit.QueryEntries(r.Context(), q.Get("type"), q.Get("actor"), q.Get("agreement"), q.Get("from"), q.Get("to"))
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if cleanPath == "/api/v1/audit/verify" && method == http.MethodPost {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.Audit.VerifyIntegrity(r.Context(), actor, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if cleanPath == "/api/v1/audit/export" && method == http.MethodPost {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		if dr.audit != nil {
+			dr.audit.RecordAudit(r.Context(), AuditEvent{
+				EventType: AuditEventExportCreated,
+				Actor:     actor,
+				PayloadRefs: map[string]string{
+					"request_id": RequestIDFromRequest(r),
+				},
+			})
+		}
+		res, err := dr.ports.Audit.ExportSigned(r.Context(), actor, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+
+	// 14. EVENTS (SSE, §6.1 & §6.2)
+	if cleanPath == "/api/v1/events" && method == http.MethodGet {
+		if dr.eventsHandler != nil {
+			dr.eventsHandler.ServeHTTP(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.Header().Set("Cache-Control", "no-cache")
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+
+	// 15. PUSH DEVICES (F-GW-10, F-MOB-01)
+	if cleanPath == "/api/v1/devices/register" && method == http.MethodPost {
+		dr.pushNotifier.HandleRegisterDevice(w, r)
+		return
+	}
+
+	// 16. ADMIN JSON-RPC (§6.1 /admin/mcp)
+	if cleanPath == "/admin/mcp" && method == http.MethodPost {
+		if dr.adminMCP != nil {
+			dr.adminMCP.ServeHTTP(w, r)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"jsonrpc": "2.0", "id": 1, "result": map[string]any{"status": "ok"}})
+		return
+	}
+
+	WriteCatalogError(w, r, ErrCodeNotFound)
+}
+
+func (dr *DashboardRouter) respond(w http.ResponseWriter, r *http.Request, status int, payload any, err error) {
+	if err != nil {
+		WriteError(w, r, err)
+		return
+	}
+	writeJSON(w, status, payload)
+}
+
+func decodeJSONMap(w http.ResponseWriter, r *http.Request) (map[string]any, bool) {
+	if r.Body == nil || r.Body == http.NoBody {
+		return map[string]any{}, true
+	}
+	raw, err := io.ReadAll(r.Body)
+	if err != nil {
+		WriteCatalogError(w, r, ErrCodeBadRequest)
+		return nil, false
+	}
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" {
+		return map[string]any{}, true
+	}
+	var out map[string]any
+	if err := json.Unmarshal(raw, &out); err != nil {
+		WriteCatalogError(w, r, ErrCodeBadRequest)
+		return nil, false
+	}
+	if out == nil {
+		out = map[string]any{}
+	}
+	return out, true
+}
+
+func extractSingleParam(pattern, cleanPath string) (string, bool) {
+	pSegs := strings.Split(strings.Trim(pattern, "/"), "/")
+	cSegs := strings.Split(strings.Trim(cleanPath, "/"), "/")
+	if len(pSegs) != len(cSegs) {
+		return "", false
+	}
+	var paramVal string
+	for i := range pSegs {
+		ps := pSegs[i]
+		if strings.HasPrefix(ps, "{") && strings.HasSuffix(ps, "}") {
+			if cSegs[i] == "" {
+				return "", false
+			}
+			paramVal = cSegs[i]
+			continue
+		}
+		if ps != cSegs[i] {
+			return "", false
+		}
+	}
+	return paramVal, paramVal != ""
+}
+
+func actorFromRequest(r *http.Request) string {
+	if r == nil {
+		return "unknown"
+	}
+	if c := AuthClaimsFromContext(r.Context()); c != nil && c.Wallet != "" {
+		return c.Wallet
+	}
+	return ClientIPFromRequest(r)
+}

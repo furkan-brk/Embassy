@@ -1,0 +1,330 @@
+/// Canonical error catalogue for the Agent Tale Embassy Node (Plan §16.1,
+/// §8 F-GW-07, F-UI-01).
+///
+/// Mirrors `services/mcpbase-service/gateway/errcatalog.go` and is verified
+/// against `services/mcpbase-service/gateway/testdata/error_catalogue.json`
+/// in `test/embassy_error_catalogue_test.dart`.
+class EmbassyErrorEntry {
+  final String code;
+  final int httpStatus;
+  final String messageEn;
+  final String nextStepEn;
+  final String messageTr;
+  final String nextStepTr;
+
+  const EmbassyErrorEntry({
+    required this.code,
+    required this.httpStatus,
+    required this.messageEn,
+    required this.nextStepEn,
+    required this.messageTr,
+    required this.nextStepTr,
+  });
+
+  String message({String locale = 'en'}) =>
+      locale.toLowerCase().startsWith('tr') ? messageTr : messageEn;
+
+  String nextStep({String locale = 'en'}) =>
+      locale.toLowerCase().startsWith('tr') ? nextStepTr : nextStepEn;
+}
+
+class EmbassyResolvedError {
+  final String code;
+  final int httpStatus;
+  final String message;
+  final String nextStep;
+  final String requestId;
+
+  const EmbassyResolvedError({
+    required this.code,
+    required this.httpStatus,
+    required this.message,
+    required this.nextStep,
+    required this.requestId,
+  });
+}
+
+class EmbassyErrorCatalogue {
+  EmbassyErrorCatalogue._();
+
+  static const String codeAuthFailed = 'AUTH_FAILED';
+  static const String codeWalletBlocked = 'WALLET_BLOCKED';
+  static const String codeRoleMissing = 'ROLE_MISSING';
+  static const String codeRpcUnreachable = 'RPC_UNREACHABLE';
+  static const String codeLlmUnreachable = 'LLM_UNREACHABLE';
+  static const String codeSsrfBlocked = 'SSRF_BLOCKED';
+  static const String codeSpecParse = 'SPEC_PARSE';
+  static const String codePeerUntrusted = 'PEER_UNTRUSTED';
+  static const String codeTermsMismatch = 'TERMS_MISMATCH';
+  static const String codeAgreementNotActive = 'AGREEMENT_NOT_ACTIVE';
+  static const String codeQuotaExhausted = 'QUOTA_EXHAUSTED';
+  static const String codeToolDenied = 'TOOL_DENIED';
+  static const String codeSignatureInvalid = 'SIGNATURE_INVALID';
+  static const String codeReportVoid = 'REPORT_VOID';
+  static const String codeHashMismatch = 'HASH_MISMATCH';
+  static const String codeStorageFull = 'STORAGE_FULL';
+  static const String codeUnsupportedVersion = 'UNSUPPORTED_VERSION';
+  static const String codePayloadTooLarge = 'PAYLOAD_TOO_LARGE';
+  static const String codeRateLimited = 'RATE_LIMITED';
+  static const String codeForbiddenRoute = 'FORBIDDEN_ROUTE';
+  static const String codeAdminCannotApprove = 'ADMIN_CANNOT_APPROVE';
+  static const String codeOfficerPendingChain = 'OFFICER_PENDING_ONCHAIN';
+  static const String codeSetupInvalidState = 'SETUP_INVALID_STATE';
+  static const String codePassphraseTooShort = 'PASSPHRASE_TOO_SHORT';
+  static const String codeNotFound = 'NOT_FOUND';
+  static const String codeBadRequest = 'BAD_REQUEST';
+  static const String codeInternal = 'INTERNAL';
+
+  static const Map<String, EmbassyErrorEntry> entries = {
+    codeAdminCannotApprove: EmbassyErrorEntry(
+      code: codeAdminCannotApprove,
+      httpStatus: 403,
+      messageEn:
+          'Administrators and Operators are not permitted to approve reports.',
+      nextStepEn: 'Sign in with an on-chain registered Officer wallet.',
+      messageTr: 'Düğüm yöneticileri (Admin/Operator) rapor onaylayamaz.',
+      nextStepTr:
+          'Zincirde kayıtlı bir Yetkili (Officer) cüzdanıyla giriş yapın.',
+    ),
+    codeAgreementNotActive: EmbassyErrorEntry(
+      code: codeAgreementNotActive,
+      httpStatus: 409,
+      messageEn: 'Agreement is not active.',
+      nextStepEn: 'Check status/validity.',
+      messageTr: 'Anlaşma aktif durumda değil.',
+      nextStepTr: 'Anlaşma durumunu ve geçerlilik süresini kontrol edin.',
+    ),
+    codeAuthFailed: EmbassyErrorEntry(
+      code: codeAuthFailed,
+      httpStatus: 401,
+      messageEn: 'Authentication failed.',
+      nextStepEn: 'Reconnect wallet and retry.',
+      messageTr: 'Kimlik doğrulama başarısız oldu.',
+      nextStepTr: 'Cüzdanınızı yeniden bağlayıp tekrar deneyin.',
+    ),
+    codeBadRequest: EmbassyErrorEntry(
+      code: codeBadRequest,
+      httpStatus: 400,
+      messageEn: 'Invalid request payload or parameters.',
+      nextStepEn: 'Verify request fields and retry.',
+      messageTr: 'Geçersiz istek gövdesi veya parametreler.',
+      nextStepTr: 'İstek alanlarını kontrol edip tekrar deneyin.',
+    ),
+    codeForbiddenRoute: EmbassyErrorEntry(
+      code: codeForbiddenRoute,
+      httpStatus: 403,
+      messageEn: 'Route is not accessible on this port.',
+      nextStepEn: 'Use the designated port for this endpoint.',
+      messageTr: 'Bu rotaya bu port üzerinden erişilemez.',
+      nextStepTr: 'İlgili servis için ayrılmış portu kullanın.',
+    ),
+    codeHashMismatch: EmbassyErrorEntry(
+      code: codeHashMismatch,
+      httpStatus: 422,
+      messageEn: 'Report does not match the anchored hash.',
+      nextStepEn: 'Dispute raised automatically.',
+      messageTr: 'Rapor özeti zincirdeki mühürlü özetle eşleşmiyor.',
+      nextStepTr: 'Otomatik itiraz (dispute) kaydı oluşturuldu.',
+    ),
+    codeInternal: EmbassyErrorEntry(
+      code: codeInternal,
+      httpStatus: 500,
+      messageEn: 'An internal node error occurred.',
+      nextStepEn: 'Check node logs with the request ID.',
+      messageTr: 'Düğüm içinde beklenmeyen bir hata oluştu.',
+      nextStepTr:
+          'İstek kimliği (request_id) ile düğüm kayıtlarını kontrol edin.',
+    ),
+    codeLlmUnreachable: EmbassyErrorEntry(
+      code: codeLlmUnreachable,
+      httpStatus: 503,
+      messageEn: 'LLM runtime is unreachable.',
+      nextStepEn: 'Check Ollama at Settings > LLM.',
+      messageTr: 'Yerel LLM çalışma zamanına ulaşılamıyor.',
+      nextStepTr: 'Ayarlar > LLM bölümünden Ollama durumunu kontrol edin.',
+    ),
+    codeNotFound: EmbassyErrorEntry(
+      code: codeNotFound,
+      httpStatus: 404,
+      messageEn: 'Requested resource was not found.',
+      nextStepEn: 'Check the endpoint path and identifier.',
+      messageTr: 'İstenen kaynak bulunamadı.',
+      nextStepTr: 'Adresi ve kaynak kimliğini kontrol edin.',
+    ),
+    codeOfficerPendingChain: EmbassyErrorEntry(
+      code: codeOfficerPendingChain,
+      httpStatus: 403,
+      messageEn:
+          'Officer registration is awaiting finalized on-chain confirmation.',
+      nextStepEn: 'Wait for the OfficerSet transaction to finalize on Monad.',
+      messageTr:
+          'Yetkili (Officer) kaydı zincirde kesinleşme (finalized) bekliyor.',
+      nextStepTr: 'OfficerSet işleminin zincirde kesinleşmesini bekleyin.',
+    ),
+    codePassphraseTooShort: EmbassyErrorEntry(
+      code: codePassphraseTooShort,
+      httpStatus: 400,
+      messageEn: 'Vault passphrase must be at least 12 characters.',
+      nextStepEn: 'Choose a strong passphrase with 12 or more characters.',
+      messageTr: 'Kasa parolası en az 12 karakter olmalıdır.',
+      nextStepTr:
+          '12 veya daha fazla karakterden oluşan güçlü bir parola girin.',
+    ),
+    codePayloadTooLarge: EmbassyErrorEntry(
+      code: codePayloadTooLarge,
+      httpStatus: 413,
+      messageEn: 'Request body exceeds the 2 MB limit.',
+      nextStepEn: 'Reduce the payload size below 2 MB and retry.',
+      messageTr: 'İstek gövdesi 2 MB sınırını aşıyor.',
+      nextStepTr: 'İstek boyutunu 2 MB altına düşürüp tekrar deneyin.',
+    ),
+    codePeerUntrusted: EmbassyErrorEntry(
+      code: codePeerUntrusted,
+      httpStatus: 409,
+      messageEn: 'Peer is not trusted.',
+      nextStepEn: 'Pair the peer first.',
+      messageTr: 'Karşı düğüm güvenilir olarak eşleştirilmemiş.',
+      nextStepTr: 'Önce karşı düğümle eşleşme (pairing) yapın.',
+    ),
+    codeQuotaExhausted: EmbassyErrorEntry(
+      code: codeQuotaExhausted,
+      httpStatus: 409,
+      messageEn: 'Maximum number of runs reached.',
+      nextStepEn: 'Propose a new agreement.',
+      messageTr: 'Maksimum çalıştırma sayısına ulaşıldı.',
+      nextStepTr: 'Yeni bir anlaşma önerin.',
+    ),
+    codeRateLimited: EmbassyErrorEntry(
+      code: codeRateLimited,
+      httpStatus: 429,
+      messageEn: 'Rate limit exceeded for this IP address.',
+      nextStepEn: 'Wait briefly before sending more requests.',
+      messageTr: 'Bu IP adresi için istek hız sınırı aşıldı.',
+      nextStepTr: 'Yeni istek göndermeden önce kısa bir süre bekleyin.',
+    ),
+    codeReportVoid: EmbassyErrorEntry(
+      code: codeReportVoid,
+      httpStatus: 409,
+      messageEn: 'Agreement expired before decision.',
+      nextStepEn: '—',
+      messageTr: 'Karar verilmeden önce anlaşma süresi doldu.',
+      nextStepTr: '—',
+    ),
+    codeRoleMissing: EmbassyErrorEntry(
+      code: codeRoleMissing,
+      httpStatus: 403,
+      messageEn: 'This wallet has no role on this node.',
+      nextStepEn: 'Ask the Administrator.',
+      messageTr: 'Bu cüzdanın bu düğümde tanımlı bir rolü yok.',
+      nextStepTr: 'Düğüm yöneticisiyle iletişime geçin.',
+    ),
+    codeSetupInvalidState: EmbassyErrorEntry(
+      code: codeSetupInvalidState,
+      httpStatus: 409,
+      messageEn: 'Setup operation is not permitted in the current node state.',
+      nextStepEn: 'Check /setup/status and proceed from the active setup step.',
+      messageTr: 'Bu kurulum adımı düğümün mevcut durumunda çalıştırılamaz.',
+      nextStepTr: '/setup/status üzerinden aktif kurulum adımını kontrol edin.',
+    ),
+    codeRpcUnreachable: EmbassyErrorEntry(
+      code: codeRpcUnreachable,
+      httpStatus: 503,
+      messageEn: 'Blockchain RPC is unreachable.',
+      nextStepEn: 'Check RPC URL in Settings.',
+      messageTr: 'Blokzincir RPC noktasına ulaşılamıyor.',
+      nextStepTr: 'Ayarlar > RPC adresini kontrol edin.',
+    ),
+    codeSignatureInvalid: EmbassyErrorEntry(
+      code: codeSignatureInvalid,
+      httpStatus: 400,
+      messageEn: 'Signature could not be verified.',
+      nextStepEn: 'Sign again with the officer wallet.',
+      messageTr: 'Kriptografik imza doğrulanamadı.',
+      nextStepTr: 'Yetkili (Officer) cüzdanıyla yeniden imzalayın.',
+    ),
+    codeSpecParse: EmbassyErrorEntry(
+      code: codeSpecParse,
+      httpStatus: 422,
+      messageEn: 'Specification could not be parsed.',
+      nextStepEn: 'Fix the spec and re-import.',
+      messageTr: 'API spesifikasyonu ayrıştırılamadı.',
+      nextStepTr: 'Spesifikasyon dosyasını düzeltip yeniden içe aktarın.',
+    ),
+    codeSsrfBlocked: EmbassyErrorEntry(
+      code: codeSsrfBlocked,
+      httpStatus: 400,
+      messageEn: 'Target address is not allow-listed.',
+      nextStepEn: 'Add the range in Settings.',
+      messageTr: 'Hedef adres izin verilen ağ aralığında değil.',
+      nextStepTr: 'Ayarlar bölümünden CIDR aralığını ekleyin.',
+    ),
+    codeStorageFull: EmbassyErrorEntry(
+      code: codeStorageFull,
+      httpStatus: 507,
+      messageEn: 'Storage is full; operation refused.',
+      nextStepEn: 'Free disk space.',
+      messageTr: 'Depolama alanı dolu; işlem reddedildi.',
+      nextStepTr: 'Disk alanı açın.',
+    ),
+    codeTermsMismatch: EmbassyErrorEntry(
+      code: codeTermsMismatch,
+      httpStatus: 409,
+      messageEn: 'Terms do not match the on-chain record.',
+      nextStepEn: 'Reject the proposal.',
+      messageTr: 'Anlaşma şartları zincirdeki kayıtla eşleşmiyor.',
+      nextStepTr: 'Anlaşma önerisini reddedin.',
+    ),
+    codeToolDenied: EmbassyErrorEntry(
+      code: codeToolDenied,
+      httpStatus: 403,
+      messageEn: 'Tool is not allowed for agents.',
+      nextStepEn: 'Reclassify or choose another tool.',
+      messageTr: 'Bu aracın ajanlar tarafından çağrılmasına izin verilmiyor.',
+      nextStepTr: 'Veri sınıfını güncelleyin veya başka bir araç seçin.',
+    ),
+    codeUnsupportedVersion: EmbassyErrorEntry(
+      code: codeUnsupportedVersion,
+      httpStatus: 400,
+      messageEn: 'Peer API version not supported.',
+      nextStepEn: 'Upgrade the node.',
+      messageTr: 'Peer API sürümü desteklenmiyor.',
+      nextStepTr: 'Düğüm yazılımını güncelleyin.',
+    ),
+    codeWalletBlocked: EmbassyErrorEntry(
+      code: codeWalletBlocked,
+      httpStatus: 429,
+      messageEn: 'Too many attempts.',
+      nextStepEn: 'Try again in 15 minutes.',
+      messageTr: 'Çok fazla hatalı giriş denemesi.',
+      nextStepTr: '15 dakika sonra tekrar deneyin.',
+    ),
+  };
+
+  /// Looks up [code] in the catalogue, falling back to `INTERNAL` (500) for
+  /// unknown codes or legacy `INTERNAL_ERROR`.
+  static EmbassyErrorEntry lookupEntry(String? code) {
+    final normalized = (code ?? '').trim().toUpperCase();
+    if (normalized == 'INTERNAL_ERROR') {
+      return entries[codeInternal]!;
+    }
+    return entries[normalized] ?? entries[codeInternal]!;
+  }
+
+  /// Resolves an API error response payload (`{code, message, next_step, request_id}`)
+  /// into a localized [EmbassyResolvedError] using the client catalogue.
+  static EmbassyResolvedError resolve(
+    Map<String, dynamic> body, {
+    String locale = 'en',
+  }) {
+    final rawCode = body['code'] as String?;
+    final entry = lookupEntry(rawCode);
+    final reqId = (body['request_id'] as String?) ?? '';
+    return EmbassyResolvedError(
+      code: entry.code,
+      httpStatus: entry.httpStatus,
+      message: entry.message(locale: locale),
+      nextStep: entry.nextStep(locale: locale),
+      requestId: reqId,
+    );
+  }
+}
