@@ -1,0 +1,195 @@
+{
+  "about": "Embassy canonical form vectors (F-FND-05, plan §7). jcs and numbers expectations come from RFC 8785 (§3.2 example, Appendix B); hash values are produced by services/shared/pkg/canon (EMBASSY_WRITE_CANON_VECTORS=1 go test ./pkg/canon/) and checked by Go, contracts/test (JS) and agent_tale_embassy_ui (Dart).",
+  "jcs": [
+    {
+      "name": "rfc8785 section 3.2.2 example",
+      "input": "{\"numbers\": [333333333.33333329, 1E30, 4.50, 2e-3, 0.000000000000000000000000001], \"string\": \"\\u20ac$\\u000F\\u000aA'\\u0042\\u0022\\u005c\\\\\\\"\\/\", \"literals\": [null, true, false]}",
+      "canonical": "{\"literals\":[null,true,false],\"numbers\":[333333333.3333333,1e+30,4.5,0.002,1e-27],\"string\":\"€$\\u000f\\nA'B\\\"\\\\\\\\\\\"/\"}"
+    },
+    {
+      "name": "rfc8785 section 3.2.3 member sorting (UTF-16 code units)",
+      "input": "{\"\\u20ac\": \"Euro Sign\", \"\\r\": \"Carriage Return\", \"\\ufb33\": \"Hebrew Letter Dalet With Dagesh\", \"1\": \"One\", \"\\ud83d\\ude00\": \"Emoji: Grinning Face\", \"\\u0080\": \"Control\", \"\\u00f6\": \"Latin Small Letter O With Diaeresis\"}",
+      "canonical": "{\"\\r\":\"Carriage Return\",\"1\":\"One\",\"\":\"Control\",\"ö\":\"Latin Small Letter O With Diaeresis\",\"€\":\"Euro Sign\",\"😀\":\"Emoji: Grinning Face\",\"דּ\":\"Hebrew Letter Dalet With Dagesh\"}"
+    },
+    {
+      "name": "nested objects sort, arrays keep order, whitespace dropped",
+      "input": "{ \"b\" : [3, {\"z\":1, \"a\":2}, \"x\"], \"a\" : { \"d\": true, \"c\": null } }",
+      "canonical": "{\"a\":{\"c\":null,\"d\":true},\"b\":[3,{\"a\":2,\"z\":1},\"x\"]}"
+    },
+    {
+      "name": "control characters and solidus",
+      "input": "\"\\u0001\\b\\f\\n\\r\\t\\u001f/<>&\"",
+      "canonical": "\"\\u0001\\b\\f\\n\\r\\t\\u001f/<>&\""
+    },
+    {
+      "name": "empty containers",
+      "input": "{\"a\": [], \"b\": {}}",
+      "canonical": "{\"a\":[],\"b\":{}}"
+    }
+  ],
+  "numbers": [
+    {
+      "input": "0",
+      "output": "0"
+    },
+    {
+      "input": "-0",
+      "output": "0"
+    },
+    {
+      "input": "5e-324",
+      "output": "5e-324"
+    },
+    {
+      "input": "-5e-324",
+      "output": "-5e-324"
+    },
+    {
+      "input": "1.7976931348623157e308",
+      "output": "1.7976931348623157e+308"
+    },
+    {
+      "input": "9007199254740992",
+      "output": "9007199254740992"
+    },
+    {
+      "input": "-9007199254740992",
+      "output": "-9007199254740992"
+    },
+    {
+      "input": "295147905179352830000",
+      "output": "295147905179352830000"
+    },
+    {
+      "input": "1e20",
+      "output": "100000000000000000000"
+    },
+    {
+      "input": "1e21",
+      "output": "1e+21"
+    },
+    {
+      "input": "999999999999999999999",
+      "output": "1e+21"
+    },
+    {
+      "input": "1e23",
+      "output": "1e+23"
+    },
+    {
+      "input": "9.999999999999999e22",
+      "output": "1e+23"
+    },
+    {
+      "input": "0.000001",
+      "output": "0.000001"
+    },
+    {
+      "input": "1e-7",
+      "output": "1e-7"
+    },
+    {
+      "input": "123e-20",
+      "output": "1.23e-18"
+    },
+    {
+      "input": "333333333.33333329",
+      "output": "333333333.3333333"
+    },
+    {
+      "input": "4.50",
+      "output": "4.5"
+    },
+    {
+      "input": "2e-3",
+      "output": "0.002"
+    },
+    {
+      "input": "1E30",
+      "output": "1e+30"
+    },
+    {
+      "input": "-1.5",
+      "output": "-1.5"
+    },
+    {
+      "input": "1e2",
+      "output": "100"
+    },
+    {
+      "input": "1.23456789e8",
+      "output": "123456789"
+    }
+  ],
+  "hashes": [
+    {
+      "name": "template definition",
+      "value": {
+        "type": "object",
+        "required": [
+          "sku",
+          "qty"
+        ],
+        "properties": {
+          "sku": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "sha256": "35178276f234c68dd4a045a9595a931562969bc80cad206d3637b421da80ba68"
+    },
+    {
+      "name": "report",
+      "value": {
+        "items": [
+          {
+            "sku": "SKU-101",
+            "qty": 420
+          }
+        ],
+        "generated_at": 1795500000,
+        "note": "Teslimat ✓"
+      },
+      "sha256": "fdd5e2e81f63635b9a8e83e8b02b9af9333b753f674a644374bb3be3a163bde3"
+    },
+    {
+      "name": "sorted tool list",
+      "value": [
+        "get_stock",
+        "list_consignees",
+        "list_shipments"
+      ],
+      "sha256": "25e3c1b0a48c141b75b5519e04c2195717afea41fd0dc66f52eaeed234db53fa"
+    }
+  ],
+  "audit_chain": [
+    {
+      "meta": {
+        "idx": 0,
+        "ts": 1795500000000,
+        "type": "NODE_INIT",
+        "actor": "system",
+        "format_version": 1
+      },
+      "payload_refs": {},
+      "entry_hash": "e95246d50224f0810a4f6df2e80486d765c5c3fa3881a3040ad42620c4aa4497"
+    },
+    {
+      "meta": {
+        "idx": 1,
+        "ts": 1795500001000,
+        "type": "LOGIN",
+        "actor": "0x2222222222222222222222222222222222222222",
+        "format_version": 1
+      },
+      "payload_refs": {
+        "request_id": "req-1"
+      },
+      "entry_hash": "5d60a69d9042787c473635db18db24621cc0dd2497b50d350d2a47507d41a570"
+    }
+  ]
+}

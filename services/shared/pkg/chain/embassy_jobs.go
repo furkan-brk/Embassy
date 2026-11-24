@@ -8,9 +8,9 @@ import (
 	"math/big"
 	"sort"
 	"strings"
-	"unicode/utf16"
 	"unicode/utf8"
 
+	"github.com/agenttale/shared/pkg/canon"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
 )
@@ -484,46 +484,9 @@ func ScopeHashStrict(tools []string) ([32]byte, error) {
 	return ScopeHash(tools), nil
 }
 
-func lessUTF16(a, b string) bool {
-	ua, ub := utf16.Encode([]rune(a)), utf16.Encode([]rune(b))
-	for i := 0; i < len(ua) && i < len(ub); i++ {
-		if ua[i] != ub[i] {
-			return ua[i] < ub[i]
-		}
-	}
-	return len(ua) < len(ub)
-}
+// lessUTF16 and writeJCSString are the shared canonical-form rules (F-FND-05):
+// one implementation in shared/pkg/canon, so the on-chain scope bytes and
+// every other Embassy hash agree on string escaping and ordering.
+func lessUTF16(a, b string) bool { return canon.LessUTF16(a, b) }
 
-// writeJCSString serialises s like ECMAScript JSON.stringify (RFC 8785 §3.2.2.2):
-// only '"', '\\' and C0 controls are escaped; everything else is literal UTF-8.
-func writeJCSString(b *strings.Builder, s string) {
-	const hex = "0123456789abcdef"
-	b.WriteByte('"')
-	for _, r := range s {
-		switch r {
-		case '"':
-			b.WriteString(`\"`)
-		case '\\':
-			b.WriteString(`\\`)
-		case '\b':
-			b.WriteString(`\b`)
-		case '\f':
-			b.WriteString(`\f`)
-		case '\n':
-			b.WriteString(`\n`)
-		case '\r':
-			b.WriteString(`\r`)
-		case '\t':
-			b.WriteString(`\t`)
-		default:
-			if r < 0x20 {
-				b.WriteString(`\u00`)
-				b.WriteByte(hex[r>>4])
-				b.WriteByte(hex[r&0xf])
-			} else {
-				b.WriteRune(r)
-			}
-		}
-	}
-	b.WriteByte('"')
-}
+func writeJCSString(b *strings.Builder, s string) { canon.WriteString(b, s) }

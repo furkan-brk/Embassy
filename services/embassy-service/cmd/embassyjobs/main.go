@@ -17,6 +17,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"github.com/agenttale/shared/pkg/elog"
 	"log"
 	"math/big"
 	"net/http"
@@ -46,6 +47,7 @@ import (
 )
 
 func main() {
+	elog.Setup("embassyjobs") // JSON logs with redaction (F-FND-04)
 	genKey := flag.Uint("genkey", 0, "create X25519 key with this keyVersion, print the public key and exit")
 	flag.Parse()
 

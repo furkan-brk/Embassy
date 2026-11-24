@@ -53,6 +53,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/agenttale/shared/pkg/elog"
 	"io"
 	"log"
 	"net"
@@ -85,6 +86,17 @@ const (
 )
 
 func main() {
+	elog.Setup("mcpbase") // JSON logs with redaction (F-FND-04)
+	// EMBASSY_CONFIG (YAML) fills in whatever the environment leaves unset;
+	// then the whole configuration is checked before anything starts (F-FND-03).
+	if applied, err := embassy.ApplyConfigFile(); err != nil {
+		log.Fatalf("embassy: %v", err)
+	} else if len(applied) > 0 {
+		log.Printf("embassy: %d settings from %s", len(applied), os.Getenv("EMBASSY_CONFIG"))
+	}
+	if err := embassy.ValidateEnv(); err != nil {
+		log.Fatalf("embassy: %v", err)
+	}
 	upstream := strings.TrimRight(strings.TrimSpace(os.Getenv("UPSTREAM_BASE_URL")), "/")
 	port := os.Getenv("PORT")
 	if port == "" {

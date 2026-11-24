@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/agenttale/shared/pkg/elog"
 	"log"
 	"net/http"
 	"sort"
@@ -47,6 +48,7 @@ const (
 	ErrCodeNotFound            = "NOT_FOUND"
 	ErrCodeBadRequest          = "BAD_REQUEST"
 	ErrCodeMethodNotAllowed    = "METHOD_NOT_ALLOWED"
+	ErrCodeConfigInvalid       = "CONFIG_INVALID"
 	ErrCodeInternal            = "INTERNAL"
 )
 
@@ -79,6 +81,7 @@ var (
 	ErrNotFound            = &CatalogError{Code: ErrCodeNotFound}
 	ErrBadRequest          = &CatalogError{Code: ErrCodeBadRequest}
 	ErrMethodNotAllowed    = &CatalogError{Code: ErrCodeMethodNotAllowed}
+	ErrConfigInvalid       = &CatalogError{Code: ErrCodeConfigInvalid}
 	ErrInternal            = &CatalogError{Code: ErrCodeInternal}
 )
 
@@ -322,6 +325,14 @@ var defaultCatalog = map[string]CatalogEntry{
 		MessageTR:  "Bu uç nokta bu HTTP yöntemini kabul etmiyor.",
 		NextStepTR: "JSON-RPC uçları için POST kullanın.",
 	},
+	ErrCodeConfigInvalid: {
+		Code:       ErrCodeConfigInvalid,
+		HTTPStatus: http.StatusInternalServerError,
+		MessageEN:  "Node configuration is invalid.",
+		NextStepEN: "Fix the setting named in the node log and restart the node.",
+		MessageTR:  "Düğüm yapılandırması geçersiz.",
+		NextStepTR: "Düğüm kaydında adı geçen ayarı düzeltip düğümü yeniden başlatın.",
+	},
 	ErrCodeInternal: {
 		Code:       ErrCodeInternal,
 		HTTPStatus: http.StatusInternalServerError,
@@ -502,8 +513,10 @@ type reqIDKeyType struct{}
 const HeaderRequestID = "X-Request-Id"
 
 // WithRequestID returns a copy of ctx carrying the request ID.
+// The ID is also handed to elog so structured log lines written with this
+// context carry request_id (F-FND-04).
 func WithRequestID(ctx context.Context, id string) context.Context {
-	return context.WithValue(ctx, reqIDKeyType{}, id)
+	return context.WithValue(elog.WithRequestID(ctx, id), reqIDKeyType{}, id)
 }
 
 // RequestIDFromContext extracts the request ID stored by the edge middleware.

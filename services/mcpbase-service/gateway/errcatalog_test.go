@@ -46,6 +46,7 @@ func TestFGW07_Step1_AllCatalogEntriesValidAndLocalized(t *testing.T) {
 		ErrCodeNotFound,
 		ErrCodeBadRequest,
 		ErrCodeMethodNotAllowed,
+		ErrCodeConfigInvalid,
 		ErrCodeInternal,
 	}
 

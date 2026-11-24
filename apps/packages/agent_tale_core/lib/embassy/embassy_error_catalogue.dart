@@ -74,6 +74,7 @@ class EmbassyErrorCatalogue {
   static const String codeNotFound = 'NOT_FOUND';
   static const String codeBadRequest = 'BAD_REQUEST';
   static const String codeMethodNotAllowed = 'METHOD_NOT_ALLOWED';
+  static const String codeConfigInvalid = 'CONFIG_INVALID';
   static const String codeInternal = 'INTERNAL';
 
   static const Map<String, EmbassyErrorEntry> entries = {
@@ -110,6 +111,15 @@ class EmbassyErrorCatalogue {
       nextStepEn: 'Verify request fields and retry.',
       messageTr: 'Geçersiz istek gövdesi veya parametreler.',
       nextStepTr: 'İstek alanlarını kontrol edip tekrar deneyin.',
+    ),
+    codeConfigInvalid: EmbassyErrorEntry(
+      code: codeConfigInvalid,
+      httpStatus: 500,
+      messageEn: 'Node configuration is invalid.',
+      nextStepEn: 'Fix the setting named in the node log and restart the node.',
+      messageTr: 'Düğüm yapılandırması geçersiz.',
+      nextStepTr:
+          'Düğüm kaydında adı geçen ayarı düzeltip düğümü yeniden başlatın.',
     ),
     codeMethodNotAllowed: EmbassyErrorEntry(
       code: codeMethodNotAllowed,

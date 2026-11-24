@@ -32,6 +32,14 @@
     "next_step_tr": "İstek alanlarını kontrol edip tekrar deneyin."
   },
   {
+    "code": "CONFIG_INVALID",
+    "http_status": 500,
+    "message_en": "Node configuration is invalid.",
+    "next_step_en": "Fix the setting named in the node log and restart the node.",
+    "message_tr": "Düğüm yapılandırması geçersiz.",
+    "next_step_tr": "Düğüm kaydında adı geçen ayarı düzeltip düğümü yeniden başlatın."
+  },
+  {
     "code": "FORBIDDEN_ROUTE",
     "http_status": 403,
     "message_en": "Route is not accessible on this port.",

@@ -1,0 +1,35 @@
+# Embassy node configuration file (F-FND-03).
+#
+# Point EMBASSY_CONFIG at a copy of this file. Keys are the environment
+# variable names; precedence is environment > this file > built-in default.
+# Secrets (tokens, API keys, passphrases, the JWT secret) are refused here:
+# put them in the environment or the keyring. Paths to secret files are fine.
+
+PROJECT_NAME: Kuzey Logistics
+UPSTREAM_BASE_URL: http://wms-sim:8080
+SPEC_URL: http://wms-sim:8080/openapi.json
+PORT: 8090
+STATE_DIR: /data/state
+
+# Listeners (plan §3.5) and TLS (dev CA: dev/embassy/certs/gen.sh).
+EMBASSY_LISTEN_API: ":8443"
+EMBASSY_TLS_CERT: /certs/node-b.pem
+EMBASSY_TLS_KEY: /certs/node-b-key.pem
+
+# Node identity and roles (seeded until the chain listener, F-CHN-04).
+EMBASSY_NODE_ADDR: ""
+EMBASSY_OWNER_WALLET: ""
+EMBASSY_OFFICER_WALLETS: []
+
+# Local AI (F-EXE-01). Cloud providers stay off unless explicitly enabled.
+EMBASSY_LLM_PROVIDER: ollama
+EMBASSY_LLM_BASE_URL: http://ollama:11434/v1
+EMBASSY_LLM_MODEL: phi-3.5-mini
+EMBASSY_LLM_CLOUD_ENABLED: false
+MAX_TOOL_TURNS: 5
+
+# Edge limits (F-GW-01).
+EMBASSY_RATE_PER_SEC: 20
+EMBASSY_RATE_BURST: 40
+
+EMBASSY_LOG_LEVEL: info
