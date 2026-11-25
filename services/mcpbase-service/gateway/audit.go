@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"context"
+	"log"
 	"sync"
 	"time"
 )
@@ -100,6 +101,8 @@ type MemoryAuditRecorder struct {
 	nextIdx int64
 	events  []AuditEvent
 	subs    map[chan AuditEvent]struct{}
+	// backend, when set, is the persistent hash-chained log (audit_backend.go).
+	backend AuditBackend
 }
 
 // NewMemoryAuditRecorder returns an empty in-memory audit recorder and pub/sub
@@ -114,7 +117,11 @@ func NewMemoryAuditRecorder() *MemoryAuditRecorder {
 // RecordAudit assigns a sequential 1-based Idx (if not already set), stamps a
 // UTC unix-ms timestamp, appends the event, and fans it out non-blockingly to
 // all active Subscribers.
-func (m *MemoryAuditRecorder) RecordAudit(_ context.Context, ev AuditEvent) {
+func (m *MemoryAuditRecorder) RecordAudit(ctx context.Context, ev AuditEvent) {
+	if b := m.Backend(); b != nil {
+		m.recordPersistent(ctx, b, ev)
+		return
+	}
 	if ev.Timestamp == 0 {
 		ev.Timestamp = time.Now().UTC().UnixMilli()
 	}
@@ -145,6 +152,9 @@ func (m *MemoryAuditRecorder) RecordAudit(_ context.Context, ev AuditEvent) {
 
 // Events returns a snapshot copy of all recorded audit events.
 func (m *MemoryAuditRecorder) Events() []AuditEvent {
+	if b := m.Backend(); b != nil {
+		return m.EntriesAfter(0)
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	out := make([]AuditEvent, len(m.events))
@@ -155,6 +165,18 @@ func (m *MemoryAuditRecorder) Events() []AuditEvent {
 // EntriesAfter returns all recorded audit events with Idx > afterIdx in
 // ascending order (for Last-Event-ID replay).
 func (m *MemoryAuditRecorder) EntriesAfter(afterIdx int64) []AuditEvent {
+	if b := m.Backend(); b != nil {
+		entries, err := b.After(context.Background(), afterIdx, replayLimit)
+		if err != nil {
+			log.Printf("[audit] replay after %d failed: %v", afterIdx, err)
+			return nil
+		}
+		out := make([]AuditEvent, 0, len(entries))
+		for _, e := range entries {
+			out = append(out, toEvent(e))
+		}
+		return out
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var out []AuditEvent

@@ -17,6 +17,7 @@ import (
 	"github.com/agenttale/mcpbase-service/gateway"
 	"github.com/agenttale/mcpbase-service/toolgate"
 	chainpkg "github.com/agenttale/shared/pkg/chain"
+	"github.com/agenttale/shared/pkg/embassydb"
 	"github.com/agenttale/shared/pkg/keyring"
 	"github.com/agenttale/shared/pkg/llm"
 )
@@ -67,6 +68,9 @@ type nodeAPI struct {
 	// upstream credential store. Both nil until openKeys runs.
 	wizard *gateway.SetupWizard
 	creds  *toolgate.CredentialStore
+
+	// auditLog is the hash-chained log (openAuditLog); nil = in-memory only.
+	auditLog *embassydb.AuditLog
 }
 
 // devKeysAllowed: key material may come from the environment only on a
@@ -263,7 +267,7 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 	})
 
 	health := gateway.NewHealthMonitor(gateway.HealthMonitorConfig{
-		Probes: nodeHealthProbes(provider, rcfg),
+		Probes: n.withDBProbe(nodeHealthProbes(provider, rcfg)),
 		Audit:  n.audit,
 	})
 	health.Start(ctx)
@@ -273,22 +277,24 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 		Resolver: resolver,
 	})
 
+	// Execution, Approval (read side), Delivery (outbox) and Audit are real
+	// when the runner / audit database are on; the rest stay mocks (F-GW-04).
+	ports := gateway.NewEmbassyPorts(gateway.EmbassyPortsConfig{
+		Store:     n.store,
+		Runner:    n.runner,
+		Audit:     n.audit,
+		MCPAdmin:  n.tools,
+		Integrity: n.integrity(),
+	})
 	var adminFacade http.Handler
 	if admin != nil {
-		adminFacade = gateway.NewAdminMCPFacade(admin, nil, n.audit, admin.IsProductionMode())
+		adminFacade = gateway.NewAdminMCPFacade(admin, &ports, n.audit, admin.IsProductionMode())
 	}
 
 	return gateway.NewDashboardRouter(gateway.RouterConfig{
-		Auth:     auth,
-		Resolver: resolver,
-		// Execution, Approval (read side), Delivery (outbox) and Audit query
-		// are real when the runner is on; the rest stay mocks (F-GW-04).
-		Ports: gateway.NewEmbassyPorts(gateway.EmbassyPortsConfig{
-			Store:    n.store,
-			Runner:   n.runner,
-			Audit:    n.audit,
-			MCPAdmin: n.tools,
-		}),
+		Auth:            auth,
+		Resolver:        resolver,
+		Ports:           ports,
 		Audit:           n.audit,
 		HealthMonitor:   health,
 		EventsHandler:   events,

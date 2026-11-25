@@ -14,11 +14,14 @@ import (
 
 	"github.com/agenttale/mcpbase-service/embassy"
 	"github.com/agenttale/mcpbase-service/gateway"
+	"github.com/agenttale/shared/pkg/canon"
 	chainpkg "github.com/agenttale/shared/pkg/chain"
+	"github.com/agenttale/shared/pkg/embassydb"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/ethereum/go-ethereum/ethclient"
+	"gorm.io/gorm"
 )
 
 // F-GW-08 end to end on a real Hardhat node: the SetupWizard registers the
@@ -35,6 +38,13 @@ import (
 const hardhatFunder = "ac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
 
 func TestHardhat_SetupWizardRegistersWithVaultWallet(t *testing.T) {
+	hardhatRegisteredNode(t)
+}
+
+// hardhatRegisteredNode runs the full setup on Hardhat and returns the
+// registered node (vault unlocked).
+func hardhatRegisteredNode(t *testing.T) *nodeAPI {
+	t.Helper()
 	rpcURL, registry := os.Getenv("EMBASSY_HARDHAT_RPC"), os.Getenv("EMBASSY_REGISTRY_ADDRESS")
 	if rpcURL == "" || registry == "" {
 		t.Skip("EMBASSY_HARDHAT_RPC / EMBASSY_REGISTRY_ADDRESS not set")
@@ -116,6 +126,54 @@ func TestHardhat_SetupWizardRegistersWithVaultWallet(t *testing.T) {
 		t.Fatalf("finalized owner %s (%v), want %s", got.Hex(), err, ownerAddr.Hex())
 	}
 	t.Logf("registered %s, owner %s, tx %s", node.Hex(), ownerAddr.Hex(), n.wizard.Status().TxHash)
+	return n
+}
+
+// F-STO-07/08 on Hardhat: the anchorer writes the audit head with the vault
+// wallet, the finalized lastAuditHead matches, and a self-consistent rewrite
+// of the local log no longer matches the chain.
+func TestHardhat_AuditHeadAnchoredAndCrossChecked(t *testing.T) {
+	if os.Getenv("EMBASSY_AGREEMENTS_ADDRESS") == "" {
+		t.Skip("EMBASSY_AGREEMENTS_ADDRESS not set")
+	}
+	n := hardhatRegisteredNode(t)
+	ctx := context.Background()
+	db := sqliteDB(t)
+	if err := n.useAuditDB(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 3; i++ {
+		n.audit.RecordAudit(ctx, gateway.AuditEvent{EventType: gateway.AuditEventLogin, Actor: "0xabc"})
+	}
+	an := &embassydb.AuditAnchorer{Log: n.auditLog, Every: 3, Anchor: func(ctx context.Context, idx uint64, head [32]byte) (string, error) {
+		c, _, err := n.agreementsClient()
+		if err != nil {
+			return "", err
+		}
+		return c.AnchorAuditHead(ctx, idx, head)
+	}}
+	rec, err := an.Tick(ctx)
+	if err != nil || rec == nil || rec.Idx < 3 {
+		t.Fatalf("anchor: %+v %v", rec, err)
+	}
+	integ := nodeIntegrity{n: n}
+	chk, match, ok, err := integ.ChainCheck(ctx)
+	if err != nil || !ok || !match {
+		t.Fatalf("chain check after anchoring: %+v match=%v ok=%v err=%v", chk, match, ok, err)
+	}
+	// Rewrite: change entry 1 and recompute every hash after it.
+	db.Exec("DROP TRIGGER embassy_audit_entries_no_update")
+	db.Exec("DROP TRIGGER embassy_audit_anchors_no_update")
+	db.Exec(`UPDATE embassy_audit_entries SET actor = '0xevil' WHERE idx = 1`)
+	recomputeChain(t, db)
+	db.Exec(`UPDATE embassy_audit_anchors SET head_hash = (SELECT entry_hash FROM embassy_audit_entries WHERE embassy_audit_entries.idx = embassy_audit_anchors.idx)`)
+	if res, _ := n.auditLog.Verify(ctx, 0, 0); !res.Valid {
+		t.Fatalf("the rewrite should be locally consistent: %+v", res)
+	}
+	if _, match, _, err := integ.ChainCheck(ctx); err != nil || match {
+		t.Fatalf("rewritten log still matches the chain (err %v)", err)
+	}
+	t.Logf("anchored idx %d tx %s; rewrite caught by the chain head", rec.Idx, rec.TxHash)
 }
 
 func fund(t *testing.T, ctx context.Context, rpcURL string, to common.Address) {
@@ -146,4 +204,30 @@ func fund(t *testing.T, ctx context.Context, rpcURL string, to common.Address) {
 		time.Sleep(100 * time.Millisecond)
 	}
 	t.Fatal("funding tx not mined")
+}
+
+// recomputeChain rewrites every stored hash so the log is self-consistent
+// again (what an attacker with database access would do).
+func recomputeChain(t *testing.T, db *gorm.DB) {
+	t.Helper()
+	type row struct {
+		Idx           int64
+		Ts            int64
+		EventType     string
+		Actor         string
+		PayloadRefs   string
+		FormatVersion int
+	}
+	var rows []row
+	db.Raw("SELECT idx, ts, event_type, actor, payload_refs, format_version FROM embassy_audit_entries ORDER BY idx").Scan(&rows)
+	prev := canon.GenesisPrevHash
+	for _, r := range rows {
+		refs := map[string]string{}
+		_ = json.Unmarshal([]byte(r.PayloadRefs), &refs)
+		ph, _ := canon.Hash(refs)
+		eh, _ := canon.AuditEntryHash(prev, canon.AuditMeta{Idx: r.Idx, Ts: r.Ts, Type: r.EventType, Actor: r.Actor, FormatVersion: r.FormatVersion}, refs)
+		db.Exec("UPDATE embassy_audit_entries SET payload_hash = ?, prev_hash = ?, entry_hash = ? WHERE idx = ?",
+			hex.EncodeToString(ph[:]), hex.EncodeToString(prev[:]), hex.EncodeToString(eh[:]), r.Idx)
+		prev = eh
+	}
 }

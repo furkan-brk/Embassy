@@ -2,6 +2,7 @@ package chain
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math/big"
 
@@ -314,4 +315,37 @@ func (c *EmbassyAgreementsClient) AnchorAuditHead(ctx context.Context, index uin
 		return "", ErrInvalidAuditIndex
 	}
 	return c.write(ctx, "anchorAuditHead", embassyGasAnchorAuditHead, index, headHash)
+}
+
+// NewEmbassyAgreementsClientWithSigner is NewEmbassyAgreementsClient for a
+// node whose wallet lives in the keyring vault (from + Vault.SignTransaction).
+func NewEmbassyAgreementsClientWithSigner(rpcURL, contractAddr string, from common.Address, sign SignHashFunc, chainID int64) (*EmbassyAgreementsClient, error) {
+	base, err := newEmbassyContractWithSigner(rpcURL, contractAddr, from, sign, chainID, embassyAgreementsABI, "embassy agreements")
+	if err != nil {
+		return nil, err
+	}
+	return &EmbassyAgreementsClient{embassyContract: base}, nil
+}
+
+// LastAuditHeadFinalized reads lastAuditHead(node) and lastAuditIndex(node)
+// at the finalized block (F-STO-07 cross-check, ADR-K10).
+func (c *EmbassyAgreementsClient) LastAuditHeadFinalized(ctx context.Context, node common.Address) ([32]byte, uint64, error) {
+	var head [32]byte
+	vals, err := c.callAt(ctx, finalizedTag, "lastAuditHead", node)
+	if err != nil {
+		return head, 0, err
+	}
+	h, ok := vals[0].([32]byte)
+	if len(vals) != 1 || !ok {
+		return head, 0, errors.New("chain: lastAuditHead: unexpected output")
+	}
+	vals, err = c.callAt(ctx, finalizedTag, "lastAuditIndex", node)
+	if err != nil {
+		return head, 0, err
+	}
+	idx, ok := vals[0].(uint64)
+	if len(vals) != 1 || !ok {
+		return head, 0, errors.New("chain: lastAuditIndex: unexpected output")
+	}
+	return h, idx, nil
 }

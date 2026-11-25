@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/agenttale/shared/pkg/embassyports"
 	"log"
 	"strconv"
 	"strings"
@@ -30,6 +31,9 @@ type EmbassyPortsConfig struct {
 	Audit  *MemoryAuditRecorder
 	// MCPAdmin is the node's tool catalogue (toolgate.Gate); nil = mock.
 	MCPAdmin MCPAdminPort
+	// Integrity verifies the hash-chained log and signs exports (F-STO-07/09);
+	// nil = no persistent log, verify/export answer SERVICE_UNAVAILABLE.
+	Integrity AuditIntegrity
 }
 
 // NewEmbassyPorts returns Ports whose Execution, Approval, Delivery and Audit
@@ -44,7 +48,7 @@ func NewEmbassyPorts(cfg EmbassyPortsConfig) Ports {
 		p.Delivery = &embassyDeliveryPort{DeliveryPort: mock.Delivery, store: cfg.Store}
 	}
 	if cfg.Audit != nil {
-		p.Audit = &recorderAuditPort{AuditPort: mock.Audit, rec: cfg.Audit}
+		p.Audit = &recorderAuditPort{AuditPort: mock.Audit, rec: cfg.Audit, integrity: cfg.Integrity}
 	}
 	if cfg.MCPAdmin != nil {
 		p.MCPAdmin = cfg.MCPAdmin
@@ -256,14 +260,19 @@ func (p *embassyDeliveryPort) RetryOutbox(_ context.Context, _, envelopeID strin
 
 // --- Audit (query side) ---------------------------------------------------------
 
-// recorderAuditPort filters the node's audit recorder. Integrity verification
-// and signed export stay on the mock until the hash-chained log (F-STO-06).
+// recorderAuditPort serves the node's audit log: the in-memory recorder, or
+// the hash-chained log when the recorder has a backend (F-STO-06). Integrity
+// verification and signed export need the persistent log (F-STO-07/09).
 type recorderAuditPort struct {
 	AuditPort
-	rec *MemoryAuditRecorder
+	rec       *MemoryAuditRecorder
+	integrity AuditIntegrity
 }
 
-func (p *recorderAuditPort) QueryEntries(_ context.Context, eventType, actor, agreement, from, to string) (map[string]any, error) {
+func (p *recorderAuditPort) QueryEntries(ctx context.Context, eventType, actor, agreement, from, to string) (map[string]any, error) {
+	if b := p.rec.Backend(); b != nil {
+		return p.queryBackend(ctx, b, eventType, actor, agreement, from, to)
+	}
 	fromMs, err := parseAuditTime(from)
 	if err != nil {
 		return nil, NewCatalogError(ErrCodeBadRequest, "from: "+err.Error())
@@ -298,6 +307,145 @@ func (p *recorderAuditPort) QueryEntries(_ context.Context, eventType, actor, ag
 		// The in-memory recorder is not hash-chained; claiming "ok" would be false.
 		"integrity": "unverified",
 	}, nil
+}
+
+func (p *recorderAuditPort) queryBackend(ctx context.Context, b AuditBackend, eventType, actor, agreement, from, to string) (map[string]any, error) {
+	q, err := auditQuery(eventType, actor, from, to)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := b.Query(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	entries := make([]embassyports.AuditEntry, 0, len(rows))
+	for _, e := range rows {
+		if agreement != "" && e.PayloadRefs["agreement"] != agreement {
+			continue
+		}
+		entries = append(entries, e)
+	}
+	return map[string]any{
+		"entries": entries,
+		"total":   len(entries),
+		"filters": map[string]string{"type": eventType, "actor": actor, "agreement": agreement, "from": from, "to": to},
+		// Each entry carries prev_hash/entry_hash; the chain is checked by
+		// POST /audit/verify, not on every read.
+		"integrity": "hash_chained",
+	}, nil
+}
+
+func auditQuery(eventType, actor, from, to string) (embassyports.AuditQuery, error) {
+	q := embassyports.AuditQuery{EventType: eventType, Actor: actor}
+	fromMs, err := parseAuditTime(from)
+	if err != nil {
+		return q, NewCatalogError(ErrCodeBadRequest, "from: "+err.Error())
+	}
+	toMs, err := parseAuditTime(to)
+	if err != nil {
+		return q, NewCatalogError(ErrCodeBadRequest, "to: "+err.Error())
+	}
+	if fromMs != 0 {
+		q.From = time.UnixMilli(fromMs).UTC()
+	}
+	if toMs != 0 {
+		q.To = time.UnixMilli(toMs).UTC()
+	}
+	return q, nil
+}
+
+func reqString(req map[string]any, k string) string {
+	switch v := req[k].(type) {
+	case string:
+		return strings.TrimSpace(v)
+	case float64:
+		return strconv.FormatInt(int64(v), 10)
+	case int64:
+		return strconv.FormatInt(v, 10)
+	case int:
+		return strconv.Itoa(v)
+	}
+	return ""
+}
+
+func reqIdx(req map[string]any, k string) (int64, error) {
+	s := reqString(req, k)
+	if s == "" {
+		return 0, nil
+	}
+	n, err := strconv.ParseInt(s, 10, 64)
+	if err != nil || n < 0 {
+		return 0, NewCatalogError(ErrCodeBadRequest, k+": want an entry index")
+	}
+	return n, nil
+}
+
+var errNoAuditLog = NewCatalogError(ErrCodeServiceUnavailable,
+	"no hash-chained audit log on this node (set EMBASSY_DB_DSN)")
+
+// VerifyIntegrity recomputes the chain over [from, to] (entry indexes) and,
+// with a chain configured, compares the newest anchor with the chain head.
+func (p *recorderAuditPort) VerifyIntegrity(ctx context.Context, actor string, req map[string]any) (map[string]any, error) {
+	if p.integrity == nil {
+		return nil, errNoAuditLog
+	}
+	from, err := reqIdx(req, "from")
+	if err != nil {
+		return nil, err
+	}
+	to, err := reqIdx(req, "to")
+	if err != nil {
+		return nil, err
+	}
+	res, err := p.integrity.Verify(ctx, from, to)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]any{"valid": res.Valid, "checkedCount": res.CheckedCount, "firstBrokenIdx": res.FirstBrokenIdx}
+	valid := res.Valid
+	if chk, match, ok, err := p.integrity.ChainCheck(ctx); err != nil {
+		out["chain"] = map[string]any{"error": "chain head could not be read"}
+		log.Printf("[audit] chain check failed: %v", err)
+	} else if ok {
+		out["chain"] = chk
+		valid = valid && match
+	}
+	out["valid"] = valid
+	refs := map[string]string{"checked": strconv.FormatInt(res.CheckedCount, 10)}
+	ev := AuditEventIntegrityVerified
+	if !valid {
+		ev = AuditEventIntegrityFailure
+		if res.FirstBrokenIdx != nil {
+			refs["first_broken_idx"] = strconv.FormatInt(*res.FirstBrokenIdx, 10)
+		}
+	}
+	p.rec.RecordAudit(ctx, AuditEvent{EventType: ev, Actor: actor, PayloadRefs: refs})
+	return out, nil
+}
+
+// ExportSigned returns an Ed25519-signed JSON or CSV bundle (F-STO-09).
+func (p *recorderAuditPort) ExportSigned(ctx context.Context, actor string, req map[string]any) (map[string]any, error) {
+	if p.integrity == nil {
+		return nil, errNoAuditLog
+	}
+	format := reqString(req, "format")
+	if format == "" {
+		format = "json"
+	}
+	if format != "json" && format != "csv" {
+		return nil, NewCatalogError(ErrCodeBadRequest, "format must be json or csv")
+	}
+	q, err := auditQuery(reqString(req, "type"), reqString(req, "actor"), reqString(req, "from"), reqString(req, "to"))
+	if err != nil {
+		return nil, err
+	}
+	bundle, err := p.integrity.ExportSigned(ctx, q, format)
+	if err != nil {
+		return nil, err
+	}
+	p.rec.RecordAudit(ctx, AuditEvent{EventType: AuditEventExportCreated, Actor: actor,
+		PayloadRefs: map[string]string{"format": format}})
+	return map[string]any{"format": format, "bundle": bundle}, nil
 }
 
 // parseAuditTime accepts RFC 3339 or unix milliseconds; empty means unbounded.

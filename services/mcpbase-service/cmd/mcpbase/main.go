@@ -178,6 +178,10 @@ func main() {
 	if err := node.openKeys(context.Background(), rcfg.StateDir); err != nil {
 		log.Fatalf("embassy: keyring: %v", err)
 	}
+	if err := node.openAuditLog(context.Background()); err != nil {
+		log.Fatalf("embassy: audit: %v", err)
+	}
+	node.startAnchoring(context.Background())
 	if upstream != "" {
 		gate, err := newToolGate(context.Background(), upstream, rcfg.StateDir, specRaw, guard, node.audit, node.creds)
 		if err != nil {
@@ -213,6 +217,7 @@ func main() {
 			provider.Name(), provider.Model(), rcfg.PlatformBaseID, rcfg.PlatformBaseURL, rcfg.SyncInterval)
 	}
 
+	node.wireAdminAudit(adminHandler)
 	mux := newMux(h, mcpToken, adminHandler, rcfg.MCPAdminToken, runnerStore, provider)
 	edgeHandler := gateway.NewEdgeReverseProxy(mux, node.edgeConfig(gateway.SurfaceDashboard))
 

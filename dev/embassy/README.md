@@ -48,6 +48,13 @@ Anahtarlar düğümün keyring kasasında (`/data/state/node/keyring.vault`, F-S
 - Demo kolaylığı için `EMBASSY_*_KEYRING_PASSPHRASE` verilirse kasa açılışta açılır. Bu yalnız `EMBASSY_DEV_KEYS=true` ile ve prod dışında çalışır (ADR-K01 §5).
 - JWT anahtarı kasadan türetilir. `EMBASSY_*_JWT_SECRET` yalnız geliştirme içindir; prod'da reddedilir.
 
+Audit kaydı (F-STO-06..09):
+- `EMBASSY_*_DB_DSN` (Postgres) verilirse her audit olayı hash zincirli `embassy_audit_entries`'e yazılır.
+  - `embassyctl audit verify` zinciri yeniden hesaplar ve ilk bozuk kaydı söyler.
+  - `embassyctl audit export --format json|csv` düğümün Ed25519 anahtarıyla imzalı bir paket verir.
+- DSN yoksa olaylar bellekte kalır, doğrulama ve dışa aktarım "kullanılamıyor" der. Prod'da DSN zorunludur.
+- `EMBASSY_AGREEMENTS_ADDRESS` + `MONAD_RPC_URL` ile audit head her 100 kayıtta ya da 24 saatte bir zincire sabitlenir. `verify` sonucu zincirdeki `lastAuditHead` (finalized) ile karşılaştırılır.
+
 ## 3. Doğrulama
 
 ```bash

@@ -142,6 +142,16 @@ func TestFGW09_Step1And2_EmbassyCtlEndToEnd(t *testing.T) {
 	admin.SetAuditRecorder(func(_ context.Context, eventType string, _ map[string]string) {
 		auditTrail = append(auditTrail, eventType)
 	})
+	// The node wires these to the hash-chained log (cmd/mcpbase/node_audit.go,
+	// tested end to end there); here they check the CLI plumbing.
+	admin.SetAuditHandlers(
+		func(_ context.Context, args map[string]any) (any, error) {
+			return map[string]any{"verified": true, "from": args["from"], "to": args["to"]}, nil
+		},
+		func(_ context.Context, args map[string]any) (any, error) {
+			return map[string]any{"format": args["format"], "bundle": map[string]any{"signature": "sig"}}, nil
+		},
+	)
 
 	const token = "super-secret-admin-token"
 	srv := newAdminTestHTTPServer(t, admin, token)
@@ -257,5 +267,18 @@ func TestFGW09_Step1And2_EmbassyCtlEndToEnd(t *testing.T) {
 
 	if len(auditTrail) < 2 || auditTrail[0] != "INTEGRITY_VERIFIED" || auditTrail[1] != "EXPORT_CREATED" {
 		t.Fatalf("expected INTEGRITY_VERIFIED and EXPORT_CREATED audit events, got %v", auditTrail)
+	}
+}
+
+// Without a hash-chained log the admin tools refuse instead of claiming a
+// valid trail (F-GW-09).
+func TestAdminAuditToolsWithoutLogRefuse(t *testing.T) {
+	admin := NewAdminHandler(nil, nil, "ollama", "m")
+	admin.EnableMaintenanceTools(true)
+	for _, tool := range []string{ToolAuditVerify, ToolAuditExport} {
+		res, err := admin.CallTool(context.Background(), tool, map[string]any{})
+		if err != nil || res == nil || !res.IsError {
+			t.Fatalf("%s without a log: %+v %v", tool, res, err)
+		}
 	}
 }

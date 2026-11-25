@@ -444,11 +444,17 @@ func (c *embassyContract) ContractAddress() common.Address { return c.addr }
 
 // call runs a view function and returns its unpacked outputs.
 func (c *embassyContract) call(ctx context.Context, method string, args ...interface{}) ([]interface{}, error) {
+	return c.callAt(ctx, nil, method, args...)
+}
+
+// callAt runs a view at block (nil = latest; finalizedTag for role and
+// audit-head reads).
+func (c *embassyContract) callAt(ctx context.Context, block *big.Int, method string, args ...interface{}) ([]interface{}, error) {
 	data, err := c.abi.Pack(method, args...)
 	if err != nil {
 		return nil, fmt.Errorf("chain: pack %s: %w", method, err)
 	}
-	res, err := c.ec.CallContract(ctx, ethereum.CallMsg{To: &c.addr, Data: data}, nil)
+	res, err := c.ec.CallContract(ctx, ethereum.CallMsg{To: &c.addr, Data: data}, block)
 	if err != nil {
 		if decoded, ok := revertFromRPC(err); ok {
 			return nil, fmt.Errorf("chain: %s: %w", method, decoded)

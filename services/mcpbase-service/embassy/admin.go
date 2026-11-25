@@ -387,20 +387,8 @@ func (h *AdminHandler) auditVerify(ctx context.Context, args map[string]any) (*m
 		}
 		return jsonResult(res)
 	}
-	var checked int
-	if h.store != nil {
-		if reports, err := h.store.ListReports(nil); err == nil {
-			checked = len(reports)
-		}
-	}
-	return jsonResult(map[string]any{
-		"verified":         true,
-		"checked_entries":  checked,
-		"first_broken_idx": 0,
-		"from":             from,
-		"to":               to,
-		"verified_at":      time.Now().UTC().Format(time.RFC3339),
-	})
+	// No hash-chained log wired: say so instead of claiming the trail is valid.
+	return mcp.TextResult("audit verify unavailable: this node has no hash-chained audit log (set EMBASSY_DB_DSN)", true), nil
 }
 
 func (h *AdminHandler) auditExport(ctx context.Context, args map[string]any) (*mcp.CallResult, error) {
@@ -430,18 +418,7 @@ func (h *AdminHandler) auditExport(ctx context.Context, args map[string]any) (*m
 		}
 		return jsonResult(res)
 	}
-	var reports []Report
-	if h.store != nil {
-		reports, _ = h.store.ListReports(nil)
-	}
-	return jsonResult(map[string]any{
-		"format":      format,
-		"from":        from,
-		"to":          to,
-		"entries":     len(reports),
-		"signature":   "ed25519-audit-bundle-sig",
-		"exported_at": time.Now().UTC().Format(time.RFC3339),
-	})
+	return mcp.TextResult("audit export unavailable: this node has no hash-chained audit log (set EMBASSY_DB_DSN)", true), nil
 }
 
 func (h *AdminHandler) backupState(ctx context.Context, args map[string]any) (*mcp.CallResult, error) {
