@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:agent_tale_core/embassy/embassy_canon.dart';
+import 'package:agent_tale_core/embassy/embassy_report_hash.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -54,6 +55,18 @@ void main() {
       expect(hex(h), m['entry_hash']);
       prev = h;
     }
+  });
+
+  test('report content hash (F-EXE-08)', () {
+    for (final tc in vectors['report_content'] as List<dynamic>) {
+      final m = tc as Map<String, dynamic>;
+      expect(
+          embassyReportContentHash(m['format'] as String, m['body'] as String),
+          m['hash'],
+          reason: m['name'] as String);
+    }
+    expect(() => embassyReportContentHash('xml', '<a/>'),
+        throwsA(isA<EmbassyCanonException>()));
   });
 
   test('rejects NaN and non-string keys', () {

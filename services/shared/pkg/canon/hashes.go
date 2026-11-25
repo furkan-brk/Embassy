@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"sort"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -106,4 +107,46 @@ func AuditEntryHash(prev [32]byte, meta AuditMeta, payloadRefs any) ([32]byte, e
 	buf = append(buf, payloadHash[:]...)
 	buf = append(buf, metaHash[:]...)
 	return sha256.Sum256(buf), nil
+}
+
+// ReportContentHash is the content hash of a report body (F-EXE-08), as
+// "0x" + 64 lowercase hex:
+//
+//   - format "json": SHA256(JCS(body)), so whitespace and key order do not
+//     change it;
+//   - format "csv" (or "text"): SHA256 over the normalised text — valid
+//     UTF-8, a leading BOM dropped, CRLF and CR turned into LF, trailing
+//     newlines removed.
+//
+// Approval, anchoring and the receiving node all hash the same bytes.
+func ReportContentHash(format string, body []byte) (string, error) {
+	var sum [32]byte
+	switch format {
+	case "json":
+		h, err := Hash(body)
+		if err != nil {
+			return "", err
+		}
+		sum = h
+	case "csv", "text":
+		n, err := NormalizeText(body)
+		if err != nil {
+			return "", err
+		}
+		sum = sha256.Sum256(n)
+	default:
+		return "", fmt.Errorf("%w: unknown report format %q", ErrNotCanonicalizable, format)
+	}
+	return fmt.Sprintf("0x%x", sum), nil
+}
+
+// NormalizeText is the CSV/text normal form of ReportContentHash.
+func NormalizeText(body []byte) ([]byte, error) {
+	if !utf8.Valid(body) {
+		return nil, fmt.Errorf("%w: input is not valid UTF-8", ErrNotCanonicalizable)
+	}
+	s := strings.TrimPrefix(string(body), "\uFEFF")
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	s = strings.ReplaceAll(s, "\r", "\n")
+	return []byte(strings.TrimRight(s, "\n")), nil
 }

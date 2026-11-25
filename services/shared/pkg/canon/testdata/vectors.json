@@ -166,6 +166,32 @@
       "sha256": "25e3c1b0a48c141b75b5519e04c2195717afea41fd0dc66f52eaeed234db53fa"
     }
   ],
+  "report_content": [
+    {
+      "name": "json report",
+      "format": "json",
+      "body": "{ \"rows\": [ {\"sku\":\"SKU-1\", \"qty\": 3} ], \"note\":\"Kadıköy\" }\n",
+      "hash": "0xe29e34d07da0358e634a68701b18cbfba53fa72f5ed4dfac889be85c03b3cdbe"
+    },
+    {
+      "name": "json same report, other key order",
+      "format": "json",
+      "body": "{\"note\":\"Kadıköy\",\"rows\":[{\"qty\":3,\"sku\":\"SKU-1\"}]}",
+      "hash": "0xe29e34d07da0358e634a68701b18cbfba53fa72f5ed4dfac889be85c03b3cdbe"
+    },
+    {
+      "name": "csv crlf with bom and trailing newlines",
+      "format": "csv",
+      "body": "﻿sku;tutar\r\nSKU-1;1234,56\r\n\r\n",
+      "hash": "0xee11813788d1b3f8b4ed2b1636c60aefa5629a8b288f564aaf1f9a55f72d0d31"
+    },
+    {
+      "name": "csv lf",
+      "format": "csv",
+      "body": "sku;tutar\nSKU-1;1234,56",
+      "hash": "0xee11813788d1b3f8b4ed2b1636c60aefa5629a8b288f564aaf1f9a55f72d0d31"
+    }
+  ],
   "audit_chain": [
     {
       "meta": {

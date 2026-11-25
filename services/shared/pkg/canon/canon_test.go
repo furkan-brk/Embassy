@@ -27,6 +27,12 @@ type vectorFile struct {
 		Value  json.RawMessage `json:"value"`
 		SHA256 string          `json:"sha256"`
 	} `json:"hashes"`
+	ReportContent []struct {
+		Name   string `json:"name"`
+		Format string `json:"format"`
+		Body   string `json:"body"`
+		Hash   string `json:"hash"`
+	} `json:"report_content"`
 	AuditChain []struct {
 		Meta        AuditMeta       `json:"meta"`
 		PayloadRefs json.RawMessage `json:"payload_refs"`
@@ -88,6 +94,18 @@ func TestVectors(t *testing.T) {
 			v.Hashes[i].SHA256 = got
 		} else if got != tc.SHA256 {
 			t.Errorf("%s: sha256 %s, want %s", tc.Name, got, tc.SHA256)
+		}
+	}
+
+	for i, tc := range v.ReportContent {
+		got, err := ReportContentHash(tc.Format, []byte(tc.Body))
+		if err != nil {
+			t.Fatalf("%s: %v", tc.Name, err)
+		}
+		if write {
+			v.ReportContent[i].Hash = got
+		} else if got != tc.Hash {
+			t.Errorf("%s: content hash %s, want %s", tc.Name, got, tc.Hash)
 		}
 	}
 
