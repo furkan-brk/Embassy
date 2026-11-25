@@ -29,6 +29,8 @@ type fakeChain struct {
 	dbs   []*gorm.DB
 	calls []string
 	fail  error
+	// holdAnchor: anchors are sent but not mirrored (not finalized yet).
+	holdAnchor bool
 }
 
 func (f *fakeChain) Domain() eip712.Domain {

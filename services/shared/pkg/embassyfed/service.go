@@ -11,6 +11,7 @@ import (
 	"github.com/agenttale/shared/pkg/canon"
 	"github.com/agenttale/shared/pkg/chain"
 	"github.com/agenttale/shared/pkg/eip712"
+	"github.com/agenttale/shared/pkg/embassycrypto"
 	"github.com/agenttale/shared/pkg/embassyports"
 	"github.com/ethereum/go-ethereum/common"
 	"gorm.io/gorm"
@@ -46,6 +47,15 @@ type Config struct {
 	// e.g. "no agent tool enabled"; the built-in checks always run.
 	Feasibility func(ctx context.Context, t canon.Terms, tpl TemplateDef) []string
 	Now         func() time.Time
+
+	// Report delivery (EPIC 7). Peer sends report envelopes directly (the
+	// report pump owns retries) and signs them with the node wallet; ECDH
+	// and EnvelopePub open received envelopes with the vault's X25519 key;
+	// InboxDir keeps received envelopes (empty = not kept).
+	Peer        *Client
+	ECDH        embassycrypto.ECDHFunc
+	EnvelopePub func() (embassycrypto.PublicKey, error)
+	InboxDir    string
 }
 
 // Service implements pairing, templates, agreements, the peer API
@@ -158,6 +168,8 @@ func (s *Service) HandlePeerMessage(ctx context.Context, m embassyports.PeerMess
 		reason, err = s.onAgreementTerms(ctx, m)
 	case kindChangeRequest:
 		reason, err = s.onChangeRequest(ctx, m)
+	case kindReportDeliver:
+		reason, err = s.onReportDeliver(ctx, m)
 	default:
 		return refuse("unknown message kind")
 	}
