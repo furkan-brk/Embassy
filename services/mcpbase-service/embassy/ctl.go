@@ -3,6 +3,7 @@ package embassy
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -12,8 +13,53 @@ import (
 	"strings"
 	"time"
 
+	"github.com/agenttale/shared/pkg/embassydb"
 	"github.com/agenttale/shared/pkg/mcp"
 )
+
+// runVerifyExport checks an export bundle offline (F-STO-09): Ed25519
+// signature, content hash, and every exported entry's hash and links. No
+// node is contacted. Exit 3 = invalid, 2 = usage / unreadable file.
+func runVerifyExport(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("embassyctl audit verify-export", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	fileFlag := fs.String("file", "", "Export file written by 'audit export --out'")
+	pubFlag := fs.String("pubkey", "", "Expected node Ed25519 public key (base64); strongly recommended")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	raw, err := os.ReadFile(strings.TrimSpace(*fileFlag))
+	if err != nil {
+		fmt.Fprintf(stderr, "embassyctl audit verify-export: %v\n", err)
+		return 2
+	}
+	var wrapped struct {
+		Bundle *embassydb.SignedExport `json:"bundle"`
+	}
+	var bundle embassydb.SignedExport
+	if json.Unmarshal(raw, &wrapped) == nil && wrapped.Bundle != nil {
+		bundle = *wrapped.Bundle
+	} else if err := json.Unmarshal(raw, &bundle); err != nil {
+		fmt.Fprintf(stderr, "embassyctl audit verify-export: not an export bundle: %v\n", err)
+		return 2
+	}
+	var pin []byte
+	if p := strings.TrimSpace(*pubFlag); p != "" {
+		if pin, err = base64.StdEncoding.DecodeString(p); err != nil {
+			fmt.Fprintln(stderr, "embassyctl audit verify-export: --pubkey is not base64")
+			return 2
+		}
+	} else {
+		fmt.Fprintln(stderr, "warning: no --pubkey given; the bundle's own key is trusted — compare it with the node's key")
+	}
+	if err := embassydb.VerifySignedExport(bundle, pin); err != nil {
+		fmt.Fprintf(stderr, "embassyctl audit verify-export: INVALID: %v\n", err)
+		return 3
+	}
+	fmt.Fprintf(stdout, "export valid: %d entries (%d..%d), head %s, signed by %s\n", bundle.Manifest.Count,
+		bundle.Manifest.FirstIdx, bundle.Manifest.LastIdx, bundle.Manifest.HeadHash, bundle.PublicKey)
+	return 0
+}
 
 // DefaultAdminMCPURL is the default local node admin JSON-RPC endpoint.
 const DefaultAdminMCPURL = "https://localhost:8443/admin/mcp"
@@ -256,7 +302,7 @@ func runOutboxCmd(ctx context.Context, args []string, cfg CtlConfig, stdout, std
 
 func runAuditCmd(ctx context.Context, args []string, cfg CtlConfig, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprintln(stderr, "Usage: embassyctl audit <verify|export> [flags]")
+		fmt.Fprintln(stderr, "Usage: embassyctl audit <verify|export|verify-export> [flags]")
 		return 2
 	}
 	action := strings.ToLower(strings.TrimSpace(args[0]))
@@ -282,7 +328,18 @@ func runAuditCmd(ctx context.Context, args []string, cfg CtlConfig, stdout, stde
 			return 1
 		}
 		fmt.Fprintln(stdout, text)
+		// Exit 3 when the chain does not verify, so scripts and cron catch it.
+		var res struct {
+			Valid *bool `json:"valid"`
+		}
+		if json.Unmarshal([]byte(text), &res) == nil && res.Valid != nil && !*res.Valid {
+			fmt.Fprintln(stderr, "embassyctl audit verify: the audit chain does NOT verify")
+			return 3
+		}
 		return 0
+
+	case "verify-export":
+		return runVerifyExport(args[1:], stdout, stderr)
 
 	case "export":
 		fs := flag.NewFlagSet("embassyctl audit export", flag.ContinueOnError)

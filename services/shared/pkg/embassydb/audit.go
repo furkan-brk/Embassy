@@ -227,6 +227,9 @@ func (l *AuditLog) filtered(ctx context.Context, q embassyports.AuditQuery) *gor
 	if !q.To.IsZero() {
 		db = db.Where("ts <= ?", q.To.UTC().UnixMilli())
 	}
+	if q.AfterIdx > 0 {
+		db = db.Where("idx > ?", q.AfterIdx)
+	}
 	return db
 }
 

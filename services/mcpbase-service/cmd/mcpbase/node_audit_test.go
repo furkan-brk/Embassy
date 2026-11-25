@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -98,12 +100,49 @@ func TestNodeAudit_ChainedLogThroughEmbassyctlAndDashboard(t *testing.T) {
 	if exp.Bundle.PublicKey != base64.StdEncoding.EncodeToString(pub) || exp.Bundle.Manifest.Format != "csv" {
 		t.Fatalf("bundle: %+v", exp.Bundle.Manifest)
 	}
+	// Offline check of the file an auditor receives (embassyctl audit verify-export).
+	file := filepath.Join(t.TempDir(), "audit.json")
+	if code, _, errOut := run("audit", "export", "--format", "json", "--out", file); code != 0 {
+		t.Fatalf("export --out: %d %s", code, errOut)
+	}
+	pin := base64.StdEncoding.EncodeToString(pub)
+	if code, out, errOut := run("audit", "verify-export", "--file", file, "--pubkey", pin); code != 0 || !strings.Contains(out, "export valid") {
+		t.Fatalf("verify-export: %d %s %s", code, out, errOut)
+	}
+	raw, _ := os.ReadFile(file)
+	_ = os.WriteFile(file, bytes.Replace(raw, []byte("0xabc"), []byte("0xevil"), 1), 0o600)
+	if code, _, _ := run("audit", "verify-export", "--file", file, "--pubkey", pin); code != 3 {
+		t.Fatalf("edited export: exit %d, want 3", code)
+	}
 
 	// Dashboard query reads the chained log (and the verify/export events).
 	ports := gateway.NewEmbassyPorts(gateway.EmbassyPortsConfig{Audit: n.audit, Integrity: n.integrity()})
 	res, err := ports.Audit.QueryEntries(ctx, "", "", "", "", "")
 	if err != nil || res["integrity"] != "hash_chained" {
 		t.Fatalf("query: %v %v", res, err)
+	}
+	// Paging through the REST port: limit 2, follow next_after to the end.
+	pager := ports.Audit.(interface {
+		QueryEntriesPage(context.Context, string, string, string, string, string, int64, int) (map[string]any, error)
+	})
+	var paged []int64
+	after := int64(0)
+	for {
+		pg, err := pager.QueryEntriesPage(ctx, "", "", "", "", "", after, 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range pg["entries"].([]embassyports.AuditEntry) {
+			paged = append(paged, e.Idx)
+		}
+		next, ok := pg["next_after"].(int64)
+		if !ok {
+			break
+		}
+		after = next
+	}
+	if len(paged) != len(res["entries"].([]embassyports.AuditEntry)) || paged[0] != 1 {
+		t.Fatalf("paging: %v", paged)
 	}
 	entries := res["entries"].([]embassyports.AuditEntry)
 	var types []string
@@ -120,7 +159,7 @@ func TestNodeAudit_ChainedLogThroughEmbassyctlAndDashboard(t *testing.T) {
 	}
 	db.Exec(`UPDATE embassy_audit_entries SET actor = '0xevil' WHERE idx = 2`)
 	code, out, _ = run("audit", "verify")
-	if !strings.Contains(out, `"valid":false`) || !strings.Contains(out, `"firstBrokenIdx":2`) {
+	if code != 3 || !strings.Contains(out, `"valid":false`) || !strings.Contains(out, `"firstBrokenIdx":2`) {
 		t.Fatalf("tamper not reported: %d %s", code, out)
 	}
 	if last, _ := n.auditLog.Query(ctx, embassyports.AuditQuery{EventType: gateway.AuditEventIntegrityFailure}); len(last) != 1 {
@@ -145,5 +184,40 @@ func TestNodeAudit_ProductionNeedsDatabase(t *testing.T) {
 	ports := gateway.NewEmbassyPorts(gateway.EmbassyPortsConfig{Audit: n.audit, Integrity: n.integrity()})
 	if _, err := ports.Audit.VerifyIntegrity(context.Background(), "x", nil); err == nil {
 		t.Fatal("verify without a log succeeded")
+	}
+}
+
+// F-STO-07: the scheduled check holds delivery and raises an alert on a
+// broken chain, and lifts the hold once the chain verifies again.
+func TestNodeAudit_IntegrityMonitorHoldsDelivery(t *testing.T) {
+	ctx := context.Background()
+	clearKeyEnv(t)
+	n, _ := newNodeAPI()
+	db := sqliteDB(t)
+	if err := n.useAuditDB(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 3; i++ {
+		n.audit.RecordAudit(ctx, gateway.AuditEvent{EventType: gateway.AuditEventLogin, Actor: "0xabc"})
+	}
+	n.checkIntegrity(ctx)
+	if h := n.deliveryHold(); h != "" {
+		t.Fatalf("hold on a valid chain: %q", h)
+	}
+	db.Exec("DROP TRIGGER embassy_audit_entries_no_update")
+	db.Exec(`UPDATE embassy_audit_entries SET actor = '0xevil' WHERE idx = 2`)
+	n.checkIntegrity(ctx)
+	if h := n.deliveryHold(); !strings.Contains(h, "entry 2") {
+		t.Fatalf("hold = %q", h)
+	}
+	alerts, _ := n.auditLog.Query(ctx, embassyports.AuditQuery{EventType: gateway.AuditEventHealthAlert})
+	fails, _ := n.auditLog.Query(ctx, embassyports.AuditQuery{EventType: gateway.AuditEventIntegrityFailure})
+	if len(alerts) != 1 || len(fails) != 1 || alerts[0].PayloadRefs["component"] != "audit" {
+		t.Fatalf("alerts %d failures %d", len(alerts), len(fails))
+	}
+	db.Exec(`UPDATE embassy_audit_entries SET actor = '0xabc' WHERE idx = 2`)
+	n.checkIntegrity(ctx)
+	if h := n.deliveryHold(); h != "" {
+		t.Fatalf("hold not lifted: %q", h)
 	}
 }

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/agenttale/mcpbase-service/embassy"
@@ -71,6 +72,10 @@ type nodeAPI struct {
 
 	// auditLog is the hash-chained log (openAuditLog); nil = in-memory only.
 	auditLog *embassydb.AuditLog
+	// hold is why report delivery is paused ("" = deliver); set by the
+	// integrity monitor (F-STO-07).
+	holdMu sync.Mutex
+	hold   string
 }
 
 // devKeysAllowed: key material may come from the environment only on a

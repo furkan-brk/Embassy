@@ -353,6 +353,8 @@ type AuditQuery struct {
 	From      time.Time `json:"from,omitempty"`
 	To        time.Time `json:"to,omitempty"`
 	Limit     int       `json:"limit,omitempty"`
+	// AfterIdx pages forward: only entries with idx > AfterIdx (0 = start).
+	AfterIdx int64 `json:"after_idx,omitempty"`
 }
 
 type AuditVerifyResult struct {

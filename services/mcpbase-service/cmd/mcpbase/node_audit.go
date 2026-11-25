@@ -31,6 +31,7 @@ import (
 //	                             signed by the vault wallet) and verify compares
 //	                             the newest anchor with lastAuditHead (finalized).
 //	EMBASSY_AUDIT_ANCHOR_EVERY   entries between anchors (default 100)
+//	EMBASSY_AUDIT_VERIFY_INTERVAL full chain check period (default 24h, min 1m)
 
 // anchorTick is how often the anchorer checks whether an anchor is due.
 var anchorTick = time.Minute
@@ -199,4 +200,72 @@ func (n *nodeAPI) withDBProbe(p gateway.HealthProbes) gateway.HealthProbes {
 		return gateway.HealthStatusOK
 	}
 	return p
+}
+
+// Nightly integrity check (F-STO-07): the whole chain is recomputed at start
+// and every EMBASSY_AUDIT_VERIFY_INTERVAL (default 24h), and the newest
+// anchor is compared with the finalized chain head. A failure is audited
+// (INTEGRITY_FAILURE + HEALTH_ALERT) and holds report delivery until a
+// later check passes; the node keeps running. An unreadable chain head
+// (RPC down) is not a failure here — that is the RPC health alarm's job.
+func (n *nodeAPI) checkIntegrity(ctx context.Context) {
+	if n.auditLog == nil {
+		return
+	}
+	res, err := n.auditLog.Verify(ctx, 0, 0)
+	if err != nil {
+		log.Printf("embassy: nightly audit verify failed to run: %v", err)
+		return
+	}
+	reason := ""
+	if !res.Valid {
+		reason = fmt.Sprintf("audit chain broken at entry %d", *res.FirstBrokenIdx)
+	} else if _, match, ok, err := (nodeIntegrity{n: n}).ChainCheck(ctx); err == nil && ok && !match {
+		reason = "audit log does not match the anchored chain head"
+	}
+	n.holdMu.Lock()
+	n.hold = reason
+	n.holdMu.Unlock()
+	refs := map[string]string{"checked": fmt.Sprint(res.CheckedCount), "trigger": "scheduled"}
+	if reason == "" {
+		n.audit.RecordAudit(ctx, gateway.AuditEvent{EventType: gateway.AuditEventIntegrityVerified, Actor: "system", PayloadRefs: refs})
+		return
+	}
+	refs["reason"] = reason
+	n.audit.RecordAudit(ctx, gateway.AuditEvent{EventType: gateway.AuditEventIntegrityFailure, Actor: "system", PayloadRefs: refs})
+	n.audit.RecordAudit(ctx, gateway.AuditEvent{EventType: gateway.AuditEventHealthAlert, Actor: "system",
+		PayloadRefs: map[string]string{"component": "audit", "status": "down", "reason": reason}})
+	log.Printf("embassy: ALERT %s — report delivery is on hold", reason)
+}
+
+// deliveryHold is the Deliverer's Hold hook.
+func (n *nodeAPI) deliveryHold() string {
+	n.holdMu.Lock()
+	defer n.holdMu.Unlock()
+	return n.hold
+}
+
+// startIntegrityMonitor runs checkIntegrity now and on the interval.
+func (n *nodeAPI) startIntegrityMonitor(ctx context.Context) {
+	if n.auditLog == nil {
+		return
+	}
+	every := 24 * time.Hour
+	if v := strings.TrimSpace(os.Getenv("EMBASSY_AUDIT_VERIFY_INTERVAL")); v != "" {
+		if d, err := time.ParseDuration(v); err == nil && d >= time.Minute {
+			every = d
+		}
+	}
+	go func() {
+		t := time.NewTicker(every)
+		defer t.Stop()
+		for {
+			n.checkIntegrity(ctx)
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+			}
+		}
+	}()
 }

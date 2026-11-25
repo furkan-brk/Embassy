@@ -55,6 +55,11 @@ type Deliverer struct {
 	store    Store
 	client   ReportSubmitter
 	interval time.Duration
+
+	// Hold, when set and returning a reason, pauses delivery (e.g. the
+	// audit chain failed verification, F-STO-07): nothing leaves the node
+	// until the reason clears. Reports stay approved and are sent later.
+	Hold func() string
 }
 
 // NewDeliverer wires the pump. A non-positive interval falls back to
@@ -87,6 +92,12 @@ func (d *Deliverer) Run(ctx context.Context) {
 // sweep itself could not proceed; per-report failures are recorded on the
 // report and do not abort the sweep.
 func (d *Deliverer) pumpOnce(ctx context.Context) error {
+	if d.Hold != nil {
+		if reason := d.Hold(); reason != "" {
+			log.Printf("embassy: delivery on hold: %s", reason)
+			return nil
+		}
+	}
 	now := time.Now()
 	due, err := d.store.ListReports(func(r Report) bool {
 		if r.NextAttemptAt.After(now) {

@@ -79,6 +79,9 @@ func TestAuditLog_ChainAppendQueryVerify(t *testing.T) {
 		if got, _ := l.Query(ctx, embassyports.AuditQuery{Actor: "0xABC", Limit: 2}); len(got) != 2 {
 			t.Fatalf("actor/limit: %d", len(got))
 		}
+		if page, _ := l.Query(ctx, embassyports.AuditQuery{AfterIdx: 1, Limit: 2}); len(page) != 2 || page[0].Idx != 2 || page[1].Idx != 3 {
+			t.Fatalf("page: %+v", page)
+		}
 		if after, _ := l.After(ctx, 3, 10); len(after) != 2 || after[0].Idx != 4 {
 			t.Fatalf("after: %+v", after)
 		}
@@ -309,6 +312,20 @@ func TestAuditAnchorer_EveryAndMaxAge(t *testing.T) {
 		if res, _ := l.Verify(ctx, 0, 0); !res.Valid {
 			t.Fatalf("verify with anchors: %+v", res)
 		}
+		// A broken chain is not anchored.
+		_, _ = l.Append(ctx, rec("A", 41))
+		_, _ = l.Append(ctx, rec("A", 42))
+		_, _ = l.Append(ctx, rec("A", 43))
+		allowTamper(t, db)
+		db.Exec(`UPDATE embassy_audit_entries SET actor = '0xevil' WHERE idx = 6`)
+		before := len(calls)
+		if _, err := an.Tick(ctx); !errors.Is(err, ErrAuditChainBroken) || len(calls) != before {
+			t.Fatalf("broken chain anchored: %v (calls %d)", err, len(calls))
+		}
+		db.Exec(`UPDATE embassy_audit_entries SET actor = '0xabc' WHERE idx = 6`)
+		if r, err := an.Tick(ctx); err != nil || r == nil || r.Idx != 7 {
+			t.Fatalf("anchor after repair: %+v %v", r, err)
+		}
 		// A failed chain write records nothing.
 		_, _ = l.Append(ctx, rec("A", 5))
 		now = now.Add(2 * time.Hour)
@@ -316,7 +333,7 @@ func TestAuditAnchorer_EveryAndMaxAge(t *testing.T) {
 		if _, err := an.Tick(ctx); err == nil {
 			t.Fatal("anchor error swallowed")
 		}
-		if a, _, _ := l.LastAnchor(ctx); a.Idx != 4 {
+		if a, _, _ := l.LastAnchor(ctx); a.Idx != 7 {
 			t.Fatalf("anchor recorded after a failed write: %+v", a)
 		}
 	})

@@ -2,6 +2,8 @@ package embassydb
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log"
 	"time"
 )
@@ -71,12 +73,30 @@ func (a *AuditAnchorer) Due(ctx context.Context) (bool, int64, string, error) {
 	return a.now().UTC().UnixMilli()-first[0].Ts >= maxAge.Milliseconds(), headIdx, headHash, nil
 }
 
+// ErrAuditChainBroken: the local chain failed verification; nothing is
+// anchored (a broken log must not get an on-chain seal).
+var ErrAuditChainBroken = errors.New("embassydb: audit chain is broken; not anchoring")
+
 // Tick anchors the head when due; it returns the anchor written (nil when
-// nothing was due).
+// nothing was due). The entries since the last anchor are verified first
+// (the anchored prefix is sealed on chain): a broken chain is not anchored.
 func (a *AuditAnchorer) Tick(ctx context.Context) (*AnchorRecord, error) {
 	due, idx, head, err := a.Due(ctx)
 	if err != nil || !due {
 		return nil, err
+	}
+	from := int64(1)
+	if last, ok, err := a.Log.LastAnchor(ctx); err != nil {
+		return nil, err
+	} else if ok {
+		from = last.Idx // re-check the anchored entry too: it links the new range
+	}
+	res, err := a.Log.Verify(ctx, from, idx)
+	if err != nil {
+		return nil, err
+	}
+	if !res.Valid {
+		return nil, fmt.Errorf("%w (first broken entry %d)", ErrAuditChainBroken, *res.FirstBrokenIdx)
 	}
 	h, err := parseHash(head)
 	if err != nil {

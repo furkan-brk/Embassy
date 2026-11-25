@@ -182,6 +182,7 @@ func main() {
 		log.Fatalf("embassy: audit: %v", err)
 	}
 	node.startAnchoring(context.Background())
+	node.startIntegrityMonitor(context.Background())
 	if upstream != "" {
 		gate, err := newToolGate(context.Background(), upstream, rcfg.StateDir, specRaw, guard, node.audit, node.creds)
 		if err != nil {
@@ -201,6 +202,7 @@ func main() {
 		node.attachRunner(context.Background(), runnerStore, runner)
 		client := embassy.NewPlatformClient(rcfg.PlatformBaseURL, rcfg.PlatformAPIKey, rcfg.PlatformBaseID)
 		deliverer := embassy.NewDeliverer(runnerStore, client, 0)
+		deliverer.Hold = node.deliveryHold
 
 		go runner.SyncLoop(context.Background(), client, rcfg.SyncInterval, runnerVersion)
 		go runner.ScheduleLoop(context.Background(), rcfg.ScheduleTick)

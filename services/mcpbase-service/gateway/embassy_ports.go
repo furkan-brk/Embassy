@@ -310,10 +310,28 @@ func (p *recorderAuditPort) QueryEntries(ctx context.Context, eventType, actor, 
 }
 
 func (p *recorderAuditPort) queryBackend(ctx context.Context, b AuditBackend, eventType, actor, agreement, from, to string) (map[string]any, error) {
+	return p.queryBackendPage(ctx, b, eventType, actor, agreement, from, to, 0, 0)
+}
+
+// QueryEntriesPage is QueryEntries with forward paging (after = last idx of
+// the previous page, limit <= 1000); next_after is set while more remain.
+func (p *recorderAuditPort) QueryEntriesPage(ctx context.Context, eventType, actor, agreement, from, to string, after int64, limit int) (map[string]any, error) {
+	b := p.rec.Backend()
+	if b == nil {
+		return p.QueryEntries(ctx, eventType, actor, agreement, from, to)
+	}
+	if limit <= 0 || limit > 1000 {
+		limit = 1000
+	}
+	return p.queryBackendPage(ctx, b, eventType, actor, agreement, from, to, after, limit)
+}
+
+func (p *recorderAuditPort) queryBackendPage(ctx context.Context, b AuditBackend, eventType, actor, agreement, from, to string, after int64, limit int) (map[string]any, error) {
 	q, err := auditQuery(eventType, actor, from, to)
 	if err != nil {
 		return nil, err
 	}
+	q.AfterIdx, q.Limit = after, limit
 	rows, err := b.Query(ctx, q)
 	if err != nil {
 		return nil, err
@@ -325,14 +343,18 @@ func (p *recorderAuditPort) queryBackend(ctx context.Context, b AuditBackend, ev
 		}
 		entries = append(entries, e)
 	}
-	return map[string]any{
+	out := map[string]any{
 		"entries": entries,
 		"total":   len(entries),
 		"filters": map[string]string{"type": eventType, "actor": actor, "agreement": agreement, "from": from, "to": to},
 		// Each entry carries prev_hash/entry_hash; the chain is checked by
 		// POST /audit/verify, not on every read.
 		"integrity": "hash_chained",
-	}, nil
+	}
+	if limit > 0 && len(rows) == limit {
+		out["next_after"] = rows[len(rows)-1].Idx
+	}
+	return out, nil
 }
 
 func auditQuery(eventType, actor, from, to string) (embassyports.AuditQuery, error) {

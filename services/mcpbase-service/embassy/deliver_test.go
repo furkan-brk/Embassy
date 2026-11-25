@@ -377,3 +377,26 @@ func TestRunStopsOnContextCancel(t *testing.T) {
 		t.Fatal("Run did not return after cancel")
 	}
 }
+
+// F-STO-07: while the audit chain is broken nothing is delivered; the report
+// stays approved and goes out once the hold clears.
+func TestPumpOnceRespectsHold(t *testing.T) {
+	sub := &stubSubmitter{}
+	store, d := newDeliverFixture(t, sub)
+	uid := seedApproved(t, store)
+	reason := "audit chain broken at entry 5"
+	d.Hold = func() string { return reason }
+	if err := d.pumpOnce(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if sub.callCount() != 0 || mustLoad(t, store, uid).State != StateReportApproved {
+		t.Fatal("delivered while on hold")
+	}
+	reason = ""
+	if err := d.pumpOnce(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if sub.callCount() != 1 || mustLoad(t, store, uid).State != StateReportDelivered {
+		t.Fatal("not delivered after the hold cleared")
+	}
+}
