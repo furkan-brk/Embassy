@@ -406,3 +406,15 @@ func TestTemplates_CSV(t *testing.T) {
 		t.Fatalf("list: %+v", list)
 	}
 }
+
+// F-FED-04 hash vector: SHA256 of the JCS form of the WMS template v1,
+// cross-checked with an independent canonical-JSON implementation (Python
+// json.dumps(sort_keys, compact separators)).
+func TestTemplateHashVector(t *testing.T) {
+	def, _ := wmsTemplate()
+	def.Version = 1
+	h, err := HashTemplate(def)
+	if err != nil || h != "0ed24c14d743eaa76d150d8511974f4e1633bd05cdf7cf566c32800c9f63d223" {
+		t.Fatalf("template hash = %s (%v)", h, err)
+	}
+}
