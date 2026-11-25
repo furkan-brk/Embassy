@@ -3,7 +3,7 @@ package toolgate
 import (
 	"context"
 	"errors"
-	"regexp"
+	"github.com/agenttale/shared/pkg/egress"
 	"strings"
 	"unicode/utf8"
 )
@@ -30,32 +30,11 @@ type Preview struct {
 	Preview   string `json:"preview"`
 }
 
-type maskRule struct {
-	name string
-	re   *regexp.Regexp
-}
-
-// maskRules cover the plan's list (e-posta, telefon, TCKN, IBAN) plus card
-// numbers. Order matters: IBAN before phone, card before TCKN.
-var maskRules = []maskRule{
-	{"email", regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}`)},
-	{"iban", regexp.MustCompile(`\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}(?:\s?[A-Z0-9]{1,3})?\b`)},
-	{"card", regexp.MustCompile(`\b(?:\d[ -]?){15,18}\d\b`)},
-	{"tckn", regexp.MustCompile(`\b[1-9]\d{10}\b`)},
-	{"phone", regexp.MustCompile(`(?:\+|\b00)?\d{1,3}?[\s.\-]?\(?\d{3}\)?[\s.\-]?\d{3}[\s.\-]?\d{2}[\s.\-]?\d{2}\b`)},
-}
-
 // Mask replaces personal data in s with [MASKED:<kind>] and counts the hits.
-func Mask(s string) (string, int) {
-	n := 0
-	for _, r := range maskRules {
-		s = r.re.ReplaceAllStringFunc(s, func(string) string {
-			n++
-			return "[MASKED:" + r.name + "]"
-		})
-	}
-	return s, n
-}
+// The rules are shared with the report egress policy (shared/pkg/egress,
+// F-EXE-06): e-mail, TR phone, and TCKN / IBAN / card only when their
+// checksum is valid.
+func Mask(s string) (string, int) { return egress.Mask(s) }
 
 // TestTool runs one call for the operator and returns the masked preview.
 // Confidential tools need confirm=true. record receives only the metadata.

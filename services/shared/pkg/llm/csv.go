@@ -6,9 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"strconv"
 	"strings"
-	"time"
 	"unicode/utf8"
 )
 
@@ -34,6 +32,9 @@ type CSVSpec struct {
 	Columns   []CSVColumn `json:"columns"`
 	Delimiter string      `json:"delimiter"` // one character; empty = ","
 	MaxRows   int         `json:"max_rows"`  // 0 = unlimited
+	// DecimalSeparator is the separator of "decimal" columns: "," (Turkish)
+	// or "." (default).
+	DecimalSeparator string `json:"decimal_separator,omitempty"`
 }
 
 // maxCSVViolations caps the report so a broken file cannot flood a repair turn.
@@ -57,7 +58,7 @@ func ValidateCSV(data []byte, spec CSVSpec) ([]string, error) {
 	}
 	for _, c := range spec.Columns {
 		switch c.Type {
-		case "", CSVString, CSVInt, CSVNumber, CSVBool, CSVDate:
+		case "", CSVString, CSVInt, CSVNumber, CSVBool, CSVDate, CSVDecimal:
 		default:
 			return nil, fmt.Errorf("csv spec column %q has unknown type %q", c.Name, c.Type)
 		}
@@ -123,7 +124,7 @@ func ValidateCSV(data []byte, spec CSVSpec) ([]string, error) {
 				}
 				continue
 			}
-			if !csvCellMatches(cell, c.Type) && !add("line %d, column %q: not a valid %s", line, c.Name, c.Type) {
+			if !cellOK(cell, c.Type, spec.DecimalSeparator) && !add("line %d, column %q: not a valid %s", line, c.Name, c.Type) {
 				return violations, csvFailure(violations)
 			}
 		}
@@ -136,25 +137,6 @@ func ValidateCSV(data []byte, spec CSVSpec) ([]string, error) {
 
 func csvFailure(violations []string) error {
 	return fmt.Errorf("csv validation failed: %s", strings.Join(violations, "; "))
-}
-
-func csvCellMatches(cell, typ string) bool {
-	switch typ {
-	case CSVInt:
-		_, err := strconv.ParseInt(cell, 10, 64)
-		return err == nil
-	case CSVNumber:
-		_, err := strconv.ParseFloat(cell, 64)
-		return err == nil
-	case CSVBool:
-		_, err := strconv.ParseBool(cell)
-		return err == nil
-	case CSVDate:
-		_, err := time.Parse("2006-01-02", cell)
-		return err == nil
-	default:
-		return true
-	}
 }
 
 func columnNames(cols []CSVColumn) string {
