@@ -101,14 +101,15 @@ func (s nodeBindSource) BindContext(ctx context.Context, agreementID string) (em
 		maxBytes = v.Conditions.MaxBytes
 	}
 	return embassy.BindContext{
-		AgreementID: v.AgreementID,
-		Provider:    strings.EqualFold(v.LocalRole, "provider"),
-		Purpose:     t.Purpose,
-		Format:      t.Format,
-		Schema:      t.Schema,
-		CSV:         t.CSV,
-		Schedule:    v.Schedule,
-		CloudLLM:    v.Conditions.CloudLLM,
+		AgreementID:  v.AgreementID,
+		Provider:     strings.EqualFold(v.LocalRole, "provider"),
+		Purpose:      t.Purpose,
+		Format:       t.Format,
+		Schema:       t.Schema,
+		CSV:          t.CSV,
+		Schedule:     v.Schedule,
+		TemplateHash: v.TemplateHash,
+		CloudLLM:     v.Conditions.CloudLLM,
 		Egress: embassy.EgressRules{ForbiddenFields: v.Conditions.ForbiddenFields,
 			MinGroupSize: v.Conditions.MinGroupSize, MaxBytes: maxBytes},
 	}, nil

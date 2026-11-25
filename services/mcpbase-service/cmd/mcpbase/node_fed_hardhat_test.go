@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/agenttale/mcpbase-service/embassy"
 	chainpkg "github.com/agenttale/shared/pkg/chain"
 	"github.com/agenttale/shared/pkg/embassyfed"
 	"github.com/ethereum/go-ethereum/common"
@@ -161,7 +162,45 @@ func TestHardhat_FederationAgreementLifecycle(t *testing.T) {
 	}
 	// F-EXE-02/04: the provider binds an agent, passes the dry run and runs
 	// under the live agreement gate; the requester cannot bind.
-	bindAndRun(t, b.n, d.AgreementID, a.n)
+	r, store, rep := bindAndRun(t, b.n, d.AgreementID, a.n)
+
+	// EPIC 7 on chain: the provider Officer signs the approval digest the
+	// node built, the report is anchored, released only after the finalized
+	// anchor, sent as a signed envelope, verified by the requester and its
+	// receipt confirmed on chain.
+	sr, err := r.DecisionRequest(ctx, b.n.reportFed(), rep.UID, embassy.DecisionApprove, "")
+	if err != nil {
+		t.Fatalf("decision request: %v", err)
+	}
+	if _, err := r.Decide(ctx, b.n.reportFed(), rep.UID, embassy.Decision{Decision: embassy.DecisionApprove, Deadline: sr.Deadline,
+		Signature: officerSign(t, b.officer, sr.Digest)}); err != nil {
+		t.Fatalf("approve: %v", err)
+	}
+	waitFor(t, "the anchor to finalize on the provider", 40*time.Second, func() bool {
+		_ = r.ReconcileAnchors(ctx, b.n.reportFed())
+		got, _, _ := store.LoadReport(rep.UID)
+		return got.State == embassy.StateReportApproved
+	})
+	waitFor(t, "the anchor to finalize on the requester", 40*time.Second, func() bool {
+		st, _, _ := a.n.fed.AnchorState(ctx, d.AgreementID, rep.UID)
+		return st != ""
+	})
+	deliverer := embassy.NewDeliverer(store, embassy.RoutingSubmitter{Peer: b.n.reportDeliverer}, time.Second)
+	b.n.wireDelivery(ctx, deliverer, r)
+	waitFor(t, "delivery", 30*time.Second, func() bool {
+		_ = deliverer.PumpOnce(ctx)
+		got, _, _ := store.LoadReport(rep.UID)
+		return got.State == embassy.StateReportDelivered
+	})
+	in, err := a.n.fed.Inbound(ctx, rep.UID)
+	if err != nil || in.Status != embassyfed.InboundVerified || in.RecomputedHash != rep.ContentHash || in.ReceiptTx == "" {
+		t.Fatalf("requester inbound: %+v %v", in, err)
+	}
+	waitFor(t, "the receipt to finalize", 40*time.Second, func() bool {
+		st, _, _ := b.n.fed.AnchorState(ctx, d.AgreementID, rep.UID)
+		return st == "confirmed"
+	})
+	t.Logf("report %s: anchored, delivered, verified, receipt %s", rep.UID, in.ReceiptTx)
 	// The whole story is in both hash-chained audit logs.
 	for name, s := range map[string]side{"A": a, "B": b} {
 		evs := s.n.audit.Events()

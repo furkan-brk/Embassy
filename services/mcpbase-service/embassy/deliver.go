@@ -93,6 +93,9 @@ func (d *Deliverer) Run(ctx context.Context) {
 	}
 }
 
+// PumpOnce runs one delivery sweep now (tests, manual retry).
+func (d *Deliverer) PumpOnce(ctx context.Context) error { return d.pumpOnce(ctx) }
+
 // pumpOnce runs a single delivery sweep. It returns an error only when the
 // sweep itself could not proceed; per-report failures are recorded on the
 // report and do not abort the sweep.

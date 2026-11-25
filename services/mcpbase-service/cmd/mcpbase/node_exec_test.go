@@ -144,7 +144,7 @@ func (o toolsOverride) ToolClass(name string) (string, bool, bool) {
 
 // bindAndRun binds on the provider node, runs the dry run and one real run
 // under the live agreement gate (used by the Hardhat lifecycle test).
-func bindAndRun(t *testing.T, n *nodeAPI, agreementID string, requester *nodeAPI) {
+func bindAndRun(t *testing.T, n *nodeAPI, agreementID string, requester *nodeAPI) (*embassy.Runner, embassy.Store, embassy.Report) {
 	t.Helper()
 	ctx := context.Background()
 	store, err := embassy.NewFileStore(t.TempDir())
@@ -179,4 +179,5 @@ func bindAndRun(t *testing.T, n *nodeAPI, agreementID string, requester *nodeAPI
 			t.Fatalf("requester bound: %v", err)
 		}
 	}
+	return r, store, rep
 }
