@@ -333,7 +333,10 @@ func TestScheduleFakeClock(t *testing.T) {
 	r := NewRunner(&fakeProvider{}, &fakeHandler{}, store, 5, false)
 	r.Now = func() time.Time { return now }
 	skips := 0
-	r.Gate = func(context.Context, Assignment, time.Time) error { skips++; return errors.New("waiting for chain confirmation") }
+	r.Gate = func(context.Context, Assignment, time.Time) error {
+		skips++
+		return errors.New("waiting for chain confirmation")
+	}
 	_ = store.SaveAssignments([]Assignment{{ID: 1, Schedule: "0 9 * * *", Enabled: true, AgreementID: "0x1", Local: true, DryRunUID: "d"}})
 	r.tickSchedule(context.Background()) // plans 09:00
 	now = now.Add(time.Minute)           // 09:00:30
