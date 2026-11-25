@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generate the dev CA and node certificates for docker-compose.two-node.yml
+# Generate the dev CA and node certificates for the embassy-two-node demo (task demo:up)
 # (F-FND-08). Re-running keeps the CA and re-issues the node certificates.
 # Development only: the CA key is stored next to the certificates.
 set -euo pipefail

@@ -1,6 +1,6 @@
 # Embassy iki düğümlü demo ortamı (F-FND-08)
 
-`docker-compose.two-node.yml` şunları kaldırır:
+Demo, katalogdan üretilen `embassy-two-node` profiliyle kalkar (`deployment/catalog` → `tools/render` → `deployment/out-embassy/compose.generated.yaml`; elle compose yazılmaz):
 
 - **embassy-node-b** (Kuzey Logistics): WMS araçları ve yerel AI ile sağlayıcı düğüm.
 - **embassy-node-a** (NovaRetail): yalnız istek yapan düğüm, yerel LLM yok (K-12).
@@ -27,8 +27,10 @@ Komut `dev/embassy/certs/` altına `ca.pem` ve her düğüm için `<düğüm>.pe
 ## 2. Ayağa kaldırma
 
 ```bash
-docker compose -f dev/embassy/docker-compose.two-node.yml --env-file dev/embassy/example.env up -d --build
-docker compose -f dev/embassy/docker-compose.two-node.yml --profile chain up -d    # + yerel zincir
+task demo:up                         # render + up; ya da elle:
+go run ./tools/render --profile embassy-two-node --out deployment/out-embassy
+docker compose -f deployment/out-embassy/compose.generated.yaml --env-file dev/embassy/example.env up -d --build
+docker compose -f deployment/out-embassy/compose.generated.yaml --profile chain up -d    # + yerel zincir
 ```
 
 Host portları yalnız `127.0.0.1`'e bağlanır:
@@ -39,7 +41,12 @@ Host portları yalnız `127.0.0.1`'e bağlanır:
 | 8443 / 8444 | node-b / node-a dashboard API (`/api/v1/...`) |
 | 8545 | Hardhat (`--profile chain`) |
 
-Dashboard girişi için `EMBASSY_B_NODE_ADDR`, `EMBASSY_B_OWNER_WALLET`, `EMBASSY_B_OFFICER_WALLETS` ve kalıcı oturum için en az 32 baytlık `EMBASSY_B_JWT_SECRET` verilir.
+Dashboard girişi için `EMBASSY_B_NODE_ADDR`, `EMBASSY_B_OWNER_WALLET`, `EMBASSY_B_OFFICER_WALLETS` verilir.
+
+Anahtarlar düğümün keyring kasasında (`/data/state/node/keyring.vault`, F-STO-05):
+- Kasa ilk kez `POST /setup/init` ile kurulur; yeniden başlatmadan sonra `POST /setup/unlock` ile açılır.
+- Demo kolaylığı için `EMBASSY_*_KEYRING_PASSPHRASE` verilirse kasa açılışta açılır. Bu yalnız `EMBASSY_DEV_KEYS=true` ile ve prod dışında çalışır (ADR-K01 §5).
+- JWT anahtarı kasadan türetilir. `EMBASSY_*_JWT_SECRET` yalnız geliştirme içindir; prod'da reddedilir.
 
 ## 3. Doğrulama
 
@@ -64,7 +71,7 @@ docker compose -f dev/embassy/docker-compose.local-ai.yml up -d --build && bash 
 - Teslimat notlarına 200 sentinel (`SNTL-…`) gömülür ve `embassy_wms_data` volume'ündeki `/data/sentinels.txt`'e yazılır. Sızıntı testi (F-TST-03) bu değerleri düğümden çıkan trafikte ve loglarda arar:
 
 ```bash
-docker compose -f dev/embassy/docker-compose.two-node.yml exec wms-sim cat /data/sentinels.txt
+docker compose -f deployment/out-embassy/compose.generated.yaml exec wms-sim cat /data/sentinels.txt
 ```
 
 wms-sim testleri: `cd dev/embassy/wms-sim && go test ./...` (Go stdlib, OAS 3.1; `-seed`, `-rows` bayrakları)
