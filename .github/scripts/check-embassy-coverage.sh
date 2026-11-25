@@ -20,6 +20,7 @@ PACKAGES=(
   "services/shared:./pkg/chaintq/"
   "services/mcpbase-service:./gateway/"
   "services/mcpbase-service:./embassy/"
+  "services/mcpbase-service:./toolgate/"
   "dev/embassy/wms-sim:./"
 )
 

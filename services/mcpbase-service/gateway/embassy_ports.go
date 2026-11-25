@@ -28,6 +28,8 @@ type EmbassyPortsConfig struct {
 	Store  embassy.Store
 	Runner AssignmentRunner
 	Audit  *MemoryAuditRecorder
+	// MCPAdmin is the node's tool catalogue (toolgate.Gate); nil = mock.
+	MCPAdmin MCPAdminPort
 }
 
 // NewEmbassyPorts returns Ports whose Execution, Approval, Delivery and Audit
@@ -43,6 +45,9 @@ func NewEmbassyPorts(cfg EmbassyPortsConfig) Ports {
 	}
 	if cfg.Audit != nil {
 		p.Audit = &recorderAuditPort{AuditPort: mock.Audit, rec: cfg.Audit}
+	}
+	if cfg.MCPAdmin != nil {
+		p.MCPAdmin = cfg.MCPAdmin
 	}
 	return p
 }

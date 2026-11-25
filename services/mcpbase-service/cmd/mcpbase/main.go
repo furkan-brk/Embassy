@@ -67,7 +67,7 @@ import (
 	"github.com/agenttale/mcpbase-service/embassy"
 	"github.com/agenttale/mcpbase-service/gateway"
 	"github.com/agenttale/mcpbase-service/pathfinder"
-	"github.com/agenttale/shared/pkg/discovery"
+	"github.com/agenttale/mcpbase-service/toolgate"
 	"github.com/agenttale/shared/pkg/httpserver"
 	"github.com/agenttale/shared/pkg/llm"
 	"github.com/agenttale/shared/pkg/mcp"
@@ -82,7 +82,6 @@ const runnerVersion = "mcpbase-embassy/0.1"
 const (
 	maxRequestBody  = 2 << 20   // 2 MiB inbound JSON-RPC body
 	maxUpstreamBody = 256 << 10 // 256 KiB of upstream response text
-	specFetchLimit  = 2 << 20
 )
 
 func main() {
@@ -113,12 +112,21 @@ func main() {
 	}
 
 	doc := &openapi.Doc{}
+	guard := toolGuard(upstream)
+	var specRaw []byte
 	if upstream != "" {
-		loaded, err := loadSpec(upstream)
+		raw, err := loadSpecRaw(context.Background(), upstream, guard)
 		if err != nil {
 			log.Fatalf("spec load failed: %v", err)
 		}
-		doc = loaded
+		loaded, rep, err := toolgate.Import(raw)
+		if err != nil {
+			log.Fatalf("spec load failed: %v", err)
+		}
+		for _, sk := range rep.Skipped {
+			log.Printf("embassy: spec import skipped %s — %s", sk.Where, sk.Reason)
+		}
+		doc, specRaw = loaded, raw
 	}
 
 	name := strings.TrimSpace(os.Getenv("PROJECT_NAME"))
@@ -166,6 +174,15 @@ func main() {
 	node, err := newNodeAPI()
 	if err != nil {
 		log.Fatalf("embassy: %v", err)
+	}
+	if upstream != "" {
+		gate, err := newToolGate(context.Background(), upstream, rcfg.StateDir, specRaw, guard, node.audit)
+		if err != nil {
+			log.Fatalf("embassy: %v", err)
+		}
+		gate.Discover = func(ctx context.Context) (any, error) { return disc.Run(ctx), nil }
+		h.gate = gate
+		node.tools = gate
 	}
 	if rcfg.Enabled() {
 		var err error
@@ -284,7 +301,7 @@ func startOptionalNodeEdges(ctx context.Context, node *nodeAPI, adminHandler *em
 func newMux(h *baseHandler, mcpToken string, admin *embassy.AdminHandler, adminToken string, store embassy.Store, provider llm.Provider) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", healthHandler(h, store, provider))
-	mux.HandleFunc("/mcp", serveMCP(h, mcpToken))
+	mux.Handle("/mcp", serveSDKMCP(h, mcpToken))
 	if admin != nil {
 		// Mounting is itself conditional on MCP_ADMIN_TOKEN (embassy.Config.
 		// AdminEnabled), so adminToken is never empty here — but serveMCP still
@@ -348,6 +365,30 @@ func serveMCP(h mcp.Handler, token string) http.HandlerFunc {
 	}
 }
 
+// serveSDKMCP serves h on the official MCP SDK (F-MCP-06): Streamable HTTP,
+// every revision the SDK knows (2025-06-18 included, back to 2024-11-05),
+// bearer required when MCP_TOKEN is set (401 + WWW-Authenticate otherwise).
+func serveSDKMCP(h mcp.Handler, token string) http.Handler {
+	inner := toolgate.NewMCPHandler(h, maxRequestBody)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if token != "" {
+			presented := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+			if !embassy.ConstantTimeTokenEqual(presented, token) {
+				w.Header().Set("WWW-Authenticate", `Bearer realm="embassy-mcp"`)
+				gateway.WriteCatalogError(w, r, gateway.ErrCodeAuthFailed)
+				return
+			}
+		}
+		// Legacy JSON-RPC clients (pre-SDK platform proxies, curl) POST without
+		// the Accept pair Streamable HTTP requires. Responses are JSON either
+		// way (JSONResponse), so fill it in instead of answering 400.
+		if r.Method == http.MethodPost && !strings.Contains(r.Header.Get("Accept"), "text/event-stream") {
+			r.Header.Set("Accept", "application/json, text/event-stream")
+		}
+		inner.ServeHTTP(w, r)
+	})
+}
+
 // healthPayload is additive over the pre-runner shape: Runner is omitted
 // entirely (omitempty on a nil pointer) unless the runner env is configured,
 // so an existing monitor parsing {"status","project","tools"} keeps working
@@ -395,52 +436,6 @@ func healthHandler(h *baseHandler, store embassy.Store, provider llm.Provider) h
 	}
 }
 
-// loadSpec resolves the OpenAPI document: SPEC_FILE > SPEC_URL > probe.
-func loadSpec(upstream string) (*openapi.Doc, error) {
-	if f := os.Getenv("SPEC_FILE"); f != "" {
-		raw, err := os.ReadFile(f)
-		if err != nil {
-			return nil, err
-		}
-		return openapi.Parse(raw)
-	}
-	client := &http.Client{Timeout: 15 * time.Second}
-	if u := os.Getenv("SPEC_URL"); u != "" {
-		raw, err := fetch(client, u)
-		if err != nil {
-			return nil, err
-		}
-		return openapi.Parse(raw)
-	}
-	var lastErr error
-	for _, p := range discovery.WellKnownSpecPaths {
-		raw, err := fetch(client, upstream+p)
-		if err != nil {
-			lastErr = err
-			continue
-		}
-		doc, err := openapi.Parse(raw)
-		if err != nil {
-			lastErr = err
-			continue
-		}
-		return doc, nil
-	}
-	return nil, fmt.Errorf("no OpenAPI spec found under %s (last error: %v)", upstream, lastErr)
-}
-
-func fetch(client *http.Client, rawURL string) ([]byte, error) {
-	resp, err := client.Get(rawURL)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("GET %s: HTTP %d", rawURL, resp.StatusCode)
-	}
-	return io.ReadAll(io.LimitReader(resp.Body, specFetchLimit))
-}
-
 // baseHandler implements mcp.Handler over the parsed spec + upstream API.
 type baseHandler struct {
 	name     string
@@ -448,6 +443,10 @@ type baseHandler struct {
 	doc      *openapi.Doc
 	disc     *pathfinder.Engine
 	http     *http.Client
+	// gate is the catalogue + guarded executor (EPIC 4). When set, agents see
+	// and call only the tools the catalogue enables; nil keeps the legacy
+	// direct path (tests that build a bare handler).
+	gate *toolgate.Gate
 }
 
 // pathfinderToolName is the discovery tool's name; legacyDiscoverToolName is
@@ -480,6 +479,9 @@ func (h *baseHandler) ListTools(_ context.Context) ([]mcp.Tool, error) {
 				"ToolSet only when a user creates it. (Formerly discover_services, still accepted.)",
 			InputSchema: emptySchema,
 		})
+	}
+	if h.gate != nil {
+		return append(tools, h.gate.AgentTools()...), nil
 	}
 	for _, t := range h.doc.Tools {
 		schema, err := json.Marshal(t.InputSchema)
@@ -514,6 +516,9 @@ func (h *baseHandler) CallTool(ctx context.Context, name string, args map[string
 		return mcp.TextResult(string(out), false), nil
 	}
 
+	if h.gate != nil {
+		return h.gate.Call(ctx, name, args)
+	}
 	var def *openapi.Tool
 	for i := range h.doc.Tools {
 		if h.doc.Tools[i].Name == name {

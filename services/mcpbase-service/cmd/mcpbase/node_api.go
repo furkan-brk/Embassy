@@ -48,6 +48,8 @@ type nodeAPI struct {
 	// then read this store instead of the mocks (F-GW-04 Step 2).
 	store  embassy.Store
 	runner gateway.AssignmentRunner
+	// tools backs /api/v1/mcp/* with the real catalogue (EPIC 4); nil = mock.
+	tools gateway.MCPAdminPort
 }
 
 // reminderTick is how often the approval-pending reminder cadence is checked;
@@ -165,9 +167,10 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 		// Execution, Approval (read side), Delivery (outbox) and Audit query
 		// are real when the runner is on; the rest stay mocks (F-GW-04).
 		Ports: gateway.NewEmbassyPorts(gateway.EmbassyPortsConfig{
-			Store:  n.store,
-			Runner: n.runner,
-			Audit:  n.audit,
+			Store:    n.store,
+			Runner:   n.runner,
+			Audit:    n.audit,
+			MCPAdmin: n.tools,
 		}),
 		Audit:           n.audit,
 		HealthMonitor:   health,

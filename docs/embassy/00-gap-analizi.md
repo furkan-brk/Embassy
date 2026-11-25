@@ -86,3 +86,14 @@ Hâlâ en büyük boşluk aynı: anlaşma katmanı (EPIC 5 F-FED-01..10, F-CHN-0
 | F-CHN-02 imzacı | VAR | VAR+ — `estimateGas × 1.2`, kesin gönderilmemiş işlemde 3 yeniden deneme, virgülle ayrılmış yedek RPC; 100 tx ölçümü yok | `chain/embassy_errors.go`, `chain/send.go` |
 | F-CHN-06 deploy | KISMEN | KISMEN+ — üç kontrat, `deployments/<ağ>.json` + geçmiş, isteğe bağlı verify, smoke; testnet koşusu yok | `contracts/scripts/deploy-embassy.js` |
 | F-GW-03 roller | KISMEN | KISMEN+ — `RegistryChainRoles` rolleri kesinleşmiş blokta kontrattan okuyor | `mcpbase-service/gateway/chainroles.go` |
+
+## 7. Güncelleme — 25 Kasım 2026 (dalga 4, MCP araç katmanı)
+
+| F-kodu | Önce | 25 Kas | Nerede |
+|---|---|---|---|
+| F-MCP-01 SSRF | VAR | VAR+ — 27 negatif vaka, rebinding, yönlendirme kapalı mod (düğümde varsayılan), sayısal IP yazımları reddi | `shared/pkg/netguard` |
+| F-MCP-02 içe aktarma | VAR | VAR+ — 10 MiB sınırı (fazlası reddedilir), atlananlar raporu, WMS sim spec'i | `mcpbase-service/toolgate/importer.go` |
+| F-MCP-03 katalog | KISMEN | VAR — üç sınıf, ajan bayrağı, Confidential varsayılan red, onay bekleyen resync farkı | `toolgate/catalog.go` |
+| F-MCP-04 yürütücü | VAR | VAR+ — 10 sn / 30 sn, guard'lı ve yönlendirmesiz, 2 KiB hata gövdesi, kimlik bilgisi redaksiyonu; keyring deposu hazır, bağlı değil | `toolgate/executor.go`, `credentials.go` |
+| F-MCP-05 test aracı | KISMEN | VAR — 2 KiB maskeli önizleme, kalıcılık yok (sentinel testi), Confidential onayı | `toolgate/preview.go` |
+| F-MCP-06 MCP sunucusu | KISMEN | VAR — resmi SDK, 2025-06-18 müzakeresi, bearer 401; MCP Inspector koşulmadı | `toolgate/server.go`, `cmd/mcpbase` |
