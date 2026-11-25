@@ -111,6 +111,9 @@ erDiagram
     text granted_scope_hash
     bigint paired_at "nullable"
     bigint version
+    text pair_direction
+    text display_name
+    bigint updated_at
   }
   embassy_peer_nonces {
     text peer_wallet PK
@@ -201,6 +204,9 @@ erDiagram
     text cancel_tx
     boolean terms_delivered
     bigint version
+    text chain_status
+    boolean suspended
+    text feasibility
   }
   embassy_peer_links ||--o{ embassy_report_agreements : "counterparty_wallet"
   embassy_report_templates ||--o{ embassy_report_agreements : "template_hash"
@@ -578,5 +584,28 @@ erDiagram
   }
 ```
 
-_37 tables · schema version 4 · types as the SQLite test dialect renders them; Postgres types are in the migration files._
+### Federation messaging (0005, peer messages and pending terms)
+
+```mermaid
+erDiagram
+  embassy_peer_messages {
+    text peer_wallet PK
+    text message_id PK
+    text kind
+    bigint received_at
+    text ack
+  }
+  embassy_pending_terms {
+    text agreement_id PK
+    text from_peer
+    text terms
+    text terms_hash
+    text template
+    text state
+    text reason
+    bigint received_at
+  }
+```
+
+_39 tables · schema version 5 · types as the SQLite test dialect renders them; Postgres types are in the migration files._
 <!-- schema:end -->

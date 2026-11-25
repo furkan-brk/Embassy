@@ -41,7 +41,7 @@ func TestMigrateCreatesSchemaOnce(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(applied) != 4 || applied[0] != 1 || applied[3] != 4 {
+			if len(applied) != 5 || applied[0] != 1 || applied[4] != 5 {
 				t.Fatalf("applied = %v", applied)
 			}
 			for _, tbl := range append(wantTables, chainProjectionTables...) {
@@ -57,7 +57,7 @@ func TestMigrateCreatesSchemaOnce(t *testing.T) {
 				t.Fatalf("second run: applied=%v err=%v", again, err)
 			}
 			st, err := CurrentStatus(ctx, db)
-			if err != nil || st.Current != 4 || st.Latest != 4 || len(st.Pending) != 0 {
+			if err != nil || st.Current != 5 || st.Latest != 5 || len(st.Pending) != 0 {
 				t.Fatalf("status = %+v, %v", st, err)
 			}
 		})

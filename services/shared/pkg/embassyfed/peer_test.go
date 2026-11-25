@@ -1,0 +1,273 @@
+package embassyfed
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/agenttale/shared/pkg/chain"
+	"github.com/agenttale/shared/pkg/embassydb"
+	"github.com/agenttale/shared/pkg/embassyports"
+	"github.com/agenttale/shared/pkg/models"
+	"github.com/agenttale/shared/pkg/outbox"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/crypto"
+	"github.com/glebarez/sqlite"
+	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
+)
+
+func testDB(t *testing.T) *gorm.DB {
+	t.Helper()
+	db, err := gorm.Open(sqlite.Open("file::memory:?_pragma=foreign_keys(1)"), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sqlDB, _ := db.DB()
+	sqlDB.SetMaxOpenConns(1)
+	t.Cleanup(func() { sqlDB.Close() })
+	if _, err := embassydb.Migrate(context.Background(), db); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AutoMigrate(&models.OutboxEvent{}); err != nil {
+		t.Fatal(err)
+	}
+	return db
+}
+
+type fakeRegistry struct {
+	mu     sync.Mutex
+	nodes  map[common.Address]chain.EmbassyNode
+	frozen map[common.Address]bool
+}
+
+func newRegistry(addrs ...common.Address) *fakeRegistry {
+	r := &fakeRegistry{nodes: map[common.Address]chain.EmbassyNode{}, frozen: map[common.Address]bool{}}
+	for i, a := range addrs {
+		var k [32]byte
+		k[0] = byte(i + 1)
+		r.nodes[a] = chain.EmbassyNode{EncPubKey: k, KeyVersion: 1, Active: true, BlobEndpoint: "https://n" + strconv.Itoa(i) + ".invalid/blobs", DisplayName: "Node " + strconv.Itoa(i)}
+	}
+	return r
+}
+
+func (r *fakeRegistry) Node(_ context.Context, a common.Address) (chain.EmbassyNode, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.nodes[a], nil
+}
+
+func (r *fakeRegistry) FrozenFinalized(_ context.Context, a common.Address) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.frozen[a], nil
+}
+
+type keyNode struct {
+	key  *ecdsa.PrivateKey
+	addr common.Address
+}
+
+func newKey(t *testing.T) keyNode {
+	k, err := crypto.GenerateKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return keyNode{key: k, addr: crypto.PubkeyToAddress(k.PublicKey)}
+}
+
+func (k keyNode) sign(d [32]byte) ([]byte, error) { return crypto.Sign(d[:], k.key) }
+
+type echoAPI struct{ calls atomic.Int32 }
+
+func (e *echoAPI) HandlePeerMessage(_ context.Context, m embassyports.PeerMessage) (embassyports.PeerAck, error) {
+	e.calls.Add(1)
+	return embassyports.PeerAck{Accepted: m.Kind != "refuse", Reason: m.FromNode}, nil
+}
+
+func signedReq(t *testing.T, k keyNode, method, path string, body []byte, ts time.Time, nonce string) *http.Request {
+	t.Helper()
+	sig, err := Sign(k.sign, method, path, ts.UnixMilli(), nonce, body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest(method, path, strings.NewReader(string(body)))
+	r.Header.Set(HeaderNode, k.addr.Hex())
+	r.Header.Set(HeaderTs, strconv.FormatInt(ts.UnixMilli(), 10))
+	r.Header.Set(HeaderNonce, nonce)
+	r.Header.Set(HeaderSig, sig)
+	return r
+}
+
+// F-FED-01 negative tests: every rejection path answers before the API runs.
+func TestServer_RejectsBadRequests(t *testing.T) {
+	db := testDB(t)
+	self, a, stranger := newKey(t), newKey(t), newKey(t)
+	api := &echoAPI{}
+	now := time.Now()
+	srv := NewServer(ServerConfig{DB: db, Registry: newRegistry(self.addr, a.addr), API: api, Self: self.addr, Now: func() time.Time { return now }})
+	call := func(r *http.Request) int {
+		rec := httptest.NewRecorder()
+		srv.ServeHTTP(rec, r)
+		return rec.Code
+	}
+	body := []byte(`{"message_id":"m1","kind":"ping"}`)
+	n := 0
+	nonce := func() string { n++; return strings.Repeat("a", 30) + strconv.Itoa(10+n) }
+
+	if c := call(httptest.NewRequest("POST", "/peer/v1/messages", strings.NewReader(string(body)))); c != 401 {
+		t.Fatalf("unsigned = %d", c)
+	}
+	if c := call(signedReq(t, a, "POST", "/peer/v1/messages", body, now.Add(-3*time.Minute), nonce())); c != 401 {
+		t.Fatalf("stale = %d", c)
+	}
+	// Signed by a, claims to be self.
+	r := signedReq(t, a, "POST", "/peer/v1/messages", body, now, nonce())
+	r.Header.Set(HeaderNode, self.addr.Hex())
+	if c := call(r); c != 401 {
+		t.Fatalf("wrong node = %d", c)
+	}
+	// Body changed after signing.
+	r = signedReq(t, a, "POST", "/peer/v1/messages", body, now, nonce())
+	r.Body = http.NoBody
+	if c := call(r); c != 401 {
+		t.Fatalf("tampered body = %d", c)
+	}
+	if c := call(signedReq(t, stranger, "POST", "/peer/v1/messages", body, now, nonce())); c != 403 {
+		t.Fatalf("unregistered = %d", c)
+	}
+	same := nonce()
+	if c := call(signedReq(t, a, "POST", "/peer/v1/messages", body, now, same)); c != 200 {
+		t.Fatalf("valid = %d", c)
+	}
+	if c := call(signedReq(t, a, "POST", "/peer/v1/messages", []byte(`{"message_id":"m2","kind":"x"}`), now, same)); c != 409 {
+		t.Fatalf("replayed nonce = %d", c)
+	}
+	if c := call(signedReq(t, a, "POST", "/peer/v2/messages", body, now, nonce())); c != 404 {
+		t.Fatalf("v2 = %d", c)
+	}
+	if api.calls.Load() != 1 {
+		t.Fatalf("API reached %d times, want 1", api.calls.Load())
+	}
+}
+
+// 20 rps per peer: the 21st request inside one second is 429.
+func TestServer_RateLimitAndPool(t *testing.T) {
+	db := testDB(t)
+	self, a := newKey(t), newKey(t)
+	now := time.Now()
+	srv := NewServer(ServerConfig{DB: db, Registry: newRegistry(self.addr, a.addr), API: &echoAPI{}, Self: self.addr, Now: func() time.Time { return now }})
+	for i := 1; i <= 21; i++ {
+		rec := httptest.NewRecorder()
+		srv.ServeHTTP(rec, signedReq(t, a, "GET", "/peer/v1/ping", nil, now, strings.Repeat("b", 30)+strconv.Itoa(100+i)))
+		if want := map[bool]int{true: 200, false: 429}[i <= 20]; rec.Code != want {
+			t.Fatalf("request %d = %d, want %d", i, rec.Code, want)
+		}
+	}
+	// A full worker pool answers 503 instead of queueing.
+	busy := NewServer(ServerConfig{DB: db, Registry: newRegistry(self.addr, a.addr), API: &echoAPI{}, Self: self.addr, MaxConcurrent: 1})
+	busy.pool <- struct{}{}
+	rec := httptest.NewRecorder()
+	busy.ServeHTTP(rec, signedReq(t, a, "GET", "/peer/v1/ping", nil, time.Now(), strings.Repeat("c", 32)))
+	if rec.Code != 503 {
+		t.Fatalf("busy pool = %d", rec.Code)
+	}
+	// A frozen node is refused.
+	reg := newRegistry(self.addr, a.addr)
+	reg.frozen[a.addr] = true
+	fr := NewServer(ServerConfig{DB: db, Registry: reg, API: &echoAPI{}, Self: self.addr})
+	rec = httptest.NewRecorder()
+	fr.ServeHTTP(rec, signedReq(t, a, "GET", "/peer/v1/ping", nil, time.Now(), strings.Repeat("d", 32)))
+	if rec.Code != 403 {
+		t.Fatalf("frozen node = %d", rec.Code)
+	}
+}
+
+// Client and server share the signing function: signed ping both ways and an
+// idempotent message.
+func TestClientServer_SignedPingAndIdempotentMessage(t *testing.T) {
+	dbB := testDB(t)
+	a, b := newKey(t), newKey(t)
+	api := &echoAPI{}
+	ts := httptest.NewServer(NewServer(ServerConfig{DB: dbB, Registry: newRegistry(a.addr, b.addr), API: api, Self: b.addr}))
+	defer ts.Close()
+	cl := &Client{Self: a.addr, Sign: a.sign}
+	got, err := cl.Ping(context.Background(), ts.URL)
+	if err != nil || got != b.addr {
+		t.Fatalf("ping: %s %v", got.Hex(), err)
+	}
+	env := Envelope{MessageID: "msg-1", Kind: "hello", Body: []byte(`{}`)}
+	ack1, err := cl.Send(context.Background(), ts.URL, env)
+	if err != nil || !ack1.Accepted || ack1.Reason != strings.ToLower(a.addr.Hex()) {
+		t.Fatalf("send: %+v %v", ack1, err)
+	}
+	ack2, err := cl.Send(context.Background(), ts.URL, env)
+	if err != nil || ack2 != ack1 || api.calls.Load() != 1 {
+		t.Fatalf("resend: %+v (calls %d) %v", ack2, api.calls.Load(), err)
+	}
+	// A client signing with another key is refused.
+	bad := &Client{Self: b.addr, Sign: a.sign}
+	if _, err := bad.Send(context.Background(), ts.URL, Envelope{MessageID: "m", Kind: "k"}); !errors.Is(err, ErrPeerRefused) {
+		t.Fatalf("forged client: %v", err)
+	}
+}
+
+// F-FED-02: the message waits in the outbox while the peer is down and goes
+// out when it comes back — also from a new relay after a restart.
+func TestOutbox_RetriesUntilPeerUp(t *testing.T) {
+	dbA, dbB := testDB(t), testDB(t)
+	a, b := newKey(t), newKey(t)
+	var up atomic.Bool
+	api := &echoAPI{}
+	inner := NewServer(ServerConfig{DB: dbB, Registry: newRegistry(a.addr, b.addr), API: api, Self: b.addr})
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !up.Load() {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		inner.ServeHTTP(w, r)
+	}))
+	defer ts.Close()
+	if err := dbA.Transaction(func(tx *gorm.DB) error {
+		_, err := Enqueue(tx, b.addr.Hex(), ts.URL, "hello", map[string]string{"x": "y"})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	cl := &Client{Self: a.addr, Sign: a.sign}
+	var acks atomic.Int32
+	handlers := map[string]outbox.Handler{TopicPeerSend: OutboxHandler(cl, func(context.Context, string, Envelope, embassyports.PeerAck) { acks.Add(1) })}
+	opts := OutboxOptions
+	opts.BaseBackoff, opts.MaxBackoff = time.Millisecond, 2*time.Millisecond
+	r1 := outbox.NewRelay(dbA, handlers, opts)
+	if _, err := r1.Sweep(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	var ev models.OutboxEvent
+	dbA.Take(&ev)
+	if ev.State != models.OutboxStatePending || ev.Attempts != 1 || api.calls.Load() != 0 {
+		t.Fatalf("while down: %+v", ev)
+	}
+	// "Restart": a new relay on the same table delivers once the peer is up.
+	up.Store(true)
+	time.Sleep(10 * time.Millisecond)
+	r2 := outbox.NewRelay(dbA, handlers, opts)
+	if _, err := r2.Sweep(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	dbA.Take(&ev)
+	if ev.State != models.OutboxStateDelivered || api.calls.Load() != 1 || acks.Load() != 1 {
+		t.Fatalf("after peer up: state=%s calls=%d acks=%d", ev.State, api.calls.Load(), acks.Load())
+	}
+	if OutboxOptions.MaxAttempts != 12 || OutboxOptions.BaseBackoff != 30*time.Second || OutboxOptions.MaxBackoff != 30*time.Minute {
+		t.Fatalf("peer schedule: %+v", OutboxOptions)
+	}
+}
