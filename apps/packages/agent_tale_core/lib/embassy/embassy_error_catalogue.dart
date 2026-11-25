@@ -71,6 +71,8 @@ class EmbassyErrorCatalogue {
   static const String codeOfficerPendingChain = 'OFFICER_PENDING_ONCHAIN';
   static const String codeSetupInvalidState = 'SETUP_INVALID_STATE';
   static const String codePassphraseTooShort = 'PASSPHRASE_TOO_SHORT';
+  static const String codePassphraseIncorrect = 'PASSPHRASE_INCORRECT';
+  static const String codeVaultLocked = 'VAULT_LOCKED';
   static const String codeNotFound = 'NOT_FOUND';
   static const String codeBadRequest = 'BAD_REQUEST';
   static const String codeMethodNotAllowed = 'METHOD_NOT_ALLOWED';
@@ -111,6 +113,23 @@ class EmbassyErrorCatalogue {
       nextStepEn: 'Verify request fields and retry.',
       messageTr: 'Geçersiz istek gövdesi veya parametreler.',
       nextStepTr: 'İstek alanlarını kontrol edip tekrar deneyin.',
+    ),
+    codePassphraseIncorrect: EmbassyErrorEntry(
+      code: codePassphraseIncorrect,
+      httpStatus: 401,
+      messageEn: 'The vault passphrase is incorrect.',
+      nextStepEn: 'Enter the passphrase chosen during node setup.',
+      messageTr: 'Kasa parolası yanlış.',
+      nextStepTr: 'Düğüm kurulumunda belirlediğiniz parolayı girin.',
+    ),
+    codeVaultLocked: EmbassyErrorEntry(
+      code: codeVaultLocked,
+      httpStatus: 423,
+      messageEn: 'The node vault is locked.',
+      nextStepEn:
+          'Unlock the vault with the node passphrase (POST /setup/unlock).',
+      messageTr: 'Düğüm kasası kilitli.',
+      nextStepTr: 'Kasayı düğüm parolasıyla açın (POST /setup/unlock).',
     ),
     codeConfigInvalid: EmbassyErrorEntry(
       code: codeConfigInvalid,

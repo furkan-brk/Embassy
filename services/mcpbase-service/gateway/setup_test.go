@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -20,8 +22,9 @@ import (
 //     out of order returns 409 SETUP_INVALID_STATE.
 //   - Passphrase < 12 chars returns 400 PASSPHRASE_TOO_SHORT.
 //   - POST /setup/init transitions uninitialized -> locked.
-//   - POST /setup/keys transitions locked -> keys_ready, generating operator
-//     secp256k1, X25519, Ed25519, and HMAC-JWT keys sealed in keyring.seal.
+//   - POST /setup/init creates the keyring vault (operator secp256k1, X25519,
+//     Ed25519 and JWT keys sealed in keyring.vault); POST /setup/keys publishes
+//     the public halves and transitions locked -> keys_ready.
 //   - Restarting SetupWizard from the same StateDir mid-setup preserves
 //     keys_ready and the exact same operator address (§6 Yarım kalan kurulum).
 //   - GET /setup/owner-typed-data returns the EIP-712 RegisterNode typed data
@@ -56,7 +59,6 @@ func TestFGW08_Step1And2_EndToEndSetupStateMachineAndOwnerSignature(t *testing.T
 		Registrar:        registrar,
 		Projection:       proj,
 		Audit:            audit,
-		FastKDF:          true,
 	})
 	if err != nil {
 		t.Fatalf("NewSetupWizard: %v", err)
@@ -122,7 +124,6 @@ func TestFGW08_Step1And2_EndToEndSetupStateMachineAndOwnerSignature(t *testing.T
 		Registrar:        registrar,
 		Projection:       proj,
 		Audit:            audit,
-		FastKDF:          true,
 	})
 	if err != nil {
 		t.Fatalf("NewSetupWizard recovery: %v", err)
@@ -278,4 +279,107 @@ func postJSONHTTP(t *testing.T, h http.Handler, path string, payload any) *httpt
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	return rec
+}
+
+// F-STO-05 / F-GW-08: the wizard runs on the keyring vault. After a restart
+// the vault is locked, the JWT provider fails closed, a wrong passphrase is
+// PASSPHRASE_INCORRECT, the right one restores the SAME keys (operator
+// address, JWT key), and a registered node can still be unlocked.
+func TestSetupWizard_VaultRestartUnlock(t *testing.T) {
+	dir := t.TempDir()
+	const pass = "correct-horse-battery-staple-2026"
+	newWiz := func() (*SetupWizard, *DashboardRouter) {
+		w, err := NewSetupWizard(SetupWizardConfig{StateDir: dir})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return w, NewDashboardRouter(RouterConfig{SetupWizard: w})
+	}
+	wiz, router := newWiz()
+	if rec := postJSONHTTP(t, router, "/setup/init", map[string]any{"passphrase": pass}); rec.Code != http.StatusOK {
+		t.Fatalf("init = %d %s", rec.Code, rec.Body)
+	}
+	rec := postJSONHTTP(t, router, "/setup/keys", map[string]any{})
+	var keys StatusResponse
+	_ = json.NewDecoder(rec.Body).Decode(&keys)
+	addr, err := wiz.Vault().Address()
+	if err != nil || !strings.EqualFold(addr, keys.OperatorAddr) || !keys.VaultUnlocked {
+		t.Fatalf("operator %q vs vault %q (%v), unlocked=%v", keys.OperatorAddr, addr, err, keys.VaultUnlocked)
+	}
+	jwt1, err := wiz.JWTSecretProvider()()
+	if err != nil || len(jwt1) != 32 {
+		t.Fatalf("jwt key: %v (%d bytes)", err, len(jwt1))
+	}
+	raw, _ := os.ReadFile(filepath.Join(dir, setupFileName))
+	if strings.Contains(strings.ToLower(string(raw)), "priv") || strings.Contains(string(raw), hex.EncodeToString(jwt1)) {
+		t.Fatalf("setup.json carries secret material: %s", raw)
+	}
+
+	// Restart: progress back, vault locked, JWT fails closed, keys refused.
+	wiz2, router2 := newWiz()
+	st := wiz2.Status()
+	if st.State != SetupStateKeysReady || st.VaultUnlocked || st.OperatorAddr != keys.OperatorAddr {
+		t.Fatalf("after restart: %+v", st)
+	}
+	if _, err := wiz2.JWTSecretProvider()(); err == nil {
+		t.Fatal("locked vault produced a JWT key")
+	}
+	if rec := postJSONHTTP(t, router2, "/setup/keys", map[string]any{}); rec.Code != http.StatusLocked {
+		t.Fatalf("keys on locked vault = %d", rec.Code)
+	}
+	rec = postJSONHTTP(t, router2, "/setup/unlock", map[string]any{"passphrase": "wrong-passphrase-123"})
+	var body ErrorBody
+	_ = json.NewDecoder(rec.Body).Decode(&body)
+	if rec.Code != http.StatusUnauthorized || body.Code != ErrCodePassphraseIncorrect {
+		t.Fatalf("wrong passphrase = %d %q", rec.Code, body.Code)
+	}
+	if rec := postJSONHTTP(t, router2, "/setup/unlock", map[string]any{"passphrase": pass}); rec.Code != http.StatusOK {
+		t.Fatalf("unlock = %d %s", rec.Code, rec.Body)
+	}
+	jwt2, err := wiz2.JWTSecretProvider()()
+	if err != nil || hex.EncodeToString(jwt2) != hex.EncodeToString(jwt1) {
+		t.Fatalf("JWT key changed across restart: %v", err)
+	}
+
+	// Registered node: init stays closed, unlock still works after a restart.
+	wiz2.ConfirmFinalizedRegistration(context.Background(), "0x"+strings.Repeat("c", 64))
+	wiz3, router3 := newWiz()
+	if wiz3.Status().State != SetupStateRegistered {
+		t.Fatalf("state after restart = %q", wiz3.Status().State)
+	}
+	if rec := postJSONHTTP(t, router3, "/setup/init", map[string]any{"passphrase": pass}); rec.Code != http.StatusConflict {
+		t.Fatalf("init on registered node = %d", rec.Code)
+	}
+	if rec := postJSONHTTP(t, router3, "/setup/unlock", map[string]any{"passphrase": pass}); rec.Code != http.StatusOK || !wiz3.Status().VaultUnlocked {
+		t.Fatalf("unlock on registered node = %d", rec.Code)
+	}
+}
+
+func TestSetupWizard_ConfigAndLegacyFiles(t *testing.T) {
+	// No vault, no state dir: init is a configuration error, never in-memory keys.
+	w, _ := NewSetupWizard(SetupWizardConfig{})
+	if rec := postJSONHTTP(t, NewDashboardRouter(RouterConfig{SetupWizard: w}), "/setup/init",
+		map[string]any{"passphrase": "correct-horse-battery-staple"}); rec.Code != http.StatusInternalServerError {
+		t.Fatalf("init without vault = %d", rec.Code)
+	}
+	// Unlock before init is out of order.
+	dir := t.TempDir()
+	w2, _ := NewSetupWizard(SetupWizardConfig{StateDir: dir})
+	if rec := postJSONHTTP(t, NewDashboardRouter(RouterConfig{SetupWizard: w2}), "/setup/unlock",
+		map[string]any{"passphrase": "correct-horse-battery-staple"}); rec.Code != http.StatusConflict {
+		t.Fatalf("unlock before init = %d", rec.Code)
+	}
+	// A legacy keyring.seal is ignored (its secrets were never recoverable).
+	legacy := t.TempDir()
+	_ = os.WriteFile(filepath.Join(legacy, legacySealedName), []byte(`{"state":"keys_ready"}`), 0o600)
+	w3, err := NewSetupWizard(SetupWizardConfig{StateDir: legacy})
+	if err != nil || w3.Status().State != SetupStateUninitialized {
+		t.Fatalf("legacy seal: %v %+v", err, w3.Status())
+	}
+	// setup.json past init without its vault is refused at start.
+	broken := t.TempDir()
+	_ = os.WriteFile(filepath.Join(broken, setupFileName), []byte(`{"state":"registered"}`), 0o600)
+	if _, err := NewSetupWizard(SetupWizardConfig{StateDir: broken}); err == nil {
+		t.Fatal("setup.json without vault accepted")
+	}
 }

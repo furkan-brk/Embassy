@@ -2,15 +2,12 @@ package gateway
 
 import (
 	"context"
-	"crypto/aes"
-	"crypto/cipher"
 	"crypto/ecdsa"
-	"crypto/ed25519"
-	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"math/big"
 	"net/http"
 	"os"
@@ -20,11 +17,12 @@ import (
 	"sync"
 	"time"
 
+	"github.com/agenttale/shared/pkg/atomicfs"
+	"github.com/agenttale/shared/pkg/embassyports"
+	"github.com/agenttale/shared/pkg/keyring"
 	"github.com/agenttale/shared/pkg/walletauth"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
-	"golang.org/x/crypto/argon2"
-	"golang.org/x/crypto/curve25519"
 )
 
 // SetupState models the 5 node onboarding lifecycle states defined in
@@ -203,34 +201,43 @@ func (f ChainRegistrarFunc) SubmitRegister(ctx context.Context, in RegisterNodeT
 	return f(ctx, in)
 }
 
-type sealedKeyringDisk struct {
+// setupDisk is the wizard's non-secret progress record (StateDir/setup.json).
+// Every key lives in the keyring vault (StateDir/keyring.vault, F-STO-05);
+// nothing in this file is secret.
+type setupDisk struct {
 	State        SetupState `json:"state"`
-	SaltHex      string     `json:"salt_hex"`
-	NonceHex     string     `json:"nonce_hex"`
-	CipherHex    string     `json:"cipher_hex"`
 	OperatorAddr string     `json:"operator_addr,omitempty"`
 	OwnerAddr    string     `json:"owner_addr,omitempty"`
 	X25519Pub    string     `json:"x25519_pub,omitempty"`
 	Ed25519Pub   string     `json:"ed25519_pub,omitempty"`
 	KeyVersion   uint32     `json:"key_version,omitempty"`
+	OwnerNonce   uint64     `json:"owner_nonce,omitempty"`
 	DisplayName  string     `json:"display_name,omitempty"`
 	BlobEndpoint string     `json:"blob_endpoint,omitempty"`
 	TxHash       string     `json:"tx_hash,omitempty"`
 }
 
-type secretKeyMaterial struct {
-	X25519PrivHex    string `json:"x25519_priv"`
-	Ed25519PrivHex   string `json:"ed25519_priv"`
-	OperatorPrivHex  string `json:"operator_secp256k1_priv"`
-	JWTHMACSecretHex string `json:"jwt_hmac_secret"`
-}
+const (
+	setupFileName    = "setup.json"
+	vaultFileName    = "keyring.vault"
+	legacySealedName = "keyring.seal"
+
+	// jwtKeyLabel derives the gateway's HS256 key from the vault's JWT key
+	// (HMAC(jwt-hmac, label)): the vault key itself never leaves the vault and
+	// a future purpose can derive its own subkey without sharing this one.
+	jwtKeyLabel = "embassy-gateway-jwt-hs256-v1"
+)
 
 // SetupWizardConfig configures the F-GW-08 node setup state machine.
 type SetupWizardConfig struct {
-	// StateDir is the directory where keyring.seal is atomically persisted
-	// (temp -> fsync -> rename) so partial setups survive process restarts
-	// (Plan §3.13 UC-B1, F-GW-08 §6). Optional (in-memory if empty).
+	// StateDir holds setup.json (progress) and, unless Vault is set,
+	// keyring.vault. Both are written atomically, so a setup interrupted at
+	// any step resumes from the last finished one (Plan §3.13, F-GW-08 §6).
 	StateDir string
+
+	// Vault is the node keyring (F-STO-05). Nil: keyring.Open(StateDir/keyring.vault).
+	// With neither Vault nor StateDir, /setup/init answers CONFIG_INVALID.
+	Vault *keyring.Vault
 
 	ChainID          int64
 	RegistryContract string
@@ -245,26 +252,25 @@ type SetupWizardConfig struct {
 
 	Audit AuditSink
 
-	// FastKDF reduces Argon2id memory in unit tests while keeping the exact
-	// same Argon2id + AES-256-GCM sealing pipeline.
-	FastKDF bool
+	// OnUnlock runs after every successful vault create/unlock (outside the
+	// wizard lock): the node seals start-up material into the vault there.
+	OnUnlock func(ctx context.Context)
 }
 
 // SetupWizard manages the cold-start node initialization and registration state
-// machine (Plan §3.13 UC-B1, §8 F-GW-08, ADR-K01).
+// machine (Plan §3.13 UC-B1, §8 F-GW-08, ADR-K01) on top of the keyring vault.
 type SetupWizard struct {
 	mu         sync.Mutex
 	stateDir   string
+	vault      *keyring.Vault
 	domain     RegisterNodeDomain
 	registrar  ChainRegistrar
 	projection *InMemoryChainProjection
 	audit      AuditSink
-	fastKDF    bool
+	onUnlock   func(ctx context.Context)
 	nowFunc    func() time.Time
 
 	state          SetupState
-	kek            []byte
-	salt           []byte
 	operatorAddr   string
 	ownerAddr      string
 	x25519PubBytes [32]byte
@@ -275,11 +281,11 @@ type SetupWizard struct {
 	displayName    string
 	blobEndpoint   string
 	txHash         string
-	jwtSecret      []byte
 }
 
 // NewSetupWizard initializes a SetupWizard and recovers any partial setup state
-// from cfg.StateDir/keyring.seal if present (§6 Risk mitigation: Yarım kalan kurulum).
+// from cfg.StateDir/setup.json if present (§6 Risk mitigation: Yarım kalan kurulum).
+// The vault starts locked: after a restart /setup/unlock opens it again.
 func NewSetupWizard(cfg SetupWizardConfig) (*SetupWizard, error) {
 	chainID := cfg.ChainID
 	if chainID <= 0 {
@@ -292,11 +298,12 @@ func NewSetupWizard(cfg SetupWizardConfig) (*SetupWizard, error) {
 
 	w := &SetupWizard{
 		stateDir:   strings.TrimSpace(cfg.StateDir),
+		vault:      cfg.Vault,
 		domain:     RegisterNodeDomain{ChainID: chainID, VerifyingContract: regAddr},
 		registrar:  cfg.Registrar,
 		projection: cfg.Projection,
 		audit:      cfg.Audit,
-		fastKDF:    cfg.FastKDF,
+		onUnlock:   cfg.OnUnlock,
 		nowFunc:    func() time.Time { return time.Now().UTC() },
 		state:      SetupStateUninitialized,
 	}
@@ -305,10 +312,19 @@ func NewSetupWizard(cfg SetupWizardConfig) (*SetupWizard, error) {
 		if err := os.MkdirAll(w.stateDir, 0o700); err != nil {
 			return nil, fmt.Errorf("setup: create state dir: %w", err)
 		}
-		w.recoverFromDiskLocked()
+		if w.vault == nil {
+			w.vault = keyring.Open(filepath.Join(w.stateDir, vaultFileName))
+		}
+		if err := w.recoverFromDiskLocked(); err != nil {
+			return nil, err
+		}
 	}
 	return w, nil
 }
+
+// Vault is the node keyring the wizard opened (nil when unconfigured). The
+// node hands it to every key consumer: JWT, chain signer, envelope keys.
+func (w *SetupWizard) Vault() *keyring.Vault { return w.vault }
 
 // SetClock overrides the time source for deterministic testing.
 func (w *SetupWizard) SetClock(now func() time.Time) {
@@ -319,34 +335,34 @@ func (w *SetupWizard) SetClock(now func() time.Time) {
 	}
 }
 
-// JWTSecretProvider returns a SecretProvider backed by the sealed vault's
-// HMAC-JWT key so WalletAuthGuard (F-GW-02) can sign tokens with the node's
-// vault secret.
+// JWTSecretProvider returns a SecretProvider backed by the vault's JWT key
+// (a derived HS256 subkey, see jwtKeyLabel) so WalletAuthGuard (F-GW-02)
+// signs tokens with the node's vault secret. A locked vault fails closed.
 func (w *SetupWizard) JWTSecretProvider() SecretProvider {
-	return func() ([]byte, error) {
-		w.mu.Lock()
-		defer w.mu.Unlock()
-		if len(w.jwtSecret) == 0 {
-			return nil, errors.New("setup: vault JWT secret not initialized")
-		}
-		cp := make([]byte, len(w.jwtSecret))
-		copy(cp, w.jwtSecret)
-		return cp, nil
+	return func() ([]byte, error) { return VaultJWTSecret(w.vault) }
+}
+
+// VaultJWTSecret derives the gateway HS256 key from v's JWT key.
+func VaultJWTSecret(v *keyring.Vault) ([]byte, error) {
+	if v == nil {
+		return nil, errors.New("setup: no keyring vault configured")
 	}
+	return v.MAC(embassyports.PurposeJWT, []byte(jwtKeyLabel))
 }
 
 // StatusResponse is the JSON payload returned by GET /setup/status (F-GW-08 §3).
 type StatusResponse struct {
-	State        SetupState `json:"state"`
-	Registered   bool       `json:"registered"`
-	OperatorAddr string     `json:"operatorAddr,omitempty"`
-	OwnerAddr    string     `json:"ownerAddr,omitempty"`
-	X25519Pub    string     `json:"x25519Pub,omitempty"`
-	Ed25519Pub   string     `json:"ed25519Pub,omitempty"`
-	KeyVersion   uint32     `json:"keyVersion,omitempty"`
-	DisplayName  string     `json:"displayName,omitempty"`
-	BlobEndpoint string     `json:"blobEndpoint,omitempty"`
-	TxHash       string     `json:"txHash,omitempty"`
+	State         SetupState `json:"state"`
+	Registered    bool       `json:"registered"`
+	VaultUnlocked bool       `json:"vaultUnlocked"`
+	OperatorAddr  string     `json:"operatorAddr,omitempty"`
+	OwnerAddr     string     `json:"ownerAddr,omitempty"`
+	X25519Pub     string     `json:"x25519Pub,omitempty"`
+	Ed25519Pub    string     `json:"ed25519Pub,omitempty"`
+	KeyVersion    uint32     `json:"keyVersion,omitempty"`
+	DisplayName   string     `json:"displayName,omitempty"`
+	BlobEndpoint  string     `json:"blobEndpoint,omitempty"`
+	TxHash        string     `json:"txHash,omitempty"`
 }
 
 // Status returns the current node setup state snapshot.
@@ -358,70 +374,157 @@ func (w *SetupWizard) Status() StatusResponse {
 
 func (w *SetupWizard) statusLocked() StatusResponse {
 	return StatusResponse{
-		State:        w.state,
-		Registered:   w.state == SetupStateRegistered,
-		OperatorAddr: w.operatorAddr,
-		OwnerAddr:    w.ownerAddr,
-		X25519Pub:    w.x25519PubHex,
-		Ed25519Pub:   w.ed25519PubHex,
-		KeyVersion:   w.keyVersion,
-		DisplayName:  w.displayName,
-		BlobEndpoint: w.blobEndpoint,
-		TxHash:       w.txHash,
+		State:         w.state,
+		Registered:    w.state == SetupStateRegistered,
+		VaultUnlocked: w.vault != nil && w.vault.Unlocked(),
+		OperatorAddr:  w.operatorAddr,
+		OwnerAddr:     w.ownerAddr,
+		X25519Pub:     w.x25519PubHex,
+		Ed25519Pub:    w.ed25519PubHex,
+		KeyVersion:    w.keyVersion,
+		DisplayName:   w.displayName,
+		BlobEndpoint:  w.blobEndpoint,
+		TxHash:        w.txHash,
 	}
 }
 
-// HandleInit serves POST /setup/init (and /api/v1/setup/init).
-// Validates passphrase >= 12 chars, derives the Argon2id KEK, and transitions
-// uninitialized -> locked (or unlocks an existing partial setup on restart).
-func (w *SetupWizard) HandleInit(rw http.ResponseWriter, r *http.Request) {
+func decodePassphrase(rw http.ResponseWriter, r *http.Request) ([]byte, bool) {
 	if r.Method != http.MethodPost {
 		WriteCatalogError(rw, r, ErrCodeBadRequest)
-		return
+		return nil, false
 	}
 	var req struct {
 		Passphrase string `json:"passphrase"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		WriteCatalogError(rw, r, ErrCodeBadRequest)
-		return
+		return nil, false
 	}
 	if len(req.Passphrase) < MinVaultPassphraseLen {
 		WriteCatalogError(rw, r, ErrCodePassphraseTooShort)
+		return nil, false
+	}
+	return []byte(req.Passphrase), true
+}
+
+// writeVaultError maps a keyring error to the catalogue.
+func writeVaultError(rw http.ResponseWriter, r *http.Request, err error) {
+	switch {
+	case errors.Is(err, embassyports.ErrPassphraseIncorrect):
+		WriteCatalogError(rw, r, ErrCodePassphraseIncorrect)
+	case errors.Is(err, keyring.ErrPassphraseShort):
+		WriteCatalogError(rw, r, ErrCodePassphraseTooShort)
+	case errors.Is(err, embassyports.ErrVaultLocked):
+		WriteCatalogError(rw, r, ErrCodeVaultLocked)
+	default:
+		WriteCatalogError(rw, r, ErrCodeInternal)
+	}
+}
+
+// HandleInit serves POST /setup/init (and /api/v1/setup/init).
+// Creates the keyring vault under the passphrase (every node key is generated
+// inside it, sealed with Argon2id → AES-256-GCM) or, when a vault already
+// exists from an interrupted setup, unlocks it. uninitialized → locked.
+func (w *SetupWizard) HandleInit(rw http.ResponseWriter, r *http.Request) {
+	pass, ok := decodePassphrase(rw, r)
+	if !ok {
 		return
 	}
+	defer clear(pass)
 
 	w.mu.Lock()
+	defer w.mu.Unlock()
 	if w.state == SetupStateRegistered {
-		w.mu.Unlock()
 		WriteCatalogError(rw, r, ErrCodeSetupInvalidState)
 		return
 	}
-
-	if len(w.salt) == 0 {
-		salt := make([]byte, 16)
-		if _, err := rand.Read(salt); err != nil {
-			w.mu.Unlock()
-			WriteCatalogError(rw, r, ErrCodeInternal)
-			return
-		}
-		w.salt = salt
+	if w.vault == nil {
+		WriteCatalogError(rw, r, ErrCodeConfigInvalid)
+		return
 	}
-	w.kek = w.deriveKEK(req.Passphrase, w.salt)
+	var err error
+	if w.vault.Exists() {
+		err = w.vault.Unlock(r.Context(), pass)
+	} else {
+		err = w.vault.Create(r.Context(), pass)
+	}
+	if err != nil {
+		writeVaultError(rw, r, err)
+		return
+	}
 	if w.state == SetupStateUninitialized {
 		w.state = SetupStateLocked
 	}
-	_ = w.persistDiskLocked(nil)
-	resp := w.statusLocked()
-	w.mu.Unlock()
+	if err := w.persistDiskLocked(); err != nil {
+		WriteCatalogError(rw, r, ErrCodeInternal)
+		return
+	}
+	writeJSON(rw, http.StatusOK, w.statusLocked())
+	w.afterUnlock(r.Context())
+}
 
-	writeJSON(rw, http.StatusOK, resp)
+// afterUnlock starts the OnUnlock hook. Callers hold the wizard lock, so the
+// hook runs on its own goroutine and may call back into the wizard.
+func (w *SetupWizard) afterUnlock(ctx context.Context) {
+	if w.onUnlock == nil {
+		return
+	}
+	hook := w.onUnlock
+	go hook(context.WithoutCancel(ctx))
+}
+
+// UnlockWith opens the existing vault with passphrase (the dev start-up path,
+// EMBASSY_DEV_KEYS=true + EMBASSY_KEYRING_PASSPHRASE) and runs OnUnlock.
+func (w *SetupWizard) UnlockWith(ctx context.Context, passphrase []byte) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.vault == nil {
+		return errors.New("setup: no keyring vault configured")
+	}
+	if err := w.vault.Unlock(ctx, passphrase); err != nil {
+		return err
+	}
+	w.afterUnlock(ctx)
+	return nil
+}
+
+// HandleUnlock serves POST /setup/unlock: opens the existing vault after a
+// restart, in any state past uninitialized (a registered node included).
+// The vault is never unlocked from an environment variable in production
+// (ADR-K14); this endpoint is how an operator brings a node back.
+func (w *SetupWizard) HandleUnlock(rw http.ResponseWriter, r *http.Request) {
+	pass, ok := decodePassphrase(rw, r)
+	if !ok {
+		return
+	}
+	defer clear(pass)
+
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.vault == nil {
+		WriteCatalogError(rw, r, ErrCodeConfigInvalid)
+		return
+	}
+	if w.state == SetupStateUninitialized || !w.vault.Exists() {
+		WriteCatalogError(rw, r, ErrCodeSetupInvalidState)
+		return
+	}
+	if err := w.vault.Unlock(r.Context(), pass); err != nil {
+		writeVaultError(rw, r, err)
+		return
+	}
+	if w.audit != nil {
+		w.audit.RecordAudit(r.Context(), AuditEvent{Timestamp: w.nowFunc().UTC().UnixMilli(),
+			EventType: AuditEventVaultUnlocked, Actor: w.operatorAddr})
+	}
+	writeJSON(rw, http.StatusOK, w.statusLocked())
+	w.afterUnlock(r.Context())
 }
 
 // HandleKeys serves POST /setup/keys (and /api/v1/setup/keys).
-// Generates {X25519, Ed25519, operator secp256k1, HMAC-JWT} keys, seals them
-// with AES-256-GCM under the Argon2id KEK, and transitions locked -> keys_ready.
-// Idempotent when already in keys_ready (crash/partial setup recovery; §6).
+// Publishes the public halves of the vault's keys (operator secp256k1 wallet,
+// X25519 envelope, Ed25519 peer signing) and moves locked → keys_ready.
+// Idempotent: the keys live in the vault, a repeat returns the same values.
 func (w *SetupWizard) HandleKeys(rw http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		WriteCatalogError(rw, r, ErrCodeBadRequest)
@@ -429,89 +532,41 @@ func (w *SetupWizard) HandleKeys(rw http.ResponseWriter, r *http.Request) {
 	}
 
 	w.mu.Lock()
+	defer w.mu.Unlock()
 	if w.state != SetupStateLocked && w.state != SetupStateKeysReady {
-		w.mu.Unlock()
 		WriteCatalogError(rw, r, ErrCodeSetupInvalidState)
 		return
 	}
-	if len(w.kek) == 0 {
-		w.mu.Unlock()
-		WriteCatalogError(rw, r, ErrCodeSetupInvalidState)
+	if w.vault == nil || !w.vault.Unlocked() {
+		WriteCatalogError(rw, r, ErrCodeVaultLocked)
 		return
 	}
-
-	// Idempotent recovery: if keys were already generated before a partial
-	// setup interruption, return the existing public keys without overwriting
-	// the operator wallet address (§6 Yarım kalan kurulum).
-	if w.state == SetupStateKeysReady && w.operatorAddr != "" {
-		resp := w.statusLocked()
-		w.mu.Unlock()
-		writeJSON(rw, http.StatusOK, resp)
-		return
-	}
-
-	// 1. X25519 encryption keypair.
-	var xPriv [32]byte
-	if _, err := rand.Read(xPriv[:]); err != nil {
-		w.mu.Unlock()
-		WriteCatalogError(rw, r, ErrCodeInternal)
-		return
-	}
-	xPub, err := curve25519.X25519(xPriv[:], curve25519.Basepoint)
+	opAddr, err := w.vault.Address()
 	if err != nil {
-		w.mu.Unlock()
-		WriteCatalogError(rw, r, ErrCodeInternal)
+		writeVaultError(rw, r, err)
 		return
 	}
-
-	// 2. Ed25519 signing keypair.
-	edPub, edPriv, err := ed25519.GenerateKey(rand.Reader)
+	xPub, err := w.vault.PublicKey(embassyports.PurposeEnvelope)
+	if err != nil || len(xPub) != 32 {
+		writeVaultError(rw, r, err)
+		return
+	}
+	edPub, err := w.vault.PublicKey(embassyports.PurposePeerSigning)
 	if err != nil {
-		w.mu.Unlock()
-		WriteCatalogError(rw, r, ErrCodeInternal)
+		writeVaultError(rw, r, err)
 		return
 	}
-
-	// 3. Operator secp256k1 wallet keypair (ADR-K01).
-	opPriv, err := crypto.GenerateKey()
-	if err != nil {
-		w.mu.Unlock()
-		WriteCatalogError(rw, r, ErrCodeInternal)
-		return
-	}
-	opAddr := strings.ToLower(crypto.PubkeyToAddress(opPriv.PublicKey).Hex())
-
-	// 4. HMAC-JWT 32-byte secret.
-	jwtKey := make([]byte, 32)
-	if _, err := rand.Read(jwtKey); err != nil {
-		w.mu.Unlock()
-		WriteCatalogError(rw, r, ErrCodeInternal)
-		return
-	}
-
 	copy(w.x25519PubBytes[:], xPub)
 	w.x25519PubHex = "0x" + hex.EncodeToString(xPub)
 	w.ed25519PubHex = "0x" + hex.EncodeToString(edPub)
-	w.operatorAddr = opAddr
+	w.operatorAddr = strings.ToLower(opAddr)
 	w.keyVersion = 1
-	w.jwtSecret = jwtKey
 	w.state = SetupStateKeysReady
-
-	secrets := &secretKeyMaterial{
-		X25519PrivHex:    hex.EncodeToString(xPriv[:]),
-		Ed25519PrivHex:   hex.EncodeToString(edPriv),
-		OperatorPrivHex:  hex.EncodeToString(crypto.FromECDSA(opPriv)),
-		JWTHMACSecretHex: hex.EncodeToString(jwtKey),
-	}
-	if err := w.persistDiskLocked(secrets); err != nil {
-		w.mu.Unlock()
+	if err := w.persistDiskLocked(); err != nil {
 		WriteCatalogError(rw, r, ErrCodeInternal)
 		return
 	}
-	resp := w.statusLocked()
-	w.mu.Unlock()
-
-	writeJSON(rw, http.StatusOK, resp)
+	writeJSON(rw, http.StatusOK, w.statusLocked())
 }
 
 // HandleOwnerTypedData serves GET /setup/owner-typed-data?owner=0x...&deadline=...
@@ -666,7 +721,7 @@ func (w *SetupWizard) HandleRegister(rw http.ResponseWriter, r *http.Request) {
 	w.ownerAddr = owner
 	w.displayName = displayName
 	w.blobEndpoint = blobEndpoint
-	_ = w.persistDiskLocked(nil)
+	_ = w.persistDiskLocked()
 	registrar := w.registrar
 	w.mu.Unlock()
 
@@ -699,7 +754,7 @@ func (w *SetupWizard) HandleRegister(rw http.ResponseWriter, r *http.Request) {
 	} else {
 		w.mu.Lock()
 		w.txHash = txRes.TxHash
-		_ = w.persistDiskLocked(nil)
+		_ = w.persistDiskLocked()
 		w.mu.Unlock()
 	}
 
@@ -721,7 +776,7 @@ func (w *SetupWizard) ConfirmFinalizedRegistration(ctx context.Context, txHash s
 	opAddr := w.operatorAddr
 	ownAddr := w.ownerAddr
 	tx := w.txHash
-	_ = w.persistDiskLocked(nil)
+	_ = w.persistDiskLocked()
 	proj := w.projection
 	aud := w.audit
 	now := w.nowFunc().UTC()
@@ -756,113 +811,59 @@ func (w *SetupWizard) HandleStatus(rw http.ResponseWriter, r *http.Request) {
 	writeJSON(rw, http.StatusOK, w.Status())
 }
 
-func (w *SetupWizard) deriveKEK(passphrase string, salt []byte) []byte {
-	if w.fastKDF {
-		// Fast test parameters (t=1, m=1MiB, p=1) for unit test speed.
-		return argon2.IDKey([]byte(passphrase), salt, 1, 1024, 1, 32)
-	}
-	// Plan §7 production parameters: Argon2id(t=3, m=64MiB, p=2, 16B salt) -> 32B KEK.
-	return argon2.IDKey([]byte(passphrase), salt, 3, 64*1024, 2, 32)
-}
-
-func (w *SetupWizard) sealFilePath() string {
+func (w *SetupWizard) setupFilePath() string {
 	if w.stateDir == "" {
 		return ""
 	}
-	return filepath.Join(w.stateDir, "keyring.seal")
+	return filepath.Join(w.stateDir, setupFileName)
 }
 
-func (w *SetupWizard) persistDiskLocked(secrets *secretKeyMaterial) error {
-	target := w.sealFilePath()
+func (w *SetupWizard) persistDiskLocked() error {
+	target := w.setupFilePath()
 	if target == "" {
 		return nil
 	}
-
-	rec := sealedKeyringDisk{
+	raw, err := json.MarshalIndent(setupDisk{
 		State:        w.state,
-		SaltHex:      hex.EncodeToString(w.salt),
 		OperatorAddr: w.operatorAddr,
 		OwnerAddr:    w.ownerAddr,
 		X25519Pub:    w.x25519PubHex,
 		Ed25519Pub:   w.ed25519PubHex,
 		KeyVersion:   w.keyVersion,
+		OwnerNonce:   w.ownerNonce,
 		DisplayName:  w.displayName,
 		BlobEndpoint: w.blobEndpoint,
 		TxHash:       w.txHash,
-	}
-
-	// Preserve existing encrypted payload if we are only updating state metadata.
-	if secrets == nil {
-		if prevRaw, err := os.ReadFile(target); err == nil {
-			var prev sealedKeyringDisk
-			if json.Unmarshal(prevRaw, &prev) == nil {
-				rec.NonceHex = prev.NonceHex
-				rec.CipherHex = prev.CipherHex
-			}
-		}
-	} else if len(w.kek) == 32 {
-		pt, err := json.Marshal(secrets)
-		if err != nil {
-			return err
-		}
-		block, err := aes.NewCipher(w.kek)
-		if err != nil {
-			return err
-		}
-		gcm, err := cipher.NewGCM(block)
-		if err != nil {
-			return err
-		}
-		nonce := make([]byte, gcm.NonceSize())
-		if _, err := rand.Read(nonce); err != nil {
-			return err
-		}
-		ct := gcm.Seal(nil, nonce, pt, nil)
-		rec.NonceHex = hex.EncodeToString(nonce)
-		rec.CipherHex = hex.EncodeToString(ct)
-	}
-
-	raw, err := json.MarshalIndent(rec, "", "  ")
+	}, "", "  ")
 	if err != nil {
 		return err
 	}
-	tmp := target + ".tmp"
-	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
-	if err != nil {
-		return err
-	}
-	if _, err := f.Write(raw); err != nil {
-		f.Close()
-		return err
-	}
-	if err := f.Sync(); err != nil {
-		f.Close()
-		return err
-	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp, target)
+	return atomicfs.WriteFile(target, raw, 0o600)
 }
 
-func (w *SetupWizard) recoverFromDiskLocked() {
-	target := w.sealFilePath()
-	if target == "" {
-		return
+// recoverFromDiskLocked restores progress from setup.json. A pre-vault
+// keyring.seal (whose secrets the old wizard never read back) is not
+// trusted: the node starts over at uninitialized with a log line.
+func (w *SetupWizard) recoverFromDiskLocked() error {
+	raw, err := os.ReadFile(w.setupFilePath())
+	if errors.Is(err, os.ErrNotExist) {
+		if _, lerr := os.Stat(filepath.Join(w.stateDir, legacySealedName)); lerr == nil {
+			log.Printf("embassy setup: ignoring legacy %s (pre-keyring format); run node setup again", legacySealedName)
+		}
+		return nil
 	}
-	raw, err := os.ReadFile(target)
 	if err != nil {
-		return
+		return fmt.Errorf("setup: read %s: %w", setupFileName, err)
 	}
-	var rec sealedKeyringDisk
+	var rec setupDisk
 	if err := json.Unmarshal(raw, &rec); err != nil {
-		return
+		return fmt.Errorf("setup: %s is malformed: %w", setupFileName, err)
+	}
+	if rec.State != SetupStateUninitialized && rec.State != "" && !w.vault.Exists() {
+		return fmt.Errorf("setup: %s says %q but %s is missing", setupFileName, rec.State, vaultFileName)
 	}
 	if rec.State != "" {
 		w.state = rec.State
-	}
-	if salt, err := hex.DecodeString(rec.SaltHex); err == nil {
-		w.salt = salt
 	}
 	w.operatorAddr = rec.OperatorAddr
 	w.ownerAddr = rec.OwnerAddr
@@ -872,7 +873,9 @@ func (w *SetupWizard) recoverFromDiskLocked() {
 	}
 	w.ed25519PubHex = rec.Ed25519Pub
 	w.keyVersion = rec.KeyVersion
+	w.ownerNonce = rec.OwnerNonce
 	w.displayName = rec.DisplayName
 	w.blobEndpoint = rec.BlobEndpoint
 	w.txHash = rec.TxHash
+	return nil
 }

@@ -48,6 +48,8 @@ func TestFGW07_Step1_AllCatalogEntriesValidAndLocalized(t *testing.T) {
 		ErrCodeMethodNotAllowed,
 		ErrCodeConfigInvalid,
 		ErrCodeInternal,
+		ErrCodePassphraseIncorrect,
+		ErrCodeVaultLocked,
 	}
 
 	entries := CatalogEntries()

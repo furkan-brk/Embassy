@@ -110,6 +110,10 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 		dr.setupWizard.HandleRegister(w, r)
 		return
 	}
+	if (cleanPath == "/setup/unlock" || cleanPath == "/api/v1/setup/unlock") && method == http.MethodPost {
+		dr.setupWizard.HandleUnlock(w, r)
+		return
+	}
 	if (cleanPath == "/setup/status" || cleanPath == "/api/v1/setup/status") && method == http.MethodGet {
 		dr.setupWizard.HandleStatus(w, r)
 		return

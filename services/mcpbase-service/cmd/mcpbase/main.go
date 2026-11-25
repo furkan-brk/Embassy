@@ -175,8 +175,11 @@ func main() {
 	if err != nil {
 		log.Fatalf("embassy: %v", err)
 	}
+	if err := node.openKeys(context.Background(), rcfg.StateDir); err != nil {
+		log.Fatalf("embassy: keyring: %v", err)
+	}
 	if upstream != "" {
-		gate, err := newToolGate(context.Background(), upstream, rcfg.StateDir, specRaw, guard, node.audit)
+		gate, err := newToolGate(context.Background(), upstream, rcfg.StateDir, specRaw, guard, node.audit, node.creds)
 		if err != nil {
 			log.Fatalf("embassy: %v", err)
 		}

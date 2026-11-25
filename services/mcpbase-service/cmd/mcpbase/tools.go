@@ -26,9 +26,9 @@ import (
 //   - Catalogue (F-MCP-03): STATE_DIR/tool-catalog.json.
 //   - Executor (F-MCP-04): EMBASSY_TOOL_TIMEOUT (default 10 s, max 30 s);
 //     credential EMBASSY_UPSTREAM_AUTH_HEADER + EMBASSY_UPSTREAM_AUTH_VALUE
-//     (or EMBASSY_UPSTREAM_BEARER). The sealed keyring store
-//     (toolgate.CredentialStore) replaces the env value once the node's
-//     KeyringVault is wired (F-GW-08).
+//     (or EMBASSY_UPSTREAM_BEARER) is sealed into the keyring store
+//     (toolgate.CredentialStore) the first time the vault opens; the stored
+//     value wins afterwards and a locked vault fails tool calls closed.
 
 // toolGuard builds the node's SSRF guard for upstream calls and spec fetches.
 func toolGuard(upstream string) *netguard.Guard {
@@ -102,8 +102,11 @@ func upstreamCredential() toolgate.Credential {
 
 // newToolGate builds the catalogue + executor for the configured upstream and
 // bootstraps the catalogue from raw.
+// upstreamServiceID keys the upstream credential in the sealed store.
+const upstreamServiceID = "upstream"
+
 func newToolGate(ctx context.Context, upstream, stateDir string, raw []byte, guard *netguard.Guard,
-	audit *gateway.MemoryAuditRecorder) (*toolgate.Gate, error) {
+	audit *gateway.MemoryAuditRecorder, creds *toolgate.CredentialStore) (*toolgate.Gate, error) {
 	record := func(ctx context.Context, r embassyports.AuditRecord) {
 		if audit != nil {
 			audit.RecordAudit(ctx, gateway.AuditEvent{EventType: r.EventType, Actor: r.Actor, PayloadRefs: r.PayloadRefs})
@@ -118,7 +121,7 @@ func newToolGate(ctx context.Context, upstream, stateDir string, raw []byte, gua
 		return nil, err
 	}
 	g := &toolgate.Gate{
-		ServiceID: "upstream",
+		ServiceID: upstreamServiceID,
 		Catalog:   cat,
 		Guard:     guard,
 		Exec: &toolgate.Executor{BaseURL: upstream, Guard: guard, Timeout: timeout,
@@ -141,6 +144,9 @@ func newToolGate(ctx context.Context, upstream, stateDir string, raw []byte, gua
 			log.Printf("embassy: the upstream spec changed — resync %s (%d changes) waits for operator approval",
 				pending.ID, len(pending.Changes))
 		}
+	}
+	if creds != nil {
+		g.Exec.Credentials = creds.Source(upstreamServiceID)
 	}
 	if !g.Exec.Credential.Empty() {
 		log.Printf("embassy: upstream credential set via environment (%s)", g.Exec.Credential)

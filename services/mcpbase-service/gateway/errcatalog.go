@@ -45,6 +45,8 @@ const (
 	ErrCodeOfficerPendingChain = "OFFICER_PENDING_ONCHAIN"
 	ErrCodeSetupInvalidState   = "SETUP_INVALID_STATE"
 	ErrCodePassphraseTooShort  = "PASSPHRASE_TOO_SHORT"
+	ErrCodePassphraseIncorrect = "PASSPHRASE_INCORRECT"
+	ErrCodeVaultLocked         = "VAULT_LOCKED"
 	ErrCodeNotFound            = "NOT_FOUND"
 	ErrCodeBadRequest          = "BAD_REQUEST"
 	ErrCodeMethodNotAllowed    = "METHOD_NOT_ALLOWED"
@@ -78,6 +80,8 @@ var (
 	ErrOfficerPendingChain = &CatalogError{Code: ErrCodeOfficerPendingChain}
 	ErrSetupInvalidState   = &CatalogError{Code: ErrCodeSetupInvalidState}
 	ErrPassphraseTooShort  = &CatalogError{Code: ErrCodePassphraseTooShort}
+	ErrPassphraseIncorrect = &CatalogError{Code: ErrCodePassphraseIncorrect}
+	ErrVaultLocked         = &CatalogError{Code: ErrCodeVaultLocked}
 	ErrNotFound            = &CatalogError{Code: ErrCodeNotFound}
 	ErrBadRequest          = &CatalogError{Code: ErrCodeBadRequest}
 	ErrMethodNotAllowed    = &CatalogError{Code: ErrCodeMethodNotAllowed}
@@ -324,6 +328,22 @@ var defaultCatalog = map[string]CatalogEntry{
 		NextStepEN: "Use POST for JSON-RPC endpoints.",
 		MessageTR:  "Bu uç nokta bu HTTP yöntemini kabul etmiyor.",
 		NextStepTR: "JSON-RPC uçları için POST kullanın.",
+	},
+	ErrCodePassphraseIncorrect: {
+		Code:       ErrCodePassphraseIncorrect,
+		HTTPStatus: http.StatusUnauthorized,
+		MessageEN:  "The vault passphrase is incorrect.",
+		NextStepEN: "Enter the passphrase chosen during node setup.",
+		MessageTR:  "Kasa parolası yanlış.",
+		NextStepTR: "Düğüm kurulumunda belirlediğiniz parolayı girin.",
+	},
+	ErrCodeVaultLocked: {
+		Code:       ErrCodeVaultLocked,
+		HTTPStatus: http.StatusLocked,
+		MessageEN:  "The node vault is locked.",
+		NextStepEN: "Unlock the vault with the node passphrase (POST /setup/unlock).",
+		MessageTR:  "Düğüm kasası kilitli.",
+		NextStepTR: "Kasayı düğüm parolasıyla açın (POST /setup/unlock).",
 	},
 	ErrCodeConfigInvalid: {
 		Code:       ErrCodeConfigInvalid,

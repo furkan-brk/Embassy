@@ -11,6 +11,7 @@ const (
 	AuditEventNodeRegistered = "NODE_REGISTERED"
 	AuditEventNodeUpdated    = "NODE_UPDATED"
 	AuditEventNodeShutdown   = "NODE_SHUTDOWN"
+	AuditEventVaultUnlocked  = "VAULT_UNLOCKED"
 	AuditEventLogin          = "LOGIN"
 	AuditEventLoginFailed    = "LOGIN_FAILED"
 	AuditEventLoginDenied    = "LOGIN_DENIED"

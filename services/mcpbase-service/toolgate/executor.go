@@ -108,7 +108,12 @@ type Executor struct {
 	Guard      *netguard.Guard
 	Timeout    time.Duration
 	Credential Credential
-	MaxBody    int64
+	// Credentials, when set, is read on every call and wins over Credential
+	// when it returns one (the vault-sealed CredentialStore, F-MCP-04). An
+	// error fails the call closed: a stored secret behind a locked vault is
+	// never replaced by a weaker fallback.
+	Credentials func(ctx context.Context) (Credential, error)
+	MaxBody     int64
 	// Client is optional (tests); its Timeout is always overridden.
 	Client *http.Client
 }
@@ -129,7 +134,17 @@ func (e *Executor) Call(ctx context.Context, def openapi.Tool, args map[string]a
 	if err != nil {
 		return Result{}, fmt.Errorf("toolgate: build request: %w", err)
 	}
-	e.Credential.apply(req)
+	cred := e.Credential
+	if e.Credentials != nil {
+		stored, err := e.Credentials(ctx)
+		if err != nil {
+			return Result{}, fmt.Errorf("toolgate: upstream credential: %w", err)
+		}
+		if !stored.Empty() {
+			cred = stored
+		}
+	}
+	cred.apply(req)
 	client := &http.Client{Timeout: timeout}
 	if e.Client != nil {
 		c := *e.Client
@@ -146,7 +161,7 @@ func (e *Executor) Call(ctx context.Context, def openapi.Tool, args map[string]a
 			return Result{}, fmt.Errorf("%w (%s) — raise EMBASSY_TOOL_TIMEOUT (max %s) if the upstream is just slow",
 				ErrUpstreamTimeout, timeout, MaxTimeout)
 		}
-		return Result{}, fmt.Errorf("toolgate: upstream call: %w", stripSecret(err, e.Credential))
+		return Result{}, fmt.Errorf("toolgate: upstream call: %w", stripSecret(err, cred))
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))

@@ -128,6 +128,11 @@ func (s *CredentialStore) Put(ctx context.Context, service string, c Credential)
 	return s.store.Write(ctx, credentialFile, sealed)
 }
 
+// Source returns an Executor.Credentials function for service.
+func (s *CredentialStore) Source(service string) func(ctx context.Context) (Credential, error) {
+	return func(ctx context.Context) (Credential, error) { return s.Get(ctx, service) }
+}
+
 // Get returns the credential for service (Empty when none).
 func (s *CredentialStore) Get(ctx context.Context, service string) (Credential, error) {
 	all, err := s.load(ctx)

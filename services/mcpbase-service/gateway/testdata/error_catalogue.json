@@ -96,6 +96,14 @@
     "next_step_tr": "OfficerSet işleminin zincirde kesinleşmesini bekleyin."
   },
   {
+    "code": "PASSPHRASE_INCORRECT",
+    "http_status": 401,
+    "message_en": "The vault passphrase is incorrect.",
+    "next_step_en": "Enter the passphrase chosen during node setup.",
+    "message_tr": "Kasa parolası yanlış.",
+    "next_step_tr": "Düğüm kurulumunda belirlediğiniz parolayı girin."
+  },
+  {
     "code": "PASSPHRASE_TOO_SHORT",
     "http_status": 400,
     "message_en": "Vault passphrase must be at least 12 characters.",
@@ -222,6 +230,14 @@
     "next_step_en": "Upgrade the node.",
     "message_tr": "Peer API sürümü desteklenmiyor.",
     "next_step_tr": "Düğüm yazılımını güncelleyin."
+  },
+  {
+    "code": "VAULT_LOCKED",
+    "http_status": 423,
+    "message_en": "The node vault is locked.",
+    "next_step_en": "Unlock the vault with the node passphrase (POST /setup/unlock).",
+    "message_tr": "Düğüm kasası kilitli.",
+    "next_step_tr": "Kasayı düğüm parolasıyla açın (POST /setup/unlock)."
   },
   {
     "code": "WALLET_BLOCKED",

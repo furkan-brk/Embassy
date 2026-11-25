@@ -3,16 +3,19 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/agenttale/mcpbase-service/embassy"
 	"github.com/agenttale/mcpbase-service/gateway"
+	"github.com/agenttale/mcpbase-service/toolgate"
 	chainpkg "github.com/agenttale/shared/pkg/chain"
 	"github.com/agenttale/shared/pkg/llm"
 )
@@ -22,9 +25,17 @@ import (
 //
 //	EMBASSY_NODE_ADDR         this node's wallet address (bound into the login
 //	                          message and JWT; Plan §7)
-//	EMBASSY_JWT_SECRET        HS256 key, at least 32 bytes. Empty: a random
-//	                          per-process key (tokens do not survive a restart)
-//	                          until KeyringVault (F-STO-05) holds it.
+//	STATE_DIR/node/           keyring.vault (every node key, F-STO-05) and
+//	                          setup.json (SetupWizard progress, F-GW-08)
+//	EMBASSY_KEYRING_PASSPHRASE dev only (EMBASSY_DEV_KEYS=true, not prod):
+//	                          unlock — or create — the vault at start. In
+//	                          production the vault is opened with POST
+//	                          /setup/init or /setup/unlock, never from env.
+//	EMBASSY_JWT_SECRET        static HS256 key (>= 32 bytes) — dev only and
+//	                          refused in production. Empty: the key derived
+//	                          from the vault; while the vault is locked a dev
+//	                          node falls back to a random per-process key,
+//	                          a production node refuses logins (fail closed).
 //	EMBASSY_OWNER_WALLET      owner wallet       } seeded into the in-memory
 //	EMBASSY_OFFICER_WALLETS   comma-separated    } chain projection until the
 //	                                               chain listener (F-CHN-01) lands
@@ -50,6 +61,91 @@ type nodeAPI struct {
 	runner gateway.AssignmentRunner
 	// tools backs /api/v1/mcp/* with the real catalogue (EPIC 4); nil = mock.
 	tools gateway.MCPAdminPort
+
+	// wizard owns the keyring vault (openKeys); creds is the vault-sealed
+	// upstream credential store. Both nil until openKeys runs.
+	wizard *gateway.SetupWizard
+	creds  *toolgate.CredentialStore
+}
+
+// devKeysAllowed: key material may come from the environment only on a
+// non-production node with EMBASSY_DEV_KEYS=true (ADR-K01 §5, ADR-K14).
+func devKeysAllowed() bool { return envTrue("EMBASSY_DEV_KEYS") && !productionEnv() }
+
+func productionEnv() bool {
+	for _, key := range []string{"EMBASSY_ENV", "APP_ENV", "MCP_ENV"} {
+		switch strings.ToLower(strings.TrimSpace(os.Getenv(key))) {
+		case "prod", "production":
+			return true
+		}
+	}
+	return false
+}
+
+// openKeys opens the node keyring under stateDir/node and the sealed
+// upstream credential store (F-STO-05, F-MCP-04, F-GW-08). The vault stays
+// locked unless the dev passphrase is allowed and set.
+func (n *nodeAPI) openKeys(ctx context.Context, stateDir string) error {
+	wiz, err := gateway.NewSetupWizard(gateway.SetupWizardConfig{
+		StateDir:         filepath.Join(stateDir, "node"),
+		RegistryContract: strings.TrimSpace(os.Getenv("EMBASSY_REGISTRY_ADDRESS")),
+		Audit:            n.audit,
+		OnUnlock:         n.onVaultUnlocked,
+	})
+	if err != nil {
+		return err
+	}
+	creds, err := toolgate.OpenCredentialStore(stateDir, toolgate.KeyringCredentialKey(wiz.Vault()))
+	if err != nil {
+		return fmt.Errorf("credential store: %w", err)
+	}
+	n.wizard, n.creds = wiz, creds
+
+	pass := os.Getenv("EMBASSY_KEYRING_PASSPHRASE")
+	if pass == "" {
+		log.Printf("embassy: keyring vault is locked — open it with POST /setup/init (new node) or /setup/unlock")
+		return nil
+	}
+	if !devKeysAllowed() {
+		return errors.New("EMBASSY_KEYRING_PASSPHRASE is only honoured with EMBASSY_DEV_KEYS=true on a non-production node; unlock with POST /setup/unlock instead")
+	}
+	v := wiz.Vault()
+	if !v.Exists() {
+		if err := v.Create(ctx, []byte(pass)); err != nil {
+			return fmt.Errorf("create dev keyring vault: %w", err)
+		}
+		log.Printf("embassy: dev keyring vault created from EMBASSY_KEYRING_PASSPHRASE")
+		n.onVaultUnlocked(ctx)
+		return nil
+	}
+	if err := wiz.UnlockWith(ctx, []byte(pass)); err != nil {
+		return fmt.Errorf("unlock keyring vault: %w", err)
+	}
+	log.Printf("embassy: dev keyring vault unlocked from EMBASSY_KEYRING_PASSPHRASE")
+	return nil
+}
+
+// onVaultUnlocked seals an environment upstream credential into the vault
+// store the first time the vault is open, so the secret can leave the
+// environment afterwards (F-MCP-04). A stored credential is never replaced.
+func (n *nodeAPI) onVaultUnlocked(ctx context.Context) {
+	cred := upstreamCredential()
+	if n.creds == nil || cred.Empty() {
+		return
+	}
+	stored, err := n.creds.Get(ctx, upstreamServiceID)
+	if err != nil {
+		log.Printf("embassy: credential store: %v", err)
+		return
+	}
+	if !stored.Empty() {
+		return
+	}
+	if err := n.creds.Put(ctx, upstreamServiceID, cred); err != nil {
+		log.Printf("embassy: sealing the upstream credential failed: %v", err)
+		return
+	}
+	log.Printf("embassy: upstream credential sealed into the keyring store — remove EMBASSY_UPSTREAM_* from the environment")
 }
 
 // reminderTick is how often the approval-pending reminder cadence is checked;
@@ -120,7 +216,7 @@ func (n *nodeAPI) edgeConfig(surface gateway.Surface) gateway.EdgeConfig {
 func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandler, provider llm.Provider, rcfg embassy.Config) (*gateway.DashboardRouter, error) {
 	nodeAddr := strings.TrimSpace(os.Getenv("EMBASSY_NODE_ADDR"))
 
-	secret, err := jwtSecretFromEnv()
+	secret, jwtProvider, err := n.jwtKeys()
 	if err != nil {
 		return nil, err
 	}
@@ -139,10 +235,11 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 	})
 
 	auth := gateway.NewWalletAuthGuard(gateway.WalletAuthConfig{
-		NodeAddr:     nodeAddr,
-		JWTSecret:    secret,
-		RoleResolver: resolver.AuthRoleResolver(),
-		Audit:        n.audit,
+		NodeAddr:       nodeAddr,
+		JWTSecret:      secret,
+		SecretProvider: jwtProvider,
+		RoleResolver:   resolver.AuthRoleResolver(),
+		Audit:          n.audit,
 	})
 
 	health := gateway.NewHealthMonitor(gateway.HealthMonitorConfig{
@@ -177,6 +274,7 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 		EventsHandler:   events,
 		PushNotifier:    n.push,
 		AdminMCPHandler: adminFacade,
+		SetupWizard:     n.wizard,
 	}), nil
 }
 
@@ -233,6 +331,43 @@ func localLLMBaseURL(provider llm.Provider, rcfg embassy.Config) string {
 	return llm.DefaultOllamaBaseURL
 }
 
+// jwtKeys picks the dashboard JWT key (F-GW-02): a static env key (dev),
+// else the vault-derived key. Production never takes the env key and never
+// falls back to a random key: a locked vault refuses logins.
+func (n *nodeAPI) jwtKeys() ([]byte, gateway.SecretProvider, error) {
+	if os.Getenv("EMBASSY_JWT_SECRET") != "" {
+		if productionEnv() {
+			return nil, nil, errors.New("EMBASSY_JWT_SECRET is refused in production — the JWT key comes from the keyring vault")
+		}
+		if !envTrue("EMBASSY_DEV_KEYS") {
+			log.Print("embassy: WARNING EMBASSY_JWT_SECRET is a dev-only setting (EMBASSY_DEV_KEYS=true); the vault key is used in production")
+		}
+		s, err := jwtSecretFromEnv()
+		return s, nil, err
+	}
+	if n.wizard == nil {
+		if productionEnv() {
+			return nil, nil, errors.New("no keyring vault configured for the JWT key")
+		}
+		s, err := jwtSecretFromEnv()
+		return s, nil, err
+	}
+	vaultKey := n.wizard.JWTSecretProvider()
+	if productionEnv() {
+		return nil, vaultKey, nil
+	}
+	fallback, err := jwtSecretFromEnv()
+	if err != nil {
+		return nil, nil, err
+	}
+	return nil, func() ([]byte, error) {
+		if k, err := vaultKey(); err == nil {
+			return k, nil
+		}
+		return fallback, nil
+	}, nil
+}
+
 func jwtSecretFromEnv() ([]byte, error) {
 	if raw := os.Getenv("EMBASSY_JWT_SECRET"); raw != "" {
 		if len(raw) < minJWTSecretBytes {
@@ -244,7 +379,7 @@ func jwtSecretFromEnv() ([]byte, error) {
 	if _, err := rand.Read(secret); err != nil {
 		return nil, fmt.Errorf("generate JWT secret: %w", err)
 	}
-	log.Printf("embassy: EMBASSY_JWT_SECRET is empty — using a random per-process key; dashboard sessions end on restart")
+	log.Printf("embassy: no JWT key from env or an unlocked vault — using a random per-process key; dashboard sessions end on restart")
 	return secret, nil
 }
 

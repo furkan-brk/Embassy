@@ -372,11 +372,13 @@ var DefaultRouteMatrix = []RoutePermission{
 	{Method: http.MethodPost, Pattern: "/setup/keys", Public: true},
 	{Method: http.MethodGet, Pattern: "/setup/owner-typed-data", Public: true},
 	{Method: http.MethodPost, Pattern: "/setup/register", Public: true},
+	{Method: http.MethodPost, Pattern: "/setup/unlock", Public: true},
 	{Method: http.MethodGet, Pattern: "/setup/status", Public: true},
 	{Method: http.MethodPost, Pattern: "/api/v1/setup/init", Public: true},
 	{Method: http.MethodPost, Pattern: "/api/v1/setup/keys", Public: true},
 	{Method: http.MethodGet, Pattern: "/api/v1/setup/owner-typed-data", Public: true},
 	{Method: http.MethodPost, Pattern: "/api/v1/setup/register", Public: true},
+	{Method: http.MethodPost, Pattern: "/api/v1/setup/unlock", Public: true},
 	{Method: http.MethodGet, Pattern: "/api/v1/setup/status", Public: true},
 
 	// NODE (§6.1, ADR-K01)

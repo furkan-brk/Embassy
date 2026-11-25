@@ -48,7 +48,7 @@ func TestNodeTools_EndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	audit := gateway.NewMemoryAuditRecorder()
-	gate, err := newToolGate(context.Background(), upstream.URL, t.TempDir(), raw, guard, audit)
+	gate, err := newToolGate(context.Background(), upstream.URL, t.TempDir(), raw, guard, audit, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

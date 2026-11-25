@@ -359,6 +359,41 @@ func TestCredentialStore_SealedWithKeyring(t *testing.T) {
 	}
 }
 
+// F-MCP-04: the executor sends the vault-sealed credential, and fails closed
+// (no request, no env fallback) while the vault is locked.
+func TestExecutor_UsesVaultCredentialAndFailsClosed(t *testing.T) {
+	var calls atomic.Int32
+	var gotKey atomic.Value
+	gotKey.Store("")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		gotKey.Store(r.Header.Get("X-Api-Key") + "|" + r.Header.Get("Authorization"))
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer srv.Close()
+	dir := t.TempDir()
+	v := keyring.Open(filepath.Join(dir, "keyring.vault"))
+	if err := v.Create(ctx, []byte("correct horse battery")); err != nil {
+		t.Fatal(err)
+	}
+	st, _ := OpenCredentialStore(dir, KeyringCredentialKey(v))
+	ex := &Executor{BaseURL: srv.URL, Guard: netguard.New([]string{"127.0.0.1/32"}), Timeout: time.Second,
+		Credential: Bearer("env-fallback"), Credentials: st.Source("upstream")}
+	// Nothing stored: the static (env) credential is used.
+	if _, err := ex.Call(ctx, stockTool(), map[string]any{"sku": "ok"}); err != nil || gotKey.Load() != "|Bearer env-fallback" {
+		t.Fatalf("no stored credential: %v %q", err, gotKey.Load())
+	}
+	_ = st.Put(ctx, "upstream", NewCredential("X-Api-Key", "vault-secret"))
+	if _, err := ex.Call(ctx, stockTool(), map[string]any{"sku": "ok"}); err != nil || gotKey.Load() != "vault-secret|" {
+		t.Fatalf("stored credential: %v %q", err, gotKey.Load())
+	}
+	v.Lock()
+	before := calls.Load()
+	if _, err := ex.Call(ctx, stockTool(), map[string]any{"sku": "ok"}); !errors.Is(err, ErrNoCredentialKey) || calls.Load() != before {
+		t.Fatalf("locked vault: err=%v, upstream called=%v", err, calls.Load() != before)
+	}
+}
+
 // ── F-MCP-05 test preview ──────────────────────────────────────────────────
 
 func TestMask(t *testing.T) {
