@@ -46,3 +46,11 @@ Kodda karşılaşılanlar:
 - Officer cüzdanı tek tip EIP-712 imzası atar. Dart tarafındaki `embassy_eip712.dart` bunu MetaMask'a `eth_signTypedData_v4` ile verir.
 - Plandaki Ed25519 ve AES-GCM ifadeleri bu ADR ile değişiyor; F-DLV-04 açıklaması buna göre okunmalı.
 - Zarfın Ed25519'a geçmesi, registry'ye Ed25519 anahtarı eklenmesine bağlı (ayrı karar).
+
+## Ek — Rapor içeriğinin diskte şifrelenmesi (F-EXE-03)
+
+- Kasaya ayrı bir anahtar amacı eklenmedi. Rapor anahtarı, kasanın HMAC anahtarından türetiliyor: `MAC(jwt-hmac, "embassy/report-seal/v1")`.
+  - JWT HS256 anahtarı da aynı şekilde etiketle türetiliyor (ADR-K01 §5'teki "amaçlar anahtar paylaşmaz" kuralı alt anahtar etiketleriyle karşılanıyor).
+  - Yeni bir amaç eklenseydi var olan kasaların yeniden oluşturulması gerekirdi.
+- Şifreleme AES-256-GCM, AAD `embassy-report-content/v1`.
+- Kasa kilitliyken çalıştırma atlanıyor ve şifreli raporlar açılmıyor (bilerek kapalı kalıyor).
