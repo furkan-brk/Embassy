@@ -85,7 +85,7 @@ func TestSubmitReportPostsContractBody(t *testing.T) {
 		Status:        StatusSuccess,
 		Summary:       "all good",
 		OutputJSON:    `"all good"`,
-		ToolCalls:     []ToolCall{{Name: "lookup", Args: `{"q":1}`, Result: "ok"}},
+		ToolCalls:     []ToolCall{{Name: "lookup", ArgsSHA256: "aa", ArgsBytes: 7, ResultSHA256: "bb", ResultBytes: 2}},
 		Provider:      "openai-compat",
 		Model:         "qwen2.5:14b",
 		StartedAt:     approvedAt.Add(-time.Minute),
@@ -120,8 +120,10 @@ func TestSubmitReportPostsContractBody(t *testing.T) {
 	if !ok || len(calls) != 1 {
 		t.Fatalf("tool_calls wrong: %v", body["tool_calls"])
 	}
-	if calls[0].(map[string]any)["args"] != `{"q":1}` {
-		t.Fatalf("tool call args were not sent raw: %v", calls[0])
+	// F-EXE-03: only digests leave the node.
+	c := calls[0].(map[string]any)
+	if c["args_sha256"] != "aa" || c["result_bytes"] != float64(2) || c["args"] != nil || c["result"] != nil {
+		t.Fatalf("tool call must be sent as a digest only: %v", c)
 	}
 }
 

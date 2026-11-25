@@ -52,11 +52,28 @@ type Conditions struct {
 	// CloudLLM: the provider may use a cloud model for this agreement; it
 	// still needs the provider Admin's opt-in (F-EXE-01, ADR-K09).
 	CloudLLM bool `json:"cloudLlm"`
+	// Egress rules the provider runner enforces before a report leaves the
+	// node (F-EXE-06): field/column names that may not appear, and the
+	// smallest group an aggregated row may describe. Omitted when unset, so
+	// terms without them hash as before.
+	ForbiddenFields []string `json:"forbiddenFields,omitempty"`
+	MinGroupSize    int      `json:"minGroupSize,omitempty"`
 }
 
 func (c Conditions) asMap() map[string]any {
-	return map[string]any{"noPii": c.NoPII, "localLlmOnly": c.LocalLLMOnly, "humanApproval": c.HumanApproval,
+	m := map[string]any{"noPii": c.NoPII, "localLlmOnly": c.LocalLLMOnly, "humanApproval": c.HumanApproval,
 		"maxBytes": c.MaxBytes, "cloudLlm": c.CloudLLM}
+	if len(c.ForbiddenFields) > 0 {
+		f := make([]any, len(c.ForbiddenFields))
+		for i, x := range c.ForbiddenFields {
+			f[i] = x
+		}
+		m["forbiddenFields"] = f
+	}
+	if c.MinGroupSize > 0 {
+		m["minGroupSize"] = c.MinGroupSize
+	}
+	return m
 }
 
 // DraftRequest is what an Officer fills in (requester side).
@@ -233,8 +250,13 @@ func (r agreementRow) view() AgreementView {
 		Conditions: Conditions{NoPII: r.CondNoPII, LocalLLMOnly: r.CondLocalLLMOnly, HumanApproval: r.CondHumanApproval, MaxBytes: r.CondMaxBytes}}
 	var t canon.Terms
 	if json.Unmarshal([]byte(r.Terms), &t) == nil {
-		if b, ok := t.Conditions["cloudLlm"].(bool); ok {
-			v.Conditions.CloudLLM = b
+		// The columns hold the four core flags; the rest lives only in the
+		// hashed terms.
+		var c Conditions
+		if raw, err := json.Marshal(t.Conditions); err == nil && json.Unmarshal(raw, &c) == nil {
+			v.Conditions.CloudLLM = c.CloudLLM
+			v.Conditions.ForbiddenFields = c.ForbiddenFields
+			v.Conditions.MinGroupSize = c.MinGroupSize
 		}
 	}
 	if r.Feasibility != "" {

@@ -128,7 +128,8 @@ func TestRunAssignmentRecordsToolCall(t *testing.T) {
 		t.Fatalf("tool calls = %d, want 1", len(report.ToolCalls))
 	}
 	call := report.ToolCalls[0]
-	if call.Name != "lookup" || call.Args != `{"q":"invoices"}` || call.Result != "tool output" || call.IsError {
+	if call.Name != "lookup" || call.ArgsSHA256 != sha256Hex([]byte(`{"q":"invoices"}`)) || call.ArgsBytes != 16 ||
+		call.ResultSHA256 != sha256Hex([]byte("tool output")) || call.ResultBytes != 11 || call.IsError {
 		t.Fatalf("unexpected tool call record: %+v", call)
 	}
 	if handler.gotArgs["q"] != "invoices" {
@@ -204,10 +205,10 @@ func TestRunAssignmentProviderErrorFails(t *testing.T) {
 	if report.Status != StatusFailed {
 		t.Fatalf("status = %q, want %q", report.Status, StatusFailed)
 	}
-	if !strings.Contains(report.Summary, "connection refused") {
-		t.Fatalf("summary = %q, want the provider error", report.Summary)
+	if !strings.Contains(report.LastError, "connection refused") || report.FailureReason != FailModelError {
+		t.Fatalf("last error = %q reason %q, want the provider error", report.LastError, report.FailureReason)
 	}
-	if report.State != StateReportPendingApproval {
+	if report.State != StateReportFailed {
 		t.Fatalf("state = %q", report.State)
 	}
 	if _, ok, _ := store.LoadReport(report.UID); !ok {
@@ -246,8 +247,8 @@ func TestRunAssignmentToolErrorIsRecordedNotFatal(t *testing.T) {
 	if len(report.ToolCalls) != 1 || !report.ToolCalls[0].IsError {
 		t.Fatalf("tool failure not recorded: %+v", report.ToolCalls)
 	}
-	if !strings.Contains(report.ToolCalls[0].Result, "upstream down") {
-		t.Fatalf("tool result = %q", report.ToolCalls[0].Result)
+	if report.ToolCalls[0].ResultBytes == 0 || report.TraceDigest == "" {
+		t.Fatalf("tool result digest missing: %+v", report.ToolCalls[0])
 	}
 }
 
@@ -258,7 +259,7 @@ func TestRunAssignmentListToolsFailure(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RunAssignment: %v", err)
 	}
-	if report.Status != StatusFailed || !strings.Contains(report.Summary, "no tools") {
+	if report.Status != StatusFailed || report.State != StateReportFailed || !strings.Contains(report.LastError, "no tools") {
 		t.Fatalf("unexpected report: %+v", report)
 	}
 }

@@ -53,8 +53,17 @@ func NewUID() string { return uuid.NewString() }
 // into place after fsync, so a crash leaves either the old record or the new
 // one — never a half-written file.
 type FileStore struct {
-	dir string
-	mu  sync.RWMutex
+	dir    string
+	mu     sync.RWMutex
+	sealer Sealer
+}
+
+// SetSealer encrypts report content at rest from now on (F-EXE-03). Records
+// written before stay readable; they are sealed on their next write.
+func (s *FileStore) SetSealer(sl Sealer) {
+	s.mu.Lock()
+	s.sealer = sl
+	s.mu.Unlock()
 }
 
 var _ Store = (*FileStore)(nil)
@@ -118,7 +127,21 @@ func (s *FileStore) SaveReport(r Report) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.writeReport(path, r)
+}
+
+func (s *FileStore) writeReport(path string, r Report) error {
+	if err := sealReport(s.sealer, &r); err != nil {
+		return err
+	}
 	return writeJSONAtomic(path, r)
+}
+
+func (s *FileStore) readReport(path string, r *Report) error {
+	if err := readJSON(path, r); err != nil {
+		return err
+	}
+	return openReport(s.sealer, r)
 }
 
 // LoadReport reports whether uid exists alongside its record.
@@ -130,7 +153,7 @@ func (s *FileStore) LoadReport(uid string) (Report, bool, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	var r Report
-	if err := readJSON(path, &r); err != nil {
+	if err := s.readReport(path, &r); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return Report{}, false, nil
 		}
@@ -157,7 +180,7 @@ func (s *FileStore) ListReports(filter func(Report) bool) ([]Report, error) {
 			continue
 		}
 		var r Report
-		if err := readJSON(filepath.Join(s.reportsDir(), e.Name()), &r); err != nil {
+		if err := s.readReport(filepath.Join(s.reportsDir(), e.Name()), &r); err != nil {
 			if errors.Is(err, os.ErrNotExist) {
 				continue // removed between listing and reading
 			}
@@ -186,7 +209,7 @@ func (s *FileStore) UpdateReport(uid string, mutate func(*Report) error) error {
 	defer s.mu.Unlock()
 
 	var r Report
-	if err := readJSON(path, &r); err != nil {
+	if err := s.readReport(path, &r); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return ErrReportNotFound
 		}
@@ -199,7 +222,7 @@ func (s *FileStore) UpdateReport(uid string, mutate func(*Report) error) error {
 	if r.SchemaVersion == 0 {
 		r.SchemaVersion = ReportSchemaVersion
 	}
-	return writeJSONAtomic(path, r)
+	return s.writeReport(path, r)
 }
 
 // validUID keeps a uid usable as a filename: uuid-shaped characters only, so

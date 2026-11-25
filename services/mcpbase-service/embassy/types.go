@@ -9,6 +9,8 @@ package embassy
 import (
 	"encoding/json"
 	"time"
+
+	"github.com/agenttale/shared/pkg/llm"
 )
 
 // ReportSchemaVersion is stamped into every report written to disk. Bump it
@@ -19,6 +21,10 @@ const ReportSchemaVersion = 1
 //
 //	pending_approval ──approve──► approved ──pump──► delivering ──► delivered
 //	       └──reject──► rejected                          └──retries exhausted──► dead
+//
+// A run that did not produce a valid, policy-clean report ends in failed and
+// never enters the approval list (F-EXE-07). A dry run ends in dry_run and is
+// never delivered (F-EXE-02).
 type ReportState string
 
 const (
@@ -28,7 +34,22 @@ const (
 	StateReportDelivering      ReportState = "delivering"
 	StateReportDelivered       ReportState = "delivered"
 	StateReportDead            ReportState = "dead"
+	StateReportFailed          ReportState = "failed"
+	StateReportDryRun          ReportState = "dry_run"
 )
+
+// Failure reasons carried in Report.FailureReason.
+const (
+	FailToolErrors   = "tool_errors"   // 3 consecutive tool errors (F-EXE-03)
+	FailTurnTimeout  = "turn_timeout"  // a model turn timed out twice (F-EXE-03)
+	FailModelError   = "model_error"   // the model call failed
+	FailOutputSchema = "output_schema" // output broke the template after repair (F-EXE-07)
+	FailEgress       = "egress"        // output broke the egress policy after repair (F-EXE-06/07)
+	FailTools        = "tools"         // the tool list could not be read
+)
+
+// MaxRunTurns is the hard cap on tool turns per run (F-EXE-03, plan §8).
+const MaxRunTurns = 5
 
 // Run outcomes carried in Report.Status (distinct from ReportState, which
 // tracks approval/delivery rather than whether the run itself worked).
@@ -57,16 +78,43 @@ type Assignment struct {
 	// platform, and mergeAssignments preserves them across a sync.
 	NextRunAt *time.Time `json:"next_run_at,omitempty"`
 	LastRunAt *time.Time `json:"last_run_at,omitempty"`
+
+	// Agreement binding (F-EXE-02). Local assignments are created on this
+	// node by BindAgent, are never sent by the platform and survive a sync.
+	Local       bool     `json:"local,omitempty"`
+	AgreementID string   `json:"agreement_id,omitempty"`
+	AllowList   []string `json:"allow_list,omitempty"`
+	PromptHash  string   `json:"prompt_hash,omitempty"`
+	// Output template (from the agreement): "json" uses OutputSchema, "csv"
+	// uses CSV. Empty = free text.
+	Format string       `json:"format,omitempty"`
+	CSV    *llm.CSVSpec `json:"csv,omitempty"`
+	// Egress policy (from the agreement conditions and the template).
+	Egress EgressRules `json:"egress,omitempty"`
+	// CloudLLM: the agreement terms allow a cloud model (F-EXE-01).
+	CloudLLM bool `json:"cloud_llm,omitempty"`
+	// DryRunUID is the passed dry run that enabled this assignment.
+	DryRunUID string `json:"dry_run_uid,omitempty"`
 }
 
-// ToolCall records one tool invocation of a run. Args and Result are kept raw
-// and uncropped: showing the operator exactly what the model asked for and
-// what came back is the core of the prompt-injection defence.
+// EgressRules mirrors egress.Rules with stable JSON names.
+type EgressRules struct {
+	ForbiddenFields []string `json:"forbidden_fields,omitempty"`
+	MinGroupSize    int      `json:"min_group_size,omitempty"`
+	MaxBytes        int      `json:"max_bytes,omitempty"`
+}
+
+// ToolCall records one tool invocation of a run by digest only (F-EXE-03):
+// raw arguments and results never reach the disk or the platform. The
+// SHA-256 and byte counts let an auditor match a call against the upstream
+// log without the node keeping the data.
 type ToolCall struct {
-	Name    string `json:"name"`
-	Args    string `json:"args"` // raw JSON as the model emitted it
-	Result  string `json:"result"`
-	IsError bool   `json:"is_error"`
+	Name         string `json:"name"`
+	ArgsSHA256   string `json:"args_sha256"`
+	ArgsBytes    int    `json:"args_bytes"`
+	ResultSHA256 string `json:"result_sha256"`
+	ResultBytes  int    `json:"result_bytes"`
+	IsError      bool   `json:"is_error"`
 }
 
 // Report is one local run plus its approval and delivery bookkeeping. UID is
@@ -92,4 +140,24 @@ type Report struct {
 	NextAttemptAt time.Time   `json:"next_attempt_at"`
 	LastError     string      `json:"last_error,omitempty"`
 	DeliveredAt   *time.Time  `json:"delivered_at,omitempty"`
+
+	// FailureReason is one of the Fail* constants when State is failed.
+	FailureReason string `json:"failure_reason,omitempty"`
+	// Violations are the value-free template/egress findings of the last
+	// output check (F-EXE-05/06).
+	Violations []llm.Violation `json:"violations,omitempty"`
+	// TraceDigest is SHA-256 over the JCS form of ToolCalls.
+	TraceDigest string `json:"trace_digest,omitempty"`
+	// ContentHash is canon.ReportContentHash of the output (F-EXE-08).
+	ContentHash string `json:"content_hash,omitempty"`
+	AgreementID string `json:"agreement_id,omitempty"`
+	PromptHash  string `json:"prompt_hash,omitempty"`
+	DryRun      bool   `json:"dry_run,omitempty"`
+	// Reject-and-rerun chain (F-EXE-09).
+	RerunOf    string `json:"rerun_of,omitempty"`
+	RerunCount int    `json:"rerun_count,omitempty"`
+	RerunNote  string `json:"rerun_note,omitempty"`
+	// Sealed holds Summary and OutputJSON encrypted at rest when the store
+	// has a sealer (F-EXE-03); the store fills them back in on read.
+	Sealed string `json:"sealed,omitempty"`
 }

@@ -16,7 +16,7 @@ func newTestReportStore(t *testing.T) embassy.Store {
 		t.Fatalf("NewFileStore: %v", err)
 	}
 	reports := []embassy.Report{
-		{UID: "rep-pending", AssignmentID: 7, Status: embassy.StatusSuccess, State: embassy.StateReportPendingApproval, Summary: "ok", ToolCalls: []embassy.ToolCall{{Name: "get_stock", Result: "raw"}}},
+		{UID: "rep-pending", AssignmentID: 7, Status: embassy.StatusSuccess, State: embassy.StateReportPendingApproval, Summary: "ok", ToolCalls: []embassy.ToolCall{{Name: "get_stock", ResultSHA256: "aa", ResultBytes: 3}}},
 		{UID: "rep-dead", AssignmentID: 7, Status: embassy.StatusSuccess, State: embassy.StateReportDead, Attempts: 5, LastError: "peer down"},
 		{UID: "rep-approved", AssignmentID: 9, Status: embassy.StatusSuccess, State: embassy.StateReportApproved},
 		{UID: "rep-rejected", AssignmentID: 9, Status: embassy.StatusFailed, State: embassy.StateReportRejected},

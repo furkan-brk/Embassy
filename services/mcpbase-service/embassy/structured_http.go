@@ -178,12 +178,7 @@ func NewStructuredAIHandler(provider llm.Provider, mcpHandler mcp.Handler, defau
 					var results []llm.ContentBlock
 					for _, use := range resp.ToolUses() {
 						text, isErr := executeMCPTool(ctx, mcpHandler, use)
-						recordedTools = append(recordedTools, ToolCall{
-							Name:    use.Name,
-							Args:    string(use.Input),
-							Result:  text,
-							IsError: isErr,
-						})
+						recordedTools = append(recordedTools, digestCall(use.Name, use.Input, text, isErr))
 						results = append(results, llm.ContentBlock{
 							Type:      "tool_result",
 							ToolUseID: use.ID,

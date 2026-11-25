@@ -30,8 +30,8 @@ func sampleReport(uid string) Report {
 		Summary:       "ran three tools",
 		OutputJSON:    `{"ok":true}`,
 		ToolCalls: []ToolCall{
-			{Name: "list_orders", Args: `{"limit":5}`, Result: "[]", IsError: false},
-			{Name: "boom", Args: `{}`, Result: "HTTP 500", IsError: true},
+			{Name: "list_orders", ArgsSHA256: "aa", ArgsBytes: 11, ResultSHA256: "bb", ResultBytes: 2, IsError: false},
+			{Name: "boom", ArgsSHA256: "cc", ArgsBytes: 2, ResultSHA256: "dd", ResultBytes: 8, IsError: true},
 		},
 		Provider:   "openai-compat",
 		Model:      "qwen2.5:14b",

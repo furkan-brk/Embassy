@@ -25,11 +25,14 @@ func TestRunAssignmentSchemaRepairFailureIsFailedAndNotAutoApproved(t *testing.T
 	if report.Status != StatusFailed {
 		t.Fatalf("status = %q, want failed", report.Status)
 	}
-	if report.State != StateReportPendingApproval {
-		t.Fatalf("state = %q, want pending_approval (auto-approve must skip failed runs)", report.State)
+	if report.State != StateReportFailed || report.FailureReason != FailOutputSchema {
+		t.Fatalf("state = %q reason %q, want failed/output_schema (never in the approval list)", report.State, report.FailureReason)
 	}
-	if !strings.Contains(report.LastError, "schema repair failed") {
-		t.Fatalf("last error = %q, want the repair failure", report.LastError)
+	if len(report.Violations) != 1 || report.Violations[0] != (llm.Violation{Path: "$.qty", Kind: "type"}) {
+		t.Fatalf("violations = %+v", report.Violations)
+	}
+	if strings.Contains(report.Summary+report.OutputJSON, "many") {
+		t.Fatalf("a failed report must not keep its output: %+v", report)
 	}
 	if provider.calls != 2 {
 		t.Fatalf("model calls = %d, want 2 (answer + one repair turn)", provider.calls)

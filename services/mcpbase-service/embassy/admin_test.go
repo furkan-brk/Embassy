@@ -105,7 +105,7 @@ func TestAdminGetReportUncroppedAndNotFound(t *testing.T) {
 		State:  StateReportPendingApproval,
 		Status: StatusSuccess,
 		ToolCalls: []ToolCall{
-			{Name: "lookup", Args: `{"q":"invoices"}`, Result: strings.Repeat("x", 1000), IsError: false},
+			{Name: "lookup", ArgsSHA256: strings.Repeat("a", 64), ArgsBytes: 16, ResultSHA256: strings.Repeat("b", 64), ResultBytes: 1000, IsError: false},
 		},
 	})
 	admin := NewAdminHandler(store, nil, "fake", "fake-model")
@@ -116,7 +116,7 @@ func TestAdminGetReportUncroppedAndNotFound(t *testing.T) {
 	}
 	var got Report
 	mustDecode(t, res.Content[0].Text, &got)
-	if len(got.ToolCalls) != 1 || len(got.ToolCalls[0].Result) != 1000 {
+	if len(got.ToolCalls) != 1 || got.ToolCalls[0].ResultBytes != 1000 || got.ToolCalls[0].ResultSHA256 != strings.Repeat("b", 64) {
 		t.Fatalf("get_report cropped the tool call, want it verbatim: %+v", got.ToolCalls)
 	}
 

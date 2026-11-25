@@ -81,6 +81,12 @@ type EmbassyToolCall struct {
 	Args    json.RawMessage `json:"args,omitempty"`
 	Result  string          `json:"result,omitempty"`
 	IsError bool            `json:"is_error,omitempty"`
+	// Digest form sent by runners since F-EXE-03 (no raw data leaves the
+	// node): SHA-256 hex and byte counts of the arguments and result.
+	ArgsSHA256   string `json:"args_sha256,omitempty"`
+	ArgsBytes    int    `json:"args_bytes,omitempty"`
+	ResultSHA256 string `json:"result_sha256,omitempty"`
+	ResultBytes  int    `json:"result_bytes,omitempty"`
 }
 
 // EmbassyReportRequest is an approved on-prem run being delivered. ReceivedAt is
