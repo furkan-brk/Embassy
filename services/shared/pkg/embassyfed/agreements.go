@@ -1,0 +1,573 @@
+package embassyfed
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math/big"
+	"strings"
+	"time"
+
+	"github.com/agenttale/shared/pkg/canon"
+	"github.com/agenttale/shared/pkg/chain"
+	"github.com/agenttale/shared/pkg/eip712"
+	"github.com/agenttale/shared/pkg/embassyports"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/crypto"
+	"gorm.io/gorm"
+)
+
+// Agreements (F-FED-05..08, plan §3.10). The chain decides the status; this
+// node writes it only from FINALIZED events (reconcile.go). Every decision
+// carries an Officer's EIP-712 signature (ADR-K02) that the contract
+// verifies against the registry; the node wallet only pays for the tx.
+//
+// Flow: requester proposes on chain and sends the terms body to the
+// provider over /peer/v1; the provider keeps them pending until the
+// finalized proposal shows the same termsHash (TERMS_MISMATCH otherwise),
+// then its Officer accepts, rejects or asks for a change. Before acceptance
+// the requester may withdraw; an active agreement ends by mutual
+// cancellation (both parties within 14 days, contract CANCEL_WINDOW), by
+// validUntil (expired) or by reaching maxRuns (fulfilled).
+
+const (
+	kindAgreementTerms = "agreement.terms"
+	kindChangeRequest  = "agreement.change_request"
+
+	roleRequester = "requester"
+	roleProvider  = "provider"
+
+	// DefaultDecisionTTL is how long an Officer signature stays valid.
+	DefaultDecisionTTL = 30 * time.Minute
+)
+
+// Conditions are the agreement conditions hashed into the terms.
+type Conditions struct {
+	NoPII         bool `json:"noPii"`
+	LocalLLMOnly  bool `json:"localLlmOnly"`
+	HumanApproval bool `json:"humanApproval"`
+	MaxBytes      int  `json:"maxBytes"`
+	// CloudLLM: the provider may use a cloud model for this agreement; it
+	// still needs the provider Admin's opt-in (F-EXE-01, ADR-K09).
+	CloudLLM bool `json:"cloudLlm"`
+}
+
+func (c Conditions) asMap() map[string]any {
+	return map[string]any{"noPii": c.NoPII, "localLlmOnly": c.LocalLLMOnly, "humanApproval": c.HumanApproval,
+		"maxBytes": c.MaxBytes, "cloudLlm": c.CloudLLM}
+}
+
+// DraftRequest is what an Officer fills in (requester side).
+type DraftRequest struct {
+	AgreementID  string     `json:"agreement_id,omitempty"` // 0x… 32 bytes; empty = new
+	Provider     string     `json:"provider"`
+	TemplateHash string     `json:"template_hash"`
+	ValidFrom    int64      `json:"valid_from"`  // unix seconds; 0 = now
+	ValidUntil   int64      `json:"valid_until"` // unix seconds
+	MaxRuns      int        `json:"max_runs"`
+	Schedule     string     `json:"schedule"`
+	Conditions   Conditions `json:"conditions"`
+	Deadline     int64      `json:"deadline,omitempty"` // signature deadline, unix seconds
+}
+
+// Draft is the terms plus the EIP-712 data the Officer signs.
+type Draft struct {
+	AgreementID string      `json:"agreement_id"`
+	Terms       canon.Terms `json:"terms"`
+	TermsHash   string      `json:"terms_hash"` // 0x…
+	Deadline    int64       `json:"deadline"`
+	Digest      string      `json:"digest"` // 0x… EIP-712 ProposeAgreement digest
+}
+
+func randomID() string {
+	b := make([]byte, 32)
+	_, _ = rand.Read(b)
+	return "0x" + common.Bytes2Hex(b)
+}
+
+func (s *Service) buildTerms(ctx context.Context, req DraftRequest) (canon.Terms, Template, error) {
+	if !common.IsHexAddress(req.Provider) || req.MaxRuns <= 0 || req.MaxRuns > 1<<31-1 {
+		return canon.Terms{}, Template{}, fmt.Errorf("%w: provider and max_runs are required", ErrBadInput)
+	}
+	if req.ValidFrom == 0 {
+		req.ValidFrom = s.now().Unix()
+	}
+	if req.ValidUntil <= req.ValidFrom {
+		return canon.Terms{}, Template{}, fmt.Errorf("%w: valid_until must be after valid_from", ErrBadInput)
+	}
+	p, err := GetPeer(ctx, s.cfg.DB, req.Provider)
+	if err != nil {
+		return canon.Terms{}, Template{}, err
+	}
+	if p == nil || p.TrustState != TrustTrusted {
+		return canon.Terms{}, Template{}, ErrPeerUntrusted
+	}
+	tpl, err := s.TemplateByHash(ctx, req.TemplateHash)
+	if err != nil {
+		return canon.Terms{}, Template{}, err
+	}
+	return canon.Terms{AgreementID: strings.ToLower(req.AgreementID), RequesterNode: s.self(), ProviderNode: addr(req.Provider),
+		TemplateHash: "0x" + tpl.TemplateHash, ValidFrom: req.ValidFrom, ValidUntil: req.ValidUntil, MaxRuns: int64(req.MaxRuns),
+		Schedule: req.Schedule, Conditions: req.Conditions.asMap(), Version: 1}, tpl, nil
+}
+
+func proposal(t canon.Terms, termsHash [32]byte, deadline int64) (eip712.Proposal, error) {
+	id, err := h32(t.AgreementID)
+	if err != nil {
+		return eip712.Proposal{}, err
+	}
+	tpl, err := h32(t.TemplateHash)
+	if err != nil {
+		return eip712.Proposal{}, err
+	}
+	return eip712.Proposal{AgreementID: id, Requester: common.HexToAddress(t.RequesterNode), Provider: common.HexToAddress(t.ProviderNode),
+		TemplateHash: tpl, TermsHash: termsHash, ValidUntil: uint64(t.ValidUntil), MaxRuns: uint32(t.MaxRuns),
+		Deadline: big.NewInt(deadline)}, nil
+}
+
+// DraftAgreement builds the terms, their hash and the ProposeAgreement
+// digest for the requester Officer to sign (no state is written).
+func (s *Service) DraftAgreement(ctx context.Context, req DraftRequest) (Draft, error) {
+	if req.AgreementID == "" {
+		req.AgreementID = randomID()
+	}
+	if req.Deadline == 0 {
+		req.Deadline = s.now().Add(DefaultDecisionTTL).Unix()
+	}
+	t, _, err := s.buildTerms(ctx, req)
+	if err != nil {
+		return Draft{}, err
+	}
+	th, err := canon.TermsHash(t)
+	if err != nil {
+		return Draft{}, err
+	}
+	c, err := s.chain()
+	if err != nil {
+		return Draft{}, err
+	}
+	p, err := proposal(t, th, req.Deadline)
+	if err != nil {
+		return Draft{}, err
+	}
+	d, err := eip712.ProposeAgreementDigest(c.Domain(), p)
+	if err != nil {
+		return Draft{}, err
+	}
+	return Draft{AgreementID: t.AgreementID, Terms: t, TermsHash: "0x" + hexNo0x(th), Deadline: req.Deadline, Digest: d.Hex()}, nil
+}
+
+type agreementRow struct {
+	AgreementID        string `gorm:"column:agreement_id;primaryKey"`
+	LocalRole          string `gorm:"column:local_role"`
+	CounterpartyWallet string `gorm:"column:counterparty_wallet"`
+	RequesterWallet    string `gorm:"column:requester_wallet"`
+	ProviderWallet     string `gorm:"column:provider_wallet"`
+	TemplateHash       string `gorm:"column:template_hash"`
+	Terms              string `gorm:"column:terms"`
+	TermsHash          string `gorm:"column:terms_hash"`
+	ValidFrom          int64  `gorm:"column:valid_from"`
+	ValidUntil         int64  `gorm:"column:valid_until"`
+	MaxRuns            int    `gorm:"column:max_runs"`
+	RunsApproved       int    `gorm:"column:runs_approved"`
+	RunsConfirmed      int    `gorm:"column:runs_confirmed"`
+	ScheduleHint       string `gorm:"column:schedule_hint"`
+	CondNoPII          bool   `gorm:"column:cond_no_pii"`
+	CondLocalLLMOnly   bool   `gorm:"column:cond_local_llm_only"`
+	CondHumanApproval  bool   `gorm:"column:cond_human_approval"`
+	CondMaxBytes       int    `gorm:"column:cond_max_bytes"`
+	Status             string `gorm:"column:status"`
+	ChainStatus        string `gorm:"column:chain_status"`
+	Suspended          bool   `gorm:"column:suspended"`
+	Feasibility        string `gorm:"column:feasibility"`
+	RequesterSig       string `gorm:"column:requester_sig"`
+	ProviderSig        string `gorm:"column:provider_sig"`
+	ProposeTx          string `gorm:"column:propose_tx"`
+	DecisionTx         string `gorm:"column:decision_tx"`
+	CancelTx           string `gorm:"column:cancel_tx"`
+	TermsDelivered     bool   `gorm:"column:terms_delivered"`
+	Version            int64  `gorm:"column:version"`
+}
+
+func (agreementRow) TableName() string { return "embassy_report_agreements" }
+
+func rowFromTerms(t canon.Terms, termsHash [32]byte, role, counterparty string) (agreementRow, error) {
+	raw, err := json.Marshal(t)
+	if err != nil {
+		return agreementRow{}, err
+	}
+	c, _ := json.Marshal(t.Conditions)
+	var cond Conditions
+	_ = json.Unmarshal(c, &cond)
+	return agreementRow{AgreementID: strings.TrimPrefix(t.AgreementID, "0x"), LocalRole: role, CounterpartyWallet: addr(counterparty),
+		RequesterWallet: addr(t.RequesterNode), ProviderWallet: addr(t.ProviderNode), TemplateHash: strings.TrimPrefix(t.TemplateHash, "0x"),
+		Terms: string(raw), TermsHash: hexNo0x(termsHash), ValidFrom: t.ValidFrom * 1000, ValidUntil: t.ValidUntil * 1000,
+		MaxRuns: int(t.MaxRuns), ScheduleHint: t.Schedule, CondNoPII: cond.NoPII, CondLocalLLMOnly: cond.LocalLLMOnly,
+		CondHumanApproval: cond.HumanApproval, CondMaxBytes: cond.MaxBytes, Status: string(embassyports.AgreementProposed), Version: 1}, nil
+}
+
+// AgreementView is the dashboard view of an agreement.
+type AgreementView struct {
+	embassyports.Agreement
+	ChainStatus  string          `json:"chain_status"` // finalized on-chain status ("" = not seen yet)
+	Suspended    bool            `json:"suspended"`
+	Feasibility  []string        `json:"feasibility,omitempty"`
+	Conditions   Conditions      `json:"conditions"`
+	Schedule     string          `json:"schedule"`
+	ProposeTx    string          `json:"propose_tx,omitempty"`
+	DecisionTx   string          `json:"decision_tx,omitempty"`
+	CancelTx     string          `json:"cancel_tx,omitempty"`
+	TermsDetails json.RawMessage `json:"-"`
+}
+
+func (r agreementRow) view() AgreementView {
+	v := AgreementView{Agreement: embassyports.Agreement{AgreementID: "0x" + r.AgreementID, LocalRole: r.LocalRole,
+		CounterpartyWallet: r.CounterpartyWallet, RequesterWallet: r.RequesterWallet, ProviderWallet: r.ProviderWallet,
+		TemplateHash: r.TemplateHash, Terms: json.RawMessage(r.Terms), TermsHash: r.TermsHash, ValidFrom: r.ValidFrom,
+		ValidUntil: r.ValidUntil, MaxRuns: r.MaxRuns, RunsApproved: r.RunsApproved, RunsConfirmed: r.RunsConfirmed,
+		Status: embassyports.AgreementStatus(r.Status), Version: r.Version},
+		ChainStatus: r.ChainStatus, Suspended: r.Suspended, Schedule: r.ScheduleHint, ProposeTx: r.ProposeTx,
+		DecisionTx: r.DecisionTx, CancelTx: r.CancelTx,
+		Conditions: Conditions{NoPII: r.CondNoPII, LocalLLMOnly: r.CondLocalLLMOnly, HumanApproval: r.CondHumanApproval, MaxBytes: r.CondMaxBytes}}
+	var t canon.Terms
+	if json.Unmarshal([]byte(r.Terms), &t) == nil {
+		if b, ok := t.Conditions["cloudLlm"].(bool); ok {
+			v.Conditions.CloudLLM = b
+		}
+	}
+	if r.Feasibility != "" {
+		_ = json.Unmarshal([]byte(r.Feasibility), &v.Feasibility)
+	}
+	return v
+}
+
+func (s *Service) getRow(ctx context.Context, db *gorm.DB, id string) (*agreementRow, error) {
+	var r agreementRow
+	err := db.WithContext(ctx).Where("agreement_id = ?", strings.TrimPrefix(strings.ToLower(id), "0x")).Take(&r).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, embassyports.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &r, nil
+}
+
+func officerAuth(deadline int64, sigHex string) (chain.OfficerAuth, error) {
+	sig := common.FromHex(strings.TrimSpace(sigHex))
+	if len(sig) != 65 || deadline <= 0 {
+		return chain.OfficerAuth{}, fmt.Errorf("%w: officer signature (65 bytes hex) and deadline are required", ErrBadInput)
+	}
+	return chain.OfficerAuth{Deadline: big.NewInt(deadline), Signature: sig}, nil
+}
+
+// Propose sends the Officer-signed proposal on chain, stores the agreement
+// (status proposed until the finalized event) and queues the terms body to
+// the provider (F-FED-05). req must carry the AgreementID and Deadline of
+// the draft the Officer signed.
+func (s *Service) Propose(ctx context.Context, actor string, req DraftRequest, officerSig string) (AgreementView, error) {
+	if req.AgreementID == "" || req.Deadline == 0 {
+		return AgreementView{}, fmt.Errorf("%w: agreement_id and deadline of the signed draft are required", ErrBadInput)
+	}
+	auth, err := officerAuth(req.Deadline, officerSig)
+	if err != nil {
+		return AgreementView{}, err
+	}
+	t, tpl, err := s.buildTerms(ctx, req)
+	if err != nil {
+		return AgreementView{}, err
+	}
+	th, err := canon.TermsHash(t)
+	if err != nil {
+		return AgreementView{}, err
+	}
+	if prev, _ := s.getRow(ctx, s.cfg.DB, t.AgreementID); prev != nil {
+		return AgreementView{}, fmt.Errorf("%w: agreement already exists", ErrBadState)
+	}
+	p, err := proposal(t, th, req.Deadline)
+	if err != nil {
+		return AgreementView{}, err
+	}
+	c, err := s.chain()
+	if err != nil {
+		return AgreementView{}, err
+	}
+	tx, err := c.Propose(ctx, p, auth)
+	if err != nil {
+		return AgreementView{}, err
+	}
+	row, err := rowFromTerms(t, th, roleRequester, t.ProviderNode)
+	if err != nil {
+		return AgreementView{}, err
+	}
+	row.ProposeTx, row.RequesterSig = tx, strings.ToLower(officerSig)
+	peer, _ := GetPeer(ctx, s.cfg.DB, t.ProviderNode)
+	err = s.cfg.DB.WithContext(ctx).Transaction(func(dbtx *gorm.DB) error {
+		if err := dbtx.Create(&row).Error; err != nil {
+			return err
+		}
+		_, err := Enqueue(dbtx, t.ProviderNode, peer.Endpoint, kindAgreementTerms, termsBody{Terms: t, Template: tpl.TemplateDef})
+		return err
+	})
+	if err != nil {
+		return AgreementView{}, err
+	}
+	s.notify()
+	s.audit(ctx, EvAgreementProposed, actor, map[string]string{"agreement": t.AgreementID, "peer": t.ProviderNode,
+		"terms_hash": hexNo0x(th), "tx": tx})
+	return row.view(), nil
+}
+
+type termsBody struct {
+	Terms    canon.Terms `json:"terms"`
+	Template TemplateDef `json:"template"`
+}
+
+// onAgreementTerms keeps the provider's copy of the terms pending until the
+// finalized proposal confirms its hash (F-FED-06).
+func (s *Service) onAgreementTerms(ctx context.Context, m embassyports.PeerMessage) (string, error) {
+	var b termsBody
+	if err := decodeBody(m, &b); err != nil {
+		return "malformed terms", nil
+	}
+	if addr(b.Terms.RequesterNode) != addr(m.FromNode) || addr(b.Terms.ProviderNode) != s.self() {
+		return "terms do not name this pair of nodes", nil
+	}
+	th, err := canon.TermsHash(b.Terms)
+	if err != nil {
+		return "terms are not canonicalizable", nil
+	}
+	termsRaw, _ := json.Marshal(b.Terms)
+	tplRaw, _ := json.Marshal(b.Template)
+	id := strings.TrimPrefix(strings.ToLower(b.Terms.AgreementID), "0x")
+	if len(id) != 64 {
+		return "bad agreement id", nil
+	}
+	err = s.cfg.DB.WithContext(ctx).Exec(`INSERT INTO embassy_pending_terms (agreement_id, from_peer, terms, terms_hash, template, received_at)
+		VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`, id, addr(m.FromNode), string(termsRaw), hexNo0x(th), string(tplRaw), s.now().UnixMilli()).Error
+	if err != nil {
+		return "", err
+	}
+	// The finalized proposal may already be projected.
+	if err := s.VerifyPending(ctx); err != nil {
+		return "", err
+	}
+	return "", nil
+}
+
+// DecisionDigest returns the EIP-712 AgreementDecision digest an Officer
+// signs for decision (accept | reject | change_request | withdraw |
+// request_cancellation) of agreement id.
+func (s *Service) DecisionDigest(ctx context.Context, id, decision string, deadline int64) (string, int64, error) {
+	r, err := s.getRow(ctx, s.cfg.DB, id)
+	if err != nil {
+		return "", 0, err
+	}
+	d, err := decisionCode(decision)
+	if err != nil {
+		return "", 0, err
+	}
+	if deadline == 0 {
+		deadline = s.now().Add(DefaultDecisionTTL).Unix()
+	}
+	c, err := s.chain()
+	if err != nil {
+		return "", 0, err
+	}
+	aid, _ := h32(r.AgreementID)
+	th, _ := h32(r.TermsHash)
+	dg, err := eip712.AgreementDecisionDigest(c.Domain(), aid, th, d, big.NewInt(deadline))
+	if err != nil {
+		return "", 0, err
+	}
+	return dg.Hex(), deadline, nil
+}
+
+func decisionCode(decision string) (eip712.Decision, error) {
+	switch decision {
+	case "accept":
+		return eip712.DecisionAccept, nil
+	case "reject", "change_request":
+		return eip712.DecisionReject, nil
+	case "withdraw":
+		return eip712.DecisionCancel, nil
+	case "request_cancellation":
+		return eip712.DecisionRequestCancellation, nil
+	}
+	return 0, fmt.Errorf("%w: decision must be accept, reject, change_request, withdraw or request_cancellation", ErrBadInput)
+}
+
+// DecisionRequest is an Officer decision on an agreement.
+type DecisionRequest struct {
+	Decision   string     `json:"decision"`
+	Deadline   int64      `json:"deadline"`
+	OfficerSig string     `json:"officer_sig"`
+	Reason     string     `json:"reason,omitempty"`
+	Change     *ChangeAsk `json:"change,omitempty"` // change_request: what the provider would accept
+}
+
+// ChangeAsk is the provider's counter-proposal sketch; the requester
+// answers with a NEW proposal (new agreement id, new termsHash).
+type ChangeAsk struct {
+	ValidUntil int64       `json:"valid_until,omitempty"`
+	MaxRuns    int         `json:"max_runs,omitempty"`
+	Schedule   string      `json:"schedule,omitempty"`
+	Conditions *Conditions `json:"conditions,omitempty"`
+	Note       string      `json:"note,omitempty"`
+}
+
+type changeBody struct {
+	AgreementID string     `json:"agreement_id"`
+	Reason      string     `json:"reason"`
+	Change      *ChangeAsk `json:"change,omitempty"`
+}
+
+// Decide applies an Officer decision (F-FED-07 accept / reject /
+// change_request on the provider side; F-FED-08 withdraw (requester,
+// proposed) and request_cancellation (either side, active)). The local
+// status changes only when the finalized event arrives (reconcile).
+func (s *Service) Decide(ctx context.Context, actor, id string, req DecisionRequest) (AgreementView, error) {
+	r, err := s.getRow(ctx, s.cfg.DB, id)
+	if err != nil {
+		return AgreementView{}, err
+	}
+	if _, err := decisionCode(req.Decision); err != nil {
+		return AgreementView{}, err
+	}
+	auth, err := officerAuth(req.Deadline, req.OfficerSig)
+	if err != nil {
+		return AgreementView{}, err
+	}
+	state := r.ChainStatus
+	need := func(role, chainState string) error {
+		if r.LocalRole != role && role != "" {
+			return fmt.Errorf("%w: only the %s can %s", ErrBadState, role, req.Decision)
+		}
+		if state != chainState {
+			return fmt.Errorf("%w: agreement is %q on chain, %s needs %q", ErrBadState, state, req.Decision, chainState)
+		}
+		if r.Suspended && req.Decision == "accept" {
+			return fmt.Errorf("%w: agreement is suspended (peer revoked)", ErrBadState)
+		}
+		return nil
+	}
+	c, err := s.chain()
+	if err != nil {
+		return AgreementView{}, err
+	}
+	aid, _ := h32(r.AgreementID)
+	var tx, ev string
+	switch req.Decision {
+	case "accept":
+		if err = need(roleProvider, "proposed"); err == nil {
+			tx, err = c.Accept(ctx, aid, auth)
+		}
+		ev = EvAgreementAccepted
+	case "reject", "change_request":
+		if err = need(roleProvider, "proposed"); err == nil {
+			reason := req.Reason
+			if req.Decision == "change_request" {
+				reason = "change_request: " + reason
+			}
+			var rh [32]byte
+			copy(rh[:], crypto.Keccak256([]byte(reason)))
+			tx, err = c.Reject(ctx, aid, rh, auth)
+		}
+		ev = map[bool]string{true: EvAgreementChangeReq, false: EvAgreementRejected}[req.Decision == "change_request"]
+	case "withdraw":
+		if err = need(roleRequester, "proposed"); err == nil {
+			tx, err = c.Cancel(ctx, aid, auth)
+		}
+		ev = EvAgreementWithdrawn
+	case "request_cancellation":
+		if err = need("", "active"); err == nil {
+			tx, err = c.RequestCancellation(ctx, aid, auth)
+		}
+		ev = EvAgreementCancelReq
+	}
+	if err != nil {
+		return AgreementView{}, err
+	}
+	col := "decision_tx"
+	if req.Decision == "withdraw" || req.Decision == "request_cancellation" {
+		col = "cancel_tx"
+	}
+	err = s.cfg.DB.WithContext(ctx).Transaction(func(dbtx *gorm.DB) error {
+		if err := dbtx.Exec("UPDATE embassy_report_agreements SET "+col+" = ?, version = version + 1 WHERE agreement_id = ?",
+			tx, r.AgreementID).Error; err != nil {
+			return err
+		}
+		if req.Decision == "change_request" {
+			peer, _ := GetPeer(ctx, dbtx, r.CounterpartyWallet)
+			if peer == nil {
+				return ErrPeerNotFound
+			}
+			_, err := Enqueue(dbtx, r.CounterpartyWallet, peer.Endpoint, kindChangeRequest,
+				changeBody{AgreementID: "0x" + r.AgreementID, Reason: req.Reason, Change: req.Change})
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		return AgreementView{}, err
+	}
+	s.notify()
+	s.audit(ctx, ev, actor, map[string]string{"agreement": "0x" + r.AgreementID, "tx": tx})
+	out, err := s.getRow(ctx, s.cfg.DB, r.AgreementID)
+	if err != nil {
+		return AgreementView{}, err
+	}
+	return out.view(), nil
+}
+
+func (s *Service) onChangeRequest(ctx context.Context, m embassyports.PeerMessage) (string, error) {
+	var b changeBody
+	if err := decodeBody(m, &b); err != nil {
+		return "malformed change request", nil
+	}
+	r, err := s.getRow(ctx, s.cfg.DB, b.AgreementID)
+	if err != nil || r.LocalRole != roleRequester || r.CounterpartyWallet != addr(m.FromNode) {
+		return "unknown agreement for this peer", nil
+	}
+	refs := map[string]string{"agreement": "0x" + r.AgreementID, "peer": addr(m.FromNode), "reason": b.Reason}
+	if b.Change != nil {
+		raw, _ := json.Marshal(b.Change)
+		refs["change"] = string(raw)
+	}
+	s.audit(ctx, EvAgreementChangeReq, addr(m.FromNode), refs)
+	return "", nil
+}
+
+// Agreement returns one agreement.
+func (s *Service) Agreement(ctx context.Context, id string) (AgreementView, error) {
+	r, err := s.getRow(ctx, s.cfg.DB, id)
+	if err != nil {
+		return AgreementView{}, err
+	}
+	return r.view(), nil
+}
+
+// AgreementList filters by status / counterparty, newest valid_from first.
+func (s *Service) AgreementList(ctx context.Context, status, counterparty string, limit int) ([]AgreementView, error) {
+	q := s.cfg.DB.WithContext(ctx).Model(&agreementRow{})
+	if status != "" {
+		q = q.Where("status = ?", status)
+	}
+	if counterparty != "" {
+		q = q.Where("counterparty_wallet = ?", addr(counterparty))
+	}
+	if limit <= 0 || limit > 500 {
+		limit = 500
+	}
+	var rows []agreementRow
+	if err := q.Order("valid_from DESC").Limit(limit).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	out := make([]AgreementView, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, r.view())
+	}
+	return out, nil
+}

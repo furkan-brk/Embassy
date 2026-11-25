@@ -1,0 +1,272 @@
+package embassyfed
+
+import (
+	"context"
+	"fmt"
+	"net/url"
+	"strings"
+
+	"github.com/agenttale/shared/pkg/embassyports"
+	"github.com/ethereum/go-ethereum/common"
+	"gorm.io/gorm"
+)
+
+// Pairing (F-FED-03, UC-05): requested → trusted → revoked. The registry
+// proves who a node is; trust is a local decision of each side's Admin.
+
+const (
+	kindPairRequest = "pair.request"
+	kindPairAccept  = "pair.accept"
+	kindPairReject  = "pair.reject"
+	kindPairRevoke  = "pair.revoke"
+
+	dirOutbound = "outbound" // we asked
+	dirInbound  = "inbound"  // they asked
+)
+
+type pairRequestBody struct {
+	Endpoint    string `json:"endpoint"` // the requester's /peer base URL
+	DisplayName string `json:"display_name,omitempty"`
+}
+
+func validEndpoint(e string) bool {
+	u, err := url.Parse(strings.TrimSpace(e))
+	return err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != ""
+}
+
+// registryLink fills a link row from the registry (the chain is the source
+// of the peer's keys and endpoint, not the peer's own claim).
+func (s *Service) registryLink(ctx context.Context, wallet string) (*PeerLink, error) {
+	if !common.IsHexAddress(wallet) {
+		return nil, fmt.Errorf("%w: peer wallet", ErrBadInput)
+	}
+	a := common.HexToAddress(wallet)
+	if a == s.cfg.Self {
+		return nil, fmt.Errorf("%w: a node cannot pair with itself", ErrBadInput)
+	}
+	rec, err := s.cfg.Registry.Node(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	frozen, err := s.cfg.Registry.FrozenFinalized(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	if !rec.Active || rec.KeyVersion == 0 || frozen {
+		return nil, ErrNotRegistered
+	}
+	return &PeerLink{PeerWallet: addr(wallet), PeerNodeID: addr(wallet), X25519Pub: hexNo0x(rec.EncPubKey),
+		KeyVersion: int(rec.KeyVersion), BlobEndpoint: rec.BlobEndpoint, DisplayName: rec.DisplayName}, nil
+}
+
+// Pair asks peer `wallet` (reachable at endpoint) to pair.
+func (s *Service) Pair(ctx context.Context, actor, wallet, endpoint string) (*PeerLink, error) {
+	if !validEndpoint(endpoint) {
+		return nil, fmt.Errorf("%w: endpoint must be an http(s) URL", ErrBadInput)
+	}
+	link, err := s.registryLink(ctx, wallet)
+	if err != nil {
+		return nil, err
+	}
+	prev, err := GetPeer(ctx, s.cfg.DB, wallet)
+	if err != nil {
+		return nil, err
+	}
+	if prev != nil && prev.TrustState == TrustTrusted {
+		return prev, nil
+	}
+	link.Endpoint, link.TrustState, link.PairDirection, link.UpdatedAt = strings.TrimRight(endpoint, "/"), TrustPending, dirOutbound, s.now().UnixMilli()
+	err = s.cfg.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := SavePeer(ctx, tx, link); err != nil {
+			return err
+		}
+		_, err := Enqueue(tx, link.PeerWallet, link.Endpoint, kindPairRequest, pairRequestBody{Endpoint: s.cfg.PublicEndpoint})
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	s.notify()
+	s.audit(ctx, EvPeerPairRequested, actor, map[string]string{"peer": link.PeerWallet, "direction": dirOutbound})
+	return link, nil
+}
+
+func (s *Service) onPairRequest(ctx context.Context, m embassyports.PeerMessage) (string, error) {
+	var b pairRequestBody
+	if err := decodeBody(m, &b); err != nil || !validEndpoint(b.Endpoint) {
+		return "pair request needs the requester's endpoint", nil
+	}
+	prev, err := GetPeer(ctx, s.cfg.DB, m.FromNode)
+	if err != nil {
+		return "", err
+	}
+	if prev != nil && prev.TrustState == TrustTrusted {
+		return "", nil // already paired; idempotent
+	}
+	link, err := s.registryLink(ctx, m.FromNode)
+	if err != nil {
+		return "sender is not an active registered node", nil
+	}
+	// Both sides asked at the same time: the incoming request completes ours.
+	if prev != nil && prev.TrustState == TrustPending && prev.PairDirection == dirOutbound {
+		link.PairDirection = dirOutbound
+	} else {
+		link.PairDirection = dirInbound
+	}
+	link.Endpoint, link.TrustState, link.UpdatedAt = strings.TrimRight(b.Endpoint, "/"), TrustPending, s.now().UnixMilli()
+	if err := SavePeer(ctx, s.cfg.DB, link); err != nil {
+		return "", err
+	}
+	s.audit(ctx, EvPeerPairRequested, link.PeerWallet, map[string]string{"peer": link.PeerWallet, "direction": dirInbound})
+	return "", nil
+}
+
+// ConfirmPeer is the Admin's answer to an inbound request (accept or reject).
+func (s *Service) ConfirmPeer(ctx context.Context, actor, wallet string, accept bool) (*PeerLink, error) {
+	p, err := GetPeer(ctx, s.cfg.DB, wallet)
+	if err != nil {
+		return nil, err
+	}
+	if p == nil {
+		return nil, ErrPeerNotFound
+	}
+	if p.TrustState != TrustPending {
+		return nil, fmt.Errorf("%w: peer is %s", ErrBadState, p.TrustState)
+	}
+	kind, ev := kindPairReject, EvPeerRejected
+	p.TrustState = TrustRejected
+	if accept {
+		kind, ev = kindPairAccept, EvPeerPaired
+		p.TrustState = TrustTrusted
+		t := s.now().UnixMilli()
+		p.PairedAt = &t
+	}
+	p.UpdatedAt = s.now().UnixMilli()
+	err = s.cfg.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := SavePeer(ctx, tx, p); err != nil {
+			return err
+		}
+		_, err := Enqueue(tx, p.PeerWallet, p.Endpoint, kind, struct{}{})
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	s.notify()
+	s.audit(ctx, ev, actor, map[string]string{"peer": p.PeerWallet})
+	return p, nil
+}
+
+func (s *Service) onPairAnswer(ctx context.Context, m embassyports.PeerMessage, accepted bool) (string, error) {
+	p, err := GetPeer(ctx, s.cfg.DB, m.FromNode)
+	if err != nil {
+		return "", err
+	}
+	if p == nil || p.PairDirection != dirOutbound || (p.TrustState != TrustPending && !(accepted && p.TrustState == TrustTrusted)) {
+		return "no pairing request is pending for this peer", nil
+	}
+	ev := EvPeerRejected
+	p.TrustState = TrustRejected
+	if accepted {
+		ev = EvPeerPaired
+		p.TrustState = TrustTrusted
+		t := s.now().UnixMilli()
+		p.PairedAt = &t
+	}
+	p.UpdatedAt = s.now().UnixMilli()
+	if err := SavePeer(ctx, s.cfg.DB, p); err != nil {
+		return "", err
+	}
+	s.audit(ctx, ev, p.PeerWallet, map[string]string{"peer": p.PeerWallet})
+	return "", nil
+}
+
+// suspendAgreements marks every agreement with peer suspended (revocation).
+func (s *Service) suspendAgreements(ctx context.Context, tx *gorm.DB, peer, actor string) error {
+	var ids []string
+	if err := tx.Raw(`SELECT agreement_id FROM embassy_report_agreements WHERE counterparty_wallet = ? AND suspended = ?
+		AND status IN ('proposed','active')`, addr(peer), false).Scan(&ids).Error; err != nil {
+		return err
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	if err := tx.Exec(`UPDATE embassy_report_agreements SET suspended = ?, version = version + 1
+		WHERE agreement_id IN ?`, true, ids).Error; err != nil {
+		return err
+	}
+	for _, id := range ids {
+		s.audit(ctx, EvAgreementSuspended, actor, map[string]string{"agreement": id, "peer": addr(peer), "reason": "peer revoked"})
+	}
+	return nil
+}
+
+// RevokePeer ends trust in peer at once (one-sided) and suspends every open
+// agreement with it; the peer is told (best effort, via the outbox).
+func (s *Service) RevokePeer(ctx context.Context, actor, wallet string) error {
+	p, err := GetPeer(ctx, s.cfg.DB, wallet)
+	if err != nil {
+		return err
+	}
+	if p == nil {
+		return ErrPeerNotFound
+	}
+	if p.TrustState == TrustRevoked {
+		return nil
+	}
+	notify := p.TrustState == TrustTrusted
+	p.TrustState, p.UpdatedAt = TrustRevoked, s.now().UnixMilli()
+	err = s.cfg.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := SavePeer(ctx, tx, p); err != nil {
+			return err
+		}
+		if err := s.suspendAgreements(ctx, tx, p.PeerWallet, actor); err != nil {
+			return err
+		}
+		if notify {
+			_, err := Enqueue(tx, p.PeerWallet, p.Endpoint, kindPairRevoke, struct{}{})
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	s.notify()
+	s.audit(ctx, EvPeerRevoked, actor, map[string]string{"peer": p.PeerWallet})
+	return nil
+}
+
+func (s *Service) onPairRevoke(ctx context.Context, m embassyports.PeerMessage) (string, error) {
+	p, err := GetPeer(ctx, s.cfg.DB, m.FromNode)
+	if err != nil {
+		return "", err
+	}
+	if p == nil {
+		return "", nil
+	}
+	p.TrustState, p.UpdatedAt = TrustRevoked, s.now().UnixMilli()
+	err = s.cfg.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := SavePeer(ctx, tx, p); err != nil {
+			return err
+		}
+		return s.suspendAgreements(ctx, tx, p.PeerWallet, p.PeerWallet)
+	})
+	if err != nil {
+		return "", err
+	}
+	s.audit(ctx, EvPeerRevoked, p.PeerWallet, map[string]string{"peer": p.PeerWallet, "by": "peer"})
+	return "", nil
+}
+
+// Peers lists the link rows.
+func (s *Service) Peers(ctx context.Context) ([]PeerLink, error) { return ListPeers(ctx, s.cfg.DB) }
+
+// Peer returns one link row.
+func (s *Service) Peer(ctx context.Context, wallet string) (*PeerLink, error) {
+	p, err := GetPeer(ctx, s.cfg.DB, wallet)
+	if err == nil && p == nil {
+		err = ErrPeerNotFound
+	}
+	return p, err
+}
