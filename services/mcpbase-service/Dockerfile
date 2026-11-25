@@ -33,7 +33,10 @@ COPY --from=builder /out/service .
 ARG SOURCE_COMMIT=unknown
 COPY licenses/ /licenses/
 RUN printf 'Agent Tale source: https://github.com/furkan-brk/Agent-Tale/tree/%s\n' "$SOURCE_COMMIT" > /licenses/SOURCE
-RUN chown appuser:appgroup ./service
+# The node opens its keyring under STATE_DIR at start (F-STO-05): both the
+# default (./mcpbase-state under /app) and the compose volume (/data) must be
+# writable by appuser. A fresh named volume copies /data's ownership.
+RUN mkdir -p /app/mcpbase-state /data && chown -R appuser:appgroup /app /data
 USER appuser
 EXPOSE 8090
 ENV GOMEMLIMIT=64MiB GOGC=50
