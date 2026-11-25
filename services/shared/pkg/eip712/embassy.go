@@ -58,6 +58,13 @@ var (
 	ReportApprovalType = Type{Name: "ReportApproval", Fields: []Field{
 		{"agreementId", "bytes32"}, {"reportId", "bytes32"}, {"contentHash", "bytes32"}, {"deadline", "uint256"},
 	}}
+	// ReportDecisionType is off-chain (F-DLV-02): the node verifies the
+	// Officer's reject / reject_rerun; approve uses ReportApprovalType,
+	// which the contract checks.
+	ReportDecisionType = Type{Name: "ReportDecision", Fields: []Field{
+		{"agreementId", "bytes32"}, {"reportId", "bytes32"}, {"contentHash", "bytes32"}, {"decision", "uint8"},
+		{"reasonHash", "bytes32"}, {"deadline", "uint256"},
+	}}
 	BlobFetchType = Type{Name: "BlobFetch", Fields: []Field{
 		{"jobId", "uint256"}, {"blobId", "bytes32"}, {"kind", "uint8"}, {"ts", "uint64"},
 	}}
@@ -114,6 +121,18 @@ func AgreementDecisionDigest(d Domain, agreementID, termsHash [32]byte, decision
 // ReportApprovalDigest — provider officer approves a report for anchoring (K-11: reportId is signed).
 func ReportApprovalDigest(d Domain, agreementID, reportID, contentHash [32]byte, deadline *big.Int) (common.Hash, error) {
 	return Digest(d, ReportApprovalType, agreementID, reportID, contentHash, deadline)
+}
+
+// ReportDecision values (ReportDecisionType.decision).
+const (
+	ReportDecisionReject      uint8 = 2
+	ReportDecisionRejectRerun uint8 = 3
+)
+
+// ReportDecisionDigest — provider officer rejects a report (reasonHash =
+// keccak256 of the reason text).
+func ReportDecisionDigest(d Domain, agreementID, reportID, contentHash [32]byte, decision uint8, reasonHash [32]byte, deadline *big.Int) (common.Hash, error) {
+	return Digest(d, ReportDecisionType, agreementID, reportID, contentHash, decision, reasonHash, deadline)
 }
 
 // BlobFetchDigest — a node asks a peer for a job blob.

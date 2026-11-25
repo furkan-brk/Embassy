@@ -68,7 +68,7 @@ func (f *Field) UnmarshalJSON(b []byte) error {
 var typesByName = map[string]Type{
 	"RegisterNode": RegisterNodeType, "SetOfficer": SetOfficerType, "FreezeNode": FreezeNodeType,
 	"ProposeAgreement": ProposeAgreementType, "AgreementDecision": AgreementDecisionType,
-	"ReportApproval": ReportApprovalType, "BlobFetch": BlobFetchType,
+	"ReportApproval": ReportApprovalType, "BlobFetch": BlobFetchType, "ReportDecision": ReportDecisionType,
 }
 
 // messageValues converts the JSON message to Go values in field order.

@@ -21,6 +21,16 @@ const AGREEMENTS = "0x2222222222222222222222222222222222222222";
 const JOBS = "0x3333333333333333333333333333333333333333";
 const PEER = "0x00000000000000000000000000000000000000bb";
 
+// Off-chain only (F-DLV-02): the Officer's reject / reject_rerun decision is
+// verified by the node, not by a contract, but uses the agreements domain.
+const DECISION_TYPES = {
+  ReportDecision: [
+    { name: "agreementId", type: "bytes32" }, { name: "reportId", type: "bytes32" },
+    { name: "contentHash", type: "bytes32" }, { name: "decision", type: "uint8" },
+    { name: "reasonHash", type: "bytes32" }, { name: "deadline", type: "uint256" },
+  ],
+};
+
 const BLOB_TYPES = {
   BlobFetch: [
     { name: "jobId", type: "uint256" }, { name: "blobId", type: "bytes32" },
@@ -79,6 +89,11 @@ function build() {
   }
   v.push(vector("report_approval", A, AGREEMENT_TYPES, "ReportApproval",
     { agreementId, reportId: h("report/vector-1"), contentHash: h("content/vector-1"), deadline }, KEYS.officer));
+  for (const [label, decision] of [["reject", 2], ["reject_rerun", 3]]) {
+    v.push(vector("report_decision_" + label, A, DECISION_TYPES, "ReportDecision",
+      { agreementId, reportId: h("report/vector-1"), contentHash: h("content/vector-1"), decision,
+        reasonHash: h("reason/vector-1"), deadline }, KEYS.officer));
+  }
   v.push(vector("blob_fetch", B, BLOB_TYPES, "BlobFetch",
     { jobId: "115792089237316195423570985008687907853269984665640564039457584007913129639935",
       blobId: h("blob/vector-1"), kind: 1, ts: "1798761600" }, KEYS.node));

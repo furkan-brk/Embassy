@@ -467,6 +467,112 @@
       "signature": "0xf4205e5803bceb48d40a4998b4538f28cea131ce82d0aa04a3418c491ff2d0de573d02ae83e0edb6e89e9067f3b9dcdaf15d2dc48f038126c0185f5133d685ca1c"
     },
     {
+      "name": "report_decision_reject",
+      "domain": {
+        "name": "EmbassyAgreements",
+        "version": "1",
+        "chainId": 10143,
+        "verifyingContract": "0x2222222222222222222222222222222222222222"
+      },
+      "primaryType": "ReportDecision",
+      "types": {
+        "ReportDecision": [
+          {
+            "name": "agreementId",
+            "type": "bytes32"
+          },
+          {
+            "name": "reportId",
+            "type": "bytes32"
+          },
+          {
+            "name": "contentHash",
+            "type": "bytes32"
+          },
+          {
+            "name": "decision",
+            "type": "uint8"
+          },
+          {
+            "name": "reasonHash",
+            "type": "bytes32"
+          },
+          {
+            "name": "deadline",
+            "type": "uint256"
+          }
+        ]
+      },
+      "message": {
+        "agreementId": "0x713936c6fd07db8ecf084eac84e996205eb9438fdd19650b819a6b3928915312",
+        "reportId": "0x3201c9d60f6cd12d12342a3eae872e483756a116545b1d98382d61e5b85018ad",
+        "contentHash": "0x384d7bb8d38b66ffbcce605c69d2db23447380b672a87f320f58629bc4650281",
+        "decision": 2,
+        "reasonHash": "0xb294385c5abd6391928b3c6937723c3b90b83ac52ef8d2b0de8d0a6d1b0fbb30",
+        "deadline": "1798761600"
+      },
+      "encodeType": "ReportDecision(bytes32 agreementId,bytes32 reportId,bytes32 contentHash,uint8 decision,bytes32 reasonHash,uint256 deadline)",
+      "typeHash": "0x0ca2fbe60909d9c4635bf5ac72e8a7afcc54332c81a378005c38768ba02c754b",
+      "domainSeparator": "0x111bf37484b0e3ed33fcd6e0c538e2d943e793f5a121f05f085a935d5f82e526",
+      "structHash": "0x122383a9d6b5058cbfe47dc4cbfcb9ad953ac00699c2762539fe56023349a6bc",
+      "digest": "0x3fe7b21de6c4d67379a8a03995488901d2820a9d47386db5798cd3bac7de1b47",
+      "signer": "0x3303Ef23F8b37b187eF69156bDD33F9013C089E6",
+      "signature": "0xae0308a0d1957002a691e5c92d928aa70ca4400d268a15ff988198024f75ddc155e5bf1692849135cbc1b1272395e6eed5ed17ff7abf5d4410e7f753168425e11c"
+    },
+    {
+      "name": "report_decision_reject_rerun",
+      "domain": {
+        "name": "EmbassyAgreements",
+        "version": "1",
+        "chainId": 10143,
+        "verifyingContract": "0x2222222222222222222222222222222222222222"
+      },
+      "primaryType": "ReportDecision",
+      "types": {
+        "ReportDecision": [
+          {
+            "name": "agreementId",
+            "type": "bytes32"
+          },
+          {
+            "name": "reportId",
+            "type": "bytes32"
+          },
+          {
+            "name": "contentHash",
+            "type": "bytes32"
+          },
+          {
+            "name": "decision",
+            "type": "uint8"
+          },
+          {
+            "name": "reasonHash",
+            "type": "bytes32"
+          },
+          {
+            "name": "deadline",
+            "type": "uint256"
+          }
+        ]
+      },
+      "message": {
+        "agreementId": "0x713936c6fd07db8ecf084eac84e996205eb9438fdd19650b819a6b3928915312",
+        "reportId": "0x3201c9d60f6cd12d12342a3eae872e483756a116545b1d98382d61e5b85018ad",
+        "contentHash": "0x384d7bb8d38b66ffbcce605c69d2db23447380b672a87f320f58629bc4650281",
+        "decision": 3,
+        "reasonHash": "0xb294385c5abd6391928b3c6937723c3b90b83ac52ef8d2b0de8d0a6d1b0fbb30",
+        "deadline": "1798761600"
+      },
+      "encodeType": "ReportDecision(bytes32 agreementId,bytes32 reportId,bytes32 contentHash,uint8 decision,bytes32 reasonHash,uint256 deadline)",
+      "typeHash": "0x0ca2fbe60909d9c4635bf5ac72e8a7afcc54332c81a378005c38768ba02c754b",
+      "domainSeparator": "0x111bf37484b0e3ed33fcd6e0c538e2d943e793f5a121f05f085a935d5f82e526",
+      "structHash": "0x0557fed29dacac323c5c4e2d791054f612c772bb7498c81b8ed4a1ed8678d837",
+      "digest": "0x2825877bea803d473a66a5fbed9ac6f9264221dc42331995bb4bd785c65f3c68",
+      "signer": "0x3303Ef23F8b37b187eF69156bDD33F9013C089E6",
+      "signature": "0x57cf3a89dd63c357910d0175c8af9c4a4eb30e0518d895861a0ffc19f96a19eb55a2956c800ed43028dfae8075376082d09a19ff9b247ba108e650411360ace21b"
+    },
+    {
       "name": "blob_fetch",
       "domain": {
         "name": "AgentTaleEmbassy",

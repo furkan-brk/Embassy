@@ -1,0 +1,181 @@
+/// EIP-712 typed-data hashing for the Embassy messages the Officer signs
+/// (ADR-K02, F-DLV-02). Byte-identical with Go `shared/pkg/eip712` and ethers
+/// through `contracts/test/vectors/eip712.json`.
+///
+/// The app hands the typed data to the wallet (eth_signTypedData_v4) and
+/// uses [embassyEip712Digest] to show and check what is being signed.
+library;
+
+import 'dart:typed_data';
+
+import 'embassy_keccak.dart';
+
+/// One struct field.
+class EmbassyTypedField {
+  const EmbassyTypedField(this.name, this.type);
+  final String name;
+  final String type;
+}
+
+/// An EIP-712 domain (name, version, chainId, verifyingContract).
+class EmbassyEip712Domain {
+  const EmbassyEip712Domain({
+    required this.name,
+    required this.version,
+    required this.chainId,
+    required this.verifyingContract,
+  });
+  final String name;
+  final String version;
+  final int chainId;
+  final String verifyingContract;
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'version': version,
+        'chainId': chainId,
+        'verifyingContract': verifyingContract,
+      };
+}
+
+const _domainFields = [
+  EmbassyTypedField('name', 'string'),
+  EmbassyTypedField('version', 'string'),
+  EmbassyTypedField('chainId', 'uint256'),
+  EmbassyTypedField('verifyingContract', 'address'),
+];
+
+/// ReportApproval — checked by EmbassyAgreements.anchorReport.
+const embassyReportApprovalFields = [
+  EmbassyTypedField('agreementId', 'bytes32'),
+  EmbassyTypedField('reportId', 'bytes32'),
+  EmbassyTypedField('contentHash', 'bytes32'),
+  EmbassyTypedField('deadline', 'uint256'),
+];
+
+/// ReportDecision — off-chain reject / reject_rerun, checked by the node.
+const embassyReportDecisionFields = [
+  EmbassyTypedField('agreementId', 'bytes32'),
+  EmbassyTypedField('reportId', 'bytes32'),
+  EmbassyTypedField('contentHash', 'bytes32'),
+  EmbassyTypedField('decision', 'uint8'),
+  EmbassyTypedField('reasonHash', 'bytes32'),
+  EmbassyTypedField('deadline', 'uint256'),
+];
+
+/// `Name(type1 name1,…)` — single-struct types only (no nesting).
+String embassyEncodeType(String name, List<EmbassyTypedField> fields) =>
+    '$name(${fields.map((f) => '${f.type} ${f.name}').join(',')})';
+
+Uint8List _hexBytes(String s) {
+  var h = s.trim().toLowerCase();
+  if (h.startsWith('0x')) h = h.substring(2);
+  if (h.length.isOdd) h = '0$h';
+  final out = Uint8List(h.length ~/ 2);
+  for (var i = 0; i < out.length; i++) {
+    out[i] = int.parse(h.substring(2 * i, 2 * i + 2), radix: 16);
+  }
+  return out;
+}
+
+Uint8List _word(BigInt v) {
+  if (v.isNegative || v.bitLength > 256) {
+    throw ArgumentError('value does not fit uint256: $v');
+  }
+  final out = Uint8List(32);
+  var x = v;
+  for (var i = 31; i >= 0; i--) {
+    out[i] = (x & BigInt.from(0xFF)).toInt();
+    x = x >> 8;
+  }
+  return out;
+}
+
+BigInt _bigInt(Object? v) {
+  if (v is BigInt) return v;
+  if (v is int) return BigInt.from(v);
+  if (v is num) return BigInt.from(v);
+  if (v is String) return BigInt.parse(v);
+  throw ArgumentError('not an integer: $v');
+}
+
+Uint8List _encodeValue(String type, Object? v) {
+  if (type == 'string') return embassyKeccak256Utf8(v as String);
+  if (type == 'bool') return _word((v as bool) ? BigInt.one : BigInt.zero);
+  if (type == 'address') {
+    final b = _hexBytes(v as String);
+    if (b.length != 20) throw ArgumentError('bad address $v');
+    return Uint8List(32)..setRange(12, 32, b);
+  }
+  if (type == 'bytes32') {
+    final b = _hexBytes(v as String);
+    if (b.length != 32) throw ArgumentError('bad bytes32 $v');
+    return b;
+  }
+  if (type.startsWith('uint')) {
+    final bits = int.parse(type.substring(4));
+    final n = _bigInt(v);
+    if (n.bitLength > bits) throw ArgumentError('$v does not fit $type');
+    return _word(n);
+  }
+  throw ArgumentError('unsupported EIP-712 type $type');
+}
+
+/// hashStruct(name, fields, values).
+Uint8List embassyHashStruct(
+  String name,
+  List<EmbassyTypedField> fields,
+  Map<String, Object?> values,
+) {
+  final b = BytesBuilder(copy: false)
+    ..add(embassyKeccak256Utf8(embassyEncodeType(name, fields)));
+  for (final f in fields) {
+    if (!values.containsKey(f.name)) {
+      throw ArgumentError('missing field ${f.name}');
+    }
+    b.add(_encodeValue(f.type, values[f.name]));
+  }
+  return embassyKeccak256(b.toBytes());
+}
+
+/// The domain separator.
+Uint8List embassyDomainSeparator(EmbassyEip712Domain d) =>
+    embassyHashStruct('EIP712Domain', _domainFields, d.toJson());
+
+/// keccak256(0x1901 ‖ domainSeparator ‖ hashStruct(message)).
+Uint8List embassyEip712Digest(
+  EmbassyEip712Domain domain,
+  String name,
+  List<EmbassyTypedField> fields,
+  Map<String, Object?> values,
+) {
+  final b = BytesBuilder(copy: false)
+    ..add(const [0x19, 0x01])
+    ..add(embassyDomainSeparator(domain))
+    ..add(embassyHashStruct(name, fields, values));
+  return embassyKeccak256(b.toBytes());
+}
+
+/// eth_signTypedData_v4 payload for one struct.
+Map<String, dynamic> embassyTypedData(
+  EmbassyEip712Domain domain,
+  String name,
+  List<EmbassyTypedField> fields,
+  Map<String, Object?> values,
+) =>
+    {
+      'types': {
+        'EIP712Domain': [
+          for (final f in _domainFields) {'name': f.name, 'type': f.type},
+        ],
+        name: [
+          for (final f in fields) {'name': f.name, 'type': f.type},
+        ],
+      },
+      'primaryType': name,
+      'domain': domain.toJson(),
+      'message': {
+        for (final e in values.entries)
+          e.key: e.value is BigInt ? e.value.toString() : e.value,
+      },
+    };
