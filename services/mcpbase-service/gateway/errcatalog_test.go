@@ -50,6 +50,11 @@ func TestFGW07_Step1_AllCatalogEntriesValidAndLocalized(t *testing.T) {
 		ErrCodeInternal,
 		ErrCodePassphraseIncorrect,
 		ErrCodeVaultLocked,
+		ErrCodeForbidden,
+		ErrCodeConflict,
+		ErrCodeUpstreamFailed,
+		ErrCodeServiceUnavailable,
+		ErrCodeUpstreamTimeout,
 	}
 
 	entries := CatalogEntries()
@@ -156,5 +161,35 @@ func TestFGW07_Step3_CatalogJSONExportMatchesCommittedFile(t *testing.T) {
 	if !bytes.Equal(normExported, normCommitted) {
 		t.Fatalf("testdata/error_catalogue.json is out of sync with errcatalog.go!\ngot:\n%s\nwant:\n%s",
 			string(normCommitted), string(normExported))
+	}
+}
+
+// F-GW-07: every status maps to a catalogue code whose entry has that status
+// (so a platform response's status and code never disagree), and the
+// detailed body keeps 4xx text, hides 500 detail and keeps a domain code.
+func TestCodeForStatusAndDetailedBody(t *testing.T) {
+	for _, st := range []int{400, 401, 403, 404, 405, 409, 413, 429, 502, 503, 504, 500} {
+		code := CodeForStatus(st)
+		status, _ := LookupError(code, "", "r")
+		if status != st {
+			t.Errorf("status %d -> %s whose entry is %d", st, code, status)
+		}
+	}
+	if CodeForStatus(418) != ErrCodeBadRequest || CodeForStatus(599) != ErrCodeInternal {
+		t.Fatal("fallbacks")
+	}
+	req := httptest.NewRequest(http.MethodGet, "/x", nil)
+	req.Header.Set("Accept-Language", "tr-TR")
+	b := DetailedErrorBody(httptest.NewRecorder(), req, 400, "", "spec has no paths")
+	if b.Code != ErrCodeBadRequest || b.Error != "spec has no paths" || b.RequestID == "" || b.NextStep == "" {
+		t.Fatalf("4xx body: %+v", b)
+	}
+	b = DetailedErrorBody(httptest.NewRecorder(), req, 500, "", "pq: password authentication failed")
+	if strings.Contains(b.Error+b.Message, "pq:") {
+		t.Fatalf("500 detail leaked: %+v", b)
+	}
+	b = DetailedErrorBody(httptest.NewRecorder(), req, 409, "scope_mismatch", "list does not hash")
+	if b.Code != "scope_mismatch" || b.Error != "list does not hash" {
+		t.Fatalf("domain code: %+v", b)
 	}
 }

@@ -47,11 +47,19 @@ const (
 	ErrCodePassphraseTooShort  = "PASSPHRASE_TOO_SHORT"
 	ErrCodePassphraseIncorrect = "PASSPHRASE_INCORRECT"
 	ErrCodeVaultLocked         = "VAULT_LOCKED"
-	ErrCodeNotFound            = "NOT_FOUND"
-	ErrCodeBadRequest          = "BAD_REQUEST"
-	ErrCodeMethodNotAllowed    = "METHOD_NOT_ALLOWED"
-	ErrCodeConfigInvalid       = "CONFIG_INVALID"
-	ErrCodeInternal            = "INTERNAL"
+
+	// Generic codes for platform-side (embassy-service) responses that have
+	// no domain code: one per HTTP status class (F-GW-07, z8tj1j3ra9).
+	ErrCodeForbidden          = "FORBIDDEN"
+	ErrCodeConflict           = "CONFLICT"
+	ErrCodeUpstreamFailed     = "UPSTREAM_FAILED"
+	ErrCodeServiceUnavailable = "SERVICE_UNAVAILABLE"
+	ErrCodeUpstreamTimeout    = "UPSTREAM_TIMEOUT"
+	ErrCodeNotFound           = "NOT_FOUND"
+	ErrCodeBadRequest         = "BAD_REQUEST"
+	ErrCodeMethodNotAllowed   = "METHOD_NOT_ALLOWED"
+	ErrCodeConfigInvalid      = "CONFIG_INVALID"
+	ErrCodeInternal           = "INTERNAL"
 )
 
 // Typed Err* sentinels corresponding to each catalogue code (Plan §8 F-GW-07).
@@ -82,6 +90,11 @@ var (
 	ErrPassphraseTooShort  = &CatalogError{Code: ErrCodePassphraseTooShort}
 	ErrPassphraseIncorrect = &CatalogError{Code: ErrCodePassphraseIncorrect}
 	ErrVaultLocked         = &CatalogError{Code: ErrCodeVaultLocked}
+	ErrForbidden           = &CatalogError{Code: ErrCodeForbidden}
+	ErrConflict            = &CatalogError{Code: ErrCodeConflict}
+	ErrUpstreamFailed      = &CatalogError{Code: ErrCodeUpstreamFailed}
+	ErrServiceUnavailable  = &CatalogError{Code: ErrCodeServiceUnavailable}
+	ErrUpstreamTimeout     = &CatalogError{Code: ErrCodeUpstreamTimeout}
 	ErrNotFound            = &CatalogError{Code: ErrCodeNotFound}
 	ErrBadRequest          = &CatalogError{Code: ErrCodeBadRequest}
 	ErrMethodNotAllowed    = &CatalogError{Code: ErrCodeMethodNotAllowed}
@@ -345,6 +358,46 @@ var defaultCatalog = map[string]CatalogEntry{
 		MessageTR:  "Düğüm kasası kilitli.",
 		NextStepTR: "Kasayı düğüm parolasıyla açın (POST /setup/unlock).",
 	},
+	ErrCodeForbidden: {
+		Code:       ErrCodeForbidden,
+		HTTPStatus: http.StatusForbidden,
+		MessageEN:  "You are not allowed to do this.",
+		NextStepEN: "Sign in with an account that has the required permission.",
+		MessageTR:  "Bu işlem için yetkiniz yok.",
+		NextStepTR: "Gerekli yetkiye sahip bir hesapla giriş yapın.",
+	},
+	ErrCodeConflict: {
+		Code:       ErrCodeConflict,
+		HTTPStatus: http.StatusConflict,
+		MessageEN:  "The request conflicts with the current state.",
+		NextStepEN: "Reload the item and try again.",
+		MessageTR:  "İstek mevcut durumla çakışıyor.",
+		NextStepTR: "Kaydı yenileyip tekrar deneyin.",
+	},
+	ErrCodeUpstreamFailed: {
+		Code:       ErrCodeUpstreamFailed,
+		HTTPStatus: http.StatusBadGateway,
+		MessageEN:  "An upstream service returned an error.",
+		NextStepEN: "Try again later; if it persists, check the upstream service.",
+		MessageTR:  "Bağlı bir servis hata döndürdü.",
+		NextStepTR: "Daha sonra tekrar deneyin; sürerse bağlı servisi kontrol edin.",
+	},
+	ErrCodeServiceUnavailable: {
+		Code:       ErrCodeServiceUnavailable,
+		HTTPStatus: http.StatusServiceUnavailable,
+		MessageEN:  "This feature is not available right now.",
+		NextStepEN: "Check the service configuration or try again later.",
+		MessageTR:  "Bu özellik şu an kullanılamıyor.",
+		NextStepTR: "Servis yapılandırmasını kontrol edin ya da daha sonra tekrar deneyin.",
+	},
+	ErrCodeUpstreamTimeout: {
+		Code:       ErrCodeUpstreamTimeout,
+		HTTPStatus: http.StatusGatewayTimeout,
+		MessageEN:  "An upstream service did not answer in time.",
+		NextStepEN: "Try again later.",
+		MessageTR:  "Bağlı bir servis zamanında yanıt vermedi.",
+		NextStepTR: "Daha sonra tekrar deneyin.",
+	},
 	ErrCodeConfigInvalid: {
 		Code:       ErrCodeConfigInvalid,
 		HTTPStatus: http.StatusInternalServerError,
@@ -458,6 +511,66 @@ func WriteCatalogError(w http.ResponseWriter, r *http.Request, code string) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(body)
+}
+
+// CodeForStatus is the generic catalogue code for an HTTP error status, used
+// where a response has no domain code (F-GW-07).
+func CodeForStatus(status int) string {
+	switch status {
+	case http.StatusBadRequest, http.StatusUnprocessableEntity:
+		return ErrCodeBadRequest
+	case http.StatusUnauthorized:
+		return ErrCodeAuthFailed
+	case http.StatusForbidden:
+		return ErrCodeForbidden
+	case http.StatusNotFound:
+		return ErrCodeNotFound
+	case http.StatusMethodNotAllowed:
+		return ErrCodeMethodNotAllowed
+	case http.StatusConflict:
+		return ErrCodeConflict
+	case http.StatusRequestEntityTooLarge:
+		return ErrCodePayloadTooLarge
+	case http.StatusTooManyRequests:
+		return ErrCodeRateLimited
+	case http.StatusBadGateway:
+		return ErrCodeUpstreamFailed
+	case http.StatusServiceUnavailable:
+		return ErrCodeServiceUnavailable
+	case http.StatusGatewayTimeout:
+		return ErrCodeUpstreamTimeout
+	}
+	if status >= 400 && status < 500 {
+		return ErrCodeBadRequest
+	}
+	return ErrCodeInternal
+}
+
+// DetailedErrorBody is the catalogue body for a response that keeps its own
+// HTTP status, its specific (content-free) text in Error, and optionally a
+// domain code instead of the generic one. It is the bridge for services
+// whose clients already read "error" / domain "code" (embassy-service).
+// For 500 the detail is logged with the request id and never returned.
+func DetailedErrorBody(w http.ResponseWriter, r *http.Request, status int, domainCode, detail string) ErrorBody {
+	reqID := ensureRequestID(w, r)
+	lang := ""
+	if r != nil {
+		lang = r.Header.Get("Accept-Language")
+	}
+	generic := CodeForStatus(status)
+	_, body := LookupError(generic, lang, reqID)
+	if domainCode != "" {
+		body.Code = domainCode
+	}
+	switch {
+	case status >= 500 && status != http.StatusBadGateway && status != http.StatusServiceUnavailable && status != http.StatusGatewayTimeout:
+		if detail != "" {
+			log.Printf("[catalog] 5xx code=%s request_id=%s detail=%s", body.Code, reqID, detail)
+		}
+	case detail != "":
+		body.Error = detail
+	}
+	return body
 }
 
 // WriteError maps any Go error (including *CatalogError, http.MaxBytesError, or

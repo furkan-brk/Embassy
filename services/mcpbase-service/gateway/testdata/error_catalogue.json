@@ -40,6 +40,22 @@
     "next_step_tr": "Düğüm kaydında adı geçen ayarı düzeltip düğümü yeniden başlatın."
   },
   {
+    "code": "CONFLICT",
+    "http_status": 409,
+    "message_en": "The request conflicts with the current state.",
+    "next_step_en": "Reload the item and try again.",
+    "message_tr": "İstek mevcut durumla çakışıyor.",
+    "next_step_tr": "Kaydı yenileyip tekrar deneyin."
+  },
+  {
+    "code": "FORBIDDEN",
+    "http_status": 403,
+    "message_en": "You are not allowed to do this.",
+    "next_step_en": "Sign in with an account that has the required permission.",
+    "message_tr": "Bu işlem için yetkiniz yok.",
+    "next_step_tr": "Gerekli yetkiye sahip bir hesapla giriş yapın."
+  },
+  {
     "code": "FORBIDDEN_ROUTE",
     "http_status": 403,
     "message_en": "Route is not accessible on this port.",
@@ -168,6 +184,14 @@
     "next_step_tr": "Ayarlar \u003e RPC adresini kontrol edin."
   },
   {
+    "code": "SERVICE_UNAVAILABLE",
+    "http_status": 503,
+    "message_en": "This feature is not available right now.",
+    "next_step_en": "Check the service configuration or try again later.",
+    "message_tr": "Bu özellik şu an kullanılamıyor.",
+    "next_step_tr": "Servis yapılandırmasını kontrol edin ya da daha sonra tekrar deneyin."
+  },
+  {
     "code": "SETUP_INVALID_STATE",
     "http_status": 409,
     "message_en": "Setup operation is not permitted in the current node state.",
@@ -230,6 +254,22 @@
     "next_step_en": "Upgrade the node.",
     "message_tr": "Peer API sürümü desteklenmiyor.",
     "next_step_tr": "Düğüm yazılımını güncelleyin."
+  },
+  {
+    "code": "UPSTREAM_FAILED",
+    "http_status": 502,
+    "message_en": "An upstream service returned an error.",
+    "next_step_en": "Try again later; if it persists, check the upstream service.",
+    "message_tr": "Bağlı bir servis hata döndürdü.",
+    "next_step_tr": "Daha sonra tekrar deneyin; sürerse bağlı servisi kontrol edin."
+  },
+  {
+    "code": "UPSTREAM_TIMEOUT",
+    "http_status": 504,
+    "message_en": "An upstream service did not answer in time.",
+    "next_step_en": "Try again later.",
+    "message_tr": "Bağlı bir servis zamanında yanıt vermedi.",
+    "next_step_tr": "Daha sonra tekrar deneyin."
   },
   {
     "code": "VAULT_LOCKED",

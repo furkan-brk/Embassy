@@ -2,6 +2,7 @@ package embassyjobs
 
 import (
 	"errors"
+	"github.com/agenttale/embassy-service/apierr"
 	"io"
 	"net/http"
 	"strconv"
@@ -84,7 +85,7 @@ type submitRequest struct {
 func (h *Handler) submit(c *gin.Context) {
 	var req submitRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "peer and tool are required"})
+		apierr.JSON(c, http.StatusBadRequest, "peer and tool are required")
 		return
 	}
 	wallet := c.GetString("wallet")
@@ -161,7 +162,7 @@ type decideRequest struct {
 func (h *Handler) decide(approve bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if !h.admin(c) {
-			c.JSON(http.StatusForbidden, gin.H{"error": "operator only"})
+			apierr.JSON(c, http.StatusForbidden, "operator only")
 			return
 		}
 		id, ok := parseID(c)
@@ -182,7 +183,7 @@ func (h *Handler) decide(approve bool) gin.HandlerFunc {
 func parseID(c *gin.Context) (uint, bool) {
 	n, err := strconv.ParseUint(c.Param("id"), 10, 32)
 	if err != nil || n == 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid job id"})
+		apierr.JSON(c, http.StatusBadRequest, "invalid job id")
 		return 0, false
 	}
 	return uint(n), true
@@ -192,21 +193,21 @@ func writeErr(c *gin.Context, err error) {
 	var le *LinkOpError
 	switch {
 	case errors.As(err, &le):
-		body := gin.H{"error": le.Msg, "code": le.Code}
+		var extra map[string]any
 		if le.TxHash != "" {
-			body["tx_hash"] = le.TxHash
+			extra = map[string]any{"tx_hash": le.TxHash}
 		}
-		c.JSON(le.Status, body)
+		apierr.Coded(c, le.Status, le.Code, le.Msg, extra)
 	case errors.Is(err, ErrBadRequest):
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		apierr.JSON(c, http.StatusBadRequest, err.Error())
 	case errors.Is(err, ErrNotFound):
-		c.JSON(http.StatusNotFound, gin.H{"error": "job not found"})
+		apierr.JSON(c, http.StatusNotFound, "job not found")
 	case errors.Is(err, ErrConflict):
-		c.JSON(http.StatusConflict, gin.H{"error": "job is not in a state that allows this"})
+		apierr.JSON(c, http.StatusConflict, "job is not in a state that allows this")
 	case errors.Is(err, ErrUnavailable):
-		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "job engine unavailable"})
+		apierr.JSON(c, http.StatusServiceUnavailable, "job engine unavailable")
 	default:
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal error"})
+		apierr.JSON(c, http.StatusInternalServerError, "internal error")
 	}
 }
 
@@ -214,7 +215,7 @@ func writeErr(c *gin.Context, err error) {
 func (h *Handler) operator(next gin.HandlerFunc) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if !h.admin(c) {
-			c.JSON(http.StatusForbidden, gin.H{"error": "operator only", "code": "forbidden"})
+			apierr.Coded(c, http.StatusForbidden, "forbidden", "operator only", nil)
 			return
 		}
 		next(c)
@@ -227,11 +228,11 @@ func (h *Handler) lookupPeer(c *gin.Context) {
 	case err == nil:
 		c.JSON(http.StatusOK, info)
 	case errors.Is(err, ErrBadRequest):
-		c.JSON(http.StatusBadRequest, gin.H{"error": "address must be a node address", "code": "bad_request"})
+		apierr.Coded(c, http.StatusBadRequest, "bad_request", "address must be a node address", nil)
 	case errors.Is(err, ErrPeerNotRegistered):
-		c.JSON(http.StatusNotFound, gin.H{"error": "no node is registered at this address", "code": "peer_not_registered"})
+		apierr.Coded(c, http.StatusNotFound, "peer_not_registered", "no node is registered at this address", nil)
 	default:
-		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "the registry could not be read; try again shortly", "code": "registry_unavailable"})
+		apierr.Coded(c, http.StatusServiceUnavailable, "registry_unavailable", "the registry could not be read; try again shortly", nil)
 	}
 }
 
@@ -253,7 +254,7 @@ func (h *Handler) linkOp(op string, propose bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var req proposeRequest
 		if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid JSON body", "code": "bad_request"})
+			apierr.Coded(c, http.StatusBadRequest, "bad_request", "invalid JSON body", nil)
 			return
 		}
 		peer := c.Param("peer")
@@ -276,7 +277,7 @@ func (h *Handler) linkOp(op string, propose bool) gin.HandlerFunc {
 func (h *Handler) attachScope(c *gin.Context) {
 	var req LinkRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid JSON body", "code": "bad_request"})
+		apierr.Coded(c, http.StatusBadRequest, "bad_request", "invalid JSON body", nil)
 		return
 	}
 	v, err := h.Links.AttachScope(c.Request.Context(), c.GetString("wallet"), c.Param("peer"), req)
@@ -299,7 +300,7 @@ func (h *Handler) listPolicies(c *gin.Context) {
 func (h *Handler) putPolicy(c *gin.Context) {
 	var req PolicyInputRule
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid JSON body"})
+		apierr.JSON(c, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
 	row, err := h.Policies.Put(c.Request.Context(), c.GetString("wallet"), req)
@@ -313,12 +314,12 @@ func (h *Handler) putPolicy(c *gin.Context) {
 func (h *Handler) deletePolicy(c *gin.Context) {
 	n, err := strconv.ParseUint(c.Param("id"), 10, 32)
 	if err != nil || n == 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid policy id"})
+		apierr.JSON(c, http.StatusBadRequest, "invalid policy id")
 		return
 	}
 	if err := h.Policies.Delete(c.Request.Context(), c.GetString("wallet"), uint(n)); err != nil {
 		if errors.Is(err, ErrNotFound) {
-			c.JSON(http.StatusNotFound, gin.H{"error": "policy not found"})
+			apierr.JSON(c, http.StatusNotFound, "policy not found")
 			return
 		}
 		writeErr(c, err)

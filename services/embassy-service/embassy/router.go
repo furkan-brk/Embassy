@@ -1,6 +1,7 @@
 package embassy
 
 import (
+	"github.com/agenttale/embassy-service/apierr"
 	"net/http"
 	"time"
 
@@ -103,7 +104,7 @@ func SetupRouterWithExtra(h *Handler, mh *MCPHandler, isAdmin func(string) bool,
 
 	dbReady := func(c *gin.Context) {
 		if !database.IsReady() {
-			c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{"error": "database not ready"})
+			apierr.Abort(c, http.StatusServiceUnavailable, "database not ready")
 			return
 		}
 		c.Next()

@@ -73,6 +73,11 @@ class EmbassyErrorCatalogue {
   static const String codePassphraseTooShort = 'PASSPHRASE_TOO_SHORT';
   static const String codePassphraseIncorrect = 'PASSPHRASE_INCORRECT';
   static const String codeVaultLocked = 'VAULT_LOCKED';
+  static const String codeForbidden = 'FORBIDDEN';
+  static const String codeConflict = 'CONFLICT';
+  static const String codeUpstreamFailed = 'UPSTREAM_FAILED';
+  static const String codeServiceUnavailable = 'SERVICE_UNAVAILABLE';
+  static const String codeUpstreamTimeout = 'UPSTREAM_TIMEOUT';
   static const String codeNotFound = 'NOT_FOUND';
   static const String codeBadRequest = 'BAD_REQUEST';
   static const String codeMethodNotAllowed = 'METHOD_NOT_ALLOWED';
@@ -130,6 +135,49 @@ class EmbassyErrorCatalogue {
           'Unlock the vault with the node passphrase (POST /setup/unlock).',
       messageTr: 'Düğüm kasası kilitli.',
       nextStepTr: 'Kasayı düğüm parolasıyla açın (POST /setup/unlock).',
+    ),
+    codeForbidden: EmbassyErrorEntry(
+      code: codeForbidden,
+      httpStatus: 403,
+      messageEn: 'You are not allowed to do this.',
+      nextStepEn: 'Sign in with an account that has the required permission.',
+      messageTr: 'Bu işlem için yetkiniz yok.',
+      nextStepTr: 'Gerekli yetkiye sahip bir hesapla giriş yapın.',
+    ),
+    codeConflict: EmbassyErrorEntry(
+      code: codeConflict,
+      httpStatus: 409,
+      messageEn: 'The request conflicts with the current state.',
+      nextStepEn: 'Reload the item and try again.',
+      messageTr: 'İstek mevcut durumla çakışıyor.',
+      nextStepTr: 'Kaydı yenileyip tekrar deneyin.',
+    ),
+    codeUpstreamFailed: EmbassyErrorEntry(
+      code: codeUpstreamFailed,
+      httpStatus: 502,
+      messageEn: 'An upstream service returned an error.',
+      nextStepEn:
+          'Try again later; if it persists, check the upstream service.',
+      messageTr: 'Bağlı bir servis hata döndürdü.',
+      nextStepTr:
+          'Daha sonra tekrar deneyin; sürerse bağlı servisi kontrol edin.',
+    ),
+    codeServiceUnavailable: EmbassyErrorEntry(
+      code: codeServiceUnavailable,
+      httpStatus: 503,
+      messageEn: 'This feature is not available right now.',
+      nextStepEn: 'Check the service configuration or try again later.',
+      messageTr: 'Bu özellik şu an kullanılamıyor.',
+      nextStepTr:
+          'Servis yapılandırmasını kontrol edin ya da daha sonra tekrar deneyin.',
+    ),
+    codeUpstreamTimeout: EmbassyErrorEntry(
+      code: codeUpstreamTimeout,
+      httpStatus: 504,
+      messageEn: 'An upstream service did not answer in time.',
+      nextStepEn: 'Try again later.',
+      messageTr: 'Bağlı bir servis zamanında yanıt vermedi.',
+      nextStepTr: 'Daha sonra tekrar deneyin.',
     ),
     codeConfigInvalid: EmbassyErrorEntry(
       code: codeConfigInvalid,

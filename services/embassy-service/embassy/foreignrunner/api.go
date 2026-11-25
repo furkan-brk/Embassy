@@ -9,6 +9,7 @@ package foreignrunner
 import (
 	"context"
 	"errors"
+	"github.com/agenttale/embassy-service/apierr"
 	"net/http"
 	"time"
 
@@ -40,12 +41,12 @@ func (a *API) Run(c *gin.Context) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, MaxStdinBytes+4<<10)
 	var req RunRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		apierr.JSON(c, http.StatusBadRequest, err.Error())
 		return
 	}
 	res, err := a.r.Run(c.Request.Context(), req)
 	if err != nil {
-		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		apierr.JSON(c, statusFor(err), err.Error())
 		return
 	}
 	c.JSON(http.StatusOK, res)

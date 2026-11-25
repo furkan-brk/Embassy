@@ -2,6 +2,7 @@ package embassyjobs
 
 import (
 	"errors"
+	"github.com/agenttale/embassy-service/apierr"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -36,7 +37,8 @@ func RegisterNodeRoutes(v1 *gin.RouterGroup, h *NodeHandler, authMW gin.HandlerF
 
 func (h *NodeHandler) operatorOnly(c *gin.Context) {
 	if h.IsAdmin == nil || !h.IsAdmin(c.GetString("wallet")) {
-		c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "operator only", "code": "forbidden"})
+		apierr.Coded(c, http.StatusForbidden, "forbidden", "operator only", nil)
+		c.Abort()
 		return
 	}
 	c.Next()
@@ -55,7 +57,7 @@ type registerNodeRequest struct {
 func (h *NodeHandler) register(c *gin.Context) {
 	var req registerNodeRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "displayName and blobEndpoint are required", "code": "invalid_body"})
+		apierr.Coded(c, http.StatusBadRequest, "invalid_body", "displayName and blobEndpoint are required", nil)
 		return
 	}
 	res, err := h.Svc.Register(c.Request.Context(), c.GetString("wallet"), req.DisplayName, req.BlobEndpoint, req.OwnerSignature)
@@ -68,10 +70,10 @@ func (h *NodeHandler) registerTypedData(c *gin.Context) {
 	if err != nil {
 		var ne *NodeError
 		if errors.As(err, &ne) {
-			c.JSON(ne.Status, gin.H{"error": ne.Msg, "code": ne.Code})
+			apierr.Coded(c, ne.Status, ne.Code, ne.Msg, nil)
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "prepare failed", "code": "internal"})
+		apierr.Coded(c, http.StatusInternalServerError, "internal", "prepare failed", nil)
 		return
 	}
 	c.JSON(http.StatusOK, td)
@@ -85,7 +87,7 @@ type updateNodeRequest struct {
 func (h *NodeHandler) update(c *gin.Context) {
 	var req updateNodeRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid JSON body", "code": "invalid_body"})
+		apierr.Coded(c, http.StatusBadRequest, "invalid_body", "invalid JSON body", nil)
 		return
 	}
 	res, err := h.Svc.Update(c.Request.Context(), c.GetString("wallet"), req.DisplayName, req.BlobEndpoint)
@@ -100,7 +102,7 @@ func (h *NodeHandler) rotate(c *gin.Context) {
 	var req rotateKeyRequest
 	if c.Request.ContentLength != 0 {
 		if err := c.ShouldBindJSON(&req); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid JSON body", "code": "invalid_body"})
+			apierr.Coded(c, http.StatusBadRequest, "invalid_body", "invalid JSON body", nil)
 			return
 		}
 	}
@@ -123,14 +125,14 @@ func writeNodeResult(c *gin.Context, res WriteResult, err error) {
 	if err != nil {
 		var ne *NodeError
 		if errors.As(err, &ne) {
-			body := gin.H{"error": ne.Msg, "code": ne.Code}
+			var extra map[string]any
 			if ne.TxHash != "" {
-				body["txHash"] = ne.TxHash
+				extra = map[string]any{"txHash": ne.TxHash}
 			}
-			c.JSON(ne.Status, body)
+			apierr.Coded(c, ne.Status, ne.Code, ne.Msg, extra)
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal error", "code": "internal"})
+		apierr.Coded(c, http.StatusInternalServerError, "internal", "internal error", nil)
 		return
 	}
 	status := http.StatusOK

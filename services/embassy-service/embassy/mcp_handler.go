@@ -3,6 +3,7 @@ package embassy
 import (
 	"context"
 	"encoding/json"
+	"github.com/agenttale/embassy-service/apierr"
 	"io"
 	"net/http"
 
@@ -42,20 +43,20 @@ func (h *MCPHandler) Serve(c *gin.Context) {
 	slug := c.Param("slug")
 	ts, defs, err := h.svc.GetBySlug(slug)
 	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "toolset not found"})
+		apierr.JSON(c, http.StatusNotFound, "toolset not found")
 		return
 	}
 
 	wallet := c.GetString("wallet")
 	admin := h.isAdmin != nil && h.isAdmin(wallet)
 	if ts.Visibility != "published" && wallet != ts.OwnerWallet && !admin {
-		c.JSON(http.StatusNotFound, gin.H{"error": "toolset not found"})
+		apierr.JSON(c, http.StatusNotFound, "toolset not found")
 		return
 	}
 
 	body, err := io.ReadAll(io.LimitReader(c.Request.Body, mcpBodyLimit))
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "unreadable body"})
+		apierr.JSON(c, http.StatusBadRequest, "unreadable body")
 		return
 	}
 

@@ -16,6 +16,7 @@ package embassy
 import (
 	"errors"
 	"fmt"
+	"github.com/agenttale/embassy-service/apierr"
 	"net/http"
 	"regexp"
 	"sort"
@@ -169,7 +170,7 @@ func (s *Service) ResolveForeignCredentials(wallet string, names []string) (valu
 func (h *Handler) ListForeignCredentials(c *gin.Context) {
 	list, err := h.svc.ListForeignCredentials(c.GetString("wallet"))
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not list credentials"})
+		apierr.JSON(c, http.StatusInternalServerError, "could not list credentials")
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"credentials": list})
@@ -181,11 +182,11 @@ func (h *Handler) PutForeignCredential(c *gin.Context) {
 		Value string `json:"value"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body"})
+		apierr.JSON(c, http.StatusBadRequest, "invalid body")
 		return
 	}
 	if err := h.svc.PutForeignCredential(c.GetString("wallet"), c.Param("name"), req.Value); err != nil {
-		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		apierr.JSON(c, statusFor(err), err.Error())
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": "saved"})
@@ -194,7 +195,7 @@ func (h *Handler) PutForeignCredential(c *gin.Context) {
 // DeleteForeignCredential handles DELETE /api/v1/foreign-credentials/:name.
 func (h *Handler) DeleteForeignCredential(c *gin.Context) {
 	if err := h.svc.DeleteForeignCredential(c.GetString("wallet"), c.Param("name")); err != nil {
-		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		apierr.JSON(c, statusFor(err), err.Error())
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": "deleted"})
@@ -210,12 +211,12 @@ func (h *Handler) InternalResolveForeignCredentials(c *gin.Context) {
 		Names  []string `json:"names"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil || strings.TrimSpace(req.Wallet) == "" || len(req.Names) > maxForeignCredentialsPerWallet {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "wallet and at most 50 names are required"})
+		apierr.JSON(c, http.StatusBadRequest, "wallet and at most 50 names are required")
 		return
 	}
 	values, missing, err := h.svc.ResolveForeignCredentials(req.Wallet, req.Names)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not resolve credentials"})
+		apierr.JSON(c, http.StatusInternalServerError, "could not resolve credentials")
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"values": values, "missing": missing})

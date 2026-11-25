@@ -2,6 +2,7 @@ package embassy
 
 import (
 	"errors"
+	"github.com/agenttale/embassy-service/apierr"
 	"log"
 	"net/http"
 	"strconv"
@@ -51,12 +52,12 @@ func statusFor(err error) int {
 func (h *Handler) CreateToolSet(c *gin.Context) {
 	var req ImportRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		apierr.JSON(c, http.StatusBadRequest, err.Error())
 		return
 	}
 	ts, defs, warnings, err := h.svc.ImportFromSpec(c.GetString("wallet"), req)
 	if err != nil {
-		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		apierr.JSON(c, statusFor(err), err.Error())
 		return
 	}
 	for _, w := range warnings {
@@ -124,17 +125,17 @@ func (r *ImportMCPRequest) oauth() *MCPOAuthConfig {
 func (h *Handler) ImportMCPToolSet(c *gin.Context) {
 	var req ImportMCPRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		apierr.JSON(c, http.StatusBadRequest, err.Error())
 		return
 	}
 	hasURL := strings.TrimSpace(req.McpURL) != ""
 	hasCmd := strings.TrimSpace(req.Command) != ""
 	switch {
 	case hasURL && hasCmd:
-		c.JSON(http.StatusBadRequest, gin.H{"error": "mcp_url and command are mutually exclusive"})
+		apierr.JSON(c, http.StatusBadRequest, "mcp_url and command are mutually exclusive")
 		return
 	case !hasURL && !hasCmd:
-		c.JSON(http.StatusBadRequest, gin.H{"error": "one of mcp_url or command is required"})
+		apierr.JSON(c, http.StatusBadRequest, "one of mcp_url or command is required")
 		return
 	case hasCmd:
 		h.importStdioToolSet(c, &req)
@@ -143,7 +144,7 @@ func (h *Handler) ImportMCPToolSet(c *gin.Context) {
 
 	oauthCfg := req.oauth()
 	if oauthCfg != nil && strings.TrimSpace(req.AuthToken) != "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "auth_token and oauth credentials are mutually exclusive"})
+		apierr.JSON(c, http.StatusBadRequest, "auth_token and oauth credentials are mutually exclusive")
 		return
 	}
 	if req.DryRun {
@@ -153,14 +154,14 @@ func (h *Handler) ImportMCPToolSet(c *gin.Context) {
 			// exercises the same failure the real import would hit.
 			_, tok, oerr := h.svc.prepareOAuth(c.Request.Context(), oauthCfg, "dry-run")
 			if oerr != nil {
-				c.JSON(statusFor(oerr), gin.H{"error": oerr.Error()})
+				apierr.JSON(c, statusFor(oerr), oerr.Error())
 				return
 			}
 			authParamName, authToken = defaultAuthHeader, "Bearer "+tok
 		}
 		profile, err := h.svc.IntrospectMCP(c.Request.Context(), req.McpURL, authParamName, authToken)
 		if err != nil {
-			c.JSON(statusFor(err), gin.H{"error": err.Error()})
+			apierr.JSON(c, statusFor(err), err.Error())
 			return
 		}
 		tools := make([]gin.H, 0, len(profile.Tools))
@@ -182,12 +183,12 @@ func (h *Handler) ImportMCPToolSet(c *gin.Context) {
 	ts, err := h.svc.ImportFromMCP(c.Request.Context(), c.GetString("wallet"),
 		req.Name, req.Description, req.McpURL, req.AuthParamName, req.AuthToken, req.EnabledTools, oauthCfg)
 	if err != nil {
-		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		apierr.JSON(c, statusFor(err), err.Error())
 		return
 	}
 	_, defs, err := h.svc.GetBySlug(ts.Slug)
 	if err != nil {
-		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		apierr.JSON(c, statusFor(err), err.Error())
 		return
 	}
 	c.JSON(http.StatusCreated, gin.H{"toolset": ts, "tools": defs})
@@ -205,7 +206,7 @@ func (h *Handler) importStdioToolSet(c *gin.Context, req *ImportMCPRequest) {
 		res, err := h.svc.PreviewStdio(c.Request.Context(), "preview:"+c.GetString("wallet")+":"+slugify(req.Name),
 			req.Command, req.Args, req.Env)
 		if err != nil {
-			c.JSON(statusFor(err), gin.H{"error": err.Error()})
+			apierr.JSON(c, statusFor(err), err.Error())
 			return
 		}
 		tools := make([]gin.H, 0, len(res.Tools))
@@ -227,12 +228,12 @@ func (h *Handler) importStdioToolSet(c *gin.Context, req *ImportMCPRequest) {
 	ts, err := h.svc.ImportFromStdio(c.Request.Context(), c.GetString("wallet"),
 		req.Name, req.Description, req.Command, req.Args, req.Env, req.EnabledTools)
 	if err != nil {
-		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		apierr.JSON(c, statusFor(err), err.Error())
 		return
 	}
 	_, defs, err := h.svc.GetBySlug(ts.Slug)
 	if err != nil {
-		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		apierr.JSON(c, statusFor(err), err.Error())
 		return
 	}
 	c.JSON(http.StatusCreated, gin.H{"toolset": ts, "tools": defs})
@@ -250,17 +251,17 @@ type ImportLoreRequest struct {
 func (h *Handler) ImportLoreToolSet(c *gin.Context) {
 	var req ImportLoreRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		apierr.JSON(c, http.StatusBadRequest, err.Error())
 		return
 	}
 	ts, err := h.svc.ImportLore(c.Request.Context(), c.GetString("wallet"), req.LoreSlug, req.Name)
 	if err != nil {
-		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		apierr.JSON(c, statusFor(err), err.Error())
 		return
 	}
 	_, defs, err := h.svc.GetBySlug(ts.Slug)
 	if err != nil {
-		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		apierr.JSON(c, statusFor(err), err.Error())
 		return
 	}
 	c.JSON(http.StatusCreated, gin.H{"toolset": ts, "tools": defs})
@@ -275,14 +276,14 @@ func (h *Handler) ListToolSets(c *gin.Context) {
 	if raw := c.Query("agent_id"); raw != "" {
 		n, err := strconv.ParseUint(raw, 10, 32)
 		if err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "bad agent_id"})
+			apierr.JSON(c, http.StatusBadRequest, "bad agent_id")
 			return
 		}
 		agentID = uint(n)
 	}
 	sets, err := h.svc.AgentToolSets(wallet, agentID)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "list failed"})
+		apierr.JSON(c, http.StatusInternalServerError, "list failed")
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"toolsets": sets})
@@ -292,12 +293,12 @@ func (h *Handler) ListToolSets(c *gin.Context) {
 func (h *Handler) GetToolSet(c *gin.Context) {
 	ts, defs, err := h.svc.GetBySlug(c.Param("slug"))
 	if err != nil {
-		c.JSON(statusFor(err), gin.H{"error": "toolset not found"})
+		apierr.JSON(c, statusFor(err), "toolset not found")
 		return
 	}
 	wallet := c.GetString("wallet")
 	if ts.Visibility != "published" && ts.OwnerWallet != wallet && !h.admin(c) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "toolset not found"})
+		apierr.JSON(c, http.StatusNotFound, "toolset not found")
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"toolset": ts, "tools": defs})
@@ -307,7 +308,7 @@ func (h *Handler) GetToolSet(c *gin.Context) {
 func (h *Handler) PublishToolSet(c *gin.Context) {
 	ts, err := h.svc.Publish(c.GetString("wallet"), c.Param("slug"), h.admin(c))
 	if err != nil {
-		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		apierr.JSON(c, statusFor(err), err.Error())
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"toolset": ts})
@@ -322,13 +323,13 @@ func (h *Handler) UpdateCredential(c *gin.Context) {
 		AuthParamName string `json:"auth_param_name"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		apierr.JSON(c, http.StatusBadRequest, err.Error())
 		return
 	}
 	err := h.svc.UpdateCredential(c.GetString("wallet"), c.Param("slug"),
 		req.Credential, req.AuthType, req.AuthLocation, req.AuthParamName)
 	if err != nil {
-		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		apierr.JSON(c, statusFor(err), err.Error())
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": "updated"})
@@ -339,7 +340,7 @@ func (h *Handler) UpdateCredential(c *gin.Context) {
 func (h *Handler) ResyncToolSet(c *gin.Context) {
 	added, deactivated, err := h.svc.ResyncMCP(c.GetString("wallet"), c.Param("slug"))
 	if err != nil {
-		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		apierr.JSON(c, statusFor(err), err.Error())
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"added": added, "deactivated": deactivated})
@@ -352,11 +353,11 @@ func (h *Handler) UpdateEnabledTools(c *gin.Context) {
 		EnabledTools []string `json:"enabled_tools"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		apierr.JSON(c, http.StatusBadRequest, err.Error())
 		return
 	}
 	if err := h.svc.UpdateEnabledTools(c.GetString("wallet"), c.Param("slug"), req.EnabledTools); err != nil {
-		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		apierr.JSON(c, statusFor(err), err.Error())
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": "updated"})
@@ -369,7 +370,7 @@ func (h *Handler) UpdateEnabledTools(c *gin.Context) {
 func agentIDParam(c *gin.Context) (uint, bool) {
 	n, err := strconv.ParseUint(c.Param("id"), 10, 32)
 	if err != nil || n == 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "bad agent id"})
+		apierr.JSON(c, http.StatusBadRequest, "bad agent id")
 		return 0, false
 	}
 	return uint(n), true
@@ -383,7 +384,7 @@ func (h *Handler) ListAgentGrants(c *gin.Context) {
 	}
 	grants, err := h.svc.ListAgentGrants(c.Request.Context(), c.GetString("wallet"), agentID)
 	if err != nil {
-		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		apierr.JSON(c, statusFor(err), err.Error())
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"grants": grants})
@@ -400,13 +401,13 @@ func (h *Handler) CreateAgentGrant(c *gin.Context) {
 		EnabledTools []string `json:"enabled_tools"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		apierr.JSON(c, http.StatusBadRequest, err.Error())
 		return
 	}
 	grant, err := h.svc.CreateAgentGrant(c.Request.Context(), c.GetString("wallet"),
 		agentID, req.ToolSetSlug, req.EnabledTools)
 	if err != nil {
-		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		apierr.JSON(c, statusFor(err), err.Error())
 		return
 	}
 	c.JSON(http.StatusCreated, gin.H{"grant": grant})
@@ -423,13 +424,13 @@ func (h *Handler) UpdateAgentGrant(c *gin.Context) {
 		Enabled      *bool    `json:"enabled"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		apierr.JSON(c, http.StatusBadRequest, err.Error())
 		return
 	}
 	err := h.svc.UpdateAgentGrant(c.Request.Context(), c.GetString("wallet"),
 		agentID, c.Param("slug"), req.EnabledTools, req.Enabled)
 	if err != nil {
-		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		apierr.JSON(c, statusFor(err), err.Error())
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": "updated"})
@@ -443,7 +444,7 @@ func (h *Handler) DeleteAgentGrant(c *gin.Context) {
 	}
 	err := h.svc.DeleteAgentGrant(c.Request.Context(), c.GetString("wallet"), agentID, c.Param("slug"))
 	if err != nil {
-		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		apierr.JSON(c, statusFor(err), err.Error())
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": "revoked"})
@@ -452,7 +453,7 @@ func (h *Handler) DeleteAgentGrant(c *gin.Context) {
 // DeleteToolSet handles DELETE /api/v1/toolsets/:slug (owner or admin).
 func (h *Handler) DeleteToolSet(c *gin.Context) {
 	if err := h.svc.DeleteToolSet(c.GetString("wallet"), c.Param("slug"), h.admin(c)); err != nil {
-		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		apierr.JSON(c, statusFor(err), err.Error())
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": "deleted"})
@@ -462,17 +463,17 @@ func (h *Handler) DeleteToolSet(c *gin.Context) {
 // pending tool definitions from endpoint samples via the LLM.
 func (h *Handler) InferToolSet(c *gin.Context) {
 	if h.infer == nil {
-		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "schema inference requires a configured Claude API key"})
+		apierr.JSON(c, http.StatusServiceUnavailable, "schema inference requires a configured Claude API key")
 		return
 	}
 	var req InferRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		apierr.JSON(c, http.StatusBadRequest, err.Error())
 		return
 	}
 	ts, defs, err := h.svc.InferToolSet(c.Request.Context(), c.GetString("wallet"), req, h.infer)
 	if err != nil {
-		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		apierr.JSON(c, statusFor(err), err.Error())
 		return
 	}
 	c.JSON(http.StatusCreated, gin.H{"toolset": ts, "tools": defs, "note": "tools are pending — approve each before use"})
@@ -483,12 +484,12 @@ func (h *Handler) InferToolSet(c *gin.Context) {
 func (h *Handler) ApproveTool(c *gin.Context) {
 	toolID, err := strconv.ParseUint(c.Param("toolId"), 10, 32)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "bad tool id"})
+		apierr.JSON(c, http.StatusBadRequest, "bad tool id")
 		return
 	}
 	def, err := h.svc.ApproveTool(c.GetString("wallet"), c.Param("slug"), uint(toolID), h.admin(c))
 	if err != nil {
-		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		apierr.JSON(c, statusFor(err), err.Error())
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"tool": def})
@@ -499,16 +500,16 @@ func (h *Handler) ApproveTool(c *gin.Context) {
 func (h *Handler) ValidateToolSet(c *gin.Context) {
 	ts, _, err := h.svc.GetBySlug(c.Param("slug"))
 	if err != nil {
-		c.JSON(statusFor(err), gin.H{"error": "toolset not found"})
+		apierr.JSON(c, statusFor(err), "toolset not found")
 		return
 	}
 	if ts.OwnerWallet != c.GetString("wallet") && !h.admin(c) {
-		c.JSON(http.StatusForbidden, gin.H{"error": "owner or admin required"})
+		apierr.JSON(c, http.StatusForbidden, "owner or admin required")
 		return
 	}
 	checked, broken, err := h.svc.ValidateToolSet(c.Request.Context(), h.exec, ts.Slug)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		apierr.JSON(c, http.StatusInternalServerError, err.Error())
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"checked": checked, "broken": broken})
@@ -519,11 +520,11 @@ func (h *Handler) ValidateToolSet(c *gin.Context) {
 func (h *Handler) ListCallLogs(c *gin.Context) {
 	ts, _, err := h.svc.GetBySlug(c.Param("slug"))
 	if err != nil {
-		c.JSON(statusFor(err), gin.H{"error": "toolset not found"})
+		apierr.JSON(c, statusFor(err), "toolset not found")
 		return
 	}
 	if ts.OwnerWallet != c.GetString("wallet") && !h.admin(c) {
-		c.JSON(http.StatusForbidden, gin.H{"error": "owner or admin required"})
+		apierr.JSON(c, http.StatusForbidden, "owner or admin required")
 		return
 	}
 	q := database.DB.Where("tool_set_id = ?", ts.ID)
@@ -540,7 +541,7 @@ func (h *Handler) ListCallLogs(c *gin.Context) {
 	}
 	var logs []models.ToolCallLog
 	if err := q.Order("created_at DESC").Limit(200).Find(&logs).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "query failed"})
+		apierr.JSON(c, http.StatusInternalServerError, "query failed")
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"calls": logs})
@@ -551,16 +552,16 @@ func (h *Handler) ListCallLogs(c *gin.Context) {
 func (h *Handler) ToolSetMetrics(c *gin.Context) {
 	ts, _, err := h.svc.GetBySlug(c.Param("slug"))
 	if err != nil {
-		c.JSON(statusFor(err), gin.H{"error": "toolset not found"})
+		apierr.JSON(c, statusFor(err), "toolset not found")
 		return
 	}
 	if ts.OwnerWallet != c.GetString("wallet") && !h.admin(c) {
-		c.JSON(http.StatusForbidden, gin.H{"error": "owner or admin required"})
+		apierr.JSON(c, http.StatusForbidden, "owner or admin required")
 		return
 	}
 	m, err := computeMetrics(c.Request.Context(), ts, time.Now().UTC())
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "metrics query failed"})
+		apierr.JSON(c, http.StatusInternalServerError, "metrics query failed")
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"metrics": m})
@@ -574,12 +575,12 @@ func (h *Handler) UpdateQuota(c *gin.Context) {
 		MonthlyCreditQuota *int64 `json:"monthly_credit_quota"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		apierr.JSON(c, http.StatusBadRequest, err.Error())
 		return
 	}
 	ts, err := h.svc.UpdateQuota(c.GetString("wallet"), c.Param("slug"), req.DailyCreditQuota, req.MonthlyCreditQuota, h.admin(c))
 	if err != nil {
-		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		apierr.JSON(c, statusFor(err), err.Error())
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"toolset": ts})
@@ -593,12 +594,12 @@ func (h *Handler) UpdateDefault(c *gin.Context) {
 		IsDefault bool `json:"is_default"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		apierr.JSON(c, http.StatusBadRequest, err.Error())
 		return
 	}
 	ts, err := h.svc.SetDefault(c.GetString("wallet"), c.Param("slug"), req.IsDefault, h.admin(c))
 	if err != nil {
-		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		apierr.JSON(c, statusFor(err), err.Error())
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"toolset": ts})

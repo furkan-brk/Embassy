@@ -1,6 +1,7 @@
 package embassy
 
 import (
+	"github.com/agenttale/embassy-service/apierr"
 	"net/http"
 	"strconv"
 
@@ -39,7 +40,7 @@ func RegisterInternalRoutes(internal gin.IRouter, h *Handler) {
 func (h *Handler) InternalSyncBase(c *gin.Context) {
 	var req EmbassySyncRequest
 	if err := c.ShouldBindJSON(&req); err != nil || req.BaseID == 0 || req.OwnerWallet == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "base_id and owner_wallet are required"})
+		apierr.JSON(c, http.StatusBadRequest, "base_id and owner_wallet are required")
 		return
 	}
 	base := &models.McpBase{
@@ -51,7 +52,7 @@ func (h *Handler) InternalSyncBase(c *gin.Context) {
 		AuthTokenEnc: req.LegacyTokenEnc,
 	}
 	if err := h.svc.SyncBase(c.Request.Context(), base, req.Token, req.Introspect); err != nil {
-		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error(), "synced": false})
+		apierr.Coded(c, http.StatusBadGateway, "", err.Error(), map[string]any{"synced": false})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"synced": true})
@@ -61,11 +62,11 @@ func (h *Handler) InternalSyncBase(c *gin.Context) {
 func (h *Handler) InternalRemoveBase(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("baseID"), 10, 64)
 	if err != nil || id == 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid base id"})
+		apierr.JSON(c, http.StatusBadRequest, "invalid base id")
 		return
 	}
 	if err := h.svc.RemoveBase(c.Request.Context(), uint(id)); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		apierr.JSON(c, http.StatusInternalServerError, err.Error())
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": "removed"})

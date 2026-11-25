@@ -8,6 +8,7 @@ package stdiorunner
 
 import (
 	"errors"
+	"github.com/agenttale/embassy-service/apierr"
 	"net/http"
 
 	"github.com/agenttale/shared/pkg/mcp"
@@ -71,7 +72,7 @@ func RegisterRoutes(r *gin.Engine, api *API, token string) {
 func (a *API) EnsureSession(c *gin.Context) {
 	var req SessionRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		apierr.JSON(c, http.StatusBadRequest, err.Error())
 		return
 	}
 	s, err := a.mgr.Ensure(c.Request.Context(), Spec{
@@ -81,7 +82,7 @@ func (a *API) EnsureSession(c *gin.Context) {
 		Env:       req.Env,
 	})
 	if err != nil {
-		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		apierr.JSON(c, statusFor(err), err.Error())
 		return
 	}
 	c.JSON(http.StatusOK, SessionResponse{
@@ -98,7 +99,7 @@ func (a *API) CallTool(c *gin.Context) {
 	toolSetID := c.Param("toolsetID")
 	var req CallRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		apierr.JSON(c, http.StatusBadRequest, err.Error())
 		return
 	}
 	if req.Spec != nil {
@@ -111,7 +112,7 @@ func (a *API) CallTool(c *gin.Context) {
 			Env:       req.Spec.Env,
 		}
 		if _, err := a.mgr.Ensure(c.Request.Context(), spec); err != nil {
-			c.JSON(statusFor(err), gin.H{"error": err.Error()})
+			apierr.JSON(c, statusFor(err), err.Error())
 			return
 		}
 	}
@@ -125,7 +126,7 @@ func (a *API) CallTool(c *gin.Context) {
 			c.JSON(http.StatusOK, mcp.TextResult(rerr.Error(), true))
 			return
 		}
-		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		apierr.JSON(c, statusFor(err), err.Error())
 		return
 	}
 	c.JSON(http.StatusOK, res)

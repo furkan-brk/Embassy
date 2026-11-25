@@ -1,6 +1,7 @@
 package embassy
 
 import (
+	"github.com/agenttale/embassy-service/apierr"
 	"net/http"
 	"strconv"
 
@@ -30,11 +31,11 @@ func (h *Handler) ResolveStdioEntries(c *gin.Context) {
 		Entries []resolveEntry `json:"entries" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		apierr.JSON(c, http.StatusBadRequest, err.Error())
 		return
 	}
 	if len(req.Entries) > 50 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "at most 50 entries per request"})
+		apierr.JSON(c, http.StatusBadRequest, "at most 50 entries per request")
 		return
 	}
 	out := make([]gin.H, 0, len(req.Entries))
@@ -53,12 +54,12 @@ func (h *Handler) RequestStdioPackage(c *gin.Context) {
 		Note    string   `json:"note"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		apierr.JSON(c, http.StatusBadRequest, err.Error())
 		return
 	}
 	row, err := h.svc.RequestStdioPackage(c.GetString("wallet"), req.Command, req.Args, req.Note)
 	if err != nil {
-		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		apierr.JSON(c, statusFor(err), err.Error())
 		return
 	}
 	c.JSON(http.StatusAccepted, gin.H{"package": row})
@@ -68,7 +69,7 @@ func (h *Handler) RequestStdioPackage(c *gin.Context) {
 func (h *Handler) ListStdioCatalog(c *gin.Context) {
 	rows, err := h.svc.ListStdioPackages(c.Query("status"))
 	if err != nil {
-		c.JSON(statusFor(err), gin.H{"error": err.Error()})
+		apierr.JSON(c, statusFor(err), err.Error())
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"packages": rows})
@@ -80,19 +81,19 @@ func (h *Handler) DecideStdioPackage(approve bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 		if err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid id"})
+			apierr.JSON(c, http.StatusBadRequest, "invalid id")
 			return
 		}
 		var up StdioPackageUpdate
 		if c.Request.ContentLength != 0 {
 			if err := c.ShouldBindJSON(&up); err != nil {
-				c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+				apierr.JSON(c, http.StatusBadRequest, err.Error())
 				return
 			}
 		}
 		row, err := h.svc.DecideStdioPackage(c.GetString("wallet"), uint(id), approve, up)
 		if err != nil {
-			c.JSON(statusFor(err), gin.H{"error": err.Error()})
+			apierr.JSON(c, statusFor(err), err.Error())
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"package": row})
