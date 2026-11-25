@@ -19,6 +19,7 @@ PACKAGES=(
   "services/shared:./pkg/chain/"
   "services/shared:./pkg/chaintq/"
   "services/shared:./pkg/egress/"
+  "services/shared:./pkg/embassycrypto/"
   "services/shared:./pkg/embassyfed/"
   "services/mcpbase-service:./gateway/"
   "services/mcpbase-service:./embassy/"
