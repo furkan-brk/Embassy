@@ -1,0 +1,183 @@
+package main
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"math/big"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	chainpkg "github.com/agenttale/shared/pkg/chain"
+	"github.com/agenttale/shared/pkg/embassyfed"
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/crypto"
+)
+
+// setOfficer binds officer to the node with the owner's EIP-712 signature,
+// sent by the node's vault wallet.
+func setOfficer(t *testing.T, n *nodeAPI, owner *ecdsa.PrivateKey, officer common.Address) {
+	t.Helper()
+	ctx := context.Background()
+	cs, err := chainSetupFromEnv()
+	if err != nil || cs == nil {
+		t.Fatalf("chain env: %v", err)
+	}
+	v := n.wizard.Vault()
+	a, _ := v.Address()
+	reg, err := chainpkg.NewEmbassyRegistryClientWithSigner(cs.rpcURL, cs.registry, common.HexToAddress(a), v.SignTransaction, cs.chainID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	far := new(big.Int).Lsh(big.NewInt(1), 62)
+	d, err := reg.SetOfficerDigest(ctx, officer, true, far)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sig, _ := crypto.Sign(d[:], owner)
+	sig[64] += 27
+	if _, err := reg.SetOfficer(ctx, officer, true, chainpkg.OwnerAuth{Deadline: far, Signature: sig}); err != nil {
+		t.Fatalf("setOfficer: %v", err)
+	}
+}
+
+func officerSign(t *testing.T, key *ecdsa.PrivateKey, digestHex string) string {
+	t.Helper()
+	d := common.FromHex(digestHex)
+	sig, err := crypto.Sign(d, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sig[64] += 27
+	return "0x" + common.Bytes2Hex(sig)
+}
+
+func waitFor(t *testing.T, what string, timeout time.Duration, ok func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
+	for !ok() {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for %s", what)
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+}
+
+// F-FED-01..10 on a real chain (Hardhat): two vault-wallet nodes register,
+// pair over the signed peer API, the requester Officer proposes on
+// EmbassyAgreements, the provider receives the terms, the finalized
+// listener projects the proposal, the provider Officer accepts on chain and
+// both nodes reconcile to active.
+func TestHardhat_FederationAgreementLifecycle(t *testing.T) {
+	if os.Getenv("EMBASSY_AGREEMENTS_ADDRESS") == "" {
+		t.Skip("EMBASSY_AGREEMENTS_ADDRESS not set")
+	}
+	t.Setenv("EMBASSY_RECONCILE_EVERY", "1s")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	type side struct {
+		n       *nodeAPI
+		officer *ecdsa.PrivateKey
+		srv     *httptest.Server
+	}
+	mk := func() side {
+		n, owner := hardhatRegisteredNodeOwner(t)
+		if err := n.useAuditDB(ctx, sqliteDB(t)); err != nil {
+			t.Fatal(err)
+		}
+		off, _ := crypto.GenerateKey()
+		setOfficer(t, n, owner, crypto.PubkeyToAddress(off.PublicKey))
+		s := side{n: n, officer: off}
+		s.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { n.peerHandler().ServeHTTP(w, r) }))
+		t.Cleanup(s.srv.Close)
+		t.Setenv("EMBASSY_PEER_PUBLIC_URL", s.srv.URL)
+		if err := n.startFederation(ctx); err != nil || n.fed == nil {
+			t.Fatalf("federation: %v (fed=%v)", err, n.fed != nil)
+		}
+		return s
+	}
+	a, b := mk(), mk()
+	bAddr := b.n.wizard.Status().OperatorAddr
+	aAddr := a.n.wizard.Status().OperatorAddr
+
+	// F-FED-03 over the real signed API.
+	if _, err := a.n.fed.Pair(ctx, "op-a", bAddr, b.srv.URL); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "B to see the pairing request", 20*time.Second, func() bool {
+		p, _ := b.n.fed.Peer(ctx, aAddr)
+		return p != nil && p.TrustState == embassyfed.TrustPending
+	})
+	if _, err := b.n.fed.ConfirmPeer(ctx, "op-b", aAddr, true); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "A to trust B", 20*time.Second, func() bool {
+		p, _ := a.n.fed.Peer(ctx, bAddr)
+		return p != nil && p.TrustState == embassyfed.TrustTrusted
+	})
+
+	def, example := embassyfedWMS()
+	tpl, err := a.n.fed.CreateTemplate(ctx, "off-a", def, example)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// F-FED-05: the requester Officer signs the draft's EIP-712 digest.
+	req := embassyfed.DraftRequest{Provider: bAddr, TemplateHash: tpl.TemplateHash, ValidUntil: time.Now().Add(48 * time.Hour).Unix(),
+		MaxRuns: 3, Schedule: "0 6 * * *", Conditions: embassyfed.Conditions{NoPII: true, LocalLLMOnly: true, HumanApproval: true, MaxBytes: 4096}}
+	d, err := a.n.fed.DraftAgreement(ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.AgreementID, req.Deadline = d.AgreementID, d.Deadline
+	if _, err := a.n.fed.Propose(ctx, "off-a", req, officerSign(t, a.officer, d.Digest)); err != nil {
+		t.Fatalf("propose on chain: %v", err)
+	}
+	// F-FED-06/10: B sees it only after the finalized proposal matches.
+	waitFor(t, "B to verify the terms against the finalized proposal", 40*time.Second, func() bool {
+		v, err := b.n.fed.Agreement(ctx, d.AgreementID)
+		return err == nil && v.ChainStatus == "proposed"
+	})
+	// F-FED-07: the provider Officer accepts on chain.
+	digest, deadline, err := b.n.fed.DecisionDigest(ctx, d.AgreementID, "accept", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.n.fed.Decide(ctx, "off-b", d.AgreementID, embassyfed.DecisionRequest{Decision: "accept", Deadline: deadline,
+		OfficerSig: officerSign(t, b.officer, digest)}); err != nil {
+		t.Fatalf("accept on chain: %v", err)
+	}
+	for name, s := range map[string]side{"A": a, "B": b} {
+		waitFor(t, name+" to reconcile to active", 40*time.Second, func() bool {
+			v, err := s.n.fed.Agreement(ctx, d.AgreementID)
+			return err == nil && v.Status == "active" && v.ChainStatus == "active"
+		})
+		if err := s.n.fed.CheckRunAllowed(ctx, d.AgreementID, time.Now()); err != nil {
+			t.Fatalf("%s run allowed: %v", name, err)
+		}
+	}
+	// The whole story is in both hash-chained audit logs.
+	for name, s := range map[string]side{"A": a, "B": b} {
+		evs := s.n.audit.Events()
+		var types []string
+		for _, e := range evs {
+			types = append(types, e.EventType)
+		}
+		joined := strings.Join(types, ",")
+		for _, want := range []string{embassyfed.EvPeerPaired, embassyfed.EvAgreementActivated} {
+			if !strings.Contains(joined, want) {
+				t.Fatalf("%s audit lacks %s: %s", name, want, joined)
+			}
+		}
+	}
+	t.Logf("agreement %s active on both nodes (A=%s B=%s)", d.AgreementID, aAddr, bAddr)
+}
+
+func embassyfedWMS() (embassyfed.TemplateDef, []byte) {
+	return embassyfed.TemplateDef{TemplateID: "wms-stock", Name: "Daily stock", Format: "json", MaxBytes: 4096,
+			Schema: []byte(`{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","required":["sku","qty"],"properties":{"sku":{"type":"string"},"qty":{"type":"integer"}}}`)},
+		[]byte(`{"sku":"SKU-1001","qty":42}`)
+}

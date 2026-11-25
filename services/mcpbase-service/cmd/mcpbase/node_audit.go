@@ -60,6 +60,7 @@ func (n *nodeAPI) useAuditDB(ctx context.Context, db *gorm.DB) error {
 	if _, err := embassydb.Migrate(ctx, db); err != nil {
 		return fmt.Errorf("audit database: %w", err)
 	}
+	n.db = db
 	n.auditLog = embassydb.NewAuditLog(db)
 	n.audit.UseBackend(n.auditLog)
 	head, hash, err := n.auditLog.Head(ctx)

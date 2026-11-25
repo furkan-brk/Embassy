@@ -3,9 +3,12 @@ package embassyfed
 import (
 	"context"
 	"crypto/ecdsa"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -21,19 +24,51 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/glebarez/sqlite"
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 )
 
+// testDB is an empty migrated database: sqlite, or a fresh Postgres schema
+// when EMBASSY_PG_DSN is set (the same tests then run on Postgres 16).
 func testDB(t *testing.T) *gorm.DB {
 	t.Helper()
-	db, err := gorm.Open(sqlite.Open("file::memory:?_pragma=foreign_keys(1)"), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
-	if err != nil {
-		t.Fatal(err)
+	cfg := &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)}
+	var db *gorm.DB
+	var err error
+	if dsn := os.Getenv("EMBASSY_PG_DSN"); dsn != "" {
+		b := make([]byte, 6)
+		_, _ = rand.Read(b)
+		schema := "fed_test_" + hex.EncodeToString(b)
+		admin, err := gorm.Open(postgres.Open(dsn), cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		admin.Exec("CREATE SCHEMA " + schema)
+		sep := "?"
+		if strings.Contains(dsn, "?") {
+			sep = "&"
+		}
+		if db, err = gorm.Open(postgres.Open(dsn+sep+"search_path="+schema), cfg); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if d, err := db.DB(); err == nil {
+				d.Close()
+			}
+			admin.Exec("DROP SCHEMA " + schema + " CASCADE")
+			if d, err := admin.DB(); err == nil {
+				d.Close()
+			}
+		})
+	} else {
+		if db, err = gorm.Open(sqlite.Open("file::memory:?_pragma=foreign_keys(1)"), cfg); err != nil {
+			t.Fatal(err)
+		}
+		sqlDB, _ := db.DB()
+		sqlDB.SetMaxOpenConns(1)
+		t.Cleanup(func() { sqlDB.Close() })
 	}
-	sqlDB, _ := db.DB()
-	sqlDB.SetMaxOpenConns(1)
-	t.Cleanup(func() { sqlDB.Close() })
 	if _, err := embassydb.Migrate(context.Background(), db); err != nil {
 		t.Fatal(err)
 	}

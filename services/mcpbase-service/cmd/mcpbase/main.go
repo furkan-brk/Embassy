@@ -191,6 +191,7 @@ func main() {
 		gate.Discover = func(ctx context.Context) (any, error) { return disc.Run(ctx), nil }
 		h.gate = gate
 		node.tools = gate
+		node.gate = gate
 	}
 	if rcfg.Enabled() {
 		var err error
@@ -219,6 +220,9 @@ func main() {
 			provider.Name(), provider.Model(), rcfg.PlatformBaseID, rcfg.PlatformBaseURL, rcfg.SyncInterval)
 	}
 
+	if err := node.startFederation(context.Background()); err != nil {
+		log.Fatalf("embassy: federation: %v", err)
+	}
 	node.wireAdminAudit(adminHandler)
 	mux := newMux(h, mcpToken, adminHandler, rcfg.MCPAdminToken, runnerStore, provider)
 	edgeHandler := gateway.NewEdgeReverseProxy(mux, node.edgeConfig(gateway.SurfaceDashboard))
@@ -283,7 +287,7 @@ func startOptionalNodeEdges(ctx context.Context, node *nodeAPI, adminHandler *em
 	}
 	if peerAddr := strings.TrimSpace(os.Getenv("EMBASSY_LISTEN_PEER")); peerAddr != "" {
 		addr := normalizeListenAddr(peerAddr, gateway.DefaultListenPeer)
-		peerEdge := gateway.NewEdgeReverseProxy(http.NotFoundHandler(), node.edgeConfig(gateway.SurfacePeer))
+		peerEdge := gateway.NewEdgeReverseProxy(node.peerHandler(), node.edgeConfig(gateway.SurfacePeer))
 		go func() {
 			log.Printf("embassy: peer edge listening on %s", addr)
 			if err := listenAndServeMaybeTLS(addr, peerEdge); err != nil && err != http.ErrServerClosed {

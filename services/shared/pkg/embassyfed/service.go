@@ -67,6 +67,9 @@ func New(cfg Config) *Service {
 
 func (s *Service) now() time.Time { return s.cfg.Now().UTC() }
 
+// PublicEndpoint is the peer base URL this node announces.
+func (s *Service) PublicEndpoint() string { return s.cfg.PublicEndpoint }
+
 func (s *Service) self() string { return strings.ToLower(s.cfg.Self.Hex()) }
 
 func (s *Service) audit(ctx context.Context, ev, actor string, refs map[string]string) {

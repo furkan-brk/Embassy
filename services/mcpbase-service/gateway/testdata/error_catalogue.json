@@ -136,6 +136,22 @@
     "next_step_tr": "İstek boyutunu 2 MB altına düşürüp tekrar deneyin."
   },
   {
+    "code": "PEER_CLOCK_SKEW",
+    "http_status": 401,
+    "message_en": "The peer request time is more than 2 minutes off.",
+    "next_step_en": "Synchronise the node clock (NTP) and retry.",
+    "message_tr": "Düğüm isteğinin zamanı 2 dakikadan fazla sapmış.",
+    "next_step_tr": "Düğüm saatini (NTP) eşitleyip tekrar deneyin."
+  },
+  {
+    "code": "PEER_REPLAY",
+    "http_status": 409,
+    "message_en": "This peer request was already received (replayed nonce).",
+    "next_step_en": "Send the request again with a fresh nonce.",
+    "message_tr": "Bu düğüm isteği daha önce alındı (tekrarlanan nonce).",
+    "next_step_tr": "İsteği yeni bir nonce ile tekrar gönderin."
+  },
+  {
     "code": "PEER_UNTRUSTED",
     "http_status": 409,
     "message_en": "Peer is not trusted.",
@@ -184,6 +200,14 @@
     "next_step_tr": "Ayarlar \u003e RPC adresini kontrol edin."
   },
   {
+    "code": "RUN_LIMIT_REACHED",
+    "http_status": 409,
+    "message_en": "The agreement has used all of its runs.",
+    "next_step_en": "Propose a new agreement to continue.",
+    "message_tr": "Anlaşmanın çalıştırma hakkı doldu.",
+    "next_step_tr": "Devam etmek için yeni bir anlaşma önerin."
+  },
+  {
     "code": "SERVICE_UNAVAILABLE",
     "http_status": 503,
     "message_en": "This feature is not available right now.",
@@ -230,6 +254,14 @@
     "next_step_en": "Free disk space.",
     "message_tr": "Depolama alanı dolu; işlem reddedildi.",
     "next_step_tr": "Disk alanı açın."
+  },
+  {
+    "code": "TEMPLATE_INVALID",
+    "http_status": 422,
+    "message_en": "The report template is invalid or its example does not match it.",
+    "next_step_en": "Fix the schema or column list and the example record, then save again.",
+    "message_tr": "Rapor şablonu geçersiz ya da örnek kayıt şablona uymuyor.",
+    "next_step_tr": "Şemayı veya kolon listesini ve örnek kaydı düzeltip yeniden kaydedin."
   },
   {
     "code": "TERMS_MISMATCH",

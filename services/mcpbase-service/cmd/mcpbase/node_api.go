@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"gorm.io/gorm"
 	"log"
 	"net/http"
 	"os"
@@ -19,6 +20,7 @@ import (
 	"github.com/agenttale/mcpbase-service/toolgate"
 	chainpkg "github.com/agenttale/shared/pkg/chain"
 	"github.com/agenttale/shared/pkg/embassydb"
+	"github.com/agenttale/shared/pkg/embassyfed"
 	"github.com/agenttale/shared/pkg/keyring"
 	"github.com/agenttale/shared/pkg/llm"
 )
@@ -72,6 +74,12 @@ type nodeAPI struct {
 
 	// auditLog is the hash-chained log (openAuditLog); nil = in-memory only.
 	auditLog *embassydb.AuditLog
+	db       *gorm.DB // the node database (EMBASSY_DB_DSN); nil = none
+
+	// Federation (startFederation); nil when off.
+	fed        *embassyfed.Service
+	peerServer *embassyfed.Server
+	gate       *toolgate.Gate
 	// hold is why report delivery is paused ("" = deliver); set by the
 	// integrity monitor (F-STO-07).
 	holdMu sync.Mutex
@@ -291,6 +299,10 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 		MCPAdmin:  n.tools,
 		Integrity: n.integrity(),
 	})
+	if n.fed != nil {
+		fp := newFedPorts(n.fed)
+		ports.Federation, ports.Agreement = fp, fp
+	}
 	var adminFacade http.Handler
 	if admin != nil {
 		adminFacade = gateway.NewAdminMCPFacade(admin, &ports, n.audit, admin.IsProductionMode())

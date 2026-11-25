@@ -34,6 +34,10 @@ type EmbassyPortsConfig struct {
 	// Integrity verifies the hash-chained log and signs exports (F-STO-07/09);
 	// nil = no persistent log, verify/export answer SERVICE_UNAVAILABLE.
 	Integrity AuditIntegrity
+	// Federation / Agreement are the real EPIC 5 ports (node federation on);
+	// nil = mocks.
+	Federation FederationPort
+	Agreement  AgreementPort
 }
 
 // NewEmbassyPorts returns Ports whose Execution, Approval, Delivery and Audit
@@ -52,6 +56,12 @@ func NewEmbassyPorts(cfg EmbassyPortsConfig) Ports {
 	}
 	if cfg.MCPAdmin != nil {
 		p.MCPAdmin = cfg.MCPAdmin
+	}
+	if cfg.Federation != nil {
+		p.Federation = cfg.Federation
+	}
+	if cfg.Agreement != nil {
+		p.Agreement = cfg.Agreement
 	}
 	return p
 }

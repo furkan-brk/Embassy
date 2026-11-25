@@ -50,6 +50,10 @@ const (
 
 	// Generic codes for platform-side (embassy-service) responses that have
 	// no domain code: one per HTTP status class (F-GW-07, z8tj1j3ra9).
+	ErrCodeTemplateInvalid    = "TEMPLATE_INVALID"
+	ErrCodeRunLimitReached    = "RUN_LIMIT_REACHED"
+	ErrCodePeerReplay         = "PEER_REPLAY"
+	ErrCodePeerClockSkew      = "PEER_CLOCK_SKEW"
 	ErrCodeForbidden          = "FORBIDDEN"
 	ErrCodeConflict           = "CONFLICT"
 	ErrCodeUpstreamFailed     = "UPSTREAM_FAILED"
@@ -90,6 +94,10 @@ var (
 	ErrPassphraseTooShort  = &CatalogError{Code: ErrCodePassphraseTooShort}
 	ErrPassphraseIncorrect = &CatalogError{Code: ErrCodePassphraseIncorrect}
 	ErrVaultLocked         = &CatalogError{Code: ErrCodeVaultLocked}
+	ErrTemplateInvalid     = &CatalogError{Code: ErrCodeTemplateInvalid}
+	ErrRunLimitReached     = &CatalogError{Code: ErrCodeRunLimitReached}
+	ErrPeerReplay          = &CatalogError{Code: ErrCodePeerReplay}
+	ErrPeerClockSkew       = &CatalogError{Code: ErrCodePeerClockSkew}
 	ErrForbidden           = &CatalogError{Code: ErrCodeForbidden}
 	ErrConflict            = &CatalogError{Code: ErrCodeConflict}
 	ErrUpstreamFailed      = &CatalogError{Code: ErrCodeUpstreamFailed}
@@ -357,6 +365,38 @@ var defaultCatalog = map[string]CatalogEntry{
 		NextStepEN: "Unlock the vault with the node passphrase (POST /setup/unlock).",
 		MessageTR:  "Düğüm kasası kilitli.",
 		NextStepTR: "Kasayı düğüm parolasıyla açın (POST /setup/unlock).",
+	},
+	ErrCodeTemplateInvalid: {
+		Code:       ErrCodeTemplateInvalid,
+		HTTPStatus: http.StatusUnprocessableEntity,
+		MessageEN:  "The report template is invalid or its example does not match it.",
+		NextStepEN: "Fix the schema or column list and the example record, then save again.",
+		MessageTR:  "Rapor şablonu geçersiz ya da örnek kayıt şablona uymuyor.",
+		NextStepTR: "Şemayı veya kolon listesini ve örnek kaydı düzeltip yeniden kaydedin.",
+	},
+	ErrCodeRunLimitReached: {
+		Code:       ErrCodeRunLimitReached,
+		HTTPStatus: http.StatusConflict,
+		MessageEN:  "The agreement has used all of its runs.",
+		NextStepEN: "Propose a new agreement to continue.",
+		MessageTR:  "Anlaşmanın çalıştırma hakkı doldu.",
+		NextStepTR: "Devam etmek için yeni bir anlaşma önerin.",
+	},
+	ErrCodePeerReplay: {
+		Code:       ErrCodePeerReplay,
+		HTTPStatus: http.StatusConflict,
+		MessageEN:  "This peer request was already received (replayed nonce).",
+		NextStepEN: "Send the request again with a fresh nonce.",
+		MessageTR:  "Bu düğüm isteği daha önce alındı (tekrarlanan nonce).",
+		NextStepTR: "İsteği yeni bir nonce ile tekrar gönderin.",
+	},
+	ErrCodePeerClockSkew: {
+		Code:       ErrCodePeerClockSkew,
+		HTTPStatus: http.StatusUnauthorized,
+		MessageEN:  "The peer request time is more than 2 minutes off.",
+		NextStepEN: "Synchronise the node clock (NTP) and retry.",
+		MessageTR:  "Düğüm isteğinin zamanı 2 dakikadan fazla sapmış.",
+		NextStepTR: "Düğüm saatini (NTP) eşitleyip tekrar deneyin.",
 	},
 	ErrCodeForbidden: {
 		Code:       ErrCodeForbidden,

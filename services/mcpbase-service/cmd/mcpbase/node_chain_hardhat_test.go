@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/ecdsa"
 	"encoding/hex"
 	"encoding/json"
 	"math/big"
@@ -44,6 +45,12 @@ func TestHardhat_SetupWizardRegistersWithVaultWallet(t *testing.T) {
 // hardhatRegisteredNode runs the full setup on Hardhat and returns the
 // registered node (vault unlocked).
 func hardhatRegisteredNode(t *testing.T) *nodeAPI {
+	n, _ := hardhatRegisteredNodeOwner(t)
+	return n
+}
+
+// hardhatRegisteredNodeOwner is hardhatRegisteredNode plus the owner key.
+func hardhatRegisteredNodeOwner(t *testing.T) (*nodeAPI, *ecdsa.PrivateKey) {
 	t.Helper()
 	rpcURL, registry := os.Getenv("EMBASSY_HARDHAT_RPC"), os.Getenv("EMBASSY_REGISTRY_ADDRESS")
 	if rpcURL == "" || registry == "" {
@@ -126,7 +133,7 @@ func hardhatRegisteredNode(t *testing.T) *nodeAPI {
 		t.Fatalf("finalized owner %s (%v), want %s", got.Hex(), err, ownerAddr.Hex())
 	}
 	t.Logf("registered %s, owner %s, tx %s", node.Hex(), ownerAddr.Hex(), n.wizard.Status().TxHash)
-	return n
+	return n, owner
 }
 
 // F-STO-07/08 on Hardhat: the anchorer writes the audit head with the vault

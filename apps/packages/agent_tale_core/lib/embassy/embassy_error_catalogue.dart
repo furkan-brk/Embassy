@@ -73,6 +73,10 @@ class EmbassyErrorCatalogue {
   static const String codePassphraseTooShort = 'PASSPHRASE_TOO_SHORT';
   static const String codePassphraseIncorrect = 'PASSPHRASE_INCORRECT';
   static const String codeVaultLocked = 'VAULT_LOCKED';
+  static const String codeTemplateInvalid = 'TEMPLATE_INVALID';
+  static const String codeRunLimitReached = 'RUN_LIMIT_REACHED';
+  static const String codePeerReplay = 'PEER_REPLAY';
+  static const String codePeerClockSkew = 'PEER_CLOCK_SKEW';
   static const String codeForbidden = 'FORBIDDEN';
   static const String codeConflict = 'CONFLICT';
   static const String codeUpstreamFailed = 'UPSTREAM_FAILED';
@@ -178,6 +182,41 @@ class EmbassyErrorCatalogue {
       nextStepEn: 'Try again later.',
       messageTr: 'Bağlı bir servis zamanında yanıt vermedi.',
       nextStepTr: 'Daha sonra tekrar deneyin.',
+    ),
+    codeTemplateInvalid: EmbassyErrorEntry(
+      code: codeTemplateInvalid,
+      httpStatus: 422,
+      messageEn:
+          'The report template is invalid or its example does not match it.',
+      nextStepEn:
+          'Fix the schema or column list and the example record, then save again.',
+      messageTr: 'Rapor şablonu geçersiz ya da örnek kayıt şablona uymuyor.',
+      nextStepTr:
+          'Şemayı veya kolon listesini ve örnek kaydı düzeltip yeniden kaydedin.',
+    ),
+    codeRunLimitReached: EmbassyErrorEntry(
+      code: codeRunLimitReached,
+      httpStatus: 409,
+      messageEn: 'The agreement has used all of its runs.',
+      nextStepEn: 'Propose a new agreement to continue.',
+      messageTr: 'Anlaşmanın çalıştırma hakkı doldu.',
+      nextStepTr: 'Devam etmek için yeni bir anlaşma önerin.',
+    ),
+    codePeerReplay: EmbassyErrorEntry(
+      code: codePeerReplay,
+      httpStatus: 409,
+      messageEn: 'This peer request was already received (replayed nonce).',
+      nextStepEn: 'Send the request again with a fresh nonce.',
+      messageTr: 'Bu düğüm isteği daha önce alındı (tekrarlanan nonce).',
+      nextStepTr: 'İsteği yeni bir nonce ile tekrar gönderin.',
+    ),
+    codePeerClockSkew: EmbassyErrorEntry(
+      code: codePeerClockSkew,
+      httpStatus: 401,
+      messageEn: 'The peer request time is more than 2 minutes off.',
+      nextStepEn: 'Synchronise the node clock (NTP) and retry.',
+      messageTr: 'Düğüm isteğinin zamanı 2 dakikadan fazla sapmış.',
+      nextStepTr: 'Düğüm saatini (NTP) eşitleyip tekrar deneyin.',
     ),
     codeConfigInvalid: EmbassyErrorEntry(
       code: codeConfigInvalid,

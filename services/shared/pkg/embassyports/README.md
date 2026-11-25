@@ -47,6 +47,7 @@ interface as each subsystem is wired.
 | `shared/pkg/keyring.Vault` | IKeyringVault | implemented (F-STO-05); the gateway `SetupWizard`, JWT key, upstream credentials and registration signer all run on it |
 | `mcpbase-service/embassy.Runner` | IRunTrigger, IRepairPrompt (`ensureSchemaCompliance`) | to map |
 | `shared/pkg/llm.ValidateStructuredJSON`, `ValidateCSV` | IDraftValidator | building blocks |
+| `shared/pkg/embassyfed.Service` | IPeerAPI, IAgreementState (+ pairing / templates / agreements, F-FED-01..10) | implemented (node: `cmd/mcpbase/node_fed.go`) |
 
 ## Typed errors
 
