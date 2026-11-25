@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/agenttale/shared/pkg/embassydb"
 	"log"
 	"sort"
 	"strings"
@@ -141,12 +142,11 @@ func (s *LinksService) peerAddr(peer string) (common.Address, error) {
 }
 
 func (s *LinksService) mirror(ctx context.Context, from, to common.Address) (*models.EmbassyLink, error) {
-	var l models.EmbassyLink
-	err := s.DB.WithContext(ctx).Where("from_node = ? AND to_node = ?", from.Hex(), to.Hex()).Take(&l).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
+	l, err := embassydb.NewLinks(s.DB).Get(ctx, from.Hex(), to.Hex())
+	if errors.Is(err, embassydb.ErrNotFound) {
 		return nil, nil
 	}
-	return &l, err
+	return l, err
 }
 
 func (s *LinksService) saveList(ctx context.Context, from, to common.Address, h [32]byte, tools []string) error {
@@ -170,9 +170,9 @@ func (s *LinksService) list(ctx context.Context, from, to, hash string) []string
 
 // List returns every mirrored link involving this node.
 func (s *LinksService) List(ctx context.Context) ([]LinkView, error) {
-	var rows []models.EmbassyLink
 	self := s.Self.Hex()
-	if err := s.DB.WithContext(ctx).Where("from_node = ? OR to_node = ?", self, self).Order("id").Find(&rows).Error; err != nil {
+	rows, err := embassydb.NewLinks(s.DB).Involving(ctx, self)
+	if err != nil {
 		return nil, err
 	}
 	out := make([]LinkView, 0, len(rows))

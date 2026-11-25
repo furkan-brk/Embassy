@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/agenttale/shared/pkg/embassydb"
 	"strings"
 	"time"
 
@@ -177,7 +178,7 @@ func (l *DBLimiter) Allow(ctx context.Context, in LimitInput) (bool, error) {
 	}
 	peer := in.From.Hex()
 	base := func() *gorm.DB {
-		return l.DB.WithContext(ctx).Model(&models.EmbassyJob{}).Where("direction = ?", models.EmbassyJobIn)
+		return embassydb.NewJobs(l.DB).Query(ctx).Where("direction = ?", models.EmbassyJobIn)
 	}
 	var n int64
 	if l.RPM > 0 {

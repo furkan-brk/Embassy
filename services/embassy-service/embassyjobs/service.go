@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/agenttale/shared/pkg/embassydb"
 	"log"
 	"strconv"
 	"strings"
@@ -142,13 +143,15 @@ func (s *JobsService) Submit(ctx context.Context, wallet, peer, tool string, arg
 	row := &models.EmbassyJob{Direction: models.EmbassyJobOut, Peer: peerAddr.Hex(), State: models.EmbassyJobSubmitted,
 		Tool: tool, RequestNonce: nonce, RequesterWallet: wallet, ContentEnc: content, ContentKeyEnc: key}
 	err = s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Create(row).Error; err != nil {
+		jobs := embassydb.NewJobs(tx)
+		if err := jobs.Create(ctx, row); err != nil {
 			return err
 		}
-		row.WorkflowID = SubmitWorkflowPrefix + strconv.FormatUint(uint64(row.ID), 10) + "-" + nonce[:8]
-		if err := tx.Model(row).Update("workflow_id", row.WorkflowID).Error; err != nil {
+		wf := SubmitWorkflowPrefix + strconv.FormatUint(uint64(row.ID), 10) + "-" + nonce[:8]
+		if err := jobs.Update(ctx, row, map[string]any{"workflow_id": wf}); err != nil {
 			return err
 		}
+		row.WorkflowID = wf
 		return outbox.Emit(tx, TopicJobSubmit, strconv.FormatUint(uint64(row.ID), 10),
 			SubmitPayload{RowID: row.ID, Peer: row.Peer, WorkflowID: row.WorkflowID})
 	})
@@ -239,28 +242,21 @@ func (s *JobsService) ListState(ctx context.Context, wallet, direction, state st
 
 // listRows runs the visibility-scoped job query; limit is used as given.
 func (s *JobsService) listRows(ctx context.Context, wallet, direction, state string, admin bool, before uint, limit int) ([]models.EmbassyJob, error) {
-	q := s.DB.WithContext(ctx).Model(&models.EmbassyJob{}).Order("id DESC").Limit(limit)
-	if before > 0 {
-		q = q.Where("id < ?", before)
-	}
-	if state != "" {
-		q = q.Where("state = ?", state)
-	}
+	f := embassydb.JobFilter{Before: before, State: state, Limit: limit}
 	own := "direction = ? AND requester_wallet = ?"
 	switch {
 	case direction == models.EmbassyJobOut:
-		q = q.Where(own, models.EmbassyJobOut, strings.ToLower(wallet))
+		f.Where, f.WhereArgs = own, []any{models.EmbassyJobOut, strings.ToLower(wallet)}
 	case direction == models.EmbassyJobIn && admin:
-		q = q.Where("direction = ?", models.EmbassyJobIn)
+		f.Direction = models.EmbassyJobIn
 	case direction == models.EmbassyJobIn:
 		return []models.EmbassyJob{}, nil
 	case admin:
-		q = q.Where("("+own+") OR direction = ?", models.EmbassyJobOut, strings.ToLower(wallet), models.EmbassyJobIn)
+		f.Where, f.WhereArgs = "("+own+") OR direction = ?", []any{models.EmbassyJobOut, strings.ToLower(wallet), models.EmbassyJobIn}
 	default:
-		q = q.Where(own, models.EmbassyJobOut, strings.ToLower(wallet))
+		f.Where, f.WhereArgs = own, []any{models.EmbassyJobOut, strings.ToLower(wallet)}
 	}
-	var rows []models.EmbassyJob
-	return rows, q.Find(&rows).Error
+	return embassydb.NewJobs(s.DB).List(ctx, f)
 }
 
 // Get returns one job if wallet may see it (owner of an outbound job, or an
@@ -287,14 +283,14 @@ func (s *JobsService) Get(ctx context.Context, wallet string, id uint, admin boo
 }
 
 func (s *JobsService) visible(ctx context.Context, wallet string, id uint, admin bool) (*models.EmbassyJob, error) {
-	var row models.EmbassyJob
-	err := s.DB.WithContext(ctx).Where("id = ?", id).Take(&row).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
+	found, err := embassydb.NewJobs(s.DB).Get(ctx, id, "")
+	if errors.Is(err, embassydb.ErrNotFound) {
 		return nil, ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
+	row := *found
 	switch {
 	case row.Direction == models.EmbassyJobOut && row.RequesterWallet == strings.ToLower(wallet):
 	case row.Direction == models.EmbassyJobIn && admin:
@@ -441,13 +437,11 @@ func (w *Sweeper) Sweep(ctx context.Context, now time.Time) (SweepResult, error)
 	var res SweepResult
 	var errs []error
 	now = now.UTC()
-	q := w.DB.WithContext(ctx).Model(&models.EmbassyJob{}).
-		Where("content_expires_at IS NOT NULL AND content_expires_at <= ? AND shredded_at IS NULL", now).
-		Updates(map[string]any{"content_enc": "", "content_key_enc": "", "shredded_at": now})
-	if q.Error != nil {
-		errs = append(errs, q.Error)
+	shredded, err := embassydb.NewJobs(w.DB).ShredExpired(ctx, now)
+	if err != nil {
+		errs = append(errs, err)
 	}
-	res.Shredded = q.RowsAffected
+	res.Shredded = shredded
 	if w.Blobs != nil {
 		n, err := w.Blobs.Sweep(ctx, now)
 		res.Blobs = n

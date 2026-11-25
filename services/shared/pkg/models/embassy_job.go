@@ -90,8 +90,12 @@ type EmbassyJob struct {
 	ContentExpiresAt *time.Time `gorm:"index" json:"content_expires_at,omitempty"`
 	ShreddedAt       *time.Time `json:"shredded_at,omitempty"`
 	TerminalAt       *time.Time `json:"terminal_at,omitempty"`
-	CreatedAt        time.Time  `json:"created_at"`
-	UpdatedAt        time.Time  `json:"updated_at"`
+	// Version is the optimistic-concurrency counter (F-STO-03): every update
+	// goes through embassydb.Jobs with WHERE version = ?, a stale write fails
+	// with ErrConflict. Schema: embassydb migration 0004.
+	Version   int64     `gorm:"not null;default:1" json:"version"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // EmbassyJobEvent is the node's index of finalized EmbassyJobs logs that

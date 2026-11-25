@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/agenttale/shared/pkg/embassydb"
 	"log"
 
 	"github.com/agenttale/shared/pkg/chain"
@@ -371,10 +372,14 @@ func HashHex(h [32]byte) string {
 }
 
 func applyLinkEvent(tx *gorm.DB, ev linkEvent, l types.Log) error {
+	links := embassydb.NewLinks(tx)
 	var row models.EmbassyLink
-	err := tx.Where("from_node = ? AND to_node = ?", ev.from.Hex(), ev.to.Hex()).Take(&row).Error
+	found, err := links.GetForUpdate(context.Background(), ev.from.Hex(), ev.to.Hex())
+	if err == nil {
+		row = *found
+	}
 	switch {
-	case errors.Is(err, gorm.ErrRecordNotFound):
+	case errors.Is(err, embassydb.ErrNotFound):
 		row = models.EmbassyLink{FromNode: ev.from.Hex(), ToNode: ev.to.Hex(),
 			State: chain.LinkStateNone.String(), Pending: chain.PendingNone.String()}
 	case err != nil:
@@ -403,7 +408,7 @@ func applyLinkEvent(tx *gorm.DB, ev linkEvent, l types.Log) error {
 		row.Version = ev.version
 	}
 	row.LastBlock, row.LastTx, row.LastLog = l.BlockNumber, l.TxHash.Hex(), l.Index
-	if err := tx.Save(&row).Error; err != nil {
+	if err := links.Save(context.Background(), &row); err != nil {
 		return fmt.Errorf("embassy link mirror: %w", err)
 	}
 	if !writeScopes {

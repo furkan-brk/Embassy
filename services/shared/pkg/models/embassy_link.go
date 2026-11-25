@@ -25,11 +25,14 @@ type EmbassyLink struct {
 	// under an older version can no longer be accepted.
 	RevokedAtVersion uint32 `json:"revoked_at_version"`
 	// LastBlock / LastTx: the newest finalized event applied (idempotency).
-	LastBlock uint64    `json:"last_block"`
-	LastTx    string    `gorm:"size:66" json:"last_tx,omitempty"`
-	LastLog   uint      `json:"-"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	LastBlock uint64 `json:"last_block"`
+	LastTx    string `gorm:"size:66" json:"last_tx,omitempty"`
+	LastLog   uint   `json:"-"`
+	// RowVersion is the optimistic-concurrency counter (F-STO-03, embassydb
+	// migration 0004); Version above is the on-chain link version.
+	RowVersion int64     `gorm:"column:row_version;not null;default:1" json:"-"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
 }
 
 // EmbassyScopeList is this node's dictionary of plain scope lists by hash for

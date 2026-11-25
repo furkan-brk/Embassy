@@ -14,6 +14,7 @@ import (
 	"github.com/agenttale/shared/pkg/chaintq"
 	"github.com/agenttale/shared/pkg/embassyblob"
 	"github.com/agenttale/shared/pkg/embassycrypto"
+	"github.com/agenttale/shared/pkg/embassydb"
 	"github.com/agenttale/shared/pkg/models"
 	"github.com/agenttale/shared/pkg/netguard"
 	"github.com/ethereum/go-ethereum/common"
@@ -88,17 +89,31 @@ func badRow(msg string) error {
 	return temporal.NewNonRetryableApplicationError(msg, errTypeBadRow, nil)
 }
 
+func (a *Activities) jobs() embassydb.Jobs { return embassydb.NewJobs(a.DB) }
+
 func (a *Activities) loadRow(ctx context.Context, id uint, direction string) (*models.EmbassyJob, error) {
-	var row models.EmbassyJob
-	err := a.DB.WithContext(ctx).Where("id = ? AND direction = ?", id, direction).Take(&row).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
+	row, err := a.jobs().Get(ctx, id, direction)
+	if errors.Is(err, embassydb.ErrNotFound) {
 		return nil, badRow(fmt.Sprintf("embassy job row %d (%s) not found", id, direction))
 	}
-	return &row, err
+	return row, err
 }
 
-func (a *Activities) update(ctx context.Context, id uint, fields map[string]any) error {
-	return a.DB.WithContext(ctx).Model(&models.EmbassyJob{}).Where("id = ?", id).Updates(fields).Error
+// update writes fields at row's version (F-STO-03). Each job row is driven by
+// one workflow, so a conflict means an out-of-band write (operator decision,
+// a replayed activity): the row is re-read and the write applied once more on
+// the fresh version. A second conflict is returned.
+func (a *Activities) update(ctx context.Context, row *models.EmbassyJob, fields map[string]any) error {
+	err := a.jobs().Update(ctx, row, fields)
+	if !errors.Is(err, embassydb.ErrConflict) {
+		return err
+	}
+	fresh, gerr := a.jobs().Get(ctx, row.ID, "")
+	if gerr != nil {
+		return gerr
+	}
+	*row = *fresh
+	return a.jobs().Update(ctx, row, fields)
 }
 
 // ── Outbound (A) ───────────────────────────────────────────────────────────
@@ -151,7 +166,7 @@ func (a *Activities) SealOutboundPayload(ctx context.Context, in SealPayloadInpu
 		return PayloadRef{}, fmt.Errorf("seal payload: %w", err)
 	}
 	out := PayloadRef{Hash: blobHex(ref.Hash), BlobID: blobHex(ref.BlobID), Size: ref.Size}
-	err = a.update(ctx, row.ID, map[string]any{
+	err = a.update(ctx, row, map[string]any{
 		"payload_blob_id": out.BlobID, "payload_hash": out.Hash, "payload_size": out.Size,
 		"to_key_version": in.PeerKeyVersion, "state": models.EmbassyJobCreating,
 	})
@@ -183,7 +198,7 @@ func (a *Activities) BindOutboundJob(ctx context.Context, in BindInput) error {
 		}
 	}
 	jobID := in.JobID
-	return a.update(ctx, row.ID, map[string]any{
+	return a.update(ctx, row, map[string]any{
 		"job_id": &jobID, "create_tx_hash": in.TxHash, "workflow_id": in.WorkflowID,
 		"state": models.EmbassyJobOpen, "chain_state": chain.JobStateOpen.String(),
 	})
@@ -228,8 +243,20 @@ type StateInput struct {
 
 // SetJobState updates a row's local (and optionally chain) state.
 func (a *Activities) SetJobState(ctx context.Context, in StateInput) error {
-	var row models.EmbassyJob
-	if err := a.DB.WithContext(ctx).Where("id = ?", in.RowID).Take(&row).Error; err != nil {
+	for attempt := 0; ; attempt++ {
+		err := a.setJobState(ctx, in)
+		if !errors.Is(err, embassydb.ErrConflict) || attempt == 1 {
+			return err
+		}
+	}
+}
+
+// setJobState is one versioned attempt: a concurrent write makes it fail with
+// ErrConflict and SetJobState re-reads, so the terminal check sees the
+// newest state (first terminal verdict still wins).
+func (a *Activities) setJobState(ctx context.Context, in StateInput) error {
+	row, err := a.jobs().Get(ctx, in.RowID, "")
+	if err != nil {
 		return err
 	}
 	if models.EmbassyJobTerminal(row.State) {
@@ -261,7 +288,7 @@ func (a *Activities) SetJobState(ctx context.Context, in StateInput) error {
 			}
 		}
 	}
-	return a.update(ctx, row.ID, fields)
+	return a.jobs().Update(ctx, row, fields)
 }
 
 // FetchInput names one counterparty blob and carries the BlobFetch signature
@@ -339,7 +366,7 @@ func (a *Activities) FetchOutboundResult(ctx context.Context, in FetchInput) (Fe
 	if bid, err := hex32(row.PayloadBlobID); err == nil {
 		_ = a.Blobs.MarkTerminal(ctx, bid, now)
 	}
-	return FetchOutcome{}, a.update(ctx, row.ID, map[string]any{
+	return FetchOutcome{}, a.update(ctx, row, map[string]any{
 		"content_enc": content, "content_key_enc": key, "content_expires_at": &exp,
 		"result_blob_id": ev.ResultBlobID, "result_hash": ev.ResultHash, "result_size": ev.ResultSize,
 		"result_ok": ev.OK && res.OK, "state": models.EmbassyJobCompleted,
@@ -428,12 +455,15 @@ func (a *Activities) RegisterInboundJob(ctx context.Context, in RegisterInput) (
 		return RegisterOutcome{}, badRow("inbound event is not addressed to this node")
 	}
 	var row models.EmbassyJob
-	err := a.DB.WithContext(ctx).Where("direction = ? AND job_id = ?", models.EmbassyJobIn, ev.JobID).Take(&row).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
+	found, err := a.jobs().ByChainID(ctx, models.EmbassyJobIn, ev.JobID)
+	if err == nil {
+		row = *found
+	}
+	if errors.Is(err, embassydb.ErrNotFound) {
 		jobID := ev.JobID
 		key := ev.From + ":" + ev.PayloadBlobID
-		var dup int64
-		if err := a.DB.WithContext(ctx).Model(&models.EmbassyJob{}).Where("inbound_blob_key = ?", key).Count(&dup).Error; err != nil {
+		dup, err := a.jobs().CountInboundBlobKey(ctx, key)
+		if err != nil {
 			return RegisterOutcome{}, err
 		}
 		row = models.EmbassyJob{Direction: models.EmbassyJobIn, JobID: &jobID, Peer: ev.From, State: models.EmbassyJobReceived,
@@ -443,7 +473,7 @@ func (a *Activities) RegisterInboundJob(ctx context.Context, in RegisterInput) (
 		if dup == 0 {
 			row.InboundBlobKey = &key
 		}
-		if err := a.DB.WithContext(ctx).Create(&row).Error; err != nil {
+		if err := a.jobs().Create(ctx, &row); err != nil {
 			return RegisterOutcome{}, err
 		}
 	} else if err != nil {
@@ -492,15 +522,14 @@ func (a *Activities) RegisterInboundJob(ctx context.Context, in RegisterInput) (
 		return out, nil
 	}
 	now := a.now().UTC()
-	return out, a.update(ctx, row.ID, map[string]any{"admitted_at": &now})
+	return out, a.update(ctx, &row, map[string]any{"admitted_at": &now})
 }
 
 // mirrorActive: the sender's link must also be Active in this node's own
 // mirror of finalized link events (ADR §8 authorization) and the job must
 // not predate the last revoke.
 func (a *Activities) mirrorActive(ctx context.Context, from common.Address, linkVersion uint32) bool {
-	var l models.EmbassyLink
-	err := a.DB.WithContext(ctx).Where("from_node = ? AND to_node = ?", from.Hex(), a.Self.Hex()).Take(&l).Error
+	l, err := embassydb.NewLinks(a.DB).Get(ctx, from.Hex(), a.Self.Hex())
 	return err == nil && l.State == chain.LinkStateActive.String() && linkVersion >= l.RevokedAtVersion && linkVersion <= l.Version
 }
 
@@ -546,7 +575,7 @@ func (a *Activities) FetchInboundPayload(ctx context.Context, in FetchInput) (Fe
 		return FetchOutcome{}, err
 	}
 	exp := a.now().UTC().Add(a.inboundTTL())
-	if err := a.update(ctx, row.ID, map[string]any{"content_enc": content, "content_key_enc": key,
+	if err := a.update(ctx, row, map[string]any{"content_enc": content, "content_key_enc": key,
 		"content_expires_at": &exp, "tool": call.Tool, "request_nonce": truncate(call.RequestNonce, 64)}); err != nil {
 		return FetchOutcome{}, err
 	}
@@ -639,7 +668,7 @@ func (a *Activities) RunInboundTool(ctx context.Context, in RunToolInput) (Resul
 	if err != nil {
 		return ResultRef{}, badRow("inbound row has no payload hash")
 	}
-	if err := a.update(ctx, row.ID, map[string]any{"state": models.EmbassyJobRunning}); err != nil {
+	if err := a.update(ctx, row, map[string]any{"state": models.EmbassyJobRunning}); err != nil {
 		return ResultRef{}, err
 	}
 
@@ -665,7 +694,7 @@ func (a *Activities) RunInboundTool(ctx context.Context, in RunToolInput) (Resul
 		return ResultRef{}, fmt.Errorf("seal result: %w", err)
 	}
 	out := ResultRef{Hash: blobHex(ref.Hash), BlobID: blobHex(ref.BlobID), Size: ref.Size, OK: res.OK}
-	return out, a.update(ctx, row.ID, map[string]any{"result_blob_id": out.BlobID, "result_hash": out.Hash,
+	return out, a.update(ctx, row, map[string]any{"result_blob_id": out.BlobID, "result_hash": out.Hash,
 		"result_size": out.Size, "result_ok": out.OK})
 }
 

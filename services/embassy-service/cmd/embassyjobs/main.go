@@ -209,15 +209,14 @@ func main() {
 }
 
 func migrate() {
-	if err := database.DB.AutoMigrate(&models.EmbassyJob{}, &models.EmbassyJobEvent{}, &models.EmbassyNodeKey{}, &models.EmbassyNodeOp{},
-		&models.EmbassyLinkScope{}, &models.EmbassyBlob{}, &models.OutboxEvent{},
-		// E9 #18/#19
-		&models.EmbassyLink{}, &models.EmbassyScopeList{}, &models.EmbassyToolPolicy{}, &models.EmbassyAudit{},
-		&models.EmbassyBlobSigUsed{}, &models.EmbassyRateBucket{}); err != nil {
+	// The outbox table is the platform's (shared/pkg/outbox); it stays on AutoMigrate.
+	if err := database.DB.AutoMigrate(&models.OutboxEvent{}); err != nil {
 		log.Fatalf("embassyjobs: migrate: %v", err)
 	}
-	// Plan §4 tables are owned by versioned SQL (F-STO-01, ADR-K13), not
-	// AutoMigrate. A database newer than this binary stops the start.
+	// Every Embassy table — plan §4 (0001), the chain read model (0002) and the
+	// federation job/link tables adopted from AutoMigrate (0003) — is owned by
+	// versioned SQL (F-STO-01, ADR-K13). A database newer than this binary
+	// stops the start.
 	applied, err := embassydb.Migrate(context.Background(), database.DB)
 	if err != nil {
 		log.Fatalf("embassyjobs: embassy schema: %v", err)

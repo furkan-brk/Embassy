@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/agenttale/shared/pkg/embassydb"
 	"math/big"
 	"strings"
 	"time"
@@ -239,9 +240,8 @@ type DBJobLookup struct {
 }
 
 func (l *DBJobLookup) LookupJob(ctx context.Context, jobID *big.Int) (embassyblob.JobInfo, bool, error) {
-	var row models.EmbassyJob
-	err := l.DB.WithContext(ctx).Where("job_id = ?", jobID.String()).Order("id").Take(&row).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
+	row, err := embassydb.NewJobs(l.DB).FirstByChainID(ctx, jobID.String())
+	if errors.Is(err, embassydb.ErrNotFound) {
 		return embassyblob.JobInfo{}, false, nil
 	}
 	if err != nil {
