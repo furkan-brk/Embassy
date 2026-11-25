@@ -36,6 +36,14 @@ const (
 	StateReportDead            ReportState = "dead"
 	StateReportFailed          ReportState = "failed"
 	StateReportDryRun          ReportState = "dry_run"
+	// Agreement reports (EPIC 7): approved by a signed Officer decision →
+	// anchoring until the anchor is finalized → approved (deliverable).
+	StateReportAnchoring ReportState = "anchoring"
+	// void: the approval window or the agreement ran out (F-DLV-01).
+	StateReportVoid ReportState = "void"
+	// tampered: the stored content no longer matches the approved and
+	// anchored hash; delivery stopped (F-DLV-05).
+	StateReportTampered ReportState = "tampered"
 )
 
 // Failure reasons carried in Report.FailureReason.
@@ -91,6 +99,8 @@ type Assignment struct {
 	CSV    *llm.CSVSpec `json:"csv,omitempty"`
 	// Egress policy (from the agreement conditions and the template).
 	Egress EgressRules `json:"egress,omitempty"`
+	// TemplateHash of the agreement template (F-DLV-05 compares it).
+	TemplateHash string `json:"template_hash,omitempty"`
 	// CloudLLM: the agreement terms allow a cloud model (F-EXE-01).
 	CloudLLM bool `json:"cloud_llm,omitempty"`
 	// DryRunUID is the passed dry run that enabled this assignment.
@@ -157,6 +167,18 @@ type Report struct {
 	RerunOf    string `json:"rerun_of,omitempty"`
 	RerunCount int    `json:"rerun_count,omitempty"`
 	RerunNote  string `json:"rerun_note,omitempty"`
+	// Format of the content hash ("json" | "csv" | "text").
+	Format string `json:"format,omitempty"`
+	// TemplateHash of the agreement template the report was built for.
+	TemplateHash string `json:"template_hash,omitempty"`
+	// Officer decision and anchoring (F-DLV-02/03).
+	DecisionBy   string     `json:"decision_by,omitempty"`
+	ApprovedHash string     `json:"approved_hash,omitempty"`
+	AnchorTx     string     `json:"anchor_tx,omitempty"`
+	AnchoredAt   *time.Time `json:"anchored_at,omitempty"`
+	// RemindersSent counts the 24 h / 72 h approval reminders (F-DLV-01).
+	RemindersSent int    `json:"reminders_sent,omitempty"`
+	VoidReason    string `json:"void_reason,omitempty"`
 	// Sealed holds Summary and OutputJSON encrypted at rest when the store
 	// has a sealer (F-EXE-03); the store fills them back in on read.
 	Sealed string `json:"sealed,omitempty"`

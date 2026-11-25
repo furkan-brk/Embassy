@@ -1,6 +1,7 @@
 package embassy
 
 import (
+	"errors"
 	"os"
 	"strconv"
 	"strings"
@@ -94,6 +95,18 @@ func (c Config) AIEnabled() bool {
 // AdminEnabled reports whether the local approval surface may be mounted. No
 // token means no admin route at all, rather than an unauthenticated one.
 func (c Config) AdminEnabled() bool { return c.MCPAdminToken != "" }
+
+// ErrAutoApproveInProduction: RUNNER_AUTO_APPROVE skips the Officer, so a
+// production node refuses to start with it (F-DLV-01, K-14).
+var ErrAutoApproveInProduction = errors.New("embassy: RUNNER_AUTO_APPROVE is not allowed in production")
+
+// Validate checks settings that are never allowed in production.
+func (c Config) Validate(production bool) error {
+	if production && c.RunnerAutoApprove {
+		return ErrAutoApproveInProduction
+	}
+	return nil
+}
 
 // MaskedAPIKey renders the platform key for /health and logs: prefix only.
 func (c Config) MaskedAPIKey() string {

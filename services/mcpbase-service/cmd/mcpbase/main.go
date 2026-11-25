@@ -104,6 +104,9 @@ func main() {
 
 	disc := buildPathfinderEngine()
 	rcfg := embassy.ConfigFromEnv()
+	if err := rcfg.Validate(productionEnv()); err != nil {
+		log.Fatalf("embassy: %v", err)
+	}
 
 	// UPSTREAM_BASE_URL is required only when this embassy proxies a project.
 	// A discovery-only or AI-enabled embassy (no upstream) is valid.

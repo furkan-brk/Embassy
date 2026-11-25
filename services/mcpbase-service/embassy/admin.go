@@ -348,6 +348,11 @@ func (h *AdminHandler) approveReport(ctx context.Context, args map[string]any) (
 		if r.State != StateReportPendingApproval {
 			return fmt.Errorf("report is %s, not %s", r.State, StateReportPendingApproval)
 		}
+		// An agreement report needs the Officer's signed decision and a
+		// finalized anchor (F-DLV-02/03); the admin token cannot stand in.
+		if r.AgreementID != "" {
+			return fmt.Errorf("agreement reports are approved by an Officer signature, not by approve_report")
+		}
 		// A failed run (including output that broke its schema twice,
 		// F-EXE-07) must never be delivered: reject it or re-run it.
 		if r.Status == StatusFailed {

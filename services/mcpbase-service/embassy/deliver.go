@@ -60,6 +60,11 @@ type Deliverer struct {
 	// audit chain failed verification, F-STO-07): nothing leaves the node
 	// until the reason clears. Reports stay approved and are sent later.
 	Hold func() string
+	// Guard runs before every attempt (F-DLV-05). An error wrapping
+	// ErrTamper stops the report for good (tampered + OnTamper); any other
+	// error is retried with backoff.
+	Guard    func(ctx context.Context, r Report) error
+	OnTamper func(ctx context.Context, uid string, cause error)
 }
 
 // NewDeliverer wires the pump. A non-positive interval falls back to
@@ -130,6 +135,32 @@ func (d *Deliverer) pumpOnce(ctx context.Context) error {
 
 // deliver attempts one report and records the outcome.
 func (d *Deliverer) deliver(ctx context.Context, r Report) error {
+	if d.Guard != nil {
+		// The check reads the file itself, not the listing's cached copy.
+		fresh, ok, lerr := d.store.LoadReport(r.UID)
+		if lerr != nil {
+			return lerr
+		}
+		if !ok {
+			return nil
+		}
+		r = fresh
+		if err := d.Guard(ctx, r); err != nil {
+			if errors.Is(err, ErrTamper) {
+				if uerr := d.updateExisting(r.UID, func(cur *Report) error {
+					cur.State, cur.LastError = StateReportTampered, err.Error()
+					return nil
+				}); uerr != nil {
+					return uerr
+				}
+				if d.OnTamper != nil {
+					d.OnTamper(ctx, r.UID, err)
+				}
+				return err
+			}
+			return d.markRetry(r.UID, err)
+		}
+	}
 	// Mark before the call, not after: if the process dies mid-request the
 	// record reads "delivering" and the next sweep retries it.
 	if err := d.store.UpdateReport(r.UID, func(cur *Report) error {

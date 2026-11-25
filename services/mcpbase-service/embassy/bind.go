@@ -51,16 +51,17 @@ type TemplateField struct {
 // BindContext is what the agreement says about the run, read on the
 // provider side from the finalized agreement and its template.
 type BindContext struct {
-	AgreementID string
-	Provider    bool // the local node is the provider (only it runs)
-	Purpose     string
-	Format      string // json | csv
-	Schema      json.RawMessage
-	CSV         *llm.CSVSpec
-	Fields      []TemplateField
-	Schedule    string // cron agreed in the terms
-	CloudLLM    bool
-	Egress      EgressRules
+	AgreementID  string
+	Provider     bool // the local node is the provider (only it runs)
+	Purpose      string
+	Format       string // json | csv
+	Schema       json.RawMessage
+	CSV          *llm.CSVSpec
+	Fields       []TemplateField
+	Schedule     string // cron agreed in the terms
+	TemplateHash string
+	CloudLLM     bool
+	Egress       EgressRules
 }
 
 // BindSource is the node's agreement + tool catalogue.
@@ -259,7 +260,7 @@ func (r *Runner) BindAgent(ctx context.Context, src BindSource, req BindRequest)
 		ID: id, AgentTitle: oneLine(title, 120), Prompt: prompt, PromptVersion: 1, MaxTurns: turns,
 		Schedule: cron, Enabled: false, Local: true, AgreementID: bc.AgreementID, AllowList: allow,
 		PromptHash: promptHash, Format: bc.Format, OutputSchema: bc.Schema, CSV: bc.CSV,
-		Egress: bc.Egress, CloudLLM: bc.CloudLLM, UpdatedAt: r.now(),
+		Egress: bc.Egress, CloudLLM: bc.CloudLLM, TemplateHash: bc.TemplateHash, UpdatedAt: r.now(),
 	}
 	if err := r.store.SaveAssignments(append(assignments, a)); err != nil {
 		return BindResult{}, err

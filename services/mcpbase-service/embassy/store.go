@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/agenttale/shared/pkg/atomicfs"
 	"github.com/google/uuid"
@@ -56,6 +57,19 @@ type FileStore struct {
 	dir    string
 	mu     sync.RWMutex
 	sealer Sealer
+
+	// cache keeps each report file's decoded (still sealed) record, keyed
+	// by file name and checked against the directory listing's modification
+	// time and size, so ListReports does not re-read unchanged files and an
+	// edit on disk is still seen (F-DLV-01: 1000 drafts in < 2 s).
+	cacheMu sync.Mutex
+	cache   map[string]cachedReport
+}
+
+type cachedReport struct {
+	mod  time.Time
+	size int64
+	rec  Report // as on disk (Sealed form)
 }
 
 // SetSealer encrypts report content at rest from now on (F-EXE-03). Records
@@ -134,7 +148,18 @@ func (s *FileStore) writeReport(path string, r Report) error {
 	if err := sealReport(s.sealer, &r); err != nil {
 		return err
 	}
-	return writeJSONAtomic(path, r)
+	if err := writeJSONAtomic(path, r); err != nil {
+		return err
+	}
+	if info, err := os.Stat(path); err == nil {
+		s.cacheMu.Lock()
+		if s.cache == nil {
+			s.cache = map[string]cachedReport{}
+		}
+		s.cache[filepath.Base(path)] = cachedReport{mod: info.ModTime(), size: info.Size(), rec: r}
+		s.cacheMu.Unlock()
+	}
+	return nil
 }
 
 func (s *FileStore) readReport(path string, r *Report) error {
@@ -175,21 +200,33 @@ func (s *FileStore) ListReports(filter func(Report) bool) ([]Report, error) {
 		return nil, err
 	}
 	var out []Report
+	seen := make(map[string]bool, len(entries))
 	for _, e := range entries {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
 			continue
 		}
-		var r Report
-		if err := s.readReport(filepath.Join(s.reportsDir(), e.Name()), &r); err != nil {
+		seen[e.Name()] = true
+		r, err := s.cachedRead(e)
+		if err != nil {
 			if errors.Is(err, os.ErrNotExist) {
 				continue // removed between listing and reading
 			}
+			return nil, err
+		}
+		if err := openReport(s.sealer, &r); err != nil {
 			return nil, err
 		}
 		if filter == nil || filter(r) {
 			out = append(out, r)
 		}
 	}
+	s.cacheMu.Lock()
+	for name := range s.cache {
+		if !seen[name] {
+			delete(s.cache, name)
+		}
+	}
+	s.cacheMu.Unlock()
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].StartedAt.Equal(out[j].StartedAt) {
 			return out[i].UID < out[j].UID
@@ -197,6 +234,32 @@ func (s *FileStore) ListReports(filter func(Report) bool) ([]Report, error) {
 		return out[i].StartedAt.Before(out[j].StartedAt)
 	})
 	return out, nil
+}
+
+// cachedRead returns the on-disk record of a directory entry, re-reading
+// the file only when its modification time or size changed.
+func (s *FileStore) cachedRead(e os.DirEntry) (Report, error) {
+	info, err := e.Info()
+	if err != nil {
+		return Report{}, err
+	}
+	s.cacheMu.Lock()
+	c, ok := s.cache[e.Name()]
+	s.cacheMu.Unlock()
+	if ok && c.mod.Equal(info.ModTime()) && c.size == info.Size() {
+		return c.rec, nil
+	}
+	var r Report
+	if err := readJSON(filepath.Join(s.reportsDir(), e.Name()), &r); err != nil {
+		return Report{}, err
+	}
+	s.cacheMu.Lock()
+	if s.cache == nil {
+		s.cache = map[string]cachedReport{}
+	}
+	s.cache[e.Name()] = cachedReport{mod: info.ModTime(), size: info.Size(), rec: r}
+	s.cacheMu.Unlock()
+	return r, nil
 }
 
 // UpdateReport reads, mutates and rewrites a report under a single lock.

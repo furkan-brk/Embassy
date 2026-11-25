@@ -76,6 +76,9 @@ type Runner struct {
 	Audit func(ctx context.Context, event string, refs map[string]string)
 	// Now is the clock (tests use a fake one).
 	Now func() time.Time
+	// OnTamper raises the alarm for a report whose content no longer
+	// matches its hash (F-DLV-05).
+	OnTamper func(ctx context.Context, uid string)
 
 	slotMu sync.Mutex
 	slots  map[uint]*runSlot
@@ -221,6 +224,7 @@ func (r *Runner) execute(ctx context.Context, a Assignment, opt runOptions) (Rep
 		Model:         r.provider.Model(),
 		StartedAt:     r.now(),
 		AgreementID:   a.AgreementID,
+		TemplateHash:  a.TemplateHash,
 		PromptHash:    a.PromptHash,
 		DryRun:        opt.dryRun,
 	}
@@ -498,6 +502,7 @@ func (r *Runner) finish(ctx context.Context, report Report, summary, format, not
 	if h, err := canon.ReportContentHash(hashFormat, []byte(summary)); err == nil {
 		report.ContentHash = h
 	}
+	report.Format = hashFormat
 	report.TraceDigest = traceDigest(report.ToolCalls)
 	if err := r.store.SaveReport(report); err != nil {
 		return report, fmt.Errorf("embassy: save report: %w", err)
