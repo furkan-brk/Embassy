@@ -86,6 +86,7 @@ type nodeAPI struct {
 	// Federation (startFederation); nil when off.
 	fed        *embassyfed.Service
 	peerServer *embassyfed.Server
+	peerClient *embassyfed.Client
 	gate       *toolgate.Gate
 	// hold is why report delivery is paused ("" = deliver); set by the
 	// integrity monitor (F-STO-07).
@@ -266,7 +267,7 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 
 	var health *gateway.HealthMonitor
 	health = gateway.NewHealthMonitor(gateway.HealthMonitorConfig{
-		Probes: n.withDBProbe(nodeHealthProbes(provider, rcfg)),
+		Probes: n.withChainProbes(n.withDBProbe(nodeHealthProbes(provider, rcfg))),
 		Audit:  n.audit,
 		Push:   n.healthPush(func() int { return len(health.Snapshot().ActiveAlarms) }),
 	})

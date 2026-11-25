@@ -68,6 +68,9 @@ func peerHTTPClient() (*http.Client, error) {
 	return &http.Client{Timeout: 15 * time.Second, Transport: &http.Transport{TLSClientConfig: cfg}}, nil
 }
 
+// nodeListenerName is the checkpoint row of the node's finalized listener.
+const nodeListenerName = "embassy-node-chain"
+
 // vaultSign signs with the node wallet while the vault is open.
 func (n *nodeAPI) vaultSign(d [32]byte) ([]byte, error) {
 	v := n.wizard.Vault()
@@ -134,7 +137,7 @@ func (n *nodeAPI) startFederation(ctx context.Context) error {
 		return fmt.Errorf("log source: %w", err)
 	}
 	start, _ := strconv.ParseUint(strings.TrimSpace(os.Getenv("EMBASSY_LISTENER_START_BLOCK")), 10, 64)
-	lis, err := chaintq.NewListener(n.db, src, chaintq.ListenerConfig{Name: "embassy-node-chain", Addresses: proj.Addresses(),
+	lis, err := chaintq.NewListener(n.db, src, chaintq.ListenerConfig{Name: nodeListenerName, Addresses: proj.Addresses(),
 		Topics: proj.Topics(), StartBlock: start, Handler: proj.Handle, PollEvery: 2 * time.Second})
 	if err != nil {
 		return fmt.Errorf("chain listener: %w", err)
@@ -163,6 +166,7 @@ func (n *nodeAPI) startFederation(ctx context.Context) error {
 		}
 	}()
 	n.fed = svc
+	n.peerClient = client
 	n.peerServer = embassyfed.NewServer(embassyfed.ServerConfig{DB: n.db, Registry: cs.reader, API: svc, Self: self})
 	log.Printf("embassy: federation on — node %s, agreements %s, peer endpoint %q", self.Hex(), agreements.Hex(), svc.PublicEndpoint())
 	return nil

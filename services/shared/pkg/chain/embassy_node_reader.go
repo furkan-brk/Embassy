@@ -76,6 +76,15 @@ func (r *EmbassyNodeReader) Balance(ctx context.Context, account common.Address)
 	return b, nil
 }
 
+// BlockNumber is the RPC's latest block (health probe, F-GW-06).
+func (r *EmbassyNodeReader) BlockNumber(ctx context.Context) (uint64, error) {
+	n, err := r.reg.ec.BlockNumber(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("chain: block number: %w", redactRPCError(err))
+	}
+	return n, nil
+}
+
 // GasPrice is the node's suggested gas price (the price the signer uses).
 func (r *EmbassyNodeReader) GasPrice(ctx context.Context) (*big.Int, error) {
 	p, err := r.reg.ec.SuggestGasPrice(ctx)
