@@ -54,6 +54,9 @@ const (
 	ErrCodeRunLimitReached    = "RUN_LIMIT_REACHED"
 	ErrCodePeerReplay         = "PEER_REPLAY"
 	ErrCodePeerClockSkew      = "PEER_CLOCK_SKEW"
+	ErrCodeToolConfidential   = "TOOL_CONFIDENTIAL"
+	ErrCodeRerunLimitReached  = "RERUN_LIMIT_REACHED"
+	ErrCodeDryRunRequired     = "DRY_RUN_REQUIRED"
 	ErrCodeForbidden          = "FORBIDDEN"
 	ErrCodeConflict           = "CONFLICT"
 	ErrCodeUpstreamFailed     = "UPSTREAM_FAILED"
@@ -98,6 +101,9 @@ var (
 	ErrRunLimitReached     = &CatalogError{Code: ErrCodeRunLimitReached}
 	ErrPeerReplay          = &CatalogError{Code: ErrCodePeerReplay}
 	ErrPeerClockSkew       = &CatalogError{Code: ErrCodePeerClockSkew}
+	ErrToolConfidential    = &CatalogError{Code: ErrCodeToolConfidential}
+	ErrRerunLimitReached   = &CatalogError{Code: ErrCodeRerunLimitReached}
+	ErrDryRunRequired      = &CatalogError{Code: ErrCodeDryRunRequired}
 	ErrForbidden           = &CatalogError{Code: ErrCodeForbidden}
 	ErrConflict            = &CatalogError{Code: ErrCodeConflict}
 	ErrUpstreamFailed      = &CatalogError{Code: ErrCodeUpstreamFailed}
@@ -389,6 +395,30 @@ var defaultCatalog = map[string]CatalogEntry{
 		NextStepEN: "Send the request again with a fresh nonce.",
 		MessageTR:  "Bu düğüm isteği daha önce alındı (tekrarlanan nonce).",
 		NextStepTR: "İsteği yeni bir nonce ile tekrar gönderin.",
+	},
+	ErrCodeToolConfidential: {
+		Code:       ErrCodeToolConfidential,
+		HTTPStatus: http.StatusUnprocessableEntity,
+		MessageEN:  "A confidential tool cannot be in an agent's allow-list.",
+		NextStepEN: "Remove the tool from the allow-list or reclassify it in the tool catalogue.",
+		MessageTR:  "Gizli sınıftaki bir araç ajanın izin listesine eklenemez.",
+		NextStepTR: "Aracı izin listesinden çıkarın ya da araç kataloğunda sınıfını değiştirin.",
+	},
+	ErrCodeRerunLimitReached: {
+		Code:       ErrCodeRerunLimitReached,
+		HTTPStatus: http.StatusConflict,
+		MessageEN:  "This report was already rerun 3 times.",
+		NextStepEN: "Reject it without a rerun, or adjust the binding and run again.",
+		MessageTR:  "Bu rapor zaten 3 kez yeniden çalıştırıldı.",
+		NextStepTR: "Yeniden çalıştırmadan reddedin ya da bağlamayı düzeltip yeniden çalıştırın.",
+	},
+	ErrCodeDryRunRequired: {
+		Code:       ErrCodeDryRunRequired,
+		HTTPStatus: http.StatusConflict,
+		MessageEN:  "The bound agent has not passed its dry run yet.",
+		NextStepEN: "Run the dry run and fix what it reports before scheduling.",
+		MessageTR:  "Bağlanan ajan deneme çalıştırmasını henüz geçmedi.",
+		NextStepTR: "Deneme çalıştırmasını başlatın, bildirdiklerini düzeltip sonra zamanlayın.",
 	},
 	ErrCodePeerClockSkew: {
 		Code:       ErrCodePeerClockSkew,

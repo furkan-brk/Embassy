@@ -38,6 +38,10 @@ type EmbassyPortsConfig struct {
 	// nil = mocks.
 	Federation FederationPort
 	Agreement  AgreementPort
+	// Binder + BindSource back agreement binding, dry run and
+	// reject-and-rerun (F-EXE-02/09); nil = the mock.
+	Binder     AgentBinder
+	BindSource embassy.BindSource
 }
 
 // NewEmbassyPorts returns Ports whose Execution, Approval, Delivery and Audit
@@ -47,8 +51,8 @@ func NewEmbassyPorts(cfg EmbassyPortsConfig) Ports {
 	mock := NewMockPorts(cfg.Audit)
 	var p Ports
 	if cfg.Store != nil {
-		p.Execution = &embassyExecutionPort{ExecutionPort: mock.Execution, store: cfg.Store, runner: cfg.Runner}
-		p.Approval = &embassyApprovalPort{ApprovalPort: mock.Approval, store: cfg.Store}
+		p.Execution = &embassyExecutionPort{ExecutionPort: mock.Execution, store: cfg.Store, runner: cfg.Runner, binder: cfg.Binder, bindSource: cfg.BindSource}
+		p.Approval = &embassyApprovalPort{ApprovalPort: mock.Approval, store: cfg.Store, binder: cfg.Binder}
 		p.Delivery = &embassyDeliveryPort{DeliveryPort: mock.Delivery, store: cfg.Store}
 	}
 	if cfg.Audit != nil {
@@ -73,17 +77,21 @@ func reportNotFound(id string) error {
 // reportSummary is the list view of a report: metadata only, no tool results.
 func reportSummary(r embassy.Report) map[string]any {
 	return map[string]any{
-		"reportId":     r.UID,
-		"assignmentId": r.AssignmentID,
-		"agentId":      r.AgentID,
-		"status":       r.Status,
-		"state":        string(r.State),
-		"provider":     r.Provider,
-		"model":        r.Model,
-		"startedAt":    r.StartedAt,
-		"finishedAt":   r.FinishedAt,
-		"toolCalls":    len(r.ToolCalls),
-		"lastError":    r.LastError,
+		"reportId":      r.UID,
+		"assignmentId":  r.AssignmentID,
+		"agentId":       r.AgentID,
+		"status":        r.Status,
+		"state":         string(r.State),
+		"provider":      r.Provider,
+		"model":         r.Model,
+		"startedAt":     r.StartedAt,
+		"finishedAt":    r.FinishedAt,
+		"toolCalls":     len(r.ToolCalls),
+		"lastError":     r.LastError,
+		"failureReason": r.FailureReason,
+		"agreementId":   r.AgreementID,
+		"dryRun":        r.DryRun,
+		"rerunCount":    r.RerunCount,
 	}
 }
 
@@ -97,6 +105,12 @@ func reportDetail(r embassy.Report) map[string]any {
 	d["approvedBy"] = r.ApprovedBy
 	d["approvedAt"] = r.ApprovedAt
 	d["deliveredAt"] = r.DeliveredAt
+	d["violations"] = r.Violations
+	d["contentHash"] = r.ContentHash
+	d["traceDigest"] = r.TraceDigest
+	d["promptHash"] = r.PromptHash
+	d["rerunOf"] = r.RerunOf
+	d["rerunNote"] = r.RerunNote
 	return d
 }
 
@@ -112,8 +126,10 @@ func summaries(rs []embassy.Report) []map[string]any {
 
 type embassyExecutionPort struct {
 	ExecutionPort
-	store  embassy.Store
-	runner AssignmentRunner
+	store      embassy.Store
+	runner     AssignmentRunner
+	binder     AgentBinder
+	bindSource embassy.BindSource
 }
 
 func (p *embassyExecutionPort) ListRuns(_ context.Context, assignmentID string) (map[string]any, error) {
@@ -148,13 +164,17 @@ func (p *embassyExecutionPort) GetRun(_ context.Context, runID string) (map[stri
 // TriggerAssignment starts a run in the background: a run can take minutes
 // (several model turns) and must not be tied to the HTTP request. The report
 // appears in ListRuns when it finishes.
-func (p *embassyExecutionPort) TriggerAssignment(_ context.Context, actor, assignmentID string, req map[string]any) (map[string]any, error) {
+func (p *embassyExecutionPort) TriggerAssignment(ctx context.Context, actor, assignmentID string, req map[string]any) (map[string]any, error) {
 	if p.runner == nil {
 		return nil, NewCatalogError(ErrCodeBadRequest, "no local runner is configured on this node")
 	}
-	id, err := strconv.ParseUint(assignmentID, 10, 64)
+	id, err := parseAssignmentID(assignmentID)
 	if err != nil {
-		return nil, NewCatalogError(ErrCodeBadRequest, "assignment must be a numeric id")
+		return nil, err
+	}
+	if mode, _ := req["mode"].(string); mode == "dry_run" && p.binder != nil {
+		// The dry run is synchronous: binding waits for its verdict.
+		return p.dryRun(ctx, id)
 	}
 	assignments, err := p.store.LoadAssignments()
 	if err != nil {
@@ -173,7 +193,7 @@ func (p *embassyExecutionPort) TriggerAssignment(_ context.Context, actor, assig
 	a := *found
 	go func() {
 		if _, err := p.runner.RunAssignment(context.Background(), a); err != nil {
-			log.Printf("embassy: triggered run of assignment %d failed to persist: %v", a.ID, err)
+			log.Printf("embassy: triggered run of assignment %d: %v", a.ID, err)
 		}
 	}()
 	return map[string]any{
@@ -191,7 +211,8 @@ func (p *embassyExecutionPort) TriggerAssignment(_ context.Context, actor, assig
 // EIP-712 approval signatures (F-DLV-02) exist.
 type embassyApprovalPort struct {
 	ApprovalPort
-	store embassy.Store
+	store  embassy.Store
+	binder AgentBinder
 }
 
 func (p *embassyApprovalPort) ListApprovals(_ context.Context) (map[string]any, error) {

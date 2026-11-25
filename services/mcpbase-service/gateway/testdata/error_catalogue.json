@@ -48,6 +48,14 @@
     "next_step_tr": "Kaydı yenileyip tekrar deneyin."
   },
   {
+    "code": "DRY_RUN_REQUIRED",
+    "http_status": 409,
+    "message_en": "The bound agent has not passed its dry run yet.",
+    "next_step_en": "Run the dry run and fix what it reports before scheduling.",
+    "message_tr": "Bağlanan ajan deneme çalıştırmasını henüz geçmedi.",
+    "next_step_tr": "Deneme çalıştırmasını başlatın, bildirdiklerini düzeltip sonra zamanlayın."
+  },
+  {
     "code": "FORBIDDEN",
     "http_status": 403,
     "message_en": "You are not allowed to do this.",
@@ -184,6 +192,14 @@
     "next_step_tr": "—"
   },
   {
+    "code": "RERUN_LIMIT_REACHED",
+    "http_status": 409,
+    "message_en": "This report was already rerun 3 times.",
+    "next_step_en": "Reject it without a rerun, or adjust the binding and run again.",
+    "message_tr": "Bu rapor zaten 3 kez yeniden çalıştırıldı.",
+    "next_step_tr": "Yeniden çalıştırmadan reddedin ya da bağlamayı düzeltip yeniden çalıştırın."
+  },
+  {
     "code": "ROLE_MISSING",
     "http_status": 403,
     "message_en": "This wallet has no role on this node.",
@@ -270,6 +286,14 @@
     "next_step_en": "Reject the proposal.",
     "message_tr": "Anlaşma şartları zincirdeki kayıtla eşleşmiyor.",
     "next_step_tr": "Anlaşma önerisini reddedin."
+  },
+  {
+    "code": "TOOL_CONFIDENTIAL",
+    "http_status": 422,
+    "message_en": "A confidential tool cannot be in an agent's allow-list.",
+    "next_step_en": "Remove the tool from the allow-list or reclassify it in the tool catalogue.",
+    "message_tr": "Gizli sınıftaki bir araç ajanın izin listesine eklenemez.",
+    "next_step_tr": "Aracı izin listesinden çıkarın ya da araç kataloğunda sınıfını değiştirin."
   },
   {
     "code": "TOOL_DENIED",

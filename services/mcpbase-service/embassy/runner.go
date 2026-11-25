@@ -60,6 +60,9 @@ type Runner struct {
 	// it to send the content-free "approval pending" push (F-GW-10).
 	OnReportPending func(ctx context.Context, pending int)
 
+	// Preflight, when set, must pass before any run (e.g. the vault that
+	// seals reports is unlocked); its error text is the skip reason.
+	Preflight func(ctx context.Context) error
 	// Gate, when set, is asked before every run whether the agreement allows
 	// it (F-EXE-04: CheckRunAllowed). A non-nil error skips the run.
 	Gate func(ctx context.Context, a Assignment, now time.Time) error
@@ -152,6 +155,11 @@ func (r *Runner) run(ctx context.Context, a Assignment, opt runOptions) (Report,
 }
 
 func (r *Runner) skipReason(ctx context.Context, a Assignment, opt runOptions) string {
+	if r.Preflight != nil {
+		if err := r.Preflight(ctx); err != nil {
+			return err.Error()
+		}
+	}
 	if r.Cloud {
 		if a.AgreementID != "" && !a.CloudLLM {
 			return SkipCloudNotAgreed

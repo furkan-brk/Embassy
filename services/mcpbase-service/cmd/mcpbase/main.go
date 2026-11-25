@@ -200,6 +200,7 @@ func main() {
 			log.Fatalf("embassy: state store: %v", err)
 		}
 		runner := embassy.NewRunner(provider, h, runnerStore, rcfg.MaxToolTurns, rcfg.RunnerAutoApprove)
+		node.wireRunner(runnerStore, runner, cloudProvider(provider, rcfg.LLMBaseURL))
 		node.attachRunner(context.Background(), runnerStore, runner)
 		client := embassy.NewPlatformClient(rcfg.PlatformBaseURL, rcfg.PlatformAPIKey, rcfg.PlatformBaseID)
 		deliverer := embassy.NewDeliverer(runnerStore, client, 0)

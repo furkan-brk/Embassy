@@ -76,6 +76,9 @@ type nodeAPI struct {
 	auditLog *embassydb.AuditLog
 	db       *gorm.DB // the node database (EMBASSY_DB_DSN); nil = none
 
+	// binder backs agreement binding / rerun (wireRunner); nil = mock.
+	binder gateway.AgentBinder
+
 	// Federation (startFederation); nil when off.
 	fed        *embassyfed.Service
 	peerServer *embassyfed.Server
@@ -298,7 +301,16 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 		Audit:     n.audit,
 		MCPAdmin:  n.tools,
 		Integrity: n.integrity(),
+		Binder:    n.binder,
 	})
+	if n.binder != nil {
+		if src := n.bindSource(); src != nil {
+			ports = gateway.NewEmbassyPorts(gateway.EmbassyPortsConfig{
+				Store: n.store, Runner: n.runner, Audit: n.audit, MCPAdmin: n.tools,
+				Integrity: n.integrity(), Binder: n.binder, BindSource: src,
+			})
+		}
+	}
 	if n.fed != nil {
 		fp := newFedPorts(n.fed)
 		ports.Federation, ports.Agreement = fp, fp

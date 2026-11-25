@@ -159,6 +159,9 @@ func TestHardhat_FederationAgreementLifecycle(t *testing.T) {
 			t.Fatalf("%s run allowed: %v", name, err)
 		}
 	}
+	// F-EXE-02/04: the provider binds an agent, passes the dry run and runs
+	// under the live agreement gate; the requester cannot bind.
+	bindAndRun(t, b.n, d.AgreementID, a.n)
 	// The whole story is in both hash-chained audit logs.
 	for name, s := range map[string]side{"A": a, "B": b} {
 		evs := s.n.audit.Events()

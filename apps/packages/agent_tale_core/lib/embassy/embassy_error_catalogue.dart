@@ -77,6 +77,9 @@ class EmbassyErrorCatalogue {
   static const String codeRunLimitReached = 'RUN_LIMIT_REACHED';
   static const String codePeerReplay = 'PEER_REPLAY';
   static const String codePeerClockSkew = 'PEER_CLOCK_SKEW';
+  static const String codeToolConfidential = 'TOOL_CONFIDENTIAL';
+  static const String codeRerunLimitReached = 'RERUN_LIMIT_REACHED';
+  static const String codeDryRunRequired = 'DRY_RUN_REQUIRED';
   static const String codeForbidden = 'FORBIDDEN';
   static const String codeConflict = 'CONFLICT';
   static const String codeUpstreamFailed = 'UPSTREAM_FAILED';
@@ -209,6 +212,35 @@ class EmbassyErrorCatalogue {
       nextStepEn: 'Send the request again with a fresh nonce.',
       messageTr: 'Bu düğüm isteği daha önce alındı (tekrarlanan nonce).',
       nextStepTr: 'İsteği yeni bir nonce ile tekrar gönderin.',
+    ),
+    codeToolConfidential: EmbassyErrorEntry(
+      code: codeToolConfidential,
+      httpStatus: 422,
+      messageEn: "A confidential tool cannot be in an agent's allow-list.",
+      nextStepEn:
+          'Remove the tool from the allow-list or reclassify it in the tool catalogue.',
+      messageTr: 'Gizli sınıftaki bir araç ajanın izin listesine eklenemez.',
+      nextStepTr:
+          'Aracı izin listesinden çıkarın ya da araç kataloğunda sınıfını değiştirin.',
+    ),
+    codeRerunLimitReached: EmbassyErrorEntry(
+      code: codeRerunLimitReached,
+      httpStatus: 409,
+      messageEn: "This report was already rerun 3 times.",
+      nextStepEn:
+          'Reject it without a rerun, or adjust the binding and run again.',
+      messageTr: 'Bu rapor zaten 3 kez yeniden çalıştırıldı.',
+      nextStepTr:
+          'Yeniden çalıştırmadan reddedin ya da bağlamayı düzeltip yeniden çalıştırın.',
+    ),
+    codeDryRunRequired: EmbassyErrorEntry(
+      code: codeDryRunRequired,
+      httpStatus: 409,
+      messageEn: "The bound agent has not passed its dry run yet.",
+      nextStepEn: 'Run the dry run and fix what it reports before scheduling.',
+      messageTr: 'Bağlanan ajan deneme çalıştırmasını henüz geçmedi.',
+      nextStepTr:
+          'Deneme çalıştırmasını başlatın, bildirdiklerini düzeltip sonra zamanlayın.',
     ),
     codePeerClockSkew: EmbassyErrorEntry(
       code: codePeerClockSkew,
