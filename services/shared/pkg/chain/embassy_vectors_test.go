@@ -106,6 +106,16 @@ func TestEmbassyErrorSelectors_MatchCompiledContracts(t *testing.T) {
 		"0xd8d682fc": ErrNotJobSender, "0xcfd531e3": ErrNotJobRecipient, "0xd76ebd0f": ErrJobNotOpen,
 		"0xa45457c7": ErrJobNotAccepted, "0xd93c0665": ErrPaused, "0x8dfc202b": ErrNotPaused,
 		"0x89051165": ErrRenounceDisabled,
+		// Registry v2
+		"0x9905827b": ErrZeroOwner, "0x4c91180b": ErrOwnerIsOperator, "0xa8c81623": ErrOwnerMismatch,
+		"0x0819bdcd": ErrSignatureExpired, "0x8baa579f": ErrInvalidSignature, "0x85143c8e": ErrNodeIsFrozen,
+		"0xa8d8567a": ErrInvalidOfficer, "0x8b7114df": ErrUnknownNode,
+		// Agreements
+		"0xb7bbdbe7": ErrZeroAgreementID, "0x00730588": ErrAgreementExists, "0x95a68634": ErrSelfAgreement,
+		"0xf1ae58d5": ErrZeroHash, "0x12a8139c": ErrInvalidValidity, "0xa18b485a": ErrZeroMaxRuns,
+		"0xae9c9e96": ErrWrongParty, "0xbaf3f0f7": ErrInvalidState, "0x36401891": ErrAgreementNotActive,
+		"0x2dea5cd2": ErrReportExists, "0x2a27185f": ErrReportNotAnchored, "0xd47df598": ErrHashMatches,
+		"0xd8e1332f": ErrCancellationPending, "0xf7f98f7c": ErrInvalidAuditIndex,
 	}
 	require.Len(t, sentinelBySelector, len(sentinels))
 	for sel, want := range sentinels {
@@ -118,6 +128,12 @@ func TestEmbassyErrorSelectors_MatchCompiledContracts(t *testing.T) {
 	require.Equal(t, "0x9706b139", hexutil.Encode(selNodeInactive[:]))
 	require.Equal(t, "0x118cdaa7", hexutil.Encode(selOwnableUnauthorizedAcc[:]))
 	require.Equal(t, "0x8a8b41ec", hexutil.Encode(selNotAContract[:]))
+	require.Equal(t, "0x25a781c0", hexutil.Encode(selNotOfficer[:]))
+	signer := common.HexToAddress("0x00000000000000000000000000000000000000aa")
+	var notOff *ErrNotOfficer
+	require.ErrorAs(t, DecodeRevert(append(hexutil.MustDecode("0x25a781c0"), common.LeftPadBytes(signer.Bytes(), 32)...)), &notOff)
+	require.Equal(t, signer, notOff.Signer)
+	require.ErrorIs(t, notOff, ErrContractRevert)
 }
 
 func TestDecodeRevert_TypedArgs(t *testing.T) {
@@ -177,6 +193,9 @@ func TestEmbassyTopics_MatchSignaturesAndABI(t *testing.T) {
 		{TopicNodeKeyRotated, "NodeKeyRotated(address,bytes32,uint32,bool)", false},
 		{TopicNodeUpdated, "NodeUpdated(address,string,string)", false},
 		{TopicNodeDeregistered, "NodeDeregistered(address)", false},
+		{TopicNodeOwnerBound, "NodeOwnerBound(address,address)", false},
+		{TopicOfficerSet, "OfficerSet(address,address,bool,uint256)", false},
+		{TopicNodeFrozen, "NodeFrozen(address,address)", false},
 		{TopicLinkProposed, "LinkProposed(address,address,bytes32)", true},
 		{TopicLinkCountered, "LinkCountered(address,address,bytes32)", true},
 		{TopicLinkActivated, "LinkActivated(address,address,bytes32,uint32)", true},
@@ -189,7 +208,7 @@ func TestEmbassyTopics_MatchSignaturesAndABI(t *testing.T) {
 		{TopicJobCancelled, "JobCancelled(uint256,address,address)", true},
 		{TopicJobCompleted, "JobCompleted(uint256,address,address,bytes32,bytes32,uint32,bool)", true},
 	}
-	require.Len(t, embassyRegistryABI.Events, 4)
+	require.Len(t, embassyRegistryABI.Events, 7)
 	require.Len(t, embassyJobsABI.Events, 11)
 	for _, tc := range cases {
 		require.Equal(t, crypto.Keccak256Hash([]byte(tc.sig)), tc.topic, tc.sig)
@@ -346,23 +365,34 @@ func TestEmbassyGasLimits_MatchHardhatMeasurements(t *testing.T) {
 	require.NoError(t, json.Unmarshal(raw, &measured))
 
 	limits := map[string]uint64{
-		"EmbassyRegistry.register":          embassyGasRegister,
-		"EmbassyRegistry.rotateKey":         embassyGasRotateKey,
-		"EmbassyRegistry.updateEndpoint":    embassyGasUpdateEndpoint,
-		"EmbassyRegistry.updateDisplayName": embassyGasUpdateDisplayName,
-		"EmbassyRegistry.deregister":        embassyGasDeregister,
-		"EmbassyJobs.proposeLink":           embassyGasProposeLink,
-		"EmbassyJobs.acceptLink":            embassyGasAcceptLink,
-		"EmbassyJobs.counterLink":           embassyGasCounterLink,
-		"EmbassyJobs.acceptCounter":         embassyGasAcceptCounter,
-		"EmbassyJobs.rejectLink":            embassyGasRejectLink,
-		"EmbassyJobs.revokeLink":            embassyGasRevokeLink,
-		"EmbassyJobs.setGrant":              embassyGasSetGrant,
-		"EmbassyJobs.createJob":             embassyGasCreateJob,
-		"EmbassyJobs.acceptJob":             embassyGasAcceptJob,
-		"EmbassyJobs.rejectJob":             embassyGasRejectJob,
-		"EmbassyJobs.cancelJob":             embassyGasCancelJob,
-		"EmbassyJobs.completeJob":           embassyGasCompleteJob,
+		"EmbassyRegistry.register":              embassyGasRegister,
+		"EmbassyRegistry.rotateKey":             embassyGasRotateKey,
+		"EmbassyRegistry.updateEndpoint":        embassyGasUpdateEndpoint,
+		"EmbassyRegistry.updateDisplayName":     embassyGasUpdateDisplayName,
+		"EmbassyRegistry.deregister":            embassyGasDeregister,
+		"EmbassyJobs.proposeLink":               embassyGasProposeLink,
+		"EmbassyJobs.acceptLink":                embassyGasAcceptLink,
+		"EmbassyJobs.counterLink":               embassyGasCounterLink,
+		"EmbassyJobs.acceptCounter":             embassyGasAcceptCounter,
+		"EmbassyJobs.rejectLink":                embassyGasRejectLink,
+		"EmbassyJobs.revokeLink":                embassyGasRevokeLink,
+		"EmbassyJobs.setGrant":                  embassyGasSetGrant,
+		"EmbassyJobs.createJob":                 embassyGasCreateJob,
+		"EmbassyJobs.acceptJob":                 embassyGasAcceptJob,
+		"EmbassyJobs.rejectJob":                 embassyGasRejectJob,
+		"EmbassyJobs.cancelJob":                 embassyGasCancelJob,
+		"EmbassyJobs.completeJob":               embassyGasCompleteJob,
+		"EmbassyRegistry.setOfficer":            embassyGasSetOfficer,
+		"EmbassyRegistry.freezeNode":            embassyGasFreezeNode,
+		"EmbassyAgreements.proposeAgreement":    embassyGasProposeAgreement,
+		"EmbassyAgreements.acceptAgreement":     embassyGasAcceptAgreement,
+		"EmbassyAgreements.rejectAgreement":     embassyGasRejectAgreement,
+		"EmbassyAgreements.cancelAgreement":     embassyGasCancelAgreement,
+		"EmbassyAgreements.requestCancellation": embassyGasRequestCancellation,
+		"EmbassyAgreements.anchorReport":        embassyGasAnchorReport,
+		"EmbassyAgreements.confirmReceipt":      embassyGasConfirmReceipt,
+		"EmbassyAgreements.disputeReport":       embassyGasDisputeReport,
+		"EmbassyAgreements.anchorAuditHead":     embassyGasAnchorAuditHead,
 	}
 	for method, limit := range limits {
 		m, ok := measured[method]

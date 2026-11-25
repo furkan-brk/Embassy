@@ -23,15 +23,27 @@ etiketler: [kontrat, blockchain, federasyon, e9]
 `register` · `rotateKey(newKey, compromised)` · `updateEndpoint` · `updateDisplayName` · `deregister` · view: `isActive`, `keyVersionOf`, `nodes`.
 Her düğüm yalnız **kendi** kaydını değiştirir. Aktif düğümün tekrar `register` çağrısı revert eder. Owner kayıtlara müdahale edemez.
 
+## v2 — Owner / Operator / Officer (ADR-K01, ADR-K02)
+
+Üç kimlik: **Owner** (kurumun dış cüzdanı; gas ödemez, yalnız EIP-712 imza atar), **Operator** (= kayıttaki node adresi, tüm tx'leri gönderir), **Officer** (owner'ın yetkilendirdiği karar imzacıları). EIP-712 domain: `EmbassyRegistry` / `2`.
+
+| Fonksiyon | Kim gönderir | Kim imzalar |
+|---|---|---|
+| `register(encPubKey, endpoint, name, owner, deadline, ownerSig)` | node | owner — `RegisterNode(node, owner, encPubKey, nonce, deadline)` |
+| `setOfficer(officer, active, deadline, ownerSig)` | node | owner — `SetOfficer(node, officer, active, nonce, deadline)` |
+| `freezeNode(node, deadline, ownerSig)` | herkes (owner'ın gas'ı yok) | owner — `FreezeNode(node, nonce, deadline)` |
+
+Kurallar: owner ilk kayıtta bağlanır ve bir daha değişmez (çalınan operator anahtarı kendi owner'ını bağlayamaz); `owner ≠ operator`; operator officer olamaz; her imza `ownerNonce[node]` tüketir ve deadline taşır; dondurulan node bir daha kaydolamaz, `freezeNode` pause'da da çalışır. View: `ownerOf`, `ownerNonce`, `isOfficer`, `frozen`. [[EmbassyAgreements]] imzacının officer olduğunu `isOfficer` ile doğrular.
+
 ## Yönetim
 
 `Ownable2Step` + `Pausable`. `pause()` yalnız **`register`**'ı keser; güncelleme, rotasyon ve `deregister` her zaman açık. Proxy/yükseltme yok: yeni sürüm = yeni deploy.
 
 ## Backend
 
-`services/shared/pkg/chain/embassy_registry.go` (ortak imzalayıcı `txSigner`, `EMBASSY_REGISTRY_ADDRESS`). Adres boşsa istemci kurulmaz.
+`services/shared/pkg/chain/embassy_registry.go` + `embassy_registry_v2.go` (ortak imzalayıcı `txSigner`, `EMBASSY_REGISTRY_ADDRESS`). Adres boşsa istemci kurulmaz. EIP-712 özetleri `shared/pkg/eip712` (vektörler `contracts/test/vectors/eip712.json`). Roller gateway'de `RegistryChainRoles` ile kesinleşmiş blokta okunur; olaylar `embassy_chain_node_owners` / `embassy_chain_officers` tablolarına yansıtılır.
 
 ## Kaynak Dosyalar (repo)
 
-- `contracts/contracts/EmbassyRegistry.sol` · `IEmbassyRegistry.sol` · `contracts/test/EmbassyRegistry.test.js`
+- `contracts/contracts/EmbassyRegistry.sol` · `IEmbassyRegistry.sol` · `contracts/test/EmbassyRegistry.test.js` · `EmbassyRegistry.v2.test.js`
 - Arayüz kararı: `docs/rfc/zincir-federasyonu.md` §3.1

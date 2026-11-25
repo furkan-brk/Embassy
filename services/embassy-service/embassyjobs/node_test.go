@@ -92,6 +92,18 @@ func publicGuard() *netguard.Guard {
 	return netguard.New(nil).WithLookup(func(string) ([]net.IP, error) { return []net.IP{net.ParseIP("93.184.216.34")}, nil })
 }
 
+// testOwnerSig is a well-formed owner authorisation; the fake chain does not
+// verify it (the registry contract does — see chain's Hardhat test).
+var testOwnerSig = OwnerSignature{Owner: "0x000000000000000000000000000000000000bEEF", Deadline: "1900000000",
+	Signature: "0x" + strings.Repeat("11", 64) + "1b"}
+
+func (f *fakeNodeChain) OwnerNonce(context.Context, common.Address) (*big.Int, error) {
+	return big.NewInt(3), nil
+}
+func (f *fakeNodeChain) RegistryAddress() common.Address {
+	return common.HexToAddress("0x00000000000000000000000000000000000000e1")
+}
+
 func newNodeTest(t *testing.T) (*NodeService, *fakeNodeChain) {
 	t.Helper()
 	db := testutil.NewTestDB(t)
@@ -110,7 +122,7 @@ func nodeCode(t *testing.T, err error) string {
 
 func TestNodeRegister_HappyPath(t *testing.T) {
 	s, f := newNodeTest(t)
-	res, err := s.Register(context.Background(), "0xop", " Acme Ltd ", "https://node.example.org/")
+	res, err := s.Register(context.Background(), "0xop", " Acme Ltd ", "https://node.example.org/", testOwnerSig)
 	require.NoError(t, err)
 	require.Equal(t, models.EmbassyNodeOpOK, res.Status)
 	require.Len(t, f.writes, 1)
@@ -119,6 +131,9 @@ func TestNodeRegister_HappyPath(t *testing.T) {
 	require.Equal(t, "https://node.example.org", w.BlobEndpoint, "endpoint normalised to a bare origin")
 	require.Equal(t, "Acme Ltd", w.DisplayName)
 	require.Equal(t, nodeSelf.Hex(), w.ExpectSigner)
+	require.Equal(t, testOwnerSig.Owner, w.Owner)
+	require.Equal(t, testOwnerSig.Deadline, w.OwnerDeadline)
+	require.Equal(t, testOwnerSig.Signature, w.OwnerSig)
 	ver, pub, err := s.Keyring.Current()
 	require.NoError(t, err)
 	require.Equal(t, uint32(1), ver)
@@ -147,10 +162,10 @@ func TestNodeRegister_HappyPath(t *testing.T) {
 func TestNodeRegister_IdempotentAfterLostAnswer(t *testing.T) {
 	s, f := newNodeTest(t)
 	f.applyThenFail = &chaintq.RegistryError{Msg: "no answer from chain-tq in time"}
-	_, err := s.Register(context.Background(), "0xop", "Acme", "https://node.example.org")
+	_, err := s.Register(context.Background(), "0xop", "Acme", "https://node.example.org", testOwnerSig)
 	require.Equal(t, "chain_timeout", nodeCode(t, err))
 
-	res, err := s.Register(context.Background(), "0xop", "Acme", "https://node.example.org")
+	res, err := s.Register(context.Background(), "0xop", "Acme", "https://node.example.org", testOwnerSig)
 	require.NoError(t, err)
 	require.Equal(t, models.EmbassyNodeOpConverged, res.Status)
 	require.Len(t, f.writes, 1, "no second register")
@@ -164,13 +179,13 @@ func TestNodeRegister_IdempotentAfterLostAnswer(t *testing.T) {
 func TestNodeRegister_ReusesLocalKeyAfterFailedWrite(t *testing.T) {
 	s, f := newNodeTest(t)
 	f.failNext = &chaintq.RegistryError{Type: chaintq.ErrTypeTxFailed, Msg: "rpc said no"}
-	_, err := s.Register(context.Background(), "0xop", "Acme", "https://node.example.org")
+	_, err := s.Register(context.Background(), "0xop", "Acme", "https://node.example.org", testOwnerSig)
 	require.Equal(t, "chain_write_failed", nodeCode(t, err))
 	ver, pub, err := s.Keyring.Current()
 	require.NoError(t, err)
 	require.Equal(t, uint32(1), ver)
 
-	res, err := s.Register(context.Background(), "0xop", "Acme", "https://node.example.org")
+	res, err := s.Register(context.Background(), "0xop", "Acme", "https://node.example.org", testOwnerSig)
 	require.NoError(t, err)
 	require.Len(t, f.writes, 2)
 	require.Equal(t, pub.Hex(), f.writes[1].EncPubKey, "same key re-sent")
@@ -188,7 +203,7 @@ func TestNodeRegister_ReusesLocalKeyAfterFailedWrite(t *testing.T) {
 func TestNodeRegister_AmbiguousSendIsPending(t *testing.T) {
 	s, f := newNodeTest(t)
 	f.failNext = &chaintq.RegistryError{Type: chaintq.ErrTypeSendAmbiguous, Msg: "eof", TxHash: "0xamb"}
-	res, err := s.Register(context.Background(), "0xop", "Acme", "https://node.example.org")
+	res, err := s.Register(context.Background(), "0xop", "Acme", "https://node.example.org", testOwnerSig)
 	require.NoError(t, err)
 	require.Equal(t, models.EmbassyNodeOpPending, res.Status)
 	require.Equal(t, "0xamb", res.TxHash)
@@ -216,11 +231,11 @@ func TestValidateBlobEndpoint(t *testing.T) {
 
 func TestNodeRegister_InvalidInputSendsNothing(t *testing.T) {
 	s, f := newNodeTest(t)
-	_, err := s.Register(context.Background(), "0xop", "Acme", "http://node.example.org")
+	_, err := s.Register(context.Background(), "0xop", "Acme", "http://node.example.org", testOwnerSig)
 	require.Equal(t, "invalid_blob_endpoint", nodeCode(t, err))
-	_, err = s.Register(context.Background(), "0xop", "bad‮name\x07", "https://node.example.org")
+	_, err = s.Register(context.Background(), "0xop", "bad‮name\x07", "https://node.example.org", testOwnerSig)
 	require.Equal(t, "invalid_display_name", nodeCode(t, err))
-	_, err = s.Register(context.Background(), "0xop", strings.Repeat("n", 65), "https://node.example.org")
+	_, err = s.Register(context.Background(), "0xop", strings.Repeat("n", 65), "https://node.example.org", testOwnerSig)
 	require.Equal(t, "invalid_display_name", nodeCode(t, err))
 	require.Empty(t, f.writes)
 	_, _, err = s.Keyring.Current()
@@ -251,7 +266,7 @@ func openWith(s *NodeService, version uint32, env []byte, aad embassycrypto.Resu
 func TestNodeRotate_NormalThenCompromised(t *testing.T) {
 	s, f := newNodeTest(t)
 	ctx := context.Background()
-	_, err := s.Register(ctx, "0xop", "Acme", "https://node.example.org")
+	_, err := s.Register(ctx, "0xop", "Acme", "https://node.example.org", testOwnerSig)
 	require.NoError(t, err)
 	_, pub1, _ := s.Keyring.Current()
 	old, oldAAD := sealResultTo(t, pub1, 1)
@@ -290,7 +305,7 @@ func TestNodeRotate_NormalThenCompromised(t *testing.T) {
 func TestNodeRotate_CompromisedReuseRevokesPrevious(t *testing.T) {
 	s, f := newNodeTest(t)
 	ctx := context.Background()
-	_, err := s.Register(ctx, "0xop", "Acme", "https://node.example.org")
+	_, err := s.Register(ctx, "0xop", "Acme", "https://node.example.org", testOwnerSig)
 	require.NoError(t, err)
 	f.failNext = &chaintq.RegistryError{Type: chaintq.ErrTypeTxFailed, Msg: "boom"}
 	_, err = s.RotateKey(ctx, "0xop", false)
@@ -318,7 +333,7 @@ func TestNodeRotate_NotRegistered(t *testing.T) {
 func TestNodeUpdate_SkipsUnchanged(t *testing.T) {
 	s, f := newNodeTest(t)
 	ctx := context.Background()
-	_, err := s.Register(ctx, "0xop", "Acme", "https://node.example.org")
+	_, err := s.Register(ctx, "0xop", "Acme", "https://node.example.org", testOwnerSig)
 	require.NoError(t, err)
 	same, newName := "Acme", "Acme Two"
 	res, err := s.Update(ctx, "0xop", &same, nil)
@@ -341,7 +356,7 @@ func TestNodeUpdate_SkipsUnchanged(t *testing.T) {
 func TestNodeDeregister_RequiresConfirmation(t *testing.T) {
 	s, f := newNodeTest(t)
 	ctx := context.Background()
-	_, err := s.Register(ctx, "0xop", "Acme", "https://node.example.org")
+	_, err := s.Register(ctx, "0xop", "Acme", "https://node.example.org", testOwnerSig)
 	require.NoError(t, err)
 	for _, c := range []string{"", "yes", "0x00000000000000000000000000000000000000bb"} {
 		_, err = s.Deregister(ctx, "0xop", c)
@@ -395,7 +410,7 @@ func TestNodeGas_InsufficientBeforeAndDuringWrite(t *testing.T) {
 	s, f := newNodeTest(t)
 	f.price = big.NewInt(100)
 	f.balance = big.NewInt(100*chain.EmbassyGasLimitRegister - 1)
-	_, err := s.Register(context.Background(), "0xop", "Acme", "https://node.example.org")
+	_, err := s.Register(context.Background(), "0xop", "Acme", "https://node.example.org", testOwnerSig)
 	require.Equal(t, "insufficient_gas", nodeCode(t, err))
 	require.Contains(t, err.Error(), "Fund the wallet")
 	require.Empty(t, f.writes, "nothing sent")
@@ -408,7 +423,7 @@ func TestNodeGas_InsufficientBeforeAndDuringWrite(t *testing.T) {
 	// Balance unreadable → the write is attempted; the RPC's verdict is mapped.
 	f.balance = nil
 	f.failNext = &chaintq.RegistryError{Type: chaintq.ErrTypeInsufficientFunds, Msg: "insufficient funds for gas * price + value"}
-	_, err = s.Register(context.Background(), "0xop", "Acme", "https://node.example.org")
+	_, err = s.Register(context.Background(), "0xop", "Acme", "https://node.example.org", testOwnerSig)
 	require.Equal(t, "insufficient_gas", nodeCode(t, err))
 	var op models.EmbassyNodeOp
 	require.NoError(t, s.DB.Order("id DESC").Take(&op).Error)
@@ -423,7 +438,7 @@ func TestNodeKeyAlarm(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, reason, "unregistered node: nothing to compare")
 
-	_, err = s.Register(ctx, "0xop", "Acme", "https://node.example.org")
+	_, err = s.Register(ctx, "0xop", "Acme", "https://node.example.org", testOwnerSig)
 	require.NoError(t, err)
 	reason, err = s.CheckKey(ctx)
 	require.NoError(t, err)
@@ -451,7 +466,7 @@ func TestNodeKeyAlarm(t *testing.T) {
 func TestNodeWrites_RefusedWithoutChain(t *testing.T) {
 	s, _ := newNodeTest(t)
 	s.Writer = nil
-	_, err := s.Register(context.Background(), "0xop", "Acme", "https://node.example.org")
+	_, err := s.Register(context.Background(), "0xop", "Acme", "https://node.example.org", testOwnerSig)
 	require.Equal(t, "chain_writes_unavailable", nodeCode(t, err))
 }
 
@@ -470,7 +485,8 @@ func TestNodeREST_AuthAndOperatorGating(t *testing.T) {
 		r.ServeHTTP(w, req)
 		return w
 	}
-	reg := `{"displayName":"Acme","blobEndpoint":"https://node.example.org"}`
+	reg := `{"displayName":"Acme","blobEndpoint":"https://node.example.org","owner":"` + testOwnerSig.Owner +
+		`","ownerDeadline":"` + testOwnerSig.Deadline + `","ownerSig":"` + testOwnerSig.Signature + `"}`
 
 	require.Equal(t, http.StatusUnauthorized, do("GET", "/api/v1/embassy/node", "", "").Code)
 	w := do("GET", "/api/v1/embassy/node", "0xuser", "")
@@ -500,4 +516,52 @@ func TestNodeREST_AuthAndOperatorGating(t *testing.T) {
 	require.Contains(t, w.Body.String(), "confirmation_required")
 	w = do("POST", "/api/v1/embassy/node/rotate-key", "0xadmin", "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+}
+
+func TestNodeRegister_NeedsOwnerSignature(t *testing.T) {
+	s, f := newNodeTest(t)
+	for name, o := range map[string]OwnerSignature{
+		"empty":       {},
+		"is operator": {Owner: nodeSelf.Hex(), Deadline: "1", Signature: testOwnerSig.Signature},
+		"deadline":    {Owner: testOwnerSig.Owner, Deadline: "soon", Signature: testOwnerSig.Signature},
+		"short sig":   {Owner: testOwnerSig.Owner, Deadline: "1", Signature: "0x1234"},
+	} {
+		_, err := s.Register(context.Background(), "0xop", "Acme", "https://node.example.org", o)
+		require.Error(t, err, name)
+		require.Contains(t, []string{"owner_signature_required", "owner_is_operator"}, nodeCode(t, err), name)
+	}
+	require.Empty(t, f.writes, "nothing is sent without an owner signature")
+}
+
+func TestNodePrepareRegister_TypedData(t *testing.T) {
+	s, f := newNodeTest(t)
+	s.ChainID = big.NewInt(10143)
+	s.Now = func() time.Time { return time.Unix(1_800_000_000, 0) }
+	td, err := s.PrepareRegister(context.Background(), testOwnerSig.Owner)
+	require.NoError(t, err)
+	require.Equal(t, "EmbassyRegistry", td.Domain.Name)
+	require.Equal(t, "2", td.Domain.Version)
+	require.Equal(t, "10143", td.Domain.ChainID)
+	require.Equal(t, f.RegistryAddress().Hex(), td.Domain.VerifyingContract)
+	require.Equal(t, "RegisterNode", td.PrimaryType)
+	require.Len(t, td.Types["RegisterNode"], 5)
+	require.Equal(t, nodeSelf.Hex(), td.Message["node"])
+	require.Equal(t, "3", td.Message["nonce"])
+	require.Equal(t, "1800003600", td.Message["deadline"])
+	require.Equal(t, uint32(1), td.KeyVersion)
+	ver, pub, err := s.Keyring.Current()
+	require.NoError(t, err)
+	require.Equal(t, uint32(1), ver)
+	require.Equal(t, pub.Hex(), td.Message["encPubKey"], "the prepared key is the one register will send")
+
+	// Register reuses that key instead of generating another.
+	_, err = s.Register(context.Background(), "0xop", "Acme", "https://node.example.org", testOwnerSig)
+	require.NoError(t, err)
+	require.Equal(t, pub.Hex(), f.writes[0].EncPubKey)
+	require.Empty(t, f.writes[1:])
+
+	_, err = s.PrepareRegister(context.Background(), nodeSelf.Hex())
+	require.Equal(t, "owner_is_operator", nodeCode(t, err))
+	_, err = s.PrepareRegister(context.Background(), "nope")
+	require.Equal(t, "owner_signature_required", nodeCode(t, err))
 }

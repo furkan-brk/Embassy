@@ -150,3 +150,10 @@ Hardhat (Solidity verify) ◄── vectors/eip712.json ──► Go (shared/pkg
 | SDD | Tablo 10 | `officers_and_roles.onchain_synced`, `officers_and_roles.pending_owner_sig` |
 | Plan | §5, §7 | Bu ADR'ye göre güncellendi |
 | Plan | Yeni özellikler | F-CHN-09 (Registry v2 + EmbassyAgreements), F-UI-20 (Officer yönetimi + owner imza ekranı) |
+
+## 5. Uygulama durumu (25 Kasım 2026, dalga 3)
+
+- Kontratlar: `EmbassyRegistry.sol` v2 ve `EmbassyAgreements.sol`; Hardhat testleri ve %100 satır/dal coverage. Testnet'e deploy edilmedi.
+- Vektörler: `contracts/test/vectors/eip712.json` ethers ile üretiliyor; Go (`shared/pkg/eip712`) aynı dosyaya karşı test ediliyor. Dart tarafı bu dalgada bağlanmadı.
+- Bu ADR'den sapmalar: `rejectAgreement`'taki `reasonHash` imzalı mesajda değil (bilgi amaçlı). `confirmReceipt` / `disputeReport` / `anchorAuditHead` çağıranın aktif node olmasını da istiyor.
+- Officer rolünün kaynağı: gateway rolleri kesinleşmiş blokta doğrudan kontrattan okuyor (`RegistryChainRoles`); olaylar ayrıca `embassy_chain_officers` tablosuna yansıtılıyor. `officers_and_roles.onchain_synced` / `pending_owner_sig` kolonları eklenmedi; zincir okuma modeli ayrı tablolarda.

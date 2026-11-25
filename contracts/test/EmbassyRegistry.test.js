@@ -1,7 +1,10 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { anyValue } = require("@nomicfoundation/hardhat-chai-matchers/withArgs");
-const { h, ZERO } = require("./helpers/embassy");
+const {
+  h, ZERO, FAR, ownerFor, registryDomain, REGISTRY_TYPES,
+  signRegister, signSetOfficer, signFreeze, registerAs, addOfficer,
+} = require("./helpers/embassy");
 
 describe("EmbassyRegistry", function () {
   let registry;
@@ -42,7 +45,7 @@ describe("EmbassyRegistry", function () {
 
   describe("register", function () {
     it("registers a node with keyVersion 1", async function () {
-      await expect(registry.connect(nodeA).register(keyA, endpoint, name))
+      await expect(registerAs(registry, nodeA, keyA, endpoint, name))
         .to.emit(registry, "NodeRegistered")
         .withArgs(nodeA.address, keyA, 1, endpoint, name);
       const n = await registry.nodes(nodeA.address);
@@ -63,34 +66,34 @@ describe("EmbassyRegistry", function () {
     });
 
     it("reverts when already active", async function () {
-      await registry.connect(nodeA).register(keyA, endpoint, name);
-      await expect(registry.connect(nodeA).register(keyA, endpoint, name))
+      await registerAs(registry, nodeA, keyA, endpoint, name);
+      await expect(registerAs(registry, nodeA, keyA, endpoint, name))
         .to.be.revertedWithCustomError(registry, "NodeAlreadyActive");
     });
 
     it("reverts on a zero encryption key", async function () {
-      await expect(registry.connect(nodeA).register(ZERO, endpoint, name))
+      await expect(registerAs(registry, nodeA, ZERO, endpoint, name))
         .to.be.revertedWithCustomError(registry, "ZeroEncKey");
     });
 
     it("enforces endpoint length 1..256 bytes", async function () {
-      await expect(registry.connect(nodeA).register(keyA, "", name))
+      await expect(registerAs(registry, nodeA, keyA, "", name))
         .to.be.revertedWithCustomError(registry, "InvalidEndpoint");
-      await expect(registry.connect(nodeA).register(keyA, "x".repeat(257), name))
+      await expect(registerAs(registry, nodeA, keyA, "x".repeat(257), name))
         .to.be.revertedWithCustomError(registry, "InvalidEndpoint");
-      await expect(registry.connect(nodeA).register(keyA, "x".repeat(256), name))
+      await expect(registerAs(registry, nodeA, keyA, "x".repeat(256), name))
         .to.emit(registry, "NodeRegistered");
     });
 
     it("enforces display name length 1..64 bytes (bytes, not characters)", async function () {
-      await expect(registry.connect(nodeA).register(keyA, endpoint, ""))
+      await expect(registerAs(registry, nodeA, keyA, endpoint, ""))
         .to.be.revertedWithCustomError(registry, "InvalidDisplayName");
-      await expect(registry.connect(nodeA).register(keyA, endpoint, "x".repeat(65)))
+      await expect(registerAs(registry, nodeA, keyA, endpoint, "x".repeat(65)))
         .to.be.revertedWithCustomError(registry, "InvalidDisplayName");
       // 33 × "ş" = 66 UTF-8 bytes
-      await expect(registry.connect(nodeA).register(keyA, endpoint, "ş".repeat(33)))
+      await expect(registerAs(registry, nodeA, keyA, endpoint, "ş".repeat(33)))
         .to.be.revertedWithCustomError(registry, "InvalidDisplayName");
-      await expect(registry.connect(nodeA).register(keyA, endpoint, "x".repeat(64)))
+      await expect(registerAs(registry, nodeA, keyA, endpoint, "x".repeat(64)))
         .to.emit(registry, "NodeRegistered");
     });
 
@@ -102,11 +105,11 @@ describe("EmbassyRegistry", function () {
       expect(ethers.toUtf8Bytes(n64).length).to.equal(64);
       expect(ethers.toUtf8Bytes(n65).length).to.equal(65);
       expect(ethers.toUtf8Bytes(n64b).length).to.equal(64);
-      await expect(registry.connect(nodeA).register(keyA, endpoint, n65))
+      await expect(registerAs(registry, nodeA, keyA, endpoint, n65))
         .to.be.revertedWithCustomError(registry, "InvalidDisplayName");
-      await expect(registry.connect(nodeA).register(keyA, endpoint, n66))
+      await expect(registerAs(registry, nodeA, keyA, endpoint, n66))
         .to.be.revertedWithCustomError(registry, "InvalidDisplayName");
-      await expect(registry.connect(nodeA).register(keyA, endpoint, n64))
+      await expect(registerAs(registry, nodeA, keyA, endpoint, n64))
         .to.emit(registry, "NodeRegistered");
       expect((await registry.nodes(nodeA.address)).displayName).to.equal(n64);
       await expect(registry.connect(nodeA).updateDisplayName(n64b)).to.emit(registry, "NodeUpdated");
@@ -116,29 +119,29 @@ describe("EmbassyRegistry", function () {
 
     it("rejects ASCII control bytes (0x00–0x1F, 0x7F) in endpoint and display name", async function () {
       for (const c of ["\x00", "\x09", "\n", "\r", "\x1f", "\x7f"]) {
-        await expect(registry.connect(nodeA).register(keyA, `https://a.example/${c}x`, name))
+        await expect(registerAs(registry, nodeA, keyA, `https://a.example/${c}x`, name))
           .to.be.revertedWithCustomError(registry, "InvalidEndpoint");
-        await expect(registry.connect(nodeA).register(keyA, endpoint, `Kurum${c}A`))
+        await expect(registerAs(registry, nodeA, keyA, endpoint, `Kurum${c}A`))
           .to.be.revertedWithCustomError(registry, "InvalidDisplayName");
       }
       // boundary bytes that are allowed: 0x20 (space), 0x7E (~) and non-ASCII
-      await expect(registry.connect(nodeA).register(keyA, "https://a.example/~ x", "Kurum ~ Ş"))
+      await expect(registerAs(registry, nodeA, keyA, "https://a.example/~ x", "Kurum ~ Ş"))
         .to.emit(registry, "NodeRegistered");
     });
 
     it("is blocked while paused and allowed again after unpause", async function () {
       await registry.pause();
-      await expect(registry.connect(nodeA).register(keyA, endpoint, name))
+      await expect(registerAs(registry, nodeA, keyA, endpoint, name))
         .to.be.revertedWithCustomError(registry, "EnforcedPause");
       await registry.unpause();
-      await expect(registry.connect(nodeA).register(keyA, endpoint, name))
+      await expect(registerAs(registry, nodeA, keyA, endpoint, name))
         .to.emit(registry, "NodeRegistered");
     });
   });
 
   describe("rotateKey", function () {
     beforeEach(async function () {
-      await registry.connect(nodeA).register(keyA, endpoint, name);
+      await registerAs(registry, nodeA, keyA, endpoint, name);
     });
 
     it("bumps keyVersion and records a normal rotation", async function () {
@@ -182,7 +185,7 @@ describe("EmbassyRegistry", function () {
 
   describe("updateEndpoint / updateDisplayName", function () {
     beforeEach(async function () {
-      await registry.connect(nodeA).register(keyA, endpoint, name);
+      await registerAs(registry, nodeA, keyA, endpoint, name);
     });
 
     it("updates the endpoint and emits both fields", async function () {
@@ -238,7 +241,7 @@ describe("EmbassyRegistry", function () {
 
   describe("deregister", function () {
     beforeEach(async function () {
-      await registry.connect(nodeA).register(keyA, endpoint, name);
+      await registerAs(registry, nodeA, keyA, endpoint, name);
     });
 
     it("deactivates but keeps keyVersion", async function () {
@@ -263,7 +266,7 @@ describe("EmbassyRegistry", function () {
     it("never resets keyVersion across deregister/register", async function () {
       await registry.connect(nodeA).rotateKey(h("k2"), true);            // v2, compromised
       await registry.connect(nodeA).deregister();
-      await expect(registry.connect(nodeA).register(h("k3"), endpoint, name))
+      await expect(registerAs(registry, nodeA, h("k3"), endpoint, name))
         .to.emit(registry, "NodeRegistered")
         .withArgs(nodeA.address, h("k3"), 3, endpoint, name);
       const n = await registry.nodes(nodeA.address);
@@ -311,7 +314,7 @@ describe("EmbassyRegistry", function () {
     });
 
     it("the owner has no power over node records", async function () {
-      await registry.connect(nodeA).register(keyA, endpoint, name);
+      await registerAs(registry, nodeA, keyA, endpoint, name);
       // The owner acting on its own behalf touches only its own (empty) record.
       await expect(registry.connect(owner).deregister())
         .to.be.revertedWithCustomError(registry, "NodeNotActive");

@@ -1,7 +1,12 @@
 // End-to-end smoke test of the Embassy contracts with two node wallets:
-//   register ×2 → proposeLink → acceptLink → createJob → acceptJob → completeJob
-// then waits until the completing block is `finalized` and reads JobCompleted back with
-// eth_getLogs(toBlock = "finalized") — the way the listener (#9) will (ADR §7).
+//   register ×2 (owner-signed, Registry v2) → setOfficer ×2
+//   → proposeLink → acceptLink → createJob → acceptJob → completeJob
+//   → proposeAgreement → acceptAgreement → anchorReport → confirmReceipt (EmbassyAgreements)
+// then waits until the last block is `finalized` and reads JobCompleted and
+// ReceiptConfirmed back with eth_getLogs(toBlock = "finalized") — the way the listener does.
+//
+// Owner and officer wallets only SIGN (ADR-K01): they are derived from the node address,
+// hold no funds and need none.
 //
 // Signers:
 //   node A = first configured account (DEPLOYER_PRIVATE_KEY on monad_testnet)
@@ -19,14 +24,16 @@ const path = require("path");
 
 const { ethers, network } = hre;
 const h = (s) => ethers.keccak256(ethers.toUtf8Bytes(s));
+const { FAR, ownerFor, signRegister, signSetOfficer, agreementsDomain, AGREEMENT_TYPES } = require("../test/helpers/embassy");
+const officerFor = (node) => new ethers.Wallet(ethers.keccak256(ethers.toUtf8Bytes(`officer:${node.address.toLowerCase()}`)));
 
 function addressesFromFile(chainId) {
   for (const name of ["deployments.json", `deployments.${network.name}.json`]) {
     const file = path.join(__dirname, "..", name);
     if (!fs.existsSync(file)) continue;
     const d = JSON.parse(fs.readFileSync(file, "utf8"));
-    if (Number(d.chainId) === chainId && d.contracts?.EmbassyRegistry && d.contracts?.EmbassyJobs) {
-      return { registry: d.contracts.EmbassyRegistry, jobs: d.contracts.EmbassyJobs };
+    if (Number(d.chainId) === chainId && d.contracts?.EmbassyRegistry && d.contracts?.EmbassyJobs && d.contracts?.EmbassyAgreements) {
+      return { registry: d.contracts.EmbassyRegistry, jobs: d.contracts.EmbassyJobs, agreements: d.contracts.EmbassyAgreements };
     }
   }
   return null;
@@ -34,8 +41,9 @@ function addressesFromFile(chainId) {
 
 async function resolveContracts(chainId, owner) {
   let addrs = null;
-  if (process.env.EMBASSY_REGISTRY_ADDRESS && process.env.EMBASSY_JOBS_ADDRESS) {
-    addrs = { registry: process.env.EMBASSY_REGISTRY_ADDRESS, jobs: process.env.EMBASSY_JOBS_ADDRESS };
+  const env = process.env;
+  if (env.EMBASSY_REGISTRY_ADDRESS && env.EMBASSY_JOBS_ADDRESS && env.EMBASSY_AGREEMENTS_ADDRESS) {
+    addrs = { registry: env.EMBASSY_REGISTRY_ADDRESS, jobs: env.EMBASSY_JOBS_ADDRESS, agreements: env.EMBASSY_AGREEMENTS_ADDRESS };
   } else {
     addrs = addressesFromFile(chainId);
   }
@@ -43,12 +51,14 @@ async function resolveContracts(chainId, owner) {
     if (network.name !== "hardhat") throw new Error("no Embassy addresses: set EMBASSY_*_ADDRESS or deploy first");
     const registry = await (await ethers.getContractFactory("EmbassyRegistry")).deploy(owner.address);
     const jobs = await (await ethers.getContractFactory("EmbassyJobs")).deploy(await registry.getAddress(), owner.address);
-    addrs = { registry: await registry.getAddress(), jobs: await jobs.getAddress() };
+    const agreements = await (await ethers.getContractFactory("EmbassyAgreements")).deploy(await registry.getAddress(), owner.address);
+    addrs = { registry: await registry.getAddress(), jobs: await jobs.getAddress(), agreements: await agreements.getAddress() };
     console.log("deployed fresh contracts on the in-process network");
   }
   return {
     registry: await ethers.getContractAt("EmbassyRegistry", addrs.registry),
     jobs: await ethers.getContractAt("EmbassyJobs", addrs.jobs),
+    agreements: await ethers.getContractAt("EmbassyAgreements", addrs.agreements),
   };
 }
 
@@ -83,8 +93,19 @@ async function ensureRegistered(registry, signer, tag) {
     console.log(`  · ${tag} already registered (keyVersion ${await registry.keyVersionOf(signer.address)})`);
     return;
   }
+  const key = h(`smoke-key-${tag}-${signer.address}`);
+  const owner = ownerFor(signer);
+  const sig = await signRegister(registry, owner, signer, key);
   await send(`register ${tag}`, registry.connect(signer).register(
-    h(`smoke-key-${tag}-${signer.address}`), `https://smoke-${tag.toLowerCase()}.invalid/blobs`, `Smoke ${tag}`));
+    key, `https://smoke-${tag.toLowerCase()}.invalid/blobs`, `Smoke ${tag}`, owner.address, FAR, sig));
+}
+
+async function ensureOfficer(registry, node, tag) {
+  const officer = officerFor(node);
+  if (await registry.isOfficer(node.address, officer.address)) return officer;
+  const sig = await signSetOfficer(registry, ownerFor(node), node, officer.address, true);
+  await send(`officer ${tag}`, registry.connect(node).setOfficer(officer.address, true, FAR, sig));
+  return officer;
 }
 
 async function waitFinalized(blockNumber) {
@@ -105,9 +126,10 @@ async function main() {
   const chainId = Number((await ethers.provider.getNetwork()).chainId);
   console.log(`\n=== Embassy smoke → ${network.name} (chainId ${chainId}) ===\n`);
   const { A, B } = await resolveSigners();
-  const { registry, jobs } = await resolveContracts(chainId, A);
+  const { registry, jobs, agreements } = await resolveContracts(chainId, A);
   console.log("registry:", await registry.getAddress());
   console.log("jobs    :", await jobs.getAddress());
+  console.log("agreem. :", await agreements.getAddress());
   console.log("node A  :", A.address);
   console.log("node B  :", B.address, "\n");
 
@@ -132,9 +154,33 @@ async function main() {
   const done = await send("completeJob",
     jobs.connect(B).completeJob(jobId, h(`result-${blobId}`), ethers.hexlify(ethers.randomBytes(32)), 1024, true));
 
-  const fin = await waitFinalized(done.blockNumber);
+  // ── Agreement round trip (EmbassyAgreements v1) ──
+  const offA = await ensureOfficer(registry, A, "A");
+  const offB = await ensureOfficer(registry, B, "B");
+  const dom = await agreementsDomain(agreements);
+  const sign = (w, t, m) => w.signTypedData(dom, { [t]: AGREEMENT_TYPES[t] }, m);
+  const agreementId = h(`smoke-agreement-${blobId}`);
+  const terms = h(`smoke-terms-${blobId}`);
+  const validUntil = BigInt((await ethers.provider.getBlock("latest")).timestamp) + 86400n;
+  const proposal = { agreementId, requester: A.address, provider: B.address, templateHash: h("smoke-template"),
+    termsHash: terms, validUntil, maxRuns: 1, deadline: FAR };
+  await send("propose", agreements.connect(A).proposeAgreement(agreementId, B.address, proposal.templateHash, terms,
+    validUntil, 1, FAR, await sign(offA, "ProposeAgreement", proposal)));
+  await send("accept", agreements.connect(B).acceptAgreement(agreementId, FAR,
+    await sign(offB, "AgreementDecision", { agreementId, termsHash: terms, decision: 1, deadline: FAR })));
+  const reportId = h(`smoke-report-${blobId}`);
+  const contentHash = h(`smoke-content-${blobId}`);
+  await send("anchorReport", agreements.connect(B).anchorReport(agreementId, reportId, contentHash, FAR,
+    await sign(offB, "ReportApproval", { agreementId, reportId, contentHash, deadline: FAR })));
+  const confirmed = await send("confirmReceipt", agreements.connect(A).confirmReceipt(agreementId, reportId));
+  const status = (await agreements.agreements(agreementId)).status;
+  if (status !== 5n) throw new Error(`agreement status ${status}, expected Fulfilled (5)`);
+
+  const fin = await waitFinalized(confirmed.blockNumber);
   const logs = await jobs.queryFilter(jobs.filters.JobCompleted(jobId, A.address, B.address), done.blockNumber, "finalized");
   if (logs.length !== 1) throw new Error(`expected 1 finalized JobCompleted log, got ${logs.length}`);
+  const receipts = await agreements.queryFilter(agreements.filters.ReceiptConfirmed(agreementId), confirmed.blockNumber, "finalized");
+  if (receipts.length !== 1) throw new Error(`expected 1 finalized ReceiptConfirmed log, got ${receipts.length}`);
   const state = (await jobs.jobs(jobId)).state;
   if (state !== 5n) throw new Error(`job state ${state}, expected Completed (5)`);
   console.log(`\n  ✓ JobCompleted read at finalized block ${fin} (event block ${done.blockNumber})`);

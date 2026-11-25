@@ -2,6 +2,7 @@ package main
 
 import (
 	"log"
+	"math/big"
 
 	"github.com/agenttale/embassy-service/embassyjobs"
 	"github.com/agenttale/shared/pkg/chain"
@@ -23,7 +24,7 @@ func newNodeService(cfg *config.Config, keys *embassyjobs.KeyringStore, kr *emba
 		log.Fatalf("embassyjobs: %v", err)
 	}
 	svc := &embassyjobs.NodeService{
-		DB: database.DB, Keys: keys, Keyring: kr, Self: self, Gas: th,
+		DB: database.DB, Keys: keys, Keyring: kr, Self: self, Gas: th, ChainID: big.NewInt(cfg.MonadChainID),
 		Guard:  netguard.New(cfg.AllowedToolCIDRs),
 		Writer: chaintq.NewClient(tc, cfg.EmbassyJobsQueue, cfg.TemporalChainQueue),
 	}

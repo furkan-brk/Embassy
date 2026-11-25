@@ -28,7 +28,7 @@ import (
 // Every decoded revert matches errors.Is(err, ErrContractRevert); argument-free
 // ones are sentinels (errors.Is), ones with arguments are pointer types
 // (errors.As). Selectors must stay in sync with the custom errors in
-// contracts/contracts/{EmbassyRegistry,EmbassyJobs}.sol (+ OpenZeppelin
+// contracts/contracts/{EmbassyRegistry,EmbassyJobs,EmbassyAgreements}.sol (+ OpenZeppelin
 // Pausable/Ownable).
 
 // ErrContractRevert is matched by every error that means "the contract rejects
@@ -60,6 +60,40 @@ var (
 	ErrZeroEncKey         = newRevertSentinel("ZeroEncKey")
 	ErrInvalidEndpoint    = newRevertSentinel("InvalidEndpoint")
 	ErrInvalidDisplayName = newRevertSentinel("InvalidDisplayName")
+)
+
+// EmbassyRegistry v2 custom errors (ADR-K01/K02). InvalidSignature and
+// SignatureExpired are shared with EmbassyAgreements (same selector, same meaning).
+var (
+	ErrZeroOwner        = newRevertSentinel("ZeroOwner")
+	ErrOwnerIsOperator  = newRevertSentinel("OwnerIsOperator")
+	ErrOwnerMismatch    = newRevertSentinel("OwnerMismatch")
+	ErrSignatureExpired = newRevertSentinel("SignatureExpired")
+	// ErrInvalidSignature: malformed / high-s signature, or (Registry) a signer
+	// other than the node's owner.
+	ErrInvalidSignature = newRevertSentinel("InvalidSignature")
+	ErrNodeIsFrozen     = newRevertSentinel("NodeIsFrozen")
+	ErrInvalidOfficer   = newRevertSentinel("InvalidOfficer")
+	ErrUnknownNode      = newRevertSentinel("UnknownNode")
+)
+
+// EmbassyAgreements custom errors (ADR-K02 §2.2). NodeInactive(address) and
+// NotAContract(address) are shared with EmbassyJobs; NotOfficer(address) is typed.
+var (
+	ErrZeroAgreementID     = newRevertSentinel("ZeroAgreementId")
+	ErrAgreementExists     = newRevertSentinel("AgreementExists")
+	ErrSelfAgreement       = newRevertSentinel("SelfAgreement")
+	ErrZeroHash            = newRevertSentinel("ZeroHash")
+	ErrInvalidValidity     = newRevertSentinel("InvalidValidity")
+	ErrZeroMaxRuns         = newRevertSentinel("ZeroMaxRuns")
+	ErrWrongParty          = newRevertSentinel("WrongParty")
+	ErrInvalidState        = newRevertSentinel("InvalidState")
+	ErrAgreementNotActive  = newRevertSentinel("AgreementNotActive")
+	ErrReportExists        = newRevertSentinel("ReportExists")
+	ErrReportNotAnchored   = newRevertSentinel("ReportNotAnchored")
+	ErrHashMatches         = newRevertSentinel("HashMatches")
+	ErrCancellationPending = newRevertSentinel("CancellationPending")
+	ErrInvalidAuditIndex   = newRevertSentinel("InvalidAuditIndex")
 )
 
 // EmbassyJobs custom errors.
@@ -126,6 +160,16 @@ func (e *ErrNodeInactive) Error() string {
 }
 func (e *ErrNodeInactive) Is(target error) bool { return target == ErrContractRevert }
 
+// ErrNotOfficer is NotOfficer(signer): the recovered signer is not an officer
+// of the calling node (wrong wallet, revoked officer, or a signature over
+// different values — which recovers to an unrelated address).
+type ErrNotOfficer struct{ Signer common.Address }
+
+func (e *ErrNotOfficer) Error() string {
+	return "chain: contract revert NotOfficer(" + e.Signer.Hex() + ")"
+}
+func (e *ErrNotOfficer) Is(target error) bool { return target == ErrContractRevert }
+
 // ErrOwnableUnauthorized is OpenZeppelin OwnableUnauthorizedAccount(account).
 type ErrOwnableUnauthorized struct{ Account common.Address }
 
@@ -170,6 +214,7 @@ var (
 	selNodeInactive           = selectorOf("NodeInactive(address)")
 	selOwnableUnauthorizedAcc = selectorOf("OwnableUnauthorizedAccount(address)")
 	selNotAContract           = selectorOf("NotAContract(address)")
+	selNotOfficer             = selectorOf("NotOfficer(address)")
 )
 
 // sentinelBySelector maps argument-free custom errors to their sentinel.
@@ -181,6 +226,11 @@ var sentinelBySelector = func() map[[4]byte]error {
 		ErrNoPendingProposal, ErrNothingToRevoke, ErrLinkNotActive, ErrSelfJob, ErrZeroPayloadHash,
 		ErrZeroPayloadSize, ErrZeroResultHash, ErrNotJobSender, ErrNotJobRecipient, ErrJobNotOpen,
 		ErrJobNotAccepted, ErrPaused, ErrNotPaused, ErrRenounceDisabled,
+		ErrZeroOwner, ErrOwnerIsOperator, ErrOwnerMismatch, ErrSignatureExpired, ErrInvalidSignature,
+		ErrNodeIsFrozen, ErrInvalidOfficer, ErrUnknownNode,
+		ErrZeroAgreementID, ErrAgreementExists, ErrSelfAgreement, ErrZeroHash, ErrInvalidValidity,
+		ErrZeroMaxRuns, ErrWrongParty, ErrInvalidState, ErrAgreementNotActive, ErrReportExists,
+		ErrReportNotAnchored, ErrHashMatches, ErrCancellationPending, ErrInvalidAuditIndex,
 	} {
 		m[selectorOf(e.(*revertSentinel).name+"()")] = e
 	}
@@ -226,6 +276,10 @@ func DecodeRevert(data []byte) error {
 		if len(args) >= 32 {
 			return &ErrNotAContract{Account: common.BytesToAddress(args[12:32])}
 		}
+	case selNotOfficer:
+		if len(args) >= 32 {
+			return &ErrNotOfficer{Signer: common.BytesToAddress(args[12:32])}
+		}
 	}
 	return &ErrUnknownRevert{Selector: sel, Data: data}
 }
@@ -237,8 +291,19 @@ func revertFromRPC(err error) (decoded error, ok bool) {
 	if !errors.As(err, &de) {
 		return nil, false
 	}
-	s, isStr := de.ErrorData().(string)
-	if !isStr {
+	// Geth/Monad put the revert bytes in error.data as a hex string; Hardhat and
+	// some providers wrap them in an object {"message": …, "data": "0x…"}.
+	var s string
+	switch v := de.ErrorData().(type) {
+	case string:
+		s = v
+	case map[string]interface{}:
+		inner, isStr := v["data"].(string)
+		if !isStr {
+			return nil, false
+		}
+		s = inner
+	default:
 		return nil, false
 	}
 	data, decErr := hexutil.Decode(s)
@@ -255,6 +320,60 @@ var (
 	embassyReceiptTimeout = 30 * time.Second
 	embassyPollInterval   = 2 * time.Second
 )
+
+// Gas and send policy of the single-signer queue (F-CHN-02, NFR-R4).
+const (
+	// The gas limit is ceil(eth_estimateGas × 6/5) = estimate + 20 %. The
+	// per-method constants (measured worst case × 1.25) are used only when the
+	// RPC cannot estimate.
+	gasMarginNum = 6
+	gasMarginDen = 5
+	// SendRetries is how many times a send that DEFINITELY did not leave this
+	// process (or that the node rejected) is retried with a fresh nonce/price.
+	// Ambiguous sends are never retried: the tx may still mine.
+	SendRetries = 3
+)
+
+// sendRetryBackoff is the base pause between send attempts (× attempt); a var for tests.
+var sendRetryBackoff = 500 * time.Millisecond
+
+// gasLimitFor estimates msg and adds the margin; fallback when estimation fails.
+func (c *embassyContract) gasLimitFor(ctx context.Context, msg ethereum.CallMsg, fallback uint64) uint64 {
+	msg.Gas = 0
+	est, err := c.ec.EstimateGas(ctx, msg)
+	if err != nil || est == 0 {
+		return fallback
+	}
+	return (est*gasMarginNum + gasMarginDen - 1) / gasMarginDen
+}
+
+// retryableSend reports whether a failed send may be retried: it must be a
+// definitive "not sent" (no *ErrSendAmbiguous), not caused by the caller's
+// context, and not a lack of funds (retrying cannot fix that).
+func retryableSend(ctx context.Context, err error) bool {
+	var amb *ErrSendAmbiguous
+	switch {
+	case err == nil, errors.As(err, &amb), ctx.Err() != nil,
+		errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded), IsInsufficientFunds(err):
+		return false
+	}
+	return true
+}
+
+// sendWithRetry sends once plus up to SendRetries more times while the error is retryable.
+func (c *embassyContract) sendWithRetry(ctx context.Context, gas uint64, data []byte) (*types.Transaction, error) {
+	for attempt := 0; ; attempt++ {
+		signed, err := c.signer.send(ctx, c.ec, c.addr, gas, data)
+		if err == nil || attempt >= SendRetries || !retryableSend(ctx, err) {
+			return signed, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, err
+		case <-time.After(sendRetryBackoff * time.Duration(attempt+1)):
+		}
+	}
+}
 
 type embassyContract struct {
 	ec   *ethclient.Client
@@ -341,8 +460,10 @@ func (c *embassyContract) transact(ctx context.Context, method string, gas uint6
 		}
 		return nil, common.Hash{}, fmt.Errorf("chain: %s simulation: %w", method, redactRPCError(err))
 	}
+	gas = c.gasLimitFor(ctx, msg, gas)
+	msg.Gas = gas
 
-	signed, err := c.signer.send(ctx, c.ec, c.addr, gas, data)
+	signed, err := c.sendWithRetry(ctx, gas, data)
 	if err != nil {
 		var amb *ErrSendAmbiguous
 		if errors.As(err, &amb) {

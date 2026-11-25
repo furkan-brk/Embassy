@@ -11,7 +11,7 @@ const SUMMARY = path.join(__dirname, "..", "coverage", "coverage-summary.json");
 const REQUIRED = 100;
 const METRICS = ["lines", "branches"];
 // Fail loudly if a gated contract silently drops out of the report.
-const MUST_EXIST = ["EmbassyRegistry.sol", "EmbassyJobs.sol"];
+const MUST_EXIST = ["EmbassyRegistry.sol", "EmbassyJobs.sol", "EmbassyAgreements.sol"];
 
 function main() {
   if (!fs.existsSync(SUMMARY)) {

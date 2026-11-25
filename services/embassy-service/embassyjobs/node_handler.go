@@ -18,7 +18,8 @@ type NodeHandler struct {
 // RegisterNodeRoutes mounts /embassy/node on an authenticated /api/v1 group.
 //
 //	GET    /embassy/node             node state + gas + key alarm (any signed-in wallet)
-//	POST   /embassy/node/register    operator: {displayName, blobEndpoint}
+//	GET    /embassy/node/register-typed-data?owner=0x…  operator: installs the key, returns the RegisterNode typed data
+//	POST   /embassy/node/register    operator: {displayName, blobEndpoint, owner, ownerDeadline, ownerSig}
 //	PUT    /embassy/node             operator: {displayName?, blobEndpoint?}
 //	POST   /embassy/node/rotate-key  operator: {compromised}
 //	DELETE /embassy/node             operator: {confirm: "<node address>"}
@@ -26,6 +27,7 @@ func RegisterNodeRoutes(v1 *gin.RouterGroup, h *NodeHandler, authMW gin.HandlerF
 	g := v1.Group("/embassy/node", authMW)
 	g.GET("", h.get)
 	op := g.Group("", h.operatorOnly)
+	op.GET("/register-typed-data", h.registerTypedData)
 	op.POST("/register", h.register)
 	op.PUT("", h.update)
 	op.POST("/rotate-key", h.rotate)
@@ -47,6 +49,7 @@ func (h *NodeHandler) get(c *gin.Context) {
 type registerNodeRequest struct {
 	DisplayName  string `json:"displayName"`
 	BlobEndpoint string `json:"blobEndpoint"`
+	OwnerSignature
 }
 
 func (h *NodeHandler) register(c *gin.Context) {
@@ -55,8 +58,23 @@ func (h *NodeHandler) register(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "displayName and blobEndpoint are required", "code": "invalid_body"})
 		return
 	}
-	res, err := h.Svc.Register(c.Request.Context(), c.GetString("wallet"), req.DisplayName, req.BlobEndpoint)
+	res, err := h.Svc.Register(c.Request.Context(), c.GetString("wallet"), req.DisplayName, req.BlobEndpoint, req.OwnerSignature)
 	writeNodeResult(c, res, err)
+}
+
+// registerTypedData returns the RegisterNode EIP-712 data the owner signs (ADR-K01).
+func (h *NodeHandler) registerTypedData(c *gin.Context) {
+	td, err := h.Svc.PrepareRegister(c.Request.Context(), c.Query("owner"))
+	if err != nil {
+		var ne *NodeError
+		if errors.As(err, &ne) {
+			c.JSON(ne.Status, gin.H{"error": ne.Msg, "code": ne.Code})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "prepare failed", "code": "internal"})
+		return
+	}
+	c.JSON(http.StatusOK, td)
 }
 
 type updateNodeRequest struct {

@@ -57,15 +57,15 @@ var embassyJobsABI = mustParseABI(embassyJobsABIJSON)
 // Monad testnet eth_estimateGas after deploy — Monad charges the gas LIMIT,
 // so keep these tight rather than generous.
 const (
-	embassyGasProposeLink   = 99_254  // 79_403
-	embassyGasAcceptLink    = 85_187  // 68_149
-	embassyGasCounterLink   = 56_540  // 45_232
-	embassyGasAcceptCounter = 85_145  // 68_116
+	embassyGasProposeLink   = 99_399  // 79_519
+	embassyGasAcceptLink    = 85_343  // 68_274
+	embassyGasCounterLink   = 56_685  // 45_348
+	embassyGasAcceptCounter = 85_302  // 68_241
 	embassyGasRejectLink    = 43_214  // 34_571
 	embassyGasRevokeLink    = 78_728  // 62_982
 	embassyGasSetGrant      = 65_233  // 52_186
-	embassyGasCreateJob     = 166_209 // 132_967
-	embassyGasAcceptJob     = 58_513  // 46_810
+	embassyGasCreateJob     = 166_427 // 133_141
+	embassyGasAcceptJob     = 58_658  // 46_926
 	embassyGasRejectJob     = 39_780  // 31_824
 	embassyGasCancelJob     = 39_122  // 31_297
 	embassyGasCompleteJob   = 70_073  // 56_058

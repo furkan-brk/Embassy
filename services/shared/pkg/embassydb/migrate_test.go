@@ -26,6 +26,11 @@ var wantTables = []string{
 	"embassy_audit_anchors",
 }
 
+// 0002: finalized chain read model (F-CHN-04).
+var chainProjectionTables = []string{
+	"embassy_chain_node_owners", "embassy_chain_officers", "embassy_chain_agreements", "embassy_chain_anchors",
+}
+
 func TestMigrateCreatesSchemaOnce(t *testing.T) {
 	for name, db := range testDBs(t) {
 		t.Run(name, func(t *testing.T) {
@@ -34,10 +39,10 @@ func TestMigrateCreatesSchemaOnce(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(applied) != 1 || applied[0] != 1 {
+			if len(applied) != 2 || applied[0] != 1 || applied[1] != 2 {
 				t.Fatalf("applied = %v", applied)
 			}
-			for _, tbl := range wantTables {
+			for _, tbl := range append(wantTables, chainProjectionTables...) {
 				if !db.Migrator().HasTable(tbl) {
 					t.Errorf("missing table %s", tbl)
 				}
@@ -50,7 +55,7 @@ func TestMigrateCreatesSchemaOnce(t *testing.T) {
 				t.Fatalf("second run: applied=%v err=%v", again, err)
 			}
 			st, err := CurrentStatus(ctx, db)
-			if err != nil || st.Current != 1 || st.Latest != 1 || len(st.Pending) != 0 {
+			if err != nil || st.Current != 2 || st.Latest != 2 || len(st.Pending) != 0 {
 				t.Fatalf("status = %+v, %v", st, err)
 			}
 		})
@@ -142,10 +147,14 @@ func TestConcurrentMigrate(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+			migs, err := Migrations()
+			if err != nil {
+				t.Fatal(err)
+			}
 			var n int64
 			db.Raw(`SELECT COUNT(*) FROM ` + MigrationsTable).Scan(&n)
-			if n != 1 {
-				t.Fatalf("versions recorded = %d", n)
+			if n != int64(len(migs)) {
+				t.Fatalf("versions recorded = %d, want %d", n, len(migs))
 			}
 		})
 	}

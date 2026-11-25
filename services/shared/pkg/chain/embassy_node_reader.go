@@ -7,7 +7,9 @@ import (
 	"math/big"
 	"strings"
 
+	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/rpc"
 )
 
 // Exported gas LIMITS per EmbassyRegistry / EmbassyJobs write (E9 #20). Monad
@@ -95,3 +97,76 @@ func IsInsufficientFunds(err error) bool {
 	s := strings.ToLower(err.Error())
 	return strings.Contains(s, "insufficient funds") || strings.Contains(s, "insufficient balance")
 }
+
+// finalizedTag is the block tag the role reads use: only state that can no
+// longer be reorged decides who an owner or officer is (K-10).
+var finalizedTag = big.NewInt(int64(rpc.FinalizedBlockNumber))
+
+// callFinalized runs a registry view at the finalized block.
+func (r *EmbassyNodeReader) callFinalized(ctx context.Context, method string, args ...interface{}) ([]interface{}, error) {
+	if r.reg.addr == (common.Address{}) {
+		return nil, ErrRegistryNotConfigured
+	}
+	data, err := r.reg.abi.Pack(method, args...)
+	if err != nil {
+		return nil, fmt.Errorf("chain: pack %s: %w", method, err)
+	}
+	res, err := r.reg.ec.CallContract(ctx, ethereum.CallMsg{To: &r.reg.addr, Data: data}, finalizedTag)
+	if err != nil {
+		return nil, fmt.Errorf("chain: %s at finalized: %w", method, redactRPCError(err))
+	}
+	return r.reg.abi.Unpack(method, res)
+}
+
+// OwnerOfFinalized is EmbassyRegistry.ownerOf(node) at the finalized block
+// (zero address = no owner bound).
+func (r *EmbassyNodeReader) OwnerOfFinalized(ctx context.Context, node common.Address) (common.Address, error) {
+	vals, err := r.callFinalized(ctx, "ownerOf", node)
+	if err != nil {
+		return common.Address{}, err
+	}
+	a, ok := vals[0].(common.Address)
+	if !ok {
+		return common.Address{}, fmt.Errorf("chain: ownerOf: unexpected output type %T", vals[0])
+	}
+	return a, nil
+}
+
+// IsOfficerFinalized is EmbassyRegistry.isOfficer(node, account) at the finalized block.
+func (r *EmbassyNodeReader) IsOfficerFinalized(ctx context.Context, node, account common.Address) (bool, error) {
+	vals, err := r.callFinalized(ctx, "isOfficer", node, account)
+	if err != nil {
+		return false, err
+	}
+	b, ok := vals[0].(bool)
+	if !ok {
+		return false, fmt.Errorf("chain: isOfficer: unexpected output type %T", vals[0])
+	}
+	return b, nil
+}
+
+// FrozenFinalized is EmbassyRegistry.frozen(node) at the finalized block.
+func (r *EmbassyNodeReader) FrozenFinalized(ctx context.Context, node common.Address) (bool, error) {
+	vals, err := r.callFinalized(ctx, "frozen", node)
+	if err != nil {
+		return false, err
+	}
+	b, ok := vals[0].(bool)
+	if !ok {
+		return false, fmt.Errorf("chain: frozen: unexpected output type %T", vals[0])
+	}
+	return b, nil
+}
+
+// OwnerNonce is EmbassyRegistry.ownerNonce(node) at the LATEST block: the
+// nonce the next owner signature must carry (it is consumed by the next
+// register / setOfficer / freezeNode of that node).
+func (r *EmbassyNodeReader) OwnerNonce(ctx context.Context, node common.Address) (*big.Int, error) {
+	if r.reg.addr == (common.Address{}) {
+		return nil, ErrRegistryNotConfigured
+	}
+	return r.reg.OwnerNonce(ctx, node)
+}
+
+// RegistryAddress is the registry this reader reads (zero if not configured).
+func (r *EmbassyNodeReader) RegistryAddress() common.Address { return r.reg.addr }

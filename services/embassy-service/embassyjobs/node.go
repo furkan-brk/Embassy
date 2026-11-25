@@ -239,6 +239,8 @@ type NodeService struct {
 	Guard   *netguard.Guard    // blob endpoint check (same CIDR allow-list the fetchers use)
 	Gas     GasThresholds
 	Now     func() time.Time
+	// ChainID is the EIP-712 chainId of the registry domain (MONAD_CHAIN_ID).
+	ChainID *big.Int
 
 	mu sync.Mutex // serialises mutating operations (one replica)
 
@@ -563,7 +565,7 @@ func mapRegistryErr(op string, err error) error {
 // Register registers this node (or re-registers it after a deregister).
 // Re-running after a crash converges: an active record with our key is
 // reported as converged (nothing sent); a local key at chain+1 is reused.
-func (s *NodeService) Register(ctx context.Context, operator, displayName, blobEndpoint string) (WriteResult, error) {
+func (s *NodeService) Register(ctx context.Context, operator, displayName, blobEndpoint string, owner OwnerSignature) (WriteResult, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	name, err := ValidateDisplayName(displayName)
@@ -578,6 +580,11 @@ func (s *NodeService) Register(ctx context.Context, operator, displayName, blobE
 		return WriteResult{}, err
 	}
 	n, err := s.readSelf(ctx)
+	if err == nil && !n.Active {
+		if err := owner.validate(s.Self); err != nil {
+			return WriteResult{}, err
+		}
+	}
 	if err != nil {
 		return WriteResult{}, err
 	}
@@ -609,8 +616,9 @@ func (s *NodeService) Register(ctx context.Context, operator, displayName, blobE
 			return WriteResult{}, nodeErr(http.StatusInternalServerError, "keyring_error", "could not install the X25519 key v%d: %v", expected, err)
 		}
 	}
-	hash, status, err := s.write(ctx, operator, expected, chaintq.RegistryWriteInput{
-		Op: chaintq.RegistryOpRegister, EncPubKey: pub.Hex(), BlobEndpoint: endpoint, DisplayName: name})
+	in := chaintq.RegistryWriteInput{Op: chaintq.RegistryOpRegister, EncPubKey: pub.Hex(), BlobEndpoint: endpoint, DisplayName: name}
+	owner.apply(&in)
+	hash, status, err := s.write(ctx, operator, expected, in)
 	if err != nil {
 		return WriteResult{}, err
 	}

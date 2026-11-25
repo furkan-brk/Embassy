@@ -4,7 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const {
   h, ZERO, scopeCanonical, scopeHash, jobIdPreimage, computeJobId,
-  deployEmbassy, registerNode, activateLink,
+  deployEmbassy, registerNode, activateLink, registerAs,
 } = require("./helpers/embassy");
 
 // JobState { None, Open, Accepted, Rejected, Cancelled, Completed }
@@ -109,7 +109,7 @@ describe("EmbassyJobs — jobs", function () {
       await registry.connect(B).deregister();
       await expect(jobs.connect(A).createJob(B.address, 1, PAYLOAD, BLOB, SIZE))
         .to.be.revertedWithCustomError(jobs, "NodeInactive").withArgs(B.address);
-      await registry.connect(B).register(h("kB2"), "https://b", "B");      // keyVersion 2
+      await registerAs(registry, B, h("kB2"), "https://b", "B");      // keyVersion 2
       await registry.connect(A).deregister();
       await expect(jobs.connect(A).createJob(B.address, 2, PAYLOAD, BLOB, SIZE))
         .to.be.revertedWithCustomError(jobs, "NodeInactive").withArgs(A.address);
@@ -164,7 +164,7 @@ describe("EmbassyJobs — jobs", function () {
       await registry.connect(A).deregister();
       await expect(jobs.connect(B).acceptJob(id))
         .to.be.revertedWithCustomError(jobs, "NodeInactive").withArgs(A.address);
-      await registry.connect(A).register(h("kA2"), "https://a", "A");
+      await registerAs(registry, A, h("kA2"), "https://a", "A");
       await registry.connect(B).deregister();
       await expect(jobs.connect(B).acceptJob(id))
         .to.be.revertedWithCustomError(jobs, "NodeInactive").withArgs(B.address);
@@ -349,7 +349,7 @@ describe("EmbassyJobs — jobs", function () {
       await registry.connect(B).deregister();
       await expect(jobs.connect(B).acceptJob(idB))
         .to.be.revertedWithCustomError(jobs, "NodeInactive").withArgs(B.address);
-      await registry.connect(B).register(h("kB2"), "https://b", "B");      // keyVersion 2
+      await registerAs(registry, B, h("kB2"), "https://b", "B");      // keyVersion 2
       await expect(jobs.connect(B).acceptJob(idB)).to.emit(jobs, "JobAccepted");
       const j = await jobs.jobs(idB);
       expect(j.toKeyVersion).to.equal(1);
@@ -357,7 +357,7 @@ describe("EmbassyJobs — jobs", function () {
 
       const idA = await createJob();
       await registry.connect(A).deregister();
-      await registry.connect(A).register(h("kA2"), "https://a", "A");
+      await registerAs(registry, A, h("kA2"), "https://a", "A");
       await expect(jobs.connect(B).acceptJob(idA)).to.emit(jobs, "JobAccepted");
     });
 
@@ -471,7 +471,7 @@ describe("EmbassyJobs — jobs", function () {
           async () => {
             const n = pick(nodes);
             if (await registry.isActive(n.address)) await registry.connect(n).deregister();
-            else await registry.connect(n).register(h(`k${rnd()}`), "https://n", "N");
+            else await registerAs(registry, n, h(`k${rnd()}`), "https://n", "N");
           },
           async () => { if (await jobs.paused()) await jobs.unpause(); else if (rnd() < 0.3) await jobs.pause(); },
         ];

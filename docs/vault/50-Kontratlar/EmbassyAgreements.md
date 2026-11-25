@@ -1,0 +1,40 @@
+---
+tip: kontrat
+katman: blockchain
+durum: kodlandi-deploy-bekliyor
+etiketler: [kontrat, blockchain, federasyon, embassy]
+---
+# EmbassyAgreements.sol
+
+> [!info] İki düğüm arasındaki rapor anlaşmalarının, teslim edilen her raporun hash'inin, alındı / itirazın ve düğümlerin denetim kaydı başının zincirdeki kaydı (ADR-K02 §2.2, F-CHN-09). Zincire yalnız hash yazılır. Düğüm ve officer kontrolü için [[EmbassyRegistry]] v2'yi okur.
+
+## Akış
+
+| Fonksiyon | Gönderen | İmza (EIP-712, `EmbassyAgreements` / `1`) |
+|---|---|---|
+| `proposeAgreement` | requester node | requester officer — `ProposeAgreement(...)` |
+| `acceptAgreement` / `rejectAgreement` | provider node | provider officer — `AgreementDecision(id, termsHash, 1/2, deadline)` |
+| `cancelAgreement` (Proposed) | requester node | requester officer — karar 3 |
+| `requestCancellation` (Active) | iki taraf | kendi officer'ı — karar 4; iki istek 14 gün içindeyse iptal |
+| `anchorReport` | provider node | provider officer — `ReportApproval(id, reportId, contentHash, deadline)` |
+| `confirmReceipt` / `disputeReport` | requester node | imza yok (hash eşleşmesi nesnel) |
+| `anchorAuditHead(index, head)` | her node | imza yok; index artmalı |
+
+Kontrol sırası: node aktif → doğru taraf → deadline → `ECDSA.recover` (yüksek-s reddedilir) → `isOfficer` → durum. Olaylarda imzalayan officer'ın adresi yayınlanır.
+
+## Kurallar
+
+- K-04: rapor yalnız `Active` ve `block.timestamp < validUntil` iken anchor'lanır, ek süre yok.
+- K-05: zincirdeki sayaç **onaylanan alındılar**; `maxRuns`'a ulaşınca `Fulfilled`.
+- K-11: `reportId` imzalı mesajın içinde.
+- Tekrar koruması nonce'suz: imzalar `agreementId` (+ `reportId`) ve deadline'a bağlı, durum makinesi aynı geçişi tekrarlamaz.
+- `pause()` yalnız yeni taahhütleri (propose, accept, anchor) keser.
+
+## Backend
+
+`services/shared/pkg/chain/embassy_agreements.go` (istemci, typed hatalar), `chaintq/agreement_writes.go` (chain-tq aktiviteleri), `chaintq/projection.go` (kesinleşmiş olaylar → `embassy_chain_agreements` / `embassy_chain_anchors`). Adres: `EMBASSY_AGREEMENTS_ADDRESS`.
+
+## Kaynak Dosyalar (repo)
+
+- `contracts/contracts/EmbassyAgreements.sol` · `contracts/test/EmbassyAgreements.test.js` · `contracts/test/EIP712Vectors.test.js`
+- Karar: `docs/embassy/adr/ADR-K02-officer-kaydi-eip712.md`

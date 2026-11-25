@@ -1,6 +1,6 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
-const { h, ZERO, deployEmbassy, registerNode, activateLink } = require("./helpers/embassy");
+const { h, ZERO, deployEmbassy, registerNode, activateLink, registerAs } = require("./helpers/embassy");
 
 // LinkState { None, Active, Revoked } · Pending { None, Proposed, Countered }
 const S = { None: 0n, Active: 1n, Revoked: 2n };
@@ -102,7 +102,7 @@ describe("EmbassyJobs — links", function () {
       expect(await jobs.paused()).to.be.false;
       await expect(jobs.connect(B).revokeLink(C.address, B.address)).to.emit(jobs, "LinkRevoked");
       // ...while new registrations really are blocked
-      await expect(registry.connect(stranger).register(h("s"), "https://s", "S"))
+      await expect(registerAs(registry, stranger, h("s"), "https://s", "S"))
         .to.be.revertedWithCustomError(registry, "EnforcedPause");
     });
   });
@@ -200,7 +200,7 @@ describe("EmbassyJobs — links", function () {
       await registry.connect(A).deregister();
       await expect(jobs.connect(B).acceptLink(A.address, H1))
         .to.be.revertedWithCustomError(jobs, "NodeInactive").withArgs(A.address);
-      await registry.connect(A).register(h("kA2"), "https://a", "A");
+      await registerAs(registry, A, h("kA2"), "https://a", "A");
       await registry.connect(B).deregister();
       await expect(jobs.connect(B).acceptLink(A.address, H1))
         .to.be.revertedWithCustomError(jobs, "NodeInactive").withArgs(B.address);
@@ -261,7 +261,7 @@ describe("EmbassyJobs — links", function () {
       await registry.connect(A).deregister();
       await expect(jobs.connect(B).counterLink(A.address, H2))
         .to.be.revertedWithCustomError(jobs, "NodeInactive").withArgs(A.address);
-      await registry.connect(A).register(h("kA2"), "https://a", "A");
+      await registerAs(registry, A, h("kA2"), "https://a", "A");
       await jobs.pause();
       await expect(jobs.connect(B).counterLink(A.address, H2))
         .to.be.revertedWithCustomError(jobs, "EnforcedPause");
@@ -289,7 +289,7 @@ describe("EmbassyJobs — links", function () {
       await registry.connect(B).deregister();
       await expect(jobs.connect(A).acceptCounter(B.address, H2))
         .to.be.revertedWithCustomError(jobs, "NodeInactive").withArgs(B.address);
-      await registry.connect(B).register(h("kB2"), "https://b", "B");
+      await registerAs(registry, B, h("kB2"), "https://b", "B");
       await jobs.pause();
       await expect(jobs.connect(A).acceptCounter(B.address, H2))
         .to.be.revertedWithCustomError(jobs, "EnforcedPause");

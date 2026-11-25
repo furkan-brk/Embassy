@@ -3,8 +3,9 @@ pragma solidity 0.8.24;
 
 /**
  * @title  IEmbassyRegistry
- * @notice The read-only surface of EmbassyRegistry that EmbassyJobs queries via
- *         view calls ("is this node active / which key version is current").
+ * @notice The read-only surface of EmbassyRegistry that EmbassyJobs and
+ *         EmbassyAgreements query via view calls ("is this node active / which key
+ *         version is current / is this wallet one of its officers").
  *         See docs/rfc/zincir-federasyonu.md §3.
  */
 interface IEmbassyRegistry {
@@ -17,4 +18,10 @@ interface IEmbassyRegistry {
     /// @param node Node wallet address.
     /// @return The key version; it is never reset, not even across deregister/register.
     function keyVersionOf(address node) external view returns (uint32);
+
+    /// @notice Whether `account` is an officer of `node` (ADR-K02), set by the node's owner.
+    /// @param node    Node wallet address.
+    /// @param account Wallet to check.
+    /// @return True if the owner authorised `account` and has not revoked it.
+    function isOfficer(address node, address account) external view returns (bool);
 }

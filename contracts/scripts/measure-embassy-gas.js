@@ -1,4 +1,4 @@
-// Measures worst-case gasUsed per EmbassyRegistry / EmbassyJobs method on the in-process
+// Measures worst-case gasUsed per EmbassyRegistry / EmbassyJobs / EmbassyAgreements method on the in-process
 // Hardhat network and writes test/vectors/embassy-gas.json ({ method: gasUsed }).
 //
 // The Go clients derive their fixed per-method gas limits from these numbers (× 1.25,
@@ -11,14 +11,17 @@ const { ethers, network } = require("hardhat");
 const fs = require("fs");
 const path = require("path");
 
+const {
+  h, FAR, ownerFor, signRegister, signSetOfficer, signFreeze, agreementsDomain, AGREEMENT_TYPES,
+} = require("../test/helpers/embassy");
+
 const OUT = path.join(__dirname, "..", "test", "vectors", "embassy-gas.json");
-const h = (s) => ethers.keccak256(ethers.toUtf8Bytes(s));
 const MAX_ENDPOINT = "https://" + "e".repeat(256 - 8);
 const MAX_NAME = "n".repeat(64);
 
 async function main() {
   if (network.name !== "hardhat") throw new Error("run on the in-process hardhat network only");
-  const [owner, A, B, C] = await ethers.getSigners();
+  const [owner, A, B, C, OA, OB, D] = await ethers.getSigners();
   const gas = {};
   // Records max(eth_estimateGas, receipt.gasUsed). gasUsed is net of storage-clearing
   // refunds, but the gas LIMIT must cover execution before the refund — estimateGas
@@ -33,16 +36,37 @@ async function main() {
   const jobs = await (await ethers.getContractFactory("EmbassyJobs")).deploy(await registry.getAddress(), owner.address);
   gas["deploy:EmbassyRegistry"] = Number((await registry.deploymentTransaction().wait()).gasUsed);
   gas["deploy:EmbassyJobs"] = Number((await jobs.deploymentTransaction().wait()).gasUsed);
+  const agreements = await (await ethers.getContractFactory("EmbassyAgreements"))
+    .deploy(await registry.getAddress(), owner.address);
+  gas["deploy:EmbassyAgreements"] = Number((await agreements.deploymentTransaction().wait()).gasUsed);
+
+  // v2 register: owner-signed (first registration also writes ownerOf + ownerNonce).
+  const reg = async (signer, key, ep, name) => {
+    const o = ownerFor(signer);
+    const sig = await signRegister(registry, o, signer, key);
+    await measure("EmbassyRegistry.register", registry.connect(signer), "register", key, ep, name, o.address, FAR, sig);
+  };
 
   // ── Registry ──
-  await measure("EmbassyRegistry.register", registry.connect(A), "register", h("kA"), MAX_ENDPOINT, MAX_NAME);
-  await measure("EmbassyRegistry.register", registry.connect(B), "register", h("kB"), MAX_ENDPOINT, MAX_NAME);
-  await measure("EmbassyRegistry.register", registry.connect(C), "register", h("kC"), "https://c", "C");
+  await reg(A, h("kA"), MAX_ENDPOINT, MAX_NAME);
+  await reg(B, h("kB"), MAX_ENDPOINT, MAX_NAME);
+  await reg(C, h("kC"), "https://c", "C");
   await measure("EmbassyRegistry.rotateKey", registry.connect(C), "rotateKey", h("kC2"), true);
   await measure("EmbassyRegistry.updateEndpoint", registry.connect(C), "updateEndpoint", MAX_ENDPOINT);   // 1 → 8 slots
   await measure("EmbassyRegistry.updateDisplayName", registry.connect(C), "updateDisplayName", MAX_NAME); // short → 2 slots
   await measure("EmbassyRegistry.deregister", registry.connect(C), "deregister");
-  await measure("EmbassyRegistry.register", registry.connect(C), "register", h("kC3"), MAX_ENDPOINT, MAX_NAME); // re-register
+  await reg(C, h("kC3"), MAX_ENDPOINT, MAX_NAME); // re-register
+  const officer = async (node, off, active) => {
+    const sig = await signSetOfficer(registry, ownerFor(node), node, off.address, active);
+    await measure("EmbassyRegistry.setOfficer", registry.connect(node), "setOfficer", off.address, active, FAR, sig);
+  };
+  await officer(A, OA, true); // 0 → 1
+  await officer(B, OB, true);
+  await officer(C, OA, true);
+  await officer(C, OA, false); // 1 → 0 (refund; estimateGas covers it)
+  await reg(D, h("kD"), "https://d", "D");
+  await measure("EmbassyRegistry.freezeNode", registry.connect(owner), "freezeNode", D.address, FAR,
+    await signFreeze(registry, ownerFor(D), D.address));
   await measure("EmbassyRegistry.pause", registry, "pause");
   await measure("EmbassyRegistry.unpause", registry, "unpause");
 
@@ -82,6 +106,45 @@ async function main() {
   await measure("EmbassyJobs.cancelJob", jobs.connect(A), "cancelJob", id);
   await measure("EmbassyJobs.pause", jobs, "pause");
   await measure("EmbassyJobs.unpause", jobs, "unpause");
+
+  // ── Agreements (A requester with officer OA, B provider with officer OB) ──
+  const dom = await agreementsDomain(agreements);
+  const sign = (w, t, m) => w.signTypedData(dom, { [t]: AGREEMENT_TYPES[t] }, m);
+  const now = BigInt((await ethers.provider.getBlock("latest")).timestamp);
+  const until = now + 365n * 86400n;
+  const propose = async (id, maxRuns) => {
+    const m = { agreementId: id, requester: A.address, provider: B.address, templateHash: h("tpl"),
+      termsHash: h(`terms-${id}`), validUntil: until, maxRuns, deadline: FAR };
+    await measure("EmbassyAgreements.proposeAgreement", agreements.connect(A), "proposeAgreement",
+      id, B.address, m.templateHash, m.termsHash, until, maxRuns, FAR, await sign(OA, "ProposeAgreement", m));
+  };
+  const decide = async (fn, caller, off, id, decision, ...extra) => {
+    const sig = await sign(off, "AgreementDecision", { agreementId: id, termsHash: h(`terms-${id}`), decision, deadline: FAR });
+    await measure(`EmbassyAgreements.${fn}`, agreements.connect(caller), fn, id, ...extra, FAR, sig);
+  };
+  const anchor = async (id, rid, ch) => {
+    const sig = await sign(OB, "ReportApproval", { agreementId: id, reportId: rid, contentHash: ch, deadline: FAR });
+    await measure("EmbassyAgreements.anchorReport", agreements.connect(B), "anchorReport", id, rid, ch, FAR, sig);
+  };
+  const G1 = h("g1"), G2 = h("g2"), G3 = h("g3"), G4 = h("g4");
+  await propose(G1, 2);
+  await decide("acceptAgreement", B, OB, G1, 1);
+  await anchor(G1, h("r1"), h("c1"));
+  await anchor(G1, h("r2"), h("c2"));
+  await anchor(G1, h("r3"), h("c3"));
+  await measure("EmbassyAgreements.confirmReceipt", agreements.connect(A), "confirmReceipt", G1, h("r1"));
+  await measure("EmbassyAgreements.disputeReport", agreements.connect(A), "disputeReport", G1, h("r3"), h("x"));
+  await measure("EmbassyAgreements.confirmReceipt", agreements.connect(A), "confirmReceipt", G1, h("r2")); // → Fulfilled
+  await propose(G2, 1);
+  await decide("rejectAgreement", B, OB, G2, 2, h("reason"));
+  await propose(G3, 1);
+  await decide("cancelAgreement", A, OA, G3, 3);
+  await propose(G4, 1);
+  await decide("acceptAgreement", B, OB, G4, 1);
+  await decide("requestCancellation", A, OA, G4, 4);
+  await decide("requestCancellation", B, OB, G4, 4); // completes the cancellation
+  await measure("EmbassyAgreements.anchorAuditHead", agreements.connect(A), "anchorAuditHead", 1, h("head-1"));
+  await measure("EmbassyAgreements.anchorAuditHead", agreements.connect(A), "anchorAuditHead", 2, h("head-2"));
 
   const sorted = Object.fromEntries(Object.entries(gas).sort(([a], [b]) => a.localeCompare(b)));
   fs.mkdirSync(path.dirname(OUT), { recursive: true });

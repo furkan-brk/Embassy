@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/agenttale/shared/pkg/chain"
@@ -28,11 +29,28 @@ type fakeRegistry struct {
 	gotEP   string
 	gotName string
 	nodeErr error
+
+	gotAuth    chain.OwnerAuth
+	gotOfficer common.Address
+	gotActive  bool
+	gotNode    common.Address
 }
 
-func (f *fakeRegistry) Register(_ context.Context, k [32]byte, ep, name string) (string, error) {
+var testOwnerSig = "0x" + strings.Repeat("11", 64) + "1b"
+
+func (f *fakeRegistry) Register(_ context.Context, k [32]byte, ep, name string, auth chain.OwnerAuth) (string, error) {
 	f.calls = append(f.calls, "register")
-	f.gotKey, f.gotEP, f.gotName = k, ep, name
+	f.gotKey, f.gotEP, f.gotName, f.gotAuth = k, ep, name, auth
+	return f.hash, f.err
+}
+func (f *fakeRegistry) SetOfficer(_ context.Context, officer common.Address, active bool, auth chain.OwnerAuth) (string, error) {
+	f.calls = append(f.calls, "setOfficer")
+	f.gotOfficer, f.gotActive, f.gotAuth = officer, active, auth
+	return f.hash, f.err
+}
+func (f *fakeRegistry) FreezeNode(_ context.Context, node common.Address, auth chain.OwnerAuth) (string, error) {
+	f.calls = append(f.calls, "freezeNode")
+	f.gotNode, f.gotAuth = node, auth
 	return f.hash, f.err
 }
 func (f *fakeRegistry) RotateKey(_ context.Context, k [32]byte, c bool) (string, error) {
@@ -74,12 +92,17 @@ func TestRegistryActivities_HappyPathPassesValues(t *testing.T) {
 	a := &Activities{Registry: f}
 	ctx := context.Background()
 
-	res, err := a.RegistryRegister(ctx, RegistryWriteInput{EncPubKey: "0x" + hex32a, BlobEndpoint: "https://n.example", DisplayName: "Acme"})
+	owner := "0x00000000000000000000000000000000000000Aa"
+	res, err := a.RegistryRegister(ctx, RegistryWriteInput{EncPubKey: "0x" + hex32a, BlobEndpoint: "https://n.example", DisplayName: "Acme",
+		Owner: owner, OwnerDeadline: "1700000000", OwnerSig: testOwnerSig})
 	require.NoError(t, err)
 	require.Equal(t, "0xaa", res.TxHash)
 	require.Equal(t, byte(0xab), f.gotKey[0])
 	require.Equal(t, "https://n.example", f.gotEP)
 	require.Equal(t, "Acme", f.gotName)
+	require.Equal(t, common.HexToAddress(owner), f.gotAuth.Owner)
+	require.Equal(t, int64(1700000000), f.gotAuth.Deadline.Int64())
+	require.Len(t, f.gotAuth.Signature, 65)
 
 	_, err = a.RegistryRotateKey(ctx, RegistryWriteInput{EncPubKey: hex32a, Compromised: true})
 	require.NoError(t, err)
@@ -90,7 +113,14 @@ func TestRegistryActivities_HappyPathPassesValues(t *testing.T) {
 	require.NoError(t, err)
 	_, err = a.RegistryDeregister(ctx, RegistryWriteInput{})
 	require.NoError(t, err)
-	require.Equal(t, []string{"register", "rotateKey", "updateEndpoint", "updateDisplayName", "deregister"}, f.calls)
+	_, err = a.RegistrySetOfficer(ctx, RegistryWriteInput{Officer: owner, Active: true, OwnerDeadline: "5", OwnerSig: testOwnerSig})
+	require.NoError(t, err)
+	require.Equal(t, common.HexToAddress(owner), f.gotOfficer)
+	require.True(t, f.gotActive)
+	_, err = a.RegistryFreezeNode(ctx, RegistryWriteInput{Node: owner, OwnerDeadline: "5", OwnerSig: testOwnerSig})
+	require.NoError(t, err)
+	require.Equal(t, common.HexToAddress(owner), f.gotNode)
+	require.Equal(t, []string{"register", "rotateKey", "updateEndpoint", "updateDisplayName", "deregister", "setOfficer", "freezeNode"}, f.calls)
 }
 
 func TestRegistryActivities_BadKeyNeverSent(t *testing.T) {
@@ -98,6 +128,19 @@ func TestRegistryActivities_BadKeyNeverSent(t *testing.T) {
 	a := &Activities{Registry: f}
 	_, err := a.RegistryRegister(context.Background(), RegistryWriteInput{EncPubKey: "0x12"})
 	typ, _ := appErrType(t, err)
+	require.Equal(t, ErrTypeEmbassyRegistryBadInput, typ)
+	// Owner signature fields are parsed before anything is sent.
+	for name, in := range map[string]RegistryWriteInput{
+		"no owner":     {EncPubKey: hex32a, OwnerDeadline: "1", OwnerSig: testOwnerSig},
+		"bad deadline": {EncPubKey: hex32a, Owner: "0x00000000000000000000000000000000000000aa", OwnerDeadline: "soon", OwnerSig: testOwnerSig},
+		"short sig":    {EncPubKey: hex32a, Owner: "0x00000000000000000000000000000000000000aa", OwnerDeadline: "1", OwnerSig: "0x1234"},
+	} {
+		_, err = a.RegistryRegister(context.Background(), in)
+		typ, _ = appErrType(t, err)
+		require.Equal(t, ErrTypeEmbassyOwnerSignature, typ, name)
+	}
+	_, err = a.RegistrySetOfficer(context.Background(), RegistryWriteInput{Officer: "nope", OwnerDeadline: "1", OwnerSig: testOwnerSig})
+	typ, _ = appErrType(t, err)
 	require.Equal(t, ErrTypeEmbassyRegistryBadInput, typ)
 	require.Empty(t, f.calls)
 }

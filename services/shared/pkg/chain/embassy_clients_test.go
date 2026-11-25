@@ -30,6 +30,11 @@ type embassyFakeRPC struct {
 	receiptStatus  string
 	receiptGasUsed string // hex; default 0x5208
 	receiptLogs    []*types.Log
+	estimateGas    string // hex answer to eth_estimateGas; "" = null (client falls back to the constant)
+	sendRejects    int    // answer this many eth_sendRawTransaction calls with a JSON-RPC error first
+	sendRejectMsg  string
+	estimates      int
+	sendAttempts   int
 
 	calls []fakeCall
 	sent  []*types.Transaction
@@ -91,7 +96,24 @@ func (f *embassyFakeRPC) handler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		reply(`"` + hexutil.Encode(result) + `"`)
+	case "eth_estimateGas":
+		f.estimates++
+		if f.estimateGas == "" {
+			reply(`null`)
+			return
+		}
+		reply(`"` + f.estimateGas + `"`)
 	case "eth_sendRawTransaction":
+		f.sendAttempts++
+		if f.sendRejects > 0 {
+			f.sendRejects--
+			msg := f.sendRejectMsg
+			if msg == "" {
+				msg = "replacement transaction underpriced"
+			}
+			fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"error":{"code":-32000,"message":%q}}`, req.ID, msg)
+			return
+		}
 		var raw string
 		_ = json.Unmarshal(req.Params[0], &raw)
 		var tx types.Transaction
@@ -169,6 +191,15 @@ func wStr(s string) string {
 	return wUint(uint64(len(s))) + hex.EncodeToString(padded)
 }
 
+// wBytesDyn is the tail of a dynamic bytes value: length word + right-padded data.
+func wBytesDyn(b []byte) string {
+	padded := make([]byte, (len(b)+31)/32*32)
+	copy(padded, b)
+	return wUint(uint64(len(b))) + hex.EncodeToString(padded)
+}
+
+func selectorHex(sig string) string { return hex.EncodeToString(crypto.Keccak256([]byte(sig))[:4]) }
+
 func TestEmbassyWrites_GoldenCalldata(t *testing.T) {
 	A := common.HexToAddress("0x1111111111111111111111111111111111111111")
 	B := common.HexToAddress("0x2222222222222222222222222222222222222222")
@@ -177,6 +208,10 @@ func TestEmbassyWrites_GoldenCalldata(t *testing.T) {
 	ph, bid := Keccak256Hash([]byte("payload")), Keccak256Hash([]byte("blob"))
 	rh, rb := Keccak256Hash([]byte("result")), Keccak256Hash([]byte("rblob"))
 	id := big.NewInt(0xabc)
+
+	owner := common.HexToAddress("0x3333333333333333333333333333333333333333")
+	sig := make([]byte, 65)
+	sig[64] = 27
 
 	f := &embassyFakeRPC{}
 	reg, jobs := newTestEmbassyClients(t, f)
@@ -188,44 +223,55 @@ func TestEmbassyWrites_GoldenCalldata(t *testing.T) {
 		do   func() error
 		want string // selector + words, hex without 0x
 	}{
-		{"register", testRegistryAddr, 517_497, func() error { _, err := reg.Register(t.Context(), key, "https://a", "Acme"); return err },
-			hexWords("58fd6aec", wBytes32(key), wUint(0x60), wUint(0xa0), wStr("https://a"), wStr("Acme"))},
-		{"rotateKey", testRegistryAddr, 43_423, func() error { _, err := reg.RotateKey(t.Context(), key, true); return err },
+		{"register", testRegistryAddr, embassyGasRegister, func() error {
+			_, err := reg.Register(t.Context(), key, "https://a", "Acme", OwnerAuth{Owner: owner, Deadline: big.NewInt(0x77), Signature: sig})
+			return err
+		}, hexWords(selectorHex("register(bytes32,string,string,address,uint256,bytes)"), wBytes32(key), wUint(0xc0), wUint(0x100),
+			wAddr(owner), wUint(0x77), wUint(0x140), wStr("https://a"), wStr("Acme"), wBytesDyn(sig))},
+		{"setOfficer", testRegistryAddr, embassyGasSetOfficer, func() error {
+			_, err := reg.SetOfficer(t.Context(), B, true, OwnerAuth{Deadline: big.NewInt(0x77), Signature: sig})
+			return err
+		}, hexWords(selectorHex("setOfficer(address,bool,uint256,bytes)"), wAddr(B), wUint(1), wUint(0x77), wUint(0x80), wBytesDyn(sig))},
+		{"freezeNode", testRegistryAddr, embassyGasFreezeNode, func() error {
+			_, err := reg.FreezeNode(t.Context(), B, OwnerAuth{Deadline: big.NewInt(0x77), Signature: sig})
+			return err
+		}, hexWords(selectorHex("freezeNode(address,uint256,bytes)"), wAddr(B), wUint(0x77), wUint(0x60), wBytesDyn(sig))},
+		{"rotateKey", testRegistryAddr, embassyGasRotateKey, func() error { _, err := reg.RotateKey(t.Context(), key, true); return err },
 			hexWords("37ecce16", wBytes32(key), wUint(1))},
-		{"updateEndpoint", testRegistryAddr, 342_918, func() error { _, err := reg.UpdateEndpoint(t.Context(), "https://a"); return err },
+		{"updateEndpoint", testRegistryAddr, embassyGasUpdateEndpoint, func() error { _, err := reg.UpdateEndpoint(t.Context(), "https://a"); return err },
 			hexWords("5c019d2e", wUint(0x20), wStr("https://a"))},
-		{"updateDisplayName", testRegistryAddr, 145_297, func() error { _, err := reg.UpdateDisplayName(t.Context(), "Acme"); return err },
+		{"updateDisplayName", testRegistryAddr, embassyGasUpdateDisplayName, func() error { _, err := reg.UpdateDisplayName(t.Context(), "Acme"); return err },
 			hexWords("401d3518", wUint(0x20), wStr("Acme"))},
-		{"deregister", testRegistryAddr, 34_668, func() error { _, err := reg.Deregister(t.Context()); return err },
+		{"deregister", testRegistryAddr, embassyGasDeregister, func() error { _, err := reg.Deregister(t.Context()); return err },
 			"aff5edb1"},
-		{"proposeLink", testJobsAddr, 99_254, func() error { _, err := jobs.ProposeLink(t.Context(), B, scope); return err },
+		{"proposeLink", testJobsAddr, embassyGasProposeLink, func() error { _, err := jobs.ProposeLink(t.Context(), B, scope); return err },
 			hexWords("fe7c2295", wAddr(B), wBytes32(scope))},
-		{"acceptLink", testJobsAddr, 85_187, func() error { _, err := jobs.AcceptLink(t.Context(), A, scope); return err },
+		{"acceptLink", testJobsAddr, embassyGasAcceptLink, func() error { _, err := jobs.AcceptLink(t.Context(), A, scope); return err },
 			hexWords("d20efb04", wAddr(A), wBytes32(scope))},
-		{"counterLink", testJobsAddr, 56_540, func() error { _, err := jobs.CounterLink(t.Context(), A, scope); return err },
+		{"counterLink", testJobsAddr, embassyGasCounterLink, func() error { _, err := jobs.CounterLink(t.Context(), A, scope); return err },
 			hexWords("b078ba4a", wAddr(A), wBytes32(scope))},
-		{"acceptCounter", testJobsAddr, 85_145, func() error { _, err := jobs.AcceptCounter(t.Context(), B, scope); return err },
+		{"acceptCounter", testJobsAddr, embassyGasAcceptCounter, func() error { _, err := jobs.AcceptCounter(t.Context(), B, scope); return err },
 			hexWords("d1721fb5", wAddr(B), wBytes32(scope))},
-		{"rejectLink", testJobsAddr, 43_214, func() error { _, err := jobs.RejectLink(t.Context(), A, B); return err },
+		{"rejectLink", testJobsAddr, embassyGasRejectLink, func() error { _, err := jobs.RejectLink(t.Context(), A, B); return err },
 			hexWords("dbb7a7ef", wAddr(A), wAddr(B))},
-		{"revokeLink", testJobsAddr, 78_728, func() error { _, err := jobs.RevokeLink(t.Context(), A, B); return err },
+		{"revokeLink", testJobsAddr, embassyGasRevokeLink, func() error { _, err := jobs.RevokeLink(t.Context(), A, B); return err },
 			hexWords("624937a0", wAddr(A), wAddr(B))},
-		{"setGrant", testJobsAddr, 65_233, func() error { _, err := jobs.SetGrant(t.Context(), A, scope); return err },
+		{"setGrant", testJobsAddr, embassyGasSetGrant, func() error { _, err := jobs.SetGrant(t.Context(), A, scope); return err },
 			hexWords("94d304f3", wAddr(A), wBytes32(scope))},
-		{"createJob", testJobsAddr, 166_209, func() error {
+		{"createJob", testJobsAddr, embassyGasCreateJob, func() error {
 			_, _, err := jobs.CreateJob(t.Context(), B, 3, ph, bid, 1024)
 			if errors.Is(err, ErrJobCreatedLogMissing) { // no log in this fake receipt
 				return nil
 			}
 			return err
 		}, hexWords("2676c3c6", wAddr(B), wUint(3), wBytes32(ph), wBytes32(bid), wUint(1024))},
-		{"acceptJob", testJobsAddr, 58_513, func() error { _, err := jobs.AcceptJob(t.Context(), id); return err },
+		{"acceptJob", testJobsAddr, embassyGasAcceptJob, func() error { _, err := jobs.AcceptJob(t.Context(), id); return err },
 			hexWords("63b2f3c9", wUint(0xabc))},
-		{"rejectJob", testJobsAddr, 39_780, func() error { _, err := jobs.RejectJob(t.Context(), id, ReasonQuota); return err },
+		{"rejectJob", testJobsAddr, embassyGasRejectJob, func() error { _, err := jobs.RejectJob(t.Context(), id, ReasonQuota); return err },
 			hexWords("4d4a4fce", wUint(0xabc), wUint(2))},
-		{"cancelJob", testJobsAddr, 39_122, func() error { _, err := jobs.CancelJob(t.Context(), id); return err },
+		{"cancelJob", testJobsAddr, embassyGasCancelJob, func() error { _, err := jobs.CancelJob(t.Context(), id); return err },
 			hexWords("1dffa3dc", wUint(0xabc))},
-		{"completeJob", testJobsAddr, 70_073, func() error {
+		{"completeJob", testJobsAddr, embassyGasCompleteJob, func() error {
 			_, err := jobs.CompleteJob(t.Context(), id, rh, rb, 2048, true)
 			return err
 		}, hexWords("2eb6abff", wUint(0xabc), wBytes32(rh), wBytes32(rb), wUint(2048), wUint(1))},
@@ -350,14 +396,31 @@ func TestEmbassyRegistry_ClientSideValidation(t *testing.T) {
 	key := Keccak256Hash([]byte("k"))
 	ctx := t.Context()
 
-	_, err := reg.Register(ctx, [32]byte{}, "https://a", "A")
+	sig := make([]byte, 65)
+	auth := OwnerAuth{Owner: common.HexToAddress("0x3333333333333333333333333333333333333333"), Deadline: big.NewInt(1), Signature: sig}
+	_, err := reg.Register(ctx, [32]byte{}, "https://a", "A", auth)
 	require.ErrorIs(t, err, ErrZeroEncKey)
-	_, err = reg.Register(ctx, key, "", "A")
+	_, err = reg.Register(ctx, key, "", "A", auth)
 	require.ErrorIs(t, err, ErrInvalidEndpoint)
-	_, err = reg.Register(ctx, key, "https://"+strings.Repeat("e", EmbassyMaxEndpointBytes-7), "A")
+	_, err = reg.Register(ctx, key, "https://"+strings.Repeat("e", EmbassyMaxEndpointBytes-7), "A", auth)
 	require.ErrorIs(t, err, ErrInvalidEndpoint)
-	_, err = reg.Register(ctx, key, "https://a", "")
+	_, err = reg.Register(ctx, key, "https://a", "", auth)
 	require.ErrorIs(t, err, ErrInvalidDisplayName)
+	// v2 owner rules (ADR-K01), checked before any RPC.
+	_, err = reg.Register(ctx, key, "https://a", "A", OwnerAuth{Deadline: big.NewInt(1), Signature: sig})
+	require.ErrorIs(t, err, ErrZeroOwner)
+	_, err = reg.Register(ctx, key, "https://a", "A", OwnerAuth{Owner: reg.From(), Deadline: big.NewInt(1), Signature: sig})
+	require.ErrorIs(t, err, ErrOwnerIsOperator)
+	_, err = reg.Register(ctx, key, "https://a", "A", OwnerAuth{Owner: auth.Owner, Signature: sig})
+	require.ErrorIs(t, err, ErrSignatureExpired)
+	_, err = reg.Register(ctx, key, "https://a", "A", OwnerAuth{Owner: auth.Owner, Deadline: big.NewInt(1), Signature: sig[:64]})
+	require.ErrorIs(t, err, ErrInvalidSignature)
+	_, err = reg.SetOfficer(ctx, reg.From(), true, auth)
+	require.ErrorIs(t, err, ErrInvalidOfficer)
+	_, err = reg.SetOfficer(ctx, common.Address{}, true, auth)
+	require.ErrorIs(t, err, ErrInvalidOfficer)
+	_, err = reg.FreezeNode(ctx, common.Address{}, auth)
+	require.ErrorIs(t, err, ErrUnknownNode)
 	_, err = reg.UpdateDisplayName(ctx, strings.Repeat("n", EmbassyMaxDisplayNameBytes+1))
 	require.ErrorIs(t, err, ErrInvalidDisplayName)
 	_, err = reg.UpdateEndpoint(ctx, strings.Repeat("e", EmbassyMaxEndpointBytes+1))
@@ -369,12 +432,12 @@ func TestEmbassyRegistry_ClientSideValidation(t *testing.T) {
 	require.ErrorIs(t, err, ErrInvalidEndpoint)
 	_, err = reg.UpdateDisplayName(ctx, "Ac\x7fme")
 	require.ErrorIs(t, err, ErrInvalidDisplayName)
-	_, err = reg.Register(ctx, key, "https://a", "A\tB")
+	_, err = reg.Register(ctx, key, "https://a", "A\tB", auth)
 	require.ErrorIs(t, err, ErrInvalidDisplayName)
 	require.Empty(t, f.callLog(), "client-side validation must not reach the RPC")
 
 	// Limits are inclusive: exactly 256 / 64 bytes are accepted.
-	_, err = reg.Register(ctx, key, "https://"+strings.Repeat("e", EmbassyMaxEndpointBytes-8), strings.Repeat("n", EmbassyMaxDisplayNameBytes))
+	_, err = reg.Register(ctx, key, "https://"+strings.Repeat("e", EmbassyMaxEndpointBytes-8), strings.Repeat("n", EmbassyMaxDisplayNameBytes), auth)
 	require.NoError(t, err)
 	// Non-ASCII UTF-8 is not a control byte.
 	_, err = reg.UpdateDisplayName(ctx, "Çukurova Üniversitesi")

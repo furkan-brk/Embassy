@@ -74,3 +74,15 @@ Not: TUI tarafında federasyon konsolu var (`apps/tui/src/ui/federation.rs`, `ap
 | F-MCP-02 OpenAPI | VAR | VAR — wms-sim spec içe aktarma testi | dalga 1 |
 
 Hâlâ en büyük boşluk aynı: anlaşma katmanı (EPIC 5 F-FED-01..10, F-CHN-09), Officer imzası (F-DLV-02), hash zincirli audit (F-STO-06..09) ve KeyringVault (F-STO-05). Dalga 2–5 planı bunları sırayla ele alıyor.
+
+## 6. Güncelleme — 25 Kasım 2026 (dalga 3, zincir)
+
+| F-kodu | Önce | 25 Kas | Nerede |
+|---|---|---|---|
+| F-CHN-01 Registry v2 | KISMEN (v1) | VAR (kod + test) — owner imzalı `register`, `setOfficer`, `freezeNode`, `ownerOf` / `isOfficer` / `ownerNonce` / `frozen`; testnet deploy yok | `contracts/contracts/EmbassyRegistry.sol` |
+| F-CHN-09 EmbassyAgreements | YOK | VAR (kod + test) — propose / accept / reject / cancel / requestCancellation, anchorReport (officer onayı zincirde), confirmReceipt, disputeReport, anchorAuditHead; `eip712.json` vektörleri; testnet deploy yok | `EmbassyAgreements.sol`, `shared/pkg/eip712` |
+| F-CHN-03 istemciler | KISMEN | VAR — Registry v2 + Agreements istemcileri, typed revert'ler, Hardhat düğümüne karşı entegrasyon testi | `shared/pkg/chain` |
+| F-CHN-04 dinleyici | VAR (Jobs) | VAR+ — Registry v2 + Agreements olayları `embassy_chain_*` okuma modeline tam bir kez, event bus; Monad testnet testi yok | `chaintq/projection.go`, migration `0002` |
+| F-CHN-02 imzacı | VAR | VAR+ — `estimateGas × 1.2`, kesin gönderilmemiş işlemde 3 yeniden deneme, virgülle ayrılmış yedek RPC; 100 tx ölçümü yok | `chain/embassy_errors.go`, `chain/send.go` |
+| F-CHN-06 deploy | KISMEN | KISMEN+ — üç kontrat, `deployments/<ağ>.json` + geçmiş, isteğe bağlı verify, smoke; testnet koşusu yok | `contracts/scripts/deploy-embassy.js` |
+| F-GW-03 roller | KISMEN | KISMEN+ — `RegistryChainRoles` rolleri kesinleşmiş blokta kontrattan okuyor | `mcpbase-service/gateway/chainroles.go` |

@@ -3,16 +3,24 @@ package chain
 import (
 	"context"
 	"fmt"
+	"math/big"
 
 	"github.com/ethereum/go-ethereum/common"
 )
 
-// embassyRegistryABIJSON covers the node lifecycle, the views and the four
-// events. Must stay in sync with contracts/contracts/EmbassyRegistry.sol
-// (owner-only pause/ownership functions deliberately omitted). Custom errors
+// embassyRegistryABIJSON covers the node lifecycle, the v2 owner/officer
+// functions (ADR-K01/K02), the views and the events. Must stay in sync with
+// contracts/contracts/EmbassyRegistry.sol v2 (contract-owner pause/ownership
+// functions deliberately omitted). Custom errors
 // are decoded by selector in embassy_errors.go.
 const embassyRegistryABIJSON = `[
-  {"type":"function","name":"register","stateMutability":"nonpayable","inputs":[{"type":"bytes32","name":"encPubKey"},{"type":"string","name":"blobEndpoint"},{"type":"string","name":"displayName"}],"outputs":[]},
+  {"type":"function","name":"register","stateMutability":"nonpayable","inputs":[{"type":"bytes32","name":"encPubKey"},{"type":"string","name":"blobEndpoint"},{"type":"string","name":"displayName"},{"type":"address","name":"nodeOwner"},{"type":"uint256","name":"deadline"},{"type":"bytes","name":"ownerSig"}],"outputs":[]},
+  {"type":"function","name":"setOfficer","stateMutability":"nonpayable","inputs":[{"type":"address","name":"officer"},{"type":"bool","name":"active"},{"type":"uint256","name":"deadline"},{"type":"bytes","name":"ownerSig"}],"outputs":[]},
+  {"type":"function","name":"freezeNode","stateMutability":"nonpayable","inputs":[{"type":"address","name":"node"},{"type":"uint256","name":"deadline"},{"type":"bytes","name":"ownerSig"}],"outputs":[]},
+  {"type":"function","name":"ownerOf","stateMutability":"view","inputs":[{"type":"address","name":""}],"outputs":[{"type":"address","name":""}]},
+  {"type":"function","name":"ownerNonce","stateMutability":"view","inputs":[{"type":"address","name":""}],"outputs":[{"type":"uint256","name":""}]},
+  {"type":"function","name":"isOfficer","stateMutability":"view","inputs":[{"type":"address","name":""},{"type":"address","name":""}],"outputs":[{"type":"bool","name":""}]},
+  {"type":"function","name":"frozen","stateMutability":"view","inputs":[{"type":"address","name":""}],"outputs":[{"type":"bool","name":""}]},
   {"type":"function","name":"rotateKey","stateMutability":"nonpayable","inputs":[{"type":"bytes32","name":"newEncPubKey"},{"type":"bool","name":"compromised"}],"outputs":[]},
   {"type":"function","name":"updateEndpoint","stateMutability":"nonpayable","inputs":[{"type":"string","name":"blobEndpoint"}],"outputs":[]},
   {"type":"function","name":"updateDisplayName","stateMutability":"nonpayable","inputs":[{"type":"string","name":"displayName"}],"outputs":[]},
@@ -23,7 +31,10 @@ const embassyRegistryABIJSON = `[
   {"type":"event","name":"NodeRegistered","anonymous":false,"inputs":[{"type":"address","name":"node","indexed":true},{"type":"bytes32","name":"encPubKey","indexed":false},{"type":"uint32","name":"keyVersion","indexed":false},{"type":"string","name":"blobEndpoint","indexed":false},{"type":"string","name":"displayName","indexed":false}]},
   {"type":"event","name":"NodeKeyRotated","anonymous":false,"inputs":[{"type":"address","name":"node","indexed":true},{"type":"bytes32","name":"encPubKey","indexed":false},{"type":"uint32","name":"keyVersion","indexed":false},{"type":"bool","name":"compromised","indexed":false}]},
   {"type":"event","name":"NodeUpdated","anonymous":false,"inputs":[{"type":"address","name":"node","indexed":true},{"type":"string","name":"blobEndpoint","indexed":false},{"type":"string","name":"displayName","indexed":false}]},
-  {"type":"event","name":"NodeDeregistered","anonymous":false,"inputs":[{"type":"address","name":"node","indexed":true}]}
+  {"type":"event","name":"NodeDeregistered","anonymous":false,"inputs":[{"type":"address","name":"node","indexed":true}]},
+  {"type":"event","name":"NodeOwnerBound","anonymous":false,"inputs":[{"type":"address","name":"node","indexed":true},{"type":"address","name":"owner","indexed":true}]},
+  {"type":"event","name":"OfficerSet","anonymous":false,"inputs":[{"type":"address","name":"node","indexed":true},{"type":"address","name":"officer","indexed":true},{"type":"bool","name":"active","indexed":false},{"type":"uint256","name":"nonce","indexed":false}]},
+  {"type":"event","name":"NodeFrozen","anonymous":false,"inputs":[{"type":"address","name":"node","indexed":true},{"type":"address","name":"owner","indexed":true}]}
 ]`
 
 var embassyRegistryABI = mustParseABI(embassyRegistryABIJSON)
@@ -36,18 +47,18 @@ const (
 	EmbassyMaxDisplayNameBytes = 64
 )
 
-// Gas limits per method = ceil(measured × 1.25). Measured values come from
-// contracts/test/vectors/embassy-gas.json (Hardhat, max(estimateGas, gasUsed)
-// at the worst case: 256-byte endpoint + 64-byte name, control-byte scan
-// included); TestEmbassyGasLimits_MatchHardhatMeasurements fails on drift. TODO: verify against Monad testnet
-// eth_estimateGas after deploy — Monad charges the gas LIMIT, so keep these
-// tight rather than generous.
+// Fallback gas limits per method = ceil(measured × 1.25), used only when
+// eth_estimateGas is unavailable (normally the limit is estimate × 1.2, see
+// gasLimitFor). Measured values come from contracts/test/vectors/embassy-gas.json
+// (Hardhat, max(estimateGas, gasUsed) at the worst case: 256-byte endpoint +
+// 64-byte name, first-time owner binding); TestEmbassyGasLimits_MatchHardhatMeasurements
+// fails on drift. Monad charges the gas LIMIT, so keep these tight.
 const (
-	embassyGasRegister          = 517_497 // 413_997
-	embassyGasRotateKey         = 43_423  // 34_738
-	embassyGasUpdateEndpoint    = 342_918 // 274_334
-	embassyGasUpdateDisplayName = 145_297 // 116_237
-	embassyGasDeregister        = 34_668  // 27_734
+	embassyGasRegister          = 587_064 // 469_651
+	embassyGasRotateKey         = 43_475  // 34_780
+	embassyGasUpdateEndpoint    = 342_968 // 274_374
+	embassyGasUpdateDisplayName = 145_385 // 116_308
+	embassyGasDeregister        = 34_712  // 27_769
 )
 
 // EmbassyNode is EmbassyRegistry.nodes(addr). A never-registered address
@@ -162,9 +173,28 @@ func validateEncKey(k [32]byte) error {
 	return nil
 }
 
-// Register registers (or re-registers after Deregister) this node. Returns
-// the tx hash ("" if nothing was sent).
-func (c *EmbassyRegistryClient) Register(ctx context.Context, encPubKey [32]byte, blobEndpoint, displayName string) (string, error) {
+// OwnerAuth is an owner's EIP-712 authorisation (ADR-K01): the owner wallet
+// signs off-chain, the node (operator) sends the transaction.
+type OwnerAuth struct {
+	Owner     common.Address
+	Deadline  *big.Int // last block timestamp the signature is valid at
+	Signature []byte   // 65 bytes r‖s‖v
+}
+
+func (a OwnerAuth) validate() error {
+	if a.Deadline == nil || a.Deadline.Sign() < 0 {
+		return fmt.Errorf("chain: owner signature deadline is required: %w", ErrSignatureExpired)
+	}
+	if len(a.Signature) != 65 {
+		return fmt.Errorf("chain: owner signature must be 65 bytes: %w", ErrInvalidSignature)
+	}
+	return nil
+}
+
+// Register registers (or re-registers after Deregister) this node, bound to
+// auth.Owner who signed RegisterNode(node, owner, encPubKey, nonce, deadline)
+// (see RegisterNodeDigest). Returns the tx hash ("" if nothing was sent).
+func (c *EmbassyRegistryClient) Register(ctx context.Context, encPubKey [32]byte, blobEndpoint, displayName string, auth OwnerAuth) (string, error) {
 	if err := validateEncKey(encPubKey); err != nil {
 		return "", err
 	}
@@ -174,7 +204,16 @@ func (c *EmbassyRegistryClient) Register(ctx context.Context, encPubKey [32]byte
 	if err := validateDisplayName(displayName); err != nil {
 		return "", err
 	}
-	return c.write(ctx, "register", embassyGasRegister, encPubKey, blobEndpoint, displayName)
+	switch {
+	case auth.Owner == (common.Address{}):
+		return "", fmt.Errorf("chain: owner address is required: %w", ErrZeroOwner)
+	case auth.Owner == c.From():
+		return "", fmt.Errorf("chain: the owner cannot be the node wallet: %w", ErrOwnerIsOperator)
+	}
+	if err := auth.validate(); err != nil {
+		return "", err
+	}
+	return c.write(ctx, "register", embassyGasRegister, encPubKey, blobEndpoint, displayName, auth.Owner, auth.Deadline, auth.Signature)
 }
 
 // RotateKey replaces this node's encryption key; compromised marks an

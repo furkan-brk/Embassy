@@ -13,6 +13,7 @@ import (
 
 	"github.com/agenttale/mcpbase-service/embassy"
 	"github.com/agenttale/mcpbase-service/gateway"
+	chainpkg "github.com/agenttale/shared/pkg/chain"
 	"github.com/agenttale/shared/pkg/llm"
 )
 
@@ -122,16 +123,9 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 		return nil, err
 	}
 
-	chain := gateway.NewInMemoryChainProjection()
-	if owner := strings.TrimSpace(os.Getenv("EMBASSY_OWNER_WALLET")); owner != "" {
-		if err := chain.SetFinalizedOwner(nodeAddr, owner); err != nil {
-			return nil, fmt.Errorf("EMBASSY_OWNER_WALLET: %w", err)
-		}
-	}
-	for _, w := range splitList(os.Getenv("EMBASSY_OFFICER_WALLETS")) {
-		if err := chain.SetFinalizedOfficer(nodeAddr, w, true); err != nil {
-			return nil, fmt.Errorf("EMBASSY_OFFICER_WALLETS %q: %w", w, err)
-		}
+	chain, err := chainRoles(nodeAddr)
+	if err != nil {
+		return nil, err
 	}
 	resolver := gateway.NewNodeRoleResolver(gateway.RoleResolverConfig{
 		NodeAddr:        nodeAddr,
@@ -274,4 +268,40 @@ func rateLimiterFromEnv() (*gateway.IPRateLimiter, error) {
 func envTrue(key string) bool {
 	v := strings.ToLower(strings.TrimSpace(os.Getenv(key)))
 	return v == "true" || v == "1"
+}
+
+// chainRoles picks the owner/officer source (F-GW-03, F-CHN-04). With
+// EMBASSY_REGISTRY_ADDRESS + MONAD_RPC_URL the roles are read from
+// EmbassyRegistry v2 at the finalized block (no key). Without a registry the
+// node falls back to EMBASSY_OWNER_WALLET / EMBASSY_OFFICER_WALLETS, which is
+// meant for dev only (ADR-K14): a warning is logged when it is used without
+// EMBASSY_DEV_KEYS.
+func chainRoles(nodeAddr string) (gateway.ChainRoleReader, error) {
+	registry := strings.TrimSpace(os.Getenv("EMBASSY_REGISTRY_ADDRESS"))
+	rpcURL := strings.TrimSpace(os.Getenv("MONAD_RPC_URL"))
+	if registry != "" && rpcURL != "" {
+		reader, err := chainpkg.NewEmbassyNodeReader(rpcURL, registry)
+		if err != nil {
+			return nil, fmt.Errorf("chain roles: %w", err)
+		}
+		log.Printf("embassy: roles read from EmbassyRegistry %s at the finalized block", registry)
+		return gateway.NewRegistryChainRoles(reader, 0), nil
+	}
+	owner := strings.TrimSpace(os.Getenv("EMBASSY_OWNER_WALLET"))
+	officers := splitList(os.Getenv("EMBASSY_OFFICER_WALLETS"))
+	if (owner != "" || len(officers) > 0) && !envTrue("EMBASSY_DEV_KEYS") {
+		log.Print("embassy: WARNING roles come from EMBASSY_OWNER_WALLET / EMBASSY_OFFICER_WALLETS (dev only, ADR-K14) — set EMBASSY_REGISTRY_ADDRESS and MONAD_RPC_URL to read them from the chain")
+	}
+	mem := gateway.NewInMemoryChainProjection()
+	if owner != "" {
+		if err := mem.SetFinalizedOwner(nodeAddr, owner); err != nil {
+			return nil, fmt.Errorf("EMBASSY_OWNER_WALLET: %w", err)
+		}
+	}
+	for _, w := range officers {
+		if err := mem.SetFinalizedOfficer(nodeAddr, w, true); err != nil {
+			return nil, fmt.Errorf("EMBASSY_OFFICER_WALLETS %q: %w", w, err)
+		}
+	}
+	return mem, nil
 }

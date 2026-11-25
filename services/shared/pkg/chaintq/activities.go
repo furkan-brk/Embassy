@@ -47,6 +47,9 @@ type Activities struct {
 	// Registry backs this node's own EmbassyRegistry writes (E9 #20,
 	// registry_writes.go). Nil = registry not configured.
 	Registry RegistryWriter
+	// Agreements backs the EmbassyAgreements writes (F-CHN-09, agreement_writes.go).
+	// Nil = agreements contract not configured.
+	Agreements AgreementsWriter
 }
 
 // SpendCredits sends one spendCredits tx. Not retried by Temporal (see the
