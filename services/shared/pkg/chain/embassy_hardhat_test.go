@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"math/big"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/agenttale/shared/pkg/eip712"
+	"github.com/agenttale/shared/pkg/embassyports"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/stretchr/testify/require"
@@ -107,6 +109,25 @@ func TestHardhat_RegistryV2AndAgreements(t *testing.T) {
 	nonce, err := reader.OwnerNonce(ctx, A)
 	require.NoError(t, err)
 	require.Equal(t, int64(2), nonce.Int64(), "register + setOfficer consumed two owner nonces")
+
+	// F-FND-02: the same reads through embassyports.IChainRegistry.
+	port := RegistryPort{R: reader}
+	po, err := port.OwnerOf(ctx, A.Hex())
+	require.NoError(t, err)
+	require.Equal(t, strings.ToLower(crypto.PubkeyToAddress(ownerA.PublicKey).Hex()), po)
+	pOff, err := port.IsOfficer(ctx, A.Hex(), crypto.PubkeyToAddress(offA.PublicKey).Hex())
+	require.NoError(t, err)
+	require.True(t, pOff)
+	rec, err := port.Node(ctx, A.Hex())
+	require.NoError(t, err)
+	require.Equal(t, po, rec.Owner)
+	require.Equal(t, "Hardhat a", rec.DisplayName)
+	require.False(t, rec.Frozen)
+	stranger, _ := crypto.GenerateKey()
+	_, err = port.Node(ctx, crypto.PubkeyToAddress(stranger.PublicKey).Hex())
+	require.ErrorIs(t, err, embassyports.ErrNotFound)
+	_, err = port.OwnerOf(ctx, "not-an-address")
+	require.Error(t, err)
 
 	// The operator cannot sign for its own owner: typed revert, nothing sent.
 	d, err := regA.SetOfficerDigest(ctx, B, true, far)

@@ -1,0 +1,81 @@
+package embassy
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/agenttale/shared/pkg/embassyports"
+)
+
+// OutboxPort adapts the report outbox (approved reports the Deliverer pumps)
+// to embassyports.IOutboxService (F-FND-02, F-DLV-06). The report UID is the
+// envelope id and the idempotency key (the platform dedupes on it).
+type OutboxPort struct{ Store Store }
+
+var _ embassyports.IOutboxService = OutboxPort{}
+
+// envelopeStatus maps a report state to the outbox vocabulary; ok=false
+// means the report is not in the outbox (pending approval, rejected).
+func envelopeStatus(s ReportState) (string, bool) {
+	switch s {
+	case StateReportApproved:
+		return "pending", true
+	case StateReportDelivering:
+		return "inflight", true
+	case StateReportDelivered:
+		return "acked", true
+	case StateReportDead:
+		return "dead", true
+	}
+	return "", false
+}
+
+func toEnvelope(r Report, status string) embassyports.Envelope {
+	env := embassyports.Envelope{EnvelopeID: r.UID, ReportID: r.UID, IdempotencyKey: r.UID,
+		Attempts: r.Attempts, LastError: r.LastError, Status: status}
+	if !r.NextAttemptAt.IsZero() {
+		env.NextAttemptAt = r.NextAttemptAt.UnixMilli()
+	}
+	return env
+}
+
+// ListEnvelopes returns outbox entries, oldest run first, filtered by status.
+func (p OutboxPort) ListEnvelopes(_ context.Context, f embassyports.EnvelopeFilter) ([]embassyports.Envelope, error) {
+	reports, err := p.Store.ListReports(func(r Report) bool {
+		st, ok := envelopeStatus(r.State)
+		return ok && (f.Status == "" || f.Status == st)
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]embassyports.Envelope, 0, len(reports))
+	for _, r := range reports {
+		if f.Limit > 0 && len(out) >= f.Limit {
+			break
+		}
+		st, _ := envelopeStatus(r.State)
+		out = append(out, toEnvelope(r, st))
+	}
+	return out, nil
+}
+
+// RetryEnvelope puts a dead envelope back in the queue with a fresh attempt
+// budget. Only dead envelopes can be retried (ErrConflict otherwise).
+func (p OutboxPort) RetryEnvelope(_ context.Context, id string) error {
+	err := p.Store.UpdateReport(id, func(r *Report) error {
+		if r.State != StateReportDead {
+			return fmt.Errorf("%w: envelope %s is %s, not dead", embassyports.ErrConflict, id, r.State)
+		}
+		r.State = StateReportApproved
+		r.Attempts = 0
+		r.NextAttemptAt = time.Now()
+		r.LastError = ""
+		return nil
+	})
+	if errors.Is(err, ErrReportNotFound) {
+		return embassyports.ErrNotFound
+	}
+	return err
+}

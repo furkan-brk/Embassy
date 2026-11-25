@@ -33,18 +33,18 @@ interface as each subsystem is wired.
 | `mcpbase-service/gateway.DashboardRouter` | IDashboardAPI | implemented (adapter: `Handler()`) |
 | `mcpbase-service/gateway.SSEEventBroker` | ISSEStream | implemented (`ServeHTTP`) |
 | `mcpbase-service/gateway.Ports.{Execution,Approval,Delivery,Audit}` | IRunTrigger, IApprovalQueue, IOutboxService, IAuditLog (dashboard-shaped) | partial: gateway ports return JSON maps for the REST layer; they will wrap these typed interfaces |
-| `mcpbase-service/gateway.ChainRoleReader` | IChainRegistry (OwnerOf, IsOfficer) | subset |
-| `embassy-service/embassyjobs` `ScopeProvider` | IToolScopeVerifier | to map |
+| `mcpbase-service/gateway.ChainRoleReader` | IChainRegistry (OwnerOf, IsOfficer) | subset; the full port is `shared/pkg/chain.RegistryPort` |
+| `embassy-service/embassyjobs` `ScopeProvider` | IToolScopeVerifier | implemented (adapter: `embassyjobs.ScopeVerifier`, remote jobs) |
 | `embassy-service/embassyjobs` `LocalToolRunner` | IMCPToolCaller | to map |
 | `embassy-service/embassyjobs` `PeerReader` | IFederation (GetPeer) | subset |
-| `shared/pkg/chaintq` `EmbassyRegistryReader` | IChainRegistry | subset |
+| `shared/pkg/chain.EmbassyNodeReader` | IChainRegistry | implemented (adapter: `chain.RegistryPort`, finalized reads) |
 | `shared/pkg/chaintq` `EmbassyJobsWriter`, `LinkWriter` | IChainAnchorService (job/link writes) | to extend with agreements (F-CHN-09) |
 | `shared/pkg/chaintq.Listener` checkpoint | IChainCheckpoints, IFinalizedEvents | to map |
-| `mcpbase-service/embassy.ReportSubmitter` (deliver.go) | IOutboxService (send side) | to map |
+| `mcpbase-service/embassy.ReportSubmitter` (deliver.go) | IOutboxService (send side) | implemented (adapter: `embassy.OutboxPort` over the report store) |
 | `shared/pkg/atomicfs.Store` | IFileStore | implemented (F-STO-04); `mcpbase-service/embassy.FileStore` and `embassyblob.DirStore` write through `atomicfs.WriteFile` |
 | `shared/pkg/embassyblob.Store` | IBlobStore (`Store.Ports()`) | implemented (F-STO-04) |
 | `shared/pkg/embassydb.Repository` | IRepository | implemented (F-STO-03): agreements, reports, envelopes, runs, chain tasks, officers |
-| `shared/pkg/keyring.Vault` | IKeyringVault | implemented (F-STO-05); gateway `SetupWizard` still seals its own JWT secret (to fold in with F-GW-08) |
+| `shared/pkg/keyring.Vault` | IKeyringVault | implemented (F-STO-05); the gateway `SetupWizard`, JWT key, upstream credentials and registration signer all run on it |
 | `mcpbase-service/embassy.Runner` | IRunTrigger, IRepairPrompt (`ensureSchemaCompliance`) | to map |
 | `shared/pkg/llm.ValidateStructuredJSON`, `ValidateCSV` | IDraftValidator | building blocks |
 
