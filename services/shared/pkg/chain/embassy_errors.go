@@ -413,6 +413,29 @@ func newEmbassyContract(rpcURL, contractAddr, privKeyHex string, chainID int64, 
 	}, nil
 }
 
+// newEmbassyContractWithSigner is newEmbassyContract for a key held outside
+// this process' memory (the node keyring): from + sign instead of a hex key.
+func newEmbassyContractWithSigner(rpcURL, contractAddr string, from common.Address, sign SignHashFunc, chainID int64, parsed abi.ABI, label string) (embassyContract, error) {
+	switch {
+	case rpcURL == "" || contractAddr == "" || sign == nil || from == (common.Address{}):
+		return embassyContract{}, errors.New("chain: rpc url, contract address and a signer are all required")
+	case !common.IsHexAddress(contractAddr):
+		return embassyContract{}, fmt.Errorf("chain: invalid %s contract address", label)
+	case chainID <= 0:
+		return embassyContract{}, errors.New("chain: chain id must be positive")
+	}
+	ec, err := dialRPC(rpcURL)
+	if err != nil {
+		return embassyContract{}, err
+	}
+	return embassyContract{
+		ec:     ec,
+		abi:    parsed,
+		addr:   common.HexToAddress(contractAddr),
+		signer: signerForFunc(from, sign, big.NewInt(chainID)),
+	}, nil
+}
+
 // From is the node address this client signs as (msg.sender on-chain).
 func (c *embassyContract) From() common.Address { return c.signer.from }
 

@@ -294,7 +294,44 @@ func TestEmbassyWrites_GoldenCalldata(t *testing.T) {
 		require.Equal(t, "latest", sim.block, tc.name)
 	}
 	require.Equal(t, reg.From(), jobs.From())
-	require.Equal(t, crypto.PubkeyToAddress(jobs.signer.key.PublicKey), jobs.From())
+	probe := Keccak256Hash([]byte("probe"))
+	sig, err := jobs.signer.sign(probe)
+	require.NoError(t, err)
+	pub, err := crypto.SigToPub(probe[:], sig)
+	require.NoError(t, err)
+	require.Equal(t, crypto.PubkeyToAddress(*pub), jobs.From())
+}
+
+// F-CHN-02: a client whose key lives outside the process (the keyring vault)
+// signs through SignHashFunc; a signature from another key is never sent.
+func TestEmbassyRegistry_ExternalSigner(t *testing.T) {
+	f := &embassyFakeRPC{}
+	url := startEmbassyFake(t, f)
+	key, _ := crypto.GenerateKey()
+	from := crypto.PubkeyToAddress(key.PublicKey)
+	sign := func(d [32]byte) ([]byte, error) { return crypto.Sign(d[:], key) }
+	reg, err := NewEmbassyRegistryClientWithSigner(url, testRegistryAddr.Hex(), from, sign, 10143)
+	require.NoError(t, err)
+	require.Equal(t, from, reg.From())
+	_, err = reg.UpdateDisplayName(t.Context(), "Vault node")
+	require.NoError(t, err)
+	sent := f.sentTxs()
+	require.Len(t, sent, 1)
+	got, err := types.Sender(types.LatestSignerForChainID(big.NewInt(10143)), sent[0])
+	require.NoError(t, err)
+	require.Equal(t, from, got)
+
+	other, _ := crypto.GenerateKey()
+	f2 := &embassyFakeRPC{}
+	bad, err := NewEmbassyRegistryClientWithSigner(startEmbassyFake(t, f2), testRegistryAddr.Hex(), common.HexToAddress("0x00000000000000000000000000000000000000a1"),
+		func(d [32]byte) ([]byte, error) { return crypto.Sign(d[:], other) }, 10143)
+	require.NoError(t, err)
+	_, err = bad.UpdateDisplayName(t.Context(), "Vault node")
+	require.ErrorContains(t, err, "does not belong")
+	require.Empty(t, f2.sentTxs())
+
+	_, err = NewEmbassyRegistryClientWithSigner(url, testRegistryAddr.Hex(), common.Address{}, sign, 10143)
+	require.Error(t, err)
 }
 
 func TestEmbassySimulationRevert_PreventsSend(t *testing.T) {

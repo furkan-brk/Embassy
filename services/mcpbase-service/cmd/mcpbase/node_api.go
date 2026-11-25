@@ -17,6 +17,7 @@ import (
 	"github.com/agenttale/mcpbase-service/gateway"
 	"github.com/agenttale/mcpbase-service/toolgate"
 	chainpkg "github.com/agenttale/shared/pkg/chain"
+	"github.com/agenttale/shared/pkg/keyring"
 	"github.com/agenttale/shared/pkg/llm"
 )
 
@@ -86,14 +87,33 @@ func productionEnv() bool {
 // upstream credential store (F-STO-05, F-MCP-04, F-GW-08). The vault stays
 // locked unless the dev passphrase is allowed and set.
 func (n *nodeAPI) openKeys(ctx context.Context, stateDir string) error {
-	wiz, err := gateway.NewSetupWizard(gateway.SetupWizardConfig{
+	chainCfg, err := chainSetupFromEnv()
+	if err != nil {
+		return err
+	}
+	cfg := gateway.SetupWizardConfig{
 		StateDir:         filepath.Join(stateDir, "node"),
 		RegistryContract: strings.TrimSpace(os.Getenv("EMBASSY_REGISTRY_ADDRESS")),
 		Audit:            n.audit,
 		OnUnlock:         n.onVaultUnlocked,
-	})
+	}
+	var registrar *vaultRegistrar
+	if chainCfg != nil {
+		cfg.ChainID = chainCfg.chainID
+		cfg.OwnerNonce = chainCfg.ownerNonce
+		registrar = &vaultRegistrar{chain: chainCfg,
+			vault:  func() *keyring.Vault { return n.wizard.Vault() },
+			wizard: func() *gateway.SetupWizard { return n.wizard }}
+		cfg.Registrar = registrar
+		log.Printf("embassy: node registration goes to EmbassyRegistry %s (chain %d), signed by the vault wallet", chainCfg.registry, chainCfg.chainID)
+	}
+	wiz, err := gateway.NewSetupWizard(cfg)
 	if err != nil {
 		return err
+	}
+	if registrar != nil {
+		n.wizard = wiz
+		registrar.resumePending(ctx)
 	}
 	creds, err := toolgate.OpenCredentialStore(stateDir, toolgate.KeyringCredentialKey(wiz.Vault()))
 	if err != nil {

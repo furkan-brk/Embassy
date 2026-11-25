@@ -89,6 +89,17 @@ func NewEmbassyRegistryClient(rpcURL, contractAddr, privKeyHex string, chainID i
 	return &EmbassyRegistryClient{embassyContract: base}, nil
 }
 
+// NewEmbassyRegistryClientWithSigner is NewEmbassyRegistryClient for a node
+// whose wallet key lives in the keyring vault: from is the vault address,
+// sign is Vault.SignTransaction (F-CHN-02, ADR-K01 — no key in the env).
+func NewEmbassyRegistryClientWithSigner(rpcURL, contractAddr string, from common.Address, sign SignHashFunc, chainID int64) (*EmbassyRegistryClient, error) {
+	base, err := newEmbassyContractWithSigner(rpcURL, contractAddr, from, sign, chainID, embassyRegistryABI, "embassy registry")
+	if err != nil {
+		return nil, err
+	}
+	return &EmbassyRegistryClient{embassyContract: base}, nil
+}
+
 // Node reads the full record of node.
 func (c *EmbassyRegistryClient) Node(ctx context.Context, node common.Address) (EmbassyNode, error) {
 	vals, err := c.call(ctx, "nodes", node)

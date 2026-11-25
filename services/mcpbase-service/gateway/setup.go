@@ -252,6 +252,10 @@ type SetupWizardConfig struct {
 
 	Audit AuditSink
 
+	// OwnerNonce reads EmbassyRegistry.ownerNonce(node) — the nonce the owner
+	// signs over. Nil: the wizard's local counter (no chain configured).
+	OwnerNonce func(ctx context.Context, node common.Address) (uint64, error)
+
 	// OnUnlock runs after every successful vault create/unlock (outside the
 	// wizard lock): the node seals start-up material into the vault there.
 	OnUnlock func(ctx context.Context)
@@ -268,6 +272,7 @@ type SetupWizard struct {
 	projection *InMemoryChainProjection
 	audit      AuditSink
 	onUnlock   func(ctx context.Context)
+	nonceOf    func(ctx context.Context, node common.Address) (uint64, error)
 	nowFunc    func() time.Time
 
 	state          SetupState
@@ -304,6 +309,7 @@ func NewSetupWizard(cfg SetupWizardConfig) (*SetupWizard, error) {
 		projection: cfg.Projection,
 		audit:      cfg.Audit,
 		onUnlock:   cfg.OnUnlock,
+		nonceOf:    cfg.OwnerNonce,
 		nowFunc:    func() time.Time { return time.Now().UTC() },
 		state:      SetupStateUninitialized,
 	}
@@ -488,6 +494,14 @@ func (w *SetupWizard) UnlockWith(ctx context.Context, passphrase []byte) error {
 	return nil
 }
 
+// RegistrationState is what a registrar needs to finish a pending
+// registration after a restart.
+func (w *SetupWizard) RegistrationState() (state SetupState, operator, owner, txHash string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.state, w.operatorAddr, w.ownerAddr, w.txHash
+}
+
 // HandleUnlock serves POST /setup/unlock: opens the existing vault after a
 // restart, in any state past uninitialized (a registered node included).
 // The vault is never unlocked from an environment variable in production
@@ -615,7 +629,16 @@ func (w *SetupWizard) HandleOwnerTypedData(rw http.ResponseWriter, r *http.Reque
 	pubHex := w.x25519PubHex
 	nonce := w.ownerNonce
 	dom := w.domain
+	nonceOf := w.nonceOf
 	w.mu.Unlock()
+	if nonceOf != nil {
+		n, err := nonceOf(r.Context(), opAddr)
+		if err != nil {
+			WriteCatalogError(rw, r, ErrCodeRPCUnreachable)
+			return
+		}
+		nonce = n
+	}
 
 	digest := RegisterNodeTypedDigest(dom, opAddr, ownAddr, pubBytes, nonce, deadline)
 
@@ -707,7 +730,16 @@ func (w *SetupWizard) HandleRegister(rw http.ResponseWriter, r *http.Request) {
 	edHex := w.ed25519PubHex
 	nonce := w.ownerNonce
 	dom := w.domain
+	nonceOf := w.nonceOf
 	w.mu.Unlock()
+	if nonceOf != nil {
+		n, err := nonceOf(r.Context(), opAddr)
+		if err != nil {
+			WriteCatalogError(rw, r, ErrCodeRPCUnreachable)
+			return
+		}
+		nonce = n
+	}
 
 	ok, err := VerifyRegisterNodeOwnerSignature(dom, opAddr, ownAddr, pubBytes, nonce, req.Deadline, ownerSig)
 	if err != nil || !ok {
