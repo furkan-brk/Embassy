@@ -196,7 +196,10 @@ func main() {
 		node.tools = gate
 		node.gate = gate
 	}
-	if rcfg.Enabled() {
+	// An agreement-only node (no platform) runs the runner with
+	// EMBASSY_AGREEMENT_RUNNER=true and an LLM configured (EPIC 6/7).
+	agreementRunner := envTrue("EMBASSY_AGREEMENT_RUNNER") && provider != nil
+	if rcfg.Enabled() || agreementRunner {
 		var err error
 		runnerStore, err = embassy.NewFileStore(rcfg.StateDir)
 		if err != nil {
@@ -205,11 +208,19 @@ func main() {
 		runner := embassy.NewRunner(provider, h, runnerStore, rcfg.MaxToolTurns, rcfg.RunnerAutoApprove)
 		node.wireRunner(runnerStore, runner, cloudProvider(provider, rcfg.LLMBaseURL))
 		node.attachRunner(context.Background(), runnerStore, runner)
-		client := embassy.NewPlatformClient(rcfg.PlatformBaseURL, rcfg.PlatformAPIKey, rcfg.PlatformBaseID)
-		deliverer := embassy.NewDeliverer(runnerStore, client, 0)
+		// The pump stays; only the target is routed (F-DLV-06): agreement
+		// reports to the counterparty node, platform reports to the platform.
+		var platform embassy.ReportSubmitter
+		if rcfg.Enabled() {
+			client := embassy.NewPlatformClient(rcfg.PlatformBaseURL, rcfg.PlatformAPIKey, rcfg.PlatformBaseID)
+			platform = client
+			go runner.SyncLoop(context.Background(), client, rcfg.SyncInterval, runnerVersion)
+		}
+		deliverer := embassy.NewDeliverer(runnerStore, embassy.RoutingSubmitter{Peer: node.reportDeliverer, Platform: platform}, 0)
 		deliverer.Hold = node.deliveryHold
+		node.wireDelivery(context.Background(), deliverer, runner)
+		node.decider = runnerDecider{r: runner, n: node}
 
-		go runner.SyncLoop(context.Background(), client, rcfg.SyncInterval, runnerVersion)
 		go runner.ScheduleLoop(context.Background(), rcfg.ScheduleTick)
 		go deliverer.Run(context.Background())
 
@@ -220,8 +231,13 @@ func main() {
 			log.Printf("embassy: runner enabled but MCP_ADMIN_TOKEN is empty — " +
 				"no local approval surface will be mounted, so reports will accumulate as pending_approval forever")
 		}
-		log.Printf("embassy: runner enabled (provider=%s model=%s), syncing %s from %s every %s",
-			provider.Name(), provider.Model(), rcfg.PlatformBaseID, rcfg.PlatformBaseURL, rcfg.SyncInterval)
+		if rcfg.Enabled() {
+			log.Printf("embassy: runner enabled (provider=%s model=%s), syncing %s from %s every %s",
+				provider.Name(), provider.Model(), rcfg.PlatformBaseID, rcfg.PlatformBaseURL, rcfg.SyncInterval)
+		} else {
+			log.Printf("embassy: agreement runner enabled (provider=%s model=%s), no platform sync",
+				provider.Name(), provider.Model())
+		}
 	}
 
 	if err := node.startFederation(context.Background()); err != nil {

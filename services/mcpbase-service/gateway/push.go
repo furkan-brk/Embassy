@@ -75,6 +75,29 @@ func (n *ApprovalPushNotifier) NotifyApprovalPending(ctx context.Context, wallet
 	return delivered, nil
 }
 
+// NotifyHealthAlarm sends the zero-data {type:"health_alarm", count} push
+// (F-GW-10): count is the number of open alarms; which component is read
+// from the node.
+func (n *ApprovalPushNotifier) NotifyHealthAlarm(ctx context.Context, openAlarms int) (int, error) {
+	delivered, err := n.sender.SendHealthAlarm(ctx, openAlarms)
+	if err != nil {
+		return delivered, err
+	}
+	if delivered > 0 && n.audit != nil {
+		n.audit.RecordAudit(ctx, AuditEvent{
+			EventType: AuditEventStatusMessageSent,
+			Actor:     "push-notifier",
+			PayloadRefs: map[string]string{
+				"channel":   "fcm",
+				"type":      notify.PushTypeHealthAlarm,
+				"count":     strconv.Itoa(openAlarms),
+				"delivered": strconv.Itoa(delivered),
+			},
+		})
+	}
+	return delivered, nil
+}
+
 // MaybeSendReminder checks the F-DLV-01 reminder cadence and sends a zero-data
 // {type:"approval_pending", count} push if due.
 func (n *ApprovalPushNotifier) MaybeSendReminder(ctx context.Context, pendingCount int) (bool, int, error) {

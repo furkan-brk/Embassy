@@ -54,6 +54,8 @@ const (
 	ErrCodeRunLimitReached    = "RUN_LIMIT_REACHED"
 	ErrCodePeerReplay         = "PEER_REPLAY"
 	ErrCodePeerClockSkew      = "PEER_CLOCK_SKEW"
+	ErrCodeNotOfficer         = "NOT_OFFICER"
+	ErrCodeTamperDetected     = "TAMPER_DETECTED"
 	ErrCodeToolConfidential   = "TOOL_CONFIDENTIAL"
 	ErrCodeRerunLimitReached  = "RERUN_LIMIT_REACHED"
 	ErrCodeDryRunRequired     = "DRY_RUN_REQUIRED"
@@ -101,6 +103,8 @@ var (
 	ErrRunLimitReached     = &CatalogError{Code: ErrCodeRunLimitReached}
 	ErrPeerReplay          = &CatalogError{Code: ErrCodePeerReplay}
 	ErrPeerClockSkew       = &CatalogError{Code: ErrCodePeerClockSkew}
+	ErrNotOfficer          = &CatalogError{Code: ErrCodeNotOfficer}
+	ErrTamperDetected      = &CatalogError{Code: ErrCodeTamperDetected}
 	ErrToolConfidential    = &CatalogError{Code: ErrCodeToolConfidential}
 	ErrRerunLimitReached   = &CatalogError{Code: ErrCodeRerunLimitReached}
 	ErrDryRunRequired      = &CatalogError{Code: ErrCodeDryRunRequired}
@@ -419,6 +423,22 @@ var defaultCatalog = map[string]CatalogEntry{
 		NextStepEN: "Run the dry run and fix what it reports before scheduling.",
 		MessageTR:  "Bağlanan ajan deneme çalıştırmasını henüz geçmedi.",
 		NextStepTR: "Deneme çalıştırmasını başlatın, bildirdiklerini düzeltip sonra zamanlayın.",
+	},
+	ErrCodeNotOfficer: {
+		Code:       ErrCodeNotOfficer,
+		HTTPStatus: http.StatusForbidden,
+		MessageEN:  "The signature does not come from an active Officer of this node.",
+		NextStepEN: "Sign with an Officer wallet that is set on chain for this node.",
+		MessageTR:  "İmza bu düğümün etkin bir Officer'ından gelmiyor.",
+		NextStepTR: "Bu düğüm için zincirde tanımlı bir Officer cüzdanıyla imzalayın.",
+	},
+	ErrCodeTamperDetected: {
+		Code:       ErrCodeTamperDetected,
+		HTTPStatus: http.StatusConflict,
+		MessageEN:  "The stored report no longer matches its approved and anchored hash; delivery stopped.",
+		NextStepEN: "Check the node storage and the audit log; the report must be produced again.",
+		MessageTR:  "Saklanan rapor onaylanan ve zincire yazılan hash ile artık eşleşmiyor; teslim durduruldu.",
+		NextStepTR: "Düğüm depolamasını ve audit kaydını inceleyin; raporun yeniden üretilmesi gerekir.",
 	},
 	ErrCodePeerClockSkew: {
 		Code:       ErrCodePeerClockSkew,

@@ -42,6 +42,10 @@ type EmbassyPortsConfig struct {
 	// reject-and-rerun (F-EXE-02/09); nil = the mock.
 	Binder     AgentBinder
 	BindSource embassy.BindSource
+	// Decider / Inbound back Officer decisions on agreement reports and the
+	// received-report list (EPIC 7); nil = previous behaviour / mock.
+	Decider ReportDecider
+	Inbound InboundReader
 }
 
 // NewEmbassyPorts returns Ports whose Execution, Approval, Delivery and Audit
@@ -52,8 +56,8 @@ func NewEmbassyPorts(cfg EmbassyPortsConfig) Ports {
 	var p Ports
 	if cfg.Store != nil {
 		p.Execution = &embassyExecutionPort{ExecutionPort: mock.Execution, store: cfg.Store, runner: cfg.Runner, binder: cfg.Binder, bindSource: cfg.BindSource}
-		p.Approval = &embassyApprovalPort{ApprovalPort: mock.Approval, store: cfg.Store, binder: cfg.Binder}
-		p.Delivery = &embassyDeliveryPort{DeliveryPort: mock.Delivery, store: cfg.Store}
+		p.Approval = &embassyApprovalPort{ApprovalPort: mock.Approval, store: cfg.Store, binder: cfg.Binder, decider: cfg.Decider}
+		p.Delivery = &embassyDeliveryPort{DeliveryPort: mock.Delivery, store: cfg.Store, inbound: cfg.Inbound}
 	}
 	if cfg.Audit != nil {
 		p.Audit = &recorderAuditPort{AuditPort: mock.Audit, rec: cfg.Audit, integrity: cfg.Integrity}
@@ -111,6 +115,11 @@ func reportDetail(r embassy.Report) map[string]any {
 	d["promptHash"] = r.PromptHash
 	d["rerunOf"] = r.RerunOf
 	d["rerunNote"] = r.RerunNote
+	d["approvedHash"] = r.ApprovedHash
+	d["decisionBy"] = r.DecisionBy
+	d["anchorTx"] = r.AnchorTx
+	d["anchoredAt"] = r.AnchoredAt
+	d["voidReason"] = r.VoidReason
 	return d
 }
 
@@ -211,8 +220,9 @@ func (p *embassyExecutionPort) TriggerAssignment(ctx context.Context, actor, ass
 // EIP-712 approval signatures (F-DLV-02) exist.
 type embassyApprovalPort struct {
 	ApprovalPort
-	store  embassy.Store
-	binder AgentBinder
+	store   embassy.Store
+	binder  AgentBinder
+	decider ReportDecider
 }
 
 func (p *embassyApprovalPort) ListApprovals(_ context.Context) (map[string]any, error) {
@@ -240,7 +250,8 @@ func (p *embassyApprovalPort) GetApproval(_ context.Context, reportID string) (m
 
 type embassyDeliveryPort struct {
 	DeliveryPort
-	store embassy.Store
+	store   embassy.Store
+	inbound InboundReader
 }
 
 func (p *embassyDeliveryPort) ListOutbox(_ context.Context) (map[string]any, error) {

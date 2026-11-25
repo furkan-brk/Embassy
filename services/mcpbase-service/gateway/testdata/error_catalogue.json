@@ -112,6 +112,14 @@
     "next_step_tr": "Adresi ve kaynak kimliğini kontrol edin."
   },
   {
+    "code": "NOT_OFFICER",
+    "http_status": 403,
+    "message_en": "The signature does not come from an active Officer of this node.",
+    "next_step_en": "Sign with an Officer wallet that is set on chain for this node.",
+    "message_tr": "İmza bu düğümün etkin bir Officer'ından gelmiyor.",
+    "next_step_tr": "Bu düğüm için zincirde tanımlı bir Officer cüzdanıyla imzalayın."
+  },
+  {
     "code": "OFFICER_PENDING_ONCHAIN",
     "http_status": 403,
     "message_en": "Officer registration is awaiting finalized on-chain confirmation.",
@@ -270,6 +278,14 @@
     "next_step_en": "Free disk space.",
     "message_tr": "Depolama alanı dolu; işlem reddedildi.",
     "next_step_tr": "Disk alanı açın."
+  },
+  {
+    "code": "TAMPER_DETECTED",
+    "http_status": 409,
+    "message_en": "The stored report no longer matches its approved and anchored hash; delivery stopped.",
+    "next_step_en": "Check the node storage and the audit log; the report must be produced again.",
+    "message_tr": "Saklanan rapor onaylanan ve zincire yazılan hash ile artık eşleşmiyor; teslim durduruldu.",
+    "next_step_tr": "Düğüm depolamasını ve audit kaydını inceleyin; raporun yeniden üretilmesi gerekir."
   },
   {
     "code": "TEMPLATE_INVALID",

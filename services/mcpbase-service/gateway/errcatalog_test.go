@@ -56,6 +56,8 @@ func TestFGW07_Step1_AllCatalogEntriesValidAndLocalized(t *testing.T) {
 		ErrCodeRunLimitReached,
 		ErrCodePeerReplay,
 		ErrCodePeerClockSkew,
+		ErrCodeNotOfficer,
+		ErrCodeTamperDetected,
 		ErrCodeToolConfidential,
 		ErrCodeRerunLimitReached,
 		ErrCodeDryRunRequired,

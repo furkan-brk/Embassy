@@ -78,6 +78,10 @@ type nodeAPI struct {
 
 	// binder backs agreement binding / rerun (wireRunner); nil = mock.
 	binder gateway.AgentBinder
+	// decider backs signed Officer decisions (wireDelivery); nil = mock.
+	decider gateway.ReportDecider
+	// stateDir is the node state directory (openKeys).
+	stateDir string
 
 	// Federation (startFederation); nil when off.
 	fed        *embassyfed.Service
@@ -107,6 +111,7 @@ func productionEnv() bool {
 // upstream credential store (F-STO-05, F-MCP-04, F-GW-08). The vault stays
 // locked unless the dev passphrase is allowed and set.
 func (n *nodeAPI) openKeys(ctx context.Context, stateDir string) error {
+	n.stateDir = stateDir
 	chainCfg, err := chainSetupFromEnv()
 	if err != nil {
 		return err
@@ -188,10 +193,6 @@ func (n *nodeAPI) onVaultUnlocked(ctx context.Context) {
 	log.Printf("embassy: upstream credential sealed into the keyring store — remove EMBASSY_UPSTREAM_* from the environment")
 }
 
-// reminderTick is how often the approval-pending reminder cadence is checked;
-// the sender itself enforces the F-DLV-01 reminder interval.
-const reminderTick = time.Minute
-
 func newNodeAPI() (*nodeAPI, error) {
 	limiter, err := rateLimiterFromEnv()
 	if err != nil {
@@ -209,8 +210,9 @@ func newNodeAPI() (*nodeAPI, error) {
 
 // attachRunner connects the runner's report store to the dashboard ports and
 // sends the content-free "approval pending" push whenever a report starts
-// waiting (F-GW-10), plus periodic reminders while any are still pending.
-func (n *nodeAPI) attachRunner(ctx context.Context, store embassy.Store, runner *embassy.Runner) {
+// waiting (F-GW-10). Reminders (24 h / 72 h per draft) run in the approval
+// loop (wireDelivery, F-DLV-01).
+func (n *nodeAPI) attachRunner(_ context.Context, store embassy.Store, runner *embassy.Runner) {
 	n.store = store
 	n.runner = runner
 	runner.OnReportPending = func(ctx context.Context, pending int) {
@@ -218,26 +220,6 @@ func (n *nodeAPI) attachRunner(ctx context.Context, store embassy.Store, runner 
 			log.Printf("embassy: approval push failed: %v", err)
 		}
 	}
-	go func() {
-		t := time.NewTicker(reminderTick)
-		defer t.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-t.C:
-				pending, err := store.ListReports(func(r embassy.Report) bool {
-					return r.State == embassy.StateReportPendingApproval
-				})
-				if err != nil || len(pending) == 0 {
-					continue
-				}
-				if _, _, err := n.push.MaybeSendReminder(ctx, len(pending)); err != nil {
-					log.Printf("embassy: approval reminder failed: %v", err)
-				}
-			}
-		}
-	}()
 }
 
 // edgeConfig returns the EdgeReverseProxy config for one listener surface.
@@ -282,9 +264,11 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 		Audit:          n.audit,
 	})
 
-	health := gateway.NewHealthMonitor(gateway.HealthMonitorConfig{
+	var health *gateway.HealthMonitor
+	health = gateway.NewHealthMonitor(gateway.HealthMonitorConfig{
 		Probes: n.withDBProbe(nodeHealthProbes(provider, rcfg)),
 		Audit:  n.audit,
+		Push:   n.healthPush(func() int { return len(health.Snapshot().ActiveAlarms) }),
 	})
 	health.Start(ctx)
 
@@ -295,22 +279,24 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 
 	// Execution, Approval (read side), Delivery (outbox) and Audit are real
 	// when the runner / audit database are on; the rest stay mocks (F-GW-04).
-	ports := gateway.NewEmbassyPorts(gateway.EmbassyPortsConfig{
+	pc := gateway.EmbassyPortsConfig{
 		Store:     n.store,
 		Runner:    n.runner,
 		Audit:     n.audit,
 		MCPAdmin:  n.tools,
 		Integrity: n.integrity(),
 		Binder:    n.binder,
-	})
+		Decider:   n.decider,
+	}
 	if n.binder != nil {
 		if src := n.bindSource(); src != nil {
-			ports = gateway.NewEmbassyPorts(gateway.EmbassyPortsConfig{
-				Store: n.store, Runner: n.runner, Audit: n.audit, MCPAdmin: n.tools,
-				Integrity: n.integrity(), Binder: n.binder, BindSource: src,
-			})
+			pc.BindSource = src
 		}
 	}
+	if n.fed != nil {
+		pc.Inbound = n.fed
+	}
+	ports := gateway.NewEmbassyPorts(pc)
 	if n.fed != nil {
 		fp := newFedPorts(n.fed)
 		ports.Federation, ports.Agreement = fp, fp

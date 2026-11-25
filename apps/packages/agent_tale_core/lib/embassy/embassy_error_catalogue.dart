@@ -77,6 +77,8 @@ class EmbassyErrorCatalogue {
   static const String codeRunLimitReached = 'RUN_LIMIT_REACHED';
   static const String codePeerReplay = 'PEER_REPLAY';
   static const String codePeerClockSkew = 'PEER_CLOCK_SKEW';
+  static const String codeNotOfficer = 'NOT_OFFICER';
+  static const String codeTamperDetected = 'TAMPER_DETECTED';
   static const String codeToolConfidential = 'TOOL_CONFIDENTIAL';
   static const String codeRerunLimitReached = 'RERUN_LIMIT_REACHED';
   static const String codeDryRunRequired = 'DRY_RUN_REQUIRED';
@@ -241,6 +243,29 @@ class EmbassyErrorCatalogue {
       messageTr: 'Bağlanan ajan deneme çalıştırmasını henüz geçmedi.',
       nextStepTr:
           'Deneme çalıştırmasını başlatın, bildirdiklerini düzeltip sonra zamanlayın.',
+    ),
+    codeNotOfficer: EmbassyErrorEntry(
+      code: codeNotOfficer,
+      httpStatus: 403,
+      messageEn:
+          "The signature does not come from an active Officer of this node.",
+      nextStepEn:
+          'Sign with an Officer wallet that is set on chain for this node.',
+      messageTr: "İmza bu düğümün etkin bir Officer'ından gelmiyor.",
+      nextStepTr:
+          'Bu düğüm için zincirde tanımlı bir Officer cüzdanıyla imzalayın.',
+    ),
+    codeTamperDetected: EmbassyErrorEntry(
+      code: codeTamperDetected,
+      httpStatus: 409,
+      messageEn:
+          "The stored report no longer matches its approved and anchored hash; delivery stopped.",
+      nextStepEn:
+          'Check the node storage and the audit log; the report must be produced again.',
+      messageTr:
+          "Saklanan rapor onaylanan ve zincire yazılan hash ile artık eşleşmiyor; teslim durduruldu.",
+      nextStepTr:
+          'Düğüm depolamasını ve audit kaydını inceleyin; raporun yeniden üretilmesi gerekir.',
     ),
     codePeerClockSkew: EmbassyErrorEntry(
       code: codePeerClockSkew,

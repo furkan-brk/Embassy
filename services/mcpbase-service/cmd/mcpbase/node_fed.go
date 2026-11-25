@@ -107,7 +107,7 @@ func (n *nodeAPI) startFederation(ctx context.Context) error {
 	}
 	client := &embassyfed.Client{Self: self, Sign: n.vaultSign, HTTP: hc}
 	var relay *outbox.Relay
-	svc := embassyfed.New(embassyfed.Config{
+	fcfg := embassyfed.Config{
 		DB: n.db, Self: self, PublicEndpoint: strings.TrimRight(strings.TrimSpace(os.Getenv("EMBASSY_PEER_PUBLIC_URL")), "/"),
 		Registry: cs.reader,
 		Chain: func() (embassyfed.ChainAgreements, error) {
@@ -122,7 +122,9 @@ func (n *nodeAPI) startFederation(ctx context.Context) error {
 		},
 		Notify:      func() { relay.Notify() },
 		Feasibility: n.feasibility,
-	})
+	}
+	n.fedReportConfig(&fcfg, client)
+	svc := embassyfed.New(fcfg)
 	relay = outbox.NewRelay(n.db, map[string]outbox.Handler{embassyfed.TopicPeerSend: embassyfed.OutboxHandler(client, nil)}, embassyfed.OutboxOptions)
 	go relay.Run(ctx)
 
