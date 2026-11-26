@@ -3,6 +3,7 @@ package keyring
 import (
 	"bytes"
 	"context"
+	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/hex"
@@ -10,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math/big"
 	"os"
 	"path/filepath"
 	"strings"
@@ -286,5 +288,57 @@ func TestDecodeRejectsMalformed(t *testing.T) {
 		if _, err := decode(b); !errors.Is(err, ErrCorrupt) {
 			t.Errorf("%s: err = %v", name, err)
 		}
+	}
+}
+
+// The parsed secp256k1 scalar is wiped word by word, not only shortened:
+// big.Int.SetInt64(0) leaves the old words in the backing array (F-STO-05
+// zeroize guarantee).
+func TestWalletScalarWipedAfterUse(t *testing.T) {
+	k, err := crypto.GenerateKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := crypto.FromECDSA(k)
+	var words []big.Word
+	if err := withECDSA(raw, func(priv *ecdsa.PrivateKey) error {
+		words = priv.D.Bits()[:cap(priv.D.Bits())]
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for i, w := range words {
+		if w != 0 {
+			t.Fatalf("scalar word %d survived: %x", i, w)
+		}
+	}
+
+	b := new(big.Int).SetBytes(raw)
+	words = b.Bits()[:cap(b.Bits())]
+	zeroBig(b)
+	if b.Sign() != 0 {
+		t.Fatal("zeroBig left a non-zero value")
+	}
+	for i, w := range words {
+		if w != 0 {
+			t.Fatalf("zeroBig word %d survived", i)
+		}
+	}
+	zeroBig(nil) // no panic
+
+	// The vault still signs and derives the address through withECDSA.
+	v, _ := newVault(t)
+	digest := sha256.Sum256([]byte("tx"))
+	sig, err := v.SignTransaction(digest)
+	if err != nil || len(sig) != 65 {
+		t.Fatalf("sign: %v %d", err, len(sig))
+	}
+	pub, err := crypto.SigToPub(digest[:], sig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr, _ := v.Address()
+	if crypto.PubkeyToAddress(*pub).Hex() != addr {
+		t.Fatal("signature does not recover to the vault address")
 	}
 }

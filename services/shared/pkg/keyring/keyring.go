@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math/big"
 	"os"
 	"sync"
 
@@ -118,7 +119,7 @@ func (v *Vault) newKey(p embassyports.KeyPurpose) ([]byte, error) {
 			return nil, err
 		}
 		b := crypto.FromECDSA(k)
-		k.D.SetInt64(0)
+		zeroBig(k.D)
 		return b, nil
 	}
 	b := make([]byte, 32)
@@ -226,12 +227,10 @@ func (v *Vault) PublicKey(p embassyports.KeyPurpose) ([]byte, error) {
 			}
 			out = pub
 		case embassyports.PurposeWallet:
-			priv, err := crypto.ToECDSA(k)
-			if err != nil {
-				return err
-			}
-			out = crypto.FromECDSAPub(&priv.PublicKey)
-			priv.D.SetInt64(0)
+			return withECDSA(k, func(priv *ecdsa.PrivateKey) error {
+				out = crypto.FromECDSAPub(&priv.PublicKey)
+				return nil
+			})
 		default:
 			return ErrWrongPurpose
 		}
@@ -306,13 +305,11 @@ func (v *Vault) SharedSecret(p embassyports.KeyPurpose, peerPublic []byte) ([]by
 func (v *Vault) SignTransaction(digest [32]byte) ([]byte, error) {
 	var sig []byte
 	err := v.withKey(embassyports.PurposeWallet, func(k []byte) error {
-		priv, err := crypto.ToECDSA(k)
-		if err != nil {
+		return withECDSA(k, func(priv *ecdsa.PrivateKey) error {
+			var err error
+			sig, err = crypto.Sign(digest[:], priv)
 			return err
-		}
-		defer priv.D.SetInt64(0)
-		sig, err = crypto.Sign(digest[:], priv)
-		return err
+		})
 	})
 	return sig, err
 }
@@ -392,6 +389,31 @@ func wipe(b []byte) {
 	for i := range b {
 		b[i] = 0
 	}
+}
+
+// withECDSA parses the secp256k1 scalar k, runs fn and wipes the parsed
+// scalar afterwards. fn must not keep priv.
+func withECDSA(k []byte, fn func(priv *ecdsa.PrivateKey) error) error {
+	priv, err := crypto.ToECDSA(k)
+	if err != nil {
+		return err
+	}
+	defer zeroBig(priv.D)
+	return fn(priv)
+}
+
+// zeroBig overwrites the words of b before resetting it. b.SetInt64(0) alone
+// only shortens the slice: the scalar's words stay in the backing array on
+// the heap until it is reused or collected.
+func zeroBig(b *big.Int) {
+	if b == nil {
+		return
+	}
+	w := b.Bits()
+	for i := range w {
+		w[i] = 0
+	}
+	b.SetInt64(0)
 }
 
 func wipeAll(keys map[embassyports.KeyPurpose][]byte) {
