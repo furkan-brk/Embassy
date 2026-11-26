@@ -44,8 +44,8 @@ func TestLive_LocalModelToolCall(t *testing.T) {
 	r := NewRunner(p, tools, newTestStore(t), 3, false)
 	schema := json.RawMessage(`{"type":"object","required":["sku","available"],"properties":{"sku":{"type":"string"},"available":{"type":"integer"}}}`)
 	start := time.Now()
-	rep, err := r.RunAssignment(context.Background(), Assignment{ID: 1, Prompt: "You report stock levels. Use the get_stock tool for SKU-101, " +
-		"then answer ONLY with JSON {\"sku\":\"SKU-101\",\"available\":<number>}.", OutputSchema: schema, Format: "json"})
+	rep, err := r.RunAssignment(context.Background(), Assignment{ID: 1, Prompt: "You report stock levels. Use the get_stock tool for SKU-101. " +
+		"First call the tool. Only then give the final answer: one JSON object {\"sku\":\"SKU-101\",\"available\":<number>}, no other text.", OutputSchema: schema, Format: "json"})
 	if err != nil {
 		t.Fatal(err)
 	}

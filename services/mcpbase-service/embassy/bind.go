@@ -128,9 +128,12 @@ func BuildAgreementPrompt(bc BindContext) (string, string) {
 		if bc.CSV != nil && bc.CSV.DecimalSeparator != "" {
 			dec = bc.CSV.DecimalSeparator
 		}
-		fmt.Fprintf(&b, "\nOutput format: CSV only, header row first, delimiter %q, decimal separator %q, dates YYYY-MM-DD. No other text.", delim, dec)
+		// "First call the tools" matters: a small local model told to answer
+		// "only" in the report format skips the tool and invents the data
+		// (seen live with phi-3.5-mini, wave 10).
+		fmt.Fprintf(&b, "\nFirst call the tools you need. Only then give the final answer: CSV, header row first, delimiter %q, decimal separator %q, dates YYYY-MM-DD, no other text.", delim, dec)
 	default:
-		b.WriteString("\nOutput format: one JSON object matching the report schema. No other text.")
+		b.WriteString("\nFirst call the tools you need. Only then give the final answer: one JSON object matching the report schema, no other text.")
 	}
 	prompt := b.String()
 	sum := sha256.Sum256([]byte(prompt))
