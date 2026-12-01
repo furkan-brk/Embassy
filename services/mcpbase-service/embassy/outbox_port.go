@@ -41,32 +41,43 @@ func toEnvelope(r Report, status string) embassyports.Envelope {
 	return env
 }
 
-// ListEnvelopes returns outbox entries, oldest run first, filtered by status.
-func (p OutboxPort) ListEnvelopes(_ context.Context, f embassyports.EnvelopeFilter) ([]embassyports.Envelope, error) {
+// ListEnvelopes returns outbox entries, oldest run first, filtered by status
+// (SDD Table 27). Cursor is the last envelope id of the previous page; Next
+// is set when the page is full.
+func (p OutboxPort) ListEnvelopes(_ context.Context, f embassyports.EnvelopeFilter) (embassyports.Page[embassyports.EnvelopeStatus], error) {
 	reports, err := p.Store.ListReports(func(r Report) bool {
 		st, ok := envelopeStatus(r.State)
 		return ok && (f.Status == "" || f.Status == st)
 	})
 	if err != nil {
-		return nil, err
+		return embassyports.Page[embassyports.EnvelopeStatus]{}, err
 	}
 	out := make([]embassyports.Envelope, 0, len(reports))
+	skipping := f.Cursor != ""
 	for _, r := range reports {
+		if skipping {
+			skipping = r.UID != f.Cursor
+			continue
+		}
 		if f.Limit > 0 && len(out) >= f.Limit {
 			break
 		}
 		st, _ := envelopeStatus(r.State)
 		out = append(out, toEnvelope(r, st))
 	}
-	return out, nil
+	page := embassyports.Page[embassyports.EnvelopeStatus]{Items: out}
+	if n := len(out); f.Limit > 0 && n == f.Limit {
+		page.Next = out[n-1].EnvelopeID
+	}
+	return page, nil
 }
 
 // RetryEnvelope puts a dead envelope back in the queue with a fresh attempt
-// budget. Only dead envelopes can be retried (ErrConflict otherwise).
+// budget. Only dead envelopes can be retried (ErrInvalidState otherwise).
 func (p OutboxPort) RetryEnvelope(_ context.Context, id string) error {
 	err := p.Store.UpdateReport(id, func(r *Report) error {
 		if r.State != StateReportDead {
-			return fmt.Errorf("%w: envelope %s is %s, not dead", embassyports.ErrConflict, id, r.State)
+			return fmt.Errorf("%w: envelope %s is %s, not dead", embassyports.ErrInvalidState, id, r.State)
 		}
 		r.State = StateReportApproved
 		r.Attempts = 0

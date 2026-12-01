@@ -33,7 +33,7 @@ const credentialKeyLabel = "agent-tale/embassy/tool-credentials/v1"
 // KeyringCredentialKey derives the sealing key from the unlocked vault.
 func KeyringCredentialKey(v MACer) CredentialKeyFunc {
 	return func() ([]byte, error) {
-		return v.MAC(embassyports.PurposeJWT, []byte(credentialKeyLabel))
+		return v.MAC(embassyports.PurposeSession, []byte(credentialKeyLabel))
 	}
 }
 

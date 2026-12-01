@@ -31,20 +31,21 @@ func TestScopeVerifier_UsesTheJobsLinkVersionAndDirection(t *testing.T) {
 		peerB.Hex() + ">" + selfA.Hex() + "@2": {"crm/get", "crm/put"},
 		selfA.Hex() + ">" + peerB.Hex() + "@2": {"wms/stock"},
 	}}
-	check := func(sc embassyports.ScopeContext, tool string, want bool) {
+	check := func(sc embassyports.CallerContext, tool string, want bool) {
 		t.Helper()
 		got, err := v.IsToolInScope(ctx, sc, tool)
 		require.NoError(t, err)
-		require.Equal(t, want, got, "%+v %s", sc, tool)
+		require.Equal(t, want, got.InScope, "%+v %s", sc, tool)
+		require.Equal(t, want, got.Reason == "", "a refusal carries a reason: %+v", got)
 	}
-	check(embassyports.ScopeContext{JobID: in}, "crm/get", true)
-	check(embassyports.ScopeContext{JobID: in}, "crm/put", false) // granted only at v2
-	check(embassyports.ScopeContext{JobID: out}, "wms/stock", true)
-	check(embassyports.ScopeContext{JobID: out}, "crm/get", false) // other direction
-	check(embassyports.ScopeContext{JobID: in, PeerWallet: selfA.Hex()}, "crm/get", false)
+	check(embassyports.CallerContext{JobID: in}, "crm/get", true)
+	check(embassyports.CallerContext{JobID: in}, "crm/put", false) // granted only at v2
+	check(embassyports.CallerContext{JobID: out}, "wms/stock", true)
+	check(embassyports.CallerContext{JobID: out}, "crm/get", false) // other direction
+	check(embassyports.CallerContext{JobID: in, PeerWallet: selfA.Hex()}, "crm/get", false)
 
-	_, err := v.IsToolInScope(ctx, embassyports.ScopeContext{}, "crm/get")
+	_, err := v.IsToolInScope(ctx, embassyports.CallerContext{}, "crm/get")
 	require.ErrorIs(t, err, ErrScopeNeedsJob)
-	_, err = v.IsToolInScope(ctx, embassyports.ScopeContext{JobID: "99"}, "crm/get")
+	_, err = v.IsToolInScope(ctx, embassyports.CallerContext{JobID: "99"}, "crm/get")
 	require.True(t, errors.Is(err, embassyports.ErrNotFound))
 }

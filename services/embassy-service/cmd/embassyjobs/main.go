@@ -188,13 +188,13 @@ func main() {
 	embassyjobs.RegisterNodeRoutes(api.Group("/api/v1"), &embassyjobs.NodeHandler{Svc: node, IsAdmin: cfg.IsAdminWallet}, middleware.InternalAuth())
 	safego.Go("embassyjobs-api", func() {
 		log.Printf("[embassyjobs] internal jobs API on :%s", cfg.EmbassyJobsPort)
-		if err := httpserver.New(":"+cfg.EmbassyJobsPort, api).ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		if err := httpserver.New(":"+cfg.EmbassyJobsPort, elog.Middleware(api)).ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("embassyjobs: api: %v", err)
 		}
 	})
 	safego.Go("embassyjobs-blobs", func() {
 		log.Printf("[embassyjobs] blob endpoint on :%s%s{id}", cfg.EmbassyBlobPort, embassyblob.PathPrefix)
-		if err := httpserver.New(":"+cfg.EmbassyBlobPort, setupBlobRouter(blobHandler)).ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		if err := httpserver.New(":"+cfg.EmbassyBlobPort, elog.Middleware(setupBlobRouter(blobHandler))).ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("embassyjobs: blobs: %v", err)
 		}
 	})

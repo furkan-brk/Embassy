@@ -1556,6 +1556,18 @@ YENİ R17 Ollama tool calling kararsızlığı      Orta      LLMAdapter'da tool
 ✔K-14  ONAY KİMLİĞİ GEÇİŞİ (gap analizinden) — KAPANDI → ADR-K14
        ADMIN_WALLETS / MCP_ADMIN_TOKEN yolu yalnız geliştirmede (EMBASSY_DEV_KEYS, EMBASSY_ENV=prod'da
        approve_report kapalı); hedef Officer EIP-712 imzası (F-DLV-02); embassyjobs operatör onayı F-GW-03b.
+
+✔K-15  DEMO / PoC YEREL MODELİ — KAPANDI → ADR-K15 (S0 varsayılan kuralı, 1 Ara 2026)
+       Phi-3.5-mini varsayılan; Llama-3.1-8B isteğe bağlı (EMBASSY_LLM_MODEL).
+
+✔K-16  PEER KİMLİĞİ + DÜĞÜM ZİNCİR YAZIMI — KAPANDI → ADR-K16 (S0 varsayılan kuralı, 1 Ara 2026)
+       Peer istekleri düğüm cüzdanıyla doğrulanır; düğüm zincire kendi kasasındaki cüzdanla yazar.
+
+✔K-17  RAPOR ONAY MESAJI VE TESLİM ZARFI — KAPANDI → ADR-K17 (S0 varsayılan kuralı, 1 Ara 2026)
+
+✔K-18  ANAHTAR KASASI (gap analizinden) — KAPANDI → ADR-K18 (S0 varsayılan kuralı, 1 Ara 2026)
+       Düğümde tek keyring.Vault (dört amaç); platform embassyjobs env ile mühürlü + chaintq cüzdanı
+       ayrı kalır; RotateKeys F-CHN düğüm yazımları bağlanınca.
 ```
 
 ---

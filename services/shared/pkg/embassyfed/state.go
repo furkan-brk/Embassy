@@ -2,7 +2,9 @@ package embassyfed
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/agenttale/shared/pkg/embassyports"
@@ -12,7 +14,7 @@ import (
 // come only from the reconciled (finalized) row; the reason text says what
 // is missing, e.g. "waiting for chain confirmation".
 
-// GetAgreement implements embassyports.IAgreementState.
+// GetAgreement returns the reconciled agreement (IAgreementState.GetAgreement).
 func (s *Service) GetAgreement(ctx context.Context, id string) (embassyports.Agreement, error) {
 	r, err := s.getRow(ctx, s.cfg.DB, id)
 	if err != nil {
@@ -77,4 +79,57 @@ func (s *Service) CheckDeliveryAllowed(ctx context.Context, id string, now time.
 		return fmt.Errorf("%w: all %d runs are confirmed", embassyports.ErrRunLimitReached, r.MaxRuns)
 	}
 	return nil
+}
+
+// StatePort exposes the agreement checks as embassyports.IAgreementState
+// (SDD Table 20): a refusal is Decision{Allowed: false, Reason}, an error
+// only means the question could not be answered.
+type StatePort struct{ S *Service }
+
+var _ embassyports.IAgreementState = StatePort{}
+
+// StatePort returns the service's IAgreementState.
+func (s *Service) StatePort() StatePort { return StatePort{S: s} }
+
+// GetAgreement implements IAgreementState. Errors: ErrNotFound.
+func (p StatePort) GetAgreement(ctx context.Context, agreementID string) (embassyports.AgreementState, error) {
+	return p.S.GetAgreement(ctx, agreementID)
+}
+
+// CheckRunAllowed implements IAgreementState.
+func (p StatePort) CheckRunAllowed(ctx context.Context, agreementID string, now time.Time) (embassyports.Decision, error) {
+	return decide(p.S.CheckRunAllowed(ctx, agreementID, now))
+}
+
+// CheckDeliveryAllowed implements IAgreementState: the agreement allows
+// delivery now, templateHash is the agreed template and size is within the
+// agreement's maxBytes condition (0 = no limit).
+func (p StatePort) CheckDeliveryAllowed(ctx context.Context, agreementID, templateHash string, size int) (embassyports.Decision, error) {
+	d, err := decide(p.S.CheckDeliveryAllowed(ctx, agreementID, p.S.now()))
+	if err != nil || !d.Allowed {
+		return d, err
+	}
+	r, err := p.S.getRow(ctx, p.S.cfg.DB, agreementID)
+	if err != nil {
+		return embassyports.Decision{}, err
+	}
+	if !strings.EqualFold(strings.TrimPrefix(r.TemplateHash, "0x"), strings.TrimPrefix(templateHash, "0x")) {
+		return embassyports.Decision{Reason: "template does not match the agreement"}, nil
+	}
+	if r.CondMaxBytes > 0 && size > r.CondMaxBytes {
+		return embassyports.Decision{Reason: fmt.Sprintf("report is %d bytes, the agreement allows %d", size, r.CondMaxBytes)}, nil
+	}
+	return embassyports.Decision{Allowed: true}, nil
+}
+
+// decide turns a check's typed refusal into a Decision.
+func decide(err error) (embassyports.Decision, error) {
+	switch {
+	case err == nil:
+		return embassyports.Decision{Allowed: true}, nil
+	case errors.Is(err, embassyports.ErrAgreementNotActive), errors.Is(err, embassyports.ErrRunLimitReached),
+		errors.Is(err, embassyports.ErrNotFound):
+		return embassyports.Decision{Reason: err.Error()}, nil
+	}
+	return embassyports.Decision{}, err
 }

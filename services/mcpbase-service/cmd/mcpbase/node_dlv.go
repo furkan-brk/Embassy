@@ -45,7 +45,7 @@ func (n *nodeAPI) fedReportConfig(cfg *embassyfed.Config, client *embassyfed.Cli
 		if v == nil || !v.Unlocked() {
 			return nil, errVaultLocked
 		}
-		return v.SharedSecret(embassyports.PurposeEnvelope, peer[:])
+		return v.SharedSecret(peer[:])
 	}
 	cfg.EnvelopePub = func() (embassycrypto.PublicKey, error) {
 		var out embassycrypto.PublicKey

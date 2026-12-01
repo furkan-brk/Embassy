@@ -15,6 +15,7 @@ import (
 	"github.com/agenttale/shared/pkg/claude"
 	"github.com/agenttale/shared/pkg/config"
 	"github.com/agenttale/shared/pkg/database"
+	"github.com/agenttale/shared/pkg/elog"
 	"github.com/agenttale/shared/pkg/httpserver"
 	"github.com/agenttale/shared/pkg/httputil"
 	"github.com/agenttale/shared/pkg/middleware"
@@ -26,6 +27,7 @@ import (
 )
 
 func main() {
+	elog.Setup("embassysvc") // JSON logs with redaction (F-FND-04)
 	_ = godotenv.Load()
 	cfg := config.Load()
 	cfg.WarnStrayChainKey("embassysvc")
@@ -166,7 +168,7 @@ func main() {
 
 	port := cfg.Port
 	log.Printf("MCP Bridge Service starting on :%s", port)
-	if err := httpserver.New(":"+port, router).ListenAndServe(); err != nil {
+	if err := httpserver.New(":"+port, elog.Middleware(router)).ListenAndServe(); err != nil {
 		log.Fatalf("MCP Bridge Service error: %v", err)
 	}
 }

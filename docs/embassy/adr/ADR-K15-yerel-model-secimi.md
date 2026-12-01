@@ -1,8 +1,10 @@
 # ADR-K15 — Demo ve PoC yerel modeli: Phi-3.5-mini; Llama-3.1-8B isteğe bağlı
 
 ```
-Durum      : ÖNERİLDİ — 25 Kasım 2026 (ekip onayı bekliyor; F-FND-08)
-Kayıt      : Furkan Berk (kayda geçiren)
+Durum      : KABUL EDİLDİ — 1 Aralık 2026 (S0 varsayılan kuralı: K04–K14 gibi, ekip itirazı
+             gelmediği için önerilen karar geçerli sayıldı — F-FND-09 §6; kod bu karara göre
+             yazıldı)
+Kayıt      : Furkan Berk (kayda geçiren). Ekip itiraz ederse ADR güncellenir, karar yeniden açılır.
 İlgili     : plan §3.5, §16.3 (EMBASSY_LLM_MODEL), F-EXE-01, F-FND-08, ADR-K09, ADR-K12
 Etkilenen  : dev/embassy/local-ai/, deployment/targets/compose/components/{ollama,embassy-node-b}.yaml
 ```

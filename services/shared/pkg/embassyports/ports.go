@@ -1,17 +1,23 @@
 // Package embassyports holds the Embassy subsystem contracts (F-FND-02, plan
-// §3 and §9): one Go interface per SDD Section 4 interface, with the same
-// name, plus the DTOs and typed errors they exchange.
+// §3 and §9): one Go interface per SDD Section 4 interface (Table 13), with
+// the same interface name, the same method names and the parameters of SDD
+// Tables 14–35, plus the DTOs and typed errors they exchange.
+//
+// Source: docs/embassy/kaynak/SDD_Embassy_v3.pdf, Section 4. The DTO names
+// drop the SDD's "DTO" suffix (AgreementSummaryDTO → AgreementSummary).
+// Every deviation from the SDD is listed in README.md under "SDD'den
+// sapmalar"; there must be none that is not listed there.
 //
 // Contract-first (plan §9): the owner of a subsystem implements the
-// interface; everyone else codes against it and a hand-written mock
+// interface; everyone else codes against it and the generated mock
 // (package embassyports/mocks) until the real implementation lands, then
 // wiring is a one-line change. Changing a signature needs a PR with two
-// approvals and the regenerated mocks in the same PR (go generate).
+// approvals (CODEOWNERS) and the regenerated mocks in the same PR
+// (go generate).
 //
-// Names follow the plan's diagram and table (§3.2). Method signatures were
-// derived from the plan text and the existing code because SDD Section 4 is
-// not in the repository; they have NOT been compared with the SDD. See
-// README.md for the mapping to existing code.
+// IRepairPrompt, IFileStore and IBlobStore are subsystem-internal interfaces
+// (the SDD names them in Figures 5–10 and Table 34 but does not repeat them
+// in Section 4); they live here so two subsystems can share them.
 //
 // The package depends only on the standard library so any service can import
 // it without pulling another subsystem.
@@ -26,176 +32,331 @@ import (
 	"time"
 )
 
-// ─────────────────────────────────────────────── presentation (gateway)
+// ─────────────────────────────────────────────── 4.1 EmbassyAPIGateway
 
-// IDashboardAPI is the node's REST surface (plan §6.1); implemented by
+// IDashboardAPI is the node's HTTPS REST API under /api/v1 (SDD Table 14).
+// It is an HTTP API: failures are HTTP status codes, not typed errors. The
+// endpoints are listed in DashboardEndpoints; routes not listed there are
+// thin facades over IAgreement, IFederation, IMCPAdminService, IRunTrigger,
+// IApprovalQueue and IOutboxService. Implemented by
 // mcpbase-service/gateway.DashboardRouter.
 type IDashboardAPI interface {
 	Handler() http.Handler
 }
 
-// ISSEStream is the live event stream (plan §6.2, F-GW-05); implemented by
-// gateway.SSEEventBroker.
+// ISSEStream is the server-sent event stream (SDD Table 15). Events come
+// from IAuditLog.Subscribe so no subsystem depends on the gateway.
 type ISSEStream interface {
-	// ServeEvents streams events the caller is allowed to see, resuming after
-	// Last-Event-ID when present.
-	ServeEvents(w http.ResponseWriter, r *http.Request)
+	// StreamEvents streams run progress, approval requests and delivery
+	// status, resuming after lastEventID after a reconnect (FR-W4). The
+	// returned func stops the stream. Errors: ErrUnauthorized.
+	StreamEvents(ctx context.Context, lastEventID string) (<-chan NodeEvent, func(), error)
 }
 
-// ─────────────────────────────────────────────── MCP tool layer (Furkan)
+// ─────────────────────────────────────────────── 4.2 MCPToolSubsystem
 
-// IMCPToolCaller runs a tool for an agent or a remote job (plan §3.7,
-// F-MCP-04/07): scope is checked first, the call is traced by digest only.
-type IMCPToolCaller interface {
-	ListTools(ctx context.Context, scope ScopeContext) ([]ToolInfo, error)
-	CallTool(ctx context.Context, scope ScopeContext, name string, args json.RawMessage) (ToolResult, error)
-}
-
-// IMCPAdminService is the operator's tool catalogue (F-MCP-02/03/05).
+// IMCPAdminService is the administrator's tool catalogue (SDD Table 16).
 type IMCPAdminService interface {
-	ImportSpec(ctx context.Context, req ImportRequest) (ImportReport, error)
-	ListCatalog(ctx context.Context) ([]ToolInfo, error)
-	SetToolPolicy(ctx context.Context, toolID string, class DataClass, agentEnabled bool) error
-	// TestTool returns a masked preview (≤ 2 KB) that is never stored.
-	TestTool(ctx context.Context, toolID string, args json.RawMessage) (ToolPreview, error)
+	// ImportOpenAPISpec turns each selected OpenAPI 3.x / Swagger 2.0
+	// operation into a tool; baseURI passes the SSRF guard (FR-M1, NFR-E5).
+	// Errors: ErrSpecParse, ErrSSRFBlocked.
+	ImportOpenAPISpec(ctx context.Context, source SpecSource, baseURI string, auth ServiceAuth) (ImportResult, error)
+	// DiscoverServices proposes import candidates inside ALLOWED_TOOL_CIDRS;
+	// it never imports (FR-M2, NFR-X7). Errors: ErrRangeNotAllowed.
+	DiscoverServices(ctx context.Context, cidrs []string, useDocker bool) ([]CandidateSpec, error)
+	// ListTools lists tools with their data class and agent flag.
+	ListTools(ctx context.Context, filter ToolFilter) ([]ToolDefinition, error)
+	// ClassifyTool sets the data class; confidential tools stay blocked for
+	// agents unless agentAllowed (FR-M4). Errors: ErrToolNotFound.
+	ClassifyTool(ctx context.Context, toolID string, dataClass DataClass, agentAllowed bool) (ToolDefinition, error)
+	// TestTool returns status, latency and a ≤ 2 KB preview that is never
+	// stored (FR-M5). Errors: ErrToolNotFound, ErrUpstream.
+	TestTool(ctx context.Context, toolID string, sampleArgs json.RawMessage) (ToolTestResult, error)
 }
 
-// ─────────────────────────────────────────────── federation (Furkan)
+// IMCPToolCaller lists and calls allow-listed tools (SDD Table 17); generic
+// MCP clients reach it through JSON-RPC 2.0 at /mcp.
+type IMCPToolCaller interface {
+	// ListAllowedTools returns only the assignment's allow-list (NFR-X5).
+	// Errors: ErrAssignmentNotFound.
+	ListAllowedTools(ctx context.Context, assignmentID string) ([]ToolDefinition, error)
+	// CallTool checks scope through IToolScopeVerifier, passes the SSRF guard
+	// and records only the result digest (FR-M6, FR-M7, FR-E4).
+	// Errors: ErrToolDenied, ErrSSRFBlocked, ErrUpstreamTimeout.
+	CallTool(ctx context.Context, runID, toolID string, args json.RawMessage) (ToolExecutionResult, error)
+}
 
-// IAgreement is the agreement lifecycle seen from the dashboard (F-FED-05..08).
+// ─────────────────────────────────────────────── 4.3 ContractAndFederation
+
+// IAgreement is templates and the agreement life cycle (SDD Table 18).
 type IAgreement interface {
-	Propose(ctx context.Context, in ProposeAgreement) (Agreement, error)
-	Decide(ctx context.Context, agreementID string, d AgreementDecision) (Agreement, error)
-	Get(ctx context.Context, agreementID string) (Agreement, error)
-	List(ctx context.Context, f AgreementFilter) ([]Agreement, error)
+	// CreateTemplate validates the JSON Schema (Draft 2020-12) or CSV column
+	// spec and computes templateHash with JCS (FR-A1). Errors:
+	// ErrInvalidSchema.
+	CreateTemplate(ctx context.Context, in TemplateInput) (TemplateRecord, error)
+	// ProposeAgreement computes termsHash, queues proposeAgreement through
+	// IChainRegistry and sends the full terms to the peer (FR-A2–A4).
+	// Errors: ErrPeerUntrusted, ErrTermsInvalid.
+	ProposeAgreement(ctx context.Context, in ProposeAgreement) (AgreementRecord, error)
+	// DecideAgreement checks the received terms against the on-chain
+	// termsHash and queues accept or reject (FR-A5). Errors:
+	// ErrTermsMismatch, ErrExpired.
+	DecideAgreement(ctx context.Context, agreementID string, decision DecisionKind, officerSig []byte) (TxTicket, error)
+	// WithdrawOrCancel withdraws a Proposed agreement (requester) or requests
+	// cancellation of an Active one (either party) (FR-A6). Errors:
+	// ErrInvalidState.
+	WithdrawOrCancel(ctx context.Context, agreementID string, officerSig []byte) (TxTicket, error)
+	// ListAgreements: status, counterparty, validity, runs used and
+	// transaction hashes (FR-A8).
+	ListAgreements(ctx context.Context, filter AgreementFilter) (Page[AgreementSummary], error)
 }
 
-// IFederation is peer pairing and the peer directory (F-FED-03, F-FED-11).
+// IFederation is pairing, the node directory, tool links and remote jobs
+// (SDD Table 19).
 type IFederation interface {
-	Pair(ctx context.Context, req PairRequest) (Peer, error)
-	GetPeer(ctx context.Context, wallet string) (Peer, error)
-	ListPeers(ctx context.Context) ([]Peer, error)
-	RevokePeer(ctx context.Context, wallet string) error
+	// PairPeer starts pairing with the node at endpoint (FR-N5). Errors:
+	// ErrPeerUnreachable, ErrSignatureInvalid.
+	PairPeer(ctx context.Context, endpoint string) (PeerLink, error)
+	// ConfirmPairing confirms a pending pairing after verifying the wallet
+	// signature over the node public key (FR-N5). Errors:
+	// ErrPeerUnreachable, ErrSignatureInvalid.
+	ConfirmPairing(ctx context.Context, peerWallet string) (PeerLink, error)
+	// RevokePeer makes the peer untrusted at once. Errors: ErrPeerNotFound.
+	RevokePeer(ctx context.Context, peerWallet string) error
+	// ListDirectory returns active nodes of the on-chain directory, marking
+	// those with an active link (FR-F1). Errors: ErrRPCUnavailable.
+	ListDirectory(ctx context.Context) ([]NodeDirectoryEntry, error)
+	// ProposeToolLink registers only the scope hash on-chain (FR-F2).
+	ProposeToolLink(ctx context.Context, peerWallet string, toolIDs []string) (LinkRecord, error)
+	// DecideToolLink names the expected scope hash on acceptance (FR-F2).
+	// Errors: ErrScopeMismatch.
+	DecideToolLink(ctx context.Context, linkID string, decision DecisionKind, expectedScopeHash string) (LinkRecord, error)
+	// GrantTools lets the provider grant or withdraw tools unilaterally
+	// (FR-F3). Errors: ErrInvalidState.
+	GrantTools(ctx context.Context, linkID string, toolIDs []string) (LinkRecord, error)
+	// RevokeLink: either party may revoke (FR-F3). Errors: ErrInvalidState.
+	RevokeLink(ctx context.Context, linkID string) (LinkRecord, error)
+	// DispatchJob encrypts the request for the receiver key, stores it as a
+	// blob and registers only hash, blob id and size on-chain (FR-F4).
+	// Errors: ErrLinkInactive, ErrToolOutOfScope.
+	DispatchJob(ctx context.Context, linkID, toolID string, args json.RawMessage) (JobRecord, error)
 }
 
-// IAgreementState answers "may this happen now?" for execution and delivery
-// (F-FED-09, ADR-K05).
+// IAgreementState answers run and delivery permission checks for execution
+// and delivery (SDD Table 20). A refusal is a Decision with Allowed=false
+// and a reason; the error return is only for failures to answer.
 type IAgreementState interface {
-	GetAgreement(ctx context.Context, agreementID string) (Agreement, error)
-	// CheckRunAllowed: Active, validUntil > now, runs_approved +
-	// runs_pending_delivery < maxRuns. Returns ErrAgreementNotActive or
-	// ErrRunLimitReached.
-	CheckRunAllowed(ctx context.Context, agreementID string, now time.Time) error
-	CheckDeliveryAllowed(ctx context.Context, agreementID string, now time.Time) error
+	// GetAgreement returns status, validity, maximum and used runs and
+	// conditions. Errors: ErrNotFound.
+	GetAgreement(ctx context.Context, agreementID string) (AgreementState, error)
+	// CheckRunAllowed: Active, inside the validity window and below the run
+	// limit (FR-A7, FR-E2).
+	CheckRunAllowed(ctx context.Context, agreementID string, now time.Time) (Decision, error)
+	// CheckDeliveryAllowed: agreement active, template and version match,
+	// size within limit (FR-D6, FR-H5).
+	CheckDeliveryAllowed(ctx context.Context, agreementID, templateHash string, size int) (Decision, error)
 }
 
-// IToolScopeVerifier says whether a tool is inside the agreed scope of a run
-// or a remote job (F-FED-17).
+// IToolScopeVerifier is the Protection Proxy check of SDD §3.5 (Table 21).
 type IToolScopeVerifier interface {
-	IsToolInScope(ctx context.Context, scope ScopeContext, toolName string) (bool, error)
+	// IsToolInScope: for a local run, the tool is on the assignment
+	// allow-list of an active agreement; for a remote job, the tool is in the
+	// effective scope (agreed ∩ granted) of the current link version (FR-F3,
+	// NFR-X5).
+	IsToolInScope(ctx context.Context, caller CallerContext, toolID string) (ScopeDecision, error)
 }
 
-// IPeerAPI receives a signed message from another node (F-FED-01, /peer/v1).
+// IPeerAPI is the signed node-to-node HTTPS API (SDD Table 22): /peer/v1 on
+// port 9443 and /v1/blobs on port 8098; endpoints in PeerEndpoints. It is an
+// HTTP API: failures are HTTP status codes. HandlePeerMessage receives one
+// /peer/v1 request after the PeerRestServer verified the sender node id,
+// timestamp (±2 min), nonce and Ed25519 signature (NFR-X2, NFR-E2).
 type IPeerAPI interface {
 	HandlePeerMessage(ctx context.Context, msg PeerMessage) (PeerAck, error)
 }
 
-// ─────────────────────────────────────────────── execution (Yiğit)
+// ─────────────────────────────────────────────── 4.4 ExecutionAndValidation
 
-// IRunTrigger starts agent runs (F-EXE-02..04).
+// IRunTrigger is agent binding and run triggering (SDD Table 23); the
+// CronScheduler uses it internally.
 type IRunTrigger interface {
-	Trigger(ctx context.Context, assignmentID string, mode RunMode, note string) (runID string, err error)
-	DryRun(ctx context.Context, assignmentID string) (DryRunResult, error)
+	// BindAgent: administrator, agreement Active, tools allowed for agents
+	// (FR-E1). Errors: ErrAgreementNotActive, ErrToolNotAllowed.
+	BindAgent(ctx context.Context, in BindAgentInput) (Assignment, error)
+	// TriggerAssignment needs IAgreementState.CheckRunAllowed; at most one
+	// queued trigger per assignment (NFR-P5); runs the bounded tool loop
+	// (FR-E2–E5). Errors: ErrQuotaExhausted, ErrTriggerQueued.
+	TriggerAssignment(ctx context.Context, assignmentID string, mode RunMode) (RunExecution, error)
+	// GetRunStatus: turns, repairs, status and latency. Errors: ErrNotFound.
+	GetRunStatus(ctx context.Context, runID string) (RunStatus, error)
 }
 
-// IDraftValidator checks a report draft against its template (F-EXE-05/06).
+// IDraftValidator is schema and egress validation and the canonical hash
+// (SDD Table 24).
 type IDraftValidator interface {
-	Validate(ctx context.Context, templateHash string, body []byte) (ValidationResult, error)
+	// ValidateDraft validates the schema and applies the egress policy:
+	// forbidden fields, PII patterns, minimum group size, maximum size
+	// (FR-E6, FR-E7, NFR-L1). Errors: ErrTemplateNotFound.
+	ValidateDraft(ctx context.Context, draft []byte, templateHash string) (ValidationReport, error)
+	// CanonicalHash is JCS canonical form and SHA-256 (FR-E8), hex.
+	// Errors: ErrNotCanonicalizable.
+	CanonicalHash(report []byte) (string, error)
 }
 
 // IRepairPrompt builds the single repair turn's instruction from value-free
-// violations (F-EXE-07).
+// violations (F-EXE-07). Internal to ExecutionAndValidation (SDD §4 intro).
 type IRepairPrompt interface {
 	BuildRepairPrompt(violations []Violation) string
 }
 
-// ILoreIngestion adds an accepted inbound report to the receiver's Lore
-// (F-EXE-10).
+// ILoreIngestion adds and removes verified reports in Lore (SDD Table 25).
 type ILoreIngestion interface {
-	Ingest(ctx context.Context, agreementID, reportID string, body []byte) error
-	Remove(ctx context.Context, reportID string) error
+	// ChunkVerifiedReport splits a verified report along its structure and
+	// attaches agreement id, report hash and date (FR-D7, FR-D8). Errors:
+	// ErrNotVerified, ErrLoreDisabled, ErrLoreUnavailable.
+	ChunkVerifiedReport(ctx context.Context, reportID, agreementID string) (ChunkingResult, error)
+	// RemoveReportFromLore removes the chunks; the report stays (FR-D8).
+	// Errors: ErrNotFound.
+	RemoveReportFromLore(ctx context.Context, reportID string) error
 }
 
-// ─────────────────────────────────────────────── delivery (Yiğit)
+// ─────────────────────────────────────────────── 4.5 ApprovalAndDelivery
 
-// IApprovalQueue holds drafts until an Officer decides (F-DLV-01..03).
+// IApprovalQueue is the human approval queue (SDD Table 26).
 type IApprovalQueue interface {
-	Enqueue(ctx context.Context, r Report) error
-	ListPending(ctx context.Context) ([]Report, error)
-	GetReport(ctx context.Context, reportID string) (Report, error)
-	// Decide verifies the Officer's signature (F-DLV-02) before recording.
-	Decide(ctx context.Context, d ApprovalDecision) error
+	// EnqueueDraft sets pending_approval and notifies officers (FR-H1,
+	// FR-H4). Errors: ErrInvalidState.
+	EnqueueDraft(ctx context.Context, reportID string) error
+	// GetPendingDrafts: content, validation and egress results, tool-call
+	// trace and content hash (FR-H2). Errors: ErrForbidden.
+	GetPendingDrafts(ctx context.Context, page int) (Page[ReportReview], error)
+	// SubmitApprovalDecision verifies the EIP-191 signature over
+	// (contentHash, agreementId, decision, timestamp) (FR-H3); an approval
+	// queues AnchorReport and then the outbox (FR-D1). Errors:
+	// ErrSignatureInvalid, ErrReportVoid, ErrForbidden.
+	SubmitApprovalDecision(ctx context.Context, reportID string, decision ApprovalKind, sig OfficerSignature) (DecisionAck, error)
+	// VoidExpired marks pending reports void whose agreement has expired
+	// (FR-H5) and returns how many.
+	VoidExpired(ctx context.Context) (int, error)
 }
 
-// IOutboxService is the reliable send queue (F-DLV-06/08).
+// IOutboxService is outbox monitoring and manual retry (SDD Table 27).
 type IOutboxService interface {
-	ListEnvelopes(ctx context.Context, f EnvelopeFilter) ([]Envelope, error)
+	// ListEnvelopes: attempts, next attempt time and status.
+	ListEnvelopes(ctx context.Context, filter EnvelopeFilter) (Page[EnvelopeStatus], error)
+	// RetryEnvelope resets the attempt counter of a dead envelope (FR-D3).
+	// Errors: ErrInvalidState.
 	RetryEnvelope(ctx context.Context, envelopeID string) error
 }
 
-// IInboundEnvelope accepts a report sent by a peer (F-DLV-07).
+// IInboundEnvelope verifies received report envelopes (SDD Table 28).
 type IInboundEnvelope interface {
-	Receive(ctx context.Context, env InboundEnvelope) (Receipt, error)
+	// HandleInboundEnvelope detects duplicates by idempotency key, decrypts,
+	// checks IAgreementState.CheckDeliveryAllowed, validates the schema
+	// through IDraftValidator and compares the recomputed hash with
+	// IChainAnchorService.GetAnchoredHash; it acknowledges only valid
+	// deliveries (FR-D4–D6). Errors: ErrHashMismatch, ErrSchemaInvalid,
+	// ErrNotForAgreement.
+	HandleInboundEnvelope(ctx context.Context, envelope EncryptedEnvelope, senderNodeID string) (ReceiptAck, error)
 }
 
-// ─────────────────────────────────────────────── chain (Furkan)
+// ─────────────────────────────────────────────── 4.6 BlockchainSubsystem
+//
+// Every transaction method only persists a task in chain_tasks and returns a
+// TxTicket; the SingleSignerChainWorker sends it and the outcome arrives
+// through IFinalizedEvents (NFR-R4).
 
-// IChainRegistry reads the finalized EmbassyRegistry projection (F-CHN-01/05).
+// IChainRegistry is node, agreement, link and job transactions and views
+// (SDD Table 29).
 type IChainRegistry interface {
-	OwnerOf(ctx context.Context, node string) (string, error)
-	IsOfficer(ctx context.Context, node, wallet string) (bool, error)
-	Node(ctx context.Context, node string) (NodeRecord, error)
+	// RegisterNode / UpdateNode need the keyring unsealed (FR-N2). Errors:
+	// ErrRPCUnavailable, ErrReverted.
+	RegisterNode(ctx context.Context, in NodeRegistration) (TxTicket, error)
+	UpdateNode(ctx context.Context, in NodeRegistration) (TxTicket, error)
+	// SubmitProposal calls proposeAgreement (FR-A3). Errors: ErrReverted.
+	SubmitProposal(ctx context.Context, in ProposalTx) (TxTicket, error)
+	// SubmitDecision calls acceptAgreement or rejectAgreement (FR-A5).
+	SubmitDecision(ctx context.Context, agreementID string, decision DecisionKind, officerSigOrReason []byte) (TxTicket, error)
+	// SubmitCancellation calls cancelAgreement or requestCancellation (FR-A6).
+	SubmitCancellation(ctx context.Context, agreementID string, kind CancellationKind) (TxTicket, error)
+	// SubmitLinkOrJob is a link or job transaction on EmbassyJobs.sol
+	// (FR-F2–F5).
+	SubmitLinkOrJob(ctx context.Context, op LinkOrJobOp) (TxTicket, error)
+	// GetNode / GetAgreement are read-only contract views. Errors:
+	// ErrRPCUnavailable, ErrNotFound.
+	GetNode(ctx context.Context, nodeID string) (NodeRecord, error)
+	GetAgreement(ctx context.Context, agreementID string) (AgreementOnChain, error)
 }
 
-// IChainAnchorService queues chain writes through the single signer
-// (F-CHN-02/05): every call returns a task id, not a receipt.
+// IChainAnchorService is report anchoring, receipt and dispute (SDD Table 30).
 type IChainAnchorService interface {
-	SubmitAgreement(ctx context.Context, tx AgreementTx) (taskID string, err error)
-	AnchorReport(ctx context.Context, req AnchorRequest) (taskID string, err error)
-	ConfirmReceipt(ctx context.Context, agreementID, reportID string) (taskID string, err error)
-	TaskStatus(ctx context.Context, taskID string) (ChainTask, error)
+	// AnchorReport: approved report, agreement Active (FR-D1). Errors:
+	// ErrReverted.
+	AnchorReport(ctx context.Context, agreementID, reportID, contentHash string) (TxTicket, error)
+	// ConfirmReceipt: requester, hash verified (FR-D5). Errors:
+	// ErrAlreadyConfirmed, ErrReverted.
+	ConfirmReceipt(ctx context.Context, agreementID, reportID string) (TxTicket, error)
+	// DisputeReport: requester, hash mismatch (FR-D5). Errors:
+	// ErrNotAnchored.
+	DisputeReport(ctx context.Context, agreementID, reportID, computedHash string) (TxTicket, error)
+	// GetAnchoredHash is the read-only view used for inbound verification.
+	GetAnchoredHash(ctx context.Context, agreementID, reportID string) (Anchor, error)
 }
 
-// IChainCheckpoints stores the listener's position (F-CHN-04).
+// IChainCheckpoints is audit head anchoring and on-chain event lists (SDD
+// Table 31).
 type IChainCheckpoints interface {
-	LastFinalized(ctx context.Context, chainID uint64) (uint64, error)
-	Advance(ctx context.Context, chainID, block uint64) error
+	// AnchorAuditHead: index larger than the last anchored one; every 100
+	// entries or 24 hours (FR-U5). Errors: ErrReverted, ErrRPCUnavailable.
+	AnchorAuditHead(ctx context.Context, index uint64, headHash string) (TxTicket, error)
+	// ListOnChainEvents: finalized events of this node's agreements for the
+	// cross-check (FR-U4).
+	ListOnChainEvents(ctx context.Context, fromBlock, toBlock uint64) ([]ChainEvent, error)
 }
 
-// IFinalizedEvents publishes decoded events from finalized blocks (K-10).
+// IFinalizedEvents publishes finalized contract events (SDD Table 32).
 type IFinalizedEvents interface {
-	Subscribe(ctx context.Context, f EventFilter) (<-chan ChainEvent, func())
+	// Subscribe delivers each event of a finalized block exactly once per
+	// (chainId, txHash, logIndex) (NFR-R4, NFR-E3). Empty eventTypes means
+	// all. The returned func unsubscribes.
+	Subscribe(ctx context.Context, eventTypes []string) (<-chan ChainEvent, func())
+	// GetCheckpoint returns the last processed finalized block.
+	GetCheckpoint(ctx context.Context) (uint64, error)
 }
 
-// ─────────────────────────────────────────────── storage (Furkan / Yiğit)
+// ─────────────────────────────────────────────── 4.7 AuditAndStorage
 
-// IAuditLog is the hash-chained, append-only audit log (F-STO-06..09).
+// IAuditLog is the append-only, hash-chained audit log (SDD Table 33). It
+// deliberately has no update or delete operation (FR-U7).
 type IAuditLog interface {
-	Append(ctx context.Context, rec AuditRecord) (AuditEntry, error)
-	Query(ctx context.Context, q AuditQuery) ([]AuditEntry, error)
-	Verify(ctx context.Context, fromIdx, toIdx int64) (AuditVerifyResult, error)
-	Export(ctx context.Context, q AuditQuery) ([]byte, error)
-	Subscribe(ctx context.Context) (<-chan AuditEntry, func())
+	// AppendAuditEntry computes payloadHash, links prevHash and flushes
+	// before returning (FR-U1, FR-U2, NFR-R2). Payloads hold identifiers and
+	// hashes only. Errors: ErrStorageFull (the operation fails closed).
+	AppendAuditEntry(ctx context.Context, eventType, actor string, payloadRefs map[string]string) (AuditEntry, error)
+	// VerifyAuditIntegrity recomputes the chain and reports the first broken
+	// index (FR-U3, FR-U4, NFR-P4). Errors: ErrIntegrityBroken.
+	VerifyAuditIntegrity(ctx context.Context, r AuditRange) (IntegrityReport, error)
+	// QueryEntries is the filterable viewer (FR-U6). Errors: ErrForbidden.
+	QueryEntries(ctx context.Context, filter AuditFilter) (Page[AuditEntry], error)
+	// ExportSigned is the Ed25519-signed export (FR-U6). Errors:
+	// ErrForbidden.
+	ExportSigned(ctx context.Context, r AuditRange) (SignedExport, error)
+	// Subscribe feeds the SSE broker and notifications. Empty eventTypes
+	// means all; the returned func unsubscribes.
+	Subscribe(ctx context.Context, eventTypes []string) (<-chan AuditEntry, func())
 }
 
-// IRepository is the single gate to the database (F-STO-03): every write
+// IRepository is transactional typed data access (SDD Table 34): every write
 // happens inside WithTx; versioned aggregates fail with ErrConflict on a
-// stale version.
+// stale version. BlobStore.Put/Get/Delete of Table 34 is IBlobStore.
 type IRepository interface {
+	// WithTx runs fn in one ACID transaction and commits with fsync (NFR-R2).
+	// Errors: ErrConflict, ErrStorageFull.
 	WithTx(ctx context.Context, fn func(tx RepoTx) error) error
 }
 
-// RepoTx exposes the aggregate repositories bound to one transaction.
+// RepoTx exposes the <Aggregate>Repository of Table 34 bound to one
+// transaction.
 type RepoTx interface {
 	Agreements() AggregateRepo[Agreement]
 	Reports() AggregateRepo[Report]
@@ -207,31 +368,37 @@ type RepoTx interface {
 
 // AggregateRepo is Get/Save/List over one aggregate. Save inserts when
 // Version is 0 and otherwise updates WHERE version = in.Version; it returns
-// the stored value with the new Version.
+// the stored value with the new Version. Errors: ErrNotFound, ErrConflict.
 type AggregateRepo[T any] interface {
 	Get(ctx context.Context, id string) (T, error)
 	Save(ctx context.Context, v T) (T, error)
 	List(ctx context.Context, limit int) ([]T, error)
 }
 
-// IKeyringVault holds the node's private keys sealed under a passphrase
-// (F-STO-05). Keys never leave it: callers ask it to sign, MAC or agree.
+// IKeyringVault unseals the node keys and signs without exporting them (SDD
+// Table 35). Callers get signatures or derived secrets, never a key.
 type IKeyringVault interface {
-	Unlock(ctx context.Context, passphrase []byte) error
-	Lock()
-	Unlocked() bool
-	// PublicKey returns the public half for an asymmetric purpose.
-	PublicKey(purpose KeyPurpose) ([]byte, error)
-	Sign(purpose KeyPurpose, msg []byte) ([]byte, error)
-	MAC(purpose KeyPurpose, msg []byte) ([]byte, error)
-	SharedSecret(purpose KeyPurpose, peerPublic []byte) ([]byte, error)
-	// SignTransaction signs a 32-byte transaction digest with the node's
-	// secp256k1 wallet key (65-byte [R‖S‖V] signature).
+	// UnsealNodeKey derives the Argon2id KEK and unseals the keys into
+	// memory (NFR-X4). Errors: ErrPassphraseIncorrect.
+	UnsealNodeKey(ctx context.Context, passphrase []byte) error
+	// Sign signs digest with the key of the given purpose: Ed25519, or HMAC
+	// for PurposeSession. Errors: ErrSealed.
+	Sign(purpose KeyPurpose, digest []byte) ([]byte, error)
+	// SharedSecret is X25519 key agreement for opening envelopes. Errors:
+	// ErrSealed.
+	SharedSecret(ephemeralPublicKey []byte) ([]byte, error)
+	// SignTransaction signs a 32-byte transaction digest with the wallet key
+	// (65-byte [R‖S‖V]); used only by the SingleSignerChainWorker. Errors:
+	// ErrSealed.
 	SignTransaction(digest [32]byte) ([]byte, error)
+	// RotateKeys creates a new key version and queues updateNode; returns the
+	// new key version. Errors: ErrSealed.
+	RotateKeys(ctx context.Context, reason RotationReason) (int, error)
 }
 
 // IFileStore is crash-safe file storage (F-STO-04): writes go temp → fsync →
-// rename, names are validated against path traversal.
+// rename, names are validated against path traversal. Internal (Table 34
+// storage helper).
 type IFileStore interface {
 	Write(ctx context.Context, name string, data []byte) error
 	Read(ctx context.Context, name string) ([]byte, error)
@@ -239,8 +406,8 @@ type IFileStore interface {
 	Delete(ctx context.Context, name string) error
 }
 
-// IBlobStore holds encrypted envelopes for peer download (F-STO-04/10). The
-// store never sees plaintext.
+// IBlobStore is Table 34's BlobStore: encrypted envelopes for peer download
+// (F-STO-04/10). The store never sees plaintext. Errors: ErrStorageFull.
 type IBlobStore interface {
 	Put(ctx context.Context, blobID [32]byte, kind string, envelope []byte) error
 	Get(ctx context.Context, blobID [32]byte) ([]byte, error)

@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/agenttale/shared/pkg/chain"
-	"github.com/agenttale/shared/pkg/embassyports"
 	"github.com/agenttale/shared/pkg/models"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/stretchr/testify/require"
@@ -34,7 +33,7 @@ func TestHardhat_ListenerProjectsFinalizedEvents(t *testing.T) {
 			src, err := chain.NewRPCLogSource(rpcURL)
 			require.NoError(t, err)
 			bus := NewEventBus(1024)
-			ch, cancel := bus.Subscribe(ctx, embassyports.EventFilter{Events: []string{"OfficerSet"}})
+			ch, cancel := bus.Subscribe(ctx, []string{"OfficerSet"})
 			defer cancel()
 			p := &Projector{DB: db, ChainID: 31337, Registry: common.HexToAddress(reg), Agreements: common.HexToAddress(agr), Bus: bus}
 			l, err := NewListener(db, src, ListenerConfig{Name: "hardhat", Addresses: p.Addresses(), Topics: p.Topics(), Handler: p.Handle})

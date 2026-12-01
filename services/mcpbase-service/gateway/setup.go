@@ -353,7 +353,7 @@ func VaultJWTSecret(v *keyring.Vault) ([]byte, error) {
 	if v == nil {
 		return nil, errors.New("setup: no keyring vault configured")
 	}
-	return v.MAC(embassyports.PurposeJWT, []byte(jwtKeyLabel))
+	return v.MAC(embassyports.PurposeSession, []byte(jwtKeyLabel))
 }
 
 // StatusResponse is the JSON payload returned by GET /setup/status (F-GW-08 §3).
@@ -420,7 +420,7 @@ func writeVaultError(rw http.ResponseWriter, r *http.Request, err error) {
 		WriteCatalogError(rw, r, ErrCodePassphraseIncorrect)
 	case errors.Is(err, keyring.ErrPassphraseShort):
 		WriteCatalogError(rw, r, ErrCodePassphraseTooShort)
-	case errors.Is(err, embassyports.ErrVaultLocked):
+	case errors.Is(err, embassyports.ErrSealed):
 		WriteCatalogError(rw, r, ErrCodeVaultLocked)
 	default:
 		WriteCatalogError(rw, r, ErrCodeInternal)
@@ -450,7 +450,7 @@ func (w *SetupWizard) HandleInit(rw http.ResponseWriter, r *http.Request) {
 	}
 	var err error
 	if w.vault.Exists() {
-		err = w.vault.Unlock(r.Context(), pass)
+		err = w.vault.UnsealNodeKey(r.Context(), pass)
 	} else {
 		err = w.vault.Create(r.Context(), pass)
 	}
@@ -487,7 +487,7 @@ func (w *SetupWizard) UnlockWith(ctx context.Context, passphrase []byte) error {
 	if w.vault == nil {
 		return errors.New("setup: no keyring vault configured")
 	}
-	if err := w.vault.Unlock(ctx, passphrase); err != nil {
+	if err := w.vault.UnsealNodeKey(ctx, passphrase); err != nil {
 		return err
 	}
 	w.afterUnlock(ctx)
@@ -523,7 +523,7 @@ func (w *SetupWizard) HandleUnlock(rw http.ResponseWriter, r *http.Request) {
 		WriteCatalogError(rw, r, ErrCodeSetupInvalidState)
 		return
 	}
-	if err := w.vault.Unlock(r.Context(), pass); err != nil {
+	if err := w.vault.UnsealNodeKey(r.Context(), pass); err != nil {
 		writeVaultError(rw, r, err)
 		return
 	}

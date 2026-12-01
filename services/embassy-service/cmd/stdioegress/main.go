@@ -14,10 +14,12 @@ import (
 	"time"
 
 	"github.com/agenttale/embassy-service/embassy/egressproxy"
+	"github.com/agenttale/shared/pkg/elog"
 	"github.com/agenttale/shared/pkg/netguard"
 )
 
 func main() {
+	elog.Setup("stdioegress") // JSON logs with redaction (F-FND-04)
 	// Deliberately NO allow-listed CIDRs (config.AllowedToolCIDRs is for the
 	// bridge's own, operator-trusted toolsets): everything private stays blocked
 	// for sandboxed, user-chosen code.

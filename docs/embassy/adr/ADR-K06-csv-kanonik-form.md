@@ -27,7 +27,7 @@ Plan bütün hash'lerin "JCS over canonical form" olduğunu söylüyor ama CSV i
 
 - Satır sonu, tırnaklama ve ayırıcı farkları hash'i değiştirmez; veri değişirse değişir.
 - Kolon sırası doğrulayıcıda denetlenir (F-EXE-05 `ValidateCSV`, başlık sırası birebir), kanonik formda kaybolması sorun olmaz.
-- Go, JS ve Dart aynı vektörlerle test edilir (`services/shared/pkg/canon/testdata/vectors.json`).
+- Go, JS ve Dart aynı vektörlerle test edilir (`contracts/test/vectors/canon.json`).
 
 ## 5. Bugünkü durum (24 Kasım 2026)
 

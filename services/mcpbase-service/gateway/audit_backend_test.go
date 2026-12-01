@@ -38,7 +38,7 @@ func (f *fakeBackend) After(_ context.Context, after int64, _ int) ([]embassypor
 	return out, nil
 }
 
-func (f *fakeBackend) Query(_ context.Context, q embassyports.AuditQuery) ([]embassyports.AuditEntry, error) {
+func (f *fakeBackend) Query(_ context.Context, q embassyports.AuditFilter) ([]embassyports.AuditEntry, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var out []embassyports.AuditEntry
@@ -55,8 +55,8 @@ type fakeIntegrity struct {
 	broken                     int64
 }
 
-func (f fakeIntegrity) Verify(context.Context, int64, int64) (embassyports.AuditVerifyResult, error) {
-	r := embassyports.AuditVerifyResult{Valid: f.valid, CheckedCount: 3}
+func (f fakeIntegrity) Verify(context.Context, int64, int64) (embassyports.IntegrityReport, error) {
+	r := embassyports.IntegrityReport{Valid: f.valid, CheckedCount: 3}
 	if !f.valid {
 		r.FirstBrokenIdx = &f.broken
 	}
@@ -67,7 +67,7 @@ func (f fakeIntegrity) ChainCheck(context.Context) (any, bool, bool, error) {
 	return map[string]any{"match": f.chainMatch}, f.chainMatch, f.chainOK, nil
 }
 
-func (f fakeIntegrity) ExportSigned(_ context.Context, _ embassyports.AuditQuery, format string) (any, error) {
+func (f fakeIntegrity) ExportSigned(_ context.Context, _ embassyports.AuditFilter, format string) (any, error) {
 	return map[string]any{"signature": "s", "format": format}, nil
 }
 
@@ -118,7 +118,7 @@ func TestPersistentRecorderAndAuditPort(t *testing.T) {
 	if out["valid"] != false {
 		t.Fatalf("chain mismatch reported valid: %+v", out)
 	}
-	if got, _ := b.Query(ctx, embassyports.AuditQuery{EventType: AuditEventIntegrityFailure}); len(got) != 1 {
+	if got, _ := b.Query(ctx, embassyports.AuditFilter{EventType: AuditEventIntegrityFailure}); len(got) != 1 {
 		t.Fatalf("INTEGRITY_FAILURE not recorded: %d", len(got))
 	}
 

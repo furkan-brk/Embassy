@@ -20,11 +20,17 @@ type EventBus struct {
 	subs    map[*subscription]struct{}
 	buffer  int
 	dropped atomic.Int64
+	highest atomic.Uint64
+
+	// Checkpoint, when set, reads the listener's persisted position
+	// (Listener.LastProcessed); without it GetCheckpoint reports the highest
+	// block published in this process.
+	Checkpoint func(ctx context.Context) (uint64, error)
 }
 
 type subscription struct {
 	ch     chan embassyports.ChainEvent
-	filter embassyports.EventFilter
+	events []string
 	once   sync.Once
 }
 
@@ -41,10 +47,11 @@ func NewEventBus(buffer int) *EventBus {
 
 var _ embassyports.IFinalizedEvents = (*EventBus)(nil)
 
-// Subscribe returns a channel of events matching f and a cancel func. The
-// channel closes on cancel or when ctx ends.
-func (b *EventBus) Subscribe(ctx context.Context, f embassyports.EventFilter) (<-chan embassyports.ChainEvent, func()) {
-	s := &subscription{ch: make(chan embassyports.ChainEvent, b.buffer), filter: f}
+// Subscribe returns a channel of the given event types (case-insensitive;
+// empty = all) and a cancel func (SDD Table 32). The channel closes on cancel
+// or when ctx ends.
+func (b *EventBus) Subscribe(ctx context.Context, eventTypes []string) (<-chan embassyports.ChainEvent, func()) {
+	s := &subscription{ch: make(chan embassyports.ChainEvent, b.buffer), events: eventTypes}
 	b.mu.Lock()
 	b.subs[s] = struct{}{}
 	b.mu.Unlock()
@@ -65,10 +72,16 @@ func (b *EventBus) Subscribe(ctx context.Context, f embassyports.EventFilter) (<
 
 // Publish delivers ev to every matching subscriber without blocking.
 func (b *EventBus) Publish(ev embassyports.ChainEvent) {
+	for {
+		h := b.highest.Load()
+		if ev.BlockNumber <= h || b.highest.CompareAndSwap(h, ev.BlockNumber) {
+			break
+		}
+	}
 	b.mu.RLock()
 	defer b.mu.RUnlock()
 	for s := range b.subs {
-		if !matches(s.filter, ev) {
+		if !inList(s.events, ev.Event) {
 			continue
 		}
 		select {
@@ -79,12 +92,16 @@ func (b *EventBus) Publish(ev embassyports.ChainEvent) {
 	}
 }
 
+// GetCheckpoint returns the last processed finalized block (SDD Table 32).
+func (b *EventBus) GetCheckpoint(ctx context.Context) (uint64, error) {
+	if b.Checkpoint != nil {
+		return b.Checkpoint(ctx)
+	}
+	return b.highest.Load(), nil
+}
+
 // Dropped counts events a slow subscriber missed.
 func (b *EventBus) Dropped() int64 { return b.dropped.Load() }
-
-func matches(f embassyports.EventFilter, ev embassyports.ChainEvent) bool {
-	return inList(f.Contracts, ev.Contract) && inList(f.Events, ev.Event)
-}
 
 func inList(list []string, v string) bool {
 	if len(list) == 0 {

@@ -51,13 +51,13 @@ func TestCreateUnlockLock(t *testing.T) {
 	if v.Unlocked() {
 		t.Fatal("still unlocked")
 	}
-	if _, err := v.Sign(embassyports.PurposePeerSigning, []byte("m")); !errors.Is(err, embassyports.ErrVaultLocked) {
+	if _, err := v.Sign(embassyports.PurposePeerSigning, []byte("m")); !errors.Is(err, embassyports.ErrSealed) {
 		t.Fatalf("locked sign err = %v", err)
 	}
 
 	// A fresh process opening the same file gets the same keys.
 	v2 := Open(path)
-	if err := v2.Unlock(ctx, []byte(pass)); err != nil {
+	if err := v2.UnsealNodeKey(ctx, []byte(pass)); err != nil {
 		t.Fatal(err)
 	}
 	pub2, _ := v2.PublicKey(embassyports.PurposePeerSigning)
@@ -69,10 +69,10 @@ func TestCreateUnlockLock(t *testing.T) {
 func TestWrongPassphrase(t *testing.T) {
 	_, path := newVault(t)
 	v := Open(path)
-	if err := v.Unlock(ctx, []byte("wrong passphrase!!")); !errors.Is(err, embassyports.ErrPassphraseIncorrect) {
+	if err := v.UnsealNodeKey(ctx, []byte("wrong passphrase!!")); !errors.Is(err, embassyports.ErrPassphraseIncorrect) {
 		t.Fatalf("err = %v, want ErrPassphraseIncorrect", err)
 	}
-	if err := v.Unlock(ctx, nil); !errors.Is(err, embassyports.ErrPassphraseIncorrect) {
+	if err := v.UnsealNodeKey(ctx, nil); !errors.Is(err, embassyports.ErrPassphraseIncorrect) {
 		t.Fatalf("empty passphrase err = %v", err)
 	}
 	if v.Unlocked() {
@@ -88,7 +88,7 @@ func TestCreateGuards(t *testing.T) {
 	if err := Open(filepath.Join(filepath.Dir(path), "other")).Create(ctx, []byte("short")); !errors.Is(err, ErrPassphraseShort) {
 		t.Fatalf("short passphrase err = %v", err)
 	}
-	if err := Open(filepath.Join(t.TempDir(), "none")).Unlock(ctx, []byte(pass)); !errors.Is(err, ErrNoVault) {
+	if err := Open(filepath.Join(t.TempDir(), "none")).UnsealNodeKey(ctx, []byte(pass)); !errors.Is(err, ErrNoVault) {
 		t.Fatalf("missing file err = %v", err)
 	}
 }
@@ -103,7 +103,7 @@ func TestTamperedFileDoesNotOpen(t *testing.T) {
 	s.Data[len(s.Data)-1] ^= 1
 	tampered, _ := json.Marshal(s)
 	_ = os.WriteFile(path, tampered, 0o600)
-	if err := Open(path).Unlock(ctx, []byte(pass)); !errors.Is(err, embassyports.ErrPassphraseIncorrect) {
+	if err := Open(path).UnsealNodeKey(ctx, []byte(pass)); !errors.Is(err, embassyports.ErrPassphraseIncorrect) {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -123,15 +123,15 @@ func TestOperations(t *testing.T) {
 	}
 
 	// HMAC
-	m1, _ := v.MAC(embassyports.PurposeJWT, msg)
-	m2, _ := v.MAC(embassyports.PurposeJWT, msg)
+	m1, _ := v.MAC(embassyports.PurposeSession, msg)
+	m2, _ := v.MAC(embassyports.PurposeSession, msg)
 	if len(m1) != 32 || !bytes.Equal(m1, m2) {
 		t.Fatal("MAC not deterministic 32 bytes")
 	}
 
 	// X25519 agreement is symmetric.
 	peerPriv, peerPub, _ := cryptox.NewX25519()
-	ours, err := v.SharedSecret(embassyports.PurposeEnvelope, peerPub)
+	ours, err := v.SharedSecret(peerPub)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +140,7 @@ func TestOperations(t *testing.T) {
 	if !bytes.Equal(ours, theirs) {
 		t.Fatal("shared secret mismatch")
 	}
-	if _, err := v.SharedSecret(embassyports.PurposeEnvelope, make([]byte, 32)); err == nil {
+	if _, err := v.SharedSecret(make([]byte, 32)); err == nil {
 		t.Fatal("low-order point accepted")
 	}
 
@@ -160,16 +160,17 @@ func TestOperations(t *testing.T) {
 	}
 
 	// Purposes are not interchangeable (ADR-K01).
-	if _, err := v.Sign(embassyports.PurposeJWT, msg); !errors.Is(err, ErrWrongPurpose) {
-		t.Errorf("sign with jwt key: %v", err)
+	// Sign with the session purpose is the session HMAC (SDD Table 35), never
+	// the peer key.
+	if got, err := v.Sign(embassyports.PurposeSession, msg); err != nil {
+		t.Errorf("sign with session key: %v", err)
+	} else if want, _ := v.MAC(embassyports.PurposeSession, msg); string(got) != string(want) {
+		t.Error("Sign(session) must equal MAC(session)")
 	}
 	if _, err := v.MAC(embassyports.PurposePeerSigning, msg); !errors.Is(err, ErrWrongPurpose) {
 		t.Errorf("mac with peer key: %v", err)
 	}
-	if _, err := v.SharedSecret(embassyports.PurposeWallet, peerPub); !errors.Is(err, ErrWrongPurpose) {
-		t.Errorf("agree with wallet key: %v", err)
-	}
-	if _, err := v.PublicKey(embassyports.PurposeJWT); !errors.Is(err, ErrWrongPurpose) {
+	if _, err := v.PublicKey(embassyports.PurposeSession); !errors.Is(err, ErrWrongPurpose) {
 		t.Errorf("jwt public key: %v", err)
 	}
 	if _, err := v.Sign("nope", msg); !errors.Is(err, ErrWrongPurpose) {
@@ -188,10 +189,10 @@ func TestChangePassphrase(t *testing.T) {
 		t.Fatal(err)
 	}
 	v2 := Open(path)
-	if err := v2.Unlock(ctx, []byte(pass)); !errors.Is(err, embassyports.ErrPassphraseIncorrect) {
+	if err := v2.UnsealNodeKey(ctx, []byte(pass)); !errors.Is(err, embassyports.ErrPassphraseIncorrect) {
 		t.Fatal("old passphrase still opens the vault")
 	}
-	if err := v2.Unlock(ctx, newPass); err != nil {
+	if err := v2.UnsealNodeKey(ctx, newPass); err != nil {
 		t.Fatal(err)
 	}
 	after, _ := v2.Address()
@@ -262,7 +263,7 @@ func TestConcurrentUse(t *testing.T) {
 				return
 			}
 			_, err := v.Sign(embassyports.PurposePeerSigning, []byte{byte(i)})
-			if err != nil && !errors.Is(err, embassyports.ErrVaultLocked) {
+			if err != nil && !errors.Is(err, embassyports.ErrSealed) {
 				t.Error(err)
 			}
 		}(i)
@@ -273,7 +274,7 @@ func TestConcurrentUse(t *testing.T) {
 func TestDecodeRejectsMalformed(t *testing.T) {
 	good := encode(map[embassyports.KeyPurpose][]byte{
 		embassyports.PurposePeerSigning: make([]byte, 32), embassyports.PurposeEnvelope: make([]byte, 32),
-		embassyports.PurposeJWT: make([]byte, 32), embassyports.PurposeWallet: make([]byte, 32),
+		embassyports.PurposeSession: make([]byte, 32), embassyports.PurposeWallet: make([]byte, 32),
 	})
 	if _, err := decode(good); err != nil {
 		t.Fatal(err)
@@ -340,5 +341,21 @@ func TestWalletScalarWipedAfterUse(t *testing.T) {
 	addr, _ := v.Address()
 	if crypto.PubkeyToAddress(*pub).Hex() != addr {
 		t.Fatal("signature does not recover to the vault address")
+	}
+}
+
+// RotateKeys (SDD Table 35) is declared but not implemented yet: it must not
+// pretend to rotate.
+func TestVault_RotateKeysNotImplemented(t *testing.T) {
+	ctx := context.Background()
+	v := Open(filepath.Join(t.TempDir(), "k.vault"))
+	if _, err := v.RotateKeys(ctx, embassyports.RotationScheduled); !errors.Is(err, embassyports.ErrSealed) {
+		t.Fatalf("sealed: %v", err)
+	}
+	if err := v.Create(ctx, []byte("correct horse battery")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := v.RotateKeys(ctx, embassyports.RotationCompromised); !errors.Is(err, embassyports.ErrNotImplemented) {
+		t.Fatalf("unsealed: %v", err)
 	}
 }

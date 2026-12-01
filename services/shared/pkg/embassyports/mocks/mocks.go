@@ -77,155 +77,167 @@ func (m *AggregateRepo[T]) List(ctx context.Context, limit int) ([]T, error) {
 
 // IAgreement is a function-field mock of embassyports.IAgreement.
 type IAgreement struct {
-	ProposeFn func(ctx context.Context, in embassyports.ProposeAgreement) (embassyports.Agreement, error)
-	DecideFn  func(ctx context.Context, agreementID string, d embassyports.AgreementDecision) (embassyports.Agreement, error)
-	GetFn     func(ctx context.Context, agreementID string) (embassyports.Agreement, error)
-	ListFn    func(ctx context.Context, f embassyports.AgreementFilter) ([]embassyports.Agreement, error)
+	CreateTemplateFn   func(ctx context.Context, in embassyports.TemplateInput) (embassyports.TemplateRecord, error)
+	ProposeAgreementFn func(ctx context.Context, in embassyports.ProposeAgreement) (embassyports.AgreementRecord, error)
+	DecideAgreementFn  func(ctx context.Context, agreementID string, decision embassyports.DecisionKind, officerSig []byte) (embassyports.TxTicket, error)
+	WithdrawOrCancelFn func(ctx context.Context, agreementID string, officerSig []byte) (embassyports.TxTicket, error)
+	ListAgreementsFn   func(ctx context.Context, filter embassyports.AgreementFilter) (embassyports.Page[embassyports.AgreementSummary], error)
 }
 
-func (m *IAgreement) Propose(ctx context.Context, in embassyports.ProposeAgreement) (embassyports.Agreement, error) {
-	if m.ProposeFn != nil {
-		return m.ProposeFn(ctx, in)
+func (m *IAgreement) CreateTemplate(ctx context.Context, in embassyports.TemplateInput) (embassyports.TemplateRecord, error) {
+	if m.CreateTemplateFn != nil {
+		return m.CreateTemplateFn(ctx, in)
 	}
-	var r0 embassyports.Agreement
+	var r0 embassyports.TemplateRecord
 	return r0, embassyports.ErrNotImplemented
 }
 
-func (m *IAgreement) Decide(ctx context.Context, agreementID string, d embassyports.AgreementDecision) (embassyports.Agreement, error) {
-	if m.DecideFn != nil {
-		return m.DecideFn(ctx, agreementID, d)
+func (m *IAgreement) ProposeAgreement(ctx context.Context, in embassyports.ProposeAgreement) (embassyports.AgreementRecord, error) {
+	if m.ProposeAgreementFn != nil {
+		return m.ProposeAgreementFn(ctx, in)
 	}
-	var r0 embassyports.Agreement
+	var r0 embassyports.AgreementRecord
 	return r0, embassyports.ErrNotImplemented
 }
 
-func (m *IAgreement) Get(ctx context.Context, agreementID string) (embassyports.Agreement, error) {
-	if m.GetFn != nil {
-		return m.GetFn(ctx, agreementID)
+func (m *IAgreement) DecideAgreement(ctx context.Context, agreementID string, decision embassyports.DecisionKind, officerSig []byte) (embassyports.TxTicket, error) {
+	if m.DecideAgreementFn != nil {
+		return m.DecideAgreementFn(ctx, agreementID, decision, officerSig)
 	}
-	var r0 embassyports.Agreement
+	var r0 embassyports.TxTicket
 	return r0, embassyports.ErrNotImplemented
 }
 
-func (m *IAgreement) List(ctx context.Context, f embassyports.AgreementFilter) ([]embassyports.Agreement, error) {
-	if m.ListFn != nil {
-		return m.ListFn(ctx, f)
+func (m *IAgreement) WithdrawOrCancel(ctx context.Context, agreementID string, officerSig []byte) (embassyports.TxTicket, error) {
+	if m.WithdrawOrCancelFn != nil {
+		return m.WithdrawOrCancelFn(ctx, agreementID, officerSig)
 	}
-	var r0 []embassyports.Agreement
+	var r0 embassyports.TxTicket
+	return r0, embassyports.ErrNotImplemented
+}
+
+func (m *IAgreement) ListAgreements(ctx context.Context, filter embassyports.AgreementFilter) (embassyports.Page[embassyports.AgreementSummary], error) {
+	if m.ListAgreementsFn != nil {
+		return m.ListAgreementsFn(ctx, filter)
+	}
+	var r0 embassyports.Page[embassyports.AgreementSummary]
 	return r0, embassyports.ErrNotImplemented
 }
 
 // IAgreementState is a function-field mock of embassyports.IAgreementState.
 type IAgreementState struct {
-	GetAgreementFn         func(ctx context.Context, agreementID string) (embassyports.Agreement, error)
-	CheckRunAllowedFn      func(ctx context.Context, agreementID string, now time.Time) error
-	CheckDeliveryAllowedFn func(ctx context.Context, agreementID string, now time.Time) error
+	GetAgreementFn         func(ctx context.Context, agreementID string) (embassyports.AgreementState, error)
+	CheckRunAllowedFn      func(ctx context.Context, agreementID string, now time.Time) (embassyports.Decision, error)
+	CheckDeliveryAllowedFn func(ctx context.Context, agreementID string, templateHash string, size int) (embassyports.Decision, error)
 }
 
-func (m *IAgreementState) GetAgreement(ctx context.Context, agreementID string) (embassyports.Agreement, error) {
+func (m *IAgreementState) GetAgreement(ctx context.Context, agreementID string) (embassyports.AgreementState, error) {
 	if m.GetAgreementFn != nil {
 		return m.GetAgreementFn(ctx, agreementID)
 	}
-	var r0 embassyports.Agreement
+	var r0 embassyports.AgreementState
 	return r0, embassyports.ErrNotImplemented
 }
 
-func (m *IAgreementState) CheckRunAllowed(ctx context.Context, agreementID string, now time.Time) error {
+func (m *IAgreementState) CheckRunAllowed(ctx context.Context, agreementID string, now time.Time) (embassyports.Decision, error) {
 	if m.CheckRunAllowedFn != nil {
 		return m.CheckRunAllowedFn(ctx, agreementID, now)
 	}
-	return embassyports.ErrNotImplemented
+	var r0 embassyports.Decision
+	return r0, embassyports.ErrNotImplemented
 }
 
-func (m *IAgreementState) CheckDeliveryAllowed(ctx context.Context, agreementID string, now time.Time) error {
+func (m *IAgreementState) CheckDeliveryAllowed(ctx context.Context, agreementID string, templateHash string, size int) (embassyports.Decision, error) {
 	if m.CheckDeliveryAllowedFn != nil {
-		return m.CheckDeliveryAllowedFn(ctx, agreementID, now)
+		return m.CheckDeliveryAllowedFn(ctx, agreementID, templateHash, size)
 	}
-	return embassyports.ErrNotImplemented
+	var r0 embassyports.Decision
+	return r0, embassyports.ErrNotImplemented
 }
 
 // IApprovalQueue is a function-field mock of embassyports.IApprovalQueue.
 type IApprovalQueue struct {
-	EnqueueFn     func(ctx context.Context, r embassyports.Report) error
-	ListPendingFn func(ctx context.Context) ([]embassyports.Report, error)
-	GetReportFn   func(ctx context.Context, reportID string) (embassyports.Report, error)
-	DecideFn      func(ctx context.Context, d embassyports.ApprovalDecision) error
+	EnqueueDraftFn           func(ctx context.Context, reportID string) error
+	GetPendingDraftsFn       func(ctx context.Context, page int) (embassyports.Page[embassyports.ReportReview], error)
+	SubmitApprovalDecisionFn func(ctx context.Context, reportID string, decision embassyports.ApprovalKind, sig embassyports.OfficerSignature) (embassyports.DecisionAck, error)
+	VoidExpiredFn            func(ctx context.Context) (int, error)
 }
 
-func (m *IApprovalQueue) Enqueue(ctx context.Context, r embassyports.Report) error {
-	if m.EnqueueFn != nil {
-		return m.EnqueueFn(ctx, r)
+func (m *IApprovalQueue) EnqueueDraft(ctx context.Context, reportID string) error {
+	if m.EnqueueDraftFn != nil {
+		return m.EnqueueDraftFn(ctx, reportID)
 	}
 	return embassyports.ErrNotImplemented
 }
 
-func (m *IApprovalQueue) ListPending(ctx context.Context) ([]embassyports.Report, error) {
-	if m.ListPendingFn != nil {
-		return m.ListPendingFn(ctx)
+func (m *IApprovalQueue) GetPendingDrafts(ctx context.Context, page int) (embassyports.Page[embassyports.ReportReview], error) {
+	if m.GetPendingDraftsFn != nil {
+		return m.GetPendingDraftsFn(ctx, page)
 	}
-	var r0 []embassyports.Report
+	var r0 embassyports.Page[embassyports.ReportReview]
 	return r0, embassyports.ErrNotImplemented
 }
 
-func (m *IApprovalQueue) GetReport(ctx context.Context, reportID string) (embassyports.Report, error) {
-	if m.GetReportFn != nil {
-		return m.GetReportFn(ctx, reportID)
+func (m *IApprovalQueue) SubmitApprovalDecision(ctx context.Context, reportID string, decision embassyports.ApprovalKind, sig embassyports.OfficerSignature) (embassyports.DecisionAck, error) {
+	if m.SubmitApprovalDecisionFn != nil {
+		return m.SubmitApprovalDecisionFn(ctx, reportID, decision, sig)
 	}
-	var r0 embassyports.Report
+	var r0 embassyports.DecisionAck
 	return r0, embassyports.ErrNotImplemented
 }
 
-func (m *IApprovalQueue) Decide(ctx context.Context, d embassyports.ApprovalDecision) error {
-	if m.DecideFn != nil {
-		return m.DecideFn(ctx, d)
+func (m *IApprovalQueue) VoidExpired(ctx context.Context) (int, error) {
+	if m.VoidExpiredFn != nil {
+		return m.VoidExpiredFn(ctx)
 	}
-	return embassyports.ErrNotImplemented
+	var r0 int
+	return r0, embassyports.ErrNotImplemented
 }
 
 // IAuditLog is a function-field mock of embassyports.IAuditLog.
 type IAuditLog struct {
-	AppendFn    func(ctx context.Context, rec embassyports.AuditRecord) (embassyports.AuditEntry, error)
-	QueryFn     func(ctx context.Context, q embassyports.AuditQuery) ([]embassyports.AuditEntry, error)
-	VerifyFn    func(ctx context.Context, fromIdx int64, toIdx int64) (embassyports.AuditVerifyResult, error)
-	ExportFn    func(ctx context.Context, q embassyports.AuditQuery) ([]byte, error)
-	SubscribeFn func(ctx context.Context) (<-chan embassyports.AuditEntry, func())
+	AppendAuditEntryFn     func(ctx context.Context, eventType string, actor string, payloadRefs map[string]string) (embassyports.AuditEntry, error)
+	VerifyAuditIntegrityFn func(ctx context.Context, r embassyports.AuditRange) (embassyports.IntegrityReport, error)
+	QueryEntriesFn         func(ctx context.Context, filter embassyports.AuditFilter) (embassyports.Page[embassyports.AuditEntry], error)
+	ExportSignedFn         func(ctx context.Context, r embassyports.AuditRange) (embassyports.SignedExport, error)
+	SubscribeFn            func(ctx context.Context, eventTypes []string) (<-chan embassyports.AuditEntry, func())
 }
 
-func (m *IAuditLog) Append(ctx context.Context, rec embassyports.AuditRecord) (embassyports.AuditEntry, error) {
-	if m.AppendFn != nil {
-		return m.AppendFn(ctx, rec)
+func (m *IAuditLog) AppendAuditEntry(ctx context.Context, eventType string, actor string, payloadRefs map[string]string) (embassyports.AuditEntry, error) {
+	if m.AppendAuditEntryFn != nil {
+		return m.AppendAuditEntryFn(ctx, eventType, actor, payloadRefs)
 	}
 	var r0 embassyports.AuditEntry
 	return r0, embassyports.ErrNotImplemented
 }
 
-func (m *IAuditLog) Query(ctx context.Context, q embassyports.AuditQuery) ([]embassyports.AuditEntry, error) {
-	if m.QueryFn != nil {
-		return m.QueryFn(ctx, q)
+func (m *IAuditLog) VerifyAuditIntegrity(ctx context.Context, r embassyports.AuditRange) (embassyports.IntegrityReport, error) {
+	if m.VerifyAuditIntegrityFn != nil {
+		return m.VerifyAuditIntegrityFn(ctx, r)
 	}
-	var r0 []embassyports.AuditEntry
+	var r0 embassyports.IntegrityReport
 	return r0, embassyports.ErrNotImplemented
 }
 
-func (m *IAuditLog) Verify(ctx context.Context, fromIdx int64, toIdx int64) (embassyports.AuditVerifyResult, error) {
-	if m.VerifyFn != nil {
-		return m.VerifyFn(ctx, fromIdx, toIdx)
+func (m *IAuditLog) QueryEntries(ctx context.Context, filter embassyports.AuditFilter) (embassyports.Page[embassyports.AuditEntry], error) {
+	if m.QueryEntriesFn != nil {
+		return m.QueryEntriesFn(ctx, filter)
 	}
-	var r0 embassyports.AuditVerifyResult
+	var r0 embassyports.Page[embassyports.AuditEntry]
 	return r0, embassyports.ErrNotImplemented
 }
 
-func (m *IAuditLog) Export(ctx context.Context, q embassyports.AuditQuery) ([]byte, error) {
-	if m.ExportFn != nil {
-		return m.ExportFn(ctx, q)
+func (m *IAuditLog) ExportSigned(ctx context.Context, r embassyports.AuditRange) (embassyports.SignedExport, error) {
+	if m.ExportSignedFn != nil {
+		return m.ExportSignedFn(ctx, r)
 	}
-	var r0 []byte
+	var r0 embassyports.SignedExport
 	return r0, embassyports.ErrNotImplemented
 }
 
-func (m *IAuditLog) Subscribe(ctx context.Context) (<-chan embassyports.AuditEntry, func()) {
+func (m *IAuditLog) Subscribe(ctx context.Context, eventTypes []string) (<-chan embassyports.AuditEntry, func()) {
 	if m.SubscribeFn != nil {
-		return m.SubscribeFn(ctx)
+		return m.SubscribeFn(ctx, eventTypes)
 	}
 	var r0 <-chan embassyports.AuditEntry
 	var r1 func()
@@ -272,93 +284,139 @@ func (m *IBlobStore) SweepExpired(ctx context.Context, now time.Time) (int, erro
 
 // IChainAnchorService is a function-field mock of embassyports.IChainAnchorService.
 type IChainAnchorService struct {
-	SubmitAgreementFn func(ctx context.Context, tx embassyports.AgreementTx) (string, error)
-	AnchorReportFn    func(ctx context.Context, req embassyports.AnchorRequest) (string, error)
-	ConfirmReceiptFn  func(ctx context.Context, agreementID string, reportID string) (string, error)
-	TaskStatusFn      func(ctx context.Context, taskID string) (embassyports.ChainTask, error)
+	AnchorReportFn    func(ctx context.Context, agreementID string, reportID string, contentHash string) (embassyports.TxTicket, error)
+	ConfirmReceiptFn  func(ctx context.Context, agreementID string, reportID string) (embassyports.TxTicket, error)
+	DisputeReportFn   func(ctx context.Context, agreementID string, reportID string, computedHash string) (embassyports.TxTicket, error)
+	GetAnchoredHashFn func(ctx context.Context, agreementID string, reportID string) (embassyports.Anchor, error)
 }
 
-func (m *IChainAnchorService) SubmitAgreement(ctx context.Context, tx embassyports.AgreementTx) (string, error) {
-	if m.SubmitAgreementFn != nil {
-		return m.SubmitAgreementFn(ctx, tx)
-	}
-	var r0 string
-	return r0, embassyports.ErrNotImplemented
-}
-
-func (m *IChainAnchorService) AnchorReport(ctx context.Context, req embassyports.AnchorRequest) (string, error) {
+func (m *IChainAnchorService) AnchorReport(ctx context.Context, agreementID string, reportID string, contentHash string) (embassyports.TxTicket, error) {
 	if m.AnchorReportFn != nil {
-		return m.AnchorReportFn(ctx, req)
+		return m.AnchorReportFn(ctx, agreementID, reportID, contentHash)
 	}
-	var r0 string
+	var r0 embassyports.TxTicket
 	return r0, embassyports.ErrNotImplemented
 }
 
-func (m *IChainAnchorService) ConfirmReceipt(ctx context.Context, agreementID string, reportID string) (string, error) {
+func (m *IChainAnchorService) ConfirmReceipt(ctx context.Context, agreementID string, reportID string) (embassyports.TxTicket, error) {
 	if m.ConfirmReceiptFn != nil {
 		return m.ConfirmReceiptFn(ctx, agreementID, reportID)
 	}
-	var r0 string
+	var r0 embassyports.TxTicket
 	return r0, embassyports.ErrNotImplemented
 }
 
-func (m *IChainAnchorService) TaskStatus(ctx context.Context, taskID string) (embassyports.ChainTask, error) {
-	if m.TaskStatusFn != nil {
-		return m.TaskStatusFn(ctx, taskID)
+func (m *IChainAnchorService) DisputeReport(ctx context.Context, agreementID string, reportID string, computedHash string) (embassyports.TxTicket, error) {
+	if m.DisputeReportFn != nil {
+		return m.DisputeReportFn(ctx, agreementID, reportID, computedHash)
 	}
-	var r0 embassyports.ChainTask
+	var r0 embassyports.TxTicket
+	return r0, embassyports.ErrNotImplemented
+}
+
+func (m *IChainAnchorService) GetAnchoredHash(ctx context.Context, agreementID string, reportID string) (embassyports.Anchor, error) {
+	if m.GetAnchoredHashFn != nil {
+		return m.GetAnchoredHashFn(ctx, agreementID, reportID)
+	}
+	var r0 embassyports.Anchor
 	return r0, embassyports.ErrNotImplemented
 }
 
 // IChainCheckpoints is a function-field mock of embassyports.IChainCheckpoints.
 type IChainCheckpoints struct {
-	LastFinalizedFn func(ctx context.Context, chainID uint64) (uint64, error)
-	AdvanceFn       func(ctx context.Context, chainID uint64, block uint64) error
+	AnchorAuditHeadFn   func(ctx context.Context, index uint64, headHash string) (embassyports.TxTicket, error)
+	ListOnChainEventsFn func(ctx context.Context, fromBlock uint64, toBlock uint64) ([]embassyports.ChainEvent, error)
 }
 
-func (m *IChainCheckpoints) LastFinalized(ctx context.Context, chainID uint64) (uint64, error) {
-	if m.LastFinalizedFn != nil {
-		return m.LastFinalizedFn(ctx, chainID)
+func (m *IChainCheckpoints) AnchorAuditHead(ctx context.Context, index uint64, headHash string) (embassyports.TxTicket, error) {
+	if m.AnchorAuditHeadFn != nil {
+		return m.AnchorAuditHeadFn(ctx, index, headHash)
 	}
-	var r0 uint64
+	var r0 embassyports.TxTicket
 	return r0, embassyports.ErrNotImplemented
 }
 
-func (m *IChainCheckpoints) Advance(ctx context.Context, chainID uint64, block uint64) error {
-	if m.AdvanceFn != nil {
-		return m.AdvanceFn(ctx, chainID, block)
+func (m *IChainCheckpoints) ListOnChainEvents(ctx context.Context, fromBlock uint64, toBlock uint64) ([]embassyports.ChainEvent, error) {
+	if m.ListOnChainEventsFn != nil {
+		return m.ListOnChainEventsFn(ctx, fromBlock, toBlock)
 	}
-	return embassyports.ErrNotImplemented
+	var r0 []embassyports.ChainEvent
+	return r0, embassyports.ErrNotImplemented
 }
 
 // IChainRegistry is a function-field mock of embassyports.IChainRegistry.
 type IChainRegistry struct {
-	OwnerOfFn   func(ctx context.Context, node string) (string, error)
-	IsOfficerFn func(ctx context.Context, node string, wallet string) (bool, error)
-	NodeFn      func(ctx context.Context, node string) (embassyports.NodeRecord, error)
+	RegisterNodeFn       func(ctx context.Context, in embassyports.NodeRegistration) (embassyports.TxTicket, error)
+	UpdateNodeFn         func(ctx context.Context, in embassyports.NodeRegistration) (embassyports.TxTicket, error)
+	SubmitProposalFn     func(ctx context.Context, in embassyports.ProposalTx) (embassyports.TxTicket, error)
+	SubmitDecisionFn     func(ctx context.Context, agreementID string, decision embassyports.DecisionKind, officerSigOrReason []byte) (embassyports.TxTicket, error)
+	SubmitCancellationFn func(ctx context.Context, agreementID string, kind embassyports.CancellationKind) (embassyports.TxTicket, error)
+	SubmitLinkOrJobFn    func(ctx context.Context, op embassyports.LinkOrJobOp) (embassyports.TxTicket, error)
+	GetNodeFn            func(ctx context.Context, nodeID string) (embassyports.NodeRecord, error)
+	GetAgreementFn       func(ctx context.Context, agreementID string) (embassyports.AgreementOnChain, error)
 }
 
-func (m *IChainRegistry) OwnerOf(ctx context.Context, node string) (string, error) {
-	if m.OwnerOfFn != nil {
-		return m.OwnerOfFn(ctx, node)
+func (m *IChainRegistry) RegisterNode(ctx context.Context, in embassyports.NodeRegistration) (embassyports.TxTicket, error) {
+	if m.RegisterNodeFn != nil {
+		return m.RegisterNodeFn(ctx, in)
 	}
-	var r0 string
+	var r0 embassyports.TxTicket
 	return r0, embassyports.ErrNotImplemented
 }
 
-func (m *IChainRegistry) IsOfficer(ctx context.Context, node string, wallet string) (bool, error) {
-	if m.IsOfficerFn != nil {
-		return m.IsOfficerFn(ctx, node, wallet)
+func (m *IChainRegistry) UpdateNode(ctx context.Context, in embassyports.NodeRegistration) (embassyports.TxTicket, error) {
+	if m.UpdateNodeFn != nil {
+		return m.UpdateNodeFn(ctx, in)
 	}
-	var r0 bool
+	var r0 embassyports.TxTicket
 	return r0, embassyports.ErrNotImplemented
 }
 
-func (m *IChainRegistry) Node(ctx context.Context, node string) (embassyports.NodeRecord, error) {
-	if m.NodeFn != nil {
-		return m.NodeFn(ctx, node)
+func (m *IChainRegistry) SubmitProposal(ctx context.Context, in embassyports.ProposalTx) (embassyports.TxTicket, error) {
+	if m.SubmitProposalFn != nil {
+		return m.SubmitProposalFn(ctx, in)
+	}
+	var r0 embassyports.TxTicket
+	return r0, embassyports.ErrNotImplemented
+}
+
+func (m *IChainRegistry) SubmitDecision(ctx context.Context, agreementID string, decision embassyports.DecisionKind, officerSigOrReason []byte) (embassyports.TxTicket, error) {
+	if m.SubmitDecisionFn != nil {
+		return m.SubmitDecisionFn(ctx, agreementID, decision, officerSigOrReason)
+	}
+	var r0 embassyports.TxTicket
+	return r0, embassyports.ErrNotImplemented
+}
+
+func (m *IChainRegistry) SubmitCancellation(ctx context.Context, agreementID string, kind embassyports.CancellationKind) (embassyports.TxTicket, error) {
+	if m.SubmitCancellationFn != nil {
+		return m.SubmitCancellationFn(ctx, agreementID, kind)
+	}
+	var r0 embassyports.TxTicket
+	return r0, embassyports.ErrNotImplemented
+}
+
+func (m *IChainRegistry) SubmitLinkOrJob(ctx context.Context, op embassyports.LinkOrJobOp) (embassyports.TxTicket, error) {
+	if m.SubmitLinkOrJobFn != nil {
+		return m.SubmitLinkOrJobFn(ctx, op)
+	}
+	var r0 embassyports.TxTicket
+	return r0, embassyports.ErrNotImplemented
+}
+
+func (m *IChainRegistry) GetNode(ctx context.Context, nodeID string) (embassyports.NodeRecord, error) {
+	if m.GetNodeFn != nil {
+		return m.GetNodeFn(ctx, nodeID)
 	}
 	var r0 embassyports.NodeRecord
+	return r0, embassyports.ErrNotImplemented
+}
+
+func (m *IChainRegistry) GetAgreement(ctx context.Context, agreementID string) (embassyports.AgreementOnChain, error) {
+	if m.GetAgreementFn != nil {
+		return m.GetAgreementFn(ctx, agreementID)
+	}
+	var r0 embassyports.AgreementOnChain
 	return r0, embassyports.ErrNotImplemented
 }
 
@@ -377,54 +435,108 @@ func (m *IDashboardAPI) Handler() http.Handler {
 
 // IDraftValidator is a function-field mock of embassyports.IDraftValidator.
 type IDraftValidator struct {
-	ValidateFn func(ctx context.Context, templateHash string, body []byte) (embassyports.ValidationResult, error)
+	ValidateDraftFn func(ctx context.Context, draft []byte, templateHash string) (embassyports.ValidationReport, error)
+	CanonicalHashFn func(report []byte) (string, error)
 }
 
-func (m *IDraftValidator) Validate(ctx context.Context, templateHash string, body []byte) (embassyports.ValidationResult, error) {
-	if m.ValidateFn != nil {
-		return m.ValidateFn(ctx, templateHash, body)
+func (m *IDraftValidator) ValidateDraft(ctx context.Context, draft []byte, templateHash string) (embassyports.ValidationReport, error) {
+	if m.ValidateDraftFn != nil {
+		return m.ValidateDraftFn(ctx, draft, templateHash)
 	}
-	var r0 embassyports.ValidationResult
+	var r0 embassyports.ValidationReport
+	return r0, embassyports.ErrNotImplemented
+}
+
+func (m *IDraftValidator) CanonicalHash(report []byte) (string, error) {
+	if m.CanonicalHashFn != nil {
+		return m.CanonicalHashFn(report)
+	}
+	var r0 string
 	return r0, embassyports.ErrNotImplemented
 }
 
 // IFederation is a function-field mock of embassyports.IFederation.
 type IFederation struct {
-	PairFn       func(ctx context.Context, req embassyports.PairRequest) (embassyports.Peer, error)
-	GetPeerFn    func(ctx context.Context, wallet string) (embassyports.Peer, error)
-	ListPeersFn  func(ctx context.Context) ([]embassyports.Peer, error)
-	RevokePeerFn func(ctx context.Context, wallet string) error
+	PairPeerFn        func(ctx context.Context, endpoint string) (embassyports.PeerLink, error)
+	ConfirmPairingFn  func(ctx context.Context, peerWallet string) (embassyports.PeerLink, error)
+	RevokePeerFn      func(ctx context.Context, peerWallet string) error
+	ListDirectoryFn   func(ctx context.Context) ([]embassyports.NodeDirectoryEntry, error)
+	ProposeToolLinkFn func(ctx context.Context, peerWallet string, toolIDs []string) (embassyports.LinkRecord, error)
+	DecideToolLinkFn  func(ctx context.Context, linkID string, decision embassyports.DecisionKind, expectedScopeHash string) (embassyports.LinkRecord, error)
+	GrantToolsFn      func(ctx context.Context, linkID string, toolIDs []string) (embassyports.LinkRecord, error)
+	RevokeLinkFn      func(ctx context.Context, linkID string) (embassyports.LinkRecord, error)
+	DispatchJobFn     func(ctx context.Context, linkID string, toolID string, args json.RawMessage) (embassyports.JobRecord, error)
 }
 
-func (m *IFederation) Pair(ctx context.Context, req embassyports.PairRequest) (embassyports.Peer, error) {
-	if m.PairFn != nil {
-		return m.PairFn(ctx, req)
+func (m *IFederation) PairPeer(ctx context.Context, endpoint string) (embassyports.PeerLink, error) {
+	if m.PairPeerFn != nil {
+		return m.PairPeerFn(ctx, endpoint)
 	}
-	var r0 embassyports.Peer
+	var r0 embassyports.PeerLink
 	return r0, embassyports.ErrNotImplemented
 }
 
-func (m *IFederation) GetPeer(ctx context.Context, wallet string) (embassyports.Peer, error) {
-	if m.GetPeerFn != nil {
-		return m.GetPeerFn(ctx, wallet)
+func (m *IFederation) ConfirmPairing(ctx context.Context, peerWallet string) (embassyports.PeerLink, error) {
+	if m.ConfirmPairingFn != nil {
+		return m.ConfirmPairingFn(ctx, peerWallet)
 	}
-	var r0 embassyports.Peer
+	var r0 embassyports.PeerLink
 	return r0, embassyports.ErrNotImplemented
 }
 
-func (m *IFederation) ListPeers(ctx context.Context) ([]embassyports.Peer, error) {
-	if m.ListPeersFn != nil {
-		return m.ListPeersFn(ctx)
-	}
-	var r0 []embassyports.Peer
-	return r0, embassyports.ErrNotImplemented
-}
-
-func (m *IFederation) RevokePeer(ctx context.Context, wallet string) error {
+func (m *IFederation) RevokePeer(ctx context.Context, peerWallet string) error {
 	if m.RevokePeerFn != nil {
-		return m.RevokePeerFn(ctx, wallet)
+		return m.RevokePeerFn(ctx, peerWallet)
 	}
 	return embassyports.ErrNotImplemented
+}
+
+func (m *IFederation) ListDirectory(ctx context.Context) ([]embassyports.NodeDirectoryEntry, error) {
+	if m.ListDirectoryFn != nil {
+		return m.ListDirectoryFn(ctx)
+	}
+	var r0 []embassyports.NodeDirectoryEntry
+	return r0, embassyports.ErrNotImplemented
+}
+
+func (m *IFederation) ProposeToolLink(ctx context.Context, peerWallet string, toolIDs []string) (embassyports.LinkRecord, error) {
+	if m.ProposeToolLinkFn != nil {
+		return m.ProposeToolLinkFn(ctx, peerWallet, toolIDs)
+	}
+	var r0 embassyports.LinkRecord
+	return r0, embassyports.ErrNotImplemented
+}
+
+func (m *IFederation) DecideToolLink(ctx context.Context, linkID string, decision embassyports.DecisionKind, expectedScopeHash string) (embassyports.LinkRecord, error) {
+	if m.DecideToolLinkFn != nil {
+		return m.DecideToolLinkFn(ctx, linkID, decision, expectedScopeHash)
+	}
+	var r0 embassyports.LinkRecord
+	return r0, embassyports.ErrNotImplemented
+}
+
+func (m *IFederation) GrantTools(ctx context.Context, linkID string, toolIDs []string) (embassyports.LinkRecord, error) {
+	if m.GrantToolsFn != nil {
+		return m.GrantToolsFn(ctx, linkID, toolIDs)
+	}
+	var r0 embassyports.LinkRecord
+	return r0, embassyports.ErrNotImplemented
+}
+
+func (m *IFederation) RevokeLink(ctx context.Context, linkID string) (embassyports.LinkRecord, error) {
+	if m.RevokeLinkFn != nil {
+		return m.RevokeLinkFn(ctx, linkID)
+	}
+	var r0 embassyports.LinkRecord
+	return r0, embassyports.ErrNotImplemented
+}
+
+func (m *IFederation) DispatchJob(ctx context.Context, linkID string, toolID string, args json.RawMessage) (embassyports.JobRecord, error) {
+	if m.DispatchJobFn != nil {
+		return m.DispatchJobFn(ctx, linkID, toolID, args)
+	}
+	var r0 embassyports.JobRecord
+	return r0, embassyports.ErrNotImplemented
 }
 
 // IFileStore is a function-field mock of embassyports.IFileStore.
@@ -467,91 +579,67 @@ func (m *IFileStore) Delete(ctx context.Context, name string) error {
 
 // IFinalizedEvents is a function-field mock of embassyports.IFinalizedEvents.
 type IFinalizedEvents struct {
-	SubscribeFn func(ctx context.Context, f embassyports.EventFilter) (<-chan embassyports.ChainEvent, func())
+	SubscribeFn     func(ctx context.Context, eventTypes []string) (<-chan embassyports.ChainEvent, func())
+	GetCheckpointFn func(ctx context.Context) (uint64, error)
 }
 
-func (m *IFinalizedEvents) Subscribe(ctx context.Context, f embassyports.EventFilter) (<-chan embassyports.ChainEvent, func()) {
+func (m *IFinalizedEvents) Subscribe(ctx context.Context, eventTypes []string) (<-chan embassyports.ChainEvent, func()) {
 	if m.SubscribeFn != nil {
-		return m.SubscribeFn(ctx, f)
+		return m.SubscribeFn(ctx, eventTypes)
 	}
 	var r0 <-chan embassyports.ChainEvent
 	var r1 func()
 	return r0, r1
 }
 
-// IInboundEnvelope is a function-field mock of embassyports.IInboundEnvelope.
-type IInboundEnvelope struct {
-	ReceiveFn func(ctx context.Context, env embassyports.InboundEnvelope) (embassyports.Receipt, error)
+func (m *IFinalizedEvents) GetCheckpoint(ctx context.Context) (uint64, error) {
+	if m.GetCheckpointFn != nil {
+		return m.GetCheckpointFn(ctx)
+	}
+	var r0 uint64
+	return r0, embassyports.ErrNotImplemented
 }
 
-func (m *IInboundEnvelope) Receive(ctx context.Context, env embassyports.InboundEnvelope) (embassyports.Receipt, error) {
-	if m.ReceiveFn != nil {
-		return m.ReceiveFn(ctx, env)
+// IInboundEnvelope is a function-field mock of embassyports.IInboundEnvelope.
+type IInboundEnvelope struct {
+	HandleInboundEnvelopeFn func(ctx context.Context, envelope embassyports.EncryptedEnvelope, senderNodeID string) (embassyports.ReceiptAck, error)
+}
+
+func (m *IInboundEnvelope) HandleInboundEnvelope(ctx context.Context, envelope embassyports.EncryptedEnvelope, senderNodeID string) (embassyports.ReceiptAck, error) {
+	if m.HandleInboundEnvelopeFn != nil {
+		return m.HandleInboundEnvelopeFn(ctx, envelope, senderNodeID)
 	}
-	var r0 embassyports.Receipt
+	var r0 embassyports.ReceiptAck
 	return r0, embassyports.ErrNotImplemented
 }
 
 // IKeyringVault is a function-field mock of embassyports.IKeyringVault.
 type IKeyringVault struct {
-	UnlockFn          func(ctx context.Context, passphrase []byte) error
-	LockFn            func()
-	UnlockedFn        func() bool
-	PublicKeyFn       func(purpose embassyports.KeyPurpose) ([]byte, error)
-	SignFn            func(purpose embassyports.KeyPurpose, msg []byte) ([]byte, error)
-	MACFn             func(purpose embassyports.KeyPurpose, msg []byte) ([]byte, error)
-	SharedSecretFn    func(purpose embassyports.KeyPurpose, peerPublic []byte) ([]byte, error)
+	UnsealNodeKeyFn   func(ctx context.Context, passphrase []byte) error
+	SignFn            func(purpose embassyports.KeyPurpose, digest []byte) ([]byte, error)
+	SharedSecretFn    func(ephemeralPublicKey []byte) ([]byte, error)
 	SignTransactionFn func(digest [32]byte) ([]byte, error)
+	RotateKeysFn      func(ctx context.Context, reason embassyports.RotationReason) (int, error)
 }
 
-func (m *IKeyringVault) Unlock(ctx context.Context, passphrase []byte) error {
-	if m.UnlockFn != nil {
-		return m.UnlockFn(ctx, passphrase)
+func (m *IKeyringVault) UnsealNodeKey(ctx context.Context, passphrase []byte) error {
+	if m.UnsealNodeKeyFn != nil {
+		return m.UnsealNodeKeyFn(ctx, passphrase)
 	}
 	return embassyports.ErrNotImplemented
 }
 
-func (m *IKeyringVault) Lock() {
-	if m.LockFn != nil {
-		m.LockFn()
-	}
-}
-
-func (m *IKeyringVault) Unlocked() bool {
-	if m.UnlockedFn != nil {
-		return m.UnlockedFn()
-	}
-	var r0 bool
-	return r0
-}
-
-func (m *IKeyringVault) PublicKey(purpose embassyports.KeyPurpose) ([]byte, error) {
-	if m.PublicKeyFn != nil {
-		return m.PublicKeyFn(purpose)
-	}
-	var r0 []byte
-	return r0, embassyports.ErrNotImplemented
-}
-
-func (m *IKeyringVault) Sign(purpose embassyports.KeyPurpose, msg []byte) ([]byte, error) {
+func (m *IKeyringVault) Sign(purpose embassyports.KeyPurpose, digest []byte) ([]byte, error) {
 	if m.SignFn != nil {
-		return m.SignFn(purpose, msg)
+		return m.SignFn(purpose, digest)
 	}
 	var r0 []byte
 	return r0, embassyports.ErrNotImplemented
 }
 
-func (m *IKeyringVault) MAC(purpose embassyports.KeyPurpose, msg []byte) ([]byte, error) {
-	if m.MACFn != nil {
-		return m.MACFn(purpose, msg)
-	}
-	var r0 []byte
-	return r0, embassyports.ErrNotImplemented
-}
-
-func (m *IKeyringVault) SharedSecret(purpose embassyports.KeyPurpose, peerPublic []byte) ([]byte, error) {
+func (m *IKeyringVault) SharedSecret(ephemeralPublicKey []byte) ([]byte, error) {
 	if m.SharedSecretFn != nil {
-		return m.SharedSecretFn(purpose, peerPublic)
+		return m.SharedSecretFn(ephemeralPublicKey)
 	}
 	var r0 []byte
 	return r0, embassyports.ErrNotImplemented
@@ -565,98 +653,117 @@ func (m *IKeyringVault) SignTransaction(digest [32]byte) ([]byte, error) {
 	return r0, embassyports.ErrNotImplemented
 }
 
+func (m *IKeyringVault) RotateKeys(ctx context.Context, reason embassyports.RotationReason) (int, error) {
+	if m.RotateKeysFn != nil {
+		return m.RotateKeysFn(ctx, reason)
+	}
+	var r0 int
+	return r0, embassyports.ErrNotImplemented
+}
+
 // ILoreIngestion is a function-field mock of embassyports.ILoreIngestion.
 type ILoreIngestion struct {
-	IngestFn func(ctx context.Context, agreementID string, reportID string, body []byte) error
-	RemoveFn func(ctx context.Context, reportID string) error
+	ChunkVerifiedReportFn  func(ctx context.Context, reportID string, agreementID string) (embassyports.ChunkingResult, error)
+	RemoveReportFromLoreFn func(ctx context.Context, reportID string) error
 }
 
-func (m *ILoreIngestion) Ingest(ctx context.Context, agreementID string, reportID string, body []byte) error {
-	if m.IngestFn != nil {
-		return m.IngestFn(ctx, agreementID, reportID, body)
+func (m *ILoreIngestion) ChunkVerifiedReport(ctx context.Context, reportID string, agreementID string) (embassyports.ChunkingResult, error) {
+	if m.ChunkVerifiedReportFn != nil {
+		return m.ChunkVerifiedReportFn(ctx, reportID, agreementID)
 	}
-	return embassyports.ErrNotImplemented
+	var r0 embassyports.ChunkingResult
+	return r0, embassyports.ErrNotImplemented
 }
 
-func (m *ILoreIngestion) Remove(ctx context.Context, reportID string) error {
-	if m.RemoveFn != nil {
-		return m.RemoveFn(ctx, reportID)
+func (m *ILoreIngestion) RemoveReportFromLore(ctx context.Context, reportID string) error {
+	if m.RemoveReportFromLoreFn != nil {
+		return m.RemoveReportFromLoreFn(ctx, reportID)
 	}
 	return embassyports.ErrNotImplemented
 }
 
 // IMCPAdminService is a function-field mock of embassyports.IMCPAdminService.
 type IMCPAdminService struct {
-	ImportSpecFn    func(ctx context.Context, req embassyports.ImportRequest) (embassyports.ImportReport, error)
-	ListCatalogFn   func(ctx context.Context) ([]embassyports.ToolInfo, error)
-	SetToolPolicyFn func(ctx context.Context, toolID string, class embassyports.DataClass, agentEnabled bool) error
-	TestToolFn      func(ctx context.Context, toolID string, args json.RawMessage) (embassyports.ToolPreview, error)
+	ImportOpenAPISpecFn func(ctx context.Context, source embassyports.SpecSource, baseURI string, auth embassyports.ServiceAuth) (embassyports.ImportResult, error)
+	DiscoverServicesFn  func(ctx context.Context, cidrs []string, useDocker bool) ([]embassyports.CandidateSpec, error)
+	ListToolsFn         func(ctx context.Context, filter embassyports.ToolFilter) ([]embassyports.ToolDefinition, error)
+	ClassifyToolFn      func(ctx context.Context, toolID string, dataClass embassyports.DataClass, agentAllowed bool) (embassyports.ToolDefinition, error)
+	TestToolFn          func(ctx context.Context, toolID string, sampleArgs json.RawMessage) (embassyports.ToolTestResult, error)
 }
 
-func (m *IMCPAdminService) ImportSpec(ctx context.Context, req embassyports.ImportRequest) (embassyports.ImportReport, error) {
-	if m.ImportSpecFn != nil {
-		return m.ImportSpecFn(ctx, req)
+func (m *IMCPAdminService) ImportOpenAPISpec(ctx context.Context, source embassyports.SpecSource, baseURI string, auth embassyports.ServiceAuth) (embassyports.ImportResult, error) {
+	if m.ImportOpenAPISpecFn != nil {
+		return m.ImportOpenAPISpecFn(ctx, source, baseURI, auth)
 	}
-	var r0 embassyports.ImportReport
+	var r0 embassyports.ImportResult
 	return r0, embassyports.ErrNotImplemented
 }
 
-func (m *IMCPAdminService) ListCatalog(ctx context.Context) ([]embassyports.ToolInfo, error) {
-	if m.ListCatalogFn != nil {
-		return m.ListCatalogFn(ctx)
+func (m *IMCPAdminService) DiscoverServices(ctx context.Context, cidrs []string, useDocker bool) ([]embassyports.CandidateSpec, error) {
+	if m.DiscoverServicesFn != nil {
+		return m.DiscoverServicesFn(ctx, cidrs, useDocker)
 	}
-	var r0 []embassyports.ToolInfo
+	var r0 []embassyports.CandidateSpec
 	return r0, embassyports.ErrNotImplemented
 }
 
-func (m *IMCPAdminService) SetToolPolicy(ctx context.Context, toolID string, class embassyports.DataClass, agentEnabled bool) error {
-	if m.SetToolPolicyFn != nil {
-		return m.SetToolPolicyFn(ctx, toolID, class, agentEnabled)
+func (m *IMCPAdminService) ListTools(ctx context.Context, filter embassyports.ToolFilter) ([]embassyports.ToolDefinition, error) {
+	if m.ListToolsFn != nil {
+		return m.ListToolsFn(ctx, filter)
 	}
-	return embassyports.ErrNotImplemented
+	var r0 []embassyports.ToolDefinition
+	return r0, embassyports.ErrNotImplemented
 }
 
-func (m *IMCPAdminService) TestTool(ctx context.Context, toolID string, args json.RawMessage) (embassyports.ToolPreview, error) {
+func (m *IMCPAdminService) ClassifyTool(ctx context.Context, toolID string, dataClass embassyports.DataClass, agentAllowed bool) (embassyports.ToolDefinition, error) {
+	if m.ClassifyToolFn != nil {
+		return m.ClassifyToolFn(ctx, toolID, dataClass, agentAllowed)
+	}
+	var r0 embassyports.ToolDefinition
+	return r0, embassyports.ErrNotImplemented
+}
+
+func (m *IMCPAdminService) TestTool(ctx context.Context, toolID string, sampleArgs json.RawMessage) (embassyports.ToolTestResult, error) {
 	if m.TestToolFn != nil {
-		return m.TestToolFn(ctx, toolID, args)
+		return m.TestToolFn(ctx, toolID, sampleArgs)
 	}
-	var r0 embassyports.ToolPreview
+	var r0 embassyports.ToolTestResult
 	return r0, embassyports.ErrNotImplemented
 }
 
 // IMCPToolCaller is a function-field mock of embassyports.IMCPToolCaller.
 type IMCPToolCaller struct {
-	ListToolsFn func(ctx context.Context, scope embassyports.ScopeContext) ([]embassyports.ToolInfo, error)
-	CallToolFn  func(ctx context.Context, scope embassyports.ScopeContext, name string, args json.RawMessage) (embassyports.ToolResult, error)
+	ListAllowedToolsFn func(ctx context.Context, assignmentID string) ([]embassyports.ToolDefinition, error)
+	CallToolFn         func(ctx context.Context, runID string, toolID string, args json.RawMessage) (embassyports.ToolExecutionResult, error)
 }
 
-func (m *IMCPToolCaller) ListTools(ctx context.Context, scope embassyports.ScopeContext) ([]embassyports.ToolInfo, error) {
-	if m.ListToolsFn != nil {
-		return m.ListToolsFn(ctx, scope)
+func (m *IMCPToolCaller) ListAllowedTools(ctx context.Context, assignmentID string) ([]embassyports.ToolDefinition, error) {
+	if m.ListAllowedToolsFn != nil {
+		return m.ListAllowedToolsFn(ctx, assignmentID)
 	}
-	var r0 []embassyports.ToolInfo
+	var r0 []embassyports.ToolDefinition
 	return r0, embassyports.ErrNotImplemented
 }
 
-func (m *IMCPToolCaller) CallTool(ctx context.Context, scope embassyports.ScopeContext, name string, args json.RawMessage) (embassyports.ToolResult, error) {
+func (m *IMCPToolCaller) CallTool(ctx context.Context, runID string, toolID string, args json.RawMessage) (embassyports.ToolExecutionResult, error) {
 	if m.CallToolFn != nil {
-		return m.CallToolFn(ctx, scope, name, args)
+		return m.CallToolFn(ctx, runID, toolID, args)
 	}
-	var r0 embassyports.ToolResult
+	var r0 embassyports.ToolExecutionResult
 	return r0, embassyports.ErrNotImplemented
 }
 
 // IOutboxService is a function-field mock of embassyports.IOutboxService.
 type IOutboxService struct {
-	ListEnvelopesFn func(ctx context.Context, f embassyports.EnvelopeFilter) ([]embassyports.Envelope, error)
+	ListEnvelopesFn func(ctx context.Context, filter embassyports.EnvelopeFilter) (embassyports.Page[embassyports.EnvelopeStatus], error)
 	RetryEnvelopeFn func(ctx context.Context, envelopeID string) error
 }
 
-func (m *IOutboxService) ListEnvelopes(ctx context.Context, f embassyports.EnvelopeFilter) ([]embassyports.Envelope, error) {
+func (m *IOutboxService) ListEnvelopes(ctx context.Context, filter embassyports.EnvelopeFilter) (embassyports.Page[embassyports.EnvelopeStatus], error) {
 	if m.ListEnvelopesFn != nil {
-		return m.ListEnvelopesFn(ctx, f)
+		return m.ListEnvelopesFn(ctx, filter)
 	}
-	var r0 []embassyports.Envelope
+	var r0 embassyports.Page[embassyports.EnvelopeStatus]
 	return r0, embassyports.ErrNotImplemented
 }
 
@@ -707,47 +814,59 @@ func (m *IRepository) WithTx(ctx context.Context, fn func(tx embassyports.RepoTx
 
 // IRunTrigger is a function-field mock of embassyports.IRunTrigger.
 type IRunTrigger struct {
-	TriggerFn func(ctx context.Context, assignmentID string, mode embassyports.RunMode, note string) (string, error)
-	DryRunFn  func(ctx context.Context, assignmentID string) (embassyports.DryRunResult, error)
+	BindAgentFn         func(ctx context.Context, in embassyports.BindAgentInput) (embassyports.Assignment, error)
+	TriggerAssignmentFn func(ctx context.Context, assignmentID string, mode embassyports.RunMode) (embassyports.RunExecution, error)
+	GetRunStatusFn      func(ctx context.Context, runID string) (embassyports.RunStatus, error)
 }
 
-func (m *IRunTrigger) Trigger(ctx context.Context, assignmentID string, mode embassyports.RunMode, note string) (string, error) {
-	if m.TriggerFn != nil {
-		return m.TriggerFn(ctx, assignmentID, mode, note)
+func (m *IRunTrigger) BindAgent(ctx context.Context, in embassyports.BindAgentInput) (embassyports.Assignment, error) {
+	if m.BindAgentFn != nil {
+		return m.BindAgentFn(ctx, in)
 	}
-	var r0 string
+	var r0 embassyports.Assignment
 	return r0, embassyports.ErrNotImplemented
 }
 
-func (m *IRunTrigger) DryRun(ctx context.Context, assignmentID string) (embassyports.DryRunResult, error) {
-	if m.DryRunFn != nil {
-		return m.DryRunFn(ctx, assignmentID)
+func (m *IRunTrigger) TriggerAssignment(ctx context.Context, assignmentID string, mode embassyports.RunMode) (embassyports.RunExecution, error) {
+	if m.TriggerAssignmentFn != nil {
+		return m.TriggerAssignmentFn(ctx, assignmentID, mode)
 	}
-	var r0 embassyports.DryRunResult
+	var r0 embassyports.RunExecution
+	return r0, embassyports.ErrNotImplemented
+}
+
+func (m *IRunTrigger) GetRunStatus(ctx context.Context, runID string) (embassyports.RunStatus, error) {
+	if m.GetRunStatusFn != nil {
+		return m.GetRunStatusFn(ctx, runID)
+	}
+	var r0 embassyports.RunStatus
 	return r0, embassyports.ErrNotImplemented
 }
 
 // ISSEStream is a function-field mock of embassyports.ISSEStream.
 type ISSEStream struct {
-	ServeEventsFn func(w http.ResponseWriter, r *http.Request)
+	StreamEventsFn func(ctx context.Context, lastEventID string) (<-chan embassyports.NodeEvent, func(), error)
 }
 
-func (m *ISSEStream) ServeEvents(w http.ResponseWriter, r *http.Request) {
-	if m.ServeEventsFn != nil {
-		m.ServeEventsFn(w, r)
+func (m *ISSEStream) StreamEvents(ctx context.Context, lastEventID string) (<-chan embassyports.NodeEvent, func(), error) {
+	if m.StreamEventsFn != nil {
+		return m.StreamEventsFn(ctx, lastEventID)
 	}
+	var r0 <-chan embassyports.NodeEvent
+	var r1 func()
+	return r0, r1, embassyports.ErrNotImplemented
 }
 
 // IToolScopeVerifier is a function-field mock of embassyports.IToolScopeVerifier.
 type IToolScopeVerifier struct {
-	IsToolInScopeFn func(ctx context.Context, scope embassyports.ScopeContext, toolName string) (bool, error)
+	IsToolInScopeFn func(ctx context.Context, caller embassyports.CallerContext, toolID string) (embassyports.ScopeDecision, error)
 }
 
-func (m *IToolScopeVerifier) IsToolInScope(ctx context.Context, scope embassyports.ScopeContext, toolName string) (bool, error) {
+func (m *IToolScopeVerifier) IsToolInScope(ctx context.Context, caller embassyports.CallerContext, toolID string) (embassyports.ScopeDecision, error) {
 	if m.IsToolInScopeFn != nil {
-		return m.IsToolInScopeFn(ctx, scope, toolName)
+		return m.IsToolInScopeFn(ctx, caller, toolID)
 	}
-	var r0 bool
+	var r0 embassyports.ScopeDecision
 	return r0, embassyports.ErrNotImplemented
 }
 

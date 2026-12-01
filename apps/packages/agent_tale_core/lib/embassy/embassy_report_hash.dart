@@ -1,6 +1,6 @@
 /// Report content hash (F-EXE-08), byte-identical with Go
 /// `canon.ReportContentHash` through the `report_content` vectors in
-/// `services/shared/pkg/canon/testdata/vectors.json`.
+/// `contracts/test/vectors/canon.json`.
 ///
 /// - `json`: SHA-256 over the JCS form of the body;
 /// - `csv` / `text`: SHA-256 over the normalised text (leading BOM dropped,

@@ -12,6 +12,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"github.com/agenttale/shared/pkg/elog"
 	"io"
 	"math/big"
 	"net"
@@ -128,6 +129,9 @@ func (e *EdgeReverseProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	r.Header.Set(HeaderRequestID, reqID)
 	w.Header().Set(HeaderRequestID, reqID)
 	r = r.WithContext(WithRequestID(r.Context(), reqID))
+	// trace_id for structured logs (F-FND-04): the W3C traceparent trace-id,
+	// or a fresh one.
+	r = r.WithContext(elog.WithTraceID(r.Context(), elog.TraceIDFromHeader(r.Header)))
 
 	// 2. Strip any spoofed identity headers before anything else can read them.
 	stripIdentityHeaders(r.Header)

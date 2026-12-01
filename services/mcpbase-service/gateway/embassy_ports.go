@@ -399,8 +399,8 @@ func (p *recorderAuditPort) queryBackendPage(ctx context.Context, b AuditBackend
 	return out, nil
 }
 
-func auditQuery(eventType, actor, from, to string) (embassyports.AuditQuery, error) {
-	q := embassyports.AuditQuery{EventType: eventType, Actor: actor}
+func auditQuery(eventType, actor, from, to string) (embassyports.AuditFilter, error) {
+	q := embassyports.AuditFilter{EventType: eventType, Actor: actor}
 	fromMs, err := parseAuditTime(from)
 	if err != nil {
 		return q, NewCatalogError(ErrCodeBadRequest, "from: "+err.Error())

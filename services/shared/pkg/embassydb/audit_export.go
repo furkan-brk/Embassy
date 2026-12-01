@@ -98,7 +98,7 @@ func decodeCSV(s string) ([]embassyports.AuditEntry, error) {
 
 // ExportSigned exports the entries matching q (oldest first) in format and
 // signs the manifest with the vault's peer-ed25519 key.
-func (l *AuditLog) ExportSigned(ctx context.Context, q embassyports.AuditQuery, format string, signer ExportSigner) (SignedExport, error) {
+func (l *AuditLog) ExportSigned(ctx context.Context, q embassyports.AuditFilter, format string, signer ExportSigner) (SignedExport, error) {
 	if format == "" {
 		format = "json"
 	}

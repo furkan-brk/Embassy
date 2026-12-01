@@ -72,20 +72,20 @@ func TestAuditLog_ChainAppendQueryVerify(t *testing.T) {
 		if res, _ := l.Verify(ctx, 3, 4); !res.Valid || res.CheckedCount != 2 {
 			t.Fatalf("sub-range: %+v", res)
 		}
-		got, _ := l.Query(ctx, embassyports.AuditQuery{EventType: "LOGIN"})
+		got, _ := l.Query(ctx, embassyports.AuditFilter{EventType: "LOGIN"})
 		if len(got) != 3 || got[0].Idx != 1 || got[0].PayloadRefs["n"] != "0" {
 			t.Fatalf("query: %+v", got)
 		}
-		if got, _ := l.Query(ctx, embassyports.AuditQuery{Actor: "0xABC", Limit: 2}); len(got) != 2 {
+		if got, _ := l.Query(ctx, embassyports.AuditFilter{Actor: "0xABC", Limit: 2}); len(got) != 2 {
 			t.Fatalf("actor/limit: %d", len(got))
 		}
-		if page, _ := l.Query(ctx, embassyports.AuditQuery{AfterIdx: 1, Limit: 2}); len(page) != 2 || page[0].Idx != 2 || page[1].Idx != 3 {
+		if page, _ := l.Query(ctx, embassyports.AuditFilter{AfterIdx: 1, Limit: 2}); len(page) != 2 || page[0].Idx != 2 || page[1].Idx != 3 {
 			t.Fatalf("page: %+v", page)
 		}
 		if after, _ := l.After(ctx, 3, 10); len(after) != 2 || after[0].Idx != 4 {
 			t.Fatalf("after: %+v", after)
 		}
-		if raw, err := l.Export(ctx, embassyports.AuditQuery{}); err != nil || !strings.Contains(string(raw), `"entry_hash"`) {
+		if raw, err := l.Export(ctx, embassyports.AuditFilter{}); err != nil || !strings.Contains(string(raw), `"entry_hash"`) {
 			t.Fatalf("export: %v", err)
 		}
 		// The database refuses edits outright (append-only triggers).
@@ -230,7 +230,7 @@ func TestAuditLog_SignedExportJSONAndCSV(t *testing.T) {
 		v := newVault(t)
 		pub, _ := v.PublicKey(embassyports.PurposePeerSigning)
 		for _, f := range []string{"json", "csv"} {
-			b, err := l.ExportSigned(ctx, embassyports.AuditQuery{}, f, v)
+			b, err := l.ExportSigned(ctx, embassyports.AuditFilter{}, f, v)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -262,11 +262,11 @@ func TestAuditLog_SignedExportJSONAndCSV(t *testing.T) {
 				t.Fatalf("%s: swapped key verified", f)
 			}
 		}
-		if _, err := l.ExportSigned(ctx, embassyports.AuditQuery{}, "xml", v); !errors.Is(err, ErrExportFormat) {
+		if _, err := l.ExportSigned(ctx, embassyports.AuditFilter{}, "xml", v); !errors.Is(err, ErrExportFormat) {
 			t.Fatalf("format: %v", err)
 		}
 		v.Lock()
-		if _, err := l.ExportSigned(ctx, embassyports.AuditQuery{}, "json", v); err == nil {
+		if _, err := l.ExportSigned(ctx, embassyports.AuditFilter{}, "json", v); err == nil {
 			t.Fatal("locked vault signed an export")
 		}
 	})

@@ -137,7 +137,7 @@ func TestProjection_FullLifecycleExactlyOnce(t *testing.T) {
 			reg, agr := mustABI(t, registryEventsABI), mustABI(t, agreementEventsABI)
 			m := &logMaker{t: t}
 			bus := NewEventBus(64)
-			ch, cancel := bus.Subscribe(context.Background(), embassyports.EventFilter{})
+			ch, cancel := bus.Subscribe(context.Background(), nil)
 			defer cancel()
 			roleChanges := 0
 			p := &Projector{DB: db, ChainID: 10143, Registry: regAddr, Agreements: agrAddr, Bus: bus,
@@ -162,6 +162,9 @@ func TestProjection_FullLifecycleExactlyOnce(t *testing.T) {
 			for _, l := range logs {
 				require.NoError(t, p.Handle(ctx, l))
 			}
+			cp, err := bus.GetCheckpoint(ctx)
+			require.NoError(t, err)
+			require.EqualValues(t, 17, cp, "GetCheckpoint is the highest published block")
 			// Replay the whole window (a crash between handler and checkpoint): nothing changes.
 			for _, l := range logs {
 				require.NoError(t, p.Handle(ctx, l))
@@ -314,8 +317,8 @@ func TestEventPayload_IsReadableJSON(t *testing.T) {
 func TestEventBus_FilterDropAndCancel(t *testing.T) {
 	bus := NewEventBus(1)
 	ctx, stop := context.WithCancel(context.Background())
-	all, cancelAll := bus.Subscribe(context.Background(), embassyports.EventFilter{})
-	only, _ := bus.Subscribe(ctx, embassyports.EventFilter{Events: []string{"officerset"}})
+	all, cancelAll := bus.Subscribe(context.Background(), nil)
+	only, _ := bus.Subscribe(ctx, []string{"officerset"})
 	bus.Publish(embassyports.ChainEvent{Event: "OfficerSet"})
 	bus.Publish(embassyports.ChainEvent{Event: "AgreementAccepted"}) // `all` is full → dropped
 	require.Equal(t, "OfficerSet", (<-all).Event)
@@ -335,4 +338,13 @@ func TestEventBus_FilterDropAndCancel(t *testing.T) {
 		}
 	}, time.Second, 5*time.Millisecond)
 	bus.Publish(embassyports.ChainEvent{Event: "OfficerSet"}) // no subscribers: no panic
+}
+
+func TestEventBus_CheckpointSource(t *testing.T) {
+	bus := NewEventBus(1)
+	bus.Checkpoint = func(context.Context) (uint64, error) { return 42, nil }
+	bus.Publish(embassyports.ChainEvent{BlockNumber: 7})
+	cp, err := bus.GetCheckpoint(context.Background())
+	require.NoError(t, err)
+	require.EqualValues(t, 42, cp, "a configured source wins over the in-process high-water mark")
 }

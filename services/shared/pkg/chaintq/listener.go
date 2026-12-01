@@ -183,6 +183,16 @@ func (l *Listener) ownAddress(a common.Address) bool {
 	return false
 }
 
+// LastProcessed is the last fully handled block (checkpoint − 1; 0 before
+// the first window). EventBus.Checkpoint can use it for GetCheckpoint.
+func (l *Listener) LastProcessed(_ context.Context) (uint64, error) {
+	next, err := l.nextBlock()
+	if err != nil || next == 0 {
+		return 0, err
+	}
+	return next - 1, nil
+}
+
 func (l *Listener) nextBlock() (uint64, error) {
 	var cp models.ChainCheckpoint
 	err := l.db.Where("name = ?", l.cfg.Name).Take(&cp).Error

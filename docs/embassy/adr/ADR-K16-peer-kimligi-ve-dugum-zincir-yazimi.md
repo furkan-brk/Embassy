@@ -1,8 +1,10 @@
 # ADR-K16 — Peer istek kimliği düğüm cüzdanıyla; düğüm zincire kendi kasasından yazar
 
 ```
-Durum      : ÖNERİLDİ — 25 Kasım 2026 (ekip onayı bekliyor; F-FED-01, F-FED-05..08, F-STO-08)
-Kayıt      : Furkan Berk (kayda geçiren)
+Durum      : KABUL EDİLDİ — 1 Aralık 2026 (S0 varsayılan kuralı: K04–K14 gibi, ekip itirazı
+             gelmediği için önerilen karar geçerli sayıldı — F-FND-09 §6; kod bu karara göre
+             yazıldı)
+Kayıt      : Furkan Berk (kayda geçiren). Ekip itiraz ederse ADR güncellenir, karar yeniden açılır.
 İlgili     : plan §6.4, §7; ADR-K01, ADR-K02, ADR-K10; docs/rfc/zincir-federasyonu.md
 Etkilenen  : shared/pkg/embassyfed, mcpbase-service cmd/mcpbase (node_fed.go, node_audit.go, node_chain.go)
 ```

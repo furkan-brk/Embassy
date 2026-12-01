@@ -117,8 +117,12 @@ ve model `get_remote_job` ile sorar. Link kapsamı, operatör politikası ve kar
 
 ## Depolama katmanı (dalga 2: F-FND-02, F-STO-01..05)
 
-- **Sözleşmeler:** `shared/pkg/embassyports` — SDD adlarıyla 23 arayüz + DTO + typed hata; `mocks/` `go generate` ile
-  üretilir, eskiyse test kırılır. İmzalar plandan/koddan; SDD Bölüm 4 ile karşılaştırılmadı.
+- **Sözleşmeler:** `shared/pkg/embassyports` — SDD Bölüm 4'ün 22 arayüzü metot adı ve parametresiyle birebir
+  (`docs/embassy/kaynak/SDD_Embassy_v3.pdf`, Tablo 13–35) + 3 iç arayüz (IRepairPrompt, IFileStore, IBlobStore),
+  DTO + typed hata (SDD tablo sırasıyla). `sdd_test.go` metot kümelerini SDD'ye kilitler; sapmalar README
+  "SDD'den sapmalar"da. `mocks/` `go generate` ile üretilir, eskiyse test kırılır. Uygulayanlar: `embassydb.AuditPort`,
+  `embassyfed.StatePort`, `chain.RegistryPort`, `chaintq.EventBus`, `keyring.Vault`, `embassy.OutboxPort`,
+  `embassyjobs.ScopeVerifier`, `embassydb.Repository`; bağlanmamış SDD metotları `ErrNotImplemented` (EPIC 0 kapanışı, v3.212).
 - **Şema:** `shared/pkg/embassydb/migrations/0001_init.sql` — plan §4'ün 20 tablosu + `embassy_audit_anchors` (ADR-K07),
   hepsi `embassy_` önekli. Sahibi SQL; bu tablolar AutoMigrate'e **eklenmez**. Audit tabloları tetikleyiciyle append-only
   (Postgres'te TRUNCATE dahil).

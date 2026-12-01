@@ -1,27 +1,13 @@
 // Shared fixtures + pure helpers for the Embassy* test suites.
 const { ethers } = require("hardhat");
 
+const { canonicalize: jcs } = require("./jcs");
+
 const ZERO = ethers.ZeroHash;
 const h = (s) => ethers.keccak256(ethers.toUtf8Bytes(s));
 
-/**
- * RFC 8785 (JCS) canonical JSON for the value shapes the scope hash uses: objects with
- * string keys, arrays, strings and safe integers. Keys are sorted by UTF-16 code units
- * (JS default sort) and strings are serialised exactly like JSON.stringify, which JCS
- * mandates (ECMAScript serialisation). Floats are rejected — the scope format has none.
- */
-function jcs(value) {
-  if (value === null || typeof value === "boolean" || typeof value === "string") {
-    return JSON.stringify(value);
-  }
-  if (typeof value === "number") {
-    if (!Number.isSafeInteger(value)) throw new Error("jcs: only safe integers supported");
-    return JSON.stringify(value);
-  }
-  if (Array.isArray(value)) return "[" + value.map(jcs).join(",") + "]";
-  const keys = Object.keys(value).sort();
-  return "{" + keys.map((k) => JSON.stringify(k) + ":" + jcs(value[k])).join(",") + "}";
-}
+// RFC 8785 (JCS) comes from ./jcs, the one JS implementation the canon
+// vectors (vectors/canon.json) check against Go and Dart (F-FND-05).
 
 /** ADR §4: scopeHash = keccak256(JCS({"v":1,"tools":[sorted, deduplicated]})). */
 function scopeCanonical(tools) {

@@ -8,7 +8,7 @@ const path = require("path");
 const { canonicalize } = require("./helpers/jcs");
 
 const vectors = JSON.parse(
-  fs.readFileSync(path.join(__dirname, "../../services/shared/pkg/canon/testdata/vectors.json"), "utf8"),
+  fs.readFileSync(path.join(__dirname, "vectors", "canon.json"), "utf8"),
 );
 const sha256 = (s) => crypto.createHash("sha256").update(Buffer.from(s, "utf8")).digest();
 

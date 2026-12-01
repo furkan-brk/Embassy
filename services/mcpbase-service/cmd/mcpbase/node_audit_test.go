@@ -162,7 +162,7 @@ func TestNodeAudit_ChainedLogThroughEmbassyctlAndDashboard(t *testing.T) {
 	if code != 3 || !strings.Contains(out, `"valid":false`) || !strings.Contains(out, `"firstBrokenIdx":2`) {
 		t.Fatalf("tamper not reported: %d %s", code, out)
 	}
-	if last, _ := n.auditLog.Query(ctx, embassyports.AuditQuery{EventType: gateway.AuditEventIntegrityFailure}); len(last) != 1 {
+	if last, _ := n.auditLog.Query(ctx, embassyports.AuditFilter{EventType: gateway.AuditEventIntegrityFailure}); len(last) != 1 {
 		t.Fatalf("INTEGRITY_FAILURE not audited: %d", len(last))
 	}
 }
@@ -210,8 +210,8 @@ func TestNodeAudit_IntegrityMonitorHoldsDelivery(t *testing.T) {
 	if h := n.deliveryHold(); !strings.Contains(h, "entry 2") {
 		t.Fatalf("hold = %q", h)
 	}
-	alerts, _ := n.auditLog.Query(ctx, embassyports.AuditQuery{EventType: gateway.AuditEventHealthAlert})
-	fails, _ := n.auditLog.Query(ctx, embassyports.AuditQuery{EventType: gateway.AuditEventIntegrityFailure})
+	alerts, _ := n.auditLog.Query(ctx, embassyports.AuditFilter{EventType: gateway.AuditEventHealthAlert})
+	fails, _ := n.auditLog.Query(ctx, embassyports.AuditFilter{EventType: gateway.AuditEventIntegrityFailure})
 	if len(alerts) != 1 || len(fails) != 1 || alerts[0].PayloadRefs["component"] != "audit" {
 		t.Fatalf("alerts %d failures %d", len(alerts), len(fails))
 	}
