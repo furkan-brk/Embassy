@@ -1,6 +1,6 @@
 # Embassy iki düğümlü demo ortamı (F-FND-08)
 
-Demo, katalogdan üretilen `embassy-two-node` profiliyle kalkar (`deployment/catalog` → `tools/render` → `deployment/out-embassy/compose.generated.yaml`; elle compose yazılmaz):
+Demo, katalogdan üretilen `embassy-two-node` profiliyle kalkar (`dev/deployment/catalog` → `tools/render` → `dev/deployment/out-embassy/compose.generated.yaml`; elle compose yazılmaz):
 
 - **embassy-node-b** (Kuzey Logistics): WMS araçları ve yerel AI ile sağlayıcı düğüm.
 - **embassy-node-a** (NovaRetail): yalnız istek yapan düğüm, yerel LLM yok (K-12).
@@ -28,9 +28,9 @@ Komut `dev/embassy/certs/` altına `ca.pem` ve her düğüm için `<düğüm>.pe
 
 ```bash
 task demo:up                         # render + up; ya da elle:
-go run ./tools/render --profile embassy-two-node --out deployment/out-embassy
-docker compose -f deployment/out-embassy/compose.generated.yaml --env-file dev/embassy/example.env up -d --build
-docker compose -f deployment/out-embassy/compose.generated.yaml --profile chain up -d    # + yerel zincir
+go run ./tools/render --profile embassy-two-node --out dev/deployment/out-embassy
+docker compose -f dev/deployment/out-embassy/compose.generated.yaml --env-file dev/embassy/example.env up -d --build
+docker compose -f dev/deployment/out-embassy/compose.generated.yaml --profile chain up -d    # + yerel zincir
 ```
 
 Host portları yalnız `127.0.0.1`'e bağlanır:
@@ -78,7 +78,7 @@ docker compose -f dev/embassy/docker-compose.local-ai.yml up -d --build && bash 
 - Teslimat notlarına 200 sentinel (`SNTL-…`) gömülür ve `embassy_wms_data` volume'ündeki `/data/sentinels.txt`'e yazılır. Sızıntı testi (F-TST-03) bu değerleri düğümden çıkan trafikte ve loglarda arar:
 
 ```bash
-docker compose -f deployment/out-embassy/compose.generated.yaml exec wms-sim cat /data/sentinels.txt
+docker compose -f dev/deployment/out-embassy/compose.generated.yaml exec wms-sim cat /data/sentinels.txt
 ```
 
 wms-sim testleri: `cd dev/embassy/wms-sim && go test ./...` (Go stdlib, OAS 3.1; `-seed`, `-rows` bayrakları)

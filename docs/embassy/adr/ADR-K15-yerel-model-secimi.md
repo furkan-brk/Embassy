@@ -6,7 +6,7 @@ Durum      : KABUL EDİLDİ — 1 Aralık 2026 (S0 varsayılan kuralı: K04–K1
              yazıldı)
 Kayıt      : Furkan Berk (kayda geçiren). Ekip itiraz ederse ADR güncellenir, karar yeniden açılır.
 İlgili     : plan §3.5, §16.3 (EMBASSY_LLM_MODEL), F-EXE-01, F-FND-08, ADR-K09, ADR-K12
-Etkilenen  : dev/embassy/local-ai/, deployment/targets/compose/components/{ollama,embassy-node-b}.yaml
+Etkilenen  : dev/embassy/local-ai/, dev/deployment/targets/compose/components/{ollama,embassy-node-b}.yaml
 ```
 
 ## 1. Bağlam

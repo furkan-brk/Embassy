@@ -1,7 +1,7 @@
 # Embassy node A — NovaRetail, a pure requester with no local LLM (K-12).
 service:
   build:
-    context: ${SERVICES_DIR:-../../services}
+    context: ${SERVICES_DIR:-../../../services}
     dockerfile: mcpbase-service/Dockerfile
   container_name: embassy_node_a
   hostname: embassy-node-a
@@ -39,7 +39,7 @@ service:
   - 127.0.0.1:${EMBASSY_A_API_PORT:-8444}:8443
   volumes:
   - embassy_node_a_data:/data
-  - ${EMBASSY_DEV_DIR:-../../dev/embassy}/certs:/certs:ro
+  - ${EMBASSY_DEV_DIR:-../../../dev/embassy}/certs:/certs:ro
   networks:
     net-a: {}
     peer-net:

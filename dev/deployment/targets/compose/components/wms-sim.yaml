@@ -2,7 +2,7 @@
 # planted sentinels land in /data/sentinels.txt for the leak test (F-TST-03).
 service:
   build:
-    context: ${EMBASSY_DEV_DIR:-../../dev/embassy}/wms-sim
+    context: ${EMBASSY_DEV_DIR:-../../../dev/embassy}/wms-sim
     dockerfile: Dockerfile
   container_name: embassy_wms_sim
   environment:
