@@ -3,7 +3,7 @@
 # bound to 127.0.0.1 only.
 service:
   build:
-    context: ${SERVICES_DIR:-../../services}
+    context: ${SERVICES_DIR:-../../../services}
     dockerfile: mcpbase-service/Dockerfile
   container_name: embassy_node_b
   hostname: embassy-node-b
@@ -49,7 +49,7 @@ service:
   - 127.0.0.1:${EMBASSY_B_API_PORT:-8443}:8443
   volumes:
   - embassy_node_b_data:/data
-  - ${EMBASSY_DEV_DIR:-../../dev/embassy}/certs:/certs:ro
+  - ${EMBASSY_DEV_DIR:-../../../dev/embassy}/certs:/certs:ro
   depends_on:
     ollama:
       condition: service_healthy

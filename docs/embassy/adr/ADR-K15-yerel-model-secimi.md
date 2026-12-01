@@ -4,7 +4,7 @@
 Durum      : ÖNERİLDİ — 25 Kasım 2026 (ekip onayı bekliyor; F-FND-08)
 Kayıt      : Furkan Berk (kayda geçiren)
 İlgili     : plan §3.5, §16.3 (EMBASSY_LLM_MODEL), F-EXE-01, F-FND-08, ADR-K09, ADR-K12
-Etkilenen  : dev/embassy/local-ai/, deployment/targets/compose/components/{ollama,embassy-node-b}.yaml
+Etkilenen  : dev/embassy/local-ai/, dev/deployment/targets/compose/components/{ollama,embassy-node-b}.yaml
 ```
 
 ## 1. Bağlam
