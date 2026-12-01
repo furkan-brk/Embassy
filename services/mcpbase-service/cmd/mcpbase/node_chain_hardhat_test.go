@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -38,6 +39,41 @@ import (
 // only pays the fresh vault wallet's gas.
 const hardhatFunder = "ac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
 
+// Live-chain overrides (dev/embassy/testnet-check.sh). Unset, the tests run
+// against a local Hardhat node exactly as before.
+//
+//	EMBASSY_TEST_CHAIN_ID       chain id (default 31337)
+//	EMBASSY_TEST_FUNDER_KEY     key that funds the node wallets (default Hardhat #0)
+//	EMBASSY_TEST_FUND_WEI       amount per node wallet (default 1e18)
+//	EMBASSY_TEST_TIMEOUT_SCALE  multiplies every wait (default 1)
+func testChainID() int64 {
+	if id, err := strconv.ParseInt(strings.TrimSpace(os.Getenv("EMBASSY_TEST_CHAIN_ID")), 10, 64); err == nil && id > 0 {
+		return id
+	}
+	return 31337
+}
+
+func testFunderKey() string {
+	if k := strings.TrimPrefix(strings.TrimSpace(os.Getenv("EMBASSY_TEST_FUNDER_KEY")), "0x"); k != "" {
+		return k
+	}
+	return hardhatFunder
+}
+
+func testFundWei() *big.Int {
+	if v, ok := new(big.Int).SetString(strings.TrimSpace(os.Getenv("EMBASSY_TEST_FUND_WEI")), 10); ok && v.Sign() > 0 {
+		return v
+	}
+	return new(big.Int).Mul(big.NewInt(1e18), big.NewInt(1))
+}
+
+func testTimeout(d time.Duration) time.Duration {
+	if s, err := strconv.Atoi(strings.TrimSpace(os.Getenv("EMBASSY_TEST_TIMEOUT_SCALE"))); err == nil && s > 1 {
+		return d * time.Duration(s)
+	}
+	return d
+}
+
 func TestHardhat_SetupWizardRegistersWithVaultWallet(t *testing.T) {
 	hardhatRegisteredNode(t)
 }
@@ -63,7 +99,7 @@ func hardhatRegisteredNodeOwner(t *testing.T) (*nodeAPI, *ecdsa.PrivateKey) {
 	clearKeyEnv(t)
 	t.Setenv("MONAD_RPC_URL", rpcURL)
 	t.Setenv("EMBASSY_REGISTRY_ADDRESS", registry)
-	t.Setenv("MONAD_CHAIN_ID", "31337")
+	t.Setenv("MONAD_CHAIN_ID", strconv.FormatInt(testChainID(), 10))
 
 	n, err := newNodeAPI()
 	if err != nil {
@@ -121,7 +157,7 @@ func hardhatRegisteredNodeOwner(t *testing.T) (*nodeAPI, *ecdsa.PrivateKey) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("register: %d %s", rec.Code, rec.Body)
 	}
-	deadlineAt := time.Now().Add(30 * time.Second)
+	deadlineAt := time.Now().Add(testTimeout(30 * time.Second))
 	for n.wizard.Status().State != gateway.SetupStateRegistered {
 		if time.Now().After(deadlineAt) {
 			t.Fatalf("not registered: %+v", n.wizard.Status())
@@ -189,22 +225,26 @@ func fund(t *testing.T, ctx context.Context, rpcURL string, to common.Address) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	key, _ := crypto.HexToECDSA(hardhatFunder)
+	key, err := crypto.HexToECDSA(testFunderKey())
+	if err != nil {
+		t.Fatal("funder key: invalid hex")
+	}
 	from := crypto.PubkeyToAddress(key.PublicKey)
 	nonce, err := ec.PendingNonceAt(ctx, from)
 	if err != nil {
 		t.Fatal(err)
 	}
 	gp, _ := ec.SuggestGasPrice(ctx)
-	tx := types.NewTx(&types.LegacyTx{Nonce: nonce, To: &to, Value: new(big.Int).Mul(big.NewInt(1e18), big.NewInt(1)), Gas: 21000, GasPrice: gp})
-	signed, err := types.SignTx(tx, types.LatestSignerForChainID(big.NewInt(31337)), key)
+	tx := types.NewTx(&types.LegacyTx{Nonce: nonce, To: &to, Value: testFundWei(), Gas: 21000, GasPrice: gp})
+	signed, err := types.SignTx(tx, types.LatestSignerForChainID(big.NewInt(testChainID())), key)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := ec.SendTransaction(ctx, signed); err != nil {
 		t.Fatal(err)
 	}
-	for i := 0; i < 50; i++ {
+	deadline := time.Now().Add(testTimeout(5 * time.Second))
+	for time.Now().Before(deadline) {
 		if r, err := ec.TransactionReceipt(ctx, signed.Hash()); err == nil && r != nil {
 			return
 		}

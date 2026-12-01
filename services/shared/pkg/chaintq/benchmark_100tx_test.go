@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -262,18 +263,25 @@ func TestHardhat_100Tx_P95Under30s(t *testing.T) {
 	}
 
 	// Hardhat default accounts #3 (requester) and #4 (provider) to avoid colliding
-	// with #1/#2 used by TestHardhat_RegistryV2AndAgreements.
-	const (
-		reqKeyHex  = "7c852118294e51e653712a81e05800f419141751be58f605c371e15141b007a6"
-		provKeyHex = "47e179ec197488593b187f80a00eb0da91f1b9d0b13f8733639f19c30a34926a"
-	)
+	// with #1/#2 used by TestHardhat_RegistryV2AndAgreements. On a live chain
+	// (dev/embassy/testnet-check.sh) EMBASSY_BENCH_KEYS="req,prov" names two
+	// funded throwaway wallets and EMBASSY_BENCH_CHAIN_ID the chain.
+	reqKeyHex := "7c852118294e51e653712a81e05800f419141751be58f605c371e15141b007a6"
+	provKeyHex := "47e179ec197488593b187f80a00eb0da91f1b9d0b13f8733639f19c30a34926a"
+	if keys := strings.Split(strings.TrimSpace(os.Getenv("EMBASSY_BENCH_KEYS")), ","); len(keys) == 2 && keys[0] != "" && keys[1] != "" {
+		reqKeyHex, provKeyHex = strings.TrimPrefix(strings.TrimSpace(keys[0]), "0x"), strings.TrimPrefix(strings.TrimSpace(keys[1]), "0x")
+	}
+	chainID := int64(31337)
+	if id, err := strconv.ParseInt(strings.TrimSpace(os.Getenv("EMBASSY_BENCH_CHAIN_ID")), 10, 64); err == nil && id > 0 {
+		chainID = id
+	}
 
 	ctx := t.Context()
-	regReq, err := chain.NewEmbassyRegistryClient(rpcURL, regAddr, reqKeyHex, 31337)
+	regReq, err := chain.NewEmbassyRegistryClient(rpcURL, regAddr, reqKeyHex, chainID)
 	require.NoError(t, err)
-	regProv, err := chain.NewEmbassyRegistryClient(rpcURL, regAddr, provKeyHex, 31337)
+	regProv, err := chain.NewEmbassyRegistryClient(rpcURL, regAddr, provKeyHex, chainID)
 	require.NoError(t, err)
-	agrReq, err := chain.NewEmbassyAgreementsClient(rpcURL, agrAddr, reqKeyHex, 31337)
+	agrReq, err := chain.NewEmbassyAgreementsClient(rpcURL, agrAddr, reqKeyHex, chainID)
 	require.NoError(t, err)
 
 	ownerReq, _ := crypto.GenerateKey()

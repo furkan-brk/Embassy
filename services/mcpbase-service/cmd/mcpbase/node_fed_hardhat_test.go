@@ -58,7 +58,7 @@ func officerSign(t *testing.T, key *ecdsa.PrivateKey, digestHex string) string {
 
 func waitFor(t *testing.T, what string, timeout time.Duration, ok func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(timeout)
+	deadline := time.Now().Add(testTimeout(timeout))
 	for !ok() {
 		if time.Now().After(deadline) {
 			t.Fatalf("timed out waiting for %s", what)
