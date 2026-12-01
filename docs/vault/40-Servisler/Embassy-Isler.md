@@ -122,7 +122,7 @@ ve model `get_remote_job` ile sorar. Link kapsamı, operatör politikası ve kar
   DTO + typed hata (SDD tablo sırasıyla). `sdd_test.go` metot kümelerini SDD'ye kilitler; sapmalar README
   "SDD'den sapmalar"da. `mocks/` `go generate` ile üretilir, eskiyse test kırılır. Uygulayanlar: `embassydb.AuditPort`,
   `embassyfed.StatePort`, `chain.RegistryPort`, `chaintq.EventBus`, `keyring.Vault`, `embassy.OutboxPort`,
-  `embassyjobs.ScopeVerifier`, `embassydb.Repository`; bağlanmamış SDD metotları `ErrNotImplemented` (EPIC 0 kapanışı, v3.212).
+  `embassyjobs.ScopeVerifier`, `embassydb.Repository`; bağlanmamış SDD metotları `ErrNotImplemented` (EPIC 0 kapanışı, v3.213).
 - **Şema:** `shared/pkg/embassydb/migrations/0001_init.sql` — plan §4'ün 20 tablosu + `embassy_audit_anchors` (ADR-K07),
   hepsi `embassy_` önekli. Sahibi SQL; bu tablolar AutoMigrate'e **eklenmez**. Audit tabloları tetikleyiciyle append-only
   (Postgres'te TRUNCATE dahil).
