@@ -10,6 +10,7 @@ import (
 	"github.com/agenttale/shared/pkg/config"
 	"github.com/agenttale/shared/pkg/database"
 	"github.com/agenttale/shared/pkg/embassycrypto"
+	"github.com/agenttale/shared/pkg/embassydb"
 	"github.com/agenttale/shared/pkg/netguard"
 	"github.com/ethereum/go-ethereum/common"
 	"go.temporal.io/sdk/client"
@@ -25,8 +26,9 @@ func newNodeService(cfg *config.Config, keys *embassyjobs.KeyringStore, kr *emba
 	}
 	svc := &embassyjobs.NodeService{
 		DB: database.DB, Keys: keys, Keyring: kr, Self: self, Gas: th, ChainID: big.NewInt(cfg.MonadChainID),
-		Guard:  netguard.New(cfg.AllowedToolCIDRs),
-		Writer: chaintq.NewClient(tc, cfg.EmbassyJobsQueue, cfg.TemporalChainQueue),
+		Guard:       netguard.New(cfg.AllowedToolCIDRs),
+		Writer:      chaintq.NewClient(tc, cfg.EmbassyJobsQueue, cfg.TemporalChainQueue),
+		Checkpoints: embassydb.NewChainCheckpoints(database.DB),
 	}
 	if cfg.MonadRPCURL == "" {
 		log.Print("[embassyjobs] MONAD_RPC_URL empty — node state, gas warning and key alarm unavailable; registry writes refused")
@@ -37,5 +39,23 @@ func newNodeService(cfg *config.Config, keys *embassyjobs.KeyringStore, kr *emba
 		log.Fatalf("embassyjobs: node reader: %v", err)
 	}
 	svc.Reader = r
+	svc.RegistryPort = chain.RegistryPort{R: r}
+	if cfg.EmbassyAgreementsAddress != "" {
+		agrReader, err := chain.NewEmbassyAgreementsReader(cfg.MonadRPCURL, cfg.EmbassyAgreementsAddress)
+		if err != nil {
+			log.Fatalf("embassyjobs: agreements reader: %v", err)
+		}
+		checker, _ := chain.NewRPCLogSource(cfg.MonadRPCURL)
+		anchorSvc, err := chaintq.NewAnchorPort(chaintq.AnchorPortConfig{
+			DB:       database.DB,
+			Reader:   agrReader,
+			Temporal: chaintq.NewClient(tc, cfg.EmbassyJobsQueue, cfg.TemporalChainQueue),
+			Checker:  checker,
+		})
+		if err != nil {
+			log.Fatalf("embassyjobs: anchor port: %v", err)
+		}
+		svc.AnchorSvc = anchorSvc
+	}
 	return svc
 }

@@ -57,7 +57,7 @@ today; the existing code in the last column is what the owner wires next.
 | IInboundEnvelope | mock only | HandleInboundEnvelope | `embassyfed` `report.deliver` handler (`reports.go`) |
 | IChainRegistry | `chain.RegistryPort` (`shared/pkg/chain/embassy_ports.go`) | RegisterNode, UpdateNode, SubmitProposal, SubmitDecision, SubmitCancellation, SubmitLinkOrJob → `ErrNotImplemented` | `chaintq.Client.RegistryWrite` / `AgreementWrite` / `EmbassyJobsWriter` (single signer; queue to chain_tasks, F-CHN-02/09) |
 | IChainAnchorService | mock only | all | `chain.EmbassyAgreementsClient.{AnchorReport,ConfirmReceipt,DisputeReport,Anchor}` behind the single signer |
-| IChainCheckpoints | mock only | all | `chain.EmbassyAgreementsClient.AnchorAuditHead`, `embassydb.AuditLog.RecordAnchor`, `chaintq` projection tables |
+| IChainCheckpoints | `embassydb.ChainCheckpoints` (`LastFinalized`/`Advance`; develop form — SDD `AnchorAuditHead`/`ListOnChainEvents` not on this port, audit anchoring is `embassydb.AuditAnchorer`) | `chaintq.Listener` | — |
 | IFinalizedEvents | `chaintq.EventBus` (`shared/pkg/chaintq/eventbus.go`) | — | `GetCheckpoint` reads `Listener.LastProcessed` when `EventBus.Checkpoint` is set |
 | IAuditLog | `embassydb.AuditPort` (`shared/pkg/embassydb/audit_port.go`) | — | — |
 | IRepository | `embassydb.Repository` (`shared/pkg/embassydb/repo.go`) | — | — |

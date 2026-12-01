@@ -290,36 +290,31 @@ type IChainRegistry interface {
 
 // IChainAnchorService is report anchoring, receipt and dispute (SDD Table 30).
 type IChainAnchorService interface {
-	// AnchorReport: approved report, agreement Active (FR-D1). Errors:
-	// ErrReverted.
-	AnchorReport(ctx context.Context, agreementID, reportID, contentHash string) (TxTicket, error)
-	// ConfirmReceipt: requester, hash verified (FR-D5). Errors:
-	// ErrAlreadyConfirmed, ErrReverted.
-	ConfirmReceipt(ctx context.Context, agreementID, reportID string) (TxTicket, error)
-	// DisputeReport: requester, hash mismatch (FR-D5). Errors:
-	// ErrNotAnchored.
-	DisputeReport(ctx context.Context, agreementID, reportID, computedHash string) (TxTicket, error)
-	// GetAnchoredHash is the read-only view used for inbound verification.
-	GetAnchoredHash(ctx context.Context, agreementID, reportID string) (Anchor, error)
+	SubmitAgreement(ctx context.Context, tx AgreementTx) (taskID string, err error)
+	AnchorReport(ctx context.Context, req AnchorRequest) (taskID string, err error)
+	ConfirmReceipt(ctx context.Context, agreementID, reportID string) (taskID string, err error)
+	DisputeReport(ctx context.Context, agreementID, reportID, computedHash string) (taskID string, err error)
+	TaskStatus(ctx context.Context, taskID string) (ChainTask, error)
+	GetAnchoredHash(ctx context.Context, agreementID, reportID string) (AnchorRecord, error)
 }
 
 // IChainCheckpoints is audit head anchoring and on-chain event lists (SDD
 // Table 31).
 type IChainCheckpoints interface {
-	// AnchorAuditHead: index larger than the last anchored one; every 100
-	// entries or 24 hours (FR-U5). Errors: ErrReverted, ErrRPCUnavailable.
-	AnchorAuditHead(ctx context.Context, index uint64, headHash string) (TxTicket, error)
-	// ListOnChainEvents: finalized events of this node's agreements for the
-	// cross-check (FR-U4).
-	ListOnChainEvents(ctx context.Context, fromBlock, toBlock uint64) ([]ChainEvent, error)
+	// LastFinalized returns the last finalized block recorded for chainID
+	// (0 when none). Implemented by embassydb.ChainCheckpoints.
+	LastFinalized(ctx context.Context, chainID uint64) (uint64, error)
+	// Advance moves the checkpoint forward monotonically (never backwards).
+	Advance(ctx context.Context, chainID, block uint64) error
 }
 
 // IFinalizedEvents publishes finalized contract events (SDD Table 32).
 type IFinalizedEvents interface {
 	// Subscribe delivers each event of a finalized block exactly once per
-	// (chainId, txHash, logIndex) (NFR-R4, NFR-E3). Empty eventTypes means
-	// all. The returned func unsubscribes.
-	Subscribe(ctx context.Context, eventTypes []string) (<-chan ChainEvent, func())
+	// (chainId, txHash, logIndex) (NFR-R4, NFR-E3). Empty filter fields mean
+	// all; the contract filter extends the SDD's eventTypes. The returned
+	// func unsubscribes.
+	Subscribe(ctx context.Context, f EventFilter) (<-chan ChainEvent, func())
 	// GetCheckpoint returns the last processed finalized block.
 	GetCheckpoint(ctx context.Context) (uint64, error)
 }

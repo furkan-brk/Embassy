@@ -83,12 +83,16 @@ func activeAgreement(t *testing.T, maxRuns int) (*node, *node, *fakeChain, *cloc
 	req := DraftRequest{Provider: b.key.addr.Hex(), TemplateHash: tpl.TemplateHash, ValidUntil: clk.now().Add(30 * 24 * time.Hour).Unix(), MaxRuns: maxRuns}
 	d, _ := a.svc.DraftAgreement(ctx, req)
 	req.AgreementID, req.Deadline = d.AgreementID, d.Deadline
-	if _, err := a.svc.Propose(ctx, "off-a", req, sig()); err != nil {
+	if _, err := a.svc.Propose(ctx, "off-a", req, a.signDigestHex(t, d.Digest)); err != nil {
 		t.Fatal(err)
 	}
 	pump(t, a, b)
 	_ = b.svc.Reconcile(ctx)
-	if _, err := b.svc.Decide(ctx, "off-b", d.AgreementID, DecisionRequest{Decision: "accept", Deadline: d.Deadline, OfficerSig: sig()}); err != nil {
+	decDig, decDl, err := b.svc.DecisionDigest(ctx, d.AgreementID, "accept", d.Deadline)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.svc.Decide(ctx, "off-b", d.AgreementID, DecisionRequest{Decision: "accept", Deadline: decDl, OfficerSig: b.signDigestHex(t, decDig)}); err != nil {
 		t.Fatal(err)
 	}
 	for _, n := range []*node{a, b} {

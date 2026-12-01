@@ -30,7 +30,7 @@ type EventBus struct {
 
 type subscription struct {
 	ch     chan embassyports.ChainEvent
-	events []string
+	filter embassyports.EventFilter
 	once   sync.Once
 }
 
@@ -47,11 +47,12 @@ func NewEventBus(buffer int) *EventBus {
 
 var _ embassyports.IFinalizedEvents = (*EventBus)(nil)
 
-// Subscribe returns a channel of the given event types (case-insensitive;
-// empty = all) and a cancel func (SDD Table 32). The channel closes on cancel
-// or when ctx ends.
-func (b *EventBus) Subscribe(ctx context.Context, eventTypes []string) (<-chan embassyports.ChainEvent, func()) {
-	s := &subscription{ch: make(chan embassyports.ChainEvent, b.buffer), events: eventTypes}
+// Subscribe returns a channel of events matching f (contracts and event
+// types, case-insensitive; empty = all) and a cancel func. SDD Table 32 takes
+// only eventTypes; the contract filter is a deliberate extension. The channel
+// closes on cancel or when ctx ends.
+func (b *EventBus) Subscribe(ctx context.Context, f embassyports.EventFilter) (<-chan embassyports.ChainEvent, func()) {
+	s := &subscription{ch: make(chan embassyports.ChainEvent, b.buffer), filter: f}
 	b.mu.Lock()
 	b.subs[s] = struct{}{}
 	b.mu.Unlock()
@@ -81,7 +82,7 @@ func (b *EventBus) Publish(ev embassyports.ChainEvent) {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
 	for s := range b.subs {
-		if !inList(s.events, ev.Event) {
+		if !matches(s.filter, ev) {
 			continue
 		}
 		select {
@@ -102,6 +103,10 @@ func (b *EventBus) GetCheckpoint(ctx context.Context) (uint64, error) {
 
 // Dropped counts events a slow subscriber missed.
 func (b *EventBus) Dropped() int64 { return b.dropped.Load() }
+
+func matches(f embassyports.EventFilter, ev embassyports.ChainEvent) bool {
+	return inList(f.Contracts, ev.Contract) && inList(f.Events, ev.Event)
+}
 
 func inList(list []string, v string) bool {
 	if len(list) == 0 {

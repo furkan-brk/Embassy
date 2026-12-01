@@ -437,7 +437,12 @@ func newEmbassyContractWithSigner(rpcURL, contractAddr string, from common.Addre
 }
 
 // From is the node address this client signs as (msg.sender on-chain).
-func (c *embassyContract) From() common.Address { return c.signer.from }
+func (c *embassyContract) From() common.Address {
+	if c.signer == nil {
+		return common.Address{}
+	}
+	return c.signer.from
+}
 
 // ContractAddress is the contract this client talks to.
 func (c *embassyContract) ContractAddress() common.Address { return c.addr }
@@ -478,6 +483,9 @@ func (c *embassyContract) callAt(ctx context.Context, block *big.Int, method str
 // simulation. That window is covered after the fact: a mined revert is
 // replayed at its inclusion block and decoded into the same typed errors.
 func (c *embassyContract) transact(ctx context.Context, method string, gas uint64, args ...interface{}) (*types.Receipt, common.Hash, error) {
+	if c.signer == nil {
+		return nil, common.Hash{}, ErrNoSigner
+	}
 	data, err := c.abi.Pack(method, args...)
 	if err != nil {
 		return nil, common.Hash{}, fmt.Errorf("chain: pack %s: %w", method, err)

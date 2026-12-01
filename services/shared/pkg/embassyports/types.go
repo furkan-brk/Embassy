@@ -72,6 +72,7 @@ var (
 	ErrSealed              = errors.New("embassy: keyring vault is sealed")
 
 	// Beyond the SDD (README "SDD'den sapmalar").
+	ErrVaultLocked     = errors.New("embassy: keyring vault is locked")
 	ErrKeyNotFound     = errors.New("embassy: no key for this purpose")
 	ErrNotOfficer      = errors.New("embassy: signer is not an active officer")
 	ErrRunLimitReached = errors.New("embassy: run limit reached")
@@ -631,10 +632,39 @@ type AgreementOnChain struct {
 	Status       AgreementStatus `json:"status"`
 }
 
-// Anchor is AnchorDTO{contentHash, blockTime}.
-type Anchor struct {
+// AgreementTx is a signed agreement transaction (propose | decide) queued on
+// the chain task queue by IChainAnchorService.SubmitAgreement.
+type AgreementTx struct {
+	Kind        string `json:"kind"` // propose | decide
+	AgreementID string `json:"agreement_id"`
+	Payload     []byte `json:"payload"`
+	Signature   []byte `json:"signature"`
+}
+
+// AgreementTxPayload is the JSON body inside AgreementTx.Payload.
+type AgreementTxPayload struct {
+	Op           string `json:"op"`
+	Provider     string `json:"provider,omitempty"`
+	TemplateHash string `json:"template_hash,omitempty"`
+	TermsHash    string `json:"terms_hash,omitempty"`
+	ValidUntil   uint64 `json:"valid_until,omitempty"`
+	MaxRuns      uint32 `json:"max_runs,omitempty"`
+	ReasonHash   string `json:"reason_hash,omitempty"`
+	Deadline     int64  `json:"deadline,omitempty"`
+}
+
+type AnchorRequest struct {
+	AgreementID       string `json:"agreement_id"`
+	ReportID          string `json:"report_id"`
+	ContentHash       string `json:"content_hash"`
+	Deadline          int64  `json:"deadline,omitempty"`
+	ApprovalSignature []byte `json:"approval_signature"`
+}
+
+// AnchorRecord is the on-chain anchor projection returned by GetAnchoredHash.
+type AnchorRecord struct {
 	ContentHash string `json:"content_hash"`
-	BlockTime   int64  `json:"block_time"`
+	BlockTime   uint64 `json:"block_time"`
 }
 
 // ChainTask mirrors plan §4 chain_tasks.
@@ -651,6 +681,13 @@ type ChainTask struct {
 }
 
 // ChainEvent is ContractEventDTO.
+// EventFilter selects finalized events by contract address and event name
+// (empty = all).
+type EventFilter struct {
+	Contracts []string `json:"contracts,omitempty"`
+	Events    []string `json:"events,omitempty"`
+}
+
 type ChainEvent struct {
 	ChainID     uint64          `json:"chain_id"`
 	TxHash      string          `json:"tx_hash"`

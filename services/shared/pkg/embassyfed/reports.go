@@ -169,8 +169,13 @@ func (s *Service) RejectDigest(ctx context.Context, agreementID, uid, contentHas
 	return dg.Hex(), deadline, err
 }
 
+type officerFinalizedReader interface {
+	IsOfficerFinalized(ctx context.Context, node, account common.Address) (bool, error)
+}
+
 // VerifyOfficer recovers the signer of digest and checks it is an active
-// Officer of this node in the finalized projection (F-DLV-02).
+// Officer of this node in the finalized projection (F-DLV-02), falling back to
+// Registry.IsOfficerFinalized when no projection row exists yet.
 func (s *Service) VerifyOfficer(ctx context.Context, digestHex, sigHex string, deadline int64) (string, error) {
 	if deadline > 0 && s.now().Unix() > deadline {
 		return "", ErrSignatureExpired
@@ -183,16 +188,30 @@ func (s *Service) VerifyOfficer(ctx context.Context, digestHex, sigHex string, d
 	if err != nil {
 		return "", fmt.Errorf("%w: signature: %v", ErrBadInput, err)
 	}
-	var active bool
-	err = s.cfg.DB.WithContext(ctx).Raw(`SELECT active FROM embassy_chain_officers WHERE node_addr = ? AND officer_addr = ?`,
-		s.self(), addr(signer.Hex())).Scan(&active).Error
-	if err != nil {
-		return "", err
+	var row struct {
+		Active bool `gorm:"column:active"`
 	}
-	if !active {
-		return "", fmt.Errorf("%w: %s", ErrNotOfficer, signer.Hex())
+	res := s.cfg.DB.WithContext(ctx).Raw(`SELECT active FROM embassy_chain_officers WHERE node_addr = ? AND officer_addr = ?`,
+		s.self(), addr(signer.Hex())).Scan(&row)
+	if res.Error != nil {
+		return "", res.Error
 	}
-	return addr(signer.Hex()), nil
+	if res.RowsAffected > 0 {
+		if !row.Active {
+			return "", fmt.Errorf("%w: %s", ErrNotOfficer, signer.Hex())
+		}
+		return addr(signer.Hex()), nil
+	}
+	if r, ok := s.cfg.Registry.(officerFinalizedReader); ok {
+		active, err := r.IsOfficerFinalized(ctx, s.cfg.Self, signer)
+		if err != nil {
+			return "", err
+		}
+		if active {
+			return addr(signer.Hex()), nil
+		}
+	}
+	return "", fmt.Errorf("%w: %s", ErrNotOfficer, signer.Hex())
 }
 
 func (s *Service) providerRow(ctx context.Context, agreementID string) (*agreementRow, error) {

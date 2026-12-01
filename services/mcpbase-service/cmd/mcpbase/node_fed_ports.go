@@ -42,6 +42,10 @@ func fedError(err error) error {
 		code = gateway.ErrCodeAgreementNotActive
 	case errors.Is(err, chain.ErrInvalidSignature), errors.Is(err, chain.ErrSignatureExpired):
 		code = gateway.ErrCodeSignatureInvalid
+	default:
+		if mapped, ok := gateway.CatalogCodeForChainError(err); ok {
+			code = mapped
+		}
 	}
 	return gateway.NewCatalogError(code, err.Error())
 }

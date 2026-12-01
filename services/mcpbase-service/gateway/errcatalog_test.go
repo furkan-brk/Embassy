@@ -9,8 +9,14 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"testing"
-)
+		"testing"
+
+		"github.com/agenttale/shared/pkg/chain"
+		"github.com/agenttale/shared/pkg/chaintq"
+		"github.com/agenttale/shared/pkg/embassyfed"
+		"github.com/agenttale/shared/pkg/embassyports"
+		"github.com/ethereum/go-ethereum/common"
+	)
 
 // TestFGW07_Step1_AllCatalogEntriesValidAndLocalized verifies F-GW-07 Step 1 & §7:
 //   - Every Plan §16.1 core code and EPIC 3 gateway code is present in the
@@ -64,6 +70,12 @@ func TestFGW07_Step1_AllCatalogEntriesValidAndLocalized(t *testing.T) {
 		ErrCodeUpstreamFailed,
 		ErrCodeServiceUnavailable,
 		ErrCodeUpstreamTimeout,
+		ErrCodeNodeFrozen,
+		ErrCodeNodeInactive,
+		ErrCodeOwnerMismatch,
+		ErrCodeInsufficientGas,
+		ErrCodeTxAmbiguous,
+		ErrCodeContractRevert,
 	}
 
 	entries := CatalogEntries()
@@ -200,5 +212,52 @@ func TestCodeForStatusAndDetailedBody(t *testing.T) {
 	b = DetailedErrorBody(httptest.NewRecorder(), req, 409, "scope_mismatch", "list does not hash")
 	if b.Code != "scope_mismatch" || b.Error != "list does not hash" {
 		t.Fatalf("domain code: %+v", b)
+	}
+}
+
+func TestCatalogCodeForChainError(t *testing.T) {
+	cases := []struct {
+		name string
+		err  error
+		want string
+		ok   bool
+	}{
+		{"nil", nil, "", false},
+		{"plain", errors.New("unrelated"), "", false},
+		{"not officer ptr", &chain.ErrNotOfficer{Signer: common.Address{1}}, ErrCodeNotOfficer, true},
+		{"not officer fed", embassyfed.ErrNotOfficer, ErrCodeNotOfficer, true},
+		{"not officer ports", embassyports.ErrNotOfficer, ErrCodeNotOfficer, true},
+		{"sig expired", chain.ErrSignatureExpired, ErrCodeSignatureInvalid, true},
+		{"fed sig expired", embassyfed.ErrSignatureExpired, ErrCodeSignatureInvalid, true},
+		{"invalid sig", chain.ErrInvalidSignature, ErrCodeSignatureInvalid, true},
+		{"owner mismatch", chain.ErrOwnerMismatch, ErrCodeOwnerMismatch, true},
+		{"node frozen", chain.ErrNodeIsFrozen, ErrCodeNodeFrozen, true},
+		{"node inactive sentinel", chain.ErrNodeNotActive, ErrCodeNodeInactive, true},
+		{"node inactive ptr", &chain.ErrNodeInactive{Node: common.Address{2}}, ErrCodeNodeInactive, true},
+		{"wrong party", chain.ErrWrongParty, ErrCodeForbidden, true},
+		{"self agreement", chain.ErrSelfAgreement, ErrCodeForbidden, true},
+		{"agreement not active", chain.ErrAgreementNotActive, ErrCodeAgreementNotActive, true},
+		{"invalid state", chain.ErrInvalidState, ErrCodeConflict, true},
+		{"report exists", chain.ErrReportExists, ErrCodeConflict, true},
+		{"bad input", chain.ErrZeroAgreementID, ErrCodeBadRequest, true},
+		{"paused", chain.ErrPaused, ErrCodeServiceUnavailable, true},
+		{"insufficient funds", errors.New("insufficient funds for gas * price + value"), ErrCodeInsufficientGas, true},
+		{"ambiguous send", &chain.ErrSendAmbiguous{Err: errors.New("timeout")}, ErrCodeTxAmbiguous, true},
+		{"receipt timeout", chain.ErrReceiptTimeout, ErrCodeTxAmbiguous, true},
+		{"unknown revert catch-all", &chain.ErrUnknownRevert{Data: []byte{1, 2, 3, 4}}, ErrCodeContractRevert, true},
+		{"chaintq not officer", &chaintq.RegistryError{Type: chaintq.ErrTypeEmbassyNotOfficer}, ErrCodeNotOfficer, true},
+		{"chaintq owner sig", &chaintq.RegistryError{Type: chaintq.ErrTypeEmbassyOwnerSignature}, ErrCodeSignatureInvalid, true},
+		{"chaintq frozen", &chaintq.RegistryError{Type: chaintq.ErrTypeEmbassyNodeFrozen}, ErrCodeNodeFrozen, true},
+		{"chaintq inactive", &chaintq.RegistryError{Type: chaintq.ErrTypeEmbassyNodeInactive}, ErrCodeNodeInactive, true},
+		{"chaintq insufficient", &chaintq.RegistryError{Type: chaintq.ErrTypeInsufficientFunds}, ErrCodeInsufficientGas, true},
+		{"chaintq ambiguous", &chaintq.RegistryError{Type: chaintq.ErrTypeSendAmbiguous}, ErrCodeTxAmbiguous, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, ok := CatalogCodeForChainError(tc.err)
+			if ok != tc.ok || got != tc.want {
+				t.Fatalf("CatalogCodeForChainError(%v) = (%q, %v), want (%q, %v)", tc.err, got, ok, tc.want, tc.ok)
+			}
+		})
 	}
 }

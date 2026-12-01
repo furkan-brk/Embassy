@@ -50,7 +50,7 @@ func TestNoErrorResultAndZeroValues(t *testing.T) {
 	if got := (&mocks.IRepairPrompt{}).BuildRepairPrompt(nil); got != "" {
 		t.Fatal("zero string expected")
 	}
-	ch, cancel := (&mocks.IFinalizedEvents{}).Subscribe(context.Background(), nil)
+	ch, cancel := (&mocks.IFinalizedEvents{}).Subscribe(context.Background(), embassyports.EventFilter{})
 	if ch != nil || cancel != nil {
 		t.Fatal("zero values expected")
 	}

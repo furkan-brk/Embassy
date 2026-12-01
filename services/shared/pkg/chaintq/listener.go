@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/agenttale/shared/pkg/chain"
+	"github.com/agenttale/shared/pkg/embassyports"
 	"github.com/agenttale/shared/pkg/models"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
@@ -49,6 +50,10 @@ type ListenerConfig struct {
 	StartBlock uint64
 	PollEvery  time.Duration
 	Handler    LogHandler
+	// ChainID + Checkpoints, when both set, mirror finalized block progress
+	// monotonically into embassyports.IChainCheckpoints (embassy_chain_checkpoint).
+	ChainID     uint64
+	Checkpoints embassyports.IChainCheckpoints
 }
 
 // Listener turns finalized contract logs into handler calls, exactly once as
@@ -151,6 +156,11 @@ func (l *Listener) Step(ctx context.Context) (bool, error) {
 	}
 	if err := l.saveCheckpoint(to + 1); err != nil {
 		return false, err
+	}
+	if l.cfg.Checkpoints != nil && l.cfg.ChainID != 0 {
+		if err := l.cfg.Checkpoints.Advance(ctx, l.cfg.ChainID, to); err != nil {
+			return false, fmt.Errorf("advance chain checkpoint: %w", err)
+		}
 	}
 	if l.batches++; l.batches%pruneEveryBatches == 0 {
 		l.prune(to)

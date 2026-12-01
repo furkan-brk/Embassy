@@ -284,64 +284,81 @@ func (m *IBlobStore) SweepExpired(ctx context.Context, now time.Time) (int, erro
 
 // IChainAnchorService is a function-field mock of embassyports.IChainAnchorService.
 type IChainAnchorService struct {
-	AnchorReportFn    func(ctx context.Context, agreementID string, reportID string, contentHash string) (embassyports.TxTicket, error)
-	ConfirmReceiptFn  func(ctx context.Context, agreementID string, reportID string) (embassyports.TxTicket, error)
-	DisputeReportFn   func(ctx context.Context, agreementID string, reportID string, computedHash string) (embassyports.TxTicket, error)
-	GetAnchoredHashFn func(ctx context.Context, agreementID string, reportID string) (embassyports.Anchor, error)
+	SubmitAgreementFn func(ctx context.Context, tx embassyports.AgreementTx) (string, error)
+	AnchorReportFn    func(ctx context.Context, req embassyports.AnchorRequest) (string, error)
+	ConfirmReceiptFn  func(ctx context.Context, agreementID string, reportID string) (string, error)
+	DisputeReportFn   func(ctx context.Context, agreementID string, reportID string, computedHash string) (string, error)
+	TaskStatusFn      func(ctx context.Context, taskID string) (embassyports.ChainTask, error)
+	GetAnchoredHashFn func(ctx context.Context, agreementID string, reportID string) (embassyports.AnchorRecord, error)
 }
 
-func (m *IChainAnchorService) AnchorReport(ctx context.Context, agreementID string, reportID string, contentHash string) (embassyports.TxTicket, error) {
-	if m.AnchorReportFn != nil {
-		return m.AnchorReportFn(ctx, agreementID, reportID, contentHash)
+func (m *IChainAnchorService) SubmitAgreement(ctx context.Context, tx embassyports.AgreementTx) (string, error) {
+	if m.SubmitAgreementFn != nil {
+		return m.SubmitAgreementFn(ctx, tx)
 	}
-	var r0 embassyports.TxTicket
+	var r0 string
 	return r0, embassyports.ErrNotImplemented
 }
 
-func (m *IChainAnchorService) ConfirmReceipt(ctx context.Context, agreementID string, reportID string) (embassyports.TxTicket, error) {
+func (m *IChainAnchorService) AnchorReport(ctx context.Context, req embassyports.AnchorRequest) (string, error) {
+	if m.AnchorReportFn != nil {
+		return m.AnchorReportFn(ctx, req)
+	}
+	var r0 string
+	return r0, embassyports.ErrNotImplemented
+}
+
+func (m *IChainAnchorService) ConfirmReceipt(ctx context.Context, agreementID string, reportID string) (string, error) {
 	if m.ConfirmReceiptFn != nil {
 		return m.ConfirmReceiptFn(ctx, agreementID, reportID)
 	}
-	var r0 embassyports.TxTicket
+	var r0 string
 	return r0, embassyports.ErrNotImplemented
 }
 
-func (m *IChainAnchorService) DisputeReport(ctx context.Context, agreementID string, reportID string, computedHash string) (embassyports.TxTicket, error) {
+func (m *IChainAnchorService) DisputeReport(ctx context.Context, agreementID string, reportID string, computedHash string) (string, error) {
 	if m.DisputeReportFn != nil {
 		return m.DisputeReportFn(ctx, agreementID, reportID, computedHash)
 	}
-	var r0 embassyports.TxTicket
+	var r0 string
 	return r0, embassyports.ErrNotImplemented
 }
 
-func (m *IChainAnchorService) GetAnchoredHash(ctx context.Context, agreementID string, reportID string) (embassyports.Anchor, error) {
+func (m *IChainAnchorService) TaskStatus(ctx context.Context, taskID string) (embassyports.ChainTask, error) {
+	if m.TaskStatusFn != nil {
+		return m.TaskStatusFn(ctx, taskID)
+	}
+	var r0 embassyports.ChainTask
+	return r0, embassyports.ErrNotImplemented
+}
+
+func (m *IChainAnchorService) GetAnchoredHash(ctx context.Context, agreementID string, reportID string) (embassyports.AnchorRecord, error) {
 	if m.GetAnchoredHashFn != nil {
 		return m.GetAnchoredHashFn(ctx, agreementID, reportID)
 	}
-	var r0 embassyports.Anchor
+	var r0 embassyports.AnchorRecord
 	return r0, embassyports.ErrNotImplemented
 }
 
 // IChainCheckpoints is a function-field mock of embassyports.IChainCheckpoints.
 type IChainCheckpoints struct {
-	AnchorAuditHeadFn   func(ctx context.Context, index uint64, headHash string) (embassyports.TxTicket, error)
-	ListOnChainEventsFn func(ctx context.Context, fromBlock uint64, toBlock uint64) ([]embassyports.ChainEvent, error)
+	LastFinalizedFn func(ctx context.Context, chainID uint64) (uint64, error)
+	AdvanceFn       func(ctx context.Context, chainID uint64, block uint64) error
 }
 
-func (m *IChainCheckpoints) AnchorAuditHead(ctx context.Context, index uint64, headHash string) (embassyports.TxTicket, error) {
-	if m.AnchorAuditHeadFn != nil {
-		return m.AnchorAuditHeadFn(ctx, index, headHash)
+func (m *IChainCheckpoints) LastFinalized(ctx context.Context, chainID uint64) (uint64, error) {
+	if m.LastFinalizedFn != nil {
+		return m.LastFinalizedFn(ctx, chainID)
 	}
-	var r0 embassyports.TxTicket
+	var r0 uint64
 	return r0, embassyports.ErrNotImplemented
 }
 
-func (m *IChainCheckpoints) ListOnChainEvents(ctx context.Context, fromBlock uint64, toBlock uint64) ([]embassyports.ChainEvent, error) {
-	if m.ListOnChainEventsFn != nil {
-		return m.ListOnChainEventsFn(ctx, fromBlock, toBlock)
+func (m *IChainCheckpoints) Advance(ctx context.Context, chainID uint64, block uint64) error {
+	if m.AdvanceFn != nil {
+		return m.AdvanceFn(ctx, chainID, block)
 	}
-	var r0 []embassyports.ChainEvent
-	return r0, embassyports.ErrNotImplemented
+	return embassyports.ErrNotImplemented
 }
 
 // IChainRegistry is a function-field mock of embassyports.IChainRegistry.
@@ -579,13 +596,13 @@ func (m *IFileStore) Delete(ctx context.Context, name string) error {
 
 // IFinalizedEvents is a function-field mock of embassyports.IFinalizedEvents.
 type IFinalizedEvents struct {
-	SubscribeFn     func(ctx context.Context, eventTypes []string) (<-chan embassyports.ChainEvent, func())
+	SubscribeFn     func(ctx context.Context, f embassyports.EventFilter) (<-chan embassyports.ChainEvent, func())
 	GetCheckpointFn func(ctx context.Context) (uint64, error)
 }
 
-func (m *IFinalizedEvents) Subscribe(ctx context.Context, eventTypes []string) (<-chan embassyports.ChainEvent, func()) {
+func (m *IFinalizedEvents) Subscribe(ctx context.Context, f embassyports.EventFilter) (<-chan embassyports.ChainEvent, func()) {
 	if m.SubscribeFn != nil {
-		return m.SubscribeFn(ctx, eventTypes)
+		return m.SubscribeFn(ctx, f)
 	}
 	var r0 <-chan embassyports.ChainEvent
 	var r1 func()

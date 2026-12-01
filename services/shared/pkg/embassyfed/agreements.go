@@ -316,6 +316,13 @@ func (s *Service) Propose(ctx context.Context, actor string, req DraftRequest, o
 	if err != nil {
 		return AgreementView{}, err
 	}
+	dg, err := eip712.ProposeAgreementDigest(c.Domain(), p)
+	if err != nil {
+		return AgreementView{}, err
+	}
+	if _, err := s.VerifyOfficer(ctx, dg.Hex(), officerSig, req.Deadline); err != nil {
+		return AgreementView{}, err
+	}
 	tx, err := c.Propose(ctx, p, auth)
 	if err != nil {
 		return AgreementView{}, err
@@ -455,7 +462,8 @@ func (s *Service) Decide(ctx context.Context, actor, id string, req DecisionRequ
 	if err != nil {
 		return AgreementView{}, err
 	}
-	if _, err := decisionCode(req.Decision); err != nil {
+	dec, err := decisionCode(req.Decision)
+	if err != nil {
 		return AgreementView{}, err
 	}
 	auth, err := officerAuth(req.Deadline, req.OfficerSig)
@@ -475,38 +483,52 @@ func (s *Service) Decide(ctx context.Context, actor, id string, req DecisionRequ
 		}
 		return nil
 	}
+	switch req.Decision {
+	case "accept", "reject", "change_request":
+		err = need(roleProvider, "proposed")
+	case "withdraw":
+		err = need(roleRequester, "proposed")
+	case "request_cancellation":
+		err = need("", "active")
+	}
+	if err != nil {
+		return AgreementView{}, err
+	}
 	c, err := s.chain()
 	if err != nil {
 		return AgreementView{}, err
 	}
 	aid, _ := h32(r.AgreementID)
+	th, err := h32(r.TermsHash)
+	if err != nil {
+		return AgreementView{}, err
+	}
+	dg, err := eip712.AgreementDecisionDigest(c.Domain(), aid, th, dec, auth.Deadline)
+	if err != nil {
+		return AgreementView{}, err
+	}
+	if _, err := s.VerifyOfficer(ctx, dg.Hex(), req.OfficerSig, req.Deadline); err != nil {
+		return AgreementView{}, err
+	}
 	var tx, ev string
 	switch req.Decision {
 	case "accept":
-		if err = need(roleProvider, "proposed"); err == nil {
-			tx, err = c.Accept(ctx, aid, auth)
-		}
+		tx, err = c.Accept(ctx, aid, auth)
 		ev = EvAgreementAccepted
 	case "reject", "change_request":
-		if err = need(roleProvider, "proposed"); err == nil {
-			reason := req.Reason
-			if req.Decision == "change_request" {
-				reason = "change_request: " + reason
-			}
-			var rh [32]byte
-			copy(rh[:], crypto.Keccak256([]byte(reason)))
-			tx, err = c.Reject(ctx, aid, rh, auth)
+		reason := req.Reason
+		if req.Decision == "change_request" {
+			reason = "change_request: " + reason
 		}
+		var rh [32]byte
+		copy(rh[:], crypto.Keccak256([]byte(reason)))
+		tx, err = c.Reject(ctx, aid, rh, auth)
 		ev = map[bool]string{true: EvAgreementChangeReq, false: EvAgreementRejected}[req.Decision == "change_request"]
 	case "withdraw":
-		if err = need(roleRequester, "proposed"); err == nil {
-			tx, err = c.Cancel(ctx, aid, auth)
-		}
+		tx, err = c.Cancel(ctx, aid, auth)
 		ev = EvAgreementWithdrawn
 	case "request_cancellation":
-		if err = need("", "active"); err == nil {
-			tx, err = c.RequestCancellation(ctx, aid, auth)
-		}
+		tx, err = c.RequestCancellation(ctx, aid, auth)
 		ev = EvAgreementCancelReq
 	}
 	if err != nil {

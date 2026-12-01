@@ -48,6 +48,14 @@
     "next_step_tr": "Kaydı yenileyip tekrar deneyin."
   },
   {
+    "code": "CONTRACT_REVERT",
+    "http_status": 409,
+    "message_en": "The smart contract rejected this transaction.",
+    "next_step_en": "Check node, agreement, and signature state, then retry.",
+    "message_tr": "Akıllı kontrat bu işlemi reddetti.",
+    "next_step_tr": "Düğüm, anlaşma ve imza durumunu kontrol edip tekrar deneyin."
+  },
+  {
     "code": "DRY_RUN_REQUIRED",
     "http_status": 409,
     "message_en": "The bound agent has not passed its dry run yet.",
@@ -80,6 +88,14 @@
     "next_step_tr": "Otomatik itiraz (dispute) kaydı oluşturuldu."
   },
   {
+    "code": "INSUFFICIENT_GAS",
+    "http_status": 409,
+    "message_en": "The node wallet does not have enough native gas to pay for this transaction.",
+    "next_step_en": "Fund the node operator wallet with MON and retry.",
+    "message_tr": "Düğüm cüzdanında bu işlem için yeterli gas bakiyesi yok.",
+    "next_step_tr": "Düğüm operatör cüzdanına MON yatırıp tekrar deneyin."
+  },
+  {
     "code": "INTERNAL",
     "http_status": 500,
     "message_en": "An internal node error occurred.",
@@ -104,6 +120,22 @@
     "next_step_tr": "JSON-RPC uçları için POST kullanın."
   },
   {
+    "code": "NODE_FROZEN",
+    "http_status": 403,
+    "message_en": "This node has been permanently frozen on-chain.",
+    "next_step_en": "Deploy and register a new node wallet; frozen nodes cannot transact.",
+    "message_tr": "Bu düğüm zincir üzerinde kalıcı olarak dondurulmuş.",
+    "next_step_tr": "Yeni bir düğüm cüzdanı kurup kaydedin; dondurulan düğümler işlem yapamaz."
+  },
+  {
+    "code": "NODE_INACTIVE",
+    "http_status": 409,
+    "message_en": "This node is not active in the on-chain registry.",
+    "next_step_en": "Complete node registration or re-register the node before transacting.",
+    "message_tr": "Bu düğüm zincir kaydında aktif değil.",
+    "next_step_tr": "İşlem yapmadan önce düğüm kaydını tamamlayın veya yeniden kaydedin."
+  },
+  {
     "code": "NOT_FOUND",
     "http_status": 404,
     "message_en": "Requested resource was not found.",
@@ -126,6 +158,14 @@
     "next_step_en": "Wait for the OfficerSet transaction to finalize on Monad.",
     "message_tr": "Yetkili (Officer) kaydı zincirde kesinleşme (finalized) bekliyor.",
     "next_step_tr": "OfficerSet işleminin zincirde kesinleşmesini bekleyin."
+  },
+  {
+    "code": "OWNER_MISMATCH",
+    "http_status": 403,
+    "message_en": "The owner signature does not match the node's bound owner.",
+    "next_step_en": "Sign with the wallet address bound as the owner of this node.",
+    "message_tr": "Sahip imzası bu düğüme bağlı sahip adresiyle eşleşmiyor.",
+    "next_step_tr": "Bu düğümün sahibi olarak tanımlı cüzdan adresiyle imzalayın."
   },
   {
     "code": "PASSPHRASE_INCORRECT",
@@ -318,6 +358,14 @@
     "next_step_en": "Reclassify or choose another tool.",
     "message_tr": "Bu aracın ajanlar tarafından çağrılmasına izin verilmiyor.",
     "next_step_tr": "Veri sınıfını güncelleyin veya başka bir araç seçin."
+  },
+  {
+    "code": "TX_AMBIGUOUS",
+    "http_status": 504,
+    "message_en": "Transaction submission timed out or returned an ambiguous outcome.",
+    "next_step_en": "Wait for confirmation and re-read chain state before retrying.",
+    "message_tr": "İşlem gönderimi zaman aşımına uğradı veya belirsiz bir sonuç döndü.",
+    "next_step_tr": "Yeniden denemeden önce onaylanmasını bekleyip zincir durumunu kontrol edin."
   },
   {
     "code": "UNSUPPORTED_VERSION",

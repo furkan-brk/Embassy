@@ -137,7 +137,7 @@ func TestProjection_FullLifecycleExactlyOnce(t *testing.T) {
 			reg, agr := mustABI(t, registryEventsABI), mustABI(t, agreementEventsABI)
 			m := &logMaker{t: t}
 			bus := NewEventBus(64)
-			ch, cancel := bus.Subscribe(context.Background(), nil)
+			ch, cancel := bus.Subscribe(context.Background(), embassyports.EventFilter{})
 			defer cancel()
 			roleChanges := 0
 			p := &Projector{DB: db, ChainID: 10143, Registry: regAddr, Agreements: agrAddr, Bus: bus,
@@ -317,8 +317,8 @@ func TestEventPayload_IsReadableJSON(t *testing.T) {
 func TestEventBus_FilterDropAndCancel(t *testing.T) {
 	bus := NewEventBus(1)
 	ctx, stop := context.WithCancel(context.Background())
-	all, cancelAll := bus.Subscribe(context.Background(), nil)
-	only, _ := bus.Subscribe(ctx, []string{"officerset"})
+	all, cancelAll := bus.Subscribe(context.Background(), embassyports.EventFilter{})
+	only, _ := bus.Subscribe(ctx, embassyports.EventFilter{Events: []string{"officerset"}})
 	bus.Publish(embassyports.ChainEvent{Event: "OfficerSet"})
 	bus.Publish(embassyports.ChainEvent{Event: "AgreementAccepted"}) // `all` is full → dropped
 	require.Equal(t, "OfficerSet", (<-all).Event)

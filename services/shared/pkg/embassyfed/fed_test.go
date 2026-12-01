@@ -18,6 +18,7 @@ import (
 	"github.com/agenttale/shared/pkg/llm"
 	"github.com/agenttale/shared/pkg/outbox"
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/crypto"
 	"gorm.io/gorm"
 )
 
@@ -87,13 +88,24 @@ func (f *fakeChain) RequestCancellation(_ context.Context, id [32]byte, _ chain.
 }
 
 type node struct {
-	key   keyNode
-	db    *gorm.DB
-	svc   *Service
-	srv   *httptest.Server
-	relay *outbox.Relay
-	audit []string
-	mu    sync.Mutex
+	key     keyNode
+	officer keyNode
+	db      *gorm.DB
+	svc     *Service
+	srv     *httptest.Server
+	relay   *outbox.Relay
+	audit   []string
+	mu      sync.Mutex
+}
+
+func (n *node) signDigestHex(t *testing.T, digestHex string) string {
+	t.Helper()
+	s, err := crypto.Sign(common.HexToHash(digestHex).Bytes(), n.officer.key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s[64] += 27
+	return "0x" + common.Bytes2Hex(s)
 }
 
 func (n *node) events() string {
@@ -120,7 +132,12 @@ func newPair(t *testing.T) (*node, *node, *fakeChain, *clock) {
 	fc := &fakeChain{}
 	clk := &clock{t: time.Now().UTC()}
 	mk := func(k keyNode) *node {
-		n := &node{key: k, db: testDB(t)}
+		off := newKey(t)
+		n := &node{key: k, officer: off, db: testDB(t)}
+		if err := n.db.Exec(`INSERT INTO embassy_chain_officers (node_addr, officer_addr, active, block_number, log_index) VALUES (?, ?, TRUE, 1, 0)`,
+			addr(k.addr.Hex()), addr(off.addr.Hex())).Error; err != nil {
+			t.Fatal(err)
+		}
 		fc.dbs = append(fc.dbs, n.db)
 		n.svc = New(Config{DB: n.db, Self: k.addr, Registry: reg, Now: clk.now,
 			Chain: func() (ChainAgreements, error) { return fc, nil },
@@ -219,7 +236,7 @@ func TestFederation_PairProposeVerifyAcceptRun(t *testing.T) {
 		t.Fatalf("draft: %+v %v", d, err)
 	}
 	req.AgreementID, req.Deadline = d.AgreementID, d.Deadline
-	av, err := a.svc.Propose(ctx, "off-a", req, sig())
+	av, err := a.svc.Propose(ctx, "off-a", req, a.signDigestHex(t, d.Digest))
 	if err != nil || av.Status != "proposed" || av.ProposeTx != "0xp" {
 		t.Fatalf("propose: %+v %v", av, err)
 	}
@@ -246,10 +263,14 @@ func TestFederation_PairProposeVerifyAcceptRun(t *testing.T) {
 		t.Fatalf("port run on proposed: %+v %v", dec, err)
 	}
 	// Only the provider decides; accept → finalized active on both sides.
-	if _, err := a.svc.Decide(ctx, "off-a", d.AgreementID, DecisionRequest{Decision: "accept", Deadline: d.Deadline, OfficerSig: sig()}); !errors.Is(err, ErrBadState) {
+	if _, err := a.svc.Decide(ctx, "off-a", d.AgreementID, DecisionRequest{Decision: "accept", Deadline: d.Deadline, OfficerSig: a.signDigestHex(t, d.Digest)}); !errors.Is(err, ErrBadState) {
 		t.Fatalf("requester accepted: %v", err)
 	}
-	if _, err := b.svc.Decide(ctx, "off-b", d.AgreementID, DecisionRequest{Decision: "accept", Deadline: d.Deadline, OfficerSig: sig()}); err != nil {
+	bDig, bDl, err := b.svc.DecisionDigest(ctx, d.AgreementID, "accept", d.Deadline)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.svc.Decide(ctx, "off-b", d.AgreementID, DecisionRequest{Decision: "accept", Deadline: bDl, OfficerSig: b.signDigestHex(t, bDig)}); err != nil {
 		t.Fatal(err)
 	}
 	for _, n := range []*node{a, b} {
@@ -321,7 +342,7 @@ func TestFederation_TermsMismatch(t *testing.T) {
 	req := DraftRequest{Provider: b.key.addr.Hex(), TemplateHash: tpl.TemplateHash, ValidUntil: clk.now().Add(time.Hour).Unix(), MaxRuns: 1}
 	d, _ := a.svc.DraftAgreement(ctx, req)
 	req.AgreementID, req.Deadline = d.AgreementID, d.Deadline
-	if _, err := a.svc.Propose(ctx, "off-a", req, sig()); err != nil {
+	if _, err := a.svc.Propose(ctx, "off-a", req, a.signDigestHex(t, d.Digest)); err != nil {
 		t.Fatal(err)
 	}
 	// A different body arrives first (forged maxRuns) — same agreement id.
@@ -351,7 +372,7 @@ func TestFederation_ChangeWithdrawCancelRevoke(t *testing.T) {
 		req := DraftRequest{Provider: b.key.addr.Hex(), TemplateHash: tpl.TemplateHash, ValidUntil: clk.now().Add(time.Hour).Unix(), MaxRuns: maxRuns}
 		d, _ := a.svc.DraftAgreement(ctx, req)
 		req.AgreementID, req.Deadline = d.AgreementID, d.Deadline
-		if _, err := a.svc.Propose(ctx, "off-a", req, sig()); err != nil {
+		if _, err := a.svc.Propose(ctx, "off-a", req, a.signDigestHex(t, d.Digest)); err != nil {
 			t.Fatal(err)
 		}
 		pump(t, a, b)
@@ -361,7 +382,8 @@ func TestFederation_ChangeWithdrawCancelRevoke(t *testing.T) {
 	}
 	// Change request: rejected on chain + the ask reaches the requester.
 	d1 := propose(5)
-	if _, err := b.svc.Decide(ctx, "off-b", d1.AgreementID, DecisionRequest{Decision: "change_request", Deadline: d1.Deadline, OfficerSig: sig(),
+	dg1, dl1, _ := b.svc.DecisionDigest(ctx, d1.AgreementID, "change_request", d1.Deadline)
+	if _, err := b.svc.Decide(ctx, "off-b", d1.AgreementID, DecisionRequest{Decision: "change_request", Deadline: dl1, OfficerSig: b.signDigestHex(t, dg1),
 		Reason: "too many runs", Change: &ChangeAsk{MaxRuns: 2}}); err != nil {
 		t.Fatal(err)
 	}
@@ -375,7 +397,8 @@ func TestFederation_ChangeWithdrawCancelRevoke(t *testing.T) {
 	if _, err := b.svc.Decide(ctx, "off-b", d2.AgreementID, DecisionRequest{Decision: "withdraw", Deadline: d2.Deadline, OfficerSig: sig()}); !errors.Is(err, ErrBadState) {
 		t.Fatalf("provider withdrew: %v", err)
 	}
-	if _, err := a.svc.Decide(ctx, "off-a", d2.AgreementID, DecisionRequest{Decision: "withdraw", Deadline: d2.Deadline, OfficerSig: sig()}); err != nil {
+	dg2, dl2, _ := a.svc.DecisionDigest(ctx, d2.AgreementID, "withdraw", d2.Deadline)
+	if _, err := a.svc.Decide(ctx, "off-a", d2.AgreementID, DecisionRequest{Decision: "withdraw", Deadline: dl2, OfficerSig: a.signDigestHex(t, dg2)}); err != nil {
 		t.Fatal(err)
 	}
 	_ = a.svc.Reconcile(ctx)
@@ -384,9 +407,11 @@ func TestFederation_ChangeWithdrawCancelRevoke(t *testing.T) {
 	}
 	// Cancellation of an active agreement needs both sides (14-day window).
 	d3 := propose(1)
-	_, _ = b.svc.Decide(ctx, "off-b", d3.AgreementID, DecisionRequest{Decision: "accept", Deadline: d3.Deadline, OfficerSig: sig()})
+	dg3a, dl3a, _ := b.svc.DecisionDigest(ctx, d3.AgreementID, "accept", d3.Deadline)
+	_, _ = b.svc.Decide(ctx, "off-b", d3.AgreementID, DecisionRequest{Decision: "accept", Deadline: dl3a, OfficerSig: b.signDigestHex(t, dg3a)})
 	_ = a.svc.Reconcile(ctx)
-	if _, err := a.svc.Decide(ctx, "off-a", d3.AgreementID, DecisionRequest{Decision: "request_cancellation", Deadline: d3.Deadline, OfficerSig: sig()}); err != nil {
+	dg3b, dl3b, _ := a.svc.DecisionDigest(ctx, d3.AgreementID, "request_cancellation", d3.Deadline)
+	if _, err := a.svc.Decide(ctx, "off-a", d3.AgreementID, DecisionRequest{Decision: "request_cancellation", Deadline: dl3b, OfficerSig: a.signDigestHex(t, dg3b)}); err != nil {
 		t.Fatal(err)
 	}
 	_ = a.svc.Reconcile(ctx)
@@ -441,5 +466,123 @@ func TestTemplateHashVector(t *testing.T) {
 	h, err := HashTemplate(def)
 	if err != nil || h != "0ed24c14d743eaa76d150d8511974f4e1633bd05cdf7cf566c32800c9f63d223" {
 		t.Fatalf("template hash = %s (%v)", h, err)
+	}
+}
+
+type officerFallbackRegistry struct {
+	*fakeRegistry
+	officers map[common.Address]map[common.Address]bool
+}
+
+func (r *officerFallbackRegistry) IsOfficerFinalized(_ context.Context, node, account common.Address) (bool, error) {
+	return r.officers[node][account], nil
+}
+
+// F-CHN-09: Propose and Decide pre-verify officer EIP-712 signatures locally
+// before touching the chain, and VerifyOfficer falls back to IsOfficerFinalized
+// when embassy_chain_officers has no row yet.
+func TestFederation_OfficerPreVerificationNegativeAndFallback(t *testing.T) {
+	ctx := context.Background()
+	a, b, fc, clk := newPair(t)
+	pairNodes(t, a, b)
+	def, example := wmsTemplate()
+	tpl, err := a.svc.CreateTemplate(ctx, "off-a", def, example)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	stranger := &node{key: a.key, officer: newKey(t)}
+	req := DraftRequest{
+		Provider: b.key.addr.Hex(), TemplateHash: tpl.TemplateHash,
+		ValidUntil: clk.now().Add(time.Hour).Unix(), MaxRuns: 2,
+	}
+	d, err := a.svc.DraftAgreement(ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.AgreementID, req.Deadline = d.AgreementID, d.Deadline
+
+	// Propose: non-officer signer -> ErrNotOfficer, chain not called.
+	if _, err := a.svc.Propose(ctx, "off-a", req, stranger.signDigestHex(t, d.Digest)); !errors.Is(err, ErrNotOfficer) {
+		t.Fatalf("propose non-officer: %v", err)
+	}
+	// Propose: expired deadline -> ErrSignatureExpired, chain not called.
+	expReq := req
+	expReq.Deadline = clk.now().Add(-time.Minute).Unix()
+	if _, err := a.svc.Propose(ctx, "off-a", expReq, a.signDigestHex(t, d.Digest)); !errors.Is(err, ErrSignatureExpired) {
+		t.Fatalf("propose expired: %v", err)
+	}
+	// Propose: malformed/high-s signature -> ErrBadInput, chain not called.
+	if _, err := a.svc.Propose(ctx, "off-a", req, sig()); !errors.Is(err, ErrBadInput) {
+		t.Fatalf("propose bad sig: %v", err)
+	}
+	// Propose: wrong digest -> recovers unrelated address -> ErrNotOfficer, chain not called.
+	wrongDigest := "0x" + strings.Repeat("55", 32)
+	if _, err := a.svc.Propose(ctx, "off-a", req, a.signDigestHex(t, wrongDigest)); !errors.Is(err, ErrNotOfficer) {
+		t.Fatalf("propose wrong digest: %v", err)
+	}
+	if len(fc.calls) != 0 {
+		t.Fatalf("chain must not be called on failed Propose pre-verification, got %v", fc.calls)
+	}
+
+	// Valid Propose reaches chain and provider.
+	if _, err := a.svc.Propose(ctx, "off-a", req, a.signDigestHex(t, d.Digest)); err != nil {
+		t.Fatalf("valid propose: %v", err)
+	}
+	pump(t, a, b)
+	_ = b.svc.Reconcile(ctx)
+	callsBeforeDecide := len(fc.calls)
+
+	decDig, decDl, err := b.svc.DecisionDigest(ctx, d.AgreementID, "accept", d.Deadline)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Decide: non-officer -> ErrNotOfficer, chain not called.
+	if _, err := b.svc.Decide(ctx, "off-b", d.AgreementID, DecisionRequest{
+		Decision: "accept", Deadline: decDl, OfficerSig: stranger.signDigestHex(t, decDig),
+	}); !errors.Is(err, ErrNotOfficer) {
+		t.Fatalf("decide non-officer: %v", err)
+	}
+	// Decide: expired deadline -> ErrSignatureExpired, chain not called.
+	if _, err := b.svc.Decide(ctx, "off-b", d.AgreementID, DecisionRequest{
+		Decision: "accept", Deadline: clk.now().Add(-time.Minute).Unix(), OfficerSig: b.signDigestHex(t, decDig),
+	}); !errors.Is(err, ErrSignatureExpired) {
+		t.Fatalf("decide expired: %v", err)
+	}
+	// Decide: bad sig -> ErrBadInput, chain not called.
+	if _, err := b.svc.Decide(ctx, "off-b", d.AgreementID, DecisionRequest{
+		Decision: "accept", Deadline: decDl, OfficerSig: sig(),
+	}); !errors.Is(err, ErrBadInput) {
+		t.Fatalf("decide bad sig: %v", err)
+	}
+	// Decide: wrong digest -> ErrNotOfficer, chain not called.
+	if _, err := b.svc.Decide(ctx, "off-b", d.AgreementID, DecisionRequest{
+		Decision: "accept", Deadline: decDl, OfficerSig: b.signDigestHex(t, wrongDigest),
+	}); !errors.Is(err, ErrNotOfficer) {
+		t.Fatalf("decide wrong digest: %v", err)
+	}
+	if len(fc.calls) != callsBeforeDecide {
+		t.Fatalf("chain must not be called on failed Decide pre-verification, got %v", fc.calls)
+	}
+
+	// VerifyOfficer falls back to officerFinalizedReader when embassy_chain_officers has no row yet.
+	freshOff := &node{key: b.key, officer: newKey(t)}
+	b.svc.cfg.Registry = &officerFallbackRegistry{
+		fakeRegistry: b.svc.cfg.Registry.(*fakeRegistry),
+		officers: map[common.Address]map[common.Address]bool{
+			b.key.addr: {freshOff.officer.addr: true},
+		},
+	}
+	who, err := b.svc.VerifyOfficer(ctx, decDig, freshOff.signDigestHex(t, decDig), decDl)
+	if err != nil || who != addr(freshOff.officer.addr.Hex()) {
+		t.Fatalf("fallback officer verification failed: who=%s err=%v", who, err)
+	}
+	// Explicit revoked row (active = false) in DB rejects even if registry says true.
+	if err := b.db.Exec(`INSERT INTO embassy_chain_officers (node_addr, officer_addr, active, block_number, log_index) VALUES (?, ?, FALSE, 2, 0)`,
+		addr(b.key.addr.Hex()), addr(freshOff.officer.addr.Hex())).Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.svc.VerifyOfficer(ctx, decDig, freshOff.signDigestHex(t, decDig), decDl); !errors.Is(err, ErrNotOfficer) {
+		t.Fatalf("revoked DB row should override fallback: %v", err)
 	}
 }

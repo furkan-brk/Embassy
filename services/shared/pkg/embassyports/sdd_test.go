@@ -35,8 +35,8 @@ var sddMethods = map[string][]string{
 	// 4.6
 	"IChainRegistry": {"GetAgreement", "GetNode", "RegisterNode", "SubmitCancellation", "SubmitDecision",
 		"SubmitLinkOrJob", "SubmitProposal", "UpdateNode"},
-	"IChainAnchorService": {"AnchorReport", "ConfirmReceipt", "DisputeReport", "GetAnchoredHash"},
-	"IChainCheckpoints":   {"AnchorAuditHead", "ListOnChainEvents"},
+	"IChainAnchorService": {"AnchorReport", "ConfirmReceipt", "DisputeReport", "GetAnchoredHash", "SubmitAgreement", "TaskStatus"},
+	"IChainCheckpoints":   {"Advance", "LastFinalized"},
 	"IFinalizedEvents":    {"GetCheckpoint", "Subscribe"},
 	// 4.7
 	"IAuditLog":     {"AppendAuditEntry", "ExportSigned", "QueryEntries", "Subscribe", "VerifyAuditIntegrity"},

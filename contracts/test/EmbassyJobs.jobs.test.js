@@ -3,8 +3,8 @@ const { ethers } = require("hardhat");
 const fs = require("fs");
 const path = require("path");
 const {
-  h, ZERO, scopeCanonical, scopeHash, jobIdPreimage, computeJobId,
-  deployEmbassy, registerNode, activateLink, registerAs,
+  h, ZERO, FAR, scopeCanonical, scopeHash, jobIdPreimage, computeJobId,
+  deployEmbassy, registerNode, activateLink, registerAs, ownerFor, signFreeze,
 } = require("./helpers/embassy");
 
 // JobState { None, Open, Accepted, Rejected, Cancelled, Completed }
@@ -29,6 +29,11 @@ describe("EmbassyJobs — jobs", function () {
     const nonce = await jobs.senderNonce(from.address);
     await jobs.connect(from).createJob(to.address, kv, payload, BLOB, SIZE);
     return computeJobId(chainId, jobsAddr, from.address, nonce);
+  }
+
+  async function freeze(node) {
+    const sig = await signFreeze(registry, ownerFor(node), node.address);
+    await registry.freezeNode(node.address, FAR, sig);
   }
 
   beforeEach(async function () {
@@ -370,6 +375,76 @@ describe("EmbassyJobs — jobs", function () {
       await expect(jobs.connect(A).cancelJob(open1)).to.emit(jobs, "JobCancelled");
       await expect(jobs.connect(B).rejectJob(open2, 4)).to.emit(jobs, "JobRejected");
       await expect(jobs.connect(B).completeJob(acc, RESULT, RBLOB, 1024, true)).to.emit(jobs, "JobCompleted");
+    });
+  });
+
+  describe("freezeNode (F-CHN-07)", function () {
+    it("createJob reverts NodeInactive when sender A is frozen", async function () {
+      const kv = await registry.keyVersionOf(B.address);
+      await freeze(A);
+      await expect(jobs.connect(A).createJob(B.address, kv, PAYLOAD, BLOB, SIZE))
+        .to.be.revertedWithCustomError(jobs, "NodeInactive").withArgs(A.address);
+    });
+
+    it("createJob reverts NodeInactive when recipient B is frozen", async function () {
+      const kv = await registry.keyVersionOf(B.address);
+      await freeze(B);
+      await expect(jobs.connect(A).createJob(B.address, kv, PAYLOAD, BLOB, SIZE))
+        .to.be.revertedWithCustomError(jobs, "NodeInactive").withArgs(B.address);
+    });
+
+    it("acceptJob reverts NodeInactive when sender A is frozen", async function () {
+      const id = await createJob();
+      await freeze(A);
+      await expect(jobs.connect(B).acceptJob(id))
+        .to.be.revertedWithCustomError(jobs, "NodeInactive").withArgs(A.address);
+    });
+
+    it("acceptJob reverts NodeInactive when recipient B is frozen", async function () {
+      const id = await createJob();
+      await freeze(B);
+      await expect(jobs.connect(B).acceptJob(id))
+        .to.be.revertedWithCustomError(jobs, "NodeInactive").withArgs(B.address);
+    });
+
+    it("open jobs can be rejected/cancelled and Accepted jobs completed when sender A is frozen", async function () {
+      const openForReject = await createJob();
+      const openForCancel = await createJob();
+      const acceptedForComplete = await createJob();
+      await jobs.connect(B).acceptJob(acceptedForComplete);
+
+      await freeze(A);
+
+      await expect(jobs.connect(B).rejectJob(openForReject, 5))
+        .to.emit(jobs, "JobRejected").withArgs(openForReject, A.address, B.address, 5);
+      await expect(jobs.connect(A).cancelJob(openForCancel))
+        .to.emit(jobs, "JobCancelled").withArgs(openForCancel, A.address, B.address);
+      await expect(jobs.connect(B).completeJob(acceptedForComplete, RESULT, RBLOB, 1024, true))
+        .to.emit(jobs, "JobCompleted").withArgs(acceptedForComplete, A.address, B.address, RESULT, RBLOB, 1024, true);
+
+      expect((await jobs.jobs(openForReject)).state).to.equal(J.Rejected);
+      expect((await jobs.jobs(openForCancel)).state).to.equal(J.Cancelled);
+      expect((await jobs.jobs(acceptedForComplete)).state).to.equal(J.Completed);
+    });
+
+    it("open jobs can be rejected/cancelled and Accepted jobs completed when recipient B is frozen", async function () {
+      const openForReject = await createJob();
+      const openForCancel = await createJob();
+      const acceptedForComplete = await createJob();
+      await jobs.connect(B).acceptJob(acceptedForComplete);
+
+      await freeze(B);
+
+      await expect(jobs.connect(B).rejectJob(openForReject, 6))
+        .to.emit(jobs, "JobRejected").withArgs(openForReject, A.address, B.address, 6);
+      await expect(jobs.connect(A).cancelJob(openForCancel))
+        .to.emit(jobs, "JobCancelled").withArgs(openForCancel, A.address, B.address);
+      await expect(jobs.connect(B).completeJob(acceptedForComplete, RESULT, RBLOB, 1024, true))
+        .to.emit(jobs, "JobCompleted").withArgs(acceptedForComplete, A.address, B.address, RESULT, RBLOB, 1024, true);
+
+      expect((await jobs.jobs(openForReject)).state).to.equal(J.Rejected);
+      expect((await jobs.jobs(openForCancel)).state).to.equal(J.Cancelled);
+      expect((await jobs.jobs(acceptedForComplete)).state).to.equal(J.Completed);
     });
   });
 
