@@ -1,5 +1,7 @@
 // End-to-end smoke test of the Embassy contracts with two node wallets:
-//   register ×2 (owner-signed, Registry v2) → setOfficer ×2
+//   register ×2 (owner-signed, Registry v2) → deregister + register B again
+//   (the re-registration path after a Registry redeploy or key loss; SMOKE_REREGISTER=0 skips it)
+//   → setOfficer ×2
 //   → proposeLink → acceptLink → createJob → acceptJob → completeJob
 //   → proposeAgreement → acceptAgreement → anchorReport → confirmReceipt (EmbassyAgreements)
 // then waits until the last block is `finalized` and reads JobCompleted and
@@ -100,6 +102,22 @@ async function ensureRegistered(registry, signer, tag) {
     key, `https://smoke-${tag.toLowerCase()}.invalid/blobs`, `Smoke ${tag}`, owner.address, FAR, sig));
 }
 
+// F-CHN-06: deregister and register again with the SAME owner and a new key;
+// keyVersion grows, the owner binding stays.
+async function reregister(registry, signer, tag) {
+  const before = await registry.keyVersionOf(signer.address);
+  const owner = ownerFor(signer);
+  await send(`deregister ${tag}`, registry.connect(signer).deregister());
+  const key = h(`smoke-key-${tag}-${signer.address}-${Date.now()}`);
+  const sig = await signRegister(registry, owner, signer, key);
+  await send(`register ${tag}`, registry.connect(signer).register(
+    key, `https://smoke-${tag.toLowerCase()}.invalid/blobs`, `Smoke ${tag}`, owner.address, FAR, sig));
+  const after = await registry.keyVersionOf(signer.address);
+  if (after !== before + 1n) throw new Error(`keyVersion ${before} → ${after}, expected +1`);
+  if ((await registry.ownerOf(signer.address)) !== owner.address) throw new Error("owner binding changed on re-register");
+  console.log(`    keyVersion ${before} → ${after}, owner kept`);
+}
+
 async function ensureOfficer(registry, node, tag) {
   const officer = officerFor(node);
   if (await registry.isOfficer(node.address, officer.address)) return officer;
@@ -135,6 +153,7 @@ async function main() {
 
   await ensureRegistered(registry, A, "A");
   await ensureRegistered(registry, B, "B");
+  if (process.env.SMOKE_REREGISTER !== "0") await reregister(registry, B, "B");
 
   // A run-unique scope keeps reruns valid: an Active link is simply renegotiated.
   const scope = h(`smoke-scope-${Date.now()}`);

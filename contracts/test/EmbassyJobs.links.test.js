@@ -544,7 +544,7 @@ describe("EmbassyJobs — links", function () {
     });
   });
 
-  describe("freezeNode (F-CHN-07)", function () {
+  describe("freezeNode", function () {
     it("proposeLink reverts NodeInactive when initiator is frozen", async function () {
       await freeze(A);
       await expect(jobs.connect(A).proposeLink(B.address, H1))
@@ -646,7 +646,7 @@ describe("EmbassyJobs — links", function () {
       expect((await link(A, B)).state).to.equal(S.Revoked);
     });
 
-    it("Active link can still have grants cleared and be revoked by the active counterparty", async function () {
+    it("frozen node can still clear its grant, and the active counterparty can revoke the link", async function () {
       await activateLink(jobs, B, C, H1);
       await jobs.connect(C).setGrant(B.address, G1);
       await freeze(C);

@@ -155,11 +155,14 @@ func (p *Projector) apply(tx *gorm.DB, ev interface{}, l types.Log) (bool, error
 			log_index = excluded.log_index WHERE `+guard("embassy_chain_node_owners"),
 			addr(e.Node), addr(e.Owner), blk, idx, blk, blk, idx)
 	case *chain.OfficerSetEvent:
-		return true, exec(`INSERT INTO embassy_chain_officers (node_addr, officer_addr, active, block_number, log_index)
+		if err := exec(`INSERT INTO embassy_chain_officers (node_addr, officer_addr, active, block_number, log_index)
 			VALUES (?, ?, ?, ?, ?)
 			ON CONFLICT (node_addr, officer_addr) DO UPDATE SET active = excluded.active, block_number = excluded.block_number,
 			log_index = excluded.log_index WHERE `+guard("embassy_chain_officers"),
-			addr(e.Node), addr(e.Officer), e.Active, blk, idx, blk, blk, idx)
+			addr(e.Node), addr(e.Officer), e.Active, blk, idx, blk, blk, idx); err != nil {
+			return true, err
+		}
+		return true, p.mirrorOfficer(tx, e)
 	case *chain.AgreementProposedEvent:
 		return false, exec(`INSERT INTO embassy_chain_agreements (agreement_id, requester_addr, provider_addr, template_hash,
 			terms_hash, valid_until, max_runs, status, proposer_officer, propose_tx, block_number, log_index)
@@ -257,4 +260,30 @@ func eventPayload(ev interface{}) map[string]interface{} {
 		}
 	}
 	return out
+}
+
+// mirrorOfficer copies this node's finalized officer state into the local
+// role table (EPIC 2 §4.6, migration 0006): the chain owns officer rows
+// (chain_synced), admin/auditor rows are never touched. The value comes from
+// embassy_chain_officers after its ordering guard, so an older event can
+// never flip a newer state.
+func (p *Projector) mirrorOfficer(tx *gorm.DB, e *chain.OfficerSetEvent) error {
+	if p.Self == (common.Address{}) || e.Node != p.Self {
+		return nil
+	}
+	var active bool
+	if err := tx.Raw(`SELECT active FROM embassy_chain_officers WHERE node_addr = ? AND officer_addr = ?`,
+		addr(e.Node), addr(e.Officer)).Scan(&active).Error; err != nil {
+		return err
+	}
+	now := time.Now
+	if p.Now != nil {
+		now = p.Now
+	}
+	return tx.Exec(`INSERT INTO embassy_officers_and_roles (wallet_addr, role, created_at, chain_synced, chain_active)
+		VALUES (?, 'officer', ?, TRUE, ?)
+		ON CONFLICT (wallet_addr) DO UPDATE SET chain_synced = TRUE, chain_active = excluded.chain_active,
+		version = embassy_officers_and_roles.version + 1
+		WHERE embassy_officers_and_roles.role = 'officer'`,
+		addr(e.Officer), now().UnixMilli(), active).Error
 }

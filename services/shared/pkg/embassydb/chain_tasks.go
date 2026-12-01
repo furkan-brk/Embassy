@@ -119,6 +119,22 @@ func (s *ChainTaskStore) CreateOrGet(ctx context.Context, task embassyports.Chai
 	if !ok {
 		return embassyports.ChainTask{}, false, errors.New("embassydb: chain task conflict without existing row")
 	}
+	// A write that ended failed or reverted is retried by asking for it
+	// again: the row goes back to queued with the new payload (attempts
+	// kept), and the caller wakes the sender as for a new task.
+	if existing.Status == "failed" || existing.Status == "reverted" {
+		res := s.db.WithContext(ctx).Exec(`UPDATE embassy_chain_tasks SET status = 'queued', calldata = ?, error = '', tx_hash = '',
+			created_at = ?, version = version + 1 WHERE task_id = ? AND version = ?`,
+			payloadBytes, s.now().UTC().UnixMilli(), existing.TaskID, existing.Version)
+		if res.Error != nil {
+			return embassyports.ChainTask{}, false, fmt.Errorf("embassydb: requeue chain task: %w", res.Error)
+		}
+		if res.RowsAffected == 1 {
+			existing.Status, existing.Error, existing.TxHash = "queued", "", ""
+			existing.Version++
+			return existing, true, nil
+		}
+	}
 	return existing, false, nil
 }
 
@@ -220,7 +236,7 @@ func (s *ChainTaskStore) ListPending(ctx context.Context, limit int) ([]embassyp
 	err := s.db.WithContext(ctx).
 		Select("task_id", "kind", "ref_id", "tx_hash", "attempts", "status", "error", "created_at", "version").
 		Where("status IN ?", []string{"queued", "sent"}).
-		Order("created_at ASC").
+		Order("created_at ASC, task_id ASC").
 		Limit(limit).
 		Find(&rows).Error
 	if err != nil {

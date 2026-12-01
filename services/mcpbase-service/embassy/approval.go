@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/agenttale/shared/pkg/canon"
+	"github.com/agenttale/shared/pkg/embassyports"
 )
 
 // Officer approval and delivery of agreement reports (EPIC 7, F-DLV-01..06).
@@ -20,7 +21,12 @@ type ReportFederation interface {
 	ApprovalDigest(ctx context.Context, agreementID, uid, contentHash string, deadline int64) (string, int64, error)
 	RejectDigest(ctx context.Context, agreementID, uid, contentHash string, rerun bool, reason string, deadline int64) (string, int64, error)
 	VerifyOfficer(ctx context.Context, digestHex, sigHex string, deadline int64) (string, error)
-	AnchorReport(ctx context.Context, actor, agreementID, uid, contentHash string, deadline int64, sigHex string) (string, error)
+	// AnchorReport queues (ticket.TaskID) or sends (ticket.TxHash) the anchor.
+	AnchorReport(ctx context.Context, actor, agreementID, uid, contentHash string, deadline int64, sigHex string) (embassyports.TxTicket, error)
+	// AnchorTaskStatus follows a queued anchor; ReleaseRun gives back the run
+	// of an anchor whose send failed (K-05).
+	AnchorTaskStatus(ctx context.Context, taskID string) (embassyports.ChainTask, error)
+	ReleaseRun(ctx context.Context, agreementID string)
 	AnchorState(ctx context.Context, agreementID, uid string) (state, contentHash string, err error)
 }
 
@@ -205,8 +211,9 @@ func (r *Runner) Decide(ctx context.Context, fed ReportFederation, uid string, d
 		out, _, err := r.store.LoadReport(uid)
 		return out, err
 	}
-	// approve: claim the report first, then anchor; a failed chain call
-	// puts it back in the queue.
+	// approve: claim the report first, then anchor; a failed chain call (now,
+	// or later for a queued anchor — ReconcileAnchors) puts it back in the
+	// approval queue.
 	now := r.now()
 	err = r.store.UpdateReport(uid, func(x *Report) error {
 		if x.State != StateReportPendingApproval {
@@ -218,20 +225,26 @@ func (r *Runner) Decide(ctx context.Context, fed ReportFederation, uid string, d
 	if err != nil {
 		return Report{}, err
 	}
-	tx, err := fed.AnchorReport(ctx, officer, rep.AgreementID, uid, rep.ContentHash, d.Deadline, d.Signature)
+	ticket, err := fed.AnchorReport(ctx, officer, rep.AgreementID, uid, rep.ContentHash, d.Deadline, d.Signature)
 	if err != nil {
-		_ = r.store.UpdateReport(uid, func(x *Report) error {
-			x.State, x.DecisionBy, x.ApprovedHash, x.ApprovedBy, x.ApprovedAt = StateReportPendingApproval, "", "", "", nil
-			x.LastError = "anchor failed: " + err.Error()
-			return nil
-		})
+		r.unclaim(uid, err.Error())
 		return Report{}, err
 	}
-	_ = r.store.UpdateReport(uid, func(x *Report) error { x.AnchorTx = tx; return nil })
+	_ = r.store.UpdateReport(uid, func(x *Report) error { x.AnchorTx, x.AnchorTask = ticket.TxHash, ticket.TaskID; return nil })
 	r.audit(ctx, "REPORT_APPROVED", map[string]string{"report_uid": uid, "agreement_id": rep.AgreementID, "officer": officer,
-		"content_hash": rep.ContentHash, "anchor_tx": tx})
+		"content_hash": rep.ContentHash, "anchor_tx": ticket.TxHash, "anchor_task": ticket.TaskID})
 	out, _, err := r.store.LoadReport(uid)
 	return out, err
+}
+
+// unclaim puts an anchoring report back in the approval queue.
+func (r *Runner) unclaim(uid, cause string) {
+	_ = r.store.UpdateReport(uid, func(x *Report) error {
+		x.State, x.DecisionBy, x.ApprovedHash, x.ApprovedBy, x.ApprovedAt = StateReportPendingApproval, "", "", "", nil
+		x.AnchorTx, x.AnchorTask = "", ""
+		x.LastError = "anchor failed: " + cause
+		return nil
+	})
 }
 
 func (r *Runner) markTampered(ctx context.Context, uid string, cause error) {
@@ -257,6 +270,21 @@ func (r *Runner) ReconcileAnchors(ctx context.Context, fed ReportFederation) err
 		return err
 	}
 	for _, rep := range list {
+		// A queued anchor: record its tx once sent; a failed send goes back
+		// to the approval queue and gives the run back.
+		if rep.AnchorTask != "" && rep.AnchorTx == "" {
+			t, err := fed.AnchorTaskStatus(ctx, rep.AnchorTask)
+			if err == nil && (t.Status == "failed" || t.Status == "reverted") {
+				fed.ReleaseRun(ctx, rep.AgreementID)
+				r.unclaim(rep.UID, t.Status+": "+t.Error)
+				r.audit(ctx, "REPORT_ANCHOR_FAILED", map[string]string{"report_uid": rep.UID, "agreement_id": rep.AgreementID,
+					"anchor_task": rep.AnchorTask})
+				continue
+			}
+			if err == nil && t.TxHash != "" {
+				_ = r.store.UpdateReport(rep.UID, func(x *Report) error { x.AnchorTx = t.TxHash; return nil })
+			}
+		}
 		state, hash, err := fed.AnchorState(ctx, rep.AgreementID, rep.UID)
 		if err != nil || state == "" {
 			continue

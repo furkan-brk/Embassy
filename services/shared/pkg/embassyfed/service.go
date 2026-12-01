@@ -39,6 +39,11 @@ type Config struct {
 	// Chain returns the agreements writer; it needs the unlocked vault, so
 	// it is resolved per call.
 	Chain func() (ChainAgreements, error)
+	// Anchor, when set, routes every EmbassyAgreements write through the
+	// node's single-signer chain task queue (chaintasks.go); AnchorWait bounds
+	// how long proposals and decisions wait for their task (default 2 min).
+	Anchor     embassyports.IChainAnchorService
+	AnchorWait time.Duration
 	// Audit records a federation event (gateway recorder → hash chain).
 	Audit func(ctx context.Context, eventType, actor string, refs map[string]string)
 	// Notify wakes the peer outbox relay after a commit (optional).

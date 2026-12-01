@@ -45,6 +45,11 @@ type AnchorPortConfig struct {
 // AnchorPort implements embassyports.IChainAnchorService backed by persistent
 // tasks in embassy_chain_tasks and either Temporal (chain-tq) or direct
 // vault-signed EmbassyAgreementsClient execution (F-CHN-02, F-CHN-05).
+//
+// Single signer: calls only persist a task and wake one dispatcher goroutine,
+// which sends queued tasks oldest first, one at a time (sendMu). A task is
+// re-read under the lock and sent only while still "queued", so the
+// dispatcher and RecoverPending never send the same task twice.
 type AnchorPort struct {
 	cfg   AnchorPortConfig
 	store *embassydb.ChainTaskStore
@@ -52,7 +57,14 @@ type AnchorPort struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
+
+	sendMu sync.Mutex
+	wake   chan struct{}
 }
+
+// dispatchPoll is how often an idle dispatcher looks for queued tasks it was
+// not woken for (another process sharing the database, a lost wake-up).
+var dispatchPoll = time.Second
 
 var _ embassyports.IChainAnchorService = (*AnchorPort)(nil)
 
@@ -68,12 +80,89 @@ func NewAnchorPort(cfg AnchorPortConfig) (*AnchorPort, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	store := embassydb.NewChainTaskStore(cfg.DB)
 	store.Now = cfg.Now
-	return &AnchorPort{
+	p := &AnchorPort{
 		cfg:    cfg,
 		store:  store,
 		ctx:    ctx,
 		cancel: cancel,
-	}, nil
+		wake:   make(chan struct{}, 1),
+	}
+	p.wg.Add(1)
+	go p.dispatch()
+	return p, nil
+}
+
+func (p *AnchorPort) kick() {
+	select {
+	case p.wake <- struct{}{}:
+	default:
+	}
+}
+
+// dispatch is the single sender: it drains queued tasks in FIFO order, then
+// waits for a wake-up or the poll interval.
+func (p *AnchorPort) dispatch() {
+	defer p.wg.Done()
+	t := time.NewTicker(dispatchPoll)
+	defer t.Stop()
+	for {
+		p.drain(p.ctx)
+		select {
+		case <-p.ctx.Done():
+			return
+		case <-p.wake:
+		case <-t.C:
+		}
+	}
+}
+
+// drain sends every queued task, oldest first.
+func (p *AnchorPort) drain(ctx context.Context) {
+	for ctx.Err() == nil {
+		pending, err := p.store.ListPending(ctx, 100)
+		if err != nil {
+			return
+		}
+		sent := 0
+		for _, item := range pending {
+			if ctx.Err() != nil {
+				return
+			}
+			if item.Status != "queued" {
+				continue
+			}
+			if p.sendQueued(ctx, item.TaskID) {
+				sent++
+			}
+		}
+		if sent == 0 {
+			return
+		}
+	}
+}
+
+// sendQueued sends one task if it is still queued. It reports whether a send
+// was attempted.
+func (p *AnchorPort) sendQueued(ctx context.Context, taskID string) bool {
+	p.sendMu.Lock()
+	defer p.sendMu.Unlock()
+	task, payload, err := p.store.GetTaskPayload(ctx, taskID)
+	if err != nil || task.Status != "queued" {
+		return false
+	}
+	var in AgreementWriteInput
+	if err := json.Unmarshal(payload, &in); err != nil {
+		attempts := task.Attempts + 1
+		msg := fmt.Sprintf("corrupt task payload: %v", err)
+		_, _ = p.store.Transition(ctx, task.TaskID, task.Version, embassydb.ChainTaskUpdate{
+			Status:   "failed",
+			Attempts: &attempts,
+			Error:    &msg,
+		})
+		return true
+	}
+	_ = p.executeTask(ctx, task, in)
+	return true
 }
 
 func (p *AnchorPort) now() time.Time {
@@ -324,11 +413,7 @@ func (p *AnchorPort) enqueue(ctx context.Context, kind, refID string, in Agreeme
 		return "", err
 	}
 	if created {
-		p.wg.Add(1)
-		go func() {
-			defer p.wg.Done()
-			_ = p.executeTask(p.ctx, stored, in)
-		}()
+		p.kick()
 	}
 	return stored.TaskID, nil
 }
@@ -458,20 +543,8 @@ func (p *AnchorPort) RecoverPending(ctx context.Context) error {
 		}
 		switch task.Status {
 		case "queued":
-			var in AgreementWriteInput
-			if err := json.Unmarshal(payload, &in); err != nil {
-				attempts := task.Attempts + 1
-				msg := fmt.Sprintf("corrupt task payload: %v", err)
-				_, _ = p.store.Transition(ctx, task.TaskID, task.Version, embassydb.ChainTaskUpdate{
-					Status:   "failed",
-					Attempts: &attempts,
-					Error:    &msg,
-				})
-				continue
-			}
-			if err := p.executeTask(ctx, task, in); err != nil {
-				return err
-			}
+			// the single dispatcher sends it, in order
+			p.sendQueued(ctx, task.TaskID)
 
 		case "sent":
 			if task.TxHash != "" && p.cfg.Checker != nil {
@@ -500,7 +573,10 @@ func (p *AnchorPort) RecoverPending(ctx context.Context) error {
 			if task.TxHash == "" || p.cfg.Temporal != nil {
 				var in AgreementWriteInput
 				if len(payload) > 0 && json.Unmarshal(payload, &in) == nil {
-					if err := p.executeTask(ctx, task, in); err != nil {
+					p.sendMu.Lock()
+					err := p.executeTask(ctx, task, in)
+					p.sendMu.Unlock()
+					if err != nil {
 						return err
 					}
 				}

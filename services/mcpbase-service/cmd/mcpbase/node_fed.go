@@ -169,6 +169,9 @@ func (n *nodeAPI) startFederation(ctx context.Context) error {
 		return fmt.Errorf("anchor port: %w", err)
 	}
 	n.anchorSvc = anchorPort
+	// F-CHN-05: report anchors, receipts, disputes and agreement decisions go
+	// through the single-signer task queue instead of the chain client.
+	svc.SetAnchor(anchorPort)
 	go func() {
 		if err := anchorPort.RecoverPending(ctx); err != nil && ctx.Err() == nil {
 			log.Printf("embassy: recover pending chain tasks: %v", err)
@@ -220,6 +223,9 @@ func (n *nodeAPI) startFederation(ctx context.Context) error {
 		t := time.NewTicker(every)
 		defer t.Stop()
 		for {
+			if err := svc.SettlePending(ctx); err != nil {
+				log.Printf("embassy: receipt/dispute settle: %v", err)
+			}
 			if err := svc.Reconcile(ctx); err != nil {
 				log.Printf("embassy: agreement reconcile: %v", err)
 			}

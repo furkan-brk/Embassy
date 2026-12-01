@@ -172,10 +172,12 @@ type Report struct {
 	// TemplateHash of the agreement template the report was built for.
 	TemplateHash string `json:"template_hash,omitempty"`
 	// Officer decision and anchoring (F-DLV-02/03).
-	DecisionBy   string     `json:"decision_by,omitempty"`
-	ApprovedHash string     `json:"approved_hash,omitempty"`
-	AnchorTx     string     `json:"anchor_tx,omitempty"`
-	AnchoredAt   *time.Time `json:"anchored_at,omitempty"`
+	DecisionBy   string `json:"decision_by,omitempty"`
+	ApprovedHash string `json:"approved_hash,omitempty"`
+	AnchorTx     string `json:"anchor_tx,omitempty"`
+	// AnchorTask is the chain task of a queued anchor (F-CHN-02/05).
+	AnchorTask string     `json:"anchor_task,omitempty"`
+	AnchoredAt *time.Time `json:"anchored_at,omitempty"`
 	// RemindersSent counts the 24 h / 72 h approval reminders (F-DLV-01).
 	RemindersSent int    `json:"reminders_sent,omitempty"`
 	VoidReason    string `json:"void_reason,omitempty"`

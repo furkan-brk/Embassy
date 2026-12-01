@@ -32,7 +32,7 @@ Kontrol sırası: node aktif → doğru taraf → deadline → `ECDSA.recover` (
 
 ## Backend
 
-`services/shared/pkg/chain/embassy_agreements.go` (istemci, typed hatalar), `chaintq/agreement_writes.go` (chain-tq aktiviteleri), `chaintq/projection.go` (kesinleşmiş olaylar → `embassy_chain_agreements` / `embassy_chain_anchors`). Adres: `EMBASSY_AGREEMENTS_ADDRESS`.
+`services/shared/pkg/chain/embassy_agreements.go` (istemci, typed hatalar), `chaintq/agreement_writes.go` (chain-tq aktiviteleri), `chaintq/anchor_port.go` (`IChainAnchorService`: yazımlar `embassy_chain_tasks`'ta görev, `embassydb.ChainTaskStore`, açılışta `RecoverPending`), `chaintq/projection.go` (kesinleşmiş olaylar → `embassy_chain_agreements` / `embassy_chain_anchors`; kendi düğümünün `OfficerSet`'i `embassy_officers_and_roles`'a da yansır, chain_synced/chain_active, migration `0006`). Adres: `EMBASSY_AGREEMENTS_ADDRESS`. Yerel zincirde (`--profile chain`) kontratlar sabit adreslere kurulur: `contracts/scripts/deploy-embassy-local.js`.
 
 ## Kaynak Dosyalar (repo)
 

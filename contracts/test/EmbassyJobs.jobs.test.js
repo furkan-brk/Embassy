@@ -378,7 +378,7 @@ describe("EmbassyJobs — jobs", function () {
     });
   });
 
-  describe("freezeNode (F-CHN-07)", function () {
+  describe("freezeNode", function () {
     it("createJob reverts NodeInactive when sender A is frozen", async function () {
       const kv = await registry.keyVersionOf(B.address);
       await freeze(A);

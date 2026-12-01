@@ -226,45 +226,61 @@ func (s *Service) providerRow(ctx context.Context, agreementID string) (*agreeme
 }
 
 // AnchorReport counts the approved run (K-05: runs_approved < max_runs) and
-// anchors the report with the Officer's ReportApproval signature. A failed
-// chain call gives the run back.
-func (s *Service) AnchorReport(ctx context.Context, actor, agreementID, uid, contentHash string, deadline int64, sigHex string) (string, error) {
+// anchors the report with the Officer's ReportApproval signature. With the
+// chain task queue (Config.Anchor) the ticket carries the task id and the
+// caller follows it (AnchorTaskStatus; a failed send is given back with
+// ReleaseRun); without it the chain is called directly, the ticket carries
+// the tx and a failed call gives the run back here.
+func (s *Service) AnchorReport(ctx context.Context, actor, agreementID, uid, contentHash string, deadline int64, sigHex string) (embassyports.TxTicket, error) {
+	var none embassyports.TxTicket
 	if _, err := s.usable(ctx, agreementID, s.now()); err != nil {
-		return "", err
+		return none, err
 	}
 	rc, _, err := s.reportChain()
-	if err != nil {
-		return "", err
+	if err != nil && s.cfg.Anchor == nil {
+		return none, err
 	}
 	aid, err := h32(agreementID)
 	if err != nil {
-		return "", err
+		return none, err
 	}
 	ch, err := h32(contentHash)
 	if err != nil {
-		return "", err
+		return none, err
 	}
 	sig, err := eip712.ParseSignature(sigHex)
 	if err != nil {
-		return "", fmt.Errorf("%w: signature: %v", ErrBadInput, err)
+		return none, fmt.Errorf("%w: signature: %v", ErrBadInput, err)
 	}
 	id := strings.TrimPrefix(strings.ToLower(agreementID), "0x")
 	res := s.cfg.DB.WithContext(ctx).Exec(`UPDATE embassy_report_agreements SET runs_approved = runs_approved + 1
 		WHERE agreement_id = ? AND runs_approved < max_runs`, id)
 	if res.Error != nil {
-		return "", res.Error
+		return none, res.Error
 	}
 	if res.RowsAffected == 0 {
-		return "", fmt.Errorf("%w: all runs of the agreement are approved", embassyports.ErrRunLimitReached)
+		return none, fmt.Errorf("%w: all runs of the agreement are approved", embassyports.ErrRunLimitReached)
+	}
+	refs := map[string]string{"agreement_id": agreementID, "report_uid": uid, "content_hash": contentHash}
+	if s.cfg.Anchor != nil {
+		taskID, err := s.cfg.Anchor.AnchorReport(ctx, embassyports.AnchorRequest{AgreementID: hex0x(aid),
+			ReportID: hex0x(ReportID32(uid)), ContentHash: hex0x(ch), Deadline: deadline, ApprovalSignature: sig})
+		if err != nil {
+			s.ReleaseRun(ctx, agreementID)
+			return none, err
+		}
+		refs["task_id"] = taskID
+		s.audit(ctx, EvReportAnchorSent, actor, refs)
+		return embassyports.TxTicket{TaskID: taskID, Kind: "anchor_report", Status: "queued"}, nil
 	}
 	tx, err := rc.AnchorReport(ctx, aid, ReportID32(uid), ch, chain.OfficerAuth{Deadline: big.NewInt(deadline), Signature: sig})
 	if err != nil {
-		s.cfg.DB.WithContext(ctx).Exec(`UPDATE embassy_report_agreements SET runs_approved = runs_approved - 1
-			WHERE agreement_id = ? AND runs_approved > runs_confirmed`, id)
-		return "", err
+		s.ReleaseRun(ctx, agreementID)
+		return none, err
 	}
-	s.audit(ctx, EvReportAnchorSent, actor, map[string]string{"agreement_id": agreementID, "report_uid": uid, "content_hash": contentHash, "tx": tx})
-	return tx, nil
+	refs["tx"] = tx
+	s.audit(ctx, EvReportAnchorSent, actor, refs)
+	return embassyports.TxTicket{Kind: "anchor_report", Status: "sent", TxHash: tx}, nil
 }
 
 // AnchorState reads the finalized anchor ("" when not seen yet).
@@ -509,8 +525,13 @@ func (s *Service) storeInbound(rid string, env []byte) (string, error) {
 }
 
 // settleInbound confirms the receipt (hash matched) or disputes the report
-// on chain. A chain failure leaves the tx empty; SettlePending retries.
+// on chain: through the chain task queue when configured (SettlePending
+// records the tx and retries), else directly (a failure leaves the tx empty).
 func (s *Service) settleInbound(ctx context.Context, agreementID, uid, rid, status, recomputed string) {
+	if s.cfg.Anchor != nil {
+		s.settleQueued(ctx, agreementID, uid, rid, status, recomputed)
+		return
+	}
 	rc, _, err := s.reportChain()
 	if err != nil {
 		return

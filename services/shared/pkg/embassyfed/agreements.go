@@ -323,7 +323,12 @@ func (s *Service) Propose(ctx context.Context, actor string, req DraftRequest, o
 	if _, err := s.VerifyOfficer(ctx, dg.Hex(), officerSig, req.Deadline); err != nil {
 		return AgreementView{}, err
 	}
-	tx, err := c.Propose(ctx, p, auth)
+	var tx string
+	if s.cfg.Anchor != nil {
+		tx, err = s.submitAgreement(ctx, "propose", p.AgreementID, proposePayload(p), auth)
+	} else {
+		tx, err = c.Propose(ctx, p, auth)
+	}
 	if err != nil {
 		return AgreementView{}, err
 	}
@@ -513,7 +518,11 @@ func (s *Service) Decide(ctx context.Context, actor, id string, req DecisionRequ
 	var tx, ev string
 	switch req.Decision {
 	case "accept":
-		tx, err = c.Accept(ctx, aid, auth)
+		if s.cfg.Anchor != nil {
+			tx, err = s.submitAgreement(ctx, "accept", aid, embassyports.AgreementTxPayload{}, auth)
+		} else {
+			tx, err = c.Accept(ctx, aid, auth)
+		}
 		ev = EvAgreementAccepted
 	case "reject", "change_request":
 		reason := req.Reason
@@ -522,13 +531,25 @@ func (s *Service) Decide(ctx context.Context, actor, id string, req DecisionRequ
 		}
 		var rh [32]byte
 		copy(rh[:], crypto.Keccak256([]byte(reason)))
-		tx, err = c.Reject(ctx, aid, rh, auth)
+		if s.cfg.Anchor != nil {
+			tx, err = s.submitAgreement(ctx, "reject", aid, embassyports.AgreementTxPayload{ReasonHash: hex0x(rh)}, auth)
+		} else {
+			tx, err = c.Reject(ctx, aid, rh, auth)
+		}
 		ev = map[bool]string{true: EvAgreementChangeReq, false: EvAgreementRejected}[req.Decision == "change_request"]
 	case "withdraw":
-		tx, err = c.Cancel(ctx, aid, auth)
+		if s.cfg.Anchor != nil {
+			tx, err = s.submitAgreement(ctx, "cancel", aid, embassyports.AgreementTxPayload{}, auth)
+		} else {
+			tx, err = c.Cancel(ctx, aid, auth)
+		}
 		ev = EvAgreementWithdrawn
 	case "request_cancellation":
-		tx, err = c.RequestCancellation(ctx, aid, auth)
+		if s.cfg.Anchor != nil {
+			tx, err = s.submitAgreement(ctx, "requestCancellation", aid, embassyports.AgreementTxPayload{}, auth)
+		} else {
+			tx, err = c.RequestCancellation(ctx, aid, auth)
+		}
 		ev = EvAgreementCancelReq
 	}
 	if err != nil {

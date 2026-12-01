@@ -30,11 +30,16 @@ type fakeFed struct {
 	ack       embassyports.PeerAck
 	deliverOK error
 	closed    bool
+	// queued makes AnchorReport return a chain task id (F-CHN-02/05) instead
+	// of a tx; tasks holds each task's state, released counts ReleaseRun.
+	queued   bool
+	tasks    map[string]embassyports.ChainTask
+	released int
 }
 
 func newFakeFed() *fakeFed {
 	return &fakeFed{officer: "0xoff1ce", anchors: map[string]string{}, pending: map[string]string{},
-		ack: embassyports.PeerAck{Accepted: true}}
+		ack: embassyports.PeerAck{Accepted: true}, tasks: map[string]embassyports.ChainTask{}}
 }
 
 func (f *fakeFed) ApprovalDigest(_ context.Context, agr, uid, ch string, dl int64) (string, int64, error) {
@@ -53,14 +58,40 @@ func (f *fakeFed) VerifyOfficer(_ context.Context, digest, sig string, _ int64) 
 	}
 	return f.officer, nil
 }
-func (f *fakeFed) AnchorReport(_ context.Context, _, _, uid, ch string, _ int64, _ string) (string, error) {
+func (f *fakeFed) AnchorReport(_ context.Context, _, _, uid, ch string, _ int64, _ string) (embassyports.TxTicket, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.anchorErr != nil {
-		return "", f.anchorErr
+		return embassyports.TxTicket{}, f.anchorErr
 	}
 	f.pending[uid] = ch
-	return "0xanchor", nil
+	if f.queued {
+		id := "ct-" + uid
+		f.tasks[id] = embassyports.ChainTask{TaskID: id, Kind: "anchor_report", Status: "queued"}
+		return embassyports.TxTicket{TaskID: id, Status: "queued"}, nil
+	}
+	return embassyports.TxTicket{TxHash: "0xanchor", Status: "sent"}, nil
+}
+func (f *fakeFed) AnchorTaskStatus(_ context.Context, id string) (embassyports.ChainTask, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	t, ok := f.tasks[id]
+	if !ok {
+		return t, embassyports.ErrNotFound
+	}
+	return t, nil
+}
+func (f *fakeFed) ReleaseRun(context.Context, string) {
+	f.mu.Lock()
+	f.released++
+	f.mu.Unlock()
+}
+func (f *fakeFed) setTask(id, status, tx, errText string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	t := f.tasks[id]
+	t.Status, t.TxHash, t.Error = status, tx, errText
+	f.tasks[id] = t
 }
 func (f *fakeFed) finalize(uid string) {
 	f.mu.Lock()
@@ -343,5 +374,42 @@ func TestConfigValidate_AutoApproveProduction(t *testing.T) {
 	}
 	if err := (Config{RunnerAutoApprove: true}).Validate(false); err != nil {
 		t.Fatalf("dev: %v", err)
+	}
+}
+
+// F-CHN-02/05: a queued anchor carries its task id; a failed send puts the
+// report back in the approval queue and gives the run back, a sent one
+// records the tx, and only the finalized anchor makes it deliverable.
+func TestQueuedAnchorFollowsChainTask(t *testing.T) {
+	ctx := context.Background()
+	store := newTestStore(t)
+	r := NewRunner(&fakeProvider{}, &fakeHandler{}, store, 5, true)
+	r.Audit = (&auditLog{}).rec
+	fed := newFakeFed()
+	fed.queued = true
+
+	rep := agreementDraft(t, r, store, `{"sku":"SKU-9","qty":2}`)
+	got, err := r.Decide(ctx, fed, rep.UID, signed(fed, rep.UID, DecisionApprove, "", rep))
+	if err != nil || got.State != StateReportAnchoring || got.AnchorTask != "ct-"+rep.UID || got.AnchorTx != "" {
+		t.Fatalf("queued approve: %+v %v", got, err)
+	}
+	fed.setTask("ct-"+rep.UID, "reverted", "", "AgreementNotActive")
+	_ = r.ReconcileAnchors(ctx, fed)
+	if got, _, _ := store.LoadReport(rep.UID); got.State != StateReportPendingApproval || got.AnchorTask != "" ||
+		!strings.Contains(got.LastError, "AgreementNotActive") || fed.released != 1 {
+		t.Fatalf("after failed task: %+v released=%d", got, fed.released)
+	}
+	if _, err := r.Decide(ctx, fed, rep.UID, signed(fed, rep.UID, DecisionApprove, "", rep)); err != nil {
+		t.Fatal(err)
+	}
+	fed.setTask("ct-"+rep.UID, "sent", "0xsent", "")
+	_ = r.ReconcileAnchors(ctx, fed)
+	if got, _, _ := store.LoadReport(rep.UID); got.State != StateReportAnchoring || got.AnchorTx != "0xsent" {
+		t.Fatalf("after sent task: %+v", got)
+	}
+	fed.finalize(rep.UID)
+	_ = r.ReconcileAnchors(ctx, fed)
+	if got, _, _ := store.LoadReport(rep.UID); got.State != StateReportApproved {
+		t.Fatalf("after finality: %+v", got)
 	}
 }

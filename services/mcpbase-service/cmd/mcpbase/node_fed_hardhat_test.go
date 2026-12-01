@@ -192,9 +192,14 @@ func TestHardhat_FederationAgreementLifecycle(t *testing.T) {
 		got, _, _ := store.LoadReport(rep.UID)
 		return got.State == embassy.StateReportDelivered
 	})
-	in, err := a.n.fed.Inbound(ctx, rep.UID)
-	if err != nil || in.Status != embassyfed.InboundVerified || in.RecomputedHash != rep.ContentHash || in.ReceiptTx == "" {
-		t.Fatalf("requester inbound: %+v %v", in, err)
+	// The receipt is a chain task (F-CHN-05); the reconcile loop records its tx.
+	var in embassyfed.InboundReport
+	waitFor(t, "the receipt tx", 30*time.Second, func() bool {
+		in, _ = a.n.fed.Inbound(ctx, rep.UID)
+		return in.ReceiptTx != ""
+	})
+	if in.Status != embassyfed.InboundVerified || in.RecomputedHash != rep.ContentHash {
+		t.Fatalf("requester inbound: %+v", in)
 	}
 	waitFor(t, "the receipt to finalize", 40*time.Second, func() bool {
 		st, _, _ := b.n.fed.AnchorState(ctx, d.AgreementID, rep.UID)

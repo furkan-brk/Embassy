@@ -61,6 +61,8 @@ erDiagram
     bigint blocked_until
     bigint created_at
     bigint version
+    boolean chain_synced
+    boolean chain_active
   }
   embassy_auth_nonces {
     text nonce PK
@@ -607,5 +609,5 @@ erDiagram
   }
 ```
 
-_39 tables · schema version 5 · types as the SQLite test dialect renders them; Postgres types are in the migration files._
+_39 tables · schema version 6 · types as the SQLite test dialect renders them; Postgres types are in the migration files._
 <!-- schema:end -->

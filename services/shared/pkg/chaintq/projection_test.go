@@ -348,3 +348,42 @@ func TestEventBus_CheckpointSource(t *testing.T) {
 	require.NoError(t, err)
 	require.EqualValues(t, 42, cp, "a configured source wins over the in-process high-water mark")
 }
+
+// EPIC 2 §4.6: this node's OfficerSet events mirror into
+// embassy_officers_and_roles (chain-owned rows); other nodes' officers and
+// local admin rows are left alone, and a replay changes nothing.
+func TestProjection_OfficerSetMirrorsRoleTable(t *testing.T) {
+	for name, db := range projectionDBs(t) {
+		t.Run(name, func(t *testing.T) {
+			reg := mustABI(t, registryEventsABI)
+			m := &logMaker{t: t}
+			p := &Projector{DB: db, ChainID: 1, Registry: regAddr, Self: nodeA}
+			ctx := context.Background()
+			// offB is a local admin on this node; the chain must not turn it into an officer.
+			require.NoError(t, db.Exec(`INSERT INTO embassy_officers_and_roles (wallet_addr, role, created_at) VALUES (?, 'admin', 1)`,
+				addr(offB)).Error)
+			logs := []types.Log{
+				m.log(regAddr, reg, "OfficerSet", 1, []common.Hash{at(nodeA), at(offA)}, true, big.NewInt(1)),
+				m.log(regAddr, reg, "OfficerSet", 2, []common.Hash{at(nodeB), at(ownerA)}, true, big.NewInt(1)), // other node
+				m.log(regAddr, reg, "OfficerSet", 3, []common.Hash{at(nodeA), at(offB)}, true, big.NewInt(2)),
+				m.log(regAddr, reg, "OfficerSet", 4, []common.Hash{at(nodeA), at(offA)}, false, big.NewInt(3)),
+			}
+			for _, l := range append(logs, logs...) {
+				require.NoError(t, p.Handle(ctx, l))
+			}
+			type roleRow struct {
+				WalletAddr  string
+				Role        string
+				ChainSynced bool
+				ChainActive bool
+			}
+			var rows []roleRow
+			require.NoError(t, db.Raw(`SELECT wallet_addr, role, chain_synced, chain_active FROM embassy_officers_and_roles
+				ORDER BY wallet_addr`).Scan(&rows).Error)
+			require.Equal(t, []roleRow{
+				{WalletAddr: addr(offA), Role: "officer", ChainSynced: true, ChainActive: false},
+				{WalletAddr: addr(offB), Role: "admin"},
+			}, rows)
+		})
+	}
+}
