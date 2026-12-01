@@ -229,4 +229,3 @@ func TestChainTasks_ReportWritesGoThroughTheQueue(t *testing.T) {
 		t.Fatalf("decision not queued: %s", got)
 	}
 }
-
