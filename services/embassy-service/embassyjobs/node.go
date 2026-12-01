@@ -241,8 +241,8 @@ type NodeService struct {
 	Checkpoints  embassyports.IChainCheckpoints   // F-CHN-05 concrete checkpoints port
 	AnchorSvc    embassyports.IChainAnchorService // F-CHN-05 concrete anchor service port
 	Guard        *netguard.Guard                  // blob endpoint check (same CIDR allow-list the fetchers use)
-	Gas     GasThresholds
-	Now     func() time.Time
+	Gas          GasThresholds
+	Now          func() time.Time
 	// ChainID is the EIP-712 chainId of the registry domain (MONAD_CHAIN_ID).
 	ChainID *big.Int
 

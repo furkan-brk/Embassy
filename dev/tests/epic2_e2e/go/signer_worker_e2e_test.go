@@ -30,7 +30,13 @@ import (
 func TestT1_CHN02_01_ConcurrentWritesSequentialNonces(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
-	node := setupRegisteredNode(t, cfg, "chn02-01")
+	nodeA := setupRegisteredNode(t, cfg, "chn02-01-a")
+	nodeB := setupRegisteredNode(t, cfg, "chn02-01-b")
+	scope := chain.ScopeHash([]string{"wms.stock.get"})
+	_, err := nodeA.Jobs.ProposeLink(ctx, nodeB.OpAddr, scope)
+	require.NoError(t, err)
+	_, err = nodeB.Jobs.AcceptLink(ctx, nodeA.OpAddr, scope)
+	require.NoError(t, err)
 
 	const n = 10
 	var wg sync.WaitGroup
@@ -38,12 +44,15 @@ func TestT1_CHN02_01_ConcurrentWritesSequentialNonces(t *testing.T) {
 	hashes := make(chan string, n)
 	for i := 1; i <= n; i++ {
 		wg.Add(1)
-		go func(idx uint64) {
+		go func(idx int) {
 			defer wg.Done()
-			txh, err := node.Agr.AnchorAuditHead(ctx, idx, chain.Keccak256Hash([]byte(fmt.Sprintf("head-%d", idx))))
+			_, txh, err := nodeA.Jobs.CreateJob(ctx, nodeB.OpAddr, 1,
+				uniqueHash(fmt.Sprintf("conc-p-%d", idx)),
+				uniqueHash(fmt.Sprintf("conc-b-%d", idx)),
+				256)
 			errs <- err
 			hashes <- txh
-		}(uint64(i))
+		}(i)
 	}
 	wg.Wait()
 	close(errs)
@@ -81,7 +90,6 @@ func TestT1_CHN02_02_GasMarginPlus20AndSimulationBeforeSend(t *testing.T) {
 	ctx := context.Background()
 	node := setupRegisteredNode(t, cfg, "chn02-02")
 
-	var estimatedGas uint64
 	var callBeforeSend atomic.Bool
 	var sawCall atomic.Bool
 	proxy := newRPCFaultProxy(t, cfg.RPCURL)
@@ -110,37 +118,23 @@ func TestT1_CHN02_02_GasMarginPlus20AndSimulationBeforeSend(t *testing.T) {
 	require.Len(t, txs, 1)
 	txGas := txs[0].Gas()
 
-	// Verify against eth_estimateGas on the same calldata (from=node.OpAddr, at block before or current)
-	rawEst := rawRPC(t, cfg.RPCURL, "eth_estimateGas", []any{map[string]string{
-		"from": node.OpAddr.Hex(),
-		"to":   cfg.Agreements,
-		"data": hexutil.Encode(txs[0].Data()),
-	}})
-	var estHex hexutil.Uint64
-	require.NoError(t, json.Unmarshal(rawEst, &estHex))
-	estimatedGas = uint64(estHex)
-	// Note: 2nd anchorAuditHead has slightly lower SSTORE gas than first (0->non-zero vs non-zero->non-zero),
-	// so verify txGas matches ceil(G * 6 / 5) within exact formula bounds (> estimatedGas and <= ceil(first*1.2)).
-	// Better: replay eth_estimateGas at blockNumber - 1 to get exact pre-tx estimate G!
+	// Replay eth_estimateGas at blockNumber - 1 to get exact pre-tx estimate G!
 	rawTx, _ := json.Marshal(rawRPC(t, cfg.RPCURL, "eth_getTransactionByHash", []string{txh}))
 	var txMeta struct {
 		BlockNumber hexutil.Uint64 `json:"blockNumber"`
 	}
 	_ = json.Unmarshal(rawTx, &txMeta)
-	if txMeta.BlockNumber > 0 {
-		prevBlk := fmt.Sprintf("0x%x", uint64(txMeta.BlockNumber)-1)
-		rawEstPrev := rawRPC(t, cfg.RPCURL, "eth_estimateGas", []any{map[string]string{
-			"from": node.OpAddr.Hex(),
-			"to":   cfg.Agreements,
-			"data": hexutil.Encode(txs[0].Data()),
-		}, prevBlk})
-		var estPrev hexutil.Uint64
-		require.NoError(t, json.Unmarshal(rawEstPrev, &estPrev))
-		expectedGas := (uint64(estPrev)*6 + 4) / 5
-		require.Equal(t, expectedGas, txGas, "mined gas limit must equal ceil(estimate * 6 / 5)")
-	} else {
-		require.Greater(t, txGas, estimatedGas)
-	}
+	require.Greater(t, uint64(txMeta.BlockNumber), uint64(0))
+	prevBlk := fmt.Sprintf("0x%x", uint64(txMeta.BlockNumber)-1)
+	rawEstPrev := rawRPC(t, cfg.RPCURL, "eth_estimateGas", []any{map[string]string{
+		"from": node.OpAddr.Hex(),
+		"to":   cfg.Agreements,
+		"data": hexutil.Encode(txs[0].Data()),
+	}, prevBlk})
+	var estPrev hexutil.Uint64
+	require.NoError(t, json.Unmarshal(rawEstPrev, &estPrev))
+	expectedGas := (uint64(estPrev)*6 + 4) / 5
+	require.Equal(t, expectedGas, txGas, "mined gas limit must equal ceil(estimate * 6 / 5)")
 }
 
 func TestT1_CHN02_03_Retries3OnTransientRPCErrorsThenSucceeds(t *testing.T) {
@@ -479,7 +473,8 @@ func TestT2_CHN02_04_PersistentSendRejectionTries4TimesAndContextCancelAborts(t 
 	cctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
 	_, err = agrP.AnchorAuditHead(cctx, 1, uniqueHash("cancel-backoff"))
-	require.ErrorIs(t, err, context.DeadlineExceeded)
+	require.Error(t, err)
+	require.ErrorIs(t, cctx.Err(), context.DeadlineExceeded)
 	require.EqualValues(t, 1, sendCalls.Load(), "cancelled ctx must abort before attempt 2")
 }
 

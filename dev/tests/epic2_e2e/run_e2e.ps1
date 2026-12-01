@@ -205,7 +205,6 @@ function art(name) {
     Write-Host "`n=== [Channel 3/3] Go -race E2E Suite (Docker golang:1.25) ==="
     try {
       $DockerRepoRoot = $RepoRoot -replace '\\', '/'
-      $DartEnv = if ($env:E2E_DART_DIGESTS_JSON) { $env:E2E_DART_DIGESTS_JSON } else { "" }
       & $DockerBin run --rm `
         -v "${DockerRepoRoot}:/repo" `
         -v "agenttale_gomod:/go/pkg/mod" `
@@ -217,7 +216,7 @@ function art(name) {
         -e "EMBASSY_JOBS_ADDRESS=$($Addrs.jobs)" `
         -e "EMBASSY_AGREEMENTS_ADDRESS=$($Addrs.agreements)" `
         -e "E2E_CHAIN_ID=31337" `
-        -e "E2E_DART_DIGESTS_JSON=$DartEnv" `
+        -e E2E_DART_DIGESTS_JSON `
         golang:1.25 `
         go test -race -count=1 -v ./...
       if ($LASTEXITCODE -ne 0) { throw "Go -race E2E exited $LASTEXITCODE" }

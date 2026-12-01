@@ -246,11 +246,18 @@ func TestT4_SCN_01_HappyPathTwoNodeFullLifecycle(t *testing.T) {
 	tpl, err := nodeA.Svc.CreateTemplate(ctx, "off-a", def, []byte(`{"sku":"SKU-1001","qty":42}`))
 	require.NoError(t, err)
 
-	validUntil := latestBlockTimestamp(t, cfg.RPCURL) + 86400
+	nowChain := int64(latestBlockTimestamp(t, cfg.RPCURL))
+	validFrom := time.Now().Unix() - 60
+	if nowChain-60 < validFrom {
+		validFrom = nowChain - 60
+	}
+	validUntil := nowChain + 86400
+	sigDl := nowChain + 3600
 	req := embassyfed.DraftRequest{
 		Provider: nodeB.OpAddr.Hex(), TemplateHash: tpl.TemplateHash,
-		ValidUntil: int64(validUntil), MaxRuns: 1, Schedule: "0 6 * * *",
+		ValidFrom: validFrom, ValidUntil: validUntil, MaxRuns: 1, Schedule: "0 6 * * *",
 		Conditions: embassyfed.Conditions{NoPII: true, LocalLLMOnly: true, HumanApproval: true, MaxBytes: 4096},
+		Deadline:   sigDl,
 	}
 	draft, err := nodeA.Svc.DraftAgreement(ctx, req)
 	require.NoError(t, err)
@@ -259,7 +266,7 @@ func TestT4_SCN_01_HappyPathTwoNodeFullLifecycle(t *testing.T) {
 	require.NoError(t, err)
 	sweepAndSync(t, nodeA, nodeB)
 
-	accDg, accDl, err := nodeB.Svc.DecisionDigest(ctx, draft.AgreementID, "accept", 0)
+	accDg, accDl, err := nodeB.Svc.DecisionDigest(ctx, draft.AgreementID, "accept", sigDl)
 	require.NoError(t, err)
 	_, err = nodeB.Svc.Decide(ctx, "off-b", draft.AgreementID, embassyfed.DecisionRequest{
 		Decision: "accept", Deadline: accDl,
@@ -275,7 +282,7 @@ func TestT4_SCN_01_HappyPathTwoNodeFullLifecycle(t *testing.T) {
 	reportBody := []byte(`{"sku":"SKU-1001","qty":42}`)
 	ch, err := canon.ReportContentHash("json", reportBody)
 	require.NoError(t, err)
-	appDg, appDl, err := nodeB.Svc.ApprovalDigest(ctx, draft.AgreementID, "scn01-rep-1", ch, 0)
+	appDg, appDl, err := nodeB.Svc.ApprovalDigest(ctx, draft.AgreementID, "scn01-rep-1", ch, sigDl)
 	require.NoError(t, err)
 	_, err = nodeB.Svc.AnchorReport(ctx, "off-b", draft.AgreementID, "scn01-rep-1", ch, appDl,
 		"0x"+common.Bytes2Hex(signDigest(t, nodeB.OffKey, common.HexToHash(appDg))))
@@ -366,10 +373,17 @@ func TestT4_SCN_02_TamperTriggersObjectiveDisputeAndDoesNotConsumeRuns(t *testin
 	tpl, err := nodeA.Svc.CreateTemplate(ctx, "off-a", def, []byte(`{"sku":"SKU-1","qty":10}`))
 	require.NoError(t, err)
 
-	validUntil := latestBlockTimestamp(t, cfg.RPCURL) + 86400
+	nowChain := int64(latestBlockTimestamp(t, cfg.RPCURL))
+	validFrom := time.Now().Unix() - 60
+	if nowChain-60 < validFrom {
+		validFrom = nowChain - 60
+	}
+	validUntil := nowChain + 86400
+	sigDl := nowChain + 3600
 	req := embassyfed.DraftRequest{
 		Provider: nodeB.OpAddr.Hex(), TemplateHash: tpl.TemplateHash,
-		ValidUntil: int64(validUntil), MaxRuns: 2, Schedule: "0 6 * * *",
+		ValidFrom: validFrom, ValidUntil: validUntil, MaxRuns: 2, Schedule: "0 6 * * *",
+		Deadline: sigDl,
 	}
 	draft, err := nodeA.Svc.DraftAgreement(ctx, req)
 	require.NoError(t, err)
@@ -377,7 +391,7 @@ func TestT4_SCN_02_TamperTriggersObjectiveDisputeAndDoesNotConsumeRuns(t *testin
 	_, err = nodeA.Svc.Propose(ctx, "off-a", req, "0x"+common.Bytes2Hex(signDigest(t, nodeA.OffKey, common.HexToHash(draft.Digest))))
 	require.NoError(t, err)
 	sweepAndSync(t, nodeA, nodeB)
-	accDg, accDl, err := nodeB.Svc.DecisionDigest(ctx, draft.AgreementID, "accept", 0)
+	accDg, accDl, err := nodeB.Svc.DecisionDigest(ctx, draft.AgreementID, "accept", sigDl)
 	require.NoError(t, err)
 	_, err = nodeB.Svc.Decide(ctx, "off-b", draft.AgreementID, embassyfed.DecisionRequest{
 		Decision: "accept", Deadline: accDl, OfficerSig: "0x" + common.Bytes2Hex(signDigest(t, nodeB.OffKey, common.HexToHash(accDg))),
@@ -393,7 +407,7 @@ func TestT4_SCN_02_TamperTriggersObjectiveDisputeAndDoesNotConsumeRuns(t *testin
 	h1, _ := canon.ReportContentHash("json", origBody)
 	h2, _ := canon.ReportContentHash("json", tamperedBody)
 
-	appDg, appDl, err := nodeB.Svc.ApprovalDigest(ctx, draft.AgreementID, "scn02-rep", h1, 0)
+	appDg, appDl, err := nodeB.Svc.ApprovalDigest(ctx, draft.AgreementID, "scn02-rep", h1, sigDl)
 	require.NoError(t, err)
 	_, err = nodeB.Svc.AnchorReport(ctx, "off-b", draft.AgreementID, "scn02-rep", h1, appDl,
 		"0x"+common.Bytes2Hex(signDigest(t, nodeB.OffKey, common.HexToHash(appDg))))
@@ -862,10 +876,17 @@ func TestT4_SCN_06_CrossLanguageDartGoSolidityAndRejectRerun(t *testing.T) {
 	tpl, err := nodeA.Svc.CreateTemplate(ctx, "off-a", def, []byte(`{"sku":"SKU-6","qty":1}`))
 	require.NoError(t, err)
 
-	validUntil := latestBlockTimestamp(t, cfg.RPCURL) + 86400
+	nowChain := int64(latestBlockTimestamp(t, cfg.RPCURL))
+	validFrom := time.Now().Unix() - 60
+	if nowChain-60 < validFrom {
+		validFrom = nowChain - 60
+	}
+	validUntil := nowChain + 86400
+	sigDl := nowChain + 3600
 	req := embassyfed.DraftRequest{
 		Provider: nodeB.OpAddr.Hex(), TemplateHash: tpl.TemplateHash,
-		ValidUntil: int64(validUntil), MaxRuns: 1, Schedule: "0 6 * * *",
+		ValidFrom: validFrom, ValidUntil: validUntil, MaxRuns: 1, Schedule: "0 6 * * *",
+		Deadline: sigDl,
 	}
 	draft, err := nodeA.Svc.DraftAgreement(ctx, req)
 	require.NoError(t, err)
@@ -874,7 +895,7 @@ func TestT4_SCN_06_CrossLanguageDartGoSolidityAndRejectRerun(t *testing.T) {
 	require.NoError(t, err)
 	sweepAndSync(t, nodeA, nodeB)
 
-	accDg, accDl, err := nodeB.Svc.DecisionDigest(ctx, draft.AgreementID, "accept", 0)
+	accDg, accDl, err := nodeB.Svc.DecisionDigest(ctx, draft.AgreementID, "accept", sigDl)
 	require.NoError(t, err)
 	_, err = nodeB.Svc.Decide(ctx, "off-b", draft.AgreementID, embassyfed.DecisionRequest{
 		Decision: "accept", Deadline: accDl, OfficerSig: "0x" + common.Bytes2Hex(signDigest(t, nodeB.OffKey, common.HexToHash(accDg))),
@@ -885,7 +906,7 @@ func TestT4_SCN_06_CrossLanguageDartGoSolidityAndRejectRerun(t *testing.T) {
 	// 3. Off-chain reject_rerun (decision=3) verified by embassyfed with 0 gas & confirmed=0
 	badBody := []byte(`{"sku":"SKU-6","qty":0}`)
 	badHash, _ := canon.ReportContentHash("json", badBody)
-	rejDg, rejDl, err := nodeB.Svc.RejectDigest(ctx, draft.AgreementID, "scn06-rep-1", badHash, true, "zero qty", 0)
+	rejDg, rejDl, err := nodeB.Svc.RejectDigest(ctx, draft.AgreementID, "scn06-rep-1", badHash, true, "zero qty", sigDl)
 	require.NoError(t, err)
 	who, err := nodeB.Svc.VerifyOfficer(ctx, rejDg, "0x"+common.Bytes2Hex(signDigest(t, nodeB.OffKey, common.HexToHash(rejDg))), rejDl)
 	require.NoError(t, err)
@@ -900,7 +921,7 @@ func TestT4_SCN_06_CrossLanguageDartGoSolidityAndRejectRerun(t *testing.T) {
 	// 4. Rerun approved, anchored on-chain, delivered, and confirmed -> Fulfilled (5)
 	goodBody := []byte(`{"sku":"SKU-6","qty":77}`)
 	goodHash, _ := canon.ReportContentHash("json", goodBody)
-	appDg, appDl, err := nodeB.Svc.ApprovalDigest(ctx, draft.AgreementID, "scn06-rep-2", goodHash, 0)
+	appDg, appDl, err := nodeB.Svc.ApprovalDigest(ctx, draft.AgreementID, "scn06-rep-2", goodHash, sigDl)
 	require.NoError(t, err)
 	_, err = nodeB.Svc.AnchorReport(ctx, "off-b", draft.AgreementID, "scn06-rep-2", goodHash, appDl,
 		"0x"+common.Bytes2Hex(signDigest(t, nodeB.OffKey, common.HexToHash(appDg))))

@@ -9,14 +9,14 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-		"testing"
+	"testing"
 
-		"github.com/agenttale/shared/pkg/chain"
-		"github.com/agenttale/shared/pkg/chaintq"
-		"github.com/agenttale/shared/pkg/embassyfed"
-		"github.com/agenttale/shared/pkg/embassyports"
-		"github.com/ethereum/go-ethereum/common"
-	)
+	"github.com/agenttale/shared/pkg/chain"
+	"github.com/agenttale/shared/pkg/chaintq"
+	"github.com/agenttale/shared/pkg/embassyfed"
+	"github.com/agenttale/shared/pkg/embassyports"
+	"github.com/ethereum/go-ethereum/common"
+)
 
 // TestFGW07_Step1_AllCatalogEntriesValidAndLocalized verifies F-GW-07 Step 1 & §7:
 //   - Every Plan §16.1 core code and EPIC 3 gateway code is present in the

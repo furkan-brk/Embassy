@@ -152,12 +152,25 @@ describe("Tier 1/2 — Local Hardhat Fallback & Compose Profile Validation (F-CH
   });
 
   it("T2-CHN08-05: all rendered host port bindings in embassy-two-node bind strictly to 127.0.0.1", () => {
-    const portLines = rendered.compose
-      .split(/\r?\n/)
-      .filter((l) => /^\s*-\s*["']?[\d.:${}]+:\d+/.test(l));
+    const lines = rendered.compose.split(/\r?\n/);
+    const portLines = [];
+    let inPorts = false;
+    for (const l of lines) {
+      if (/^\s*ports:\s*$/.test(l)) {
+        inPorts = true;
+        continue;
+      }
+      if (inPorts) {
+        if (/^\s*-\s+/.test(l)) {
+          portLines.push(l);
+        } else if (l.trim() !== "") {
+          inPorts = false;
+        }
+      }
+    }
     assert.ok(portLines.length > 0, "expected host port bindings in rendered compose");
     for (const line of portLines) {
-      assert.match(line, /127\.0\.0\.1:/, `port binding must be scoped to 127.0.0.1, got: ${line}`);
+      assert.match(line, /^\s*-\s*["']?127\.0\.0\.1:/, `port binding must be scoped to 127.0.0.1, got: ${line}`);
     }
   });
 

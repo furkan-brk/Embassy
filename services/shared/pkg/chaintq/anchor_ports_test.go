@@ -274,9 +274,9 @@ func TestAnchorPort_TemporalModeAndRestartRecoveryUnder60s(t *testing.T) {
 			// 2. Restart recovery (< 60s, NFR-R3) with pre-seeded 'queued' and 'sent' tasks.
 			store := embassydb.NewChainTaskStore(db)
 			queuedPayload, _ := json.Marshal(AgreementWriteInput{
-				Op:          AgreementOpDisputeReport,
-				AgreementID: "0x" + strings.Repeat("cc", 32),
-				ReportID:    rid,
+				Op:           AgreementOpDisputeReport,
+				AgreementID:  "0x" + strings.Repeat("cc", 32),
+				ReportID:     rid,
 				ComputedHash: "0x" + strings.Repeat("dd", 32),
 			})
 			_, created, err := store.CreateOrGet(ctx, embassyports.ChainTask{

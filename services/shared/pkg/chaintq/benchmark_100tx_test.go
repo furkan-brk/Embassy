@@ -264,7 +264,7 @@ func TestHardhat_100Tx_P95Under30s(t *testing.T) {
 	// Hardhat default accounts #3 (requester) and #4 (provider) to avoid colliding
 	// with #1/#2 used by TestHardhat_RegistryV2AndAgreements.
 	const (
-		reqKeyHex = "7c852118294e51e653712a81e05800f419141751be58f605c371e15141b007a6"
+		reqKeyHex  = "7c852118294e51e653712a81e05800f419141751be58f605c371e15141b007a6"
 		provKeyHex = "47e179ec197488593b187f80a00eb0da91f1b9d0b13f8733639f19c30a34926a"
 	)
 

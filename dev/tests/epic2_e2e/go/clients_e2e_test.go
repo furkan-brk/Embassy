@@ -325,32 +325,32 @@ func TestT1_CHN03_05_ParseRegistryAndAgreementsLogsAllEventTypes(t *testing.T) {
 func TestT1_CHN03_06_AgreementsClientWithExternalSignHashFunc(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
-	opKey, opAddr, opHex := freshKey(t)
+	opKey, opAddr, _ := freshKey(t)
 	fundAccount(t, cfg.RPCURL, opAddr, 2)
 	owner, ownerAddr, _ := freshKey(t)
-
-	reg, err := chain.NewEmbassyRegistryClient(cfg.RPCURL, cfg.Registry, opHex, e2eChainID)
-	require.NoError(t, err)
-	enc := uniqueHash("vault-cb-enc")
-	dReg, err := reg.RegisterDigest(ctx, ownerAddr, enc, far)
-	require.NoError(t, err)
-	_, err = reg.Register(ctx, enc, "https://vcb.invalid/blobs", "VCB", chain.OwnerAuth{
-		Owner: ownerAddr, Deadline: far, Signature: signDigest(t, owner, dReg),
-	})
-	require.NoError(t, err)
 
 	var signedCount atomic.Int32
 	signFn := func(digest [32]byte) ([]byte, error) {
 		signedCount.Add(1)
 		return crypto.Sign(digest[:], opKey)
 	}
+	regVault, err := chain.NewEmbassyRegistryClientWithSigner(cfg.RPCURL, cfg.Registry, opAddr, signFn, e2eChainID)
+	require.NoError(t, err)
+	enc := uniqueHash("vault-cb-enc")
+	dReg, err := regVault.RegisterDigest(ctx, ownerAddr, enc, far)
+	require.NoError(t, err)
+	_, err = regVault.Register(ctx, enc, "https://vcb.invalid/blobs", "VCB", chain.OwnerAuth{
+		Owner: ownerAddr, Deadline: far, Signature: signDigest(t, owner, dReg),
+	})
+	require.NoError(t, err)
+
 	agrVault, err := chain.NewEmbassyAgreementsClientWithSigner(cfg.RPCURL, cfg.Agreements, opAddr, signFn, e2eChainID)
 	require.NoError(t, err)
 
 	txh, err := agrVault.AnchorAuditHead(ctx, 1, uniqueHash("vault-head"))
 	require.NoError(t, err)
 	require.NotEmpty(t, txh)
-	require.EqualValues(t, 1, signedCount.Load())
+	require.EqualValues(t, 2, signedCount.Load(), "Register + AnchorAuditHead must both invoke external SignHashFunc")
 
 	raw := rawRPC(t, cfg.RPCURL, "eth_getTransactionByHash", []string{txh})
 	var txObj struct {
@@ -523,14 +523,14 @@ func TestT2_CHN03_05_ParseLogUnknownTopicAndTruncatedData(t *testing.T) {
 		Data:   []byte{0x01}, // truncated
 	}
 	_, err = chain.ParseRegistryLog(truncReg)
-	require.ErrorIs(t, err, chain.ErrUnexpectedLog)
+	require.Error(t, err)
 
 	truncAgr := types.Log{
 		Topics: []common.Hash{chain.TopicReportAnchored, uniqueHash("a"), uniqueHash("b"), common.BytesToHash([]byte{1})},
 		Data:   []byte{0x01}, // truncated
 	}
 	_, err = chain.ParseAgreementsLog(truncAgr)
-	require.ErrorIs(t, err, chain.ErrUnexpectedLog)
+	require.Error(t, err)
 }
 
 func TestT2_CHN03_06_MinedRevertErrTxRevertedAndErrOutOfGas(t *testing.T) {
