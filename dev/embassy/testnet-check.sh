@@ -9,7 +9,9 @@
 #   bash dev/embassy/testnet-check.sh --local http://127.0.0.1:8545 --yes
 #                                                     # same steps on a local Hardhat node (no MON)
 #
-# Env: DEPLOYER_PRIVATE_KEY (funded), MONAD_TESTNET_RPC (default
+# Env: DEPLOYER_PRIVATE_KEY (funded) — or ENV_FILE=<dotenv> to read it from
+# another file and KEY_VAR=<name> if the variable has another name —,
+# MONAD_TESTNET_RPC (default
 # https://testnet-rpc.monad.xyz), FORCE_DEPLOY=1 to redeploy, GAS_MARGIN.
 # Summary (no keys): dev/embassy/testnet-check.last.txt
 set -uo pipefail
@@ -56,11 +58,15 @@ else
   NET=monad_testnet
   RPC="${MONAD_TESTNET_RPC:-https://testnet-rpc.monad.xyz}"
   CHAIN_ID=10143
+  KEY_VAR="${KEY_VAR:-DEPLOYER_PRIVATE_KEY}"
   if [[ -z "${DEPLOYER_PRIVATE_KEY:-}" ]]; then
-    DEPLOYER_PRIVATE_KEY="$(dotenv_get "$CONTRACTS/.env" DEPLOYER_PRIVATE_KEY || dotenv_get "$ROOT/.env" DEPLOYER_PRIVATE_KEY || true)"
+    for f in ${ENV_FILE:-} "$CONTRACTS/.env" "$ROOT/.env"; do
+      DEPLOYER_PRIVATE_KEY="$(dotenv_get "$f" "$KEY_VAR" || true)"
+      [[ -n "$DEPLOYER_PRIVATE_KEY" ]] && break
+    done
   fi
   if [[ -z "${DEPLOYER_PRIVATE_KEY:-}" ]]; then
-    echo "DEPLOYER_PRIVATE_KEY not found (environment, contracts/.env or .env) — add the funded deployer key and run again." >&2
+    echo "$KEY_VAR not found (environment, ENV_FILE, contracts/.env or .env) — add the funded deployer key and run again." >&2
     exit 1
   fi
   [[ "$DEPLOYER_PRIVATE_KEY" == 0x* ]] || DEPLOYER_PRIVATE_KEY="0x$DEPLOYER_PRIVATE_KEY"
