@@ -1,0 +1,18 @@
+go 1.25.0
+
+use (
+	.
+	../../../../services/shared
+	../../../../services/agent-service
+	../../../../services/assistant-service
+	../../../../services/aipipeline-service
+	../../../../services/auth-service
+	../../../../services/core-service
+	../../../../services/guild-service
+	../../../../services/mcpbase-service
+	../../../../services/embassy-service
+	../../../../services/workspace-service
+	../../../../services/ops-tools
+	../../../../services/lore-service
+	../../../../services/finter-service
+)

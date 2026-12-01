@@ -10,11 +10,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/agenttale/shared/pkg/elog"
 	"log"
 	"net/http"
 	"sort"
 	"strings"
+
+	"github.com/agenttale/shared/pkg/chain"
+	"github.com/agenttale/shared/pkg/chaintq"
+	"github.com/agenttale/shared/pkg/elog"
+	"github.com/agenttale/shared/pkg/embassyfed"
+	"github.com/agenttale/shared/pkg/embassyports"
 )
 
 // Error codes defined in Plan §16.1 plus EPIC 3 gateway codes (F-GW-01..07).
@@ -69,6 +74,14 @@ const (
 	ErrCodeMethodNotAllowed   = "METHOD_NOT_ALLOWED"
 	ErrCodeConfigInvalid      = "CONFIG_INVALID"
 	ErrCodeInternal           = "INTERNAL"
+
+	// Chain domain codes (F-CHN-09, z8tj1j3ra9).
+	ErrCodeNodeFrozen      = "NODE_FROZEN"
+	ErrCodeNodeInactive    = "NODE_INACTIVE"
+	ErrCodeOwnerMismatch   = "OWNER_MISMATCH"
+	ErrCodeInsufficientGas = "INSUFFICIENT_GAS"
+	ErrCodeTxAmbiguous     = "TX_AMBIGUOUS"
+	ErrCodeContractRevert  = "CONTRACT_REVERT"
 )
 
 // Typed Err* sentinels corresponding to each catalogue code (Plan §8 F-GW-07).
@@ -118,6 +131,12 @@ var (
 	ErrMethodNotAllowed    = &CatalogError{Code: ErrCodeMethodNotAllowed}
 	ErrConfigInvalid       = &CatalogError{Code: ErrCodeConfigInvalid}
 	ErrInternal            = &CatalogError{Code: ErrCodeInternal}
+	ErrNodeFrozen          = &CatalogError{Code: ErrCodeNodeFrozen}
+	ErrNodeInactive        = &CatalogError{Code: ErrCodeNodeInactive}
+	ErrOwnerMismatch       = &CatalogError{Code: ErrCodeOwnerMismatch}
+	ErrInsufficientGas     = &CatalogError{Code: ErrCodeInsufficientGas}
+	ErrTxAmbiguous         = &CatalogError{Code: ErrCodeTxAmbiguous}
+	ErrContractRevert      = &CatalogError{Code: ErrCodeContractRevert}
 )
 
 // ErrorBody is the canonical error payload returned by every gateway surface
@@ -504,6 +523,137 @@ var defaultCatalog = map[string]CatalogEntry{
 		MessageTR:  "Düğüm içinde beklenmeyen bir hata oluştu.",
 		NextStepTR: "İstek kimliği (request_id) ile düğüm kayıtlarını kontrol edin.",
 	},
+	ErrCodeNodeFrozen: {
+		Code:       ErrCodeNodeFrozen,
+		HTTPStatus: http.StatusForbidden,
+		MessageEN:  "This node has been permanently frozen on-chain.",
+		NextStepEN: "Deploy and register a new node wallet; frozen nodes cannot transact.",
+		MessageTR:  "Bu düğüm zincir üzerinde kalıcı olarak dondurulmuş.",
+		NextStepTR: "Yeni bir düğüm cüzdanı kurup kaydedin; dondurulan düğümler işlem yapamaz.",
+	},
+	ErrCodeNodeInactive: {
+		Code:       ErrCodeNodeInactive,
+		HTTPStatus: http.StatusConflict,
+		MessageEN:  "This node is not active in the on-chain registry.",
+		NextStepEN: "Complete node registration or re-register the node before transacting.",
+		MessageTR:  "Bu düğüm zincir kaydında aktif değil.",
+		NextStepTR: "İşlem yapmadan önce düğüm kaydını tamamlayın veya yeniden kaydedin.",
+	},
+	ErrCodeOwnerMismatch: {
+		Code:       ErrCodeOwnerMismatch,
+		HTTPStatus: http.StatusForbidden,
+		MessageEN:  "The owner signature does not match the node's bound owner.",
+		NextStepEN: "Sign with the wallet address bound as the owner of this node.",
+		MessageTR:  "Sahip imzası bu düğüme bağlı sahip adresiyle eşleşmiyor.",
+		NextStepTR: "Bu düğümün sahibi olarak tanımlı cüzdan adresiyle imzalayın.",
+	},
+	ErrCodeInsufficientGas: {
+		Code:       ErrCodeInsufficientGas,
+		HTTPStatus: http.StatusConflict,
+		MessageEN:  "The node wallet does not have enough native gas to pay for this transaction.",
+		NextStepEN: "Fund the node operator wallet with MON and retry.",
+		MessageTR:  "Düğüm cüzdanında bu işlem için yeterli gas bakiyesi yok.",
+		NextStepTR: "Düğüm operatör cüzdanına MON yatırıp tekrar deneyin.",
+	},
+	ErrCodeTxAmbiguous: {
+		Code:       ErrCodeTxAmbiguous,
+		HTTPStatus: http.StatusGatewayTimeout,
+		MessageEN:  "Transaction submission timed out or returned an ambiguous outcome.",
+		NextStepEN: "Wait for confirmation and re-read chain state before retrying.",
+		MessageTR:  "İşlem gönderimi zaman aşımına uğradı veya belirsiz bir sonuç döndü.",
+		NextStepTR: "Yeniden denemeden önce onaylanmasını bekleyip zincir durumunu kontrol edin.",
+	},
+	ErrCodeContractRevert: {
+		Code:       ErrCodeContractRevert,
+		HTTPStatus: http.StatusConflict,
+		MessageEN:  "The smart contract rejected this transaction.",
+		NextStepEN: "Check node, agreement, and signature state, then retry.",
+		MessageTR:  "Akıllı kontrat bu işlemi reddetti.",
+		NextStepTR: "Düğüm, anlaşma ve imza durumunu kontrol edip tekrar deneyin.",
+	},
+}
+
+// CatalogCodeForChainError maps pkg/chain, pkg/chaintq, and pkg/embassyfed
+// errors to canonical gateway catalogue codes (F-CHN-09, z8tj1j3ra9).
+func CatalogCodeForChainError(err error) (string, bool) {
+	if err == nil {
+		return "", false
+	}
+	var notOfficer *chain.ErrNotOfficer
+	if errors.As(err, &notOfficer) {
+		return ErrCodeNotOfficer, true
+	}
+	var nodeInactive *chain.ErrNodeInactive
+	if errors.As(err, &nodeInactive) {
+		return ErrCodeNodeInactive, true
+	}
+	var sendAmbiguous *chain.ErrSendAmbiguous
+	if errors.As(err, &sendAmbiguous) {
+		return ErrCodeTxAmbiguous, true
+	}
+	var regErr *chaintq.RegistryError
+	if errors.As(err, &regErr) {
+		switch regErr.Type {
+		case chaintq.ErrTypeEmbassyNotOfficer:
+			return ErrCodeNotOfficer, true
+		case chaintq.ErrTypeEmbassyOfficerSignature, chaintq.ErrTypeEmbassyOwnerSignature:
+			return ErrCodeSignatureInvalid, true
+		case chaintq.ErrTypeEmbassyNodeFrozen:
+			return ErrCodeNodeFrozen, true
+		case chaintq.ErrTypeEmbassyNodeInactive:
+			return ErrCodeNodeInactive, true
+		case chaintq.ErrTypeEmbassyWrongParty:
+			return ErrCodeForbidden, true
+		case chaintq.ErrTypeEmbassyAgreementState, chaintq.ErrTypeEmbassyNodeAlreadyActive:
+			return ErrCodeConflict, true
+		case chaintq.ErrTypeEmbassyAgreementBadInput, chaintq.ErrTypeEmbassyRegistryBadInput:
+			return ErrCodeBadRequest, true
+		case chaintq.ErrTypeEmbassyPaused, chaintq.ErrTypeNotConfigured:
+			return ErrCodeServiceUnavailable, true
+		case chaintq.ErrTypeInsufficientFunds:
+			return ErrCodeInsufficientGas, true
+		case chaintq.ErrTypeSendAmbiguous:
+			return ErrCodeTxAmbiguous, true
+		}
+	}
+	switch {
+	case errors.Is(err, embassyfed.ErrNotOfficer), errors.Is(err, embassyports.ErrNotOfficer):
+		return ErrCodeNotOfficer, true
+	case errors.Is(err, embassyfed.ErrSignatureExpired), errors.Is(err, chain.ErrSignatureExpired),
+		errors.Is(err, chain.ErrInvalidSignature), errors.Is(err, chain.ErrZeroOwner),
+		errors.Is(err, chain.ErrOwnerIsOperator):
+		return ErrCodeSignatureInvalid, true
+	case errors.Is(err, chain.ErrOwnerMismatch):
+		return ErrCodeOwnerMismatch, true
+	case errors.Is(err, chain.ErrNodeIsFrozen):
+		return ErrCodeNodeFrozen, true
+	case errors.Is(err, chain.ErrNodeNotActive):
+		return ErrCodeNodeInactive, true
+	case errors.Is(err, chain.ErrWrongParty), errors.Is(err, chain.ErrSelfAgreement):
+		return ErrCodeForbidden, true
+	case errors.Is(err, chain.ErrAgreementNotActive):
+		return ErrCodeAgreementNotActive, true
+	case errors.Is(err, chain.ErrInvalidState), errors.Is(err, chain.ErrAgreementExists),
+		errors.Is(err, chain.ErrReportExists), errors.Is(err, chain.ErrReportNotAnchored),
+		errors.Is(err, chain.ErrHashMatches), errors.Is(err, chain.ErrCancellationPending),
+		errors.Is(err, chain.ErrInvalidAuditIndex), errors.Is(err, chain.ErrNodeAlreadyActive):
+		return ErrCodeConflict, true
+	case errors.Is(err, chain.ErrZeroAgreementID), errors.Is(err, chain.ErrZeroHash),
+		errors.Is(err, chain.ErrInvalidValidity), errors.Is(err, chain.ErrZeroMaxRuns),
+		errors.Is(err, chain.ErrInvalidOfficer), errors.Is(err, chain.ErrUnknownNode),
+		errors.Is(err, chain.ErrInvalidEndpoint), errors.Is(err, chain.ErrInvalidDisplayName),
+		errors.Is(err, chain.ErrZeroEncKey):
+		return ErrCodeBadRequest, true
+	case errors.Is(err, chain.ErrPaused):
+		return ErrCodeServiceUnavailable, true
+	case chain.IsInsufficientFunds(err):
+		return ErrCodeInsufficientGas, true
+	case errors.Is(err, chain.ErrReceiptTimeout):
+		return ErrCodeTxAmbiguous, true
+	case errors.Is(err, chain.ErrContractRevert):
+		return ErrCodeContractRevert, true
+	}
+	return "", false
 }
 
 // CatalogEntries returns all error catalogue entries sorted deterministically

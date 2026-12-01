@@ -1,6 +1,6 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
-const { h, ZERO, deployEmbassy, registerNode, activateLink, registerAs } = require("./helpers/embassy");
+const { h, ZERO, FAR, deployEmbassy, registerNode, activateLink, registerAs, ownerFor, signFreeze } = require("./helpers/embassy");
 
 // LinkState { None, Active, Revoked } · Pending { None, Proposed, Countered }
 const S = { None: 0n, Active: 1n, Revoked: 2n };
@@ -16,6 +16,11 @@ describe("EmbassyJobs — links", function () {
 
   async function link(from, to) {
     return jobs.links(from.address, to.address);
+  }
+
+  async function freeze(node) {
+    const sig = await signFreeze(registry, ownerFor(node), node.address);
+    await registry.freezeNode(node.address, FAR, sig);
   }
 
   beforeEach(async function () {
@@ -536,6 +541,120 @@ describe("EmbassyJobs — links", function () {
       await activateLink(jobs, A, B, H1);
       await jobs.pause();
       await expect(jobs.connect(A).revokeLink(A.address, B.address)).to.emit(jobs, "LinkRevoked");
+    });
+  });
+
+  describe("freezeNode (F-CHN-07)", function () {
+    it("proposeLink reverts NodeInactive when initiator is frozen", async function () {
+      await freeze(A);
+      await expect(jobs.connect(A).proposeLink(B.address, H1))
+        .to.be.revertedWithCustomError(jobs, "NodeInactive").withArgs(A.address);
+    });
+
+    it("proposeLink reverts NodeInactive when counterparty is frozen", async function () {
+      await freeze(B);
+      await expect(jobs.connect(A).proposeLink(B.address, H1))
+        .to.be.revertedWithCustomError(jobs, "NodeInactive").withArgs(B.address);
+    });
+
+    it("acceptLink reverts NodeInactive when proposer is frozen", async function () {
+      await jobs.connect(A).proposeLink(B.address, H1);
+      await freeze(A);
+      await expect(jobs.connect(B).acceptLink(A.address, H1))
+        .to.be.revertedWithCustomError(jobs, "NodeInactive").withArgs(A.address);
+    });
+
+    it("acceptLink reverts NodeInactive when recipient is frozen", async function () {
+      await jobs.connect(A).proposeLink(B.address, H1);
+      await freeze(B);
+      await expect(jobs.connect(B).acceptLink(A.address, H1))
+        .to.be.revertedWithCustomError(jobs, "NodeInactive").withArgs(B.address);
+    });
+
+    it("counterLink reverts NodeInactive when proposer is frozen", async function () {
+      await jobs.connect(A).proposeLink(B.address, H1);
+      await freeze(A);
+      await expect(jobs.connect(B).counterLink(A.address, H2))
+        .to.be.revertedWithCustomError(jobs, "NodeInactive").withArgs(A.address);
+    });
+
+    it("counterLink reverts NodeInactive when recipient is frozen", async function () {
+      await jobs.connect(A).proposeLink(B.address, H1);
+      await freeze(B);
+      await expect(jobs.connect(B).counterLink(A.address, H2))
+        .to.be.revertedWithCustomError(jobs, "NodeInactive").withArgs(B.address);
+    });
+
+    it("acceptCounter reverts NodeInactive when initiator is frozen", async function () {
+      await jobs.connect(A).proposeLink(B.address, H1);
+      await jobs.connect(B).counterLink(A.address, H2);
+      await freeze(A);
+      await expect(jobs.connect(A).acceptCounter(B.address, H2))
+        .to.be.revertedWithCustomError(jobs, "NodeInactive").withArgs(A.address);
+    });
+
+    it("acceptCounter reverts NodeInactive when counterparty is frozen", async function () {
+      await jobs.connect(A).proposeLink(B.address, H1);
+      await jobs.connect(B).counterLink(A.address, H2);
+      await freeze(B);
+      await expect(jobs.connect(A).acceptCounter(B.address, H2))
+        .to.be.revertedWithCustomError(jobs, "NodeInactive").withArgs(B.address);
+    });
+
+    it("Proposed link can still be closed via rejectLink after initiator is frozen", async function () {
+      await jobs.connect(A).proposeLink(B.address, H1);
+      await freeze(A);
+      await expect(jobs.connect(B).rejectLink(A.address, B.address))
+        .to.emit(jobs, "LinkRejected").withArgs(A.address, B.address, B.address);
+      expect((await link(A, B)).pending).to.equal(P.None);
+    });
+
+    it("Proposed link can still be closed via rejectLink after counterparty is frozen", async function () {
+      await jobs.connect(A).proposeLink(C.address, H1);
+      await freeze(C);
+      await expect(jobs.connect(A).rejectLink(A.address, C.address))
+        .to.emit(jobs, "LinkRejected").withArgs(A.address, C.address, A.address);
+      expect((await link(A, C)).pending).to.equal(P.None);
+    });
+
+    it("Countered link can still be closed via rejectLink after initiator is frozen", async function () {
+      await jobs.connect(A).proposeLink(B.address, H1);
+      await jobs.connect(B).counterLink(A.address, H2);
+      await freeze(A);
+      await expect(jobs.connect(B).rejectLink(A.address, B.address))
+        .to.emit(jobs, "LinkRejected").withArgs(A.address, B.address, B.address);
+      expect((await link(A, B)).pending).to.equal(P.None);
+    });
+
+    it("Countered link can still be closed via rejectLink after counterparty is frozen", async function () {
+      await jobs.connect(A).proposeLink(B.address, H1);
+      await jobs.connect(B).counterLink(A.address, H2);
+      await freeze(B);
+      await expect(jobs.connect(A).rejectLink(A.address, B.address))
+        .to.emit(jobs, "LinkRejected").withArgs(A.address, B.address, A.address);
+      expect((await link(A, B)).pending).to.equal(P.None);
+    });
+
+    it("Active link can still have grants cleared and be revoked by the frozen node", async function () {
+      await activateLink(jobs, A, B, H1);
+      await jobs.connect(B).setGrant(A.address, G1);
+      await freeze(A);
+      await expect(jobs.connect(B).setGrant(A.address, ZERO))
+        .to.emit(jobs, "LinkGrantSet").withArgs(A.address, B.address, ZERO, 3);
+      await expect(jobs.connect(A).revokeLink(A.address, B.address))
+        .to.emit(jobs, "LinkRevoked").withArgs(A.address, B.address, A.address, 4);
+      expect((await link(A, B)).state).to.equal(S.Revoked);
+    });
+
+    it("Active link can still have grants cleared and be revoked by the active counterparty", async function () {
+      await activateLink(jobs, B, C, H1);
+      await jobs.connect(C).setGrant(B.address, G1);
+      await freeze(C);
+      await expect(jobs.connect(C).setGrant(B.address, ZERO))
+        .to.emit(jobs, "LinkGrantSet").withArgs(B.address, C.address, ZERO, 3);
+      await expect(jobs.connect(B).revokeLink(B.address, C.address))
+        .to.emit(jobs, "LinkRevoked").withArgs(B.address, C.address, B.address, 4);
+      expect((await link(B, C)).state).to.equal(S.Revoked);
     });
   });
 });

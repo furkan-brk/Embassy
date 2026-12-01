@@ -19,8 +19,10 @@ import (
 	"github.com/agenttale/mcpbase-service/gateway"
 	"github.com/agenttale/mcpbase-service/toolgate"
 	chainpkg "github.com/agenttale/shared/pkg/chain"
+	"github.com/agenttale/shared/pkg/chaintq"
 	"github.com/agenttale/shared/pkg/embassydb"
 	"github.com/agenttale/shared/pkg/embassyfed"
+	"github.com/agenttale/shared/pkg/embassyports"
 	"github.com/agenttale/shared/pkg/keyring"
 	"github.com/agenttale/shared/pkg/llm"
 )
@@ -88,6 +90,14 @@ type nodeAPI struct {
 	peerServer *embassyfed.Server
 	peerClient *embassyfed.Client
 	gate       *toolgate.Gate
+
+	// Concrete embassyports adapters & role cache invalidation (F-CHN-05/09).
+	registryPort embassyports.IChainRegistry
+	checkpoints  embassyports.IChainCheckpoints
+	eventBus     *chaintq.EventBus
+	anchorSvc    embassyports.IChainAnchorService
+	roleCache    *gateway.RegistryChainRoles
+
 	// hold is why report delivery is paused ("" = deliver); set by the
 	// integrity monitor (F-STO-07).
 	holdMu sync.Mutex
@@ -125,6 +135,7 @@ func (n *nodeAPI) openKeys(ctx context.Context, stateDir string) error {
 	}
 	var registrar *vaultRegistrar
 	if chainCfg != nil {
+		n.registryPort = chainCfg.RegistryPort()
 		cfg.ChainID = chainCfg.chainID
 		cfg.OwnerNonce = chainCfg.ownerNonce
 		registrar = &vaultRegistrar{chain: chainCfg,
@@ -247,6 +258,9 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 	chain, err := chainRoles(nodeAddr)
 	if err != nil {
 		return nil, err
+	}
+	if rc, ok := chain.(*gateway.RegistryChainRoles); ok {
+		n.roleCache = rc
 	}
 	resolver := gateway.NewNodeRoleResolver(gateway.RoleResolverConfig{
 		NodeAddr:        nodeAddr,

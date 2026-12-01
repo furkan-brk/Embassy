@@ -14,6 +14,7 @@ import (
 
 	"github.com/agenttale/mcpbase-service/gateway"
 	chainpkg "github.com/agenttale/shared/pkg/chain"
+	"github.com/agenttale/shared/pkg/embassyports"
 	"github.com/agenttale/shared/pkg/keyring"
 	"github.com/ethereum/go-ethereum/common"
 )
@@ -62,6 +63,10 @@ func chainSetupFromEnv() (*chainSetup, error) {
 		return nil, err
 	}
 	return &chainSetup{rpcURL: rpcURL, registry: registry, chainID: chainID, reader: reader}, nil
+}
+
+func (c *chainSetup) RegistryPort() embassyports.IChainRegistry {
+	return chainpkg.RegistryPort{R: c.reader}
 }
 
 // ownerNonce is the wizard's OwnerNonce source.

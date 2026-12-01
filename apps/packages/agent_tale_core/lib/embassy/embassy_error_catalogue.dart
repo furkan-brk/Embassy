@@ -92,6 +92,12 @@ class EmbassyErrorCatalogue {
   static const String codeMethodNotAllowed = 'METHOD_NOT_ALLOWED';
   static const String codeConfigInvalid = 'CONFIG_INVALID';
   static const String codeInternal = 'INTERNAL';
+  static const String codeNodeFrozen = 'NODE_FROZEN';
+  static const String codeNodeInactive = 'NODE_INACTIVE';
+  static const String codeOwnerMismatch = 'OWNER_MISMATCH';
+  static const String codeInsufficientGas = 'INSUFFICIENT_GAS';
+  static const String codeTxAmbiguous = 'TX_AMBIGUOUS';
+  static const String codeContractRevert = 'CONTRACT_REVERT';
 
   static const Map<String, EmbassyErrorEntry> entries = {
     codeAdminCannotApprove: EmbassyErrorEntry(
@@ -479,6 +485,66 @@ class EmbassyErrorCatalogue {
       nextStepEn: 'Try again in 15 minutes.',
       messageTr: 'Çok fazla hatalı giriş denemesi.',
       nextStepTr: '15 dakika sonra tekrar deneyin.',
+    ),
+    codeNodeFrozen: EmbassyErrorEntry(
+      code: codeNodeFrozen,
+      httpStatus: 403,
+      messageEn: 'This node has been permanently frozen on-chain.',
+      nextStepEn:
+          'Deploy and register a new node wallet; frozen nodes cannot transact.',
+      messageTr: 'Bu düğüm zincir üzerinde kalıcı olarak dondurulmuş.',
+      nextStepTr:
+          'Yeni bir düğüm cüzdanı kurup kaydedin; dondurulan düğümler işlem yapamaz.',
+    ),
+    codeNodeInactive: EmbassyErrorEntry(
+      code: codeNodeInactive,
+      httpStatus: 409,
+      messageEn: 'This node is not active in the on-chain registry.',
+      nextStepEn:
+          'Complete node registration or re-register the node before transacting.',
+      messageTr: 'Bu düğüm zincir kaydında aktif değil.',
+      nextStepTr:
+          'İşlem yapmadan önce düğüm kaydını tamamlayın veya yeniden kaydedin.',
+    ),
+    codeOwnerMismatch: EmbassyErrorEntry(
+      code: codeOwnerMismatch,
+      httpStatus: 403,
+      messageEn: "The owner signature does not match the node's bound owner.",
+      nextStepEn:
+          'Sign with the wallet address bound as the owner of this node.',
+      messageTr: 'Sahip imzası bu düğüme bağlı sahip adresiyle eşleşmiyor.',
+      nextStepTr:
+          'Bu düğümün sahibi olarak tanımlı cüzdan adresiyle imzalayın.',
+    ),
+    codeInsufficientGas: EmbassyErrorEntry(
+      code: codeInsufficientGas,
+      httpStatus: 409,
+      messageEn:
+          'The node wallet does not have enough native gas to pay for this transaction.',
+      nextStepEn: 'Fund the node operator wallet with MON and retry.',
+      messageTr: 'Düğüm cüzdanında bu işlem için yeterli gas bakiyesi yok.',
+      nextStepTr: 'Düğüm operatör cüzdanına MON yatırıp tekrar deneyin.',
+    ),
+    codeTxAmbiguous: EmbassyErrorEntry(
+      code: codeTxAmbiguous,
+      httpStatus: 504,
+      messageEn:
+          'Transaction submission timed out or returned an ambiguous outcome.',
+      nextStepEn:
+          'Wait for confirmation and re-read chain state before retrying.',
+      messageTr:
+          'İşlem gönderimi zaman aşımına uğradı veya belirsiz bir sonuç döndü.',
+      nextStepTr:
+          'Yeniden denemeden önce onaylanmasını bekleyip zincir durumunu kontrol edin.',
+    ),
+    codeContractRevert: EmbassyErrorEntry(
+      code: codeContractRevert,
+      httpStatus: 409,
+      messageEn: 'The smart contract rejected this transaction.',
+      nextStepEn: 'Check node, agreement, and signature state, then retry.',
+      messageTr: 'Akıllı kontrat bu işlemi reddetti.',
+      nextStepTr:
+          'Düğüm, anlaşma ve imza durumunu kontrol edip tekrar deneyin.',
     ),
   };
 

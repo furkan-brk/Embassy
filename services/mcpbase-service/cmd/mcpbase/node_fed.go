@@ -17,7 +17,9 @@ import (
 	"github.com/agenttale/shared/pkg/canon"
 	chainpkg "github.com/agenttale/shared/pkg/chain"
 	"github.com/agenttale/shared/pkg/chaintq"
+	"github.com/agenttale/shared/pkg/embassydb"
 	"github.com/agenttale/shared/pkg/embassyfed"
+	"github.com/agenttale/shared/pkg/embassyports"
 	"github.com/agenttale/shared/pkg/models"
 	"github.com/agenttale/shared/pkg/outbox"
 	"github.com/ethereum/go-ethereum/common"
@@ -131,14 +133,59 @@ func (n *nodeAPI) startFederation(ctx context.Context) error {
 	relay = outbox.NewRelay(n.db, map[string]outbox.Handler{embassyfed.TopicPeerSend: embassyfed.OutboxHandler(client, nil)}, embassyfed.OutboxOptions)
 	go relay.Run(ctx)
 
-	proj := &chaintq.Projector{DB: n.db, ChainID: uint64(cs.chainID), Registry: common.HexToAddress(cs.registry), Agreements: agreements, Self: self}
+	n.checkpoints = embassydb.NewChainCheckpoints(n.db)
+	n.eventBus = chaintq.NewEventBus(0)
+	proj := &chaintq.Projector{
+		DB:         n.db,
+		ChainID:    uint64(cs.chainID),
+		Registry:   common.HexToAddress(cs.registry),
+		Agreements: agreements,
+		Self:       self,
+		Bus:        n.eventBus,
+		OnRoles: func() {
+			if n.roleCache != nil {
+				n.roleCache.Invalidate()
+			}
+		},
+	}
 	src, err := chainpkg.NewRPCLogSource(cs.rpcURL)
 	if err != nil {
 		return fmt.Errorf("log source: %w", err)
 	}
+	agrReader, err := chainpkg.NewEmbassyAgreementsReader(cs.rpcURL, agreements.Hex())
+	if err != nil {
+		return fmt.Errorf("agreements reader: %w", err)
+	}
+	anchorPort, err := chaintq.NewAnchorPort(chaintq.AnchorPortConfig{
+		DB:      n.db,
+		Reader:  agrReader,
+		Checker: src,
+		Direct: func() (*chainpkg.EmbassyAgreementsClient, error) {
+			c, _, err := n.agreementsClient()
+			return c, err
+		},
+	})
+	if err != nil {
+		return fmt.Errorf("anchor port: %w", err)
+	}
+	n.anchorSvc = anchorPort
+	go func() {
+		if err := anchorPort.RecoverPending(ctx); err != nil && ctx.Err() == nil {
+			log.Printf("embassy: recover pending chain tasks: %v", err)
+		}
+	}()
+
 	start, _ := strconv.ParseUint(strings.TrimSpace(os.Getenv("EMBASSY_LISTENER_START_BLOCK")), 10, 64)
-	lis, err := chaintq.NewListener(n.db, src, chaintq.ListenerConfig{Name: nodeListenerName, Addresses: proj.Addresses(),
-		Topics: proj.Topics(), StartBlock: start, Handler: proj.Handle, PollEvery: 2 * time.Second})
+	lis, err := chaintq.NewListener(n.db, src, chaintq.ListenerConfig{
+		Name:        nodeListenerName,
+		Addresses:   proj.Addresses(),
+		Topics:      proj.Topics(),
+		StartBlock:  start,
+		Handler:     proj.Handle,
+		PollEvery:   2 * time.Second,
+		ChainID:     uint64(cs.chainID),
+		Checkpoints: n.checkpoints,
+	})
 	if err != nil {
 		return fmt.Errorf("chain listener: %w", err)
 	}
@@ -151,7 +198,25 @@ func (n *nodeAPI) startFederation(ctx context.Context) error {
 	if d, err := time.ParseDuration(strings.TrimSpace(os.Getenv("EMBASSY_RECONCILE_EVERY"))); err == nil && d >= time.Second {
 		every = d
 	}
+	evCh, cancelEv := n.eventBus.Subscribe(ctx, embassyports.EventFilter{
+		Events: []string{
+			"AgreementProposed", "AgreementAccepted", "AgreementRejected",
+			"AgreementCancelled", "AgreementFulfilled",
+			"ReportAnchored", "ReceiptConfirmed", "ReportDisputed",
+		},
+	})
+	wake := make(chan struct{}, 1)
 	go func() {
+		for range evCh {
+			select {
+			case wake <- struct{}{}:
+			default:
+			}
+		}
+	}()
+	go func() {
+		defer cancelEv()
+		defer anchorPort.Close()
 		t := time.NewTicker(every)
 		defer t.Stop()
 		for {
@@ -161,6 +226,7 @@ func (n *nodeAPI) startFederation(ctx context.Context) error {
 			select {
 			case <-ctx.Done():
 				return
+			case <-wake:
 			case <-t.C:
 			}
 		}

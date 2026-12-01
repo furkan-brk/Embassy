@@ -634,7 +634,11 @@ func (w *SetupWizard) HandleOwnerTypedData(rw http.ResponseWriter, r *http.Reque
 	if nonceOf != nil {
 		n, err := nonceOf(r.Context(), opAddr)
 		if err != nil {
-			WriteCatalogError(rw, r, ErrCodeRPCUnreachable)
+			if code, ok := CatalogCodeForChainError(err); ok {
+				WriteCatalogError(rw, r, code)
+			} else {
+				WriteCatalogError(rw, r, ErrCodeRPCUnreachable)
+			}
 			return
 		}
 		nonce = n
@@ -735,7 +739,11 @@ func (w *SetupWizard) HandleRegister(rw http.ResponseWriter, r *http.Request) {
 	if nonceOf != nil {
 		n, err := nonceOf(r.Context(), opAddr)
 		if err != nil {
-			WriteCatalogError(rw, r, ErrCodeRPCUnreachable)
+			if code, ok := CatalogCodeForChainError(err); ok {
+				WriteCatalogError(rw, r, code)
+			} else {
+				WriteCatalogError(rw, r, ErrCodeRPCUnreachable)
+			}
 			return
 		}
 		nonce = n
@@ -771,7 +779,11 @@ func (w *SetupWizard) HandleRegister(rw http.ResponseWriter, r *http.Request) {
 			OwnerSig:     ownerSig,
 		})
 		if err != nil {
-			WriteCatalogError(rw, r, ErrCodeRPCUnreachable)
+			if code, ok := CatalogCodeForChainError(err); ok {
+				WriteCatalogError(rw, r, code)
+			} else {
+				WriteCatalogError(rw, r, ErrCodeRPCUnreachable)
+			}
 			return
 		}
 	} else {

@@ -45,6 +45,69 @@ const _domainFields = [
   EmbassyTypedField('verifyingContract', 'address'),
 ];
 
+/// Canonical EIP-712 domain names and versions (ADR-K02 §2.3).
+const kEmbassyRegistryDomainName = 'EmbassyRegistry';
+const kEmbassyRegistryDomainVersion = '2';
+const kEmbassyAgreementsDomainName = 'EmbassyAgreements';
+const kEmbassyAgreementsDomainVersion = '1';
+const kEmbassyBlobDomainName = 'AgentTaleEmbassy';
+const kEmbassyBlobDomainVersion = '1';
+
+/// AgreementDecision.decision enum values.
+const kAgreementDecisionAccept = 1;
+const kAgreementDecisionReject = 2;
+const kAgreementDecisionCancel = 3;
+const kAgreementDecisionRequestCancellation = 4;
+
+/// ReportDecision.decision enum values.
+const kReportDecisionReject = 2;
+const kReportDecisionRejectRerun = 3;
+
+/// RegisterNode — checked by EmbassyRegistry.register.
+const embassyRegisterNodeFields = [
+  EmbassyTypedField('node', 'address'),
+  EmbassyTypedField('owner', 'address'),
+  EmbassyTypedField('encPubKey', 'bytes32'),
+  EmbassyTypedField('nonce', 'uint256'),
+  EmbassyTypedField('deadline', 'uint256'),
+];
+
+/// SetOfficer — checked by EmbassyRegistry.setOfficer.
+const embassySetOfficerFields = [
+  EmbassyTypedField('node', 'address'),
+  EmbassyTypedField('officer', 'address'),
+  EmbassyTypedField('active', 'bool'),
+  EmbassyTypedField('nonce', 'uint256'),
+  EmbassyTypedField('deadline', 'uint256'),
+];
+
+/// FreezeNode — checked by EmbassyRegistry.freezeNode.
+const embassyFreezeNodeFields = [
+  EmbassyTypedField('node', 'address'),
+  EmbassyTypedField('nonce', 'uint256'),
+  EmbassyTypedField('deadline', 'uint256'),
+];
+
+/// ProposeAgreement — checked by EmbassyAgreements.proposeAgreement.
+const embassyProposeAgreementFields = [
+  EmbassyTypedField('agreementId', 'bytes32'),
+  EmbassyTypedField('requester', 'address'),
+  EmbassyTypedField('provider', 'address'),
+  EmbassyTypedField('templateHash', 'bytes32'),
+  EmbassyTypedField('termsHash', 'bytes32'),
+  EmbassyTypedField('validUntil', 'uint64'),
+  EmbassyTypedField('maxRuns', 'uint32'),
+  EmbassyTypedField('deadline', 'uint256'),
+];
+
+/// AgreementDecision — checked by EmbassyAgreements.accept/reject/cancel/requestCancellation.
+const embassyAgreementDecisionFields = [
+  EmbassyTypedField('agreementId', 'bytes32'),
+  EmbassyTypedField('termsHash', 'bytes32'),
+  EmbassyTypedField('decision', 'uint8'),
+  EmbassyTypedField('deadline', 'uint256'),
+];
+
 /// ReportApproval — checked by EmbassyAgreements.anchorReport.
 const embassyReportApprovalFields = [
   EmbassyTypedField('agreementId', 'bytes32'),
@@ -63,9 +126,21 @@ const embassyReportDecisionFields = [
   EmbassyTypedField('deadline', 'uint256'),
 ];
 
+/// BlobFetch — signed blob fetch payload (verifyingContract = EmbassyJobs).
+const embassyBlobFetchFields = [
+  EmbassyTypedField('jobId', 'uint256'),
+  EmbassyTypedField('blobId', 'bytes32'),
+  EmbassyTypedField('kind', 'uint8'),
+  EmbassyTypedField('ts', 'uint64'),
+];
+
 /// `Name(type1 name1,…)` — single-struct types only (no nesting).
 String embassyEncodeType(String name, List<EmbassyTypedField> fields) =>
     '$name(${fields.map((f) => '${f.type} ${f.name}').join(',')})';
+
+/// `keccak256(encodeType(name, fields))`.
+Uint8List embassyTypeHash(String name, List<EmbassyTypedField> fields) =>
+    embassyKeccak256Utf8(embassyEncodeType(name, fields));
 
 Uint8List _hexBytes(String s) {
   var h = s.trim().toLowerCase();
@@ -115,7 +190,9 @@ Uint8List _encodeValue(String type, Object? v) {
   if (type.startsWith('uint')) {
     final bits = int.parse(type.substring(4));
     final n = _bigInt(v);
-    if (n.bitLength > bits) throw ArgumentError('$v does not fit $type');
+    if (n.isNegative || n.bitLength > bits) {
+      throw ArgumentError('$v does not fit $type');
+    }
     return _word(n);
   }
   throw ArgumentError('unsupported EIP-712 type $type');

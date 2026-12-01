@@ -204,6 +204,20 @@ func TestAgreementWrites_GoldenCalldataAndEstimate(t *testing.T) {
 		require.Equal(t, uint64(12_000), sent[i].Gas(), "%s: limit = ceil(estimate × 1.2)", tc.name)
 	}
 	require.Equal(t, len(cases), f.estimates)
+
+	// Non-multiple-of-5 estimate rounding: ceil(10_001 * 6 / 5) = 12_002.
+	fRound := &embassyFakeRPC{estimateGas: "0x2711"} // 10_001
+	cRound := newTestAgreements(t, fRound)
+	_, err := cRound.ConfirmReceipt(t.Context(), id, rid)
+	require.NoError(t, err)
+	require.Equal(t, uint64(12_002), fRound.sentTxs()[0].Gas())
+
+	// est == 0 falls back to the measured worst-case constant.
+	fZero := &embassyFakeRPC{estimateGas: "0x0"}
+	cZero := newTestAgreements(t, fZero)
+	_, err = cZero.ConfirmReceipt(t.Context(), id, rid)
+	require.NoError(t, err)
+	require.Equal(t, uint64(embassyGasConfirmReceipt), fZero.sentTxs()[0].Gas())
 }
 
 func TestAgreementWrites_ClientSideValidation(t *testing.T) {
@@ -277,11 +291,14 @@ func TestSend_RetriesDefinitiveRejections(t *testing.T) {
 	sendRetryBackoff = time.Millisecond
 	t.Cleanup(func() { sendRetryBackoff = old })
 
-	f := &embassyFakeRPC{sendRejects: 2}
+	f := &embassyFakeRPC{sendRejects: 2, gasPriceStep: 1_000_000_000}
 	c := newTestAgreements(t, f)
 	_, err := c.ConfirmReceipt(t.Context(), Keccak256Hash([]byte("a")), Keccak256Hash([]byte("r")))
 	require.NoError(t, err)
 	require.Equal(t, 3, f.sendAttempts)
+	require.Equal(t, 3, f.nonceReads, "PendingNonceAt must be refreshed on each retry")
+	require.Equal(t, 3, f.gasPriceReads, "SuggestGasPrice must be refreshed on each retry")
+	require.Equal(t, int64(3_000_000_000), f.sentTxs()[0].GasPrice().Int64(), "final retry must use refreshed gas price")
 
 	f2 := &embassyFakeRPC{sendRejects: SendRetries + 5}
 	c2 := newTestAgreements(t, f2)
@@ -344,6 +361,45 @@ func TestDialRPC_FailsOverToNextEndpoint(t *testing.T) {
 	_, err = dialRPC(" , ")
 	require.Error(t, err)
 	require.Equal(t, []string{"a", "b"}, SplitRPCURLs(" a ,, b "))
+
+	// HTTP 429 fails over to next endpoint.
+	var hits429, hits429Backup atomic.Int32
+	srv429 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits429.Add(1)
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	t.Cleanup(srv429.Close)
+	srv429Backup := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits429Backup.Add(1)
+		_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":1,"result":"0x279f"}`))
+	}))
+	t.Cleanup(srv429Backup.Close)
+	ec429, err := dialRPC(srv429.URL + "," + srv429Backup.URL)
+	require.NoError(t, err)
+	id429, err := ec429.ChainID(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, int64(10143), id429.Int64())
+	require.Equal(t, int32(1), hits429.Load())
+	require.Equal(t, int32(1), hits429Backup.Load())
+
+	// JSON-RPC error on HTTP 200 is an answer, NOT an outage — must NOT fail over.
+	var hitsRPCPrimary, hitsRPCBackup atomic.Int32
+	srvRPCPrimary := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hitsRPCPrimary.Add(1)
+		_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"execution reverted"}}`))
+	}))
+	t.Cleanup(srvRPCPrimary.Close)
+	srvRPCBackup := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hitsRPCBackup.Add(1)
+		_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":1,"result":"0x279f"}`))
+	}))
+	t.Cleanup(srvRPCBackup.Close)
+	ecNoFailover, err := dialRPC(srvRPCPrimary.URL + "," + srvRPCBackup.URL)
+	require.NoError(t, err)
+	_, err = ecNoFailover.ChainID(t.Context())
+	require.Error(t, err)
+	require.Equal(t, int32(1), hitsRPCPrimary.Load())
+	require.Zero(t, hitsRPCBackup.Load(), "JSON-RPC error on HTTP 200 must not fail over")
 }
 
 type dataErr struct{ data interface{} }

@@ -21,6 +21,7 @@ var (
 	ErrToolOutOfScope      = errors.New("embassy: tool is outside the agreed scope")
 	ErrSchemaTooNew        = errors.New("embassy: database schema is newer than this binary")
 	ErrNotImplemented      = errors.New("embassy: not implemented (contract-first mock)")
+	ErrNotAnchored         = errors.New("embassy: report not anchored")
 )
 
 // ─── tool layer
@@ -283,11 +284,30 @@ type AgreementTx struct {
 	Signature   []byte `json:"signature"`
 }
 
+// AgreementTxPayload is the JSON body inside AgreementTx.Payload.
+type AgreementTxPayload struct {
+	Op           string `json:"op"`
+	Provider     string `json:"provider,omitempty"`
+	TemplateHash string `json:"template_hash,omitempty"`
+	TermsHash    string `json:"terms_hash,omitempty"`
+	ValidUntil   uint64 `json:"valid_until,omitempty"`
+	MaxRuns      uint32 `json:"max_runs,omitempty"`
+	ReasonHash   string `json:"reason_hash,omitempty"`
+	Deadline     int64  `json:"deadline,omitempty"`
+}
+
 type AnchorRequest struct {
 	AgreementID       string `json:"agreement_id"`
 	ReportID          string `json:"report_id"`
 	ContentHash       string `json:"content_hash"`
+	Deadline          int64  `json:"deadline,omitempty"`
 	ApprovalSignature []byte `json:"approval_signature"`
+}
+
+// AnchorRecord is the on-chain anchor projection returned by GetAnchoredHash.
+type AnchorRecord struct {
+	ContentHash string `json:"content_hash"`
+	BlockTime   uint64 `json:"block_time"`
 }
 
 // ChainTask mirrors plan §4 chain_tasks.

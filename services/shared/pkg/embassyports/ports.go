@@ -163,7 +163,9 @@ type IChainAnchorService interface {
 	SubmitAgreement(ctx context.Context, tx AgreementTx) (taskID string, err error)
 	AnchorReport(ctx context.Context, req AnchorRequest) (taskID string, err error)
 	ConfirmReceipt(ctx context.Context, agreementID, reportID string) (taskID string, err error)
+	DisputeReport(ctx context.Context, agreementID, reportID, computedHash string) (taskID string, err error)
 	TaskStatus(ctx context.Context, taskID string) (ChainTask, error)
+	GetAnchoredHash(ctx context.Context, agreementID, reportID string) (AnchorRecord, error)
 }
 
 // IChainCheckpoints stores the listener's position (F-CHN-04).

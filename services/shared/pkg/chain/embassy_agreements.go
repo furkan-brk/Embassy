@@ -150,8 +150,33 @@ func NewEmbassyAgreementsClient(rpcURL, contractAddr, privKeyHex string, chainID
 	return &EmbassyAgreementsClient{embassyContract: base}, nil
 }
 
+// NewEmbassyAgreementsReader dials rpcURL without a signer for key-less view calls
+// (Agreement, Anchor, IsActive, LastAuditIndex, LastAuditHeadFinalized).
+func NewEmbassyAgreementsReader(rpcURL, contractAddr string) (*EmbassyAgreementsClient, error) {
+	if rpcURL == "" || contractAddr == "" {
+		return nil, errors.New("chain: rpc url and contract address are required")
+	}
+	if !common.IsHexAddress(contractAddr) {
+		return nil, errors.New("chain: invalid embassy agreements contract address")
+	}
+	ec, err := dialRPC(rpcURL)
+	if err != nil {
+		return nil, err
+	}
+	return &EmbassyAgreementsClient{
+		embassyContract: embassyContract{
+			ec:   ec,
+			abi:  embassyAgreementsABI,
+			addr: common.HexToAddress(contractAddr),
+		},
+	}, nil
+}
+
 // Domain is this contract's EIP-712 domain ("EmbassyAgreements" / "1").
 func (c *EmbassyAgreementsClient) Domain() eip712.Domain {
+	if c.signer == nil {
+		return eip712.Domain{}
+	}
 	return eip712.AgreementsDomain(new(big.Int).Set(c.signer.chainID), c.addr)
 }
 
@@ -236,6 +261,9 @@ func (c *EmbassyAgreementsClient) LastAuditIndex(ctx context.Context, node commo
 // Propose sends proposeAgreement; p.Requester must be this node and auth a
 // requester officer's signature over p (eip712.ProposeAgreementDigest).
 func (c *EmbassyAgreementsClient) Propose(ctx context.Context, p eip712.Proposal, auth OfficerAuth) (string, error) {
+	if c.signer == nil {
+		return "", ErrNoSigner
+	}
 	switch {
 	case p.Requester != c.From():
 		return "", fmt.Errorf("chain: proposal requester %s is not this node %s: %w", p.Requester.Hex(), c.From().Hex(), ErrWrongParty)

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/agenttale/shared/pkg/chain"
+	"github.com/agenttale/shared/pkg/embassydb"
 	"github.com/agenttale/shared/pkg/models"
 	"github.com/agenttale/shared/testutil"
 	"github.com/ethereum/go-ethereum/common"
@@ -232,5 +233,39 @@ func TestNewListener_Validation(t *testing.T) {
 		mut(&c)
 		_, err := NewListener(db, &scriptedChain{}, c)
 		require.Error(t, err, name)
+	}
+}
+
+func TestListener_ForwardsIChainCheckpoints(t *testing.T) {
+	for name, db := range projectionDBs(t) {
+		t.Run(name, func(t *testing.T) {
+			require.NoError(t, db.AutoMigrate(&models.ChainCheckpoint{}, &models.ChainEventSeen{}))
+			cp := embassydb.NewChainCheckpoints(db)
+			src := &scriptedChain{finalized: 150}
+			l, err := NewListener(db, src, ListenerConfig{
+				Name:        "cp-forward",
+				Addresses:   []common.Address{jobsAddr},
+				Topics:      []common.Hash{chain.TopicJobCompleted},
+				StartBlock:  1,
+				Handler:     func(context.Context, types.Log) error { return nil },
+				ChainID:     10143,
+				Checkpoints: cp,
+			})
+			require.NoError(t, err)
+
+			moved, err := l.Step(t.Context())
+			require.NoError(t, err)
+			require.True(t, moved)
+			last, err := cp.LastFinalized(t.Context(), 10143)
+			require.NoError(t, err)
+			require.Equal(t, uint64(100), last)
+
+			moved, err = l.Step(t.Context())
+			require.NoError(t, err)
+			require.True(t, moved)
+			last, err = cp.LastFinalized(t.Context(), 10143)
+			require.NoError(t, err)
+			require.Equal(t, uint64(150), last)
+		})
 	}
 }

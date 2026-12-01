@@ -275,7 +275,9 @@ type IChainAnchorService struct {
 	SubmitAgreementFn func(ctx context.Context, tx embassyports.AgreementTx) (string, error)
 	AnchorReportFn    func(ctx context.Context, req embassyports.AnchorRequest) (string, error)
 	ConfirmReceiptFn  func(ctx context.Context, agreementID string, reportID string) (string, error)
+	DisputeReportFn   func(ctx context.Context, agreementID string, reportID string, computedHash string) (string, error)
 	TaskStatusFn      func(ctx context.Context, taskID string) (embassyports.ChainTask, error)
+	GetAnchoredHashFn func(ctx context.Context, agreementID string, reportID string) (embassyports.AnchorRecord, error)
 }
 
 func (m *IChainAnchorService) SubmitAgreement(ctx context.Context, tx embassyports.AgreementTx) (string, error) {
@@ -302,11 +304,27 @@ func (m *IChainAnchorService) ConfirmReceipt(ctx context.Context, agreementID st
 	return r0, embassyports.ErrNotImplemented
 }
 
+func (m *IChainAnchorService) DisputeReport(ctx context.Context, agreementID string, reportID string, computedHash string) (string, error) {
+	if m.DisputeReportFn != nil {
+		return m.DisputeReportFn(ctx, agreementID, reportID, computedHash)
+	}
+	var r0 string
+	return r0, embassyports.ErrNotImplemented
+}
+
 func (m *IChainAnchorService) TaskStatus(ctx context.Context, taskID string) (embassyports.ChainTask, error) {
 	if m.TaskStatusFn != nil {
 		return m.TaskStatusFn(ctx, taskID)
 	}
 	var r0 embassyports.ChainTask
+	return r0, embassyports.ErrNotImplemented
+}
+
+func (m *IChainAnchorService) GetAnchoredHash(ctx context.Context, agreementID string, reportID string) (embassyports.AnchorRecord, error) {
+	if m.GetAnchoredHashFn != nil {
+		return m.GetAnchoredHashFn(ctx, agreementID, reportID)
+	}
+	var r0 embassyports.AnchorRecord
 	return r0, embassyports.ErrNotImplemented
 }
 

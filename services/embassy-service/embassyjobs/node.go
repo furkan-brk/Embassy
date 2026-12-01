@@ -15,6 +15,7 @@ import (
 	"github.com/agenttale/shared/pkg/chain"
 	"github.com/agenttale/shared/pkg/chaintq"
 	"github.com/agenttale/shared/pkg/embassycrypto"
+	"github.com/agenttale/shared/pkg/embassyports"
 	"github.com/agenttale/shared/pkg/models"
 	"github.com/agenttale/shared/pkg/netguard"
 	"github.com/ethereum/go-ethereum/common"
@@ -230,13 +231,16 @@ type WriteResult struct {
 
 // NodeService owns this node's registry record.
 type NodeService struct {
-	DB      *gorm.DB
-	Keys    *KeyringStore
-	Keyring *embassycrypto.Keyring
-	Self    common.Address
-	Reader  NodeChainReader    // nil = no RPC: state/gas unknown, writes refused
-	Writer  NodeRegistryWriter // nil = chain writes unavailable (no Temporal)
-	Guard   *netguard.Guard    // blob endpoint check (same CIDR allow-list the fetchers use)
+	DB           *gorm.DB
+	Keys         *KeyringStore
+	Keyring      *embassycrypto.Keyring
+	Self         common.Address
+	Reader       NodeChainReader                  // nil = no RPC: state/gas unknown, writes refused
+	Writer       NodeRegistryWriter               // nil = chain writes unavailable (no Temporal)
+	RegistryPort embassyports.IChainRegistry      // F-CHN-05 concrete registry port
+	Checkpoints  embassyports.IChainCheckpoints   // F-CHN-05 concrete checkpoints port
+	AnchorSvc    embassyports.IChainAnchorService // F-CHN-05 concrete anchor service port
+	Guard        *netguard.Guard                  // blob endpoint check (same CIDR allow-list the fetchers use)
 	Gas     GasThresholds
 	Now     func() time.Time
 	// ChainID is the EIP-712 chainId of the registry domain (MONAD_CHAIN_ID).

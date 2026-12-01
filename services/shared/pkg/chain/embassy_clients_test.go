@@ -35,6 +35,9 @@ type embassyFakeRPC struct {
 	sendRejectMsg  string
 	estimates      int
 	sendAttempts   int
+	nonceReads     int
+	gasPriceReads  int
+	gasPriceStep   int64
 
 	calls []fakeCall
 	sent  []*types.Transaction
@@ -63,9 +66,12 @@ func (f *embassyFakeRPC) handler(w http.ResponseWriter, r *http.Request) {
 	case "eth_chainId":
 		reply(`"0x279f"`)
 	case "eth_getTransactionCount":
+		f.nonceReads++
 		reply(`"0x0"`)
 	case "eth_gasPrice":
-		reply(`"0x3b9aca00"`)
+		f.gasPriceReads++
+		price := int64(1_000_000_000) + int64(f.gasPriceReads-1)*f.gasPriceStep
+		reply(fmt.Sprintf(`"0x%x"`, price))
 	case "eth_call":
 		var msg struct {
 			From  common.Address `json:"from"`

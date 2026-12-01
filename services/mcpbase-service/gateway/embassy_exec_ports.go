@@ -169,6 +169,9 @@ func reportError(err error) error {
 	case errors.Is(err, embassyfed.ErrNoChain):
 		return NewCatalogError(ErrCodeServiceUnavailable, err.Error())
 	}
+	if code, ok := CatalogCodeForChainError(err); ok {
+		return NewCatalogError(code, err.Error())
+	}
 	return execError(err)
 }
 
