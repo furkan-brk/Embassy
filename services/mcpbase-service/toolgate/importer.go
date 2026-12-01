@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/agenttale/embassy-service/embassy/openapi"
+	"github.com/agenttale/shared/pkg/embassyports"
 	"github.com/agenttale/shared/pkg/netguard"
 	"gopkg.in/yaml.v3"
 )
@@ -29,10 +30,13 @@ import (
 const MaxSpecBytes = 10 << 20
 
 var (
-	// ErrSpecTooLarge: the spec is larger than MaxSpecBytes.
+	// ErrSpecTooLarge: the spec is larger than MaxSpecBytes (UC-03 3.0.E1).
 	ErrSpecTooLarge = errors.New("toolgate: spec exceeds 10 MiB")
-	// ErrSpecInvalid: the bytes are not an OpenAPI 3.x / Swagger 2.0 document.
-	ErrSpecInvalid = errors.New("toolgate: not a valid OpenAPI document")
+	// ErrSpecMissing: no spec, spec_base64 or spec_url (UC-03 3.0.E1).
+	ErrSpecMissing = errors.New("toolgate: spec, spec_base64 (file) or spec_url is required")
+	// ErrSpecInvalid: the bytes are not an OpenAPI 3.x / Swagger 2.0
+	// document (UC-03 3.0.E3; the message carries the line when known).
+	ErrSpecInvalid = newPortError("toolgate: not a valid OpenAPI document", embassyports.ErrSpecParse)
 )
 
 // SkippedItem is one part of the spec that did not become a tool.
@@ -58,6 +62,9 @@ func Import(raw []byte) (*openapi.Doc, ImportReport, error) {
 	}
 	doc, err := openapi.Parse(raw)
 	if err != nil {
+		if pos := syntaxPosition(raw); pos != "" {
+			return nil, ImportReport{}, fmt.Errorf("%w: %v (%s)", ErrSpecInvalid, err, pos)
+		}
 		return nil, ImportReport{}, fmt.Errorf("%w: %v", ErrSpecInvalid, err)
 	}
 	rep := ImportReport{Title: doc.Title, Bytes: len(raw)}
@@ -75,6 +82,41 @@ func Import(raw []byte) (*openapi.Doc, ImportReport, error) {
 		rep.Warnings = append(rep.Warnings, "the spec defines no operations")
 	}
 	return doc, rep, nil
+}
+
+// syntaxPosition locates a JSON syntax error as "line L, column C" (YAML
+// errors already name their line). "" when the document is syntactically
+// fine or not JSON.
+func syntaxPosition(raw []byte) string {
+	trimmed := strings.TrimSpace(string(raw))
+	if !strings.HasPrefix(trimmed, "{") {
+		return ""
+	}
+	var v any
+	err := json.Unmarshal(raw, &v)
+	var se *json.SyntaxError
+	var te *json.UnmarshalTypeError
+	var off int64
+	switch {
+	case errors.As(err, &se):
+		off = se.Offset
+	case errors.As(err, &te):
+		off = te.Offset
+	default:
+		return ""
+	}
+	if off > int64(len(raw)) {
+		off = int64(len(raw))
+	}
+	line, col := 1, 1
+	for _, b := range raw[:off] {
+		if b == 0x0a {
+			line, col = line+1, 1
+		} else {
+			col++
+		}
+	}
+	return fmt.Sprintf("line %d, column %d", line, col)
 }
 
 // unsupportedStructures lists the spec parts the translator ignores by design:
@@ -133,6 +175,9 @@ func Fetch(ctx context.Context, guard *netguard.Guard, rawURL string, timeout ti
 	}
 	resp, err := guard.DoResponse(&http.Client{Timeout: timeout}, req)
 	if err != nil {
+		if isSSRF(err) {
+			return nil, fmt.Errorf("%w: fetch spec: %w", ErrSSRFBlocked, err)
+		}
 		return nil, fmt.Errorf("toolgate: fetch spec: %w", err)
 	}
 	defer resp.Body.Close()

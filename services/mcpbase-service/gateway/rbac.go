@@ -400,6 +400,7 @@ var DefaultRouteMatrix = []RoutePermission{
 	{Method: http.MethodPost, Pattern: "/api/v1/mcp/services/import/confirm", AllowedRoles: []Role{RoleOperator}},
 	{Method: http.MethodPost, Pattern: "/api/v1/mcp/services/discover", AllowedRoles: []Role{RoleOperator}},
 	{Method: http.MethodPost, Pattern: "/api/v1/mcp/services/{id}/resync", AllowedRoles: []Role{RoleOperator}},
+	{Method: http.MethodPut, Pattern: "/api/v1/mcp/services/{id}/auth", AllowedRoles: []Role{RoleOperator}},
 	{Method: http.MethodGet, Pattern: "/api/v1/mcp/tools", AllowedRoles: []Role{RoleOperator, RoleOfficer, RoleAuditor}},
 	{Method: http.MethodPatch, Pattern: "/api/v1/mcp/tools/{id}", AllowedRoles: []Role{RoleOperator}},
 	{Method: http.MethodPost, Pattern: "/api/v1/mcp/tools/{id}/test", AllowedRoles: []Role{RoleOperator}},

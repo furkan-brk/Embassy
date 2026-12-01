@@ -149,6 +149,10 @@ type ErrorBody struct {
 	NextStep  string `json:"next_step"`
 	RequestID string `json:"request_id"`
 	Error     string `json:"error,omitempty"`
+	// Detail is operator-facing context for a 4xx (e.g. the spec parser's
+	// "line 12, column 4", UC-03 3.0.E3). Only errors built with
+	// NewPublicCatalogError carry it; never a stack trace or a value.
+	Detail string `json:"detail,omitempty"`
 }
 
 // CatalogEntry defines the HTTP status and localized user-facing copy for one
@@ -686,6 +690,8 @@ func ExportCatalogJSON() ([]byte, error) {
 type CatalogError struct {
 	Code   string
 	Detail string
+	// Public: Detail may be shown to the operator (4xx only).
+	Public bool
 }
 
 func (e *CatalogError) Error() string {
@@ -708,6 +714,13 @@ func (e *CatalogError) Is(target error) bool {
 // NewCatalogError creates a typed error for the given catalogue code.
 func NewCatalogError(code, detail string) *CatalogError {
 	return &CatalogError{Code: code, Detail: detail}
+}
+
+// NewPublicCatalogError is NewCatalogError whose detail the operator sees in
+// the response's "detail" field (4xx only). Use it for validation messages
+// that name a place (a line, a field path), never for values or internals.
+func NewPublicCatalogError(code, detail string) *CatalogError {
+	return &CatalogError{Code: code, Detail: detail, Public: true}
 }
 
 // LookupError resolves an error code to its HTTP status and localized
@@ -747,6 +760,20 @@ func WriteCatalogError(w http.ResponseWriter, r *http.Request, code string) {
 		lang = r.Header.Get("Accept-Language")
 	}
 	status, body := LookupError(code, lang, reqID)
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(body)
+}
+
+func writeCatalogErrorDetail(w http.ResponseWriter, r *http.Request, code, detail string) {
+	reqID := ensureRequestID(w, r)
+	lang := ""
+	if r != nil {
+		lang = r.Header.Get("Accept-Language")
+	}
+	status, body := LookupError(code, lang, reqID)
+	body.Detail = detail
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(status)
@@ -824,6 +851,10 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		status, _ := LookupError(catErr.Code, "", reqID)
 		if status >= 500 && catErr.Detail != "" {
 			slog.ErrorContext(logCtx(r, reqID), "5xx catalog error", "component", "gateway", "code", catErr.Code, "detail", catErr.Detail)
+		}
+		if catErr.Public && status < 500 && catErr.Detail != "" {
+			writeCatalogErrorDetail(w, r, catErr.Code, catErr.Detail)
+			return
 		}
 		WriteCatalogError(w, r, catErr.Code)
 		return

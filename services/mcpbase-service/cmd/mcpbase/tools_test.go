@@ -95,7 +95,7 @@ func TestNodeTools_EndToEnd(t *testing.T) {
 	// The catalogue decision is audited.
 	found := false
 	for _, ev := range audit.Events() {
-		if ev.EventType == "tool.catalog_bootstrap" {
+		if ev.EventType == toolgate.EventToolsImported {
 			found = true
 		}
 	}

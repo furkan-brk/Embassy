@@ -16,6 +16,9 @@ package pathfinder
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"net"
 	"net/http"
 	"sort"
 	"strings"
@@ -24,6 +27,7 @@ import (
 
 	"github.com/agenttale/embassy-service/embassy/openapi"
 	"github.com/agenttale/shared/pkg/discovery"
+	"github.com/agenttale/shared/pkg/embassyports"
 	"github.com/agenttale/shared/pkg/mcp"
 	"github.com/agenttale/shared/pkg/netguard"
 	"github.com/agenttale/shared/pkg/safego"
@@ -104,6 +108,74 @@ func New(cfg Config, guard *netguard.Guard) *Engine {
 // omits the pathfinder_discover tool entirely.
 func (e *Engine) Enabled() bool {
 	return e.cfg.Docker || len(e.cfg.CIDRs) > 0 || strings.TrimSpace(e.cfg.ProjectDir) != ""
+}
+
+// Request is an operator's scan request (IMCPAdminService.DiscoverServices):
+// ranges to sweep (empty = the configured ones) and whether to ask the
+// container runtime.
+type Request struct {
+	CIDRs  []string
+	Docker bool
+}
+
+// ErrDockerOff: the request asks for the container runtime but the node was
+// not configured with PATHFINDER_DOCKER.
+var ErrDockerOff = errors.New("pathfinder: container discovery is not enabled on this node (PATHFINDER_DOCKER)")
+
+// CheckRanges refuses any range that does not lie entirely inside the
+// guard's allow-list (ALLOWED_TOOL_CIDRS, NFR-X7) with
+// embassyports.ErrRangeNotAllowed — before a single packet is sent.
+func (e *Engine) CheckRanges(cidrs []string) error {
+	for _, c := range cidrs {
+		ok, err := e.guard.CoversCIDR(AsCIDR(c))
+		if err != nil {
+			return fmt.Errorf("%w: %v", embassyports.ErrRangeNotAllowed, err)
+		}
+		if !ok {
+			return fmt.Errorf("%w: %s", embassyports.ErrRangeNotAllowed, c)
+		}
+	}
+	return nil
+}
+
+// AsCIDR turns a bare IP into a host-length CIDR; anything else is returned
+// unchanged.
+func AsCIDR(c string) string {
+	c = strings.TrimSpace(c)
+	if strings.Contains(c, "/") {
+		return c
+	}
+	if ip := net.ParseIP(c); ip != nil {
+		if ip.To4() != nil {
+			return ip.String() + "/32"
+		}
+		return ip.String() + "/128"
+	}
+	return c
+}
+
+// RunRequest scans what req asks for: the given ranges (each must lie
+// inside the allow-list) and/or the container runtime. It only proposes
+// candidates; nothing is imported (FR-M2).
+func (e *Engine) RunRequest(ctx context.Context, req Request) ([]discovery.Candidate, error) {
+	cidrs := req.CIDRs
+	if len(cidrs) == 0 {
+		cidrs = e.cfg.CIDRs
+	}
+	if err := e.CheckRanges(cidrs); err != nil {
+		return nil, err
+	}
+	if req.Docker && !e.cfg.Docker {
+		return nil, ErrDockerOff
+	}
+	if len(cidrs) == 0 && !req.Docker {
+		return nil, errors.New("pathfinder: nothing to scan (give cidrs or use_docker)")
+	}
+	sub := *e
+	sub.cfg.CIDRs = cidrs
+	sub.cfg.Docker = req.Docker
+	sub.cfg.ProjectDir = ""
+	return sub.Run(ctx), nil
 }
 
 // Run executes every enabled source concurrently and returns the merged,

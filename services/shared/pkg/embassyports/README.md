@@ -42,12 +42,12 @@ today; the existing code in the last column is what the owner wires next.
 |---|---|---|---|
 | IDashboardAPI | mock only | — | `mcpbase-service/gateway.DashboardRouter` (routes: `DefaultRouteMatrix`; `gateway/sdd_endpoints_test.go` checks Table 14) |
 | ISSEStream | mock only | StreamEvents | `gateway.SSEEventBroker` serves HTTP SSE; a `StreamEvents` adapter over `AuditPort.Subscribe` is F-GW-05 |
-| IMCPAdminService | mock only | all | `mcpbase-service/toolgate` (`Gate.ImportService`/`ConfirmImport`, `Import`, catalog), `mcpbase-service/pathfinder` |
-| IMCPToolCaller | mock only | all | `embassyjobs.LocalToolRunner`, `mcpbase-service/embassy.Runner` tool loop |
+| IMCPAdminService | `toolgate.AdminPort` (`mcpbase-service/toolgate/admin_port.go`) | — | the dashboard keeps its map-shaped `gateway.MCPAdminPort` over the same `toolgate.Gate` |
+| IMCPToolCaller | `toolgate.Caller` (`mcpbase-service/toolgate/caller.go`) | — | wired into `embassy.Runner.ToolCaller` by `cmd/mcpbase` (`wireToolCaller`) |
 | IAgreement | mock only | all | `embassyfed.Service` (`ProposeAgreement`, `Decide`, templates); node facade `cmd/mcpbase/node_fed_ports.go` |
 | IFederation | mock only | all | `embassyfed` pairing; `embassyjobs` links and jobs |
 | IAgreementState | `embassyfed.StatePort` (`embassyfed/state.go`) | — | — |
-| IToolScopeVerifier | `embassyjobs.ScopeVerifier` (`embassyjobs/ports.go`) | local runs: answers only for remote jobs (`ErrScopeNeedsJob`) | runs are scoped by `IAgreementState` + the assignment allow-list (F-EXE) |
+| IToolScopeVerifier | local runs: `embassy.ScopeVerifier` (`mcpbase-service/embassy/scope.go`); remote jobs: `embassyjobs.ScopeVerifier` (`embassyjobs/ports.go`) | — | the node's verifier answers `JobID` through its `Jobs` field (nil on a node that runs no remote jobs: refused) |
 | IPeerAPI | `embassyfed.Service` (`embassyfed/service.go`) | — | — |
 | IRunTrigger | mock only | all | `mcpbase-service/embassy.Runner` |
 | IDraftValidator | mock only | all | `shared/pkg/llm.ValidateReportJSON/CSV`, `canon.ReportContentHash` |
@@ -87,6 +87,10 @@ Every place the code knowingly differs from SDD Section 4:
 | `IFinalizedEvents.Subscribe` returns a `channel` | Also returns a cancel func | So a subscriber can stop |
 | `CallerContext{runId \| jobId}` | Also `AgreementID`, `PeerWallet` (optional) | Narrows the check when the caller knows them |
 | Typed errors | Extra: `ErrKeyNotFound`, `ErrNotOfficer`, `ErrRunLimitReached`, `ErrSchemaTooNew`, `ErrNotImplemented` | Used by the vault, officer checks, the run limit, migrations and mocks |
+| `ClassifyTool(…, agentAllowed)` lets an Administrator explicitly allow a Confidential tool for agents | `toolgate.AdminPort.ClassifyTool` refuses Confidential + agentAllowed (`ErrToolNotAllowed`); the class must be lowered first (audited `TOOL_CLASSIFIED`) | Stricter default-deny (FR-M4, NFR-X5): an operator cannot open personal-data tools to agents without re-classifying them |
+| `TestTool(toolId, sampleArgs)` | The port cannot test a Confidential tool; the dashboard's `confirm_confidential` flow can. Arguments that break the input schema are an `*toolgate.ArgsError` (paths + kinds) and nothing is sent (UC-04 4.0.E1) | The SDD method has no confirmation parameter |
+| `ImportOpenAPISpec` imports the selected operations | The port imports every operation of a NEW service with its suggested class; for an existing service it records a pending resync diff and returns it unapplied. The dashboard previews first and lets the operator pick operations and classes (UC-03 steps 4–7) | The port has no selection parameter; nothing is applied silently on an existing service |
+| `ToolExecutionResultDTO.content` | `Content` is the tool's text as a JSON string (`toolgate.ContentText` decodes it) | Tool results are text (MCP `TextContent`); the node does not re-parse upstream JSON |
 
 ## Typed errors
 

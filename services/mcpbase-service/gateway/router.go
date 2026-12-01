@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -226,7 +227,7 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 
 	// 4. MCP TOOLS (§6.1)
 	if cleanPath == "/api/v1/mcp/services/import" && method == http.MethodPost {
-		body, ok := decodeJSONMap(w, r)
+		body, ok := decodeImportRequest(w, r)
 		if !ok {
 			return
 		}
@@ -249,6 +250,15 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		res, err := dr.ports.MCPAdmin.DiscoverServices(r.Context(), actor, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if id, ok := extractSingleParam("/api/v1/mcp/services/{id}/auth", cleanPath); ok && method == http.MethodPut {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.MCPAdmin.SetServiceAuth(r.Context(), actor, id, body)
 		dr.respond(w, r, http.StatusOK, res, err)
 		return
 	}
@@ -695,6 +705,47 @@ func (dr *DashboardRouter) respond(w http.ResponseWriter, r *http.Request, statu
 		return
 	}
 	writeJSON(w, status, payload)
+}
+
+// decodeImportRequest reads the spec import: JSON ({spec | spec_base64 |
+// spec_url, service_id?, base_uri?}) or a multipart file upload (field
+// "spec" = the file; service_id, base_uri, spec_url as form fields). The
+// file reaches the port as spec_base64 (UC-03 step 1: "spec file or URL").
+func decodeImportRequest(w http.ResponseWriter, r *http.Request) (map[string]any, bool) {
+	ct := strings.ToLower(r.Header.Get("Content-Type"))
+	if !strings.HasPrefix(ct, "multipart/form-data") {
+		return decodeJSONMap(w, r)
+	}
+	if err := r.ParseMultipartForm(MaxSpecUploadBytes); err != nil {
+		WriteCatalogError(w, r, ErrCodeBadRequest)
+		return nil, false
+	}
+	defer func() {
+		if r.MultipartForm != nil {
+			_ = r.MultipartForm.RemoveAll()
+		}
+	}()
+	out := map[string]any{}
+	for _, k := range []string{"service_id", "base_uri", "spec_url"} {
+		if v := strings.TrimSpace(r.FormValue(k)); v != "" {
+			out[k] = v
+		}
+	}
+	f, _, err := r.FormFile("spec")
+	if err == nil {
+		defer f.Close()
+		raw, err := io.ReadAll(io.LimitReader(f, 10<<20+1))
+		if err != nil {
+			WriteCatalogError(w, r, ErrCodeBadRequest)
+			return nil, false
+		}
+		if len(raw) > 10<<20 {
+			WriteCatalogError(w, r, ErrCodePayloadTooLarge)
+			return nil, false
+		}
+		out["spec_base64"] = base64.StdEncoding.EncodeToString(raw)
+	}
+	return out, true
 }
 
 func decodeJSONMap(w http.ResponseWriter, r *http.Request) (map[string]any, bool) {

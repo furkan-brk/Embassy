@@ -239,6 +239,12 @@ paths:
     post:
       operationId: mcp_import_service
       summary: Import OpenAPI/Swagger specification preview
+      description: >-
+        JSON {spec | spec_base64 | spec_url, service_id?, base_uri?} or
+        multipart/form-data (file field "spec", plus service_id, base_uri,
+        spec_url). Up to 10 MiB (route body cap 15 MiB). A new service is
+        previewed (preview_id + operations with suggested class); an existing
+        service id becomes a pending resync diff.
       responses:
         "200":
           description: ImportResultDTO preview
@@ -246,6 +252,10 @@ paths:
     post:
       operationId: mcp_confirm_import
       summary: Confirm imported MCP tools and data classifications
+      description: >-
+        {preview_id, operations?, classes?, auth?} applies an import preview
+        (only the selected operations; Confidential stays blocked for agents);
+        {diff_id, service_id?} approves a pending resync.
       responses:
         "200":
           description: Import confirmed
@@ -269,6 +279,23 @@ paths:
       responses:
         "200":
           description: Resync result
+  /api/v1/mcp/services/{id}/auth:
+    put:
+      operationId: mcp_set_service_auth
+      summary: Seal a service's static upstream credential (write-only)
+      description: >-
+        {kind: none|bearer|header|basic, header?, value}. The value is sealed
+        in the keyring credential store and never returned or logged; the
+        audit entry SERVICE_AUTH_SET carries the kind only.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Auth metadata (kind, header, secret reference)
   /api/v1/mcp/tools:
     get:
       operationId: mcp_list_tools

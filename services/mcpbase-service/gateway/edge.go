@@ -76,6 +76,20 @@ type EdgeConfig struct {
 	// Audit receives security events (e.g., ACCESS_DENIED on forbidden routes,
 	// rate-limit blocks, oversized payloads). Optional.
 	Audit AuditSink
+
+	// RouteBodyLimits raises the body cap for exact "METHOD /path" routes
+	// (default: SpecUploadRoutes — an OpenAPI spec up to 10 MiB, sent as a
+	// file upload, F-MCP-02). Every other route keeps MaxBodyBytes.
+	RouteBodyLimits map[string]int64
+}
+
+// MaxSpecUploadBytes is the body cap of the spec import route: a 10 MiB spec
+// as multipart or base64 JSON, plus envelope.
+const MaxSpecUploadBytes int64 = 15 << 20
+
+// SpecUploadRoutes are the routes that carry a whole OpenAPI spec.
+var SpecUploadRoutes = map[string]int64{
+	"POST /api/v1/mcp/services/import": MaxSpecUploadBytes,
 }
 
 // EdgeReverseProxy wraps an http.Handler with the F-GW-01 outer defense layer:
@@ -88,6 +102,7 @@ type EdgeConfig struct {
 type EdgeReverseProxy struct {
 	surface      Surface
 	maxBodyBytes int64
+	routeLimits  map[string]int64
 	limiter      *IPRateLimiter
 	audit        AuditSink
 	next         http.Handler
@@ -110,9 +125,14 @@ func NewEdgeReverseProxy(next http.Handler, cfg EdgeConfig) *EdgeReverseProxy {
 	if next == nil {
 		next = http.NotFoundHandler()
 	}
+	routeLimits := cfg.RouteBodyLimits
+	if routeLimits == nil {
+		routeLimits = SpecUploadRoutes
+	}
 	return &EdgeReverseProxy{
 		surface:      surface,
 		maxBodyBytes: maxBytes,
+		routeLimits:  routeLimits,
 		limiter:      limiter,
 		audit:        cfg.Audit,
 		next:         next,
@@ -171,8 +191,13 @@ func (e *EdgeReverseProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 5. Enforce 2 MiB body size limit (both Content-Length and streaming body).
-	if r.ContentLength > e.maxBodyBytes {
+	// 5. Enforce the body size limit (both Content-Length and streaming body):
+	// 2 MiB, or the route's own cap (spec upload).
+	maxBody := e.maxBodyBytes
+	if lim, ok := e.routeLimits[r.Method+" "+cleanPath]; ok && lim > maxBody {
+		maxBody = lim
+	}
+	if r.ContentLength > maxBody {
 		e.recordAudit(r, clientIP, AuditEventAccessDenied, map[string]string{
 			"reason":     ErrCodePayloadTooLarge,
 			"surface":    string(e.surface),
@@ -188,7 +213,7 @@ func (e *EdgeReverseProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		// Pre-read up to maxBodyBytes+1 so chunked requests without Content-Length
 		// that exceed 2 MiB are rejected deterministically at the edge with 413
 		// before a downstream handler can ignore or misclassify the error.
-		limited, exceeded, err := readBoundedBody(w, r.Body, e.maxBodyBytes)
+		limited, exceeded, err := readBoundedBody(w, r.Body, maxBody)
 		if exceeded {
 			e.recordAudit(r, clientIP, AuditEventAccessDenied, map[string]string{
 				"reason":     ErrCodePayloadTooLarge,

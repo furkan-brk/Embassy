@@ -15,6 +15,7 @@ import (
 
 	"github.com/agenttale/shared/pkg/canon"
 	"github.com/agenttale/shared/pkg/egress"
+	"github.com/agenttale/shared/pkg/embassyports"
 	"github.com/agenttale/shared/pkg/llm"
 	"github.com/agenttale/shared/pkg/mcp"
 )
@@ -79,9 +80,58 @@ type Runner struct {
 	// OnTamper raises the alarm for a report whose content no longer
 	// matches its hash (F-DLV-05).
 	OnTamper func(ctx context.Context, uid string)
+	// ToolCaller, when set, makes every tool call of a run go through
+	// IMCPToolCaller (F-MCP-07): the scope is confirmed per call
+	// (IToolScopeVerifier, see ScopeVerifier) and the trace comes back as
+	// digests only. nil keeps the in-process handler path.
+	ToolCaller embassyports.IMCPToolCaller
 
 	slotMu sync.Mutex
 	slots  map[uint]*runSlot
+
+	activeMu sync.Mutex
+	active   map[string]activeRun
+}
+
+// activeRun is a run in progress, keyed by its report UID (the runId of
+// IToolScopeVerifier / IMCPToolCaller).
+type activeRun struct {
+	assignment Assignment
+	dryRun     bool
+}
+
+func (r *Runner) beginRun(uid string, a Assignment, dryRun bool) func() {
+	r.activeMu.Lock()
+	if r.active == nil {
+		r.active = map[string]activeRun{}
+	}
+	r.active[uid] = activeRun{assignment: a, dryRun: dryRun}
+	r.activeMu.Unlock()
+	return func() {
+		r.activeMu.Lock()
+		delete(r.active, uid)
+		r.activeMu.Unlock()
+	}
+}
+
+// ActiveRun returns the assignment of a run in progress.
+func (r *Runner) ActiveRun(runID string) (Assignment, bool, bool) {
+	r.activeMu.Lock()
+	defer r.activeMu.Unlock()
+	ar, ok := r.active[runID]
+	return ar.assignment, ar.dryRun, ok
+}
+
+// EffectiveAllowList is the set of tools a run of a may use (NFR-X5): an
+// agreement assignment uses exactly its allow-list, and an EMPTY allow-list
+// there allows nothing. A platform assignment (no agreement) with an empty
+// list keeps the pre-agreement rule: every tool the catalogue enables for
+// agents. none reports "no tool at all".
+func EffectiveAllowList(a Assignment) (allow []string, none bool) {
+	if a.AgreementID != "" && len(a.AllowList) == 0 {
+		return nil, true
+	}
+	return a.AllowList, false
 }
 
 // runSlot allows one running and one queued run per assignment.
@@ -241,7 +291,8 @@ func (r *Runner) execute(ctx context.Context, a Assignment, opt runOptions) (Rep
 		maxTurns = a.MaxTurns
 	}
 
-	tools, err := r.mcpTools(ctx, a.AllowList)
+	defer r.beginRun(report.UID, a, opt.dryRun)()
+	tools, err := r.mcpTools(ctx, a)
 	if err != nil {
 		return r.fail(ctx, report, FailTools, "listing tools failed: "+err.Error())
 	}
@@ -275,8 +326,9 @@ func (r *Runner) execute(ctx context.Context, a Assignment, opt runOptions) (Rep
 		msgs = append(msgs, llm.BlockMessage("assistant", resp.Content))
 		var results []llm.ContentBlock
 		for _, use := range resp.ToolUses() {
-			text, isErr := r.callTool(ctx, use, a.AllowList)
-			report.ToolCalls = append(report.ToolCalls, digestCall(use.Name, use.Input, text, isErr))
+			text, isErr, call := r.callTool(ctx, report.UID, use, a)
+			call.Seq = len(report.ToolCalls) + 1
+			report.ToolCalls = append(report.ToolCalls, call)
 			results = append(results, llm.ContentBlock{
 				Type:      "tool_result",
 				ToolUseID: use.ID,
@@ -526,8 +578,18 @@ func sha256Hex(b []byte) string {
 }
 
 func digestCall(name string, args json.RawMessage, result string, isErr bool) ToolCall {
-	return ToolCall{Name: name, ArgsSHA256: sha256Hex(args), ArgsBytes: len(args),
+	return ToolCall{Name: name, ArgsSHA256: sha256Hex(normalizedArgs(args)), ArgsBytes: len(args),
 		ResultSHA256: sha256Hex([]byte(result)), ResultBytes: len(result), IsError: isErr}
+}
+
+// normalizedArgs hashes "no arguments" the same whether the model sent
+// nothing, null or {} (toolgate.Caller does the same).
+func normalizedArgs(args json.RawMessage) []byte {
+	s := strings.TrimSpace(string(args))
+	if s == "" || s == "null" {
+		return []byte("{}")
+	}
+	return args
 }
 
 // traceDigest is SHA-256 over the JCS form of the call digests ("" for none).
@@ -549,28 +611,63 @@ func (r *Runner) complete(ctx context.Context, system string, msgs []llm.Message
 	return r.provider.CompleteWithTools(turnCtx, system, msgs, tools)
 }
 
-// callTool invokes one tool and renders its outcome as tool_result text. A
-// failure is reported back to the model rather than aborting the run: the model
-// can correct itself, and the operator still sees the failure in the report.
-// A tool outside the allow-list is refused without being called.
-func (r *Runner) callTool(ctx context.Context, use llm.ContentBlock, allow []string) (string, bool) {
-	if len(allow) > 0 && !contains(allow, use.Name) {
-		return "tool not allowed for this assignment: " + use.Name, true
+// callTool invokes one tool and renders its outcome as tool_result text,
+// plus the digest-only record of the call (FR-M7). A failure is reported back
+// to the model rather than aborting the run: the model can correct itself,
+// and the operator still sees the failure in the report. A tool outside the
+// allow-list is refused without being called.
+func (r *Runner) callTool(ctx context.Context, runID string, use llm.ContentBlock, a Assignment) (string, bool, ToolCall) {
+	start := time.Now()
+	finish := func(text string, isErr bool, errKind string) (string, bool, ToolCall) {
+		c := digestCall(use.Name, use.Input, text, isErr)
+		c.Ms, c.Err = time.Since(start).Milliseconds(), errKind
+		return text, isErr, c
+	}
+	allow, none := EffectiveAllowList(a)
+	if none || (len(allow) > 0 && !contains(allow, use.Name)) {
+		return finish("tool not allowed for this assignment: "+use.Name, true, "denied")
+	}
+	if r.ToolCaller != nil {
+		res, err := r.ToolCaller.CallTool(ctx, runID, use.Name, use.Input)
+		var text string
+		if json.Unmarshal(res.Content, &text) != nil {
+			text = string(res.Content)
+		}
+		switch {
+		case errors.Is(err, embassyports.ErrToolDenied):
+			return finish("tool not allowed for this run: "+use.Name, true, "denied")
+		case err != nil:
+			if text == "" {
+				text = "tool execution failed: " + err.Error()
+			}
+			kind := res.Trace.Err
+			if kind == "" {
+				kind = "error"
+			}
+			return finish(text, true, kind)
+		}
+		c := digestCall(use.Name, use.Input, text, res.IsError)
+		c.Ms, c.Err = res.Trace.Ms, res.Trace.Err
+		return text, res.IsError, c
 	}
 	args := map[string]any{}
 	if len(use.Input) > 0 {
 		if err := json.Unmarshal(use.Input, &args); err != nil {
-			return "invalid tool arguments: " + err.Error(), true
+			return finish("invalid tool arguments: "+err.Error(), true, "bad_args")
 		}
 	}
 	result, err := r.tools.CallTool(ctx, use.Name, args)
 	if err != nil {
-		return "tool execution failed: " + err.Error(), true
+		return finish("tool execution failed: "+err.Error(), true, "error")
 	}
 	if result == nil || len(result.Content) == 0 {
-		return "", false
+		return finish("", false, "")
 	}
-	return result.Content[0].Text, result.IsError
+	kind := ""
+	if result.IsError {
+		kind = "tool_error"
+	}
+	return finish(result.Content[0].Text, result.IsError, kind)
 }
 
 func contains(list []string, s string) bool {
@@ -583,8 +680,12 @@ func contains(list []string, s string) bool {
 }
 
 // mcpTools converts the embassy's own tool definitions into the LLM shape,
-// keeping only the allow-list when there is one.
-func (r *Runner) mcpTools(ctx context.Context, allow []string) ([]llm.Tool, error) {
+// keeping only the effective allow-list (EffectiveAllowList).
+func (r *Runner) mcpTools(ctx context.Context, a Assignment) ([]llm.Tool, error) {
+	allow, none := EffectiveAllowList(a)
+	if none {
+		return []llm.Tool{}, nil
+	}
 	defs, err := r.tools.ListTools(ctx)
 	if err != nil {
 		return nil, err

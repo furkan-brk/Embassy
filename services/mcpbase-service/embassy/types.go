@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/agenttale/shared/pkg/embassyports"
 	"github.com/agenttale/shared/pkg/llm"
 )
 
@@ -125,6 +126,18 @@ type ToolCall struct {
 	ResultSHA256 string `json:"result_sha256"`
 	ResultBytes  int    `json:"result_bytes"`
 	IsError      bool   `json:"is_error"`
+	// Seq, Ms and Err complete the SDD trace record (FR-M7): call order,
+	// latency and a value-free error kind ("denied", "timeout",
+	// "ssrf_blocked", "http_404", …).
+	Seq int    `json:"seq,omitempty"`
+	Ms  int64  `json:"ms,omitempty"`
+	Err string `json:"err,omitempty"`
+}
+
+// Trace is the call in the embassyports.ToolTrace shape (agent_runs.tool_trace).
+func (c ToolCall) Trace() embassyports.ToolTrace {
+	return embassyports.ToolTrace{Seq: c.Seq, Tool: c.Name, ArgHash: c.ArgsSHA256,
+		ResultDigest: c.ResultSHA256, Bytes: c.ResultBytes, Err: c.Err, Ms: c.Ms}
 }
 
 // Report is one local run plus its approval and delivery bookkeeping. UID is

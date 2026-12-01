@@ -25,7 +25,11 @@ func TestPathfinderEnv_NewNameWinsLegacyFallsBack(t *testing.T) {
 
 func TestBuildPathfinderEngine_LegacyEnvStillEnables(t *testing.T) {
 	t.Setenv("DISCOVER_PROJECT_DIR", t.TempDir())
-	if !buildPathfinderEngine().Enabled() {
+	eng, err := buildPathfinderEngine()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !eng.Enabled() {
 		t.Fatal("an embassy configured only with DISCOVER_PROJECT_DIR must still enable Pathfinder")
 	}
 }

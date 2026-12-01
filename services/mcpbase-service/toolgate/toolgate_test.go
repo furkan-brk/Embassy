@@ -165,7 +165,7 @@ func TestCatalog_BootstrapClassifiesAndDeniesConfidential(t *testing.T) {
 	if e, _ := c2.Get("list_shipments"); e.DataClass != ClassInternal || !e.AgentEnabled {
 		t.Fatalf("not persisted: %+v", e)
 	}
-	if len(a.recs) < 3 || a.recs[0].EventType != "tool.catalog_bootstrap" {
+	if len(a.recs) < 3 || a.recs[0].EventType != EventToolsImported {
 		t.Fatalf("audit: %+v", a.recs)
 	}
 }
@@ -425,7 +425,9 @@ func TestTestTool_PreviewMaskedTruncatedNotPersisted(t *testing.T) {
 	_, _ = c.Sync(ctx, doc, "op")
 	ex := &Executor{BaseURL: srv.URL, Guard: netguard.New([]string{"127.0.0.1/32"})}
 	var recorded []string
-	record := func(tool string, ok bool, n int) { recorded = append(recorded, fmt.Sprintf("%s|%v|%d", tool, ok, n)) }
+	record := func(r TestRecord) {
+		recorded = append(recorded, fmt.Sprintf("%s|%v|%d|%d|%s", r.Tool, r.OK, r.Bytes, r.Status, r.ArgHash))
+	}
 
 	if _, err := TestTool(ctx, c, ex, "list_consignees", nil, false, record); !errors.Is(err, ErrConfirmConfidential) {
 		t.Fatalf("confidential without confirm: %v", err)
@@ -437,7 +439,10 @@ func TestTestTool_PreviewMaskedTruncatedNotPersisted(t *testing.T) {
 	if len(p.Preview) > PreviewBytes || !p.Truncated || p.Masked == 0 || strings.Contains(p.Preview, sentinel) {
 		t.Fatalf("preview: len=%d truncated=%v masked=%d", len(p.Preview), p.Truncated, p.Masked)
 	}
-	if len(recorded) != 1 || recorded[0] != fmt.Sprintf("list_consignees|true|%d", len(body)) {
+	if !p.Called || p.Status != 200 || p.LatencyMs < 0 {
+		t.Fatalf("preview meta: %+v", p)
+	}
+	if len(recorded) != 1 || recorded[0] != fmt.Sprintf("list_consignees|true|%d|200|%s", len(body), ArgHash(nil)) {
 		t.Fatalf("record = %v", recorded)
 	}
 	// Nothing on disk and nothing in the audit carries the sentinel.

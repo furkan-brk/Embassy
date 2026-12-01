@@ -22,10 +22,11 @@
 //	PATHFINDER_DOCKER               "true" scans the Docker Engine API for containers
 //	PATHFINDER_DOCKER_HOST          docker endpoint (unix://, npipe://, tcp://; default per-OS)
 //	PATHFINDER_DOCKER_HOST_GATEWAY  host for a container's published port (default localhost)
-//	PATHFINDER_SCAN_CIDRS           comma-separated CIDRs to network-scan (own network only)
+//	PATHFINDER_SCAN_CIDRS           comma-separated CIDRs to network-scan; each must lie inside
+//	                                ALLOWED_TOOL_CIDRS (NFR-X7) or the node refuses to start
 //	PATHFINDER_SCAN_PORTS           comma-separated ports to sweep (default common web ports)
 //	PATHFINDER_PROJECT_DIR          directory to walk for OpenAPI/Swagger spec files
-//	PATHFINDER_ALLOW_CIDRS          extra CIDRs to add to the SSRF allow-list
+//	PATHFINDER_ALLOW_CIDRS          deprecated: extra discovery allow-list ranges (use ALLOWED_TOOL_CIDRS)
 //	PATHFINDER_CONCURRENCY          parallel probe/dial cap (default 32)
 //
 // Runner (all opt-in; the embassy stays exactly as above unless
@@ -67,6 +68,7 @@ import (
 	"github.com/agenttale/mcpbase-service/embassy"
 	"github.com/agenttale/mcpbase-service/gateway"
 	"github.com/agenttale/mcpbase-service/pathfinder"
+	"github.com/agenttale/shared/pkg/embassyports"
 	"github.com/agenttale/mcpbase-service/toolgate"
 	"github.com/agenttale/shared/pkg/httpserver"
 	"github.com/agenttale/shared/pkg/llm"
@@ -102,7 +104,10 @@ func main() {
 		port = "8090"
 	}
 
-	disc := buildPathfinderEngine()
+	disc, err := buildPathfinderEngine()
+	if err != nil {
+		log.Fatalf("embassy: CONFIG_INVALID: %v", err)
+	}
 	rcfg := embassy.ConfigFromEnv()
 	if err := rcfg.Validate(productionEnv()); err != nil {
 		log.Fatalf("embassy: %v", err)
@@ -194,9 +199,9 @@ func main() {
 		if err != nil {
 			log.Fatalf("embassy: %v", err)
 		}
-		gate.Discover = func(ctx context.Context) (any, error) { return disc.Run(ctx), nil }
+		gate.Discover = discoverFunc(disc)
 		h.gate = gate
-		node.tools = gate
+		node.tools = mcpAdminPort{g: gate}
 		node.gate = gate
 	}
 	// An agreement-only node (no platform) runs the runner with
@@ -210,6 +215,9 @@ func main() {
 		}
 		runner := embassy.NewRunner(provider, h, runnerStore, rcfg.MaxToolTurns, rcfg.RunnerAutoApprove)
 		node.wireRunner(runnerStore, runner, cloudProvider(provider, rcfg.LLMBaseURL))
+		if node.gate != nil {
+			wireToolCaller(runner, runnerStore, node.gate, h)
+		}
 		node.attachRunner(context.Background(), runnerStore, runner)
 		// The pump stays; only the target is routed (F-DLV-06): agreement
 		// reports to the counterparty node, platform reports to the platform.
@@ -622,7 +630,7 @@ func (h *baseHandler) buildRequest(ctx context.Context, def *openapi.Tool, args 
 // whose allow-list is widened to the ranges the operator opted in to scan.
 // Every source is off unless its env is set, so an unconfigured embassy hides
 // the pathfinder_discover tool entirely.
-func buildPathfinderEngine() *pathfinder.Engine {
+func buildPathfinderEngine() (*pathfinder.Engine, error) {
 	cfg := pathfinder.Config{
 		Docker:            strings.EqualFold(strings.TrimSpace(pathfinderEnv("DOCKER")), "true"),
 		DockerHost:        strings.TrimSpace(pathfinderEnv("DOCKER_HOST")),
@@ -633,22 +641,51 @@ func buildPathfinderEngine() *pathfinder.Engine {
 		Concurrency:       parseInt(pathfinderEnv("CONCURRENCY")),
 	}
 
-	// Allow-list: the scan CIDRs plus, when Docker is on, the private/loopback
-	// ranges containers and their published ports live on.
-	// PATHFINDER_ALLOW_CIDRS adds any extra ranges the operator needs.
-	allow := make([]string, 0, len(cfg.CIDRs))
-	for _, c := range cfg.CIDRs {
+	// Allow-list (F-MCP-08, NFR-X7): ALLOWED_TOOL_CIDRS — the same ranges
+	// tool calls may reach — plus the deprecated PATHFINDER_ALLOW_CIDRS. The
+	// scan ranges no longer widen it: each must already lie inside, and the
+	// container runtime's addresses are probed only when they do. The guard
+	// is strict, so nothing outside the list is dialled, public or not.
+	allow := make([]string, 0)
+	for _, c := range splitList(os.Getenv("ALLOWED_TOOL_CIDRS")) {
 		allow = append(allow, asCIDR(c))
 	}
-	for _, c := range splitList(pathfinderEnv("ALLOW_CIDRS")) {
-		allow = append(allow, asCIDR(c))
+	if extra := splitList(pathfinderEnv("ALLOW_CIDRS")); len(extra) > 0 {
+		log.Printf("embassy: PATHFINDER_ALLOW_CIDRS is deprecated — move %v to ALLOWED_TOOL_CIDRS", extra)
+		for _, c := range extra {
+			allow = append(allow, asCIDR(c))
+		}
 	}
-	if cfg.Docker {
-		allow = append(allow, "127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
+	guard := netguard.New(allow).WithStrictAllowList()
+	eng := pathfinder.New(cfg, guard)
+	if err := eng.CheckRanges(cfg.CIDRs); err != nil {
+		return nil, fmt.Errorf("PATHFINDER_SCAN_CIDRS: %w — add the range to ALLOWED_TOOL_CIDRS", err)
 	}
-	guard := netguard.New(allow)
+	return eng, nil
+}
 
-	return pathfinder.New(cfg, guard)
+// discoverFunc adapts the pathfinder to the dashboard's DiscoverServices:
+// an operator request is checked against ALLOWED_TOOL_CIDRS first, and only
+// candidates that expose a spec (or MCP) come back — nothing is imported.
+func discoverFunc(disc *pathfinder.Engine) func(context.Context, toolgate.DiscoverRequest) ([]embassyports.CandidateSpec, error) {
+	return func(ctx context.Context, req toolgate.DiscoverRequest) ([]embassyports.CandidateSpec, error) {
+		cands, err := disc.RunRequest(ctx, pathfinder.Request{CIDRs: req.CIDRs, Docker: req.Docker})
+		if err != nil {
+			return nil, err
+		}
+		out := make([]embassyports.CandidateSpec, 0, len(cands))
+		for _, c := range cands {
+			if c.BaseURL == "" {
+				continue
+			}
+			src := c.Source
+			if src == "network" {
+				src = "cidr"
+			}
+			out = append(out, embassyports.CandidateSpec{BaseURI: c.BaseURL, SpecURL: c.SpecURL, Title: c.Name, Source: src})
+		}
+		return out, nil
+	}
 }
 
 // pathfinderEnv reads PATHFINDER_<suffix>, falling back to the pre-rename

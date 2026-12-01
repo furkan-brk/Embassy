@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/agenttale/embassy-service/embassy/openapi"
+	"github.com/agenttale/shared/pkg/embassyports"
 	"github.com/agenttale/shared/pkg/netguard"
 )
 
@@ -119,7 +120,20 @@ type Executor struct {
 }
 
 // ErrUpstreamTimeout: the upstream did not answer within Timeout.
-var ErrUpstreamTimeout = errors.New("toolgate: upstream did not answer in time")
+var ErrUpstreamTimeout = newPortError("toolgate: upstream did not answer in time", embassyports.ErrUpstreamTimeout)
+
+// ErrSSRFBlocked: the guard refused the destination (not in
+// ALLOWED_TOOL_CIDRS, metadata / link-local, a redirect, a bad host).
+var ErrSSRFBlocked = newPortError("toolgate: destination blocked by the SSRF guard", embassyports.ErrSSRFBlocked)
+
+// ErrUpstreamFailed: the upstream could not be reached (connection refused,
+// TLS error …). An HTTP error status is a Result, not this error.
+var ErrUpstreamFailed = newPortError("toolgate: upstream call failed", embassyports.ErrUpstream)
+
+// isSSRF reports a guard refusal anywhere in err's chain.
+func isSSRF(err error) bool {
+	return errors.Is(err, netguard.ErrBlocked) || errors.Is(err, netguard.ErrRedirectBlocked)
+}
 
 // Call builds the request from def (shared openapi.BuildRequest — the same
 // convention the platform uses) and executes it.
@@ -161,7 +175,10 @@ func (e *Executor) Call(ctx context.Context, def openapi.Tool, args map[string]a
 			return Result{}, fmt.Errorf("%w (%s) — raise EMBASSY_TOOL_TIMEOUT (max %s) if the upstream is just slow",
 				ErrUpstreamTimeout, timeout, MaxTimeout)
 		}
-		return Result{}, fmt.Errorf("toolgate: upstream call: %w", stripSecret(err, cred))
+		if isSSRF(err) {
+			return Result{}, fmt.Errorf("%w: %w", ErrSSRFBlocked, stripSecret(err, cred))
+		}
+		return Result{}, fmt.Errorf("%w: %w", ErrUpstreamFailed, stripSecret(err, cred))
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))

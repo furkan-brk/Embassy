@@ -107,3 +107,18 @@ Hâlâ en büyük boşluk aynı: anlaşma katmanı (EPIC 5 F-FED-01..10, F-CHN-0
 | F-CHN-07 Jobs ↔ Registry v2 | VAR | VAR+ — dondurulmuş düğüm regresyon testleri | `contracts/test/EmbassyJobs.*.test.js` |
 | F-CHN-08 yerel zincir | KISMEN | VAR — `hardhat` servisi kurar + adresleri paylaşılan volume'a yayımlar; `EMBASSY_CHAIN=local\|monad`, `EMBASSY_CONTRACTS_FILE` | `contracts/scripts/deploy-embassy-local.js`, `cmd/mcpbase/chainenv.go` |
 | F-CHN-06 deploy | KISMEN+ | KISMEN+ — smoke'ta yeniden kayıt; **Monad testnet deploy'u koşulmadı** | `contracts/scripts/smoke-embassy.js` |
+
+## 9. Güncelleme — 1 Aralık 2026 (EPIC 4 kapanışı, MCP araç katmanı)
+
+| F-kodu | Önce | 1 Ara | Nerede |
+|---|---|---|---|
+| F-MCP-01 SSRF | VAR+ | TAMAM — düğüm guard'ı katı: `ALLOWED_TOOL_CIDRS` (+ açılışta upstream adresleri) dışına, açık adres dahil, hiç bağlanmaz; her ret `netguard.ErrBlocked`; `WithBodyLimitError` taşan gövdeyi keserek değil hatayla reddeder | `shared/pkg/netguard` |
+| F-MCP-02 içe aktarma | VAR+ | TAMAM — dosya yükleme (multipart, 10 MiB; rota gövde sınırı 15 MiB), `base_uri` SSRF kontrolü, parse hatasında satır/sütun (`SPEC_PARSE` + `detail`), işlem seçimi | `toolgate/gate.go`, `importer.go`, `gateway/router.go` |
+| F-MCP-03 katalog | VAR | TAMAM — çok servis (servis başına base URL, spec hash, önek `<servis>__`), gerçek önizleme (onaya kadar yazılmaz), servis kapsamlı resync, açıklama farkı, `TOOLS_IMPORTED` / `TOOLS_RESYNCED` / `TOOL_CLASSIFIED`, v1 dosya göçü | `toolgate/catalog.go` |
+| F-MCP-04 yürütücü | VAR+ | TAMAM — servis başına yürütücü ve keyring'de mühürlü kimlik bilgisi, `PUT /api/v1/mcp/services/{id}/auth` (yazma-tek-yönlü, `SERVICE_AUTH_SET`); tipli hatalar (SSRF / zaman aşımı / upstream) | `toolgate/gate.go`, `executor.go` |
+| F-MCP-05 test aracı | VAR | TAMAM — argümanlar şemaya karşı doğrulanır (upstream çağrılmaz), durum + gecikme, `TOOL_TESTED{tool, arg_hash, status, latency_ms}` | `toolgate/preview.go` |
+| F-MCP-06 MCP sunucusu | VAR | TAMAM — MCP Inspector 2.17.0 (CLI) bağlandı: 2025-06-18, tools/list, tools/call, ping, token'sız 401 (`dev/embassy/verify/mcp_inspector.sh`) | `toolgate/server.go` |
+| F-MCP-07 CallTool | EKSİK | TAMAM — `toolgate.Caller` (`IMCPToolCaller`), her çağrıda `embassy.ScopeVerifier` (`IToolScopeVerifier`; anlaşmalı run'da boş allow-list hiçbir araca izin vermez, anlaşma çağrı anında yeniden kontrol edilir), `ToolTrace{seq, arg_hash, result_digest, bytes, ms, err}`; `/mcp` dış çağrıları `TOOL_CALLED` (yalnız digest) | `toolgate/caller.go`, `embassy/scope.go`, `embassy/runner.go` |
+| F-MCP-08 Pathfinder | KISMEN | TAMAM — tarama aralığı `ALLOWED_TOOL_CIDRS` içinde olmalı (değilse `ErrRangeNotAllowed`, açılışta `CONFIG_INVALID`), allow-list'i artık genişletmiyor; Docker'a toptan RFC1918 izni kalktı; dashboard isteği `cidrs` / `use_docker` alıyor, `CandidateSpec` dönüyor | `pathfinder/engine.go`, `cmd/mcpbase/main.go` |
+
+Kapsam dışı: Flutter "MCP Tools" ekranı (F-UI-06, EPIC 8) bu uç noktaları henüz kullanmıyor.

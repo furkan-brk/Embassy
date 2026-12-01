@@ -31,6 +31,7 @@ type MCPAdminPort interface {
 	ConfirmImport(ctx context.Context, actor string, req map[string]any) (map[string]any, error)
 	DiscoverServices(ctx context.Context, actor string, req map[string]any) (map[string]any, error)
 	ResyncService(ctx context.Context, actor, serviceID string) (map[string]any, error)
+	SetServiceAuth(ctx context.Context, actor, serviceID string, req map[string]any) (map[string]any, error)
 	ListTools(ctx context.Context, dataClass, agentAllowed string) (map[string]any, error)
 	UpdateTool(ctx context.Context, actor, toolID string, req map[string]any) (map[string]any, error)
 	TestTool(ctx context.Context, actor, toolID string, req map[string]any) (map[string]any, error)
@@ -257,6 +258,10 @@ func (m *MockPorts) DiscoverServices(_ context.Context, _ string, _ map[string]a
 
 func (m *MockPorts) ResyncService(_ context.Context, _, serviceID string) (map[string]any, error) {
 	return map[string]any{"serviceId": serviceID, "status": "resynced"}, nil
+}
+
+func (m *MockPorts) SetServiceAuth(_ context.Context, _, serviceID string, req map[string]any) (map[string]any, error) {
+	return map[string]any{"service_id": serviceID, "auth": map[string]any{"kind": req["kind"]}}, nil
 }
 
 func (m *MockPorts) ListTools(_ context.Context, dataClass, agentAllowed string) (map[string]any, error) {

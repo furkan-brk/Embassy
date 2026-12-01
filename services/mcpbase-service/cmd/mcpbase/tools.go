@@ -15,12 +15,16 @@ import (
 	"github.com/agenttale/shared/pkg/netguard"
 )
 
-// Node tool layer (EPIC 4, F-MCP-01..06).
+// Node tool layer (EPIC 4, F-MCP-01..08).
 //
 //   - SSRF guard (F-MCP-01): ALLOWED_TOOL_CIDRS plus the addresses
 //     UPSTREAM_BASE_URL resolves to at start (the operator configured that
-//     target explicitly). Metadata / link-local addresses are never
-//     allowed implicitly. Redirects are off on the node.
+//     target explicitly). The guard is STRICT: nothing outside that list is
+//     dialled, public addresses included (SDD 3.2.2). Metadata / link-local
+//     addresses are never allowed implicitly. Redirects are off on the node.
+//   - Services (NFR-E5): the start service "upstream" plus services the
+//     operator imports from the dashboard, each with its own base URL and
+//     sealed credential (PUT /api/v1/mcp/services/{id}/auth).
 //   - Spec (F-MCP-02): SPEC_FILE, SPEC_URL or the well-known paths, ≤ 10 MiB,
 //     fetched through the guard.
 //   - Catalogue (F-MCP-03): STATE_DIR/tool-catalog.json.
@@ -36,7 +40,7 @@ func toolGuard(upstream string) *netguard.Guard {
 	for _, c := range upstreamCIDRs(upstream) {
 		allow = append(allow, c)
 	}
-	return netguard.New(allow).WithoutRedirects()
+	return netguard.New(allow).WithoutRedirects().WithStrictAllowList()
 }
 
 // upstreamCIDRs resolves the configured upstream host to host-length CIDRs,
@@ -124,14 +128,13 @@ func newToolGate(ctx context.Context, upstream, stateDir string, raw []byte, gua
 		ServiceID: upstreamServiceID,
 		Catalog:   cat,
 		Guard:     guard,
+		Creds:     creds,
 		Exec: &toolgate.Executor{BaseURL: upstream, Guard: guard, Timeout: timeout,
 			Credential: upstreamCredential(), MaxBody: maxUpstreamBody},
 		SpecSource: func(ctx context.Context) ([]byte, error) { return loadSpecRaw(ctx, upstream, guard) },
-		OnTest: func(ctx context.Context, actor, tool string, ok bool, n int) {
-			// F-MCP-05: metadata only — never the preview.
-			record(ctx, embassyports.AuditRecord{EventType: "tool.tested", Actor: actor,
-				PayloadRefs: map[string]string{"tool_id": tool, "ok": fmt.Sprint(ok), "bytes": fmt.Sprint(n)}})
-		},
+		// TOOL_TESTED / TOOL_CALLED / SERVICE_AUTH_SET: metadata and digests
+		// only — never a preview, an argument or a secret.
+		Audit: record,
 	}
 	if len(raw) > 0 {
 		rep, pending, err := g.Bootstrap(ctx, raw, "node-start")
