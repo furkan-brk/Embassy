@@ -168,18 +168,27 @@ func TestHardhat_Ports_IFinalizedEventsFilterSubscription(t *testing.T) {
 
 func TestHardhat_Ports_ProductionServiceWiringUsesRealPortsNoMocks(t *testing.T) {
 	root := repoRoot(t)
-	nodeFedPorts, err := os.ReadFile(filepath.Join(root, "services", "mcpbase-service", "cmd", "mcpbase", "node_fed_ports.go"))
+	nodeFed, err := os.ReadFile(filepath.Join(root, "services", "mcpbase-service", "cmd", "mcpbase", "node_fed.go"))
 	require.NoError(t, err)
 	nodeAPI, err := os.ReadFile(filepath.Join(root, "services", "mcpbase-service", "cmd", "mcpbase", "node_api.go"))
 	require.NoError(t, err)
 
 	anchorImpls := findConcreteImplementors(t, []string{"SubmitAgreement", "AnchorReport", "ConfirmReceipt", "TaskStatus"})
 	cpImpls := findConcreteImplementors(t, []string{"LastFinalized", "Advance"})
-	require.NotEmpty(t, anchorImpls, "M2 pending (F-CHN-05): concrete IChainAnchorService adapter missing")
-	require.NotEmpty(t, cpImpls, "M2 pending (F-CHN-05): concrete IChainCheckpoints adapter missing")
+	require.NotEmpty(t, anchorImpls, "no concrete IChainAnchorService adapter")
+	require.NotEmpty(t, cpImpls, "no concrete IChainCheckpoints adapter")
 
-	combined := string(nodeFedPorts) + "\n" + string(nodeAPI)
-	require.NotContains(t, combined, "NewMockPorts", "M2 pending (F-CHN-05): cmd/mcpbase still wires gateway.NewMockPorts in production path")
+	// The node's chain ports are the real adapters and the federation service
+	// writes through the anchor port (single signer). Links, jobs and the
+	// directory still use gateway mocks (F-FED-11..16); those are not chain
+	// ports and are not checked here.
+	fed, api := string(nodeFed), string(nodeAPI)
+	require.Contains(t, fed, "chaintq.NewAnchorPort(", "node must build the real IChainAnchorService")
+	require.Contains(t, fed, "svc.SetAnchor(anchorPort)", "federation writes must go through the anchor port")
+	require.Contains(t, fed, "embassydb.NewChainCheckpoints(", "node must use the real IChainCheckpoints")
+	require.Contains(t, fed, "chaintq.NewEventBus(", "node must use the real IFinalizedEvents")
+	require.Contains(t, api, "chainCfg.RegistryPort()", "node must use the real IChainRegistry")
+	require.NotContains(t, fed+api, "mocks.IChain", "chain ports must not be mocks on the node")
 }
 
 func TestHardhat_Ports_IChainRegistryNotFoundAndInvalidHex(t *testing.T) {

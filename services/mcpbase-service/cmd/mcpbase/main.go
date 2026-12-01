@@ -174,6 +174,9 @@ func main() {
 		log.Printf("embassy: structured AI endpoint enabled at POST /ai/structured (provider=%s model=%s)",
 			provider.Name(), provider.Model())
 	}
+	if err := applyChainEnv(); err != nil {
+		log.Fatalf("embassy: %v", err)
+	}
 	node, err := newNodeAPI()
 	if err != nil {
 		log.Fatalf("embassy: %v", err)

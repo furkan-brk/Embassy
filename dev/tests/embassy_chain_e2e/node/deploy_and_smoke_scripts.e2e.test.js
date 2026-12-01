@@ -42,10 +42,8 @@ function createIsolatedDeployWorkspace(rpcURL, accountKeys) {
     path.join(CONTRACTS_DIR, "scripts", "smoke-embassy.js"),
     path.join(tmp, "scripts", "smoke-embassy.js")
   );
-  fs.copyFileSync(
-    path.join(CONTRACTS_DIR, "test", "helpers", "embassy.js"),
-    path.join(tmp, "test", "helpers", "embassy.js")
-  );
+  // the whole helpers folder: embassy.js requires its siblings (jcs.js, ...)
+  fs.cpSync(path.join(CONTRACTS_DIR, "test", "helpers"), path.join(tmp, "test", "helpers"), { recursive: true });
   fs.symlinkSync(
     path.join(CONTRACTS_DIR, "node_modules"),
     path.join(tmp, "node_modules"),

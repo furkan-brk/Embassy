@@ -30,7 +30,11 @@ Komut `dev/embassy/certs/` altına `ca.pem` ve her düğüm için `<düğüm>.pe
 task demo:up                         # render + up; ya da elle:
 go run ./tools/render --profile embassy-two-node --out dev/deployment/out-embassy
 docker compose -f dev/deployment/out-embassy/compose.generated.yaml --env-file dev/embassy/example.env up -d --build
-docker compose -f dev/deployment/out-embassy/compose.generated.yaml --profile chain up -d    # + yerel zincir
+EMBASSY_CHAIN=local docker compose -f dev/deployment/out-embassy/compose.generated.yaml --profile chain up -d    # + yerel zincir
+# hardhat konteyneri kontratları sabit adreslere kurar, adresleri paylaşılan
+# volume'a yazar (/deployments/embassy-chain.json); düğümler EMBASSY_CHAIN=local ile
+# zincir 31337 + http://hardhat:8545'e geçer ve adresleri o dosyadan okur.
+# Zincir bellekte: hardhat yeniden başlarsa `down -v` ile düğüm durumunu da sıfırla.
 ```
 
 Host portları yalnız `127.0.0.1`'e bağlanır:

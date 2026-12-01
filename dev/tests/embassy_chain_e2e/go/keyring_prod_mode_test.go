@@ -25,12 +25,12 @@ func TestKeyring_SealedVaultRefusesChainSigningInProdMode(t *testing.T) {
 	v.Lock()
 	require.False(t, v.Unlocked())
 
-	// Attempting to read address or sign a tx while sealed must fail with ErrVaultLocked
+	// Attempting to read address or sign a tx while sealed must fail with ErrSealed
 	_, err := v.Address()
-	require.ErrorIs(t, err, embassyports.ErrVaultLocked)
+	require.ErrorIs(t, err, embassyports.ErrSealed)
 
 	var digest [32]byte
 	digest[0] = 0x42
 	_, err = v.SignTransaction(digest)
-	require.ErrorIs(t, err, embassyports.ErrVaultLocked)
+	require.ErrorIs(t, err, embassyports.ErrSealed)
 }

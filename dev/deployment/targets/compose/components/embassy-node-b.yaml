@@ -31,7 +31,12 @@ service:
   - EMBASSY_LISTENER_START_BLOCK=${EMBASSY_LISTENER_START_BLOCK:-0}
   - EMBASSY_REGISTRY_ADDRESS=${EMBASSY_REGISTRY_ADDRESS:-}
   - MONAD_RPC_URL=${EMBASSY_MONAD_RPC_URL:-}
-  - MONAD_CHAIN_ID=${MONAD_CHAIN_ID:-31337}
+  - MONAD_CHAIN_ID=${MONAD_CHAIN_ID:-}
+  # local | monad (F-CHN-08): chain id + RPC defaults; with the "chain" profile
+  # the addresses come from the hardhat container's shared artifact.
+  - EMBASSY_CHAIN=${EMBASSY_CHAIN:-}
+  - EMBASSY_CONTRACTS_FILE=${EMBASSY_CONTRACTS_FILE:-/deployments/embassy-chain.json}
+  - EMBASSY_CONTRACTS_WAIT=${EMBASSY_CONTRACTS_WAIT:-2m}
   - EMBASSY_OWNER_WALLET=${EMBASSY_B_OWNER_WALLET:-}
   - EMBASSY_OFFICER_WALLETS=${EMBASSY_B_OFFICER_WALLETS:-}
   - EMBASSY_OPERATOR_WALLETS=${EMBASSY_B_OPERATOR_WALLETS:-}
@@ -49,6 +54,7 @@ service:
   - 127.0.0.1:${EMBASSY_B_API_PORT:-8443}:8443
   volumes:
   - embassy_node_b_data:/data
+  - embassy_chain_contracts:/deployments:ro
   - ${EMBASSY_DEV_DIR:-../../../dev/embassy}/certs:/certs:ro
   depends_on:
     ollama:

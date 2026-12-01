@@ -98,11 +98,12 @@ Hâlâ en büyük boşluk aynı: anlaşma katmanı (EPIC 5 F-FED-01..10, F-CHN-0
 | F-MCP-05 test aracı | KISMEN | VAR — 2 KiB maskeli önizleme, kalıcılık yok (sentinel testi), Confidential onayı | `toolgate/preview.go` |
 | F-MCP-06 MCP sunucusu | KISMEN | VAR — resmi SDK, 2025-06-18 müzakeresi, bearer 401; MCP Inspector koşulmadı | `toolgate/server.go`, `cmd/mcpbase` |
 
-## 8. Güncelleme — 1 Aralık 2026 (zincir kapanış turu)
+## 8. Güncelleme — 1 Aralık 2026 (EPIC 2 kapanış turu)
 
 | F-kodu | Önce | 1 Ara | Nerede |
 |---|---|---|---|
-| F-CHN-05 portlar | KISMEN | VAR — `IChainAnchorService` (`chaintq.AnchorPort`, `embassy_chain_tasks` + `RecoverPending`), `IChainCheckpoints` (`embassydb.ChainCheckpoints`), `IChainRegistry` (`chain.RegistryPort`), `IFinalizedEvents` (`chaintq.EventBus`); kendi düğümünün `OfficerSet`'i `embassy_officers_and_roles`'a yansır (migration `0006`). Rapor onayı ve alındı yolu hâlâ zinciri doğrudan çağırıyor, port düğümde yalnız tutuluyor | `chaintq/anchor_port.go`, `chaintq/projection.go` |
-| F-CHN-07 Jobs ↔ Registry v2 | VAR | VAR+ — dondurulmuş düğüm regresyon testleri (jobs + links) | `contracts/test/EmbassyJobs.*.test.js` |
-| F-CHN-08 yerel zincir | KISMEN | VAR — `chain` profilinde Hardhat sağlık kontrolü + tek seferlik `hardhat-deploy` (sabit adresler, idempotent) | `contracts/scripts/deploy-embassy-local.js`, `dev/deployment/targets/compose/components/hardhat*.yaml` |
-| F-CHN-06 deploy | KISMEN+ | KISMEN+ — smoke'ta deregister → yeniden kayıt; Monad testnet deploy'u hâlâ koşulmadı | `contracts/scripts/smoke-embassy.js` |
+| F-CHN-02 imzacı | VAR+ | VAR — düğümde tek dispatcher, FIFO, aynı anda tek gönderim; başarısız görev yeniden istenince kuyruğa döner. 100 tx p95 yalnız Hardhat'te | `chaintq/anchor_port.go`, `embassydb/chain_tasks.go` |
+| F-CHN-05 portlar | KISMEN | VAR — düğümün anlaşma/anchor/alındı/itiraz yazımları `IChainAnchorService` üzerinden; `IChainCheckpoints`, `IChainRegistry`, `IFinalizedEvents` gerçek adaptörler; OfficerSet → `embassy_officers_and_roles` (migration `0006`) | `embassyfed/chaintasks.go`, `cmd/mcpbase/node_fed.go`, `chaintq/projection.go` |
+| F-CHN-07 Jobs ↔ Registry v2 | VAR | VAR+ — dondurulmuş düğüm regresyon testleri | `contracts/test/EmbassyJobs.*.test.js` |
+| F-CHN-08 yerel zincir | KISMEN | VAR — `hardhat` servisi kurar + adresleri paylaşılan volume'a yayımlar; `EMBASSY_CHAIN=local\|monad`, `EMBASSY_CONTRACTS_FILE` | `contracts/scripts/deploy-embassy-local.js`, `cmd/mcpbase/chainenv.go` |
+| F-CHN-06 deploy | KISMEN+ | KISMEN+ — smoke'ta yeniden kayıt; **Monad testnet deploy'u koşulmadı** | `contracts/scripts/smoke-embassy.js` |
