@@ -1,4 +1,4 @@
-package epic2_e2e_test
+package embassy_chain_e2e_test
 
 import (
 	"context"
@@ -27,7 +27,7 @@ import (
 	"go.temporal.io/sdk/testsuite"
 )
 
-func TestT1_CHN02_01_ConcurrentWritesSequentialNonces(t *testing.T) {
+func TestHardhat_Signer_ConcurrentWritesSequentialNonces(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	nodeA := setupRegisteredNode(t, cfg, "chn02-01-a")
@@ -85,7 +85,7 @@ func TestT1_CHN02_01_ConcurrentWritesSequentialNonces(t *testing.T) {
 	}
 }
 
-func TestT1_CHN02_02_GasMarginPlus20AndSimulationBeforeSend(t *testing.T) {
+func TestHardhat_Signer_GasMarginPlus20AndSimulationBeforeSend(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	node := setupRegisteredNode(t, cfg, "chn02-02")
@@ -137,7 +137,7 @@ func TestT1_CHN02_02_GasMarginPlus20AndSimulationBeforeSend(t *testing.T) {
 	require.Equal(t, expectedGas, txGas, "mined gas limit must equal ceil(estimate * 6 / 5)")
 }
 
-func TestT1_CHN02_03_Retries3OnTransientRPCErrorsThenSucceeds(t *testing.T) {
+func TestHardhat_Signer_Retries3OnTransientRPCErrorsThenSucceeds(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	node := setupRegisteredNode(t, cfg, "chn02-03")
@@ -170,7 +170,7 @@ func TestT1_CHN02_03_Retries3OnTransientRPCErrorsThenSucceeds(t *testing.T) {
 	require.EqualValues(t, 3, sendAttempts.Load(), "must fail twice and succeed on 3rd attempt")
 }
 
-func TestT1_CHN02_04_CommaSeparatedRPCFailover(t *testing.T) {
+func TestHardhat_Signer_CommaSeparatedRPCFailover(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	node := setupRegisteredNode(t, cfg, "chn02-04")
@@ -195,7 +195,7 @@ func TestT1_CHN02_04_CommaSeparatedRPCFailover(t *testing.T) {
 	require.NotEmpty(t, txh)
 }
 
-func TestT1_CHN02_05_GasFallbackConstantsAndChainTasksIdempotency(t *testing.T) {
+func TestHardhat_Signer_GasFallbackConstantsAndChainTasksIdempotency(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	node := setupRegisteredNode(t, cfg, "chn02-05")
@@ -272,7 +272,7 @@ func TestT1_CHN02_05_GasFallbackConstantsAndChainTasksIdempotency(t *testing.T) 
 	require.NotEmpty(t, wfRes.TxHash)
 }
 
-func TestT1_CHN02_06_100TxBenchmarkP95Under30Seconds(t *testing.T) {
+func TestHardhat_Signer_100TxBenchmarkP95Under30Seconds(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	node := setupRegisteredNode(t, cfg, "chn02-06-bench")
@@ -297,7 +297,7 @@ func TestT1_CHN02_06_100TxBenchmarkP95Under30Seconds(t *testing.T) {
 	require.Less(t, p95, 30*time.Second, "p95 confirmation latency must be < 30s (NFR-P3)")
 }
 
-func TestT2_CHN02_01_Failover429_503_NoFailoverOnJSONRPC_URLRedacted(t *testing.T) {
+func TestHardhat_Signer_Failover429_503_NoFailoverOnJSONRPC_URLRedacted(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 
@@ -346,7 +346,7 @@ func TestT2_CHN02_01_Failover429_503_NoFailoverOnJSONRPC_URLRedacted(t *testing.
 	require.Contains(t, err.Error(), "<redacted>")
 }
 
-func TestT2_CHN02_02_AmbiguousSendNoRetryNonceAdvances(t *testing.T) {
+func TestHardhat_Signer_AmbiguousSendNoRetryNonceAdvances(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	node := setupRegisteredNode(t, cfg, "chn02-02-amb")
@@ -408,7 +408,7 @@ func TestT2_CHN02_02_AmbiguousSendNoRetryNonceAdvances(t *testing.T) {
 	require.True(t, strings.HasPrefix(detailHash, "0x"))
 }
 
-func TestT2_CHN02_03_InsufficientFundsZeroRetries(t *testing.T) {
+func TestHardhat_Signer_InsufficientFundsZeroRetries(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	node := setupRegisteredNode(t, cfg, "chn02-03-insuf")
@@ -445,7 +445,7 @@ func TestT2_CHN02_03_InsufficientFundsZeroRetries(t *testing.T) {
 	require.True(t, appErr.NonRetryable())
 }
 
-func TestT2_CHN02_04_PersistentSendRejectionTries4TimesAndContextCancelAborts(t *testing.T) {
+func TestHardhat_Signer_PersistentSendRejectionTries4TimesAndContextCancelAborts(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	node := setupRegisteredNode(t, cfg, "chn02-04-pers")
 
@@ -478,7 +478,7 @@ func TestT2_CHN02_04_PersistentSendRejectionTries4TimesAndContextCancelAborts(t 
 	require.EqualValues(t, 1, sendCalls.Load(), "cancelled ctx must abort before attempt 2")
 }
 
-func TestT2_CHN02_05_EstimateGasZeroOrErrorUsesFallbackConstant(t *testing.T) {
+func TestHardhat_Signer_EstimateGasZeroOrErrorUsesFallbackConstant(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	nodeA := setupRegisteredNode(t, cfg, "chn02-05-a")
@@ -532,7 +532,7 @@ func TestT2_CHN02_05_EstimateGasZeroOrErrorUsesFallbackConstant(t *testing.T) {
 	require.EqualValues(t, 587064, txs[1].Gas(), "register fallback gas limit")
 }
 
-func TestT2_CHN02_06_StaleLocalNonceReconcilesAfter30s(t *testing.T) {
+func TestHardhat_Signer_StaleLocalNonceReconcilesAfter30s(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	node := setupRegisteredNode(t, cfg, "chn02-06-rec")

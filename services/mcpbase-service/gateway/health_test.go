@@ -9,12 +9,12 @@ import (
 	"time"
 )
 
-// TestFGW06_Step1_AllComponentsReportedAndLLMDisabledValid verifies F-GW-06 Step 1 & K-12:
+// TestHealth_AllComponentsReportedAndLLMDisabledValid verifies F-GW-06 Step 1 & K-12:
 //   - /health reports {db, rpc, llm, peers, chain_worker, listener_lag} each
 //     with ok|degraded|down|disabled.
 //   - On a pure requester node (LLMDisabled: true, K-12), llm is "disabled" and
 //     overall status remains "ok" without triggering any alarm.
-func TestFGW06_Step1_AllComponentsReportedAndLLMDisabledValid(t *testing.T) {
+func TestHealth_AllComponentsReportedAndLLMDisabledValid(t *testing.T) {
 	now := time.Date(2026, 11, 23, 18, 0, 0, 0, time.UTC)
 	audit := NewMemoryAuditRecorder()
 
@@ -67,7 +67,7 @@ func TestFGW06_Step1_AllComponentsReportedAndLLMDisabledValid(t *testing.T) {
 	}
 }
 
-// TestFGW06_Step2_RPCDown2MinutesRaisesAlarmAndHysteresisCloses verifies F-GW-06 Step 2, §4 & §6:
+// TestHealth_RPCDown2MinutesRaisesAlarmAndHysteresisCloses verifies F-GW-06 Step 2, §4 & §6:
 //   - When RPC goes down, probes before 2 minutes report rpc="down" and overall
 //     status="down", but do NOT raise a HEALTH_ALERT yet.
 //   - Once RPC has been continuously down for 2 minutes (8 probes × 15s),
@@ -77,7 +77,7 @@ func TestFGW06_Step1_AllComponentsReportedAndLLMDisabledValid(t *testing.T) {
 //   - Hysteresis (§6): 1st OK probe after alarm keeps the alarm active
 //     (status="degraded") and emits nothing; 2nd consecutive OK probe closes
 //     the alarm and emits a single "resolved" HEALTH_ALERT.
-func TestFGW06_Step2_RPCDown2MinutesRaisesAlarmAndHysteresisCloses(t *testing.T) {
+func TestHealth_RPCDown2MinutesRaisesAlarmAndHysteresisCloses(t *testing.T) {
 	t0 := time.Date(2026, 11, 23, 20, 0, 0, 0, time.UTC)
 	now := t0
 	audit := NewMemoryAuditRecorder()

@@ -1,4 +1,4 @@
-package epic2_e2e_test
+package embassy_chain_e2e_test
 
 import (
 	"context"
@@ -22,7 +22,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestT1_CHN04_01_RegistryV2FinalizedProjections(t *testing.T) {
+func TestHardhat_Listener_RegistryV2FinalizedProjections(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	db := newEmbassyDB(t)
@@ -74,7 +74,7 @@ func TestT1_CHN04_01_RegistryV2FinalizedProjections(t *testing.T) {
 	require.GreaterOrEqual(t, eventCount, int64(5))
 }
 
-func TestT1_CHN04_02_AgreementsLifecycleProjection(t *testing.T) {
+func TestHardhat_Listener_AgreementsLifecycleProjection(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	db := newEmbassyDB(t)
@@ -134,7 +134,7 @@ func TestT1_CHN04_02_AgreementsLifecycleProjection(t *testing.T) {
 	require.Equal(t, "confirmed", anchorState)
 }
 
-func TestT1_CHN04_03_EventBusReceivesPostCommitEvents(t *testing.T) {
+func TestHardhat_Listener_EventBusReceivesPostCommitEvents(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	db := newEmbassyDB(t)
@@ -193,7 +193,7 @@ done:
 	require.True(t, json.Valid(disp.Payload))
 }
 
-func TestT1_CHN04_04_OnRolesCallbackFiresPostCommit(t *testing.T) {
+func TestHardhat_Listener_OnRolesCallbackFiresPostCommit(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	db := newEmbassyDB(t)
@@ -234,7 +234,7 @@ func TestT1_CHN04_04_OnRolesCallbackFiresPostCommit(t *testing.T) {
 	require.True(t, rolesInDBAtCallback.Load(), "OnRoles must fire after DB commit so rows are visible")
 }
 
-func TestT1_CHN04_05_AuditHeadAnchoredMirrorsOwnAuditEntryImmutably(t *testing.T) {
+func TestHardhat_Listener_AuditHeadAnchoredMirrorsOwnAuditEntryImmutably(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	db := newEmbassyDB(t)
@@ -275,7 +275,7 @@ func TestT1_CHN04_05_AuditHeadAnchoredMirrorsOwnAuditEntryImmutably(t *testing.T
 	require.Error(t, err)
 }
 
-func TestT1_CHN04_06_ListenerCheckpointResumesAcrossRestart(t *testing.T) {
+func TestHardhat_Listener_ListenerCheckpointResumesAcrossRestart(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	db := newEmbassyDB(t)
@@ -318,7 +318,7 @@ func TestT1_CHN04_06_ListenerCheckpointResumesAcrossRestart(t *testing.T) {
 	require.GreaterOrEqual(t, seenBlocks[0], cp1.NextBlock)
 }
 
-func TestT2_CHN04_01_ListenerEnforces100BlockWindowCatchup(t *testing.T) {
+func TestHardhat_Listener_ListenerEnforces100BlockWindowCatchup(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	db := newEmbassyDB(t)
@@ -391,7 +391,7 @@ func hexToU64(s string, dst *uint64) (bool, error) {
 	return true, nil
 }
 
-func TestT2_CHN04_02_IgnoresRemovedSpoofedAndOutOfWindowLogs(t *testing.T) {
+func TestHardhat_Listener_IgnoresRemovedSpoofedAndOutOfWindowLogs(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	db := newEmbassyDB(t)
@@ -476,7 +476,7 @@ func (s *scriptedLogSource) FilterLogs(_ context.Context, _, _ uint64, _ []commo
 	return append([]types.Log(nil), s.logs...), nil
 }
 
-func TestT2_CHN04_03_ReplayDedupPreventsDoubleCount(t *testing.T) {
+func TestHardhat_Listener_ReplayDedupPreventsDoubleCount(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	db := newEmbassyDB(t)
@@ -539,7 +539,7 @@ func TestT2_CHN04_03_ReplayDedupPreventsDoubleCount(t *testing.T) {
 	}
 }
 
-func TestT2_CHN04_04_OrderingGuardBlocksStaleOverwrite(t *testing.T) {
+func TestHardhat_Listener_OrderingGuardBlocksStaleOverwrite(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	db := newEmbassyDB(t)
@@ -574,7 +574,7 @@ func TestT2_CHN04_04_OrderingGuardBlocksStaleOverwrite(t *testing.T) {
 	require.False(t, active, "older event must not overwrite newer officer state")
 }
 
-func TestT2_CHN04_05_HandlerFailureHoldsCheckpointAndRunRetriesWithBackoff(t *testing.T) {
+func TestHardhat_Listener_HandlerFailureHoldsCheckpointAndRunRetriesWithBackoff(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	db := newEmbassyDB(t)
@@ -629,7 +629,7 @@ func TestT2_CHN04_05_HandlerFailureHoldsCheckpointAndRunRetriesWithBackoff(t *te
 	}, 2*time.Second, 20*time.Millisecond)
 }
 
-func TestT2_CHN04_06_EventBusSmallBufferNonBlockingDropCount(t *testing.T) {
+func TestHardhat_Listener_EventBusSmallBufferNonBlockingDropCount(t *testing.T) {
 	bus := chaintq.NewEventBus(2)
 	ch, cancel := bus.Subscribe(context.Background(), embassyports.EventFilter{})
 	defer cancel()
@@ -641,7 +641,7 @@ func TestT2_CHN04_06_EventBusSmallBufferNonBlockingDropCount(t *testing.T) {
 	require.Len(t, ch, 2)
 }
 
-func TestT3_PAIR_09_AmbiguousSendPlus120BlockCatchUpAndDedup(t *testing.T) {
+func TestHardhat_Listener_AmbiguousSendPlus120BlockCatchUpAndDedup(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	db := newEmbassyDB(t)
@@ -709,7 +709,7 @@ func TestT3_PAIR_09_AmbiguousSendPlus120BlockCatchUpAndDedup(t *testing.T) {
 	require.EqualValues(t, 1, cnt)
 }
 
-func TestT3_PAIR_12_AuditHeadAnchorsOnlySelfNodePreservingImmutability(t *testing.T) {
+func TestHardhat_Listener_AuditHeadAnchorsOnlySelfNodePreservingImmutability(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	db := newEmbassyDB(t)

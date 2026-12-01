@@ -45,10 +45,10 @@ func newAdminTestHTTPServer(t *testing.T, admin *AdminHandler, token string) *ht
 	return srv
 }
 
-// TestFGW09_ProdModeHidesAndBlocksApproveReport verifies K-14 and Risk §6:
+// TestEmbassyCtl_ProdModeHidesAndBlocksApproveReport verifies K-14 and Risk §6:
 // in production mode, approve_report is omitted from tools/list AND rejected
 // if called directly via tools/call.
-func TestFGW09_ProdModeHidesAndBlocksApproveReport(t *testing.T) {
+func TestEmbassyCtl_ProdModeHidesAndBlocksApproveReport(t *testing.T) {
 	store := newTestStore(t)
 	seeded := seedReport(t, store, Report{State: StateReportPendingApproval, Status: StatusSuccess})
 
@@ -95,7 +95,7 @@ func TestFGW09_ProdModeHidesAndBlocksApproveReport(t *testing.T) {
 	}
 }
 
-// TestFGW09_Step1And2_EmbassyCtlEndToEnd exercises every required embassyctl
+// TestEmbassyCtl_EndToEnd exercises every required embassyctl
 // subcommand over HTTP JSON-RPC (/admin/mcp):
 //   - status
 //   - reports (list, --state filter, --id / get detail)
@@ -104,7 +104,7 @@ func TestFGW09_ProdModeHidesAndBlocksApproveReport(t *testing.T) {
 //   - audit export (--format json|csv --out <file>)
 //   - backup / restore (with gap report)
 //   - absence/refusal of any approve subcommand
-func TestFGW09_Step1And2_EmbassyCtlEndToEnd(t *testing.T) {
+func TestEmbassyCtl_EndToEnd(t *testing.T) {
 	store := newTestStore(t)
 	if err := store.SaveAssignments([]Assignment{
 		{ID: 1, AgentID: 10, AgentTitle: "StockWatcher", Enabled: true},

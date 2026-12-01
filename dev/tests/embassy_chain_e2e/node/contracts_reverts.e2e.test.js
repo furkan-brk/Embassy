@@ -29,7 +29,7 @@ const {
   makeHighSSignature,
 } = require("./lib/harness");
 
-describe("Tier 2 — Smart Contract Boundary & Negative Cases (F-CHN-01, F-CHN-07, F-CHN-09)", () => {
+describe("Embassy contracts reverts and boundary cases", () => {
   let provider;
   let deployer;
 
@@ -41,7 +41,7 @@ describe("Tier 2 — Smart Contract Boundary & Negative Cases (F-CHN-01, F-CHN-0
 
   // ── F-CHN-01 ───────────────────────────────────────────────────────────────
 
-  it("T2-CHN01-01: deadline == block.timestamp boundary passes vs deadline < block.timestamp reverts SignatureExpired", async () => {
+  it("deadline == block.timestamp boundary passes vs deadline < block.timestamp reverts SignatureExpired", async () => {
     const { registry } = await deployFreshEmbassyStack(deployer);
     const op = await fundFreshWallet(deployer, provider);
     const owner = ownerFor(op.address);
@@ -96,7 +96,7 @@ describe("Tier 2 — Smart Contract Boundary & Negative Cases (F-CHN-01, F-CHN-0
     assert.equal(await registry.frozen(op.address), true);
   });
 
-  it("T2-CHN01-02: high-s malleable, 64-byte truncated, and wrong-owner signatures revert InvalidSignature", async () => {
+  it("high-s malleable, 64-byte truncated, and wrong-owner signatures revert InvalidSignature", async () => {
     const { registry } = await deployFreshEmbassyStack(deployer);
     const op = await fundFreshWallet(deployer, provider);
     const owner = ownerFor(op.address);
@@ -127,7 +127,7 @@ describe("Tier 2 — Smart Contract Boundary & Negative Cases (F-CHN-01, F-CHN-0
     assert.equal(await registry.ownerNonce(op.address), 0n);
   });
 
-  it("T2-CHN01-03: ZeroOwner, OwnerIsOperator, and OwnerMismatch on re-registration", async () => {
+  it("ZeroOwner, OwnerIsOperator, and OwnerMismatch on re-registration", async () => {
     const { registry } = await deployFreshEmbassyStack(deployer);
     const op = await fundFreshWallet(deployer, provider);
     const owner1 = ownerFor(op.address);
@@ -156,7 +156,7 @@ describe("Tier 2 — Smart Contract Boundary & Negative Cases (F-CHN-01, F-CHN-0
     );
   });
 
-  it("T2-CHN01-04: displayName (0/64/65/control/UTF-8) & blobEndpoint (0/256/257/control) boundaries", async () => {
+  it("displayName (0/64/65/control/UTF-8) & blobEndpoint (0/256/257/control) boundaries", async () => {
     const { registry } = await deployFreshEmbassyStack(deployer);
     const op = await fundFreshWallet(deployer, provider);
     const owner = ownerFor(op.address);
@@ -213,7 +213,7 @@ describe("Tier 2 — Smart Contract Boundary & Negative Cases (F-CHN-01, F-CHN-0
     assert.equal((await registry.nodes(op.address)).displayName, name64);
   });
 
-  it("T2-CHN01-05: InvalidOfficer, ZeroEncKey, RenounceDisabled, EnforcedPause", async () => {
+  it("InvalidOfficer, ZeroEncKey, RenounceDisabled, EnforcedPause", async () => {
     const { registry } = await deployFreshEmbassyStack(deployer);
     const op = await fundFreshWallet(deployer, provider);
     const op2 = await fundFreshWallet(deployer, provider);
@@ -241,7 +241,7 @@ describe("Tier 2 — Smart Contract Boundary & Negative Cases (F-CHN-01, F-CHN-0
     );
   });
 
-  it("T2-CHN01-06: frozen node rejections (NodeIsFrozen, UnknownNode, NodeNotActive)", async () => {
+  it("frozen node rejections (NodeIsFrozen, UnknownNode, NodeNotActive)", async () => {
     const { registry } = await deployFreshEmbassyStack(deployer);
     const opA = await fundFreshWallet(deployer, provider);
     const unknown = ethers.Wallet.createRandom();
@@ -278,7 +278,7 @@ describe("Tier 2 — Smart Contract Boundary & Negative Cases (F-CHN-01, F-CHN-0
 
   // ── F-CHN-07 ───────────────────────────────────────────────────────────────
 
-  it("T2-CHN07-01: freezeNode blocks all 6 commitment paths on EmbassyJobs with NodeInactive(B)", async () => {
+  it("freezeNode blocks all 6 commitment paths on EmbassyJobs with NodeInactive(B)", async () => {
     const { registry, jobs } = await deployFreshEmbassyStack(deployer);
     const nodeA = await fundFreshWallet(deployer, provider);
     const nodeB = await fundFreshWallet(deployer, provider);
@@ -321,7 +321,7 @@ describe("Tier 2 — Smart Contract Boundary & Negative Cases (F-CHN-01, F-CHN-0
     );
   });
 
-  it("T2-CHN07-02: frozen node can still close in-flight jobs and revoke links", async () => {
+  it("frozen node can still close in-flight jobs and revoke links", async () => {
     const { registry, jobs } = await deployFreshEmbassyStack(deployer);
     const nodeA = await fundFreshWallet(deployer, provider);
     const nodeB = await fundFreshWallet(deployer, provider);
@@ -354,7 +354,7 @@ describe("Tier 2 — Smart Contract Boundary & Negative Cases (F-CHN-01, F-CHN-0
     assert.equal((await jobs.links(nodeA.address, nodeB.address)).state, 2n); // Revoked
   });
 
-  it("T2-CHN07-03: pre-revoke Open job stays unacceptable after link re-activation (revokedAtVersion)", async () => {
+  it("pre-revoke Open job stays unacceptable after link re-activation (revokedAtVersion)", async () => {
     const { registry, jobs } = await deployFreshEmbassyStack(deployer);
     const nodeA = await fundFreshWallet(deployer, provider);
     const nodeB = await fundFreshWallet(deployer, provider);
@@ -378,7 +378,7 @@ describe("Tier 2 — Smart Contract Boundary & Negative Cases (F-CHN-01, F-CHN-0
     await expectCustomError(jobs.connect(nodeB).acceptJob(jOld), jobs, "LinkNotActive");
   });
 
-  it("T2-CHN07-04: createJob with stale toKeyVersion reverts StaleKeyVersion(1, 2)", async () => {
+  it("createJob with stale toKeyVersion reverts StaleKeyVersion(1, 2)", async () => {
     const { registry, jobs } = await deployFreshEmbassyStack(deployer);
     const nodeA = await fundFreshWallet(deployer, provider);
     const nodeB = await fundFreshWallet(deployer, provider);
@@ -401,7 +401,7 @@ describe("Tier 2 — Smart Contract Boundary & Negative Cases (F-CHN-01, F-CHN-0
     );
   });
 
-  it("T2-CHN07-05: acceptLink after front-run re-proposal reverts ScopeMismatch(scope1, scope2)", async () => {
+  it("acceptLink after front-run re-proposal reverts ScopeMismatch(scope1, scope2)", async () => {
     const { registry, jobs } = await deployFreshEmbassyStack(deployer);
     const nodeA = await fundFreshWallet(deployer, provider);
     const nodeB = await fundFreshWallet(deployer, provider);
@@ -424,7 +424,7 @@ describe("Tier 2 — Smart Contract Boundary & Negative Cases (F-CHN-01, F-CHN-0
     );
   });
 
-  it("T2-CHN07-06: EmbassyJobs paused() blocks commitments, keeps closing & setGrant open, disables renounceOwnership", async () => {
+  it("EmbassyJobs paused() blocks commitments, keeps closing & setGrant open, disables renounceOwnership", async () => {
     const { registry, jobs } = await deployFreshEmbassyStack(deployer);
     const nodeA = await fundFreshWallet(deployer, provider);
     const nodeB = await fundFreshWallet(deployer, provider);
@@ -459,7 +459,7 @@ describe("Tier 2 — Smart Contract Boundary & Negative Cases (F-CHN-01, F-CHN-0
 
   // ── F-CHN-09 ───────────────────────────────────────────────────────────────
 
-  it("T2-CHN09-01: K-04 no-grace anchorReport reverts at block.timestamp == validUntil; confirmReceipt after validUntil succeeds", async () => {
+  it("K-04 no-grace anchorReport reverts at block.timestamp == validUntil; confirmReceipt after validUntil succeeds", async () => {
     const { registry, agreements } = await deployFreshEmbassyStack(deployer);
     const nodeA = await fundFreshWallet(deployer, provider);
     const nodeB = await fundFreshWallet(deployer, provider);
@@ -514,7 +514,7 @@ describe("Tier 2 — Smart Contract Boundary & Negative Cases (F-CHN-01, F-CHN-0
     assert.equal((await agreements.agreements(agId)).confirmed, 1n);
   });
 
-  it("T2-CHN09-02: proposeAgreement validation errors (ZeroAgreementId, SelfAgreement, NodeInactive, ZeroHash, InvalidValidity, ZeroMaxRuns, AgreementExists)", async () => {
+  it("proposeAgreement validation errors (ZeroAgreementId, SelfAgreement, NodeInactive, ZeroHash, InvalidValidity, ZeroMaxRuns, AgreementExists)", async () => {
     const { registry, agreements } = await deployFreshEmbassyStack(deployer);
     const nodeA = await fundFreshWallet(deployer, provider);
     const nodeB = await fundFreshWallet(deployer, provider);
@@ -562,7 +562,7 @@ describe("Tier 2 — Smart Contract Boundary & Negative Cases (F-CHN-01, F-CHN-0
     );
   });
 
-  it("T2-CHN09-03: anchorReport ADR-K02 check order (WrongParty -> SignatureExpired -> InvalidSignature -> NotOfficer -> ReportExists)", async () => {
+  it("anchorReport ADR-K02 check order (WrongParty -> SignatureExpired -> InvalidSignature -> NotOfficer -> ReportExists)", async () => {
     const { registry, agreements } = await deployFreshEmbassyStack(deployer);
     const nodeA = await fundFreshWallet(deployer, provider);
     const nodeB = await fundFreshWallet(deployer, provider);
@@ -616,7 +616,7 @@ describe("Tier 2 — Smart Contract Boundary & Negative Cases (F-CHN-01, F-CHN-0
     await expectCustomError(agreements.connect(nodeB).anchorReport(agId, r1, c1, FAR, validSig), agreements, "ReportExists");
   });
 
-  it("T2-CHN09-04: disputeReport (HashMatches, ReportNotAnchored) and confirmReceipt (WrongParty)", async () => {
+  it("disputeReport (HashMatches, ReportNotAnchored) and confirmReceipt (WrongParty)", async () => {
     const { registry, agreements } = await deployFreshEmbassyStack(deployer);
     const nodeA = await fundFreshWallet(deployer, provider);
     const nodeB = await fundFreshWallet(deployer, provider);
@@ -657,7 +657,7 @@ describe("Tier 2 — Smart Contract Boundary & Negative Cases (F-CHN-01, F-CHN-0
     await expectCustomError(agreements.connect(nodeB).confirmReceipt(agId, r1), agreements, "WrongParty");
   });
 
-  it("T2-CHN09-05: 14-day CANCEL_WINDOW mutual cancellation & CancellationPending enforcement", async () => {
+  it("14-day CANCEL_WINDOW mutual cancellation & CancellationPending enforcement", async () => {
     const { registry, agreements } = await deployFreshEmbassyStack(deployer);
     const nodeA = await fundFreshWallet(deployer, provider);
     const nodeB = await fundFreshWallet(deployer, provider);

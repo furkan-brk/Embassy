@@ -24,7 +24,7 @@ const {
   latestTimestamp,
 } = require("./lib/harness");
 
-describe("Tier 1/2/3 — EIP-712 Cross-Language Vectors & AuditHead Boundary (F-CHN-09)", () => {
+describe("EIP-712 digests on the live chain and audit-head boundaries", () => {
   let provider;
   let deployer;
   let vectors;
@@ -37,7 +37,7 @@ describe("Tier 1/2/3 — EIP-712 Cross-Language Vectors & AuditHead Boundary (F-
     vectors = JSON.parse(fs.readFileSync(vecPath, "utf8"));
   });
 
-  it("T1-CHN09-05 (JS/Solidity): all 13 eip712.json vectors match ethers TypedDataEncoder and recover exact signers", () => {
+  it("all 13 eip712.json vectors match ethers TypedDataEncoder and recover exact signers", () => {
     assert.ok(vectors.vectors.length >= 13, `expected >= 13 vectors, got ${vectors.vectors.length}`);
     for (const v of vectors.vectors) {
       const enc = ethers.TypedDataEncoder.from(v.types);
@@ -51,7 +51,7 @@ describe("Tier 1/2/3 — EIP-712 Cross-Language Vectors & AuditHead Boundary (F-
     }
   });
 
-  it("T2-CHN09-06 (Contract + JS): anchorAuditHead non-increasing/zeroHash reverts; tampered domain/field diverges digest", async () => {
+  it("anchorAuditHead non-increasing/zeroHash reverts; tampered domain/field diverges digest", async () => {
     const { registry, agreements } = await deployFreshEmbassyStack(deployer);
     const nodeB = await fundFreshWallet(deployer, provider);
     await registerNode(registry, nodeB, "b09-06");
@@ -73,7 +73,7 @@ describe("Tier 1/2/3 — EIP-712 Cross-Language Vectors & AuditHead Boundary (F-
     assert.notEqual(dBadMsg, ra.digest);
   });
 
-  it("T3-PAIR-07 (JS/Solidity live-chain): ReportApproval signed against live deployed chainId 31337 is accepted on-chain", async () => {
+  it("ReportApproval signed against live deployed chainId 31337 is accepted on-chain", async () => {
     const { registry, agreements } = await deployFreshEmbassyStack(deployer);
     const nodeA = await fundFreshWallet(deployer, provider);
     const nodeB = await fundFreshWallet(deployer, provider);

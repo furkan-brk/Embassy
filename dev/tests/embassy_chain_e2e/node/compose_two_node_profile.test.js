@@ -37,12 +37,12 @@ function renderTwoNodeProfile(outDir) {
   };
 }
 
-describe("Tier 1/2 — Local Hardhat Fallback & Compose Profile Validation (F-CHN-08)", () => {
+describe("embassy-two-node compose profile with the local Hardhat chain", () => {
   let renderOut;
   let rendered;
 
   before(() => {
-    renderOut = fs.mkdtempSync(path.join(os.tmpdir(), "epic2-e2e-render-"));
+    renderOut = fs.mkdtempSync(path.join(os.tmpdir(), "embassy-chain-e2e-render-"));
     rendered = renderTwoNodeProfile(renderOut);
   });
 
@@ -52,7 +52,7 @@ describe("Tier 1/2 — Local Hardhat Fallback & Compose Profile Validation (F-CH
     }
   });
 
-  it("T1-CHN08-01: embassy-two-node profile renders hardhat + node-a + node-b + ollama + wms-sim without platform conflicts", () => {
+  it("embassy-two-node profile renders hardhat + node-a + node-b + ollama + wms-sim without platform conflicts", () => {
     const c = rendered.compose;
     for (const svc of ["hardhat:", "embassy-node-a:", "embassy-node-b:", "ollama:", "wms-sim:"]) {
       assert.ok(c.includes(svc), `rendered compose missing service ${svc}`);
@@ -68,14 +68,14 @@ describe("Tier 1/2 — Local Hardhat Fallback & Compose Profile Validation (F-CH
     );
   });
 
-  it("T1-CHN08-02: hardhat component auto-deploys contracts and writes EMBASSY_*_ADDRESS + START_BLOCK to shared volume", () => {
+  it("hardhat component auto-deploys contracts and writes EMBASSY_*_ADDRESS + START_BLOCK to shared volume", () => {
     const hardhatYaml = readRepoFile("dev/deployment/targets/compose/components/hardhat.yaml");
     assert.match(hardhatYaml, /deploy-embassy/i, "hardhat.yaml must run deploy-embassy auto-deploy at startup");
     assert.match(hardhatYaml, /EMBASSY_REGISTRY_ADDRESS|deployments/i, "hardhat.yaml must publish deployed addresses");
     assert.match(hardhatYaml, /volumes:/i, "hardhat.yaml must mount shared address volume");
   });
 
-  it("T1-CHN08-03: EMBASSY_CHAIN=local|monad selector switches chainId (31337 vs 10143) & RPC defaults", () => {
+  it("EMBASSY_CHAIN=local|monad selector switches chainId (31337 vs 10143) & RPC defaults", () => {
     const mcpbaseDir = path.join(REPO_ROOT, "services/mcpbase-service/cmd/mcpbase");
     const envDir = path.join(REPO_ROOT, "services/mcpbase-service/embassy");
     const deployFiles = [
@@ -92,7 +92,7 @@ describe("Tier 1/2 — Local Hardhat Fallback & Compose Profile Validation (F-CH
     assert.match(deployFiles + "\n" + goFiles, /EMBASSY_CHAIN/, "EMBASSY_CHAIN=local|monad switch must be implemented");
   });
 
-  it("T1-CHN08-05: embassy-node-a and embassy-node-b wire shared auto-deployed contract addresses", () => {
+  it("embassy-node-a and embassy-node-b wire shared auto-deployed contract addresses", () => {
     const nodeA = readRepoFile("dev/deployment/targets/compose/components/embassy-node-a.yaml");
     const nodeB = readRepoFile("dev/deployment/targets/compose/components/embassy-node-b.yaml");
     assert.match(nodeA, /EMBASSY_REGISTRY_ADDRESS/);
@@ -103,7 +103,7 @@ describe("Tier 1/2 — Local Hardhat Fallback & Compose Profile Validation (F-CH
     assert.match(nodeB, /EMBASSY_CHAIN|embassy_.*contracts|chain_addrs/i, "node-b must consume shared contract-address artifact or EMBASSY_CHAIN");
   });
 
-  it("T1-CHN08-06: network isolation keeps wms-sim and ollama on net-b only, peer-net A<->B, chain-net A/B/hardhat", () => {
+  it("network isolation keeps wms-sim and ollama on net-b only, peer-net A<->B, chain-net A/B/hardhat", () => {
     const wms = readRepoFile("dev/deployment/targets/compose/components/wms-sim.yaml");
     const ollama = readRepoFile("dev/deployment/targets/compose/components/ollama.yaml");
     const nodeA = readRepoFile("dev/deployment/targets/compose/components/embassy-node-a.yaml");
@@ -117,7 +117,7 @@ describe("Tier 1/2 — Local Hardhat Fallback & Compose Profile Validation (F-CH
     assert.ok(hh.includes("chain-net"));
   });
 
-  it("T2-CHN08-01: invalid EMBASSY_CHAIN or mismatched EMBASSY_CHAIN/MONAD_CHAIN_ID validation exists", () => {
+  it("invalid EMBASSY_CHAIN or mismatched EMBASSY_CHAIN/MONAD_CHAIN_ID validation exists", () => {
     const mcpbaseDir = path.join(REPO_ROOT, "services/mcpbase-service/cmd/mcpbase");
     const envDir = path.join(REPO_ROOT, "services/mcpbase-service/embassy");
     const goFiles = [
@@ -128,7 +128,7 @@ describe("Tier 1/2 — Local Hardhat Fallback & Compose Profile Validation (F-CH
     assert.match(goFiles, /EMBASSY_CHAIN/, "Go startup/env validation must validate EMBASSY_CHAIN and reject invalid/mismatched values");
   });
 
-  it("T2-CHN08-02: node startup handles missing/corrupt shared contract address artifact cleanly", () => {
+  it("node startup handles missing/corrupt shared contract address artifact cleanly", () => {
     const mcpbaseDir = path.join(REPO_ROOT, "services/mcpbase-service/cmd/mcpbase");
     const goFiles = fs
       .readdirSync(mcpbaseDir)
@@ -143,7 +143,7 @@ describe("Tier 1/2 — Local Hardhat Fallback & Compose Profile Validation (F-CH
     );
   });
 
-  it("T2-CHN08-03: /health probe reports degraded/down on unreachable RPC without leaking secrets", () => {
+  it("/health probe reports degraded/down on unreachable RPC without leaking secrets", () => {
     const nodeHealth = readRepoFile("services/mcpbase-service/cmd/mcpbase/node_health.go");
     const chainSend = readRepoFile("services/shared/pkg/chain/send.go");
     assert.match(nodeHealth, /rpcProbe/);
@@ -151,7 +151,7 @@ describe("Tier 1/2 — Local Hardhat Fallback & Compose Profile Validation (F-CH
     assert.match(chainSend, /redactRPCError/);
   });
 
-  it("T2-CHN08-05: all rendered host port bindings in embassy-two-node bind strictly to 127.0.0.1", () => {
+  it("all rendered host port bindings in embassy-two-node bind strictly to 127.0.0.1", () => {
     const lines = rendered.compose.split(/\r?\n/);
     const portLines = [];
     let inPorts = false;
@@ -174,7 +174,7 @@ describe("Tier 1/2 — Local Hardhat Fallback & Compose Profile Validation (F-CH
     }
   });
 
-  it("T2-CHN08-06: hardhat-node auto-deploy re-runs or verifies live code on container restart", () => {
+  it("hardhat-node auto-deploy re-runs or verifies live code on container restart", () => {
     const hardhatYaml = readRepoFile("dev/deployment/targets/compose/components/hardhat.yaml");
     assert.match(hardhatYaml, /deploy-embassy/i, "hardhat.yaml must auto-deploy on fresh chain start/restart");
     assert.match(hardhatYaml, /healthcheck/i, "hardhat.yaml must expose healthcheck gating node startup after auto-deploy");

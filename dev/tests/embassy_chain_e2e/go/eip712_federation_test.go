@@ -1,4 +1,4 @@
-package epic2_e2e_test
+package embassy_chain_e2e_test
 
 import (
 	"context"
@@ -93,7 +93,7 @@ func vectorValues(t *testing.T, typ eip712.Type, msg map[string]json.RawMessage)
 	return out
 }
 
-func TestT1_CHN09_05_GoEIP712MatchesAll13Vectors(t *testing.T) {
+func TestHardhat_EIP712_GoEIP712MatchesAll13Vectors(t *testing.T) {
 	f := loadEIP712Vectors(t)
 	for _, v := range f.Vectors {
 		t.Run(v.Name, func(t *testing.T) {
@@ -130,7 +130,7 @@ func TestT1_CHN09_05_GoEIP712MatchesAll13Vectors(t *testing.T) {
 	}
 }
 
-func TestT1_CHN09_06_EmbassyfedOfficerPreVerifyApprovalAndDecisionOffChain(t *testing.T) {
+func TestHardhat_EIP712_EmbassyfedOfficerPreVerifyApprovalAndDecisionOffChain(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	nodeA := setupRegisteredNode(t, cfg, "chn09-06-a")
@@ -189,7 +189,7 @@ func TestT1_CHN09_06_EmbassyfedOfficerPreVerifyApprovalAndDecisionOffChain(t *te
 	}
 }
 
-func TestT2_CHN09_06_TamperedDomainOrFieldRejectedByGoVerify(t *testing.T) {
+func TestHardhat_EIP712_TamperedDomainOrFieldRejectedByGoVerify(t *testing.T) {
 	f := loadEIP712Vectors(t)
 	var raIdx int
 	for i, v := range f.Vectors {
@@ -224,7 +224,7 @@ func TestT2_CHN09_06_TamperedDomainOrFieldRejectedByGoVerify(t *testing.T) {
 	}
 }
 
-func TestT3_PAIR_03_OfficerSetProjectionUpdatesPreVerify(t *testing.T) {
+func TestHardhat_EIP712_OfficerSetProjectionUpdatesPreVerify(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	db := newEmbassyDB(t)
@@ -287,7 +287,7 @@ func TestT3_PAIR_03_OfficerSetProjectionUpdatesPreVerify(t *testing.T) {
 	require.ErrorIs(t, err, embassyfed.ErrNotOfficer)
 }
 
-func TestT3_PAIR_07_CrossLanguageLiveDigestDartGoSolidity(t *testing.T) {
+func TestHardhat_EIP712_CrossLanguageLiveDigestDartGoSolidity(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	nodeA := setupRegisteredNode(t, cfg, "pair07-a")
@@ -338,7 +338,7 @@ func TestT3_PAIR_07_CrossLanguageLiveDigestDartGoSolidity(t *testing.T) {
 	require.Equal(t, nodeB.OffAddr, an.Officer)
 }
 
-func TestT3_PAIR_08_DeployOutputEnvAddressesConnectGoClientsAndListener(t *testing.T) {
+func TestHardhat_EIP712_DeployOutputEnvAddressesConnectGoClientsAndListener(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 

@@ -107,7 +107,7 @@ else
 fi
 
 echo "=== [Channel 2/3] Node/Hardhat & Compose E2E Suite ==="
-if (cd "$SCRIPT_DIR/node" && node --test --test-concurrency=1 ./t1_contracts_e2e.test.js ./t2_contracts_boundary.test.js ./t2_deploy_smoke.test.js ./t3_eip712_vectors.test.js ./t4_compose_fallback.test.js); then
+if (cd "$SCRIPT_DIR/node" && node --test --test-concurrency=1 ./contracts_lifecycle.e2e.test.js ./contracts_reverts.e2e.test.js ./deploy_and_smoke_scripts.e2e.test.js ./eip712_live_chain.e2e.test.js ./compose_two_node_profile.test.js); then
   NODE_RES="PASS"
 else
   NODE_RES="FAIL"
@@ -115,11 +115,12 @@ else
 fi
 
 echo "=== [Channel 3/3] Go -race E2E Suite (Docker golang:1.25) ==="
-if docker run --rm \
+# MSYS_NO_PATHCONV: Git Bash on Windows rewrites /repo/... into C:/Program Files/Git/repo/...
+if MSYS_NO_PATHCONV=1 docker run --rm \
   -v "$REPO_ROOT:/repo" \
   -v "agenttale_gomod:/go/pkg/mod" \
   --add-host=host.docker.internal:host-gateway \
-  -w /repo/dev/tests/epic2_e2e/go \
+  -w /repo/dev/tests/embassy_chain_e2e/go \
   -e "E2E_RPC_URL=$RPC_DOCKER" \
   -e "EMBASSY_HARDHAT_RPC=$RPC_DOCKER" \
   -e "EMBASSY_REGISTRY_ADDRESS=$REG_ADDR" \
@@ -135,7 +136,7 @@ else
   overall=1
 fi
 
-echo "================ EPIC 2 E2E SUMMARY ================"
+echo "================ Embassy chain E2E summary ================"
 echo "Dart EIP-712                 : $DART_RES"
 echo "Node/Hardhat & Compose       : $NODE_RES"
 echo "Go -race                     : $GO_RES"

@@ -18,7 +18,7 @@ void main(List<String> args) {
   final file = jsonDecode(File(vectorsPath).readAsStringSync()) as Map<String, dynamic>;
   final vectors = file['vectors'] as List<dynamic>;
 
-  // T1-CHN09-05: All 13 EIP-712 vectors across Domains R, A, Blob.
+  // All 13 EIP-712 vectors across the Registry, Agreements and blob domains.
   _assert(vectors.length >= 13, 'Expected >= 13 vectors, got ${vectors.length}');
   for (final raw in vectors) {
     final v = raw as Map<String, dynamic>;
@@ -41,7 +41,7 @@ void main(List<String> args) {
     _assert(embassyHex(embassyEip712Digest(domain, primary, fields, msg)) == v['digest'], 'digest mismatch for ${v['name']}');
   }
 
-  // T2-CHN09-06: Tampering domain (chainId, verifyingContract) or field (reportId) diverges digest.
+  // Tampering with the domain (chainId, verifyingContract) or field (reportId) diverges digest.
   final ra = vectors.firstWhere((e) => (e as Map)['name'] == 'report_approval') as Map<String, dynamic>;
   final raDom = ra['domain'] as Map<String, dynamic>;
   final raMsg = (ra['message'] as Map<String, dynamic>).cast<String, Object?>();
@@ -73,7 +73,7 @@ void main(List<String> args) {
   _assert(dBadContract != ra['digest'], 'Tampered verifyingContract must diverge digest');
   _assert(dBadReport != ra['digest'], 'Tampered reportId must diverge digest');
 
-  // T3-PAIR-07 & T4-SCN-06: Live local chainId 31337 deterministic cross-language ReportApproval & ReportDecision (reject_rerun=3) digests.
+  // Live local chainId 31337 deterministic cross-language ReportApproval & ReportDecision (reject_rerun=3) digests.
   // If --json is passed (or default fixture), output JSON for Go/Node cross-verification.
   final liveDomain = EmbassyEip712Domain(
     name: 'EmbassyAgreements',
@@ -123,6 +123,6 @@ void main(List<String> args) {
       'report_decision_reject_rerun_digest': rejectRerunDigest,
     }));
   } else {
-    stdout.writeln('DART EIP-712 CROSS-CHECK OK: ${vectors.length} vectors verified (T1-CHN09-05, T2-CHN09-06, T3-PAIR-07, T4-SCN-06)');
+    stdout.writeln('DART EIP-712 CROSS-CHECK OK: ${vectors.length} vectors verified, tamper checks diverge, live-chain digests computed');
   }
 }

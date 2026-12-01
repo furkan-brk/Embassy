@@ -59,14 +59,14 @@ func verifySignatureHTTP(t *testing.T, handler http.Handler, payload VerifyReque
 	return rec, out
 }
 
-// TestFGW02_Step1_NonceAndMessageFormatAndSingleUse verifies F-GW-02 Step 1:
+// TestAuthNonce_MessageFormatAndSingleUse verifies F-GW-02 Step 1:
 //   - Message matches Plan §7 format with Node address, Wallet, Nonce, Issued.
 //   - Nonce TTL is 5 minutes.
 //   - Nonce is strictly single-use (replay of the exact same valid signature is
 //     rejected with 401 AUTH_FAILED).
 //   - ±2 minute Issued timestamp clock-skew tolerance works and >2 minute skew
 //     is rejected.
-func TestFGW02_Step1_NonceAndMessageFormatAndSingleUse(t *testing.T) {
+func TestAuthNonce_MessageFormatAndSingleUse(t *testing.T) {
 	now := time.Date(2026, 11, 23, 19, 0, 0, 0, time.UTC)
 	audit := NewMemoryAuditRecorder()
 	guard := NewWalletAuthGuard(WalletAuthConfig{
@@ -165,13 +165,13 @@ func TestFGW02_Step1_NonceAndMessageFormatAndSingleUse(t *testing.T) {
 	}
 }
 
-// TestFGW02_Step2_JWTLifetimeAnd8HourRefreshCeiling verifies F-GW-02 Step 2:
+// TestAuthJWT_LifetimeAnd8HourRefreshCeiling verifies F-GW-02 Step 2:
 //   - Initial access token has a 30-minute TTL.
 //   - Token can be refreshed via POST /api/v1/auth/refresh up to the 8-hour
 //     session ceiling from initial login (orig_iat).
 //   - Refreshing at 7h45m clamps the new token's expiry to 8h00m (never > 8h).
 //   - Refreshing at or after 8h00m is rejected with 401 AUTH_FAILED.
-func TestFGW02_Step2_JWTLifetimeAnd8HourRefreshCeiling(t *testing.T) {
+func TestAuthJWT_LifetimeAnd8HourRefreshCeiling(t *testing.T) {
 	t0 := time.Date(2026, 11, 23, 10, 0, 0, 0, time.UTC)
 	now := t0
 	guard := NewWalletAuthGuard(WalletAuthConfig{
@@ -264,12 +264,12 @@ func TestFGW02_Step2_JWTLifetimeAnd8HourRefreshCeiling(t *testing.T) {
 	}
 }
 
-// TestFGW02_Step3_BruteForceBlock5FailuresIn10MinLocksFor15Min verifies F-GW-02 Step 3:
+// TestAuthBruteForce_5FailuresIn10MinLocksFor15Min verifies F-GW-02 Step 3:
 //   - 5 failed login attempts within 10 minutes blocks both the wallet and the
 //     client IP for 15 minutes (429 WALLET_BLOCKED + Retry-After + LOGIN_DENIED audit).
 //   - While blocked, even a valid signature or a /auth/nonce request is rejected with 429.
 //   - After 15 minutes pass, the block lifts and a valid signature succeeds.
-func TestFGW02_Step3_BruteForceBlock5FailuresIn10MinLocksFor15Min(t *testing.T) {
+func TestAuthBruteForce_5FailuresIn10MinLocksFor15Min(t *testing.T) {
 	now := time.Date(2026, 11, 23, 14, 0, 0, 0, time.UTC)
 	audit := NewMemoryAuditRecorder()
 	guard := NewWalletAuthGuard(WalletAuthConfig{

@@ -1,4 +1,4 @@
-package epic2_e2e_test
+package embassy_chain_e2e_test
 
 import (
 	"bytes"
@@ -268,10 +268,10 @@ type rpcFaultProxy struct {
 	targetURL string
 	srv       *httptest.Server
 
-	mu         sync.Mutex
-	calls      []string
-	sentTxs    []*types.Transaction
-	onRequest  func(method string, id json.RawMessage, params []json.RawMessage, w http.ResponseWriter, r *http.Request) (handled bool)
+	mu        sync.Mutex
+	calls     []string
+	sentTxs   []*types.Transaction
+	onRequest func(method string, id json.RawMessage, params []json.RawMessage, w http.ResponseWriter, r *http.Request) (handled bool)
 }
 
 func newRPCFaultProxy(t *testing.T, targetURL string) *rpcFaultProxy {

@@ -1,0 +1,10 @@
+# Lets the analyzer (and `dart run`) resolve package:agent_tale_core for the
+# Embassy cross-language EIP-712 check. Resolve with `flutter pub get` here
+# (agent_tale_core is a Flutter package).
+name: embassy_chain_e2e_dart
+publish_to: none
+environment:
+  sdk: ^3.5.0
+dependencies:
+  agent_tale_core:
+    path: ../../../../apps/packages/agent_tale_core

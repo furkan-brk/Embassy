@@ -1,4 +1,4 @@
-package epic2_e2e_test
+package embassy_chain_e2e_test
 
 import (
 	"context"
@@ -20,7 +20,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestT1_CHN03_01_RegistryV2ClientLifecycleAndViews(t *testing.T) {
+func TestHardhat_Clients_RegistryV2ClientLifecycleAndViews(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	_, opAddr, opHex := freshKey(t)
@@ -69,7 +69,7 @@ func TestT1_CHN03_01_RegistryV2ClientLifecycleAndViews(t *testing.T) {
 	require.EqualValues(t, 1, rec.KeyVersion)
 }
 
-func TestT1_CHN03_02_KeylessNodeReaderFinalizedQueries(t *testing.T) {
+func TestHardhat_Clients_KeylessNodeReaderFinalizedQueries(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	node := setupRegisteredNode(t, cfg, "chn03-02")
@@ -107,7 +107,7 @@ func TestT1_CHN03_02_KeylessNodeReaderFinalizedQueries(t *testing.T) {
 	require.False(t, frozenFin)
 }
 
-func TestT1_CHN03_03_AgreementsClientLifecycleAndFinalizedAuditHead(t *testing.T) {
+func TestHardhat_Clients_AgreementsClientLifecycleAndFinalizedAuditHead(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	nodeA := setupRegisteredNode(t, cfg, "chn03-03-a")
@@ -166,7 +166,7 @@ func TestT1_CHN03_03_AgreementsClientLifecycleAndFinalizedAuditHead(t *testing.T
 	require.Equal(t, head, finHead)
 }
 
-func TestT1_CHN03_04_JobsClientLinksJobsAndComputeJobID(t *testing.T) {
+func TestHardhat_Clients_JobsClientLinksJobsAndComputeJobID(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	nodeA := setupRegisteredNode(t, cfg, "chn03-04-a")
@@ -206,7 +206,7 @@ func TestT1_CHN03_04_JobsClientLinksJobsAndComputeJobID(t *testing.T) {
 	require.Equal(t, chain.JobStateCompleted, job.State)
 }
 
-func TestT1_CHN03_05_ParseRegistryAndAgreementsLogsAllEventTypes(t *testing.T) {
+func TestHardhat_Clients_ParseRegistryAndAgreementsLogsAllEventTypes(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	nodeA := setupRegisteredNode(t, cfg, "chn03-05-a")
@@ -322,7 +322,7 @@ func TestT1_CHN03_05_ParseRegistryAndAgreementsLogsAllEventTypes(t *testing.T) {
 	}
 }
 
-func TestT1_CHN03_06_AgreementsClientWithExternalSignHashFunc(t *testing.T) {
+func TestHardhat_Clients_AgreementsClientWithExternalSignHashFunc(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	opKey, opAddr, _ := freshKey(t)
@@ -360,7 +360,7 @@ func TestT1_CHN03_06_AgreementsClientWithExternalSignHashFunc(t *testing.T) {
 	require.Equal(t, opAddr, txObj.From)
 }
 
-func TestT2_CHN03_01_DecodeRevertHardhatAndGethFormatsAllSentinelsAndTypedErrors(t *testing.T) {
+func TestHardhat_Clients_DecodeRevertHardhatAndGethFormatsAllSentinelsAndTypedErrors(t *testing.T) {
 	// Test direct DecodeRevert for every sentinel & typed error
 	sentinelNames := []string{
 		"NodeAlreadyActive", "NodeNotActive", "ZeroEncKey", "InvalidEndpoint", "InvalidDisplayName",
@@ -433,7 +433,7 @@ func TestT2_CHN03_01_DecodeRevertHardhatAndGethFormatsAllSentinelsAndTypedErrors
 	}
 }
 
-func TestT2_CHN03_02_PreFlightClientRejectionsZeroGas(t *testing.T) {
+func TestHardhat_Clients_PreFlightClientRejectionsZeroGas(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	_, opAddr, opHex := freshKey(t)
@@ -469,7 +469,7 @@ func TestT2_CHN03_02_PreFlightClientRejectionsZeroGas(t *testing.T) {
 	require.Empty(t, proxy.Calls(), "pre-flight checks must not make any RPC round-trip")
 }
 
-func TestT2_CHN03_03_NodeReaderEmptyRegistryVsEmptyURL(t *testing.T) {
+func TestHardhat_Clients_NodeReaderEmptyRegistryVsEmptyURL(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 
@@ -497,7 +497,7 @@ func TestT2_CHN03_03_NodeReaderEmptyRegistryVsEmptyURL(t *testing.T) {
 	require.NoError(t, err)
 }
 
-func TestT2_CHN03_04_UnknownRevertSelectorAndEmptyRevert(t *testing.T) {
+func TestHardhat_Clients_UnknownRevertSelectorAndEmptyRevert(t *testing.T) {
 	errDeadbeef := chain.DecodeRevert([]byte{0xde, 0xad, 0xbe, 0xef, 0x01})
 	var unk *chain.ErrUnknownRevert
 	require.ErrorAs(t, errDeadbeef, &unk)
@@ -511,7 +511,7 @@ func TestT2_CHN03_04_UnknownRevertSelectorAndEmptyRevert(t *testing.T) {
 	require.Empty(t, unkEmpty.Data)
 }
 
-func TestT2_CHN03_05_ParseLogUnknownTopicAndTruncatedData(t *testing.T) {
+func TestHardhat_Clients_ParseLogUnknownTopicAndTruncatedData(t *testing.T) {
 	unknownTopicLog := types.Log{Topics: []common.Hash{chain.Keccak256Hash([]byte("UnknownEvent()"))}}
 	_, err := chain.ParseRegistryLog(unknownTopicLog)
 	require.ErrorIs(t, err, chain.ErrUnexpectedLog)
@@ -533,7 +533,7 @@ func TestT2_CHN03_05_ParseLogUnknownTopicAndTruncatedData(t *testing.T) {
 	require.Error(t, err)
 }
 
-func TestT2_CHN03_06_MinedRevertErrTxRevertedAndErrOutOfGas(t *testing.T) {
+func TestHardhat_Clients_MinedRevertErrTxRevertedAndErrOutOfGas(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	node := setupRegisteredNode(t, cfg, "chn03-b06")
@@ -591,7 +591,7 @@ func TestT2_CHN03_06_MinedRevertErrTxRevertedAndErrOutOfGas(t *testing.T) {
 	require.False(t, errors.Is(err, chain.ErrOutOfGas))
 }
 
-func TestT3_PAIR_04_SingleSignerTxSignerWithAgreementsClient(t *testing.T) {
+func TestHardhat_Clients_SingleSignerTxSignerWithAgreementsClient(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	nodeA := setupRegisteredNode(t, cfg, "pair04-a")
@@ -634,7 +634,7 @@ func TestT3_PAIR_04_SingleSignerTxSignerWithAgreementsClient(t *testing.T) {
 	require.Len(t, proxy.SentTxs(), 1)
 }
 
-func TestT3_PAIR_10_RotateKeyCausesStaleKeyVersionAndRetrySucceeds(t *testing.T) {
+func TestHardhat_Clients_RotateKeyCausesStaleKeyVersionAndRetrySucceeds(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	nodeA := setupRegisteredNode(t, cfg, "pair10-a")

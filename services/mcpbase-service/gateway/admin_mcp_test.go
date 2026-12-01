@@ -13,7 +13,7 @@ import (
 	"github.com/agenttale/mcpbase-service/embassy"
 )
 
-func TestFGW09_GatewayAdminMCPFacadeAndEmbassyCtlIntegration(t *testing.T) {
+func TestAdminMCP_FacadeAndEmbassyCtlIntegration(t *testing.T) {
 	store, err := embassy.NewFileStore(t.TempDir())
 	if err != nil {
 		t.Fatalf("NewFileStore: %v", err)

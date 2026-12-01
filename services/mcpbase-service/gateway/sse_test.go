@@ -52,12 +52,12 @@ func readSSEFrames(t *testing.T, scanner *bufio.Scanner, count int) []parsedSSEF
 	return frames
 }
 
-// TestFGW05_Step1_LiveSSESubscriptionAndContentStripping verifies F-GW-05 Step 1:
+// TestSSE_LiveSubscriptionAndContentStripping verifies F-GW-05 Step 1:
 //   - Subscribing to GET /api/v1/events receives live audit events mapped to
 //     Plan §6.2 SSE event types with id = audit idx.
 //   - Sensitive content fields (body, content, prompt, output, result, secret)
 //     are stripped from SSE payloads, leaving only IDs, statuses, and counts.
-func TestFGW05_Step1_LiveSSESubscriptionAndContentStripping(t *testing.T) {
+func TestSSE_LiveSubscriptionAndContentStripping(t *testing.T) {
 	audit := NewMemoryAuditRecorder()
 	_, resolver, auth, _ := buildTestRoleFixture(t, false)
 
@@ -147,11 +147,11 @@ func TestFGW05_Step1_LiveSSESubscriptionAndContentStripping(t *testing.T) {
 	}
 }
 
-// TestFGW05_Step2_ReconnectWithLastEventIDReplaysMissedEvents verifies F-GW-05 Step 2:
+// TestSSE_ReconnectWithLastEventIDReplaysMissedEvents verifies F-GW-05 Step 2:
 //   - When a client disconnects after receiving event id=2 and reconnects with
 //     `Last-Event-ID: 2`, events 3 and 4 are replayed immediately in order,
 //     followed by new live events (id=5).
-func TestFGW05_Step2_ReconnectWithLastEventIDReplaysMissedEvents(t *testing.T) {
+func TestSSE_ReconnectWithLastEventIDReplaysMissedEvents(t *testing.T) {
 	audit := NewMemoryAuditRecorder()
 	_, resolver, auth, _ := buildTestRoleFixture(t, false)
 
@@ -230,7 +230,7 @@ func TestFGW05_Step2_ReconnectWithLastEventIDReplaysMissedEvents(t *testing.T) {
 	}
 }
 
-// TestFGW05_Step3_RoleFilterAndConnectionCap verifies F-GW-05 Step 3 & §6:
+// TestSSE_RoleFilterAndConnectionCap verifies F-GW-05 Step 3 & §6:
 //   - An Auditor subscriber does NOT receive Officer-only events
 //     (report.pending, report.decided) or Operator/Officer federation events
 //     (peer.status, link.status, job.status), but DOES receive audit.integrity
@@ -238,7 +238,7 @@ func TestFGW05_Step2_ReconnectWithLastEventIDReplaysMissedEvents(t *testing.T) {
 //   - An Operator/Admin subscriber does NOT receive Officer-only approval
 //     events (report.pending).
 //   - Exceeding MaxClients returns 429 RATE_LIMITED.
-func TestFGW05_Step3_RoleFilterAndConnectionCap(t *testing.T) {
+func TestSSE_RoleFilterAndConnectionCap(t *testing.T) {
 	audit := NewMemoryAuditRecorder()
 	_, resolver, auth, _ := buildTestRoleFixture(t, false)
 

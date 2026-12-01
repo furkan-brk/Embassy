@@ -18,12 +18,12 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 )
 
-// TestFGW07_Step1_AllCatalogEntriesValidAndLocalized verifies F-GW-07 Step 1 & §7:
+// TestErrCatalog_AllEntriesValidAndLocalized verifies F-GW-07 Step 1 & §7:
 //   - Every Plan §16.1 core code and EPIC 3 gateway code is present in the
 //     catalogue with a valid HTTP status, EN message/next_step, TR message/next_step,
 //     and transitional "error" mirror field.
 //   - Every typed Err* sentinel resolves via errors.Is and WriteError.
-func TestFGW07_Step1_AllCatalogEntriesValidAndLocalized(t *testing.T) {
+func TestErrCatalog_AllEntriesValidAndLocalized(t *testing.T) {
 	requiredSection161Codes := []string{
 		ErrCodeAuthFailed,
 		ErrCodeWalletBlocked,
@@ -107,12 +107,12 @@ func TestFGW07_Step1_AllCatalogEntriesValidAndLocalized(t *testing.T) {
 	}
 }
 
-// TestFGW07_Step2_UnknownErrorsAndPanicsMapToInternalWithoutStackTrace verifies
+// TestErrCatalog_UnknownErrorsAndPanicsMapToInternalWithoutStackTrace verifies
 // F-GW-07 Step 2 & §8:
 //   - Unknown Go errors and panics map to 500 INTERNAL + request_id.
 //   - Internal error strings, file names, and stack traces NEVER appear in the
 //     HTTP response body.
-func TestFGW07_Step2_UnknownErrorsAndPanicsMapToInternalWithoutStackTrace(t *testing.T) {
+func TestErrCatalog_UnknownErrorsAndPanicsMapToInternalWithoutStackTrace(t *testing.T) {
 	// 1. Unknown raw error via WriteError -> 500 INTERNAL, secret internal details redacted.
 	reqErr := httptest.NewRequest(http.MethodGet, "/api/v1/node", nil)
 	reqErr = reqErr.WithContext(WithRequestID(reqErr.Context(), "req-secret-err-01"))
@@ -155,10 +155,10 @@ func TestFGW07_Step2_UnknownErrorsAndPanicsMapToInternalWithoutStackTrace(t *tes
 	}
 }
 
-// TestFGW07_Step3_CatalogJSONExportMatchesCommittedFile verifies F-GW-07 Step 3:
+// TestErrCatalog_JSONExportMatchesCommittedFile verifies F-GW-07 Step 3:
 //   - ExportCatalogJSON() matches testdata/error_catalogue.json byte-for-byte
 //     so Go and Flutter/Dart stay locked to the exact same error catalogue.
-func TestFGW07_Step3_CatalogJSONExportMatchesCommittedFile(t *testing.T) {
+func TestErrCatalog_JSONExportMatchesCommittedFile(t *testing.T) {
 	exported, err := ExportCatalogJSON()
 	if err != nil {
 		t.Fatalf("ExportCatalogJSON: %v", err)

@@ -1,0 +1,9 @@
+{
+  "name": "agent-tale-embassy-chain-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Embassy chain E2E against a live Hardhat node: contracts, deploy scripts, EIP-712 parity, compose profile",
+  "scripts": {
+    "test:node": "node --test --test-concurrency=1 ./contracts_lifecycle.e2e.test.js ./contracts_reverts.e2e.test.js ./deploy_and_smoke_scripts.e2e.test.js ./eip712_live_chain.e2e.test.js ./compose_two_node_profile.test.js"
+  }
+}

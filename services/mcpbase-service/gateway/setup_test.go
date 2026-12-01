@@ -16,7 +16,7 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 )
 
-// TestFGW08_Step1And2_EndToEndSetupStateMachineAndOwnerSignature verifies
+// TestSetup_StateMachineAndOwnerSignature verifies
 // F-GW-08 Steps 1 & 2, §6 (partial setup recovery), and §8:
 //   - State starts at "uninitialized". Calling /setup/keys or /setup/register
 //     out of order returns 409 SETUP_INVALID_STATE.
@@ -35,7 +35,7 @@ import (
 //     in ChainRoleProjection, and writes NODE_REGISTERED to the audit log.
 //   - Once registered, calling /setup/init, /setup/keys, or /setup/register
 //     again is rejected with 409 SETUP_INVALID_STATE.
-func TestFGW08_Step1And2_EndToEndSetupStateMachineAndOwnerSignature(t *testing.T) {
+func TestSetup_StateMachineAndOwnerSignature(t *testing.T) {
 	now := time.Date(2026, 11, 23, 21, 0, 0, 0, time.UTC)
 	stateDir := t.TempDir()
 	audit := NewMemoryAuditRecorder()

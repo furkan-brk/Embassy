@@ -28,7 +28,7 @@ const {
   execFileSync,
 } = require("./lib/harness");
 
-describe("Tier 1 — Smart Contract E2E (F-CHN-01, F-CHN-07, F-CHN-09, F-CHN-08)", () => {
+describe("Embassy contracts lifecycle on a live Hardhat node", () => {
   let provider;
   let deployer;
 
@@ -40,7 +40,7 @@ describe("Tier 1 — Smart Contract E2E (F-CHN-01, F-CHN-07, F-CHN-09, F-CHN-08)
 
   // ── F-CHN-01 ───────────────────────────────────────────────────────────────
 
-  it("T1-CHN01-01: EmbassyRegistry v2 owner-bound register() with zero-gas owner EIP-712 sig", async () => {
+  it("EmbassyRegistry v2 owner-bound register() with zero-gas owner EIP-712 sig", async () => {
     const { registry } = await deployFreshEmbassyStack(deployer);
     const operator = await fundFreshWallet(deployer, provider);
     const owner = ownerFor(operator.address);
@@ -68,7 +68,7 @@ describe("Tier 1 — Smart Contract E2E (F-CHN-01, F-CHN-07, F-CHN-09, F-CHN-08)
     assert.equal(await registry.frozen(operator.address), false);
   });
 
-  it("T1-CHN01-02: EmbassyRegistry v2 setOfficer(true) then setOfficer(false) lifecycle", async () => {
+  it("EmbassyRegistry v2 setOfficer(true) then setOfficer(false) lifecycle", async () => {
     const { registry } = await deployFreshEmbassyStack(deployer);
     const operator = await fundFreshWallet(deployer, provider);
     const { owner } = await registerNode(registry, operator, "chn01-02");
@@ -95,7 +95,7 @@ describe("Tier 1 — Smart Contract E2E (F-CHN-01, F-CHN-07, F-CHN-09, F-CHN-08)
     assert.equal(await registry.ownerNonce(operator.address), 3n);
   });
 
-  it("T1-CHN01-03: updateEndpoint, updateDisplayName, and rotateKey(compromised=true)", async () => {
+  it("updateEndpoint, updateDisplayName, and rotateKey(compromised=true)", async () => {
     const { registry } = await deployFreshEmbassyStack(deployer);
     const operator = await fundFreshWallet(deployer, provider);
     await registerNode(registry, operator, "chn01-03");
@@ -122,7 +122,7 @@ describe("Tier 1 — Smart Contract E2E (F-CHN-01, F-CHN-07, F-CHN-09, F-CHN-08)
     assert.equal(node.displayName, "NovaRetail v2");
   });
 
-  it("T1-CHN01-04: deregister preserves owner & keyVersion; re-register increments keyVersion", async () => {
+  it("deregister preserves owner & keyVersion; re-register increments keyVersion", async () => {
     const { registry } = await deployFreshEmbassyStack(deployer);
     const operator = await fundFreshWallet(deployer, provider);
     const { owner } = await registerNode(registry, operator, "chn01-04");
@@ -145,7 +145,7 @@ describe("Tier 1 — Smart Contract E2E (F-CHN-01, F-CHN-07, F-CHN-09, F-CHN-08)
     assert.equal(await registry.ownerNonce(operator.address), 2n);
   });
 
-  it("T1-CHN01-05: freezeNode succeeds while paused and relayed by unrelated third-party wallet", async () => {
+  it("freezeNode succeeds while paused and relayed by unrelated third-party wallet", async () => {
     const { registry } = await deployFreshEmbassyStack(deployer);
     const operator = await fundFreshWallet(deployer, provider);
     const thirdParty = await fundFreshWallet(deployer, provider);
@@ -164,7 +164,7 @@ describe("Tier 1 — Smart Contract E2E (F-CHN-01, F-CHN-07, F-CHN-09, F-CHN-08)
     assert.equal(await registry.ownerNonce(operator.address), 2n);
   });
 
-  it("T1-CHN01-06: eip712Domain() and domainSeparator() match EIP-712 0x1901 off-chain encoding", async () => {
+  it("eip712Domain() and domainSeparator() match EIP-712 0x1901 off-chain encoding", async () => {
     const { registry } = await deployFreshEmbassyStack(deployer);
     const dom = await registry.eip712Domain();
     const regAddr = await registry.getAddress();
@@ -184,7 +184,7 @@ describe("Tier 1 — Smart Contract E2E (F-CHN-01, F-CHN-07, F-CHN-09, F-CHN-08)
 
   // ── F-CHN-07 ───────────────────────────────────────────────────────────────
 
-  it("T1-CHN07-01: EmbassyJobs bound to Registry v2; proposeLink + acceptLink activates v1", async () => {
+  it("EmbassyJobs bound to Registry v2; proposeLink + acceptLink activates v1", async () => {
     const { registry, jobs } = await deployFreshEmbassyStack(deployer);
     assert.equal(await jobs.registry(), await registry.getAddress());
 
@@ -207,7 +207,7 @@ describe("Tier 1 — Smart Contract E2E (F-CHN-01, F-CHN-07, F-CHN-09, F-CHN-08)
     assert.equal(lnk.version, 1n);
   });
 
-  it("T1-CHN07-02: counterLink -> acceptCounter -> setGrant increments version and sets grantScopeHash", async () => {
+  it("counterLink -> acceptCounter -> setGrant increments version and sets grantScopeHash", async () => {
     const { registry, jobs } = await deployFreshEmbassyStack(deployer);
     const nodeA = await fundFreshWallet(deployer, provider);
     const nodeB = await fundFreshWallet(deployer, provider);
@@ -237,7 +237,7 @@ describe("Tier 1 — Smart Contract E2E (F-CHN-01, F-CHN-07, F-CHN-09, F-CHN-08)
     assert.equal(lnk.version, 2n);
   });
 
-  it("T1-CHN07-03: createJob -> acceptJob -> completeJob lifecycle and senderNonce", async () => {
+  it("createJob -> acceptJob -> completeJob lifecycle and senderNonce", async () => {
     const { registry, jobs } = await deployFreshEmbassyStack(deployer);
     const nodeA = await fundFreshWallet(deployer, provider);
     const nodeB = await fundFreshWallet(deployer, provider);
@@ -269,7 +269,7 @@ describe("Tier 1 — Smart Contract E2E (F-CHN-01, F-CHN-07, F-CHN-09, F-CHN-08)
     assert.equal(job.resultHash, resHash);
   });
 
-  it("T1-CHN07-04: rejectJob(reasonCode=2) and cancelJob(Open)", async () => {
+  it("rejectJob(reasonCode=2) and cancelJob(Open)", async () => {
     const { registry, jobs } = await deployFreshEmbassyStack(deployer);
     const nodeA = await fundFreshWallet(deployer, provider);
     const nodeB = await fundFreshWallet(deployer, provider);
@@ -296,7 +296,7 @@ describe("Tier 1 — Smart Contract E2E (F-CHN-01, F-CHN-07, F-CHN-09, F-CHN-08)
     assert.equal((await jobs.jobs(j2)).state, 4n); // Cancelled
   });
 
-  it("T1-CHN07-05: grantScopeHash persists across link scope renegotiation", async () => {
+  it("grantScopeHash persists across link scope renegotiation", async () => {
     const { registry, jobs } = await deployFreshEmbassyStack(deployer);
     const nodeA = await fundFreshWallet(deployer, provider);
     const nodeB = await fundFreshWallet(deployer, provider);
@@ -321,7 +321,7 @@ describe("Tier 1 — Smart Contract E2E (F-CHN-01, F-CHN-07, F-CHN-09, F-CHN-08)
     assert.equal(lnk.grantScopeHash, grant);
   });
 
-  it("T1-CHN07-06: EmbassyJobs Hardhat unit suites pass without modifying repo", () => {
+  it("EmbassyJobs Hardhat unit suites pass without modifying repo", () => {
     const npxBin = process.platform === "win32" ? "npx.cmd" : "npx";
     const out = execFileSync(
       npxBin,
@@ -333,7 +333,7 @@ describe("Tier 1 — Smart Contract E2E (F-CHN-01, F-CHN-07, F-CHN-09, F-CHN-08)
 
   // ── F-CHN-09 ───────────────────────────────────────────────────────────────
 
-  it("T1-CHN09-01: EmbassyAgreements proposeAgreement + acceptAgreement activates agreement", async () => {
+  it("EmbassyAgreements proposeAgreement + acceptAgreement activates agreement", async () => {
     const { registry, agreements } = await deployFreshEmbassyStack(deployer);
     const nodeA = await fundFreshWallet(deployer, provider);
     const nodeB = await fundFreshWallet(deployer, provider);
@@ -372,7 +372,7 @@ describe("Tier 1 — Smart Contract E2E (F-CHN-01, F-CHN-07, F-CHN-09, F-CHN-08)
     assert.equal(await agreements.isActive(agId), true);
   });
 
-  it("T1-CHN09-02: rejectAgreement (decision=2) and cancelAgreement (decision=3)", async () => {
+  it("rejectAgreement (decision=2) and cancelAgreement (decision=3)", async () => {
     const { registry, agreements } = await deployFreshEmbassyStack(deployer);
     const nodeA = await fundFreshWallet(deployer, provider);
     const nodeB = await fundFreshWallet(deployer, provider);
@@ -421,7 +421,7 @@ describe("Tier 1 — Smart Contract E2E (F-CHN-01, F-CHN-07, F-CHN-09, F-CHN-08)
     assert.equal((await agreements.agreements(id2)).status, 4n); // Cancelled
   });
 
-  it("T1-CHN09-03: anchorReport + confirmReceipt counts toward maxRuns=2 and emits AgreementFulfilled", async () => {
+  it("anchorReport + confirmReceipt counts toward maxRuns=2 and emits AgreementFulfilled", async () => {
     const { registry, agreements } = await deployFreshEmbassyStack(deployer);
     const nodeA = await fundFreshWallet(deployer, provider);
     const nodeB = await fundFreshWallet(deployer, provider);
@@ -474,7 +474,7 @@ describe("Tier 1 — Smart Contract E2E (F-CHN-01, F-CHN-07, F-CHN-09, F-CHN-08)
     assert.equal(ag.status, 5n); // Fulfilled
   });
 
-  it("T1-CHN09-04: disputeReport(computedHash != contentHash) & monotonic anchorAuditHead", async () => {
+  it("disputeReport(computedHash != contentHash) & monotonic anchorAuditHead", async () => {
     const { registry, agreements } = await deployFreshEmbassyStack(deployer);
     const nodeA = await fundFreshWallet(deployer, provider);
     const nodeB = await fundFreshWallet(deployer, provider);
@@ -526,7 +526,7 @@ describe("Tier 1 — Smart Contract E2E (F-CHN-01, F-CHN-07, F-CHN-09, F-CHN-08)
 
   // ── F-CHN-08 (instant finality check) ──────────────────────────────────────
 
-  it("T1-CHN08-04: local Hardhat eth_getBlockByNumber('finalized', false) reflects mined tx immediately", async () => {
+  it("local Hardhat eth_getBlockByNumber('finalized', false) reflects mined tx immediately", async () => {
     const { registry } = await deployFreshEmbassyStack(deployer);
     const operator = await fundFreshWallet(deployer, provider);
     const { owner } = await registerNode(registry, operator, "chn08-04");

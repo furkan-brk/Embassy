@@ -31,7 +31,7 @@ const {
 } = require("./lib/harness");
 
 function createIsolatedDeployWorkspace(rpcURL, accountKeys) {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "epic2-e2e-deploy-"));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "embassy-chain-e2e-deploy-"));
   fs.mkdirSync(path.join(tmp, "scripts"), { recursive: true });
   fs.mkdirSync(path.join(tmp, "test", "helpers"), { recursive: true });
   fs.copyFileSync(
@@ -120,7 +120,7 @@ function runHardhatScript(cwd, scriptRel, networkArgs = [], extraEnv = {}) {
   });
 }
 
-describe("Tier 1/2/3 — Deploy, Smoke & Cross-Contract Pairwise (F-CHN-06, T3-PAIR-01/02/11)", () => {
+describe("Deploy and smoke scripts, and rules across Registry, Jobs and Agreements", () => {
   let provider;
   let rpcURL;
   let deployer;
@@ -142,16 +142,16 @@ describe("Tier 1/2/3 — Deploy, Smoke & Cross-Contract Pairwise (F-CHN-06, T3-P
     cleanupIsolatedWorkspace(isoTmp);
   });
 
-  // ── F-CHN-06 Tier 1 ────────────────────────────────────────────────────────
+  // ── Deploy and smoke: happy path ────────────────────────────────────────────────────────
 
-  it("T1-CHN06-01 & T1-CHN06-02 & T1-CHN06-03 & T1-CHN06-04 & T3-PAIR-11: deploy-embassy.js -> artifacts -> on-chain domains -> smoke-embassy.js", async () => {
+  it("deploy-embassy.js -> artifacts -> on-chain domains -> smoke-embassy.js", async () => {
     const deployOut = runHardhatScript(isoTmp, "scripts/deploy-embassy.js", ["--network", "localhost"]);
     assert.match(deployOut, /EMBASSY_REGISTRY_ADDRESS=0x[0-9a-fA-F]{40}/);
     assert.match(deployOut, /EMBASSY_JOBS_ADDRESS=0x[0-9a-fA-F]{40}/);
     assert.match(deployOut, /EMBASSY_AGREEMENTS_ADDRESS=0x[0-9a-fA-F]{40}/);
     assert.match(deployOut, /EMBASSY_LISTENER_START_BLOCK=\d+/);
 
-    // T1-CHN06-02: JSON artifacts valid
+    // deployment JSON artifacts are valid
     const depFile = path.join(isoTmp, "deployments", "localhost.json");
     const legacyFile = path.join(isoTmp, "deployments.localhost.json");
     assert.ok(fs.existsSync(depFile));
@@ -168,7 +168,7 @@ describe("Tier 1/2/3 — Deploy, Smoke & Cross-Contract Pairwise (F-CHN-06, T3-P
       assert.equal(leg.contracts[name], dep.contracts[name].address);
     }
 
-    // T1-CHN06-03: on-chain wiring & EIP-712 domains
+    // on-chain wiring and EIP-712 domains
     const regArt = JSON.parse(fs.readFileSync(path.join(CONTRACTS_DIR, "artifacts/contracts/EmbassyRegistry.sol/EmbassyRegistry.json"), "utf8"));
     const jobArt = JSON.parse(fs.readFileSync(path.join(CONTRACTS_DIR, "artifacts/contracts/EmbassyJobs.sol/EmbassyJobs.json"), "utf8"));
     const agrArt = JSON.parse(fs.readFileSync(path.join(CONTRACTS_DIR, "artifacts/contracts/EmbassyAgreements.sol/EmbassyAgreements.json"), "utf8"));
@@ -183,18 +183,18 @@ describe("Tier 1/2/3 — Deploy, Smoke & Cross-Contract Pairwise (F-CHN-06, T3-P
     assert.equal(`${rDom.name}/${rDom.version}`, "EmbassyRegistry/2");
     assert.equal(`${aDom.name}/${aDom.version}`, "EmbassyAgreements/1");
 
-    // T1-CHN06-04 & T3-PAIR-11: smoke-embassy.js against live deployed localhost
+    // smoke-embassy.js against live deployed localhost
     const smokeOut = runHardhatScript(isoTmp, "scripts/smoke-embassy.js", ["--network", "localhost"]);
     assert.match(smokeOut, /SMOKE OK/);
   });
 
-  it("T1-CHN06-05: self-contained in-process `npx hardhat run scripts/smoke-embassy.js` exits 0 with SMOKE OK", () => {
+  it("self-contained in-process `npx hardhat run scripts/smoke-embassy.js` exits 0 with SMOKE OK", () => {
     const out = runHardhatScript(CONTRACTS_DIR, "scripts/smoke-embassy.js", []);
     assert.match(out, /deployed fresh contracts on the in-process network/);
     assert.match(out, /SMOKE OK/);
   });
 
-  it("T1-CHN06-06: env template files document required Embassy variables without real secrets", () => {
+  it("env template files document required Embassy variables without real secrets", () => {
     const contractsEnv = fs.readFileSync(path.join(CONTRACTS_DIR, ".env.example"), "utf8");
     const devEmbassyEnv = fs.readFileSync(path.join(REPO_ROOT, "dev/embassy/example.env"), "utf8");
     const deployEnv = fs.readFileSync(path.join(REPO_ROOT, "dev/deployment/env/example.env"), "utf8");
@@ -216,9 +216,9 @@ describe("Tier 1/2/3 — Deploy, Smoke & Cross-Contract Pairwise (F-CHN-06, T3-P
     assert.ok(devEmbassyEnv.includes("EMBASSY_HARDHAT_PORT="));
   });
 
-  // ── F-CHN-06 Tier 2 ────────────────────────────────────────────────────────
+  // ── Deploy and smoke: failures ────────────────────────────────────────────────────────
 
-  it("T2-CHN06-01: deploy-embassy.js refuses chainId mismatch in deployments file before spending gas", async () => {
+  it("deploy-embassy.js refuses chainId mismatch in deployments file before spending gas", async () => {
     const tmp = createIsolatedDeployWorkspace(rpcURL, [acct9.privateKey]);
     try {
       fs.mkdirSync(path.join(tmp, "deployments"), { recursive: true });
@@ -242,7 +242,7 @@ describe("Tier 1/2/3 — Deploy, Smoke & Cross-Contract Pairwise (F-CHN-06, T3-P
     }
   });
 
-  it("T2-CHN06-02: deploy-embassy.js refuses unfunded deployer (0 balance) without writing deployments", () => {
+  it("deploy-embassy.js refuses unfunded deployer (0 balance) without writing deployments", () => {
     const unfunded = ethers.Wallet.createRandom();
     const tmp = createIsolatedDeployWorkspace(rpcURL, [unfunded.privateKey]);
     try {
@@ -262,7 +262,7 @@ describe("Tier 1/2/3 — Deploy, Smoke & Cross-Contract Pairwise (F-CHN-06, T3-P
     }
   });
 
-  it("T2-CHN06-03: smoke-embassy.js fails when addresses are missing on non-hardhat network", () => {
+  it("smoke-embassy.js fails when addresses are missing on non-hardhat network", () => {
     const tmp = createIsolatedDeployWorkspace(rpcURL, [acct9.privateKey, acct10.privateKey]);
     try {
       assert.throws(
@@ -280,7 +280,7 @@ describe("Tier 1/2/3 — Deploy, Smoke & Cross-Contract Pairwise (F-CHN-06, T3-P
     }
   });
 
-  it("T2-CHN06-04: smoke-embassy.js rejects SMOKE_SECOND_PRIVATE_KEY == primary signer", () => {
+  it("smoke-embassy.js rejects SMOKE_SECOND_PRIVATE_KEY == primary signer", () => {
     assert.throws(
       () =>
         runHardhatScript(isoTmp, "scripts/smoke-embassy.js", ["--network", "localhost"], {
@@ -293,7 +293,7 @@ describe("Tier 1/2/3 — Deploy, Smoke & Cross-Contract Pairwise (F-CHN-06, T3-P
     );
   });
 
-  it("T2-CHN06-05: smoke-embassy.js rejects unfunded SMOKE_SECOND_PRIVATE_KEY", () => {
+  it("smoke-embassy.js rejects unfunded SMOKE_SECOND_PRIVATE_KEY", () => {
     const unfunded = ethers.Wallet.createRandom();
     assert.throws(
       () =>
@@ -307,7 +307,7 @@ describe("Tier 1/2/3 — Deploy, Smoke & Cross-Contract Pairwise (F-CHN-06, T3-P
     );
   });
 
-  it("T2-CHN06-06: redeploy archives previous deployment into history[] and updates deployments.localhost.json", () => {
+  it("redeploy archives previous deployment into history[] and updates deployments.localhost.json", () => {
     const first = JSON.parse(fs.readFileSync(path.join(isoTmp, "deployments", "localhost.json"), "utf8"));
     const firstReg = first.contracts.EmbassyRegistry.address;
 
@@ -321,9 +321,9 @@ describe("Tier 1/2/3 — Deploy, Smoke & Cross-Contract Pairwise (F-CHN-06, T3-P
     assert.equal(leg.contracts.EmbassyRegistry, second.contracts.EmbassyRegistry.address);
   });
 
-  // ── Tier 3 Pairwise (Hardhat contracts) ────────────────────────────────────
+  // ── Rules across contracts ────────────────────────────────────
 
-  it("T3-PAIR-01: F-CHN-01 x F-CHN-07 — third-party freezeNode blocks createJob/acceptJob while completeJob finishes", async () => {
+  it("Registry x Jobs — third-party freezeNode blocks createJob/acceptJob while completeJob finishes", async () => {
     const { registry, jobs } = await deployFreshEmbassyStack(deployer);
     const nodeA = await fundFreshWallet(deployer, provider);
     const nodeB = await fundFreshWallet(deployer, provider);
@@ -351,7 +351,7 @@ describe("Tier 1/2/3 — Deploy, Smoke & Cross-Contract Pairwise (F-CHN-06, T3-P
     assert.equal((await jobs.jobs(j2)).state, 5n);
   });
 
-  it("T3-PAIR-02: F-CHN-01 x F-CHN-09 — setOfficer revoke -> NotOfficer; freezeNode -> proposeAgreement NodeInactive", async () => {
+  it("Registry x Agreements — setOfficer revoke -> NotOfficer; freezeNode -> proposeAgreement NodeInactive", async () => {
     const { registry, agreements } = await deployFreshEmbassyStack(deployer);
     const nodeA = await fundFreshWallet(deployer, provider);
     const nodeB = await fundFreshWallet(deployer, provider);

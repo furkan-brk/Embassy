@@ -14,7 +14,7 @@ import (
 	"github.com/agenttale/shared/pkg/notify"
 )
 
-// TestFGW10_GatewayApprovalPushNotifierZeroDataAndJWTFetchFlow tests the full
+// TestApprovalPush_ZeroDataAndJWTFetchFlow tests the full
 // F-GW-10 node flow:
 //  1. Officer registers device_id (F-MOB-01).
 //  2. ApprovalPushNotifier triggers an approval_pending notification (and
@@ -24,7 +24,7 @@ import (
 //  4. STATUS_MESSAGE_SENT is recorded in the node's audit trail.
 //  5. The Officer device fetches the actual pending approvals from the node's
 //     /api/v1/approvals endpoint using its short-lived JWT.
-func TestFGW10_GatewayApprovalPushNotifierZeroDataAndJWTFetchFlow(t *testing.T) {
+func TestApprovalPush_ZeroDataAndJWTFetchFlow(t *testing.T) {
 	var wireBodies []string
 	fcmMock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)

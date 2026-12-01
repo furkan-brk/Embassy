@@ -1,4 +1,4 @@
-package epic2_e2e_test
+package embassy_chain_e2e_test
 
 import (
 	"context"
@@ -82,7 +82,7 @@ func findConcreteImplementors(t *testing.T, requiredMethods []string) []string {
 	return hits
 }
 
-func TestT1_CHN05_01_IChainRegistryAdapterHappyPath(t *testing.T) {
+func TestHardhat_Ports_IChainRegistryAdapterHappyPath(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	node := setupRegisteredNode(t, cfg, "chn05-01")
@@ -90,7 +90,8 @@ func TestT1_CHN05_01_IChainRegistryAdapterHappyPath(t *testing.T) {
 
 	reader, err := chain.NewEmbassyNodeReader(cfg.RPCURL, cfg.Registry)
 	require.NoError(t, err)
-	var port embassyports.IChainRegistry = chain.RegistryPort{R: reader}
+	port := chain.RegistryPort{R: reader} // OwnerOf/IsOfficer are adapter extras; GetNode is the SDD method
+	var _ embassyports.IChainRegistry = port
 
 	owner, err := port.OwnerOf(ctx, node.OpAddr.Hex())
 	require.NoError(t, err)
@@ -100,7 +101,7 @@ func TestT1_CHN05_01_IChainRegistryAdapterHappyPath(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, isOff)
 
-	rec, err := port.Node(ctx, node.OpAddr.Hex())
+	rec, err := port.GetNode(ctx, node.OpAddr.Hex())
 	require.NoError(t, err)
 	require.Equal(t, owner, rec.Owner)
 	require.NotEmpty(t, rec.EncPubKey)
@@ -109,7 +110,7 @@ func TestT1_CHN05_01_IChainRegistryAdapterHappyPath(t *testing.T) {
 	require.False(t, rec.Frozen)
 }
 
-func TestT1_CHN05_02_IChainAnchorServiceSubmitAgreementAndTaskStatus(t *testing.T) {
+func TestHardhat_Ports_IChainAnchorServiceSubmitAgreementAndTaskStatus(t *testing.T) {
 	// Verify embassyports.IChainAnchorService contract exists and check for concrete non-mock adapter
 	var iface *embassyports.IChainAnchorService
 	_ = iface
@@ -117,12 +118,12 @@ func TestT1_CHN05_02_IChainAnchorServiceSubmitAgreementAndTaskStatus(t *testing.
 	require.NotEmpty(t, impls, "M2 pending (F-CHN-05): no concrete non-mock implementation of embassyports.IChainAnchorService found in services/shared/pkg/{chain,chaintq,embassydb,embassyfed}")
 }
 
-func TestT1_CHN05_03_IChainAnchorServiceAnchorReportAndConfirmReceipt(t *testing.T) {
+func TestHardhat_Ports_IChainAnchorServiceAnchorReportAndConfirmReceipt(t *testing.T) {
 	impls := findConcreteImplementors(t, []string{"SubmitAgreement", "AnchorReport", "ConfirmReceipt", "TaskStatus"})
 	require.NotEmpty(t, impls, "M2 pending (F-CHN-05): no concrete non-mock implementation of embassyports.IChainAnchorService found in services/shared/pkg/{chain,chaintq,embassydb,embassyfed}")
 }
 
-func TestT1_CHN05_04_IChainCheckpointsAdvanceAndLastFinalized(t *testing.T) {
+func TestHardhat_Ports_IChainCheckpointsAdvanceAndLastFinalized(t *testing.T) {
 	// Verify embassy_chain_checkpoint table exists in embassydb migration 0001
 	db := newEmbassyDB(t)
 	require.NoError(t, db.Exec(`INSERT INTO embassy_chain_checkpoint (chain_id, last_finalized_block, updated_at) VALUES (31337, 125, 1000)`).Error)
@@ -134,7 +135,7 @@ func TestT1_CHN05_04_IChainCheckpointsAdvanceAndLastFinalized(t *testing.T) {
 	require.NotEmpty(t, impls, "M2 pending (F-CHN-05): no concrete non-mock implementation of embassyports.IChainCheckpoints found in services/shared/pkg/{chain,chaintq,embassydb,embassyfed}")
 }
 
-func TestT1_CHN05_05_IFinalizedEventsFilterSubscription(t *testing.T) {
+func TestHardhat_Ports_IFinalizedEventsFilterSubscription(t *testing.T) {
 	bus := chaintq.NewEventBus(16)
 	var port embassyports.IFinalizedEvents = bus
 
@@ -165,7 +166,7 @@ func TestT1_CHN05_05_IFinalizedEventsFilterSubscription(t *testing.T) {
 	}
 }
 
-func TestT1_CHN05_06_ProductionServiceWiringUsesRealPortsNoMocks(t *testing.T) {
+func TestHardhat_Ports_ProductionServiceWiringUsesRealPortsNoMocks(t *testing.T) {
 	root := repoRoot(t)
 	nodeFedPorts, err := os.ReadFile(filepath.Join(root, "services", "mcpbase-service", "cmd", "mcpbase", "node_fed_ports.go"))
 	require.NoError(t, err)
@@ -181,45 +182,46 @@ func TestT1_CHN05_06_ProductionServiceWiringUsesRealPortsNoMocks(t *testing.T) {
 	require.NotContains(t, combined, "NewMockPorts", "M2 pending (F-CHN-05): cmd/mcpbase still wires gateway.NewMockPorts in production path")
 }
 
-func TestT2_CHN05_01_IChainRegistryNotFoundAndInvalidHex(t *testing.T) {
+func TestHardhat_Ports_IChainRegistryNotFoundAndInvalidHex(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 
 	reader, err := chain.NewEmbassyNodeReader(cfg.RPCURL, cfg.Registry)
 	require.NoError(t, err)
-	var port embassyports.IChainRegistry = chain.RegistryPort{R: reader}
+	port := chain.RegistryPort{R: reader} // OwnerOf/IsOfficer are adapter extras; GetNode is the SDD method
+	var _ embassyports.IChainRegistry = port
 
 	unknown := "0x000000000000000000000000000000000000dead"
 	_, err = port.OwnerOf(ctx, unknown)
 	require.ErrorIs(t, err, embassyports.ErrNotFound)
 
-	_, err = port.Node(ctx, unknown)
+	_, err = port.GetNode(ctx, unknown)
 	require.ErrorIs(t, err, embassyports.ErrNotFound)
 
 	_, err = port.OwnerOf(ctx, "not-hex")
 	require.Error(t, err)
 	_, err = port.IsOfficer(ctx, "not-hex", unknown)
 	require.Error(t, err)
-	_, err = port.Node(ctx, "not-hex")
+	_, err = port.GetNode(ctx, "not-hex")
 	require.Error(t, err)
 }
 
-func TestT2_CHN05_02_IChainAnchorServiceTaskStatusNotFound(t *testing.T) {
+func TestHardhat_Ports_IChainAnchorServiceTaskStatusNotFound(t *testing.T) {
 	impls := findConcreteImplementors(t, []string{"SubmitAgreement", "AnchorReport", "ConfirmReceipt", "TaskStatus"})
 	require.NotEmpty(t, impls, "M2 pending (F-CHN-05): no concrete IChainAnchorService adapter to test TaskStatus(unknown)")
 }
 
-func TestT2_CHN05_03_IChainAnchorServiceRejectsInvalidInputs(t *testing.T) {
+func TestHardhat_Ports_IChainAnchorServiceRejectsInvalidInputs(t *testing.T) {
 	impls := findConcreteImplementors(t, []string{"SubmitAgreement", "AnchorReport", "ConfirmReceipt", "TaskStatus"})
 	require.NotEmpty(t, impls, "M2 pending (F-CHN-05): no concrete IChainAnchorService adapter to test invalid SubmitAgreement/ConfirmReceipt")
 }
 
-func TestT2_CHN05_04_IChainCheckpointsInitialZeroAndMonotonic(t *testing.T) {
+func TestHardhat_Ports_IChainCheckpointsInitialZeroAndMonotonic(t *testing.T) {
 	impls := findConcreteImplementors(t, []string{"LastFinalized", "Advance"})
 	require.NotEmpty(t, impls, "M2 pending (F-CHN-05): no concrete IChainCheckpoints adapter to test monotonic Advance")
 }
 
-func TestT2_CHN05_05_IFinalizedEventsIdempotentCancelAndCtxEnd(t *testing.T) {
+func TestHardhat_Ports_IFinalizedEventsIdempotentCancelAndCtxEnd(t *testing.T) {
 	bus := chaintq.NewEventBus(4)
 	var port embassyports.IFinalizedEvents = bus
 
@@ -247,19 +249,19 @@ func TestT2_CHN05_05_IFinalizedEventsIdempotentCancelAndCtxEnd(t *testing.T) {
 	})
 }
 
-func TestT2_CHN05_06_IChainAnchorServiceConcurrentDuplicateSubmission(t *testing.T) {
+func TestHardhat_Ports_IChainAnchorServiceConcurrentDuplicateSubmission(t *testing.T) {
 	impls := findConcreteImplementors(t, []string{"SubmitAgreement", "AnchorReport", "ConfirmReceipt", "TaskStatus"})
 	require.NotEmpty(t, impls, "M2 pending (F-CHN-05): no concrete IChainAnchorService adapter to test concurrent duplicate submission")
 }
 
-func TestT3_PAIR_05_ChainPortsIntegrationAnchorListenerCheckpointsEventBus(t *testing.T) {
+func TestHardhat_Ports_ChainPortsIntegrationAnchorListenerCheckpointsEventBus(t *testing.T) {
 	anchorImpls := findConcreteImplementors(t, []string{"SubmitAgreement", "AnchorReport", "ConfirmReceipt", "TaskStatus"})
 	cpImpls := findConcreteImplementors(t, []string{"LastFinalized", "Advance"})
-	require.NotEmpty(t, anchorImpls, "M2 pending (F-CHN-05): concrete IChainAnchorService adapter missing for T3-PAIR-05")
-	require.NotEmpty(t, cpImpls, "M2 pending (F-CHN-05): concrete IChainCheckpoints adapter missing for T3-PAIR-05")
+	require.NotEmpty(t, anchorImpls, "no concrete IChainAnchorService adapter is wired")
+	require.NotEmpty(t, cpImpls, "no concrete IChainCheckpoints adapter is wired")
 }
 
-func TestT3_PAIR_06_EmbassyNodeReaderRegistryPortFreezeTransition(t *testing.T) {
+func TestHardhat_Ports_EmbassyNodeReaderRegistryPortFreezeTransition(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	node := setupRegisteredNode(t, cfg, "pair06")
@@ -267,7 +269,8 @@ func TestT3_PAIR_06_EmbassyNodeReaderRegistryPortFreezeTransition(t *testing.T) 
 
 	reader, err := chain.NewEmbassyNodeReader(cfg.RPCURL, cfg.Registry)
 	require.NoError(t, err)
-	var port embassyports.IChainRegistry = chain.RegistryPort{R: reader}
+	port := chain.RegistryPort{R: reader} // OwnerOf/IsOfficer are adapter extras; GetNode is the SDD method
+	var _ embassyports.IChainRegistry = port
 
 	owner, err := port.OwnerOf(ctx, node.OpAddr.Hex())
 	require.NoError(t, err)
@@ -275,7 +278,7 @@ func TestT3_PAIR_06_EmbassyNodeReaderRegistryPortFreezeTransition(t *testing.T) 
 	isOff, err := port.IsOfficer(ctx, node.OpAddr.Hex(), node.OffAddr.Hex())
 	require.NoError(t, err)
 	require.True(t, isOff)
-	rec, err := port.Node(ctx, node.OpAddr.Hex())
+	rec, err := port.GetNode(ctx, node.OpAddr.Hex())
 	require.NoError(t, err)
 	require.False(t, rec.Frozen)
 
@@ -285,7 +288,7 @@ func TestT3_PAIR_06_EmbassyNodeReaderRegistryPortFreezeTransition(t *testing.T) 
 	require.NoError(t, err)
 	mineBlocks(t, cfg.RPCURL, 1)
 
-	recAfter, err := port.Node(ctx, node.OpAddr.Hex())
+	recAfter, err := port.GetNode(ctx, node.OpAddr.Hex())
 	require.NoError(t, err)
 	require.True(t, recAfter.Frozen)
 }

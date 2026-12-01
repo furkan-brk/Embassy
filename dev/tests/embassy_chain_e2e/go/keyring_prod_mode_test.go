@@ -1,4 +1,4 @@
-package epic2_e2e_test
+package embassy_chain_e2e_test
 
 import (
 	"context"
@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestT2_CHN08_04_SealedKeyringVaultRefusesChainSigningInProdMode(t *testing.T) {
+func TestKeyring_SealedVaultRefusesChainSigningInProdMode(t *testing.T) {
 	ctx := context.Background()
 	t.Setenv("EMBASSY_DEV_KEYS", "false")
 

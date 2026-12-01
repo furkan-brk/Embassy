@@ -13,10 +13,10 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// TestFGW04_Step1_AllSection61EndpointsWorkWithContractFirstMocks exercises
+// TestRouter_AllDashboardEndpointsWorkWithContractFirstMocks exercises
 // every single endpoint in DefaultRouteMatrix through DashboardRouter backed by
 // the contract-first MockPorts (Plan §6.1, §8 F-GW-04 Step 1, §9).
-func TestFGW04_Step1_AllSection61EndpointsWorkWithContractFirstMocks(t *testing.T) {
+func TestRouter_AllDashboardEndpointsWorkWithContractFirstMocks(t *testing.T) {
 	_, resolver, auth, audit := buildTestRoleFixture(t, false)
 	router := NewDashboardRouter(RouterConfig{
 		Auth:     auth,
@@ -105,10 +105,10 @@ func (c customNodePortStub) GetNode(_ context.Context) (map[string]any, error) {
 	return map[string]any{"nodeId": "real-wired-subsystem-node"}, nil
 }
 
-// TestFGW04_Step2_SingleLineRealPortOverride verifies F-GW-04 Step 2: wiring a
+// TestRouter_SingleLineRealPortOverride verifies F-GW-04 Step 2: wiring a
 // real subsystem implementation into RouterConfig.Ports overrides only that
 // port while leaving the remaining contract-first ports intact.
-func TestFGW04_Step2_SingleLineRealPortOverride(t *testing.T) {
+func TestRouter_SingleLineRealPortOverride(t *testing.T) {
 	mock := NewMockPorts(nil)
 	router := NewDashboardRouter(RouterConfig{
 		Ports: Ports{
@@ -134,10 +134,10 @@ func TestFGW04_Step2_SingleLineRealPortOverride(t *testing.T) {
 	}
 }
 
-// TestFGW04_Step3_OpenAPISpecMatchesRouteMatrixAndRouter parses
+// TestRouter_OpenAPISpecMatchesRouteMatrix parses
 // docs/embassy/api.yaml and verifies 1-to-1 parity between the OpenAPI spec and
 // DefaultRouteMatrix (F-GW-04 Step 3).
-func TestFGW04_Step3_OpenAPISpecMatchesRouteMatrixAndRouter(t *testing.T) {
+func TestRouter_OpenAPISpecMatchesRouteMatrix(t *testing.T) {
 	specPath := filepath.Join("..", "..", "..", "docs", "embassy", "api.yaml")
 	raw, err := os.ReadFile(specPath)
 	if err != nil {

@@ -58,7 +58,7 @@ $SelectedPort = Find-FreePort $Port
 $RpcHost = "http://127.0.0.1:$SelectedPort"
 $RpcDocker = "http://host.docker.internal:$SelectedPort"
 
-$TmpDir = Join-Path ([System.IO.Path]::GetTempPath()) ("epic2-e2e-" + [guid]::NewGuid().ToString("N"))
+$TmpDir = Join-Path ([System.IO.Path]::GetTempPath()) ("embassy-chain-e2e-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $TmpDir -Force | Out-Null
 $HhOutLog = Join-Path $TmpDir "hardhat.stdout.log"
 $HhErrLog = Join-Path $TmpDir "hardhat.stderr.log"
@@ -183,11 +183,11 @@ function art(name) {
       Push-Location (Join-Path $ScriptDir "node")
       try {
         & $NodeBin --test --test-concurrency=1 `
-          ./t1_contracts_e2e.test.js `
-          ./t2_contracts_boundary.test.js `
-          ./t2_deploy_smoke.test.js `
-          ./t3_eip712_vectors.test.js `
-          ./t4_compose_fallback.test.js
+          ./contracts_lifecycle.e2e.test.js `
+          ./contracts_reverts.e2e.test.js `
+          ./deploy_and_smoke_scripts.e2e.test.js `
+          ./eip712_live_chain.e2e.test.js `
+          ./compose_two_node_profile.test.js
         if ($LASTEXITCODE -ne 0) { throw "Node E2E exited $LASTEXITCODE" }
       } finally {
         Pop-Location
@@ -209,7 +209,7 @@ function art(name) {
         -v "${DockerRepoRoot}:/repo" `
         -v "agenttale_gomod:/go/pkg/mod" `
         --add-host=host.docker.internal:host-gateway `
-        -w /repo/dev/tests/epic2_e2e/go `
+        -w /repo/dev/tests/embassy_chain_e2e/go `
         -e "E2E_RPC_URL=$RpcDocker" `
         -e "EMBASSY_HARDHAT_RPC=$RpcDocker" `
         -e "EMBASSY_REGISTRY_ADDRESS=$($Addrs.registry)" `
@@ -237,7 +237,7 @@ function art(name) {
   }
 }
 
-Write-Host "`n================ EPIC 2 E2E SUMMARY ================"
+Write-Host "`n================ Embassy chain E2E summary ================"
 foreach ($k in $Results.Keys) {
   Write-Host ("{0,-28} : {1}" -f $k, $Results[$k])
 }

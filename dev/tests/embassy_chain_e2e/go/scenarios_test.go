@@ -1,4 +1,4 @@
-package epic2_e2e_test
+package embassy_chain_e2e_test
 
 import (
 	"context"
@@ -74,7 +74,7 @@ func newVaultNode(t *testing.T, cfg envConfig, tag string, startBlock uint64) *s
 	// EmbassyJobsClient requires hex key for its constructor; use vault-backed Registry + Agreements and fund/register via vault!
 	// For EmbassyJobs in SCN-03, extract key or use separate registered node? Wait: ADR-K01 says private key stays in vault,
 	// while EmbassyJobsClient currently takes privKeyHex; let's verify EmbassyJobs in SCN-03 using a node registered via vault OR separate jobs client?
-	// Even better: for SCN-03 job step we can use setupRegisteredNode for Jobs OR derive a second node; wait: in T4-SCN-01 Node A and Node B each have one operator wallet!
+	// Even better: for SCN-03 job step we can use setupRegisteredNode for Jobs OR derive a second node; wait: in the happy-path scenario Node A and Node B each have one operator wallet!
 	// Let's keep operator wallet in vault for Registry/Agreements/Peer/Envelope, and note EmbassyJobsClient constructor!
 	agr, err := chain.NewEmbassyAgreementsClientWithSigner(cfg.RPCURL, cfg.Agreements, opAddr, v.SignTransaction, e2eChainID)
 	require.NoError(t, err)
@@ -126,7 +126,7 @@ func newVaultNode(t *testing.T, cfg envConfig, tag string, startBlock uint64) *s
 	var relay *outbox.Relay
 	peerClient := &embassyfed.Client{Self: opAddr, Sign: v.SignTransaction}
 	ecdh := func(peer embassycrypto.PublicKey) ([]byte, error) {
-		return v.SharedSecret(embassyports.PurposeEnvelope, peer[:])
+		return v.SharedSecret(peer[:])
 	}
 	envPubFn := func() (embassycrypto.PublicKey, error) {
 		var k embassycrypto.PublicKey
@@ -147,7 +147,11 @@ func newVaultNode(t *testing.T, cfg envConfig, tag string, startBlock uint64) *s
 		Audit: func(ctx context.Context, ev, actor string, refs map[string]string) {
 			_, _ = audit.Append(ctx, embassyports.AuditRecord{EventType: ev, Actor: actor, PayloadRefs: refs})
 		},
-		Notify:      func() { if relay != nil { relay.Notify() } },
+		Notify: func() {
+			if relay != nil {
+				relay.Notify()
+			}
+		},
 		Peer:        peerClient,
 		ECDH:        ecdh,
 		EnvelopePub: envPubFn,
@@ -166,7 +170,11 @@ func newVaultNode(t *testing.T, cfg envConfig, tag string, startBlock uint64) *s
 		Audit: func(ctx context.Context, ev, actor string, refs map[string]string) {
 			_, _ = audit.Append(ctx, embassyports.AuditRecord{EventType: ev, Actor: actor, PayloadRefs: refs})
 		},
-		Notify:      func() { if relay != nil { relay.Notify() } },
+		Notify: func() {
+			if relay != nil {
+				relay.Notify()
+			}
+		},
 		Peer:        peerClient,
 		ECDH:        ecdh,
 		EnvelopePub: envPubFn,
@@ -200,7 +208,7 @@ func sweepAndSync(t *testing.T, nodes ...*scnNode) {
 	}
 }
 
-func TestT4_SCN_01_HappyPathTwoNodeFullLifecycle(t *testing.T) {
+func TestScenario_HappyPathTwoNodeFullLifecycle(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	src, err := chain.NewRPCLogSource(cfg.RPCURL)
@@ -347,7 +355,7 @@ checked:
 	}
 }
 
-func TestT4_SCN_02_TamperTriggersObjectiveDisputeAndDoesNotConsumeRuns(t *testing.T) {
+func TestScenario_TamperTriggersObjectiveDisputeAndDoesNotConsumeRuns(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	src, err := chain.NewRPCLogSource(cfg.RPCURL)
@@ -456,7 +464,7 @@ func TestT4_SCN_02_TamperTriggersObjectiveDisputeAndDoesNotConsumeRuns(t *testin
 	}
 }
 
-func TestT4_SCN_03_ExpiryNoGraceAnd14DayMutualCancel(t *testing.T) {
+func TestScenario_ExpiryNoGraceAnd14DayMutualCancel(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	db := newEmbassyDB(t)
@@ -546,7 +554,7 @@ func TestT4_SCN_03_ExpiryNoGraceAnd14DayMutualCancel(t *testing.T) {
 	require.Equal(t, "cancelled", status)
 }
 
-func TestT4_SCN_04_OperatorKeyCompromisePauseFreezeAndReplacementRecovery(t *testing.T) {
+func TestScenario_OperatorKeyCompromisePauseFreezeAndReplacementRecovery(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 
@@ -715,7 +723,7 @@ func sendRawContractMethod(t *testing.T, rpcURL, keyHex string, to common.Addres
 	t.Fatalf("call %s timed out", sig)
 }
 
-func TestT4_SCN_05_FailoverAmbiguousSendCatchupAnd100TxBenchmark(t *testing.T) {
+func TestScenario_FailoverAmbiguousSendCatchupAnd100TxBenchmark(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	db := newEmbassyDB(t)
@@ -820,7 +828,7 @@ func TestT4_SCN_05_FailoverAmbiguousSendCatchupAnd100TxBenchmark(t *testing.T) {
 	require.Less(t, p95, 30*time.Second)
 }
 
-func TestT4_SCN_06_CrossLanguageDartGoSolidityAndRejectRerun(t *testing.T) {
+func TestScenario_CrossLanguageDartGoSolidityAndRejectRerun(t *testing.T) {
 	cfg := loadEnvConfig(t)
 	ctx := context.Background()
 	src, err := chain.NewRPCLogSource(cfg.RPCURL)

@@ -54,7 +54,7 @@ func buildTestRoleFixture(t *testing.T, devMode bool) (*InMemoryChainProjection,
 	return proj, resolver, auth, audit
 }
 
-// TestFGW03_Step1_OnChainRoleProjectionAndDevModeRule verifies F-GW-03 Step 1:
+// TestRBAC_OnChainRoleProjectionAndDevModeRule verifies F-GW-03 Step 1:
 //   - Owner is resolved from on-chain ownerOf(node).
 //   - Officer is resolved from on-chain OfficerSet projection (isOfficer) and
 //     updates dynamically when OfficerSet revokes or finalizes an officer.
@@ -62,7 +62,7 @@ func buildTestRoleFixture(t *testing.T, devMode bool) (*InMemoryChainProjection,
 //     honored ONLY when DevMode is true (K-14).
 //   - ADR-K01/K02 invariant: the node's own operator address cannot be set as
 //     Owner or Officer.
-func TestFGW03_Step1_OnChainRoleProjectionAndDevModeRule(t *testing.T) {
+func TestRBAC_OnChainRoleProjectionAndDevModeRule(t *testing.T) {
 	ctx := context.Background()
 	proj, resolverProd, _, _ := buildTestRoleFixture(t, false)
 
@@ -130,10 +130,10 @@ func materializePattern(pattern string) string {
 	return strings.Join(segs, "/")
 }
 
-// TestFGW03_Step2_AutomatedRouteRoleMatrix generates a test case for EVERY
+// TestRBAC_AutomatedRouteRoleMatrix generates a test case for EVERY
 // route in DefaultRouteMatrix × EVERY role (Owner, Operator/Admin, Officer,
 // Auditor, Unenrolled) and asserts the exact 200 vs 403 outcome (Plan §4, §8 F-GW-03).
-func TestFGW03_Step2_AutomatedRouteRoleMatrix(t *testing.T) {
+func TestRBAC_AutomatedRouteRoleMatrix(t *testing.T) {
 	_, resolver, auth, audit := buildTestRoleFixture(t, false)
 	rbac := NewRBACAuthorizer(RBACConfig{
 		Auth:     auth,
@@ -209,7 +209,7 @@ func TestFGW03_Step2_AutomatedRouteRoleMatrix(t *testing.T) {
 	}
 }
 
-// TestFGW03_Step3_AdminCannotApproveTwoLayers verifies F-GW-03 Step 3:
+// TestRBAC_AdminCannotApproveTwoLayers verifies F-GW-03 Step 3:
 //   - Layer 1 (Middleware): Operator/Admin and Owner calling
 //     POST /api/v1/approvals/{reportId}/decision OR POST /admin/mcp with
 //     approve_report receive 403 ADMIN_CANNOT_APPROVE and emit ACCESS_DENIED.
@@ -219,7 +219,7 @@ func TestFGW03_Step2_AutomatedRouteRoleMatrix(t *testing.T) {
 //     calling AuthorizeApprovalDecision with Operator/Admin or Owner returns
 //     403 ADMIN_CANNOT_APPROVE and records an ACCESS_DENIED audit entry; only
 //     the finalized on-chain Officer wallet succeeds.
-func TestFGW03_Step3_AdminCannotApproveTwoLayers(t *testing.T) {
+func TestRBAC_AdminCannotApproveTwoLayers(t *testing.T) {
 	_, resolver, auth, audit := buildTestRoleFixture(t, false)
 	rbac := NewRBACAuthorizer(RBACConfig{
 		Auth:     auth,
