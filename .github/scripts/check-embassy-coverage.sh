@@ -21,6 +21,8 @@ PACKAGES=(
   "services/shared:./pkg/egress/"
   "services/shared:./pkg/embassycrypto/"
   "services/shared:./pkg/embassyfed/"
+  "services/shared:./pkg/embassyblob/"
+  "services/embassy-service:./embassyjobs/"
   "services/mcpbase-service:./gateway/"
   "services/mcpbase-service:./embassy/"
   "services/mcpbase-service:./toolgate/"

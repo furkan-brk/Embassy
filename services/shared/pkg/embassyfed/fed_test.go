@@ -257,6 +257,11 @@ func TestFederation_PairProposeVerifyAcceptRun(t *testing.T) {
 		!strings.Contains(err.Error(), "chain confirmation") {
 		t.Fatalf("run on proposed: %v", err)
 	}
+	// The same answer through IAgreementState (SDD Table 20) is a Decision.
+	if dec, err := a.svc.StatePort().CheckRunAllowed(ctx, d.AgreementID, clk.now()); err != nil || dec.Allowed ||
+		!strings.Contains(dec.Reason, "chain confirmation") {
+		t.Fatalf("port run on proposed: %+v %v", dec, err)
+	}
 	// Only the provider decides; accept → finalized active on both sides.
 	if _, err := a.svc.Decide(ctx, "off-a", d.AgreementID, DecisionRequest{Decision: "accept", Deadline: d.Deadline, OfficerSig: a.signDigestHex(t, d.Digest)}); !errors.Is(err, ErrBadState) {
 		t.Fatalf("requester accepted: %v", err)
@@ -282,6 +287,24 @@ func TestFederation_PairProposeVerifyAcceptRun(t *testing.T) {
 		if err := n.svc.CheckDeliveryAllowed(ctx, d.AgreementID, clk.now()); err != nil {
 			t.Fatalf("delivery on active: %v", err)
 		}
+	}
+	port := b.svc.StatePort()
+	if dec, err := port.CheckRunAllowed(ctx, d.AgreementID, clk.now()); err != nil || !dec.Allowed {
+		t.Fatalf("port run on active: %+v %v", dec, err)
+	}
+	if dec, err := port.CheckDeliveryAllowed(ctx, d.AgreementID, tpl.TemplateHash, 10); err != nil || !dec.Allowed {
+		t.Fatalf("port delivery on active: %+v %v", dec, err)
+	}
+	if dec, _ := port.CheckDeliveryAllowed(ctx, d.AgreementID, "0x"+strings.Repeat("ab", 32), 10); dec.Allowed ||
+		!strings.Contains(dec.Reason, "template") {
+		t.Fatalf("port delivery, other template: %+v", dec)
+	}
+	b.db.Exec("UPDATE embassy_report_agreements SET cond_max_bytes = 100 WHERE agreement_id = ?", strings.TrimPrefix(d.AgreementID, "0x"))
+	if dec, _ := port.CheckDeliveryAllowed(ctx, d.AgreementID, tpl.TemplateHash, 101); dec.Allowed || !strings.Contains(dec.Reason, "101 bytes") {
+		t.Fatalf("port delivery, too big: %+v", dec)
+	}
+	if _, err := port.GetAgreement(ctx, "0x"+strings.Repeat("00", 32)); !errors.Is(err, embassyports.ErrNotFound) {
+		t.Fatalf("port get unknown: %v", err)
 	}
 	// Run limit (K-05) and expiry (F-FED-08).
 	b.db.Exec("UPDATE embassy_report_agreements SET runs_approved = 2 WHERE agreement_id = ?", strings.TrimPrefix(d.AgreementID, "0x"))

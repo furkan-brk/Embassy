@@ -162,6 +162,9 @@ func TestProjection_FullLifecycleExactlyOnce(t *testing.T) {
 			for _, l := range logs {
 				require.NoError(t, p.Handle(ctx, l))
 			}
+			cp, err := bus.GetCheckpoint(ctx)
+			require.NoError(t, err)
+			require.EqualValues(t, 17, cp, "GetCheckpoint is the highest published block")
 			// Replay the whole window (a crash between handler and checkpoint): nothing changes.
 			for _, l := range logs {
 				require.NoError(t, p.Handle(ctx, l))
@@ -335,4 +338,13 @@ func TestEventBus_FilterDropAndCancel(t *testing.T) {
 		}
 	}, time.Second, 5*time.Millisecond)
 	bus.Publish(embassyports.ChainEvent{Event: "OfficerSet"}) // no subscribers: no panic
+}
+
+func TestEventBus_CheckpointSource(t *testing.T) {
+	bus := NewEventBus(1)
+	bus.Checkpoint = func(context.Context) (uint64, error) { return 42, nil }
+	bus.Publish(embassyports.ChainEvent{BlockNumber: 7})
+	cp, err := bus.GetCheckpoint(context.Background())
+	require.NoError(t, err)
+	require.EqualValues(t, 42, cp, "a configured source wins over the in-process high-water mark")
 }

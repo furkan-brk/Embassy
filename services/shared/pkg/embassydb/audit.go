@@ -58,7 +58,8 @@ type auditAnchorRow struct {
 
 func (auditAnchorRow) TableName() string { return "embassy_audit_anchors" }
 
-// AuditLog implements embassyports.IAuditLog over embassy_audit_entries.
+// AuditLog is the audit log over embassy_audit_entries; AuditPort exposes it
+// as embassyports.IAuditLog.
 type AuditLog struct {
 	db  *gorm.DB
 	now func() time.Time
@@ -67,8 +68,6 @@ type AuditLog struct {
 	subs map[chan embassyports.AuditEntry]struct{}
 	smu  sync.Mutex
 }
-
-var _ embassyports.IAuditLog = (*AuditLog)(nil)
 
 // NewAuditLog binds the log to a migrated database.
 func NewAuditLog(db *gorm.DB) *AuditLog {
@@ -213,7 +212,7 @@ func (l *AuditLog) Head(ctx context.Context) (int64, string, error) {
 
 const auditMaxQuery = 10_000
 
-func (l *AuditLog) filtered(ctx context.Context, q embassyports.AuditQuery) *gorm.DB {
+func (l *AuditLog) filtered(ctx context.Context, q embassyports.AuditFilter) *gorm.DB {
 	db := l.db.WithContext(ctx).Model(&auditEntryRow{})
 	if q.EventType != "" {
 		db = db.Where("event_type = ?", q.EventType)
@@ -246,7 +245,7 @@ func rowsToEntries(rows []auditEntryRow) ([]embassyports.AuditEntry, error) {
 }
 
 // Query returns matching entries oldest first (limit default and max 10 000).
-func (l *AuditLog) Query(ctx context.Context, q embassyports.AuditQuery) ([]embassyports.AuditEntry, error) {
+func (l *AuditLog) Query(ctx context.Context, q embassyports.AuditFilter) ([]embassyports.AuditEntry, error) {
 	limit := q.Limit
 	if limit <= 0 || limit > auditMaxQuery {
 		limit = auditMaxQuery
@@ -272,7 +271,7 @@ func (l *AuditLog) After(ctx context.Context, after int64, limit int) ([]embassy
 
 // Export returns the matching entries as a JSON array (unsigned; see
 // ExportSigned for the evidence bundle).
-func (l *AuditLog) Export(ctx context.Context, q embassyports.AuditQuery) ([]byte, error) {
+func (l *AuditLog) Export(ctx context.Context, q embassyports.AuditFilter) ([]byte, error) {
 	entries, err := l.Query(ctx, q)
 	if err != nil {
 		return nil, err
@@ -289,19 +288,19 @@ const verifyBatch = 1000
 // verify from 1 for the full proof). FirstBrokenIdx is the first entry whose
 // link, payload hash, entry hash or anchor does not match — or the first
 // missing index.
-func (l *AuditLog) Verify(ctx context.Context, fromIdx, toIdx int64) (embassyports.AuditVerifyResult, error) {
+func (l *AuditLog) Verify(ctx context.Context, fromIdx, toIdx int64) (embassyports.IntegrityReport, error) {
 	if fromIdx < 1 {
 		fromIdx = 1
 	}
 	headIdx, _, err := l.Head(ctx)
 	if err != nil {
-		return embassyports.AuditVerifyResult{}, err
+		return embassyports.IntegrityReport{}, err
 	}
 	if toIdx <= 0 || toIdx > headIdx {
 		toIdx = headIdx
 	}
-	res := embassyports.AuditVerifyResult{Valid: true}
-	broken := func(i int64) (embassyports.AuditVerifyResult, error) {
+	res := embassyports.IntegrityReport{Valid: true}
+	broken := func(i int64) (embassyports.IntegrityReport, error) {
 		res.Valid = false
 		res.FirstBrokenIdx = &i
 		return res, nil

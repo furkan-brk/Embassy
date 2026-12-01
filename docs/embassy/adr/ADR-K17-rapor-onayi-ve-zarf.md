@@ -1,6 +1,6 @@
 # ADR-K17 — Rapor onay mesajı ve teslim zarfı
 
-**Durum:** Önerildi (dalga 9, 25 Kasım 2026)
+**Durum:** KABUL EDİLDİ — 1 Aralık 2026 (S0 varsayılan kuralı: K04–K14 gibi, ekip itirazı gelmediği için önerilen karar geçerli sayıldı — F-FND-09 §6; dalga 9’da kod bu karara göre yazıldı). Ekip itiraz ederse ADR güncellenir.
 **İlgili:** F-DLV-02, F-DLV-03, F-DLV-04, F-DLV-07 · ADR-K02 (EIP-712), ADR-K16 (peer kimliği)
 
 ## Bağlam

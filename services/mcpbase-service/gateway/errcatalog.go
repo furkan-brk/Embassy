@@ -10,7 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"sort"
 	"strings"
@@ -805,7 +805,7 @@ func DetailedErrorBody(w http.ResponseWriter, r *http.Request, status int, domai
 	switch {
 	case status >= 500 && status != http.StatusBadGateway && status != http.StatusServiceUnavailable && status != http.StatusGatewayTimeout:
 		if detail != "" {
-			log.Printf("[catalog] 5xx code=%s request_id=%s detail=%s", body.Code, reqID, detail)
+			slog.ErrorContext(logCtx(r, reqID), "5xx response", "component", "catalog", "code", body.Code, "detail", detail)
 		}
 	case detail != "":
 		body.Error = detail
@@ -823,7 +823,7 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.As(err, &catErr) {
 		status, _ := LookupError(catErr.Code, "", reqID)
 		if status >= 500 && catErr.Detail != "" {
-			log.Printf("[gateway] 5xx catalog error code=%s request_id=%s detail=%s", catErr.Code, reqID, catErr.Detail)
+			slog.ErrorContext(logCtx(r, reqID), "5xx catalog error", "component", "gateway", "code", catErr.Code, "detail", catErr.Detail)
 		}
 		WriteCatalogError(w, r, catErr.Code)
 		return
@@ -834,7 +834,7 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		return
 	}
 	if err != nil {
-		log.Printf("[gateway] internal error code=%s request_id=%s detail=%v", ErrCodeInternal, reqID, err)
+		slog.ErrorContext(logCtx(r, reqID), "internal error", "component", "gateway", "code", ErrCodeInternal, "detail", err.Error())
 	}
 	WriteCatalogError(w, r, ErrCodeInternal)
 }
@@ -850,7 +850,7 @@ func RecoverAndCatalogMiddleware(next http.Handler) http.Handler {
 		defer func() {
 			if rec := recover(); rec != nil {
 				reqID := ensureRequestID(w, r)
-				log.Printf("[gateway] recovered panic code=%s request_id=%s panic=%v", ErrCodeInternal, reqID, rec)
+				slog.ErrorContext(logCtx(r, reqID), "recovered panic", "component", "gateway", "code", ErrCodeInternal, "panic", fmt.Sprint(rec))
 				WriteCatalogError(w, r, ErrCodeInternal)
 			}
 		}()
@@ -910,4 +910,17 @@ func RequestIDFromRequest(r *http.Request) string {
 		return id
 	}
 	return fmt.Sprint(strings.TrimSpace(r.Header.Get(HeaderRequestID)))
+}
+
+// logCtx is r's context with reqID, so the JSON log line carries request_id
+// (and trace_id when the edge set one) as fields (F-FND-04).
+func logCtx(r *http.Request, reqID string) context.Context {
+	ctx := context.Background()
+	if r != nil {
+		ctx = r.Context()
+	}
+	if elog.RequestID(ctx) == "" && reqID != "" {
+		ctx = elog.WithRequestID(ctx, reqID)
+	}
+	return ctx
 }

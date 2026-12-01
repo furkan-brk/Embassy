@@ -1,0 +1,10 @@
+# CI override for the two-node demo (F-FND-08): the hosted runner has no GPU
+# and no Foundry host, so the local-AI container serves the Ollama API with a
+# tiny model instead of downloading Phi-3.5 (≈2 GB). The demo's health and
+# wiring are what CI checks; model quality is not.
+services:
+  ollama:
+    environment:
+      - LOCAL_AI_MODE=ollama
+      - OLLAMA_PULL_MODEL=all-minilm
+    mem_limit: 2g

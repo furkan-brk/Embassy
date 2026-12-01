@@ -12,21 +12,21 @@ import (
 
 func TestUnsetMethodFailsLoudly(t *testing.T) {
 	var s embassyports.IAgreementState = &mocks.IAgreementState{}
-	if err := s.CheckRunAllowed(context.Background(), "ag-1", time.Now()); !errors.Is(err, embassyports.ErrNotImplemented) {
-		t.Fatalf("err = %v, want ErrNotImplemented", err)
+	if d, err := s.CheckRunAllowed(context.Background(), "ag-1", time.Now()); !errors.Is(err, embassyports.ErrNotImplemented) || d.Allowed {
+		t.Fatalf("decision = %+v, err = %v, want ErrNotImplemented", d, err)
 	}
 }
 
 func TestFnFieldIsUsed(t *testing.T) {
 	var gotID string
 	s := &mocks.IAgreementState{
-		CheckRunAllowedFn: func(_ context.Context, id string, _ time.Time) error {
+		CheckRunAllowedFn: func(_ context.Context, id string, _ time.Time) (embassyports.Decision, error) {
 			gotID = id
-			return embassyports.ErrRunLimitReached
+			return embassyports.Decision{Reason: "run limit reached"}, nil
 		},
 	}
-	if err := s.CheckRunAllowed(context.Background(), "ag-7", time.Now()); !errors.Is(err, embassyports.ErrRunLimitReached) || gotID != "ag-7" {
-		t.Fatalf("err = %v, id = %q", err, gotID)
+	if d, err := s.CheckRunAllowed(context.Background(), "ag-7", time.Now()); err != nil || d.Allowed || gotID != "ag-7" {
+		t.Fatalf("decision = %+v, err = %v, id = %q", d, err, gotID)
 	}
 }
 
@@ -45,12 +45,10 @@ func TestGenericRepoMock(t *testing.T) {
 	}
 }
 
-// A method without results (Lock) and a channel-returning one must not panic.
-func TestNoResultAndZeroValues(t *testing.T) {
-	v := &mocks.IKeyringVault{}
-	v.Lock()
-	if v.Unlocked() {
-		t.Fatal("zero bool expected")
+// A method without error result and a channel-returning one must not panic.
+func TestNoErrorResultAndZeroValues(t *testing.T) {
+	if got := (&mocks.IRepairPrompt{}).BuildRepairPrompt(nil); got != "" {
+		t.Fatal("zero string expected")
 	}
 	ch, cancel := (&mocks.IFinalizedEvents{}).Subscribe(context.Background(), embassyports.EventFilter{})
 	if ch != nil || cancel != nil {

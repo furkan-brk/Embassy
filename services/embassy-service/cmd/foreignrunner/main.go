@@ -25,12 +25,14 @@ import (
 
 	"github.com/agenttale/embassy-service/embassy/foreignrunner"
 	"github.com/agenttale/shared/pkg/config"
+	"github.com/agenttale/shared/pkg/elog"
 	"github.com/agenttale/shared/pkg/httpserver"
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
 )
 
 func main() {
+	elog.Setup("foreignrunner") // JSON logs with redaction (F-FND-04)
 	_ = godotenv.Load()
 	// Deliberately NOT config.Load(): the runner has no DB and no JWT, and Load
 	// refuses to start in production without their settings.
@@ -86,7 +88,7 @@ func main() {
 	if addr == "" {
 		addr = ":" + getenvOr("PORT", "8091")
 	}
-	srv := httpserver.New(addr, r)
+	srv := httpserver.New(addr, elog.Middleware(r))
 
 	// Remove every sandbox before exiting, so a restart never leaks containers.
 	// New's startup sweep is the backstop for a crash that skips this path.

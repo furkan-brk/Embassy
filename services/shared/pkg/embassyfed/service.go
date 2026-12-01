@@ -58,14 +58,12 @@ type Config struct {
 	InboxDir    string
 }
 
-// Service implements pairing, templates, agreements, the peer API
-// (embassyports.IPeerAPI) and the agreement state (IAgreementState).
+// Service implements pairing, templates, agreements and the peer API
+// (embassyports.IPeerAPI); StatePort exposes its agreement checks as
+// embassyports.IAgreementState.
 type Service struct{ cfg Config }
 
-var (
-	_ embassyports.IPeerAPI        = (*Service)(nil)
-	_ embassyports.IAgreementState = (*Service)(nil)
-)
+var _ embassyports.IPeerAPI = (*Service)(nil)
 
 // New returns the service.
 func New(cfg Config) *Service {

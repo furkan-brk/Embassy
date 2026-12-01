@@ -37,7 +37,7 @@ Plan §3.4 yeni `services/embassy-node`, `apps/embassy_app` ve `contracts/embass
 
 ## 5. Bugünkü durum (24 Kasım 2026)
 
-Dalga 1'de uygulandı: `shared/pkg/{canon,cryptox,elog}`, `main_embassy.dart`, `Taskfile.yml`, `embassy-two-node` render profili. Dalga 2'de: `shared/pkg/embassyports` (23 arayüz + mock), `shared/pkg/embassydb` (migration koşucusu, `0001_init.sql`, repository), `shared/pkg/atomicfs`, `shared/pkg/keyring`; `embassyjobs` açılışta `embassydb.Migrate` koşuyor. Mevcut `models.Embassy*` tabloları henüz AutoMigrate'te.
+Dalga 1'de uygulandı: `shared/pkg/{canon,cryptox,elog}`, `main_embassy.dart`, `Taskfile.yml`, `embassy-two-node` render profili. Dalga 2'de: `shared/pkg/embassyports` (25 arayüz: SDD Bölüm 4’ün 22’si + 3 iç arayüz, mock’lar; 1 Ara 2026’da metot düzeyinde SDD’ye eşitlendi), `shared/pkg/embassydb` (migration koşucusu, `0001_init.sql`, repository), `shared/pkg/atomicfs`, `shared/pkg/keyring`; `embassyjobs` açılışta `embassydb.Migrate` koşuyor. Mevcut `models.Embassy*` tabloları henüz AutoMigrate'te.
 
 ## 6. Belge güncellemeleri
 

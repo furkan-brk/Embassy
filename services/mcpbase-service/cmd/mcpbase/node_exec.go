@@ -30,7 +30,7 @@ func vaultReportKey(v *keyring.Vault) ([]byte, error) {
 	if v == nil || !v.Unlocked() {
 		return nil, errVaultLocked
 	}
-	return v.MAC(embassyports.PurposeJWT, []byte(reportSealLabel))
+	return v.MAC(embassyports.PurposeSession, []byte(reportSealLabel))
 }
 
 // cloudProvider: a cloud model needs terms with cloudLlm=true and the Admin

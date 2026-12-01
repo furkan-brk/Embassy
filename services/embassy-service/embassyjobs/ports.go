@@ -16,7 +16,7 @@ import (
 // ScopeVerifier adapts the link-scope provider to embassyports.IToolScopeVerifier
 // (F-FND-02): a remote job's tool is in scope when it is in the effective
 // scope of the link version the job was created under (ADR §4).
-// ScopeContext.JobID is the on-chain job id; PeerWallet, when set, must be
+// CallerContext.JobID is the on-chain job id; PeerWallet, when set, must be
 // the job's counterparty.
 type ScopeVerifier struct {
 	DB     *gorm.DB
@@ -30,24 +30,25 @@ var _ embassyports.IToolScopeVerifier = (*ScopeVerifier)(nil)
 // runs are scoped by the agreement state (F-FED-09).
 var ErrScopeNeedsJob = errors.New("embassyjobs: scope check needs a job id")
 
-func (v *ScopeVerifier) IsToolInScope(ctx context.Context, scope embassyports.ScopeContext, toolName string) (bool, error) {
-	if strings.TrimSpace(scope.JobID) == "" {
-		return false, ErrScopeNeedsJob
+// IsToolInScope implements IToolScopeVerifier (SDD Table 21).
+func (v *ScopeVerifier) IsToolInScope(ctx context.Context, caller embassyports.CallerContext, toolID string) (embassyports.ScopeDecision, error) {
+	if strings.TrimSpace(caller.JobID) == "" {
+		return embassyports.ScopeDecision{}, ErrScopeNeedsJob
 	}
 	jobs := embassydb.NewJobs(v.DB)
-	row, err := jobs.ByChainID(ctx, models.EmbassyJobIn, scope.JobID)
+	row, err := jobs.ByChainID(ctx, models.EmbassyJobIn, caller.JobID)
 	if errors.Is(err, embassydb.ErrNotFound) {
-		row, err = jobs.ByChainID(ctx, models.EmbassyJobOut, scope.JobID)
+		row, err = jobs.ByChainID(ctx, models.EmbassyJobOut, caller.JobID)
 	}
 	if err != nil {
-		return false, err
+		return embassyports.ScopeDecision{}, err
 	}
 	if !common.IsHexAddress(row.Peer) {
-		return false, errors.New("embassyjobs: job row has no valid peer")
+		return embassyports.ScopeDecision{}, errors.New("embassyjobs: job row has no valid peer")
 	}
 	peer := common.HexToAddress(row.Peer)
-	if scope.PeerWallet != "" && !strings.EqualFold(scope.PeerWallet, peer.Hex()) {
-		return false, nil
+	if caller.PeerWallet != "" && !strings.EqualFold(caller.PeerWallet, peer.Hex()) {
+		return embassyports.ScopeDecision{Reason: "caller is not the job's counterparty"}, nil
 	}
 	from, to := peer, v.Self // inbound: the peer's link to us
 	if row.Direction == models.EmbassyJobOut {
@@ -55,7 +56,10 @@ func (v *ScopeVerifier) IsToolInScope(ctx context.Context, scope embassyports.Sc
 	}
 	tools, err := v.Scopes.EffectiveScope(ctx, from, to, row.LinkVersion)
 	if err != nil {
-		return false, err
+		return embassyports.ScopeDecision{}, err
 	}
-	return slices.Contains(tools, toolName), nil
+	if !slices.Contains(tools, toolID) {
+		return embassyports.ScopeDecision{Reason: "tool is not in the link's effective scope"}, nil
+	}
+	return embassyports.ScopeDecision{InScope: true}, nil
 }

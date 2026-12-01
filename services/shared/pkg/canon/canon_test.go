@@ -40,7 +40,9 @@ type vectorFile struct {
 	} `json:"audit_chain"`
 }
 
-var vectorPath = filepath.Join("testdata", "vectors.json")
+// vectorPath is the one vector file Go, Hardhat and Dart read (F-FND-05):
+// contracts/test/vectors/canon.json, next to the other contract vectors.
+var vectorPath = filepath.Join("..", "..", "..", "..", "contracts", "test", "vectors", "canon.json")
 
 func loadVectors(t *testing.T) vectorFile {
 	t.Helper()

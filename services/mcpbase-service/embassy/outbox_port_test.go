@@ -18,18 +18,42 @@ func TestOutboxPort_ListAndRetry(t *testing.T) {
 		}
 	}
 	p := OutboxPort{Store: s}
-	all, err := p.ListEnvelopes(ctx, embassyports.EnvelopeFilter{})
-	if err != nil || len(all) != 4 {
+	allPage, err := p.ListEnvelopes(ctx, embassyports.EnvelopeFilter{})
+	all := allPage.Items
+	if err != nil || len(all) != 4 || allPage.Next != "" {
 		t.Fatalf("all = %d %v (pending approval must not be in the outbox)", len(all), err)
 	}
-	dead, _ := p.ListEnvelopes(ctx, embassyports.EnvelopeFilter{Status: "dead"})
+	deadPage, _ := p.ListEnvelopes(ctx, embassyports.EnvelopeFilter{Status: "dead"})
+	dead := deadPage.Items
 	if len(dead) != 1 || dead[0].EnvelopeID != "r-dead" || dead[0].IdempotencyKey != "r-dead" {
 		t.Fatalf("dead = %+v", dead)
 	}
-	if one, _ := p.ListEnvelopes(ctx, embassyports.EnvelopeFilter{Limit: 1}); len(one) != 1 {
-		t.Fatalf("limit ignored: %d", len(one))
+	one, _ := p.ListEnvelopes(ctx, embassyports.EnvelopeFilter{Limit: 1})
+	if len(one.Items) != 1 || one.Next != one.Items[0].EnvelopeID {
+		t.Fatalf("limit ignored: %+v", one)
 	}
-	if err := p.RetryEnvelope(ctx, "r-done"); !errors.Is(err, embassyports.ErrConflict) {
+	// Paging with the cursor walks every envelope exactly once.
+	seen := map[string]bool{}
+	for f := (embassyports.EnvelopeFilter{Limit: 1}); ; {
+		pg, err := p.ListEnvelopes(ctx, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range pg.Items {
+			if seen[e.EnvelopeID] {
+				t.Fatalf("envelope %s twice", e.EnvelopeID)
+			}
+			seen[e.EnvelopeID] = true
+		}
+		if pg.Next == "" {
+			break
+		}
+		f.Cursor = pg.Next
+	}
+	if len(seen) != 4 {
+		t.Fatalf("paged %d envelopes, want 4", len(seen))
+	}
+	if err := p.RetryEnvelope(ctx, "r-done"); !errors.Is(err, embassyports.ErrInvalidState) {
 		t.Fatalf("retry acked: %v", err)
 	}
 	if err := p.RetryEnvelope(ctx, "missing"); !errors.Is(err, embassyports.ErrNotFound) {

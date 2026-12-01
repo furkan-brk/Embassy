@@ -2,6 +2,8 @@ package chain
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -72,22 +74,45 @@ func TestRegistryPort_FinalizedReads(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, ok)
 
-	rec, err := p.Node(ctx, node.Hex())
+	rec, err := p.GetNode(ctx, node.Hex())
 	require.NoError(t, err)
 	require.Equal(t, embassyports.NodeRecord{Node: strings.ToLower(node.Hex()), Owner: strings.ToLower(owner.Hex()),
 		EncPubKey: "07" + strings.Repeat("0", 62), BlobEndpoint: "https://a.invalid/blobs", DisplayName: "Node A", Frozen: true}, rec)
-	_, err = p.Node(ctx, unknown.Hex())
+	_, err = p.GetNode(ctx, unknown.Hex())
 	require.ErrorIs(t, err, embassyports.ErrNotFound)
 
 	for _, bad := range []func() error{
 		func() error { _, e := p.OwnerOf(ctx, "nope"); return e },
 		func() error { _, e := p.IsOfficer(ctx, "nope", officer.Hex()); return e },
 		func() error { _, e := p.IsOfficer(ctx, node.Hex(), "nope"); return e },
-		func() error { _, e := p.Node(ctx, "nope"); return e },
+		func() error { _, e := p.GetNode(ctx, "nope"); return e },
 	} {
 		require.Error(t, bad())
 	}
 	for _, b := range blocks {
 		require.Equal(t, "finalized", b)
+	}
+}
+
+// The transaction methods are declared (SDD Table 29) but not wired to the
+// chain_tasks queue yet; GetAgreement needs the agreements client.
+func TestRegistryPort_UnwiredMethods(t *testing.T) {
+	ctx := context.Background()
+	p := RegistryPort{}
+	if _, err := p.GetAgreement(ctx, "0x"+strings.Repeat("11", 32)); !errors.Is(err, embassyports.ErrRPCUnavailable) {
+		t.Fatalf("GetAgreement without client: %v", err)
+	}
+	calls := map[string]func() error{
+		"RegisterNode":       func() error { _, e := p.RegisterNode(ctx, embassyports.NodeRegistration{}); return e },
+		"UpdateNode":         func() error { _, e := p.UpdateNode(ctx, embassyports.NodeRegistration{}); return e },
+		"SubmitProposal":     func() error { _, e := p.SubmitProposal(ctx, embassyports.ProposalTx{}); return e },
+		"SubmitDecision":     func() error { _, e := p.SubmitDecision(ctx, "x", embassyports.DecisionAccept, nil); return e },
+		"SubmitCancellation": func() error { _, e := p.SubmitCancellation(ctx, "x", embassyports.CancelWithdraw); return e },
+		"SubmitLinkOrJob":    func() error { _, e := p.SubmitLinkOrJob(ctx, embassyports.LinkOrJobOp{}); return e },
+	}
+	for name, call := range calls {
+		if err := call(); !errors.Is(err, embassyports.ErrNotImplemented) {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }

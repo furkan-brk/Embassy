@@ -28,12 +28,14 @@ import (
 
 	"github.com/agenttale/embassy-service/embassy/stdiorunner"
 	"github.com/agenttale/shared/pkg/config"
+	"github.com/agenttale/shared/pkg/elog"
 	"github.com/agenttale/shared/pkg/httpserver"
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
 )
 
 func main() {
+	elog.Setup("stdiorunner") // JSON logs with redaction (F-FND-04)
 	_ = godotenv.Load()
 	// Deliberately NOT config.Load(): the runner has no DB and no JWT, and Load
 	// refuses to start in production without their settings. It takes only the
@@ -85,7 +87,7 @@ func main() {
 	if addr == "" {
 		addr = ":" + getenvOr("PORT", "8090")
 	}
-	srv := httpserver.New(addr, r)
+	srv := httpserver.New(addr, elog.Middleware(r))
 
 	// Force-remove every sandbox before exiting, so a restart never leaks
 	// containers. NewManager's startup sweep is the backstop for a crash that

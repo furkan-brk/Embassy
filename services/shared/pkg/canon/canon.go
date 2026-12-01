@@ -7,7 +7,16 @@
 // ECMAScript JSON.stringify, and numbers printed with the ECMAScript
 // Number.prototype.toString algorithm on IEEE-754 doubles. Arrays keep their
 // order. Go, the Hardhat tests (JS) and Dart read the same vectors
-// (testdata/vectors.json) to prove they produce identical bytes.
+// (contracts/test/vectors/canon.json) to prove they produce identical bytes.
+//
+// Every JSON value that is hashed or signed goes through this package:
+// templateHash, termsHash, scope, report content, audit entries and the
+// signed audit export (hashes.go). The one deliberate exception is the
+// envelope AAD (shared/pkg/embassycrypto/aad.go): it is a fixed-width binary
+// layout (version, chainId, addresses, ids, tag), not JSON, so it has no
+// canonical-form ambiguity to remove. chain.ScopeCanonicalJSON builds the
+// {"tools":…,"v":1} object by hand but escapes and sorts through this
+// package, and hashes with keccak256 for the contract.
 package canon
 
 import (

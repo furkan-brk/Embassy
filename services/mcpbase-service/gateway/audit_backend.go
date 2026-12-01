@@ -17,17 +17,17 @@ import (
 type AuditBackend interface {
 	Append(ctx context.Context, rec embassyports.AuditRecord) (embassyports.AuditEntry, error)
 	After(ctx context.Context, after int64, limit int) ([]embassyports.AuditEntry, error)
-	Query(ctx context.Context, q embassyports.AuditQuery) ([]embassyports.AuditEntry, error)
+	Query(ctx context.Context, q embassyports.AuditFilter) ([]embassyports.AuditEntry, error)
 }
 
 // AuditIntegrity verifies the chain and produces signed exports (F-STO-07/09).
 // The node binds it to the log, the keyring signer and the chain reader.
 type AuditIntegrity interface {
-	Verify(ctx context.Context, fromIdx, toIdx int64) (embassyports.AuditVerifyResult, error)
+	Verify(ctx context.Context, fromIdx, toIdx int64) (embassyports.IntegrityReport, error)
 	// ChainCheck compares the newest anchor with EmbassyAgreements.lastAuditHead;
 	// ok=false when the node has no chain configured.
 	ChainCheck(ctx context.Context) (result any, match bool, ok bool, err error)
-	ExportSigned(ctx context.Context, q embassyports.AuditQuery, format string) (any, error)
+	ExportSigned(ctx context.Context, q embassyports.AuditFilter, format string) (any, error)
 }
 
 // replayLimit bounds one SSE replay / dashboard list read.

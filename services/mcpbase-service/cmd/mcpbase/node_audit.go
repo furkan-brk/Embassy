@@ -131,7 +131,7 @@ type nodeIntegrity struct{ n *nodeAPI }
 
 var _ gateway.AuditIntegrity = nodeIntegrity{}
 
-func (i nodeIntegrity) Verify(ctx context.Context, from, to int64) (embassyports.AuditVerifyResult, error) {
+func (i nodeIntegrity) Verify(ctx context.Context, from, to int64) (embassyports.IntegrityReport, error) {
 	return i.n.auditLog.Verify(ctx, from, to)
 }
 
@@ -153,7 +153,7 @@ func (i nodeIntegrity) ChainCheck(ctx context.Context) (any, bool, bool, error) 
 	return chk, chk.Match, true, nil
 }
 
-func (i nodeIntegrity) ExportSigned(ctx context.Context, q embassyports.AuditQuery, format string) (any, error) {
+func (i nodeIntegrity) ExportSigned(ctx context.Context, q embassyports.AuditFilter, format string) (any, error) {
 	if i.n.wizard == nil || i.n.wizard.Vault() == nil || !i.n.wizard.Vault().Unlocked() {
 		return nil, gateway.NewCatalogError(gateway.ErrCodeVaultLocked, "signed export needs the unlocked vault")
 	}

@@ -68,7 +68,8 @@ Plan §15'teki "~800 satır, 4–5 gün" tahmini **sıfırdan yazılan bir node*
 3. grep 'replace github.com/ethereum/go-ethereum' */go.mod               → bulunursa FAIL   (L1)
 4. test -f THIRD_PARTY_NOTICES.md                                        → yoksa FAIL       (L3)
 5. Flutter: dart pub deps + license_checker aynı izinli liste (istisnasız)
-6. contracts: license-checker --onlyAllow "MIT;BSD-2-Clause;BSD-3-Clause;Apache-2.0;ISC" --production
+6. contracts: license-checker --onlyAllow "MIT;BSD-2-Clause;BSD-3-Clause;Apache-2.0;ISC;0BSD" --production --excludePrivatePackages
+   (0BSD eklendi 1 Ara 2026: `tslib`, ethers bağımlılığı; 0BSD atıf bile istemez, listedekilerden daha serbesttir)
 ```
 
 ### 4.3 Yayılmayı sınırlama (ileride A'ya geçişi ucuz tutmak için)

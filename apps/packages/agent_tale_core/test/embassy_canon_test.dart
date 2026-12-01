@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 // (services/shared/pkg/canon) and JS (contracts/test) for the shared vectors.
 void main() {
   final vectors = jsonDecode(File(
-    '../../../services/shared/pkg/canon/testdata/vectors.json',
+    '../../../contracts/test/vectors/canon.json',
   ).readAsStringSync()) as Map<String, dynamic>;
 
   List<int> sha(String s) => sha256.convert(utf8.encode(s)).bytes;

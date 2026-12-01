@@ -43,7 +43,7 @@ var aad = []byte("embassy-keyring-v1")
 var Purposes = []embassyports.KeyPurpose{
 	embassyports.PurposePeerSigning,
 	embassyports.PurposeEnvelope,
-	embassyports.PurposeJWT,
+	embassyports.PurposeSession,
 	embassyports.PurposeWallet,
 }
 
@@ -129,9 +129,9 @@ func (v *Vault) newKey(p embassyports.KeyPurpose) ([]byte, error) {
 	return b, nil
 }
 
-// Unlock opens the sealed file. A wrong passphrase returns
-// embassyports.ErrPassphraseIncorrect.
-func (v *Vault) Unlock(_ context.Context, passphrase []byte) error {
+// UnsealNodeKey opens the sealed file (SDD Table 35). A wrong passphrase
+// returns embassyports.ErrPassphraseIncorrect.
+func (v *Vault) UnsealNodeKey(_ context.Context, passphrase []byte) error {
 	sealed, err := os.ReadFile(v.path)
 	if errors.Is(err, os.ErrNotExist) {
 		return ErrNoVault
@@ -178,7 +178,7 @@ func (v *Vault) ChangePassphrase(ctx context.Context, oldPass, newPass []byte) e
 	if len(newPass) < MinPassphraseLen {
 		return ErrPassphraseShort
 	}
-	if err := v.Unlock(ctx, oldPass); err != nil {
+	if err := v.UnsealNodeKey(ctx, oldPass); err != nil {
 		return err
 	}
 	v.mu.Lock()
@@ -198,7 +198,7 @@ func (v *Vault) withKey(p embassyports.KeyPurpose, fn func(k []byte) error) erro
 	v.mu.RLock()
 	defer v.mu.RUnlock()
 	if v.keys == nil {
-		return embassyports.ErrVaultLocked
+		return embassyports.ErrSealed
 	}
 	k, ok := v.keys[p]
 	if !ok {
@@ -252,8 +252,13 @@ func (v *Vault) Address() (string, error) {
 	return crypto.PubkeyToAddress(*k).Hex(), nil
 }
 
-// Sign signs msg with the Ed25519 peer key (F-FED-01).
+// Sign signs msg with the key of purpose p (SDD Table 35): Ed25519 with the
+// peer key (peer requests and exports, F-FED-01) or HMAC-SHA256 with the
+// session key (F-GW-02).
 func (v *Vault) Sign(p embassyports.KeyPurpose, msg []byte) ([]byte, error) {
+	if p == embassyports.PurposeSession {
+		return v.MAC(p, msg)
+	}
 	if p != embassyports.PurposePeerSigning {
 		return nil, ErrWrongPurpose
 	}
@@ -272,7 +277,7 @@ func (v *Vault) Sign(p embassyports.KeyPurpose, msg []byte) ([]byte, error) {
 
 // MAC is HMAC-SHA256 with the JWT key (F-GW-02).
 func (v *Vault) MAC(p embassyports.KeyPurpose, msg []byte) ([]byte, error) {
-	if p != embassyports.PurposeJWT {
+	if p != embassyports.PurposeSession {
 		return nil, ErrWrongPurpose
 	}
 	var out []byte
@@ -285,15 +290,12 @@ func (v *Vault) MAC(p embassyports.KeyPurpose, msg []byte) ([]byte, error) {
 	return out, err
 }
 
-// SharedSecret is X25519(envelope key, peerPublic); low-order points are
-// rejected (F-DLV-04).
-func (v *Vault) SharedSecret(p embassyports.KeyPurpose, peerPublic []byte) ([]byte, error) {
-	if p != embassyports.PurposeEnvelope {
-		return nil, ErrWrongPurpose
-	}
+// SharedSecret is X25519(envelope key, ephemeralPublicKey); low-order
+// points are rejected (F-DLV-04).
+func (v *Vault) SharedSecret(ephemeralPublicKey []byte) ([]byte, error) {
 	var out []byte
-	err := v.withKey(p, func(k []byte) error {
-		s, err := cryptox.X25519(k, peerPublic)
+	err := v.withKey(embassyports.PurposeEnvelope, func(k []byte) error {
+		s, err := cryptox.X25519(k, ephemeralPublicKey)
 		out = s
 		return err
 	})
@@ -312,6 +314,18 @@ func (v *Vault) SignTransaction(digest [32]byte) ([]byte, error) {
 		})
 	})
 	return sig, err
+}
+
+// RotateKeys (SDD Table 35) is not implemented yet: re-sealing new keys
+// needs the passphrase, which the vault does not keep, and the new key
+// version must be queued as updateNode through the chain worker. Until then
+// an administrator rotates by re-initialising the node. It returns
+// ErrSealed when sealed and embassyports.ErrNotImplemented otherwise.
+func (v *Vault) RotateKeys(_ context.Context, _ embassyports.RotationReason) (int, error) {
+	if !v.Unlocked() {
+		return 0, embassyports.ErrSealed
+	}
+	return 0, embassyports.ErrNotImplemented
 }
 
 // ─── never print key material

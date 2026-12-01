@@ -3,7 +3,7 @@
 ///
 /// Kept byte-identical with the Go implementation
 /// (`services/shared/pkg/canon`) and the Hardhat helper through the shared
-/// vector file `services/shared/pkg/canon/testdata/vectors.json`.
+/// vector file `contracts/test/vectors/canon.json`.
 ///
 /// Dart's `double.toString()` and `jsonEncode` differ from ECMAScript (e.g.
 /// `100.0`), so numbers and strings are written here explicitly.

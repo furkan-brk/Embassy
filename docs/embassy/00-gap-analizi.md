@@ -24,7 +24,7 @@ Plan v1.1 notu (§0) "gap analizi bitene kadar yeni modül açılmasın" diyor. 
 |---|---|---|---|
 | Depolama | SQLite + 20 tablo (§4) | Federasyon işçisi Postgres/GORM (`EmbassyJob`, `EmbassyLink`, `EmbassyAudit`, `EmbassyNodeKey`); on-prem düğüm veritabanısız dosya deposu (`mcpbase-service/embassy/store.go` `NewFileStore`, atomik `writeJSONAtomic`); SQLite yalnız test bağımlılığı | **ADR-K13:** Postgres/GORM kalır, sürümlü SQL migration |
 | Modül yerleşimi | `services/embassy-node` + `ports` paketi (§3.4) | İki servise bölünmüş (embassyjobs platformda, runner mcpbase'de) | **ADR-K13:** mevcut servisler genişler; `ports` → `shared/pkg/embassyports` |
-| Anahtar yönetimi | Tek KeyringVault (Argon2id KEK) | X25519 anahtarları `embassycrypto.Keyring` + `EMBASSY_KEY_ENCRYPTION_KEY` ile mühürlü (`SealPrivateKey`); cüzdan anahtarı ayrı chain worker'da (`chaintq`, `.env.chain`) | F-STO-05 KeyringVault, `shared/pkg/cryptox` üzerine (dalga 2) |
+| Anahtar yönetimi | Tek KeyringVault (Argon2id KEK) | X25519 anahtarları `embassycrypto.Keyring` + `EMBASSY_KEY_ENCRYPTION_KEY` ile mühürlü (`SealPrivateKey`); cüzdan anahtarı ayrı chain worker'da (`chaintq`, `.env.chain`) | **ADR-K18:** düğümde tek `keyring.Vault` (F-STO-05, v3.210–v3.211); platform işçisi env ile mühürlü kalır |
 | Onay kimliği | Officer EIP-191 / EIP-712 imzası | Inbound iş onayı `ADMIN_WALLETS` operatörü (`embassyjobs/handler.go`); rapor onayı `MCP_ADMIN_TOKEN` ile admin MCP aracı (`approveReport`); imza yok | **ADR-K14:** kademeli geçiş |
 
 ## 3. F-kodu → durum (6 Kasım 2026)
@@ -60,13 +60,13 @@ Not: TUI tarafında federasyon konsolu var (`apps/tui/src/ui/federation.rs`, `ap
 | F-kodu | 6 Kas | 24 Kas | Nerede |
 |---|---|---|---|
 | F-FND-01 iskelet | YOK | KISMEN — ADR-K13, `Taskfile.yml`, `dev/embassy/.env.example`, `main_embassy.dart`; ekip onayı (2 onay) yok | dalga 1 |
-| F-FND-03 yapılandırma | KISMEN | KISMEN+ — `EMBASSY_CONFIG` YAML, env > YAML > varsayılan, sırlar reddedilir | dalga 1 |
+| F-FND-03 yapılandırma | KISMEN | VAR — düğüm için `EMBASSY_CONFIG` YAML, env > YAML > varsayılan, sırlar reddedilir; platform işçisi (`embassysvc`, `embassyjobs`) yalnız env (bilinçli: ortak `shared/pkg/config`) | dalga 1 |
 | F-FND-04 log | KISMEN | VAR — `shared/pkg/elog`, sentinel testi | dalga 1 |
 | F-FND-05 kanonik form | KISMEN | VAR — `shared/pkg/canon` + `cryptox`, Go / JS / Dart vektörleri | dalga 1 |
 | F-FND-06 CI | VAR | VAR+ — coverage tabanı, slither job'u, ADR-K03 kuralları, NOTICES + `/licenses/` | dalga 1 |
 | F-FND-07 WMS sim | YOK | VAR — Go stdlib, OAS 3.1, sahte PII, 200 sentinel | #116, #121, dalga 1 |
 | F-FND-08 iki düğüm | KISMEN | KISMEN+ — `embassy-two-node` render profili, dev CA, TLS; canlı kalkış denenmedi | #121, dalga 1 |
-| F-FND-09 ADR'ler | KISMEN | VAR — ADR-K04..K14 | dalga 1 |
+| F-FND-09 ADR'ler | KISMEN | VAR — ADR-K04..K18 (K15–K17 ve K18 1 Ara 2026’da S0 kuralıyla kabul) | dalga 1, EPIC 0 kapanışı |
 | F-GW-01..10 gateway | YOK / KISMEN | KISMEN — `mcpbase-service/gateway` + binary bağlantısı; zincir rolü, KeyringVault, hash audit bekliyor | #117, #119, #120 |
 | F-EXE-01 LLM | KISMEN | KISMEN+ — `FromNodeEnv` bulut kapısı | #116, #119, #121 |
 | F-EXE-05 doğrulayıcı | YOK | KISMEN — JSON Schema 2020-12 + CSV | #116, #121 |
