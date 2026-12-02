@@ -184,6 +184,33 @@ func (n *nodeAPI) wireAdminAudit(admin *embassy.AdminHandler) {
 			return ports.Audit.ExportSigned(ctx, "admin-mcp", args)
 		},
 	)
+	if n.db != nil {
+		admin.SetBackupHandlers(n.backupWithDB(admin), nil) // restore stays the built-in file-state restore
+	}
+}
+
+// backupWithDB is the online backup with a database (F-STO-11): the file
+// state goes to dest as before and the database to dest + ".db.json"
+// (embassydb.Backup, one consistent snapshot). The database is restored
+// offline into an empty database: embassyrestore -src <dest>.db.json.
+func (n *nodeAPI) backupWithDB(admin *embassy.AdminHandler) func(context.Context, string) (any, error) {
+	return func(ctx context.Context, dest string) (any, error) {
+		state, err := admin.BackupStateFile(dest)
+		if err != nil {
+			return nil, err
+		}
+		dbPath := dest + ".db.json"
+		m, err := embassydb.BackupFile(ctx, n.db, dbPath)
+		if err != nil {
+			return nil, fmt.Errorf("database backup: %w", err)
+		}
+		n.audit.RecordAudit(ctx, gateway.AuditEvent{EventType: "BACKUP_CREATED", Actor: "admin-mcp",
+			PayloadRefs: map[string]string{"audit_head_idx": fmt.Sprint(m.AuditHeadIdx), "tables_sha256": m.TablesSHA256}})
+		return map[string]any{"state": state, "database": map[string]any{
+			"dest": dbPath, "schema_version": m.SchemaVersion, "audit_head_idx": m.AuditHeadIdx,
+			"audit_head_hash": m.AuditHeadHash, "last_anchor_idx": m.LastAnchorIdx, "tables": m.Tables,
+			"tables_sha256": m.TablesSHA256}}, nil
+	}
 }
 
 // withDBProbe reports the audit database in /health (F-GW-06): down when the

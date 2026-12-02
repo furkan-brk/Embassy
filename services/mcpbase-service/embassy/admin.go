@@ -438,16 +438,27 @@ func (h *AdminHandler) backupState(ctx context.Context, args map[string]any) (*m
 		}
 		return jsonResult(res)
 	}
+	res, err := h.BackupStateFile(dest)
+	if err != nil {
+		return mcp.TextResult(err.Error(), true), nil
+	}
+	return jsonResult(res)
+}
+
+// BackupStateFile writes the file-store snapshot (assignments and reports)
+// to dest atomically. Custom backup handlers call it to keep the file state
+// next to their own (database) dump.
+func (h *AdminHandler) BackupStateFile(dest string) (map[string]any, error) {
 	if h.store == nil {
-		return mcp.TextResult("no state store configured", true), nil
+		return nil, errors.New("no state store configured")
 	}
 	assignments, err := h.store.LoadAssignments()
 	if err != nil {
-		return mcp.TextResult("loading assignments for backup failed: "+err.Error(), true), nil
+		return nil, fmt.Errorf("loading assignments for backup failed: %w", err)
 	}
 	reports, err := h.store.ListReports(nil)
 	if err != nil {
-		return mcp.TextResult("listing reports for backup failed: "+err.Error(), true), nil
+		return nil, fmt.Errorf("listing reports for backup failed: %w", err)
 	}
 	snap := backupSnapshot{
 		Version:     1,
@@ -456,14 +467,14 @@ func (h *AdminHandler) backupState(ctx context.Context, args map[string]any) (*m
 		Reports:     reports,
 	}
 	if err := writeJSONAtomic(dest, snap); err != nil {
-		return mcp.TextResult("writing backup snapshot failed: "+err.Error(), true), nil
+		return nil, fmt.Errorf("writing backup snapshot failed: %w", err)
 	}
-	return jsonResult(map[string]any{
+	return map[string]any{
 		"dest":         dest,
 		"assignments":  len(assignments),
 		"reports":      len(reports),
 		"backed_up_at": snap.BackedUpAt.Format(time.RFC3339),
-	})
+	}, nil
 }
 
 func (h *AdminHandler) restoreState(ctx context.Context, args map[string]any) (*mcp.CallResult, error) {

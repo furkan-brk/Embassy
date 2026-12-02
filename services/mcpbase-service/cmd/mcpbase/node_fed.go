@@ -165,6 +165,7 @@ func (n *nodeAPI) startFederation(ctx context.Context) error {
 			}
 		}
 	}()
+	go runInboxSweeper(ctx, svc, inboundTTLFromEnv(), time.Hour)
 	n.fed = svc
 	n.peerClient = client
 	n.peerServer = embassyfed.NewServer(embassyfed.ServerConfig{DB: n.db, Registry: cs.reader, API: svc, Self: self})
