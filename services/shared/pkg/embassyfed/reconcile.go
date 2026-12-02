@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/agenttale/shared/pkg/canon"
 	"github.com/agenttale/shared/pkg/embassyports"
@@ -66,9 +67,56 @@ func localStatus(chainStatus string, validUntilMs, nowMs int64) string {
 	return string(embassyports.AgreementProposed)
 }
 
+// CancelWindow is the contract's CANCEL_WINDOW: a cancellation request
+// lapses unless the other party also asks within it (ADR-K16 §2.5).
+const CancelWindow = 14 * 24 * time.Hour
+
+// chainNowMs is the clock agreement expiry is judged on: the timestamp of
+// the last finalized block the listener processed, as the contract judges
+// it (F-FED-08). Before the listener has recorded one, the node clock.
+func (s *Service) chainNowMs(ctx context.Context) int64 {
+	var ts int64
+	s.cfg.DB.WithContext(ctx).Raw(`SELECT COALESCE(MAX(finalized_block_time), 0) FROM embassy_chain_checkpoint`).Scan(&ts)
+	if ts <= 0 {
+		return s.now().UnixMilli()
+	}
+	return ts * 1000
+}
+
+// cancelRequests reads the finalized cancellation requests of one agreement:
+// parties (sorted, comma separated) and when the window of the first one
+// ends (unix ms; 0 = none).
+func (s *Service) cancelRequests(ctx context.Context, id string) (string, int64) {
+	var reqs []struct {
+		ByAddr      string `gorm:"column:by_addr"`
+		RequestedAt int64  `gorm:"column:requested_at"`
+	}
+	s.cfg.DB.WithContext(ctx).Raw(`SELECT by_addr, requested_at FROM embassy_chain_cancel_requests WHERE agreement_id = ?
+		ORDER BY by_addr`, id).Scan(&reqs)
+	if len(reqs) == 0 {
+		return "", 0
+	}
+	by := make([]string, 0, len(reqs))
+	first := int64(0)
+	for _, r := range reqs {
+		by = append(by, r.ByAddr)
+		if r.RequestedAt > 0 && (first == 0 || r.RequestedAt < first) {
+			first = r.RequestedAt
+		}
+	}
+	ends := int64(0)
+	if first > 0 {
+		ends = first*1000 + CancelWindow.Milliseconds()
+	}
+	return strings.Join(by, ","), ends
+}
+
 // Reconcile applies the finalized projection to every agreement of this
 // node, verifies pending terms first, and audits each status change.
 func (s *Service) Reconcile(ctx context.Context) error {
+	if err := s.ExpirePairings(ctx); err != nil {
+		return err
+	}
 	if err := s.VerifyPending(ctx); err != nil {
 		return err
 	}
@@ -76,7 +124,7 @@ func (s *Service) Reconcile(ctx context.Context) error {
 	if err := s.cfg.DB.WithContext(ctx).Find(&rows).Error; err != nil {
 		return err
 	}
-	nowMs := s.now().UnixMilli()
+	nowMs := s.chainNowMs(ctx)
 	for _, r := range rows {
 		var c chainAgreementRow
 		found := s.cfg.DB.WithContext(ctx).Where("agreement_id = ?", r.AgreementID).Limit(1).Find(&c).RowsAffected == 1
@@ -96,18 +144,21 @@ func (s *Service) Reconcile(ctx context.Context) error {
 		} else {
 			next.ChainStatus = ""
 		}
+		next.CancelRequestedBy, next.CancelWindowEndsAt = s.cancelRequests(ctx, r.AgreementID)
 		next.Status = localStatus(next.ChainStatus, next.ValidUntil, nowMs)
 		if next.RunsConfirmed > next.RunsApproved {
 			next.RunsApproved = next.RunsConfirmed // CHECK runs_confirmed <= runs_approved
 		}
 		if next.Status == r.Status && next.ChainStatus == r.ChainStatus && next.RunsConfirmed == r.RunsConfirmed &&
-			next.DecisionTx == r.DecisionTx && next.CancelTx == r.CancelTx && next.ProposeTx == r.ProposeTx {
+			next.DecisionTx == r.DecisionTx && next.CancelTx == r.CancelTx && next.ProposeTx == r.ProposeTx &&
+			next.CancelRequestedBy == r.CancelRequestedBy && next.CancelWindowEndsAt == r.CancelWindowEndsAt {
 			continue
 		}
 		res := s.cfg.DB.WithContext(ctx).Model(&agreementRow{}).Where("agreement_id = ? AND version = ?", r.AgreementID, r.Version).
 			Updates(map[string]any{"status": next.Status, "chain_status": next.ChainStatus, "runs_confirmed": next.RunsConfirmed,
 				"runs_approved": next.RunsApproved, "decision_tx": next.DecisionTx, "cancel_tx": next.CancelTx,
-				"propose_tx": next.ProposeTx, "version": r.Version + 1})
+				"propose_tx": next.ProposeTx, "cancel_requested_by": next.CancelRequestedBy,
+				"cancel_window_ends_at": next.CancelWindowEndsAt, "version": r.Version + 1})
 		if res.Error != nil {
 			return res.Error
 		}
@@ -117,6 +168,11 @@ func (s *Service) Reconcile(ctx context.Context) error {
 		if next.Status != r.Status {
 			s.audit(ctx, statusEvent(next.Status, next.ChainStatus), "chain", map[string]string{"agreement": "0x" + r.AgreementID,
 				"from": r.Status, "to": next.Status, "chain_status": next.ChainStatus})
+		}
+		if s.cfg.OnStatus != nil && (next.Status != r.Status || next.ChainStatus != r.ChainStatus ||
+			next.CancelRequestedBy != r.CancelRequestedBy) {
+			next.Version = r.Version + 1
+			s.cfg.OnStatus(ctx, next.view())
 		}
 	}
 	return nil
@@ -176,8 +232,25 @@ func (s *Service) VerifyPending(ctx context.Context) error {
 			reason = "validUntil/maxRuns differ from the finalized proposal"
 		}
 		if reason != "" {
-			s.cfg.DB.WithContext(ctx).Model(&pendingRow{}).Where("agreement_id = ?", p.AgreementID).
-				Updates(map[string]any{"state": "mismatch", "reason": reason})
+			// Tell the requester (UC-08 E1): the ACK of the terms message may
+			// already have gone out before the proposal was finalized.
+			err := s.cfg.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+				if err := tx.Model(&pendingRow{}).Where("agreement_id = ? AND state = ?", p.AgreementID, "waiting").
+					Updates(map[string]any{"state": "mismatch", "reason": reason}).Error; err != nil {
+					return err
+				}
+				peer, err := GetPeer(ctx, tx, p.FromPeer)
+				if err != nil || peer == nil || peer.Endpoint == "" {
+					return err
+				}
+				_, err = Enqueue(tx, p.FromPeer, peer.Endpoint, kindTermsMismatch,
+					mismatchBody{AgreementID: "0x" + p.AgreementID, Reason: reason})
+				return err
+			})
+			if err != nil {
+				return err
+			}
+			s.notify()
 			s.audit(ctx, EvAgreementMismatch, p.FromPeer, map[string]string{"agreement": "0x" + p.AgreementID,
 				"peer": p.FromPeer, "reason": reason, "code": "TERMS_MISMATCH"})
 			continue

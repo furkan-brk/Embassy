@@ -186,8 +186,11 @@ func TestServer_RejectsBadRequests(t *testing.T) {
 	if c := call(signedReq(t, a, "POST", "/peer/v1/messages", []byte(`{"message_id":"m2","kind":"x"}`), now, same)); c != 409 {
 		t.Fatalf("replayed nonce = %d", c)
 	}
-	if c := call(signedReq(t, a, "POST", "/peer/v2/messages", body, now, nonce())); c != 404 {
-		t.Fatalf("v2 = %d", c)
+	if c := call(signedReq(t, a, "POST", "/peer/v2/messages", body, now, nonce())); c != 400 {
+		t.Fatalf("v2 = %d, want 400 UNSUPPORTED_VERSION", c)
+	}
+	if c := call(signedReq(t, a, "POST", "/other/messages", body, now, nonce())); c != 404 {
+		t.Fatalf("non-peer path = %d", c)
 	}
 	if api.calls.Load() != 1 {
 		t.Fatalf("API reached %d times, want 1", api.calls.Load())

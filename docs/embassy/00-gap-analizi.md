@@ -122,3 +122,27 @@ Hâlâ en büyük boşluk aynı: anlaşma katmanı (EPIC 5 F-FED-01..10, F-CHN-0
 | F-MCP-08 Pathfinder | KISMEN | TAMAM — tarama aralığı `ALLOWED_TOOL_CIDRS` içinde olmalı (değilse `ErrRangeNotAllowed`, açılışta `CONFIG_INVALID`), allow-list'i artık genişletmiyor; Docker'a toptan RFC1918 izni kalktı; dashboard isteği `cidrs` / `use_docker` alıyor, `CandidateSpec` dönüyor | `pathfinder/engine.go`, `cmd/mcpbase/main.go` |
 
 Kapsam dışı: Flutter "MCP Tools" ekranı (F-UI-06, EPIC 8) bu uç noktaları henüz kullanmıyor.
+
+## 10. Güncelleme — 2 Aralık 2026 (EPIC 5 kapanışı, anlaşma ve federasyon)
+
+Kararlar ADR-K19'da. Kodun hepsi düğümde (`mcpbase-service`) çalışıyor; platformdaki `embassyjobs` davranışı değişmedi.
+
+| F-kodu | Önce | 2 Ara | Nerede |
+|---|---|---|---|
+| F-FED-01 peer sunucusu | KISMEN | VAR — 2 MiB, 10 dk nonce, `/peer/vN≠1` → 400 `UNSUPPORTED_VERSION`, imzasız `GET /peer/v1/health`; imza/başlık biçimi ADR-K16/K19 | `embassyfed/server.go`, `sign.go` |
+| F-FED-02 istemci + outbox | VAR | VAR+ — peer reddi (`accepted=false`) artık kaybolmuyor: `OnAck` → `PEER_MESSAGE_REFUSED` | `embassyfed/agreements.go`, `cmd/mcpbase/node_fed.go` |
+| F-FED-03 eşleştirme | KISMEN | VAR — 24 saatte yanıtsız giden istek düşer (`PEER_PAIR_EXPIRED`); `IFederation.PairPeer(endpoint)` cüzdanı `/health`'ten alıp Registry'ye karşı doğrular | `embassyfed/pairing.go`, `cmd/mcpbase/node_federation_port.go` |
+| F-FED-04 şablon | KISMEN | VAR — `$schema` yalnız 2020-12; CSV kolon spec'inden türetilen satır şeması (`rowSchema`, hash'e girmez) | `embassyfed/templates.go` |
+| F-FED-06 gelen terms | KISMEN | VAR — `TERMS_MISMATCH` öneren tarafa ulaşıyor (409 veya `agreement.terms_mismatch` mesajı) ve satıra yazılıyor; uygulanabilirlik `conditions.requiredTools`'u katalogda arıyor | `embassyfed/reconcile.go`, `cmd/mcpbase/node_fed.go` |
+| F-FED-07 karar | VAR | VAR+ — değişiklik isteği öneren tarafta saklanıyor (`change_request`) | `embassyfed/agreements.go`, migration `0007` |
+| F-FED-08 iptal / bitiş | KISMEN | VAR — bitiş kesinleşmiş blok zamanıyla; 14 günlük karşılıklı iptal penceresi görünümde (`cancel_requested_by`, `cancel_window_ends_at`) | `chaintq/listener.go`, `projection.go`, `embassyfed/reconcile.go` |
+| F-FED-10 projeksiyon | VAR | VAR+ — `AGREEMENT_ACTIVATED/STATE_CHANGED/SUSPENDED/TERMS_MISMATCH/CHANGE_REQUESTED` SSE `agreement.status`'a bağlı; `Config.OnStatus` kancası | `gateway/sse.go` |
+| F-FED-11 dizin | YOK | VAR — Registry olaylarından `embassy_chain_nodes` (migration `0008`), bağlantı yönü + eşleştirme işareti, 5 dk'dan eski dinleyicide `stale` ve yeni iş reddi | `embassyfed/directory.go`, `chaintq/projection.go` |
+| F-FED-12/13 link / grant | KISMEN (platform) | VAR (düğüm) — `LinksService` + `NodeLinkChain` (düğüm kuyruğu); karşı taraf listesi `GET /peer/v1/links/…/scope`'tan çekilip hash'e karşı doğrulanıyor | `embassyjobs/node_links.go`, `cmd/mcpbase/node_jobs_ports.go` |
+| F-FED-14/15 uzak iş | KISMEN (platform) | VAR (düğüm) — Temporal'sız `NodeEngine`, aynı `Activities`; anahtar kasada (`OpenECDH`); Officer onayı `POST /api/v1/jobs/{id}/decision` | `embassyjobs/node_engine.go`, `embassycrypto/envelope.go` |
+| F-FED-16 blob ucu | VAR (platform) | VAR (düğüm) — `:8098` düğümün kendi blob deposu; saklama 7 gün (`EMBASSY_JOB_RETENTION`, `BLOB_EXPIRED`) | `cmd/mcpbase/node_jobs.go` |
+| F-FED-17 kapsam doğrulayıcı | KISMEN | VAR — gelen iş yolu (platform + düğüm) `ScopeVerifier`'dan geçiyor; düğüm runner'ı iş bağlamını `lazyScope` ile yanıtlıyor | `embassyjobs/activities.go`, `cmd/mcpbase/tools_port.go` |
+
+SDD portları: `IAgreement` (`embassyfed.AgreementPort`), `IFederation` (düğüm `federationPort`), `IChainAnchorService` (`chaintq.AnchorPort`) ve `IChainRegistry.SubmitLinkOrJob` (`chaintq.ChainRegistryPort`) bağlı. `IChainRegistry`'nin anlaşma/kayıt yazımları bilerek `ErrNotImplemented` (ADR-K19 §2.5).
+
+**Koşulmadı:** iki Hardhat düğümünde link + iş uçtan uca (yalnız sahte zincirle iki düğüm simülasyonu), Monad testnet, dashboard ekranları (EPIC 8).

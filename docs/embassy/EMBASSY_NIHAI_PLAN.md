@@ -933,6 +933,8 @@ Payload: id'ler + durum + sayılar. ASLA rapor içeriği değil.
 
 ### 6.4 Peer API — `https://node:9443/peer/v1` (NFR-X2, NFR-E2)
 
+> **Uygulanan biçim ADR-K16 + ADR-K19'dur (1–2 Ara 2026):** imza düğüm cüzdanıyla (secp256k1, `\x19Embassy Peer Request v1`), başlıklar `X-Peer-Node / X-Peer-Ts (ms) / X-Peer-Nonce / X-Peer-Sig`, mesajlar tek `POST /peer/v1/messages` üzerinden `kind` ile (`pair.*`, `agreement.terms`, `agreement.change_request`, `agreement.terms_mismatch`, `report.deliver`), ayrıca imzasız `GET /health` ve imzalı `GET /links/{from}/{to}/scope?hash=`. 409 `TERMS_MISMATCH`, 400 `UNSUPPORTED_VERSION`, 2 MiB gövde ve 10 dk nonce aşağıdaki gibi uygulanır. Aşağıdaki blok özgün tasarım olarak kalıyor.
+
 Zorunlu başlıklar:
 
 ```
@@ -957,6 +959,8 @@ Desteklenmeyen sürüm → 400 {code:"UNSUPPORTED_VERSION"} (NFR-S5)
 ```
 
 ### 6.5 Blob endpoint — `https://node:8098/v1/blobs/{blobId}`
+
+> **Uygulanan tip ADR-K19 §2.3:** domain `AgentTaleEmbassy`, `BlobFetch(jobId, blobId, kind, ts)`, `?job=` + `X-Embassy-Ts` / `X-Embassy-Sig`, ±300 s ve tek kullanımlık imza; platform ve düğüm aynı tipi kullanır. Uniform 404 aynen.
 
 İstek: `?jobId=…&exp=…` + `X-Embassy-EIP712-Signature`. Domain: `{name:"EmbassyJobs", version:"1", chainId:10143, verifyingContract:<EmbassyJobs>}`, type `BlobRequest(bytes32 jobId, bytes32 blobId, uint64 expiresAt)`. Kurtarılan imzacı == on-chain job'daki karşı taraf cüzdanı olmalı. **Her hata → 404** (varlık sızdırmaz).
 
@@ -1129,10 +1133,10 @@ F-FED-03  Pairing: dizinden kayıt oku → imzalı istek → karşı Admin onay�
           (aktif anlaşmalar askıya) [PoC-TAM] — FB — S2–S3   (FR-N5, UC-05)
 F-FED-04  TemplateRegistry: JSON Schema 2020-12 doğrulama, CSV kolon spec → row schema,
           örnek kayıt doğrulama, sürümleme, templateHash [PoC-TAM] — FB — S2   (FR-A1, UC-06)
-F-FED-05  ProposeAgreement: termsHash, officer EIP-191, chain task, peer'e terms [PoC-TAM] — FB — S3  (FR-A2..A4, UC-07)
+F-FED-05  ProposeAgreement: termsHash, officer EIP-712 (ADR-K02), chain task, peer'e terms [PoC-TAM] — FB — S3  (FR-A2..A4, UC-07)
 F-FED-06  Inbound terms: on-chain termsHash ile doğrulama (TERMS_MISMATCH), feasibility check [PoC-TAM] — FB — S3  (UC-08)
 F-FED-07  DecideAgreement (accept/reject/change-request) [PoC-TAM] — FB — S3   (FR-A5)
-F-FED-08  WithdrawOrCancel + 14 gün karşılıklı iptal + Expiry gözlemi [PoC-TAM] — FB — S4  (FR-A6, A7, UC-09)
+F-FED-08  WithdrawOrCancel + 14 gün içinde karşılıklı iptal (tek taraflı istek süresi dolunca düşer, otomatik iptal yok — ADR-K16 §2.5) + Expiry gözlemi (blok zamanı) [PoC-TAM] — FB — S4  (FR-A6, A7, UC-09)
 F-FED-09  IAgreementState: GetAgreement, CheckRunAllowed, CheckDeliveryAllowed [PoC-TAM] — FB — S3
 F-FED-10  Event→durum projeksiyonu: finalized event'lerden report_agreements güncelleme [PoC-TAM] — FB — S3
 F-FED-11  Node dizini listeleme (cache + "stale" işareti) [PoC-TAM] — FB — S4   (FR-F1, UC-18)

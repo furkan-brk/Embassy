@@ -72,6 +72,39 @@ func (c *Client) do(ctx context.Context, method, endpoint, path string, body []b
 	return resp, raw, err
 }
 
+// doQuery is a signed GET with a query string; the signature covers the
+// path only (the query is a lookup key, not a command).
+func (c *Client) doQuery(ctx context.Context, endpoint, path, query string) (*http.Response, []byte, error) {
+	now := time.Now
+	if c.Now != nil {
+		now = c.Now
+	}
+	ts, nonce := now().UnixMilli(), newNonce()
+	sig, err := Sign(c.Sign, http.MethodGet, path, ts, nonce, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(endpoint, "/")+path+"?"+query, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	req.Header.Set(HeaderNode, c.Self.Hex())
+	req.Header.Set(HeaderTs, strconv.FormatInt(ts, 10))
+	req.Header.Set(HeaderNonce, nonce)
+	req.Header.Set(HeaderSig, sig)
+	hc := c.HTTP
+	if hc == nil {
+		hc = &http.Client{Timeout: 10 * time.Second}
+	}
+	resp, err := hc.Do(req)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, DefaultMaxBody))
+	return resp, raw, err
+}
+
 func statusErr(resp *http.Response, raw []byte) error {
 	msg := strings.TrimSpace(string(raw))
 	if len(msg) > 300 {
@@ -84,6 +117,60 @@ func statusErr(resp *http.Response, raw []byte) error {
 	default:
 		return fmt.Errorf("%w: %v", ErrPeerRefused, err)
 	}
+}
+
+// Health calls the unsigned GET /peer/v1/health and returns the node id and
+// API version the peer reports.
+func (c *Client) Health(ctx context.Context, endpoint string) (nodeID, apiVersion string, err error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(endpoint, "/")+"/peer/v1/health", nil)
+	if err != nil {
+		return "", "", err
+	}
+	hc := c.HTTP
+	if hc == nil {
+		hc = &http.Client{Timeout: 10 * time.Second}
+	}
+	resp, err := hc.Do(req)
+	if err != nil {
+		return "", "", err
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 4096))
+	if err != nil {
+		return "", "", err
+	}
+	if resp.StatusCode != http.StatusOK {
+		return "", "", statusErr(resp, raw)
+	}
+	var out struct {
+		NodeID     string `json:"nodeId"`
+		APIVersion string `json:"apiVersion"`
+	}
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return "", "", errors.New("embassyfed: malformed health answer")
+	}
+	return out.NodeID, out.APIVersion, nil
+}
+
+// FetchScope asks the peer for the tool list behind scope hash on link
+// from → to (UC-19). The caller must check the list hashes to hash; the
+// peer is not trusted for that.
+func (c *Client) FetchScope(ctx context.Context, endpoint string, from, to common.Address, hash string) ([]string, error) {
+	path := "/peer/v1/links/" + from.Hex() + "/" + to.Hex() + "/scope"
+	resp, raw, err := c.doQuery(ctx, endpoint, path, "hash="+strings.TrimPrefix(strings.ToLower(hash), "0x"))
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, statusErr(resp, raw)
+	}
+	var out struct {
+		Tools []string `json:"tools"`
+	}
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil, errors.New("embassyfed: malformed scope answer")
+	}
+	return out.Tools, nil
 }
 
 // Ping calls GET /peer/v1/ping and returns the peer's node address.
@@ -113,6 +200,14 @@ func (c *Client) Send(ctx context.Context, endpoint string, env Envelope) (embas
 	resp, raw, err := c.do(ctx, http.MethodPost, endpoint, "/peer/v1/messages", body)
 	if err != nil {
 		return embassyports.PeerAck{}, err
+	}
+	if resp.StatusCode == http.StatusConflict {
+		// 409 is a nonce clash (retry) unless the body is a TERMS_MISMATCH
+		// ACK: then the peer has decided and the ACK is the answer.
+		var ack embassyports.PeerAck
+		if json.Unmarshal(raw, &ack) == nil && ack.Code == CodeTermsMismatch {
+			return ack, nil
+		}
 	}
 	if resp.StatusCode != http.StatusOK {
 		return embassyports.PeerAck{}, statusErr(resp, raw)

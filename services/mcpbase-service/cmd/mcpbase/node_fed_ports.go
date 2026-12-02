@@ -86,14 +86,17 @@ func toMap(v any) map[string]any {
 
 // fedPorts adapts embassyfed.Service to the gateway ports.
 type fedPorts struct {
-	gateway.FederationPort // mocks for links / jobs / directory
+	gateway.FederationPort // every method is replaced below; kept so new port methods default to the mock
 	gateway.AgreementPort  // replaced method by method below
 	svc                    *embassyfed.Service
+	// jobs points at nodeAPI.jobs: links and jobs start after the router
+	// is built, and stay nil (503) when not configured.
+	jobs **nodeJobs
 }
 
-func newFedPorts(svc *embassyfed.Service) *fedPorts {
+func newFedPorts(svc *embassyfed.Service, jobs **nodeJobs) *fedPorts {
 	mock := gateway.NewMockPorts(nil)
-	return &fedPorts{FederationPort: mock.Federation, AgreementPort: mock.Agreement, svc: svc}
+	return &fedPorts{FederationPort: mock.Federation, AgreementPort: mock.Agreement, svc: svc, jobs: jobs}
 }
 
 // ── peers (F-FED-03)
@@ -268,4 +271,29 @@ func (p *fedPorts) RequestChangeAgreement(ctx context.Context, actor, id string,
 		req["reason"] = c
 	}
 	return p.decide(ctx, actor, id, "change_request", req)
+}
+
+// SetAgreementLore turns Lore indexing of an agreement's verified reports on
+// or off (requester side).
+func (p *fedPorts) SetAgreementLore(ctx context.Context, actor, agreementID string, req map[string]any) (map[string]any, error) {
+	enabled, ok := req["enabled"].(bool)
+	if !ok {
+		return nil, gateway.NewCatalogError(gateway.ErrCodeBadRequest, "enabled (bool) is required")
+	}
+	v, err := p.svc.SetLore(ctx, actor, agreementID, enabled)
+	if err != nil {
+		return nil, fedError(err)
+	}
+	return map[string]any{"agreementId": v.AgreementID, "loreEnabled": v.LoreEnabled}, nil
+}
+
+// ListDirectory is the node directory from the finalized registry
+// projection (F-FED-11): active, unfrozen nodes with link and pairing marks,
+// plus whether the list is stale.
+func (p *fedPorts) ListDirectory(ctx context.Context) (map[string]any, error) {
+	d, err := p.svc.ListDirectory(ctx)
+	if err != nil {
+		return nil, fedError(err)
+	}
+	return map[string]any{"nodes": d.Nodes, "stale": d.Stale, "age_seconds": d.AgeSeconds}, nil
 }

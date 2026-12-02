@@ -754,10 +754,23 @@ paths:
           description: Job list
     post:
       operationId: jobs_create
-      summary: Manually dispatch a remote tool execution job (Operator)
+      summary: Dispatch a remote tool execution job to a linked peer (Operator); refused while the node directory is stale
       responses:
         "200":
           description: Job created
+  /api/v1/jobs/{id}/decision:
+    post:
+      operationId: jobs_decide
+      summary: Approve or reject an inbound job waiting for an Officer (approve, reason 1..8)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Decision queued on chain
   /api/v1/audit:
     get:
       operationId: audit_query

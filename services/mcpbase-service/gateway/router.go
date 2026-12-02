@@ -611,6 +611,16 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if id, ok := extractSingleParam("/api/v1/jobs/{id}/decision", cleanPath); ok && method == http.MethodPost {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.Federation.DecideJob(r.Context(), actor, id, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+
 	// 13. AUDIT (§6.1 + §16.2 AUDIT_VIEWED / EXPORT_CREATED events)
 	if cleanPath == "/api/v1/audit" && method == http.MethodGet {
 		q := r.URL.Query()

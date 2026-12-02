@@ -44,8 +44,8 @@ today; the existing code in the last column is what the owner wires next.
 | ISSEStream | mock only | StreamEvents | `gateway.SSEEventBroker` serves HTTP SSE; a `StreamEvents` adapter over `AuditPort.Subscribe` is F-GW-05 |
 | IMCPAdminService | `toolgate.AdminPort` (`mcpbase-service/toolgate/admin_port.go`) | — | the dashboard keeps its map-shaped `gateway.MCPAdminPort` over the same `toolgate.Gate` |
 | IMCPToolCaller | `toolgate.Caller` (`mcpbase-service/toolgate/caller.go`) | — | wired into `embassy.Runner.ToolCaller` by `cmd/mcpbase` (`wireToolCaller`) |
-| IAgreement | mock only | all | `embassyfed.Service` (`ProposeAgreement`, `Decide`, templates); node facade `cmd/mcpbase/node_fed_ports.go` |
-| IFederation | mock only | all | `embassyfed` pairing; `embassyjobs` links and jobs |
+| IAgreement | `embassyfed.AgreementPort` (`embassyfed/agreement_port.go`) | — | officer signatures are passed as `PackOfficerAuth(sig, deadline)` (73 bytes): the EIP-712 signature needs its deadline (ADR-K02, ADR-K19) |
+| IFederation | node: `federationPort` (`mcpbase-service/cmd/mcpbase/node_federation_port.go`) | — | pairing + directory from `embassyfed`, links + jobs from `embassyjobs` (`LinksService`, `JobsService`, `NodeEngine`) without Temporal; link id is `out:<wallet>` / `in:<wallet>` |
 | IAgreementState | `embassyfed.StatePort` (`embassyfed/state.go`) | — | — |
 | IToolScopeVerifier | local runs: `embassy.ScopeVerifier` (`mcpbase-service/embassy/scope.go`); remote jobs: `embassyjobs.ScopeVerifier` (`embassyjobs/ports.go`) | — | the node's verifier answers `JobID` through its `Jobs` field (nil on a node that runs no remote jobs: refused) |
 | IPeerAPI | `embassyfed.Service` (`embassyfed/service.go`) | — | — |
@@ -55,8 +55,8 @@ today; the existing code in the last column is what the owner wires next.
 | IApprovalQueue | mock only | all | `mcpbase-service/embassy` approval (`approval.go`) |
 | IOutboxService | `embassy.OutboxPort` (`mcpbase-service/embassy/outbox_port.go`) | — | — |
 | IInboundEnvelope | mock only | HandleInboundEnvelope | `embassyfed` `report.deliver` handler (`reports.go`) |
-| IChainRegistry | `chain.RegistryPort` (`shared/pkg/chain/embassy_ports.go`) | RegisterNode, UpdateNode, SubmitProposal, SubmitDecision, SubmitCancellation, SubmitLinkOrJob → `ErrNotImplemented` | `chaintq.Client.RegistryWrite` / `AgreementWrite` / `EmbassyJobsWriter` (single signer; queue to chain_tasks, F-CHN-02/09) |
-| IChainAnchorService | mock only | all | `chain.EmbassyAgreementsClient.{AnchorReport,ConfirmReceipt,DisputeReport,Anchor}` behind the single signer |
+| IChainRegistry | reads: `chain.RegistryPort`; node: `chaintq.ChainRegistryPort` (`chaintq/jobs_port.go`, `SubmitLinkOrJob` queued on the single signer) | RegisterNode, UpdateNode, SubmitProposal, SubmitDecision, SubmitCancellation → `ErrNotImplemented` on purpose | the SDD DTOs have no field for the EIP-712 deadline / owner signature the contracts require: agreement writes go through `IChainAnchorService.SubmitAgreement`, registry writes through the setup wizard (ADR-K19) |
+| IChainAnchorService | `chaintq.AnchorPort` (`chaintq/anchor_port.go`) | — | one FIFO single-signer queue (`embassy_chain_tasks`) for agreement, anchor, receipt, dispute and — on the node — link and job writes |
 | IChainCheckpoints | `embassydb.ChainCheckpoints` (`LastFinalized`/`Advance`; develop form — SDD `AnchorAuditHead`/`ListOnChainEvents` not on this port, audit anchoring is `embassydb.AuditAnchorer`) | `chaintq.Listener` | — |
 | IFinalizedEvents | `chaintq.EventBus` (`shared/pkg/chaintq/eventbus.go`) | — | `GetCheckpoint` reads `Listener.LastProcessed` when `EventBus.Checkpoint` is set |
 | IAuditLog | `embassydb.AuditPort` (`shared/pkg/embassydb/audit_port.go`) | — | — |

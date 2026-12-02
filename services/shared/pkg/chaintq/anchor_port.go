@@ -38,8 +38,11 @@ type AnchorPortConfig struct {
 	Reader   AgreementsAnchorReader
 	Temporal AgreementTemporalWriter
 	Direct   func() (*chain.EmbassyAgreementsClient, error)
-	Checker  TxChecker
-	Now      func() time.Time
+	// Jobs, when set, is the vault-signed EmbassyJobs client for link and
+	// job writes queued with SubmitLinkOrJob (on-prem node, no Temporal).
+	Jobs    func() (*chain.EmbassyJobsClient, error)
+	Checker TxChecker
+	Now     func() time.Time
 }
 
 // AnchorPort implements embassyports.IChainAnchorService backed by persistent
@@ -74,7 +77,7 @@ func NewAnchorPort(cfg AnchorPortConfig) (*AnchorPort, error) {
 	if cfg.DB == nil {
 		return nil, errors.New("chaintq: AnchorPort requires DB")
 	}
-	if cfg.Reader == nil && cfg.Temporal == nil && cfg.Direct == nil {
+	if cfg.Reader == nil && cfg.Temporal == nil && cfg.Direct == nil && cfg.Jobs == nil {
 		return nil, errors.New("chaintq: AnchorPort requires Reader, Temporal, or Direct")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -149,6 +152,16 @@ func (p *AnchorPort) sendQueued(ctx context.Context, taskID string) bool {
 	task, payload, err := p.store.GetTaskPayload(ctx, taskID)
 	if err != nil || task.Status != "queued" {
 		return false
+	}
+	var head struct {
+		Op string `json:"op"`
+	}
+	if json.Unmarshal(payload, &head) == nil && isJobsOp(head.Op) {
+		var jin JobsWriteInput
+		if err := json.Unmarshal(payload, &jin); err == nil {
+			_ = p.executeJobsTask(ctx, task, jin)
+			return true
+		}
 	}
 	var in AgreementWriteInput
 	if err := json.Unmarshal(payload, &in); err != nil {
@@ -395,7 +408,7 @@ func (p *AnchorPort) GetAnchoredHash(ctx context.Context, agreementID, reportID 
 	}, nil
 }
 
-func (p *AnchorPort) enqueue(ctx context.Context, kind, refID string, in AgreementWriteInput) (string, error) {
+func (p *AnchorPort) enqueue(ctx context.Context, kind, refID string, in any) (string, error) {
 	raw, err := json.Marshal(in)
 	if err != nil {
 		return "", err

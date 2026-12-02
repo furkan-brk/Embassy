@@ -121,12 +121,3 @@ func SaveLinkScope(db *gorm.DB, from, to common.Address, linkVersion uint32, kin
 	return db.Create(&models.EmbassyLinkScope{FromNode: from.Hex(), ToNode: to.Hex(), LinkVersion: linkVersion,
 		Kind: kind, ToolsJSON: string(body), ScopeHash: strings.TrimPrefix(fmt.Sprintf("%x", h[:]), "0x")}).Error
 }
-
-func inScope(scope []string, tool string) bool {
-	for _, t := range scope {
-		if t == tool {
-			return true
-		}
-	}
-	return false
-}

@@ -51,6 +51,7 @@ type FederationPort interface {
 	RevokeLink(ctx context.Context, actor, linkID string, req map[string]any) (map[string]any, error)
 	ListJobs(ctx context.Context) (map[string]any, error)
 	CreateJob(ctx context.Context, actor string, req map[string]any) (map[string]any, error)
+	DecideJob(ctx context.Context, actor, jobID string, req map[string]any) (map[string]any, error)
 }
 
 // AgreementPort backs TEMPLATES and AGREEMENTS endpoints (§3.3 IAgreement, §6.1).
@@ -434,6 +435,10 @@ func (m *MockPorts) ListJobs(_ context.Context) (map[string]any, error) {
 
 func (m *MockPorts) CreateJob(_ context.Context, _ string, _ map[string]any) (map[string]any, error) {
 	return map[string]any{"jobId": "job-001", "status": "Created"}, nil
+}
+
+func (m *MockPorts) DecideJob(_ context.Context, _, jobID string, req map[string]any) (map[string]any, error) {
+	return map[string]any{"jobId": jobID, "approve": req["approve"]}, nil
 }
 
 func (m *MockPorts) QueryEntries(_ context.Context, eventType, actor, agreement, from, to string) (map[string]any, error) {

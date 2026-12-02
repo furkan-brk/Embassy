@@ -210,6 +210,16 @@ func NewEmbassyJobsClient(rpcURL, contractAddr, privKeyHex string, chainID int64
 	return &EmbassyJobsClient{embassyContract: base}, nil
 }
 
+// NewEmbassyJobsClientWithSigner is NewEmbassyJobsClient for a node whose
+// wallet lives in the keyring vault (from + Vault.SignTransaction).
+func NewEmbassyJobsClientWithSigner(rpcURL, contractAddr string, from common.Address, sign SignHashFunc, chainID int64) (*EmbassyJobsClient, error) {
+	base, err := newEmbassyContractWithSigner(rpcURL, contractAddr, from, sign, chainID, embassyJobsABI, "embassy jobs")
+	if err != nil {
+		return nil, err
+	}
+	return &EmbassyJobsClient{embassyContract: base}, nil
+}
+
 // ── Reads ───────────────────────────────────────────────────────────────────
 
 // Link reads links[from][to].

@@ -35,6 +35,9 @@ import (
 const (
 	kindAgreementTerms = "agreement.terms"
 	kindChangeRequest  = "agreement.change_request"
+	// kindTermsMismatch tells the requester that the terms it sent do not
+	// match the finalized proposal (provider → requester, UC-08 E1).
+	kindTermsMismatch = "agreement.terms_mismatch"
 
 	roleRequester = "requester"
 	roleProvider  = "provider"
@@ -58,6 +61,10 @@ type Conditions struct {
 	// terms without them hash as before.
 	ForbiddenFields []string `json:"forbiddenFields,omitempty"`
 	MinGroupSize    int      `json:"minGroupSize,omitempty"`
+	// RequiredTools are the provider MCP tools the report needs; the
+	// provider's feasibility check looks each one up (F-FED-06). Omitted
+	// when unset, so terms without it hash as before.
+	RequiredTools []string `json:"requiredTools,omitempty"`
 }
 
 func (c Conditions) asMap() map[string]any {
@@ -72,6 +79,13 @@ func (c Conditions) asMap() map[string]any {
 	}
 	if c.MinGroupSize > 0 {
 		m["minGroupSize"] = c.MinGroupSize
+	}
+	if len(c.RequiredTools) > 0 {
+		f := make([]any, len(c.RequiredTools))
+		for i, x := range c.RequiredTools {
+			f[i] = x
+		}
+		m["requiredTools"] = f
 	}
 	return m
 }
@@ -205,6 +219,12 @@ type agreementRow struct {
 	DecisionTx         string `gorm:"column:decision_tx"`
 	CancelTx           string `gorm:"column:cancel_tx"`
 	TermsDelivered     bool   `gorm:"column:terms_delivered"`
+	LoreEnabled        bool   `gorm:"column:lore_enabled"`
+	TermsMismatch      string `gorm:"column:terms_mismatch"`
+	ChangeRequest      string `gorm:"column:change_request"`
+	ChangeRequestedAt  int64  `gorm:"column:change_requested_at"`
+	CancelRequestedBy  string `gorm:"column:cancel_requested_by"`
+	CancelWindowEndsAt int64  `gorm:"column:cancel_window_ends_at"`
 	Version            int64  `gorm:"column:version"`
 }
 
@@ -237,6 +257,21 @@ type AgreementView struct {
 	DecisionTx   string          `json:"decision_tx,omitempty"`
 	CancelTx     string          `json:"cancel_tx,omitempty"`
 	TermsDetails json.RawMessage `json:"-"`
+	// TermsMismatch (requester side): the provider found that our terms do
+	// not match the finalized proposal; the agreement cannot be accepted.
+	TermsMismatch string `json:"terms_mismatch,omitempty"`
+	// ChangeRequest (requester side): the provider Officer's last change
+	// request {reason, change}; ChangeRequestedAt unix ms.
+	ChangeRequest     json.RawMessage `json:"change_request,omitempty"`
+	ChangeRequestedAt int64           `json:"change_requested_at,omitempty"`
+	// CancelRequestedBy: parties with a finalized cancellation request;
+	// CancelWindowEndsAt (unix ms) is when the first request lapses unless
+	// the other party also asks (contract CANCEL_WINDOW, 14 days).
+	CancelRequestedBy  []string `json:"cancel_requested_by,omitempty"`
+	CancelWindowEndsAt int64    `json:"cancel_window_ends_at,omitempty"`
+	// LoreEnabled (requester side): verified reports of this agreement may
+	// be indexed into Lore (F-EXE-10, UC-25).
+	LoreEnabled bool `json:"lore_enabled"`
 }
 
 func (r agreementRow) view() AgreementView {
@@ -257,10 +292,19 @@ func (r agreementRow) view() AgreementView {
 			v.Conditions.CloudLLM = c.CloudLLM
 			v.Conditions.ForbiddenFields = c.ForbiddenFields
 			v.Conditions.MinGroupSize = c.MinGroupSize
+			v.Conditions.RequiredTools = c.RequiredTools
 		}
 	}
 	if r.Feasibility != "" {
 		_ = json.Unmarshal([]byte(r.Feasibility), &v.Feasibility)
+	}
+	v.TermsMismatch, v.ChangeRequestedAt, v.CancelWindowEndsAt = r.TermsMismatch, r.ChangeRequestedAt, r.CancelWindowEndsAt
+	v.LoreEnabled = r.LoreEnabled
+	if r.ChangeRequest != "" {
+		v.ChangeRequest = json.RawMessage(r.ChangeRequest)
+	}
+	if r.CancelRequestedBy != "" {
+		v.CancelRequestedBy = strings.Split(r.CancelRequestedBy, ",")
 	}
 	return v
 }
@@ -384,11 +428,77 @@ func (s *Service) onAgreementTerms(ctx context.Context, m embassyports.PeerMessa
 	if err != nil {
 		return "", err
 	}
-	// The finalized proposal may already be projected.
+	// The finalized proposal may already be projected: then the answer is
+	// known now and a mismatch is refused with TERMS_MISMATCH (409).
 	if err := s.VerifyPending(ctx); err != nil {
 		return "", err
 	}
+	var p pendingRow
+	if s.cfg.DB.WithContext(ctx).Where("agreement_id = ?", id).Limit(1).Find(&p).RowsAffected == 1 &&
+		p.State == "mismatch" && addr(p.FromPeer) == addr(m.FromNode) {
+		return CodeTermsMismatch + ": " + p.Reason, nil
+	}
 	return "", nil
+}
+
+type mismatchBody struct {
+	AgreementID string `json:"agreement_id"`
+	Reason      string `json:"reason"`
+}
+
+// onTermsMismatch: the provider reports that our terms do not match the
+// finalized proposal (sent when it verified them after the ACK).
+func (s *Service) onTermsMismatch(ctx context.Context, m embassyports.PeerMessage) (string, error) {
+	var b mismatchBody
+	if err := decodeBody(m, &b); err != nil {
+		return "malformed mismatch report", nil
+	}
+	return s.markTermsMismatch(ctx, b.AgreementID, m.FromNode, b.Reason)
+}
+
+// markTermsMismatch records a provider's TERMS_MISMATCH on our proposal
+// (once; repeats are no-ops).
+func (s *Service) markTermsMismatch(ctx context.Context, id, from, reason string) (string, error) {
+	r, err := s.getRow(ctx, s.cfg.DB, id)
+	if err != nil || r.LocalRole != roleRequester || r.CounterpartyWallet != addr(from) {
+		return "unknown agreement for this peer", nil
+	}
+	if r.TermsMismatch != "" {
+		return "", nil
+	}
+	if reason == "" {
+		reason = "terms do not match the on-chain record"
+	}
+	if len(reason) > 300 {
+		reason = reason[:300]
+	}
+	res := s.cfg.DB.WithContext(ctx).Model(&agreementRow{}).Where("agreement_id = ? AND terms_mismatch = ?", r.AgreementID, "").
+		Updates(map[string]any{"terms_mismatch": reason, "version": gorm.Expr("version + 1")})
+	if res.Error != nil {
+		return "", res.Error
+	}
+	if res.RowsAffected == 1 {
+		s.audit(ctx, EvAgreementMismatch, addr(from), map[string]string{"agreement": "0x" + r.AgreementID, "peer": addr(from),
+			"reason": reason, "code": CodeTermsMismatch, "side": roleRequester})
+	}
+	return "", nil
+}
+
+// OnAck is the outbox ACK callback (F-FED-02): a peer's refusal is audited
+// instead of being dropped, and a TERMS_MISMATCH refusal of our terms is
+// recorded on the agreement.
+func (s *Service) OnAck(ctx context.Context, peer string, env Envelope, ack embassyports.PeerAck) {
+	if ack.Accepted {
+		return
+	}
+	s.audit(ctx, EvPeerMessageRefused, addr(peer), map[string]string{"peer": addr(peer), "kind": env.Kind,
+		"message": env.MessageID, "reason": ack.Reason, "code": ack.Code})
+	if env.Kind == kindAgreementTerms && ack.Code == CodeTermsMismatch {
+		var b termsBody
+		if json.Unmarshal(env.Body, &b) == nil {
+			_, _ = s.markTermsMismatch(ctx, b.Terms.AgreementID, peer, ack.Reason)
+		}
+	}
 }
 
 // DecisionDigest returns the EIP-712 AgreementDecision digest an Officer
@@ -601,8 +711,35 @@ func (s *Service) onChangeRequest(ctx context.Context, m embassyports.PeerMessag
 		raw, _ := json.Marshal(b.Change)
 		refs["change"] = string(raw)
 	}
+	// Keep the request on the agreement so the requester Officer can act on
+	// it (UC-08 8.2); the latest request wins.
+	stored, _ := json.Marshal(map[string]any{"reason": b.Reason, "change": b.Change})
+	if err := s.cfg.DB.WithContext(ctx).Model(&agreementRow{}).Where("agreement_id = ?", r.AgreementID).
+		Updates(map[string]any{"change_request": string(stored), "change_requested_at": s.now().UnixMilli(),
+			"version": gorm.Expr("version + 1")}).Error; err != nil {
+		return "", err
+	}
 	s.audit(ctx, EvAgreementChangeReq, addr(m.FromNode), refs)
 	return "", nil
+}
+
+// SetLore turns Lore indexing of verified reports on or off for one
+// agreement (requester side only: the provider has no inbound reports).
+func (s *Service) SetLore(ctx context.Context, actor, id string, enabled bool) (AgreementView, error) {
+	r, err := s.getRow(ctx, s.cfg.DB, id)
+	if err != nil {
+		return AgreementView{}, err
+	}
+	if r.LocalRole != roleRequester {
+		return AgreementView{}, fmt.Errorf("%w: only the requester keeps reports in Lore", ErrBadState)
+	}
+	if err := s.cfg.DB.WithContext(ctx).Model(&agreementRow{}).Where("agreement_id = ?", r.AgreementID).
+		Updates(map[string]any{"lore_enabled": enabled, "version": gorm.Expr("version + 1")}).Error; err != nil {
+		return AgreementView{}, err
+	}
+	s.audit(ctx, "AGREEMENT_LORE_SET", actor, map[string]string{"agreement": "0x" + r.AgreementID, "enabled": fmt.Sprint(enabled)})
+	r.LoreEnabled = enabled
+	return r.view(), nil
 }
 
 // Agreement returns one agreement.

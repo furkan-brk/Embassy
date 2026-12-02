@@ -31,6 +31,10 @@ var chainProjectionTables = []string{
 	"embassy_chain_node_owners", "embassy_chain_officers", "embassy_chain_agreements", "embassy_chain_anchors",
 	// 0003: legacy federation tables adopted from AutoMigrate.
 	"embassy_jobs", "embassy_links", "embassy_audits", "embassy_node_keys",
+	// 0007: finalized cancellation requests.
+	"embassy_chain_cancel_requests",
+	// 0008: node directory.
+	"embassy_chain_nodes",
 }
 
 func TestMigrateCreatesSchemaOnce(t *testing.T) {
@@ -41,7 +45,8 @@ func TestMigrateCreatesSchemaOnce(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(applied) != 6 || applied[0] != 1 || applied[5] != 6 {
+			all, _ := Migrations()
+			if len(applied) != len(all) || applied[0] != 1 || applied[len(applied)-1] != all[len(all)-1].Version {
 				t.Fatalf("applied = %v", applied)
 			}
 			for _, tbl := range append(wantTables, chainProjectionTables...) {
@@ -57,7 +62,7 @@ func TestMigrateCreatesSchemaOnce(t *testing.T) {
 				t.Fatalf("second run: applied=%v err=%v", again, err)
 			}
 			st, err := CurrentStatus(ctx, db)
-			if err != nil || st.Current != 6 || st.Latest != 6 || len(st.Pending) != 0 {
+			if last := all[len(all)-1].Version; err != nil || st.Current != last || st.Latest != last || len(st.Pending) != 0 {
 				t.Fatalf("status = %+v, %v", st, err)
 			}
 		})

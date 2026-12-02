@@ -52,6 +52,8 @@ func schemaGroups(t *testing.T) []docGroup {
 			2: "Chain projection (0002, finalized read model)",
 			3: "Federation jobs and links (0003, adopted from AutoMigrate)",
 			5: "Federation messaging (0005, peer messages and pending terms)",
+			7: "Federation closeout (0007, cancellation requests)",
+			8: "Node directory (0008, finalized registry nodes)",
 		}[m.Version]
 		if fileTitle != "" {
 			groups = append(groups, docGroup{title: fileTitle})

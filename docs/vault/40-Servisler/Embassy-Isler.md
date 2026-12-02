@@ -136,3 +136,16 @@ ve model `get_remote_job` ile sorar. Link kapsamı, operatör politikası ve kar
   Argon2id → AES-GCM, `Lock` sıfırlar, hiçbir biçimde (fmt/JSON/slog/elog) anahtar basmaz.
 - **Açık:** mevcut 12 `models.Embassy*` tablosu hâlâ AutoMigrate'te (baseline'a alınmadı); `embassyjobs` servisleri
   repository'ye taşınmadı; gateway `SetupWizard` JWT sırrını kendi mühürlüyor (F-GW-08'de keyring'e).
+
+## Düğümde link ve iş (EPIC 5 kapanışı, ADR-K19)
+
+Kurum düğümü (`mcpbase`) link, grant ve uzak işi platforma gerek kalmadan kendisi yürütür. Kurallar aynı paketten gelir (`embassyjobs`): `LinksService`, `Activities`, kapsam ve politika. Temporal yerine:
+
+- **Yazım:** link/iş yazımları düğümün tek imzacı kuyruğunda (`chaintq.AnchorPort.SubmitLinkOrJob`, `embassy_chain_tasks` kind `jobs:<op>`), kasayla imzalanır.
+- **Olay:** ikinci dinleyici (`embassy-node-jobs`) iş olaylarını ve link aynasını kaydeder (`Dispatcher` Temporal'sız).
+- **Akış:** `NodeEngine.Step` her açık işi bir adım ilerletir; beklenen görev satırda (`workflow_id = node-task:…`). Çalışırken kesilen iş tekrar koşulmaz, `failed`.
+- **Anahtar:** X25519 kasada kalır; zarf `embassycrypto.OpenECDH` ile açılır (`Activities.Keys`).
+- **Dizin:** Registry olaylarından `embassy_chain_nodes`; dinleyici 5 dk'dan eskiyse `stale`, yeni iş reddedilir.
+- **Peer API:** `GET /peer/v1/health` (imzasız), `GET /peer/v1/links/{from}/{to}/scope?hash=` (karşı taraf teklif edilen listeyi buradan çeker, hash'i kendisi doğrular).
+
+İlgili: [[Embassy-Servisi]], [[Edge-APISIX]].

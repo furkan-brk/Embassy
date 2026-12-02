@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -28,7 +29,7 @@ type Registry interface {
 const (
 	DefaultRatePerSec    = 20
 	DefaultMaxConcurrent = 32
-	DefaultMaxBody       = 1 << 20
+	DefaultMaxBody       = 2 << 20 // 2 MiB (SDD §3.3)
 	registryCacheTTL     = time.Minute
 )
 
@@ -42,6 +43,11 @@ type ServerConfig struct {
 	MaxConcurrent int // bounded worker pool; a full pool answers 503
 	MaxBody       int64
 	Now           func() time.Time
+	// ScopeList answers GET /peer/v1/links/{from}/{to}/scope?hash=… (UC-19:
+	// the counterparty fetches the tool list behind an on-chain scope hash
+	// instead of typing it). It returns the list stored under hash for the
+	// link from → to, ok=false when unknown. Nil = route not served.
+	ScopeList func(ctx context.Context, from, to, hash string) ([]string, bool, error)
 }
 
 // Server is the node's /peer/v1 handler (F-FED-01). It authenticates every
@@ -104,7 +110,17 @@ const (
 	CodeBadRequest  = "BAD_REQUEST"
 	CodeNotFound    = "NOT_FOUND"
 	CodeInternal    = "INTERNAL"
+	// CodeUnsupportedVersion: /peer/vN with N other than 1 (NFR-S5).
+	CodeUnsupportedVersion = "UNSUPPORTED_VERSION"
+	// CodeTermsMismatch: received agreement terms do not match the
+	// finalized on-chain proposal (UC-08 E1); answered with 409.
+	CodeTermsMismatch = "TERMS_MISMATCH"
 )
+
+// APIVersion is the peer API version this node speaks.
+const APIVersion = "v1"
+
+var reVersion = regexp.MustCompile(`^/peer/v[0-9]+(/|$)`)
 
 func writeErr(w http.ResponseWriter, status int, code, msg string) {
 	w.Header().Set("Content-Type", "application/json")
@@ -161,8 +177,25 @@ func (s *Server) registered(ctx context.Context, node common.Address, now time.T
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
 	if !strings.HasPrefix(path, "/peer/v1/") {
-		// Unknown version or path: 404 without revealing what exists.
+		if reVersion.MatchString(path) {
+			writeErr(w, http.StatusBadRequest, CodeUnsupportedVersion, "this node speaks peer API "+APIVersion)
+			return
+		}
+		// Not a peer API path: 404 without revealing what exists.
 		writeErr(w, http.StatusNotFound, CodeNotFound, "not found")
+		return
+	}
+	if path == "/peer/v1/health" && r.Method == http.MethodGet {
+		// Unsigned liveness probe (RAD Table 60): node id and API version
+		// only. Rate limited as one shared bucket so it cannot be used to
+		// load the node.
+		if !s.allow(common.Address{}, s.cfg.Now()) {
+			w.Header().Set("Retry-After", "1")
+			writeErr(w, http.StatusTooManyRequests, CodeRateLimited, "rate limit exceeded")
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]string{"nodeId": strings.ToLower(s.cfg.Self.Hex()), "apiVersion": APIVersion})
 		return
 	}
 	select {
@@ -220,6 +253,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"node": s.cfg.Self.Hex(), "from": v.Node.Hex(), "ts": now.UnixMilli()})
 	case path == "/peer/v1/messages" && r.Method == http.MethodPost:
 		s.message(w, r.Context(), v.Node, body, now)
+	case strings.HasPrefix(path, "/peer/v1/links/") && strings.HasSuffix(path, "/scope") && r.Method == http.MethodGet:
+		s.scope(w, r, v.Node)
 	default:
 		writeErr(w, http.StatusNotFound, CodeNotFound, "not found")
 	}
@@ -236,7 +271,7 @@ func (s *Server) message(w http.ResponseWriter, ctx context.Context, from common
 		writeErr(w, http.StatusInternalServerError, CodeInternal, "message store failed")
 		return
 	} else if ok {
-		_, _ = io.WriteString(w, prev) // same message id: same answer
+		writeAck(w, prev) // same message id: same answer
 		return
 	}
 	ack, err := s.cfg.API.HandlePeerMessage(ctx, embassyports.PeerMessage{FromNode: strings.ToLower(from.Hex()),
@@ -253,5 +288,42 @@ func (s *Server) message(w http.ResponseWriter, ctx context.Context, from common
 		writeErr(w, http.StatusInternalServerError, CodeInternal, "message store failed")
 		return
 	}
-	_, _ = io.WriteString(w, stored)
+	writeAck(w, stored)
+}
+
+// scope serves one link scope list to a party of that link. Every miss
+// (not a party, unknown link or hash, malformed path) is the same 404.
+func (s *Server) scope(w http.ResponseWriter, r *http.Request, caller common.Address) {
+	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/peer/v1/links/"), "/")
+	hash := strings.TrimPrefix(strings.ToLower(r.URL.Query().Get("hash")), "0x")
+	if s.cfg.ScopeList == nil || len(parts) != 3 || !common.IsHexAddress(parts[0]) || !common.IsHexAddress(parts[1]) || len(hash) != 64 {
+		writeErr(w, http.StatusNotFound, CodeNotFound, "not found")
+		return
+	}
+	from, to := common.HexToAddress(parts[0]), common.HexToAddress(parts[1])
+	if (caller != from && caller != to) || (s.cfg.Self != from && s.cfg.Self != to) {
+		writeErr(w, http.StatusNotFound, CodeNotFound, "not found")
+		return
+	}
+	tools, ok, err := s.cfg.ScopeList(r.Context(), from.Hex(), to.Hex(), hash)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, CodeInternal, "scope store failed")
+		return
+	}
+	if !ok {
+		writeErr(w, http.StatusNotFound, CodeNotFound, "not found")
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"from": from.Hex(), "to": to.Hex(), "scope_hash": "0x" + hash, "tools": tools})
+}
+
+// writeAck answers a stored ACK; a TERMS_MISMATCH refusal is a 409 so the
+// requester sees the mismatch in the HTTP status too (plan §6.4).
+func writeAck(w http.ResponseWriter, raw string) {
+	var ack embassyports.PeerAck
+	if json.Unmarshal([]byte(raw), &ack) == nil && ack.Code == CodeTermsMismatch {
+		w.WriteHeader(http.StatusConflict)
+	}
+	_, _ = io.WriteString(w, raw)
 }

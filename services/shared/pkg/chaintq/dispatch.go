@@ -89,6 +89,9 @@ type temporalAPI interface {
 // workflows, already finished) are dropped, not retried: the chain is the
 // source of truth and a missing workflow has nothing left to wake.
 type Dispatcher struct {
+	// Temporal starts and signals the job workflows. Nil on an on-prem node:
+	// events are only recorded (Record, OnLink) and the node's job engine
+	// polls that index.
 	Temporal temporalAPI
 	Self     common.Address
 	// InboundWorkflow is started for every JobCreated addressed to Self. Nil
@@ -221,6 +224,9 @@ func (d *Dispatcher) event(e JobEvent, id *big.Int, from, to common.Address, l t
 }
 
 func (d *Dispatcher) startInbound(ctx context.Context, payload JobEvent) error {
+	if d.Temporal == nil {
+		return nil // on-prem node: its job engine reads the recorded index
+	}
 	if d.InboundWorkflow == nil {
 		log.Printf("[chain-dispatch] job %s addressed to this node but no inbound workflow is registered — skipped", payload.JobID)
 		return nil
@@ -242,6 +248,9 @@ func (d *Dispatcher) startInbound(ctx context.Context, payload JobEvent) error {
 }
 
 func (d *Dispatcher) signal(ctx context.Context, workflowID string, e JobEvent) error {
+	if d.Temporal == nil {
+		return nil // on-prem node: its job engine reads the recorded index
+	}
 	err := d.Temporal.SignalWorkflow(ctx, workflowID, "", JobEventSignal, e)
 	var nf *serviceerror.NotFound
 	if errors.As(err, &nf) {

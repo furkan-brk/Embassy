@@ -28,7 +28,10 @@ type PeerLink struct {
 	PairDirection string `gorm:"column:pair_direction" json:"pair_direction"`
 	DisplayName   string `gorm:"column:display_name" json:"display_name"`
 	UpdatedAt     int64  `gorm:"column:updated_at" json:"updated_at"`
-	Version       int64  `gorm:"column:version" json:"-"`
+	// PairRequestedAt is when a pending pairing started (unix ms); an
+	// outbound request expires after PairTTL (UC-05 E2).
+	PairRequestedAt int64 `gorm:"column:pair_requested_at" json:"pair_requested_at,omitempty"`
+	Version         int64 `gorm:"column:version" json:"-"`
 }
 
 func (PeerLink) TableName() string { return "embassy_peer_links" }

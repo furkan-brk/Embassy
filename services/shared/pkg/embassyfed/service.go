@@ -51,7 +51,13 @@ type Config struct {
 	// Feasibility adds provider-side warnings for incoming terms (F-FED-06),
 	// e.g. "no agent tool enabled"; the built-in checks always run.
 	Feasibility func(ctx context.Context, t canon.Terms, tpl TemplateDef) []string
-	Now         func() time.Time
+	// OnStatus is told every reconciled status change (SSE
+	// agreement.status, F-FED-10); optional.
+	OnStatus func(ctx context.Context, v AgreementView)
+	// DirectoryStale is how old the chain listener's checkpoint may be
+	// before the node directory counts as stale (default 5 min, F-FED-11).
+	DirectoryStale time.Duration
+	Now            func() time.Time
 
 	// Report delivery (EPIC 7). Peer sends report envelopes directly (the
 	// report pump owns retries) and signs them with the node wallet; ECDH
@@ -128,6 +134,8 @@ const (
 	EvAgreementActivated   = "AGREEMENT_ACTIVATED"
 	EvAgreementSuspended   = "AGREEMENT_SUSPENDED"
 	EvAgreementStateChange = "AGREEMENT_STATE_CHANGED"
+	EvPeerPairExpired      = "PEER_PAIR_EXPIRED"
+	EvPeerMessageRefused   = "PEER_MESSAGE_REFUSED"
 )
 
 // Errors (catalogue codes in the gateway).
@@ -147,7 +155,11 @@ var (
 // messages are accepted from a peer that is not trusted yet.
 func (s *Service) HandlePeerMessage(ctx context.Context, m embassyports.PeerMessage) (embassyports.PeerAck, error) {
 	refuse := func(reason string) (embassyports.PeerAck, error) {
-		return embassyports.PeerAck{MessageID: m.MessageID, Accepted: false, Reason: reason}, nil
+		ack := embassyports.PeerAck{MessageID: m.MessageID, Accepted: false, Reason: reason}
+		if r, ok := strings.CutPrefix(reason, CodeTermsMismatch+": "); ok {
+			ack.Code, ack.Reason = CodeTermsMismatch, r
+		}
+		return ack, nil
 	}
 	if !strings.HasPrefix(m.Kind, "pair.") {
 		p, err := GetPeer(ctx, s.cfg.DB, m.FromNode)
@@ -171,6 +183,8 @@ func (s *Service) HandlePeerMessage(ctx context.Context, m embassyports.PeerMess
 		reason, err = s.onAgreementTerms(ctx, m)
 	case kindChangeRequest:
 		reason, err = s.onChangeRequest(ctx, m)
+	case kindTermsMismatch:
+		reason, err = s.onTermsMismatch(ctx, m)
 	case kindReportDeliver:
 		reason, err = s.onReportDeliver(ctx, m)
 	default:

@@ -89,6 +89,7 @@ type nodeAPI struct {
 	fed        *embassyfed.Service
 	peerServer *embassyfed.Server
 	peerClient *embassyfed.Client
+	jobs       *nodeJobs // tool links + remote jobs (F-FED-12..16); nil = off
 	gate       *toolgate.Gate
 
 	// Concrete embassyports adapters & role cache invalidation (F-CHN-05/09).
@@ -313,7 +314,7 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 	}
 	ports := gateway.NewEmbassyPorts(pc)
 	if n.fed != nil {
-		fp := newFedPorts(n.fed)
+		fp := newFedPorts(n.fed, &n.jobs)
 		ports.Federation, ports.Agreement = fp, fp
 	}
 	var adminFacade http.Handler

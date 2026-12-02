@@ -282,6 +282,12 @@ type TemplateInput struct {
 	Schema          json.RawMessage `json:"schema"`
 	Aggregation     json.RawMessage `json:"aggregation,omitempty"`
 	ForbiddenFields []string        `json:"forbidden_fields,omitempty"`
+	// TemplateID names the template across versions ("" = slug of Name);
+	// Example is the record the definition is checked against (FR-A1,
+	// UC-06); MaxBytes caps one report (0 = 1 MiB).
+	TemplateID string          `json:"template_id,omitempty"`
+	Example    json.RawMessage `json:"example,omitempty"`
+	MaxBytes   int             `json:"max_bytes,omitempty"`
 }
 
 // TemplateRecord is TemplateRecordDTO.
@@ -393,6 +399,9 @@ type PeerAck struct {
 	MessageID string `json:"message_id"`
 	Accepted  bool   `json:"accepted"`
 	Reason    string `json:"reason,omitempty"`
+	// Code is a machine-readable refusal code (e.g. TERMS_MISMATCH);
+	// empty for accepted messages and plain refusals.
+	Code string `json:"code,omitempty"`
 }
 
 // ─── 4.4 execution

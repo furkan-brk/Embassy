@@ -141,7 +141,27 @@ func (p *Projector) apply(tx *gorm.DB, ev interface{}, l types.Log) (bool, error
 	txh := strings.ToLower(l.TxHash.Hex())
 	exec := func(q string, args ...interface{}) error { return tx.Exec(q, args...).Error }
 	const agr = "embassy_chain_agreements"
+	const nodes = "embassy_chain_nodes"
 	switch e := ev.(type) {
+	case *chain.NodeRegisteredEvent:
+		// Directory (F-FED-11). A re-registration after deregister makes the
+		// node active again with the new key and endpoint.
+		return false, exec(`INSERT INTO `+nodes+` (node_addr, enc_pub_key, key_version, compromised, blob_endpoint, display_name,
+			active, registered_tx, block_number, log_index) VALUES (?, ?, ?, FALSE, ?, ?, TRUE, ?, ?, ?)
+			ON CONFLICT (node_addr) DO UPDATE SET enc_pub_key = excluded.enc_pub_key, key_version = excluded.key_version,
+			compromised = FALSE, blob_endpoint = excluded.blob_endpoint, display_name = excluded.display_name, active = TRUE,
+			registered_tx = excluded.registered_tx, block_number = excluded.block_number, log_index = excluded.log_index
+			WHERE `+guard(nodes),
+			addr(e.Node), h32(e.EncPubKey), e.KeyVersion, e.BlobEndpoint, e.DisplayName, txh, blk, idx, blk, blk, idx)
+	case *chain.NodeKeyRotatedEvent:
+		return false, exec(`UPDATE `+nodes+` SET enc_pub_key = ?, key_version = ?, compromised = ?, block_number = ?, log_index = ?
+			WHERE node_addr = ? AND `+guard(nodes), h32(e.EncPubKey), e.KeyVersion, e.Compromised, blk, idx, addr(e.Node), blk, blk, idx)
+	case *chain.NodeUpdatedEvent:
+		return false, exec(`UPDATE `+nodes+` SET blob_endpoint = ?, display_name = ?, block_number = ?, log_index = ?
+			WHERE node_addr = ? AND `+guard(nodes), e.BlobEndpoint, e.DisplayName, blk, idx, addr(e.Node), blk, blk, idx)
+	case *chain.NodeDeregisteredEvent:
+		return false, exec(`UPDATE `+nodes+` SET active = FALSE, block_number = ?, log_index = ?
+			WHERE node_addr = ? AND `+guard(nodes), blk, idx, addr(e.Node), blk, blk, idx)
 	case *chain.NodeOwnerBoundEvent:
 		return true, exec(`INSERT INTO embassy_chain_node_owners (node_addr, owner_addr, frozen, block_number, log_index)
 			VALUES (?, ?, FALSE, ?, ?)
@@ -182,7 +202,13 @@ func (p *Projector) apply(tx *gorm.DB, ev interface{}, l types.Log) (bool, error
 		case "AgreementCancelled":
 			return false, p.setStatus(tx, e.AgreementID, "cancelled", "cancel_tx", txh, "", blk, idx)
 		}
-		return false, nil // CancellationRequested: the event row is the record
+		if e.Name == "CancellationRequested" {
+			// Window display only; the contract enforces CANCEL_WINDOW.
+			return false, exec(`INSERT INTO embassy_chain_cancel_requests (agreement_id, by_addr, requested_at, block_number, log_index)
+				VALUES (?, ?, (SELECT COALESCE(MAX(finalized_block_time), 0) FROM embassy_chain_checkpoint), ?, ?)
+				ON CONFLICT (agreement_id, by_addr) DO NOTHING`, h32(e.AgreementID), addr(e.By), blk, idx)
+		}
+		return false, nil
 	case *chain.AgreementFulfilledEvent:
 		return false, exec(`UPDATE `+agr+` SET status = 'fulfilled', confirmed = ?, block_number = ?, log_index = ?
 			WHERE agreement_id = ? AND `+guard(agr), e.Confirmed, blk, idx, h32(e.AgreementID), blk, blk, idx)
@@ -212,7 +238,7 @@ func (p *Projector) apply(tx *gorm.DB, ev interface{}, l types.Log) (bool, error
 			SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM embassy_audit_entries WHERE idx = ?)
 			ON CONFLICT DO NOTHING`, int64(e.Index), h32(e.HeadHash), txh, time.Now().UnixMilli(), int64(e.Index))
 	}
-	return false, nil // NodeRegistered / KeyRotated / Updated / Deregistered: event row only
+	return false, nil
 }
 
 // setStatus moves an agreement to status, creating a minimal row when the

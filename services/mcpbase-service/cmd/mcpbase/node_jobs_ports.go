@@ -1,0 +1,239 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"strconv"
+	"strings"
+
+	"github.com/agenttale/embassy-service/embassyjobs"
+	"github.com/agenttale/mcpbase-service/gateway"
+	"github.com/agenttale/shared/pkg/chaintq"
+	"github.com/agenttale/shared/pkg/embassyfed"
+	"github.com/ethereum/go-ethereum/common"
+)
+
+// Links and jobs on the dashboard API (F-FED-12..15). A link is named by
+// the peer wallet ({id} in /api/v1/links/{id}/…) plus a direction when both
+// directions qualify; a job by its local row id.
+
+var errJobsOff = gateway.NewCatalogError(gateway.ErrCodeServiceUnavailable,
+	"tool links and remote jobs are off on this node (EMBASSY_JOBS_ADDRESS, EMBASSY_KEY_ENCRYPTION_KEY)")
+
+func jobsError(err error) error {
+	var le *embassyjobs.LinkOpError
+	switch {
+	case err == nil:
+		return nil
+	case errors.As(err, &le):
+		code := gateway.ErrCodeConflict
+		switch le.Status {
+		case 400:
+			code = gateway.ErrCodeBadRequest
+		case 403:
+			code = gateway.ErrCodeForbidden
+		case 404:
+			code = gateway.ErrCodeNotFound
+		case 502:
+			code = gateway.ErrCodeUpstreamFailed
+		case 503:
+			code = gateway.ErrCodeServiceUnavailable
+		}
+		return gateway.NewCatalogError(code, le.Code+": "+le.Msg)
+	case errors.Is(err, embassyjobs.ErrBadRequest):
+		return gateway.NewCatalogError(gateway.ErrCodeBadRequest, err.Error())
+	case errors.Is(err, embassyjobs.ErrConflict):
+		return gateway.NewCatalogError(gateway.ErrCodeConflict, err.Error())
+	case errors.Is(err, embassyjobs.ErrNotFound):
+		return gateway.NewCatalogError(gateway.ErrCodeNotFound, err.Error())
+	}
+	return fedError(err)
+}
+
+func strList(req map[string]any, k string) []string {
+	raw, _ := req[k].([]any)
+	out := make([]string, 0, len(raw))
+	for _, v := range raw {
+		if s, ok := v.(string); ok {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func (p *fedPorts) jobsOn() (*nodeJobs, error) {
+	if p.jobs == nil || *p.jobs == nil {
+		return nil, errJobsOff
+	}
+	return *p.jobs, nil
+}
+
+func (p *fedPorts) ListLinks(ctx context.Context) (map[string]any, error) {
+	j, err := p.jobsOn()
+	if err != nil {
+		return nil, err
+	}
+	views, err := j.links.List(ctx)
+	if err != nil {
+		return nil, jobsError(err)
+	}
+	return map[string]any{"links": views}, nil
+}
+
+// CreateLink proposes a link to {peer} with {tools} (this node calls the
+// peer's tools). The peer must be paired.
+func (p *fedPorts) CreateLink(ctx context.Context, actor string, req map[string]any) (map[string]any, error) {
+	j, err := p.jobsOn()
+	if err != nil {
+		return nil, err
+	}
+	peer := str(req, "peer")
+	if pl, err := p.svc.Peer(ctx, peer); err != nil || pl.TrustState != embassyfed.TrustTrusted {
+		return nil, gateway.NewCatalogError(gateway.ErrCodePeerUntrusted, "pair with the node before proposing a link")
+	}
+	res, err := j.links.Do(ctx, actor, chaintq.LinkOpPropose, peer, embassyjobs.LinkRequest{Tools: strList(req, "tools")})
+	if err != nil {
+		return nil, jobsError(err)
+	}
+	return map[string]any{"link": res}, nil
+}
+
+// DecideLink: {decision: accept | counter | accept_counter | reject,
+// tools?, direction?}. An accept without tools fetches the offered list
+// from the peer (UC-19) — LinksService then checks it hashes to the pending
+// on-chain scope before anything is sent.
+func (p *fedPorts) DecideLink(ctx context.Context, actor, peer string, req map[string]any) (map[string]any, error) {
+	j, err := p.jobsOn()
+	if err != nil {
+		return nil, err
+	}
+	ops := map[string]string{"accept": chaintq.LinkOpAccept, "counter": chaintq.LinkOpCounter,
+		"accept_counter": chaintq.LinkOpAcceptCounter, "reject": chaintq.LinkOpReject}
+	op, ok := ops[str(req, "decision")]
+	if !ok {
+		return nil, gateway.NewCatalogError(gateway.ErrCodeBadRequest, "decision must be accept, counter, accept_counter or reject")
+	}
+	tools := strList(req, "tools")
+	if len(tools) == 0 && (op == chaintq.LinkOpAccept || op == chaintq.LinkOpAcceptCounter) {
+		if tools, err = p.offeredTools(ctx, j, peer, op); err != nil {
+			return nil, err
+		}
+	}
+	res, err := j.links.Do(ctx, actor, op, peer, embassyjobs.LinkRequest{Tools: tools, Direction: str(req, "direction")})
+	if err != nil {
+		return nil, jobsError(err)
+	}
+	return map[string]any{"link": res}, nil
+}
+
+// offeredTools fetches the pending scope list of the link the decision is
+// about from the peer that offered it.
+func (p *fedPorts) offeredTools(ctx context.Context, j *nodeJobs, peer, op string) ([]string, error) {
+	if !common.IsHexAddress(peer) {
+		return nil, gateway.NewCatalogError(gateway.ErrCodeBadRequest, "link id must be the peer wallet")
+	}
+	self := j.links.Self
+	from, to := common.HexToAddress(peer), self // accept: the peer's proposal on peer → self
+	if op == chaintq.LinkOpAcceptCounter {
+		from, to = self, common.HexToAddress(peer) // the peer's counter on self → peer
+	}
+	views, err := j.links.List(ctx)
+	if err != nil {
+		return nil, jobsError(err)
+	}
+	hash := ""
+	for _, v := range views {
+		if strings.EqualFold(v.FromNode, from.Hex()) && strings.EqualFold(v.ToNode, to.Hex()) {
+			hash = v.PendingScopeHash
+		}
+	}
+	if hash == "" {
+		return nil, gateway.NewCatalogError(gateway.ErrCodeConflict, "no pending offer on this link in the finalized mirror")
+	}
+	endpoint, err := j.peer(ctx, peer)
+	if err != nil {
+		return nil, fedError(err)
+	}
+	tools, err := j.fetch(ctx, endpoint, from, to, hash)
+	if err != nil {
+		return nil, gateway.NewCatalogError(gateway.ErrCodeUpstreamFailed, "the peer did not serve the offered tool list: "+err.Error())
+	}
+	return tools, nil
+}
+
+func (p *fedPorts) GrantLink(ctx context.Context, actor, peer string, req map[string]any) (map[string]any, error) {
+	j, err := p.jobsOn()
+	if err != nil {
+		return nil, err
+	}
+	res, err := j.links.Do(ctx, actor, chaintq.LinkOpGrant, peer, embassyjobs.LinkRequest{Tools: strList(req, "tools")})
+	if err != nil {
+		return nil, jobsError(err)
+	}
+	return map[string]any{"link": res}, nil
+}
+
+func (p *fedPorts) RevokeLink(ctx context.Context, actor, peer string, req map[string]any) (map[string]any, error) {
+	j, err := p.jobsOn()
+	if err != nil {
+		return nil, err
+	}
+	res, err := j.links.Do(ctx, actor, chaintq.LinkOpRevoke, peer, embassyjobs.LinkRequest{Direction: str(req, "direction")})
+	if err != nil {
+		return nil, jobsError(err)
+	}
+	return map[string]any{"link": res}, nil
+}
+
+func (p *fedPorts) ListJobs(ctx context.Context) (map[string]any, error) {
+	j, err := p.jobsOn()
+	if err != nil {
+		return nil, err
+	}
+	views, err := j.jobs.ListViews(ctx, "", "", "", true, 200)
+	if err != nil {
+		return nil, jobsError(err)
+	}
+	return map[string]any{"jobs": views}, nil
+}
+
+// CreateJob dispatches {tool} with {args} to {peer} (UC-21). Refused while
+// the node directory is stale (UC-18 E1).
+func (p *fedPorts) CreateJob(ctx context.Context, actor string, req map[string]any) (map[string]any, error) {
+	j, err := p.jobsOn()
+	if err != nil {
+		return nil, err
+	}
+	if err := p.svc.DirectoryFresh(ctx); err != nil {
+		return nil, gateway.NewCatalogError(gateway.ErrCodeRPCUnreachable, err.Error())
+	}
+	args, _ := req["args"].(map[string]any)
+	row, err := j.jobs.Submit(ctx, actor, str(req, "peer"), str(req, "tool"), args)
+	if err != nil {
+		return nil, jobsError(err)
+	}
+	return map[string]any{"jobId": strconv.FormatUint(uint64(row.ID), 10), "status": row.State}, nil
+}
+
+// DecideJob is the operator's approve / reject of an inbound job waiting
+// for approval: {approve: bool, reason?: 1..8}.
+func (p *fedPorts) DecideJob(ctx context.Context, actor, id string, req map[string]any) (map[string]any, error) {
+	j, err := p.jobsOn()
+	if err != nil {
+		return nil, err
+	}
+	rowID, err := strconv.ParseUint(id, 10, 32)
+	if err != nil {
+		return nil, gateway.NewCatalogError(gateway.ErrCodeBadRequest, "job id must be the local row id")
+	}
+	approve, ok := req["approve"].(bool)
+	if !ok {
+		return nil, gateway.NewCatalogError(gateway.ErrCodeBadRequest, "approve (bool) is required")
+	}
+	row, err := j.engine.Decide(ctx, actor, uint(rowID), approve, uint8(num(req, "reason")))
+	if err != nil {
+		return nil, jobsError(err)
+	}
+	j.kick()
+	return map[string]any{"jobId": id, "status": row.State}, nil
+}

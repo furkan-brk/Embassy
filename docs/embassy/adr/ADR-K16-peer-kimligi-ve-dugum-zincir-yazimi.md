@@ -41,4 +41,4 @@ RFC (`zincir-federasyonu.md`) iş yükünü blob'a, iletişimi zincire koymuştu
 
 ## 4. Açık işler
 
-- Plan metni (§6.4 Ed25519, §8 F-FED-08 otomatik iptal) bu ADR kabul edilince güncellenir.
+- ~~Plan metni (§6.4 Ed25519, §8 F-FED-08 otomatik iptal) bu ADR kabul edilince güncellenir.~~ Güncellendi (2 Ara 2026, EPIC 5 kapanışı). §2.3'ün düğüm için yeni hali ADR-K19 §2.4: düğüm link ve iş yazımlarını da kendi tek imzacı kuyruğundan gönderir, Temporal'sız.

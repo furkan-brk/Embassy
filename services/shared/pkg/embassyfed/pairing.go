@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/agenttale/shared/pkg/embassyports"
 	"github.com/ethereum/go-ethereum/common"
@@ -76,6 +77,7 @@ func (s *Service) Pair(ctx context.Context, actor, wallet, endpoint string) (*Pe
 		return prev, nil
 	}
 	link.Endpoint, link.TrustState, link.PairDirection, link.UpdatedAt = strings.TrimRight(endpoint, "/"), TrustPending, dirOutbound, s.now().UnixMilli()
+	link.PairRequestedAt = link.UpdatedAt
 	err = s.cfg.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := SavePeer(ctx, tx, link); err != nil {
 			return err
@@ -114,6 +116,7 @@ func (s *Service) onPairRequest(ctx context.Context, m embassyports.PeerMessage)
 		link.PairDirection = dirInbound
 	}
 	link.Endpoint, link.TrustState, link.UpdatedAt = strings.TrimRight(b.Endpoint, "/"), TrustPending, s.now().UnixMilli()
+	link.PairRequestedAt = link.UpdatedAt
 	if err := SavePeer(ctx, s.cfg.DB, link); err != nil {
 		return "", err
 	}
@@ -257,6 +260,35 @@ func (s *Service) onPairRevoke(ctx context.Context, m embassyports.PeerMessage) 
 	}
 	s.audit(ctx, EvPeerRevoked, p.PeerWallet, map[string]string{"peer": p.PeerWallet, "by": "peer"})
 	return "", nil
+}
+
+// PairTTL is how long an outbound pairing request waits for the peer's
+// answer before it expires (UC-05 E2: 24 h with retries).
+const PairTTL = 24 * time.Hour
+
+// ExpirePairings ends outbound pairing requests older than PairTTL: the row
+// becomes rejected (the 0001 CHECK has no "expired") and PEER_PAIR_EXPIRED
+// is audited. The Admin can pair again.
+func (s *Service) ExpirePairings(ctx context.Context) error {
+	cutoff := s.now().Add(-PairTTL).UnixMilli()
+	var stale []PeerLink
+	if err := s.cfg.DB.WithContext(ctx).Where("trust_state = ? AND pair_direction = ? AND pair_requested_at > 0 AND pair_requested_at < ?",
+		TrustPending, dirOutbound, cutoff).Find(&stale).Error; err != nil {
+		return err
+	}
+	for _, p := range stale {
+		res := s.cfg.DB.WithContext(ctx).Model(&PeerLink{}).Where("peer_wallet = ? AND trust_state = ? AND version = ?",
+			p.PeerWallet, TrustPending, p.Version).Updates(map[string]any{"trust_state": TrustRejected,
+			"updated_at": s.now().UnixMilli(), "version": p.Version + 1})
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 1 {
+			s.audit(ctx, EvPeerPairExpired, "system", map[string]string{"peer": p.PeerWallet,
+				"requested_at": fmt.Sprint(p.PairRequestedAt)})
+		}
+	}
+	return nil
 }
 
 // Peers lists the link rows.

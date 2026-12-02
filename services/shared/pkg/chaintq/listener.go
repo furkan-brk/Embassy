@@ -161,11 +161,38 @@ func (l *Listener) Step(ctx context.Context) (bool, error) {
 		if err := l.cfg.Checkpoints.Advance(ctx, l.cfg.ChainID, to); err != nil {
 			return false, fmt.Errorf("advance chain checkpoint: %w", err)
 		}
+		l.recordBlockTime(ctx, to)
 	}
 	if l.batches++; l.batches%pruneEveryBatches == 0 {
 		l.prune(to)
 	}
 	return true, nil
+}
+
+// BlockTimer is an optional LogSource extension: the timestamp of a block.
+// With it the listener stores the finalized block time next to the
+// checkpoint (embassy_chain_checkpoint.finalized_block_time), which is the
+// clock agreement expiry is judged on (F-FED-08/09).
+type BlockTimer interface {
+	BlockTime(ctx context.Context, n uint64) (uint64, error)
+}
+
+// recordBlockTime is best effort: a failed header read leaves the previous
+// time, and the next window retries.
+func (l *Listener) recordBlockTime(ctx context.Context, block uint64) {
+	bt, ok := l.src.(BlockTimer)
+	if !ok {
+		return
+	}
+	ts, err := bt.BlockTime(ctx, block)
+	if err != nil {
+		log.Printf("[chain-listener %s] block time of %d: %v", l.cfg.Name, block, err)
+		return
+	}
+	if err := l.db.WithContext(ctx).Exec(`UPDATE embassy_chain_checkpoint SET finalized_block_time = ?
+		WHERE chain_id = ? AND finalized_block_time < ?`, int64(ts), int64(l.cfg.ChainID), int64(ts)).Error; err != nil {
+		log.Printf("[chain-listener %s] store block time: %v", l.cfg.Name, err)
+	}
 }
 
 // deliver hands one log to the handler unless it is foreign, removed, outside

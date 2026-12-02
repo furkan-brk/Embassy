@@ -116,6 +116,7 @@ erDiagram
     text pair_direction
     text display_name
     bigint updated_at
+    bigint pair_requested_at
   }
   embassy_peer_nonces {
     text peer_wallet PK
@@ -209,6 +210,11 @@ erDiagram
     text chain_status
     boolean suspended
     text feasibility
+    text terms_mismatch
+    text change_request
+    bigint change_requested_at
+    text cancel_requested_by
+    bigint cancel_window_ends_at
   }
   embassy_peer_links ||--o{ embassy_report_agreements : "counterparty_wallet"
   embassy_report_templates ||--o{ embassy_report_agreements : "template_hash"
@@ -353,6 +359,7 @@ erDiagram
     bigint chain_id PK
     bigint last_finalized_block
     bigint updated_at
+    bigint finalized_block_time
   }
 ```
 
@@ -609,5 +616,36 @@ erDiagram
   }
 ```
 
-_39 tables · schema version 6 · types as the SQLite test dialect renders them; Postgres types are in the migration files._
+### Federation closeout (0007, cancellation requests)
+
+```mermaid
+erDiagram
+  embassy_chain_cancel_requests {
+    text agreement_id PK
+    text by_addr PK
+    bigint requested_at
+    bigint block_number
+    integer log_index
+  }
+```
+
+### Node directory (0008, finalized registry nodes)
+
+```mermaid
+erDiagram
+  embassy_chain_nodes {
+    text node_addr PK
+    text enc_pub_key
+    integer key_version
+    boolean compromised
+    text blob_endpoint
+    text display_name
+    boolean active
+    text registered_tx
+    bigint block_number
+    integer log_index
+  }
+```
+
+_41 tables · schema version 8 · types as the SQLite test dialect renders them; Postgres types are in the migration files._
 <!-- schema:end -->

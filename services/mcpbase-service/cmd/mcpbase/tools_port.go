@@ -127,14 +127,27 @@ func assignmentLookup(store embassy.Store) toolgate.AssignmentLookup {
 // IMCPToolCaller (F-MCP-07): the node's ScopeVerifier confirms each call and
 // the trace comes back as digests. Built-in tools (describe_project,
 // pathfinder) stay reachable through the local handler.
-func wireToolCaller(r *embassy.Runner, store embassy.Store, g *toolgate.Gate, local *baseHandler) *toolgate.Caller {
+func wireToolCaller(r *embassy.Runner, store embassy.Store, g *toolgate.Gate, local *baseHandler, jobs func() embassyports.IToolScopeVerifier) *toolgate.Caller {
 	c := &toolgate.Caller{
 		Gate:        g,
-		Scope:       embassy.ScopeVerifier{Runner: r},
+		Scope:       embassy.ScopeVerifier{Runner: r, Jobs: lazyScope(jobs)},
 		Assignments: assignmentLookup(store),
 		Local:       local,
 		LocalTools:  []string{"describe_project", pathfinderToolName, legacyDiscoverToolName},
 	}
 	r.ToolCaller = c
 	return c
+}
+
+// lazyScope answers job-context scope checks once remote jobs are on (they
+// start after the tool caller is wired); until then a job call is refused.
+type lazyScope func() embassyports.IToolScopeVerifier
+
+func (f lazyScope) IsToolInScope(ctx context.Context, c embassyports.CallerContext, toolID string) (embassyports.ScopeDecision, error) {
+	if f != nil {
+		if v := f(); v != nil {
+			return v.IsToolInScope(ctx, c, toolID)
+		}
+	}
+	return embassyports.ScopeDecision{Reason: "remote jobs are not run on this node"}, nil
 }

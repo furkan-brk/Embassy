@@ -35,7 +35,7 @@ const (
 // (it must outlive the window so a replay inside the window is caught).
 const (
 	Window   = 2 * time.Minute
-	NonceTTL = 5 * time.Minute
+	NonceTTL = 10 * time.Minute // plan §6.4
 )
 
 // SignFunc signs a 32-byte digest with the node wallet (Vault.SignTransaction).

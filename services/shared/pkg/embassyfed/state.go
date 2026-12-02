@@ -40,7 +40,10 @@ func (s *Service) usable(ctx context.Context, id string, now time.Time) (*agreem
 		return nil, notActive("waiting for chain confirmation")
 	case r.ChainStatus != "active":
 		return nil, notActive("agreement is " + r.ChainStatus + " on chain")
-	case now.UnixMilli() >= r.ValidUntil:
+	case now.UnixMilli() >= r.ValidUntil, s.chainNowMs(ctx) >= r.ValidUntil:
+		// Node clock or finalized block time, whichever says expired first
+		// (the contract judges on block time; a node clock running ahead
+		// only makes the node stricter).
 		return nil, notActive("agreement expired")
 	case now.UnixMilli() < r.ValidFrom:
 		return nil, notActive("agreement is not valid yet")

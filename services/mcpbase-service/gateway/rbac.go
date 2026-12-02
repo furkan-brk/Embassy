@@ -460,6 +460,8 @@ var DefaultRouteMatrix = []RoutePermission{
 	{Method: http.MethodPost, Pattern: "/api/v1/links/{id}/revoke", AllowedRoles: []Role{RoleOperator}},
 	{Method: http.MethodGet, Pattern: "/api/v1/jobs", AllowedRoles: []Role{RoleOperator, RoleOfficer}},
 	{Method: http.MethodPost, Pattern: "/api/v1/jobs", AllowedRoles: []Role{RoleOperator}},
+	// Inbound job approval (F-FED-15 optional officer step): an Officer decides, like a report.
+	{Method: http.MethodPost, Pattern: "/api/v1/jobs/{id}/decision", AllowedRoles: []Role{RoleOfficer}},
 
 	// AUDIT & EVENTS (§6.1)
 	{Method: http.MethodGet, Pattern: "/api/v1/audit", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},

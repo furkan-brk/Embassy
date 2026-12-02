@@ -68,8 +68,8 @@ import (
 	"github.com/agenttale/mcpbase-service/embassy"
 	"github.com/agenttale/mcpbase-service/gateway"
 	"github.com/agenttale/mcpbase-service/pathfinder"
-	"github.com/agenttale/shared/pkg/embassyports"
 	"github.com/agenttale/mcpbase-service/toolgate"
+	"github.com/agenttale/shared/pkg/embassyports"
 	"github.com/agenttale/shared/pkg/httpserver"
 	"github.com/agenttale/shared/pkg/llm"
 	"github.com/agenttale/shared/pkg/mcp"
@@ -216,7 +216,7 @@ func main() {
 		runner := embassy.NewRunner(provider, h, runnerStore, rcfg.MaxToolTurns, rcfg.RunnerAutoApprove)
 		node.wireRunner(runnerStore, runner, cloudProvider(provider, rcfg.LLMBaseURL))
 		if node.gate != nil {
-			wireToolCaller(runner, runnerStore, node.gate, h)
+			wireToolCaller(runner, runnerStore, node.gate, h, node.jobScope)
 		}
 		node.attachRunner(context.Background(), runnerStore, runner)
 		// The pump stays; only the target is routed (F-DLV-06): agreement
@@ -328,7 +328,7 @@ func startOptionalNodeEdges(ctx context.Context, node *nodeAPI, adminHandler *em
 	}
 	if blobAddr := strings.TrimSpace(os.Getenv("EMBASSY_LISTEN_BLOB")); blobAddr != "" {
 		addr := normalizeListenAddr(blobAddr, gateway.DefaultListenBlob)
-		blobEdge := gateway.NewEdgeReverseProxy(http.NotFoundHandler(), node.edgeConfig(gateway.SurfaceBlob))
+		blobEdge := gateway.NewEdgeReverseProxy(node.blobHandler(), node.edgeConfig(gateway.SurfaceBlob))
 		go func() {
 			log.Printf("embassy: blob edge listening on %s", addr)
 			if err := listenAndServeMaybeTLS(addr, blobEdge); err != nil && err != http.ErrServerClosed {

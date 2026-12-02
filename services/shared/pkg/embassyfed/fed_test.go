@@ -151,7 +151,7 @@ func newPair(t *testing.T) (*node, *node, *fakeChain, *clock) {
 		n.svc.cfg.PublicEndpoint = n.srv.URL
 		opts := OutboxOptions
 		opts.BaseBackoff, opts.MaxBackoff = time.Millisecond, time.Millisecond
-		n.relay = outbox.NewRelay(n.db, map[string]outbox.Handler{TopicPeerSend: OutboxHandler(&Client{Self: k.addr, Sign: k.sign}, nil)}, opts)
+		n.relay = outbox.NewRelay(n.db, map[string]outbox.Handler{TopicPeerSend: OutboxHandler(&Client{Self: k.addr, Sign: k.sign}, n.svc.OnAck)}, opts)
 		return n
 	}
 	return mk(ka), mk(kb), fc, clk
@@ -350,8 +350,10 @@ func TestFederation_TermsMismatch(t *testing.T) {
 	forged.MaxRuns = 999
 	body, _ := json.Marshal(termsBody{Terms: forged, Template: tpl.TemplateDef})
 	ack, err := b.svc.HandlePeerMessage(ctx, embassyports.PeerMessage{FromNode: addr(a.key.addr.Hex()), MessageID: "forged", Kind: kindAgreementTerms, Body: body})
-	if err != nil || !ack.Accepted {
-		t.Fatalf("pending store: %+v %v", ack, err)
+	// The proposal is already finalized here, so the provider answers at
+	// once: refused with TERMS_MISMATCH (the server turns it into a 409).
+	if err != nil || ack.Accepted || ack.Code != CodeTermsMismatch {
+		t.Fatalf("forged terms: %+v %v", ack, err)
 	}
 	if _, err := b.svc.Agreement(ctx, d.AgreementID); !errors.Is(err, embassyports.ErrNotFound) {
 		t.Fatalf("mismatched terms became visible: %v", err)

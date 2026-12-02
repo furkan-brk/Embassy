@@ -15,6 +15,7 @@ import (
 	"github.com/agenttale/shared/pkg/embassyblob"
 	"github.com/agenttale/shared/pkg/embassycrypto"
 	"github.com/agenttale/shared/pkg/embassydb"
+	"github.com/agenttale/shared/pkg/embassyports"
 	"github.com/agenttale/shared/pkg/models"
 	"github.com/agenttale/shared/pkg/netguard"
 	"github.com/ethereum/go-ethereum/common"
@@ -51,7 +52,48 @@ type Activities struct {
 	// Settings is what the workflows read through JobSettings.
 	Settings Settings
 
+	// Keys, when set, opens envelopes addressed to this node instead of
+	// Keyring (an on-prem node whose key stays in its vault, ADR-K18).
+	Keys JobKeys
+
 	Now func() time.Time
+}
+
+// JobKeys is this node's side of job envelope decryption.
+type JobKeys interface {
+	// Usable is nil when a key of that version is held and not compromised.
+	Usable(version uint32) error
+	// Open decrypts an envelope sealed to this node (version from its header).
+	Open(env []byte, aad embassycrypto.AAD) ([]byte, error)
+}
+
+// keyringKeys is JobKeys over the platform's in-memory keyring.
+type keyringKeys struct {
+	k   *embassycrypto.Keyring
+	now func() time.Time
+}
+
+func (k keyringKeys) Usable(v uint32) error {
+	if k.k.IsCompromised(v) {
+		return errors.New("key version is compromised")
+	}
+	_, err := k.k.Key(v, k.now())
+	return err
+}
+
+func (k keyringKeys) Open(env []byte, aad embassycrypto.AAD) ([]byte, error) {
+	priv, err := k.k.Key(aad.KeyVersion(), k.now())
+	if err != nil {
+		return nil, err
+	}
+	return embassycrypto.Open(env, priv, aad)
+}
+
+func (a *Activities) keys() JobKeys {
+	if a.Keys != nil {
+		return a.Keys
+	}
+	return keyringKeys{k: a.Keyring, now: a.now}
 }
 
 // Typed activity failures (temporal.ApplicationError.Type).
@@ -340,15 +382,11 @@ func (a *Activities) FetchOutboundResult(ctx context.Context, in FetchInput) (Fe
 	if err != nil {
 		return FetchOutcome{Failed: "result is not an envelope"}, nil
 	}
-	if a.Keyring.IsCompromised(hdr.KeyVersion) {
-		return FetchOutcome{Failed: "result sealed to a compromised key version"}, nil
-	}
-	priv, err := a.Keyring.Key(hdr.KeyVersion, a.now())
-	if err != nil {
-		return FetchOutcome{Failed: "no local key for the result's key version"}, nil
+	if err := a.keys().Usable(hdr.KeyVersion); err != nil {
+		return FetchOutcome{Failed: "result sealed to a key version this node cannot use"}, nil
 	}
 	cev := &chain.JobCompletedEvent{JobID: jobID, From: a.Self, To: common.HexToAddress(row.Peer), ResultBlobID: rblob}
-	plain, err := embassycrypto.Open(env, priv, embassyblob.ResultAADFor(a.ChainID, a.JobsContract, cev, hdr.KeyVersion, phash))
+	plain, err := a.keys().Open(env, embassyblob.ResultAADFor(a.ChainID, a.JobsContract, cev, hdr.KeyVersion, phash))
 	if err != nil {
 		return FetchOutcome{Failed: "result failed to decrypt"}, nil
 	}
@@ -508,13 +546,8 @@ func (a *Activities) RegisterInboundJob(ctx context.Context, in RegisterInput) (
 	case out.Reject != 0:
 	case row.InboundBlobKey == nil:
 		out.Reject = uint8(chain.ReasonDuplicateBlob)
-	case a.Keyring.IsCompromised(ev.ToKeyVersion):
-		out.Reject = uint8(chain.ReasonKeyRevoked)
-	}
-	if out.Reject == 0 {
-		if _, err := a.Keyring.Key(ev.ToKeyVersion, a.now()); err != nil {
-			out.Reject = uint8(chain.ReasonKeyRevoked) // no key held for that version
-		}
+	case a.keys().Usable(ev.ToKeyVersion) != nil:
+		out.Reject = uint8(chain.ReasonKeyRevoked) // compromised, or no key held for that version
 	}
 	if out.Reject != 0 {
 		writeAudit(ctx, a.DB, models.EmbassyAudit{Actor: ActorSystem, Action: AuditJobEarly, JobRow: row.ID, JobID: ev.JobID,
@@ -548,8 +581,7 @@ func (a *Activities) FetchInboundPayload(ctx context.Context, in FetchInput) (Fe
 	if !ok || err1 != nil || err2 != nil {
 		return FetchOutcome{Reject: uint8(chain.ReasonBlobFetch)}, nil
 	}
-	priv, err := a.Keyring.Key(ev.ToKeyVersion, a.now())
-	if err != nil || a.Keyring.IsCompromised(ev.ToKeyVersion) {
+	if err := a.keys().Usable(ev.ToKeyVersion); err != nil {
 		return FetchOutcome{Reject: uint8(chain.ReasonKeyRevoked)}, nil
 	}
 	env, out := a.fetch(ctx, in, jobID, pblob, embassyblob.KindPayload, phash, ev.PayloadSize)
@@ -558,7 +590,7 @@ func (a *Activities) FetchInboundPayload(ctx context.Context, in FetchInput) (Fe
 	}
 	created := &chain.JobCreatedEvent{JobID: jobID, From: common.HexToAddress(ev.From), To: a.Self,
 		ToKeyVersion: ev.ToKeyVersion, PayloadBlobID: pblob}
-	plain, err := embassycrypto.Open(env, priv, embassyblob.PayloadAADFor(a.ChainID, a.JobsContract, created))
+	plain, err := a.keys().Open(env, embassyblob.PayloadAADFor(a.ChainID, a.JobsContract, created))
 	if err != nil {
 		return FetchOutcome{Reject: uint8(chain.ReasonBlobFetch)}, nil
 	}
@@ -580,18 +612,22 @@ func (a *Activities) FetchInboundPayload(ctx context.Context, in FetchInput) (Fe
 		return FetchOutcome{}, err
 	}
 
-	// Scope of the job's OWN link version (ADR §4), then local policy.
-	var scope []string
+	// Scope of the job's OWN link version (ADR §4) through the one
+	// IToolScopeVerifier (F-FED-17), then local policy.
+	inside := false
 	if a.Scopes != nil {
-		if scope, err = a.Scopes.EffectiveScope(ctx, created.From, a.Self, ev.LinkVersion); err != nil {
+		v := &ScopeVerifier{DB: a.DB, Scopes: a.Scopes, Self: a.Self}
+		d, err := v.IsToolInScope(ctx, embassyports.CallerContext{JobID: ev.JobID, PeerWallet: created.From.Hex()}, call.Tool)
+		if err != nil {
 			return FetchOutcome{}, err
 		}
+		inside = d.InScope
 	}
 	audit := func(result string) {
 		writeAudit(ctx, a.DB, models.EmbassyAudit{Actor: ActorPolicy, Action: AuditJobPolicy, JobRow: row.ID, JobID: ev.JobID,
 			Peer: created.From.Hex(), Result: result, Detail: "tool=" + call.Tool})
 	}
-	if !inScope(scope, call.Tool) {
+	if !inside {
 		audit("out_of_scope")
 		return FetchOutcome{Reject: uint8(chain.ReasonPolicyScope)}, nil
 	}

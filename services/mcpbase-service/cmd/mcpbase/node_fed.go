@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/agenttale/mcpbase-service/gateway"
+	"github.com/agenttale/mcpbase-service/toolgate"
 	"github.com/agenttale/shared/pkg/canon"
 	chainpkg "github.com/agenttale/shared/pkg/chain"
 	"github.com/agenttale/shared/pkg/chaintq"
@@ -125,13 +126,16 @@ func (n *nodeAPI) startFederation(ctx context.Context) error {
 		Audit: func(ctx context.Context, ev, actor string, refs map[string]string) {
 			n.audit.RecordAudit(ctx, gateway.AuditEvent{EventType: ev, Actor: actor, PayloadRefs: refs})
 		},
-		Notify:      func() { relay.Notify() },
+		Notify: func() {
+			if relay != nil {
+				relay.Notify()
+			}
+		},
 		Feasibility: n.feasibility,
 	}
 	n.fedReportConfig(&fcfg, client)
 	svc := embassyfed.New(fcfg)
-	relay = outbox.NewRelay(n.db, map[string]outbox.Handler{embassyfed.TopicPeerSend: embassyfed.OutboxHandler(client, nil)}, embassyfed.OutboxOptions)
-	go relay.Run(ctx)
+	relayHandlers := map[string]outbox.Handler{embassyfed.TopicPeerSend: embassyfed.OutboxHandler(client, svc.OnAck)}
 
 	n.checkpoints = embassydb.NewChainCheckpoints(n.db)
 	n.eventBus = chaintq.NewEventBus(0)
@@ -177,6 +181,14 @@ func (n *nodeAPI) startFederation(ctx context.Context) error {
 			log.Printf("embassy: recover pending chain tasks: %v", err)
 		}
 	}()
+
+	n.fed, n.peerClient = svc, client
+	if err := n.startJobs(ctx, cs, self, anchorPort, src, relayHandlers); err != nil {
+		return err
+	}
+	// The relay starts once every topic handler is known.
+	relay = outbox.NewRelay(n.db, relayHandlers, embassyfed.OutboxOptions)
+	go relay.Run(ctx)
 
 	start, _ := strconv.ParseUint(strings.TrimSpace(os.Getenv("EMBASSY_LISTENER_START_BLOCK")), 10, 64)
 	lis, err := chaintq.NewListener(n.db, src, chaintq.ListenerConfig{
@@ -239,20 +251,65 @@ func (n *nodeAPI) startFederation(ctx context.Context) error {
 	}()
 	n.fed = svc
 	n.peerClient = client
-	n.peerServer = embassyfed.NewServer(embassyfed.ServerConfig{DB: n.db, Registry: cs.reader, API: svc, Self: self})
+	n.peerServer = embassyfed.NewServer(embassyfed.ServerConfig{DB: n.db, Registry: cs.reader, API: svc, Self: self,
+		ScopeList: scopeList(n.db)})
 	log.Printf("embassy: federation on — node %s, agreements %s, peer endpoint %q", self.Hex(), agreements.Hex(), svc.PublicEndpoint())
 	return nil
 }
 
-// feasibility adds node-specific provider warnings (F-FED-06).
-func (n *nodeAPI) feasibility(_ context.Context, _ canon.Terms, _ embassyfed.TemplateDef) []string {
+// feasibility adds node-specific provider warnings (F-FED-06): every tool
+// the terms require must exist in the catalogue, be enabled for agents and
+// not be Confidential; without a list, at least one agent tool must exist.
+func (n *nodeAPI) feasibility(_ context.Context, t canon.Terms, _ embassyfed.TemplateDef) []string {
 	if n.gate == nil {
 		return []string{"no MCP upstream is configured on this node"}
 	}
-	if len(n.gate.AgentTools()) == 0 {
+	return toolFeasibility(n.gate.Catalog, requiredTools(t))
+}
+
+// requiredTools reads conditions.requiredTools from hashed terms.
+func requiredTools(t canon.Terms) []string {
+	raw, ok := t.Conditions["requiredTools"].([]any)
+	if !ok {
+		return nil
+	}
+	out := make([]string, 0, len(raw))
+	for _, v := range raw {
+		if s, ok := v.(string); ok && strings.TrimSpace(s) != "" {
+			out = append(out, strings.TrimSpace(s))
+		}
+	}
+	return out
+}
+
+// toolFeasibility checks required tools against the catalogue; each
+// problem is one "tool <name>: <reason>" line for the Officer.
+func toolFeasibility(cat *toolgate.Catalog, required []string) []string {
+	if cat == nil {
+		return []string{"no MCP tool catalogue on this node"}
+	}
+	if len(required) == 0 {
+		enabled := true
+		for _, e := range cat.Entries("", &enabled) {
+			if e.DataClass != toolgate.ClassConfidential {
+				return nil
+			}
+		}
 		return []string{"no MCP tool is enabled for agents on this node"}
 	}
-	return nil
+	var out []string
+	for _, name := range required {
+		e, ok := cat.Get(name)
+		switch {
+		case !ok:
+			out = append(out, "tool "+name+": not in this node's catalogue")
+		case e.DataClass == toolgate.ClassConfidential:
+			out = append(out, "tool "+name+": Confidential, never available to agents")
+		case !e.AgentEnabled:
+			out = append(out, "tool "+name+": not enabled for agents")
+		}
+	}
+	return out
 }
 
 // peerHandler is the :9443 edge handler: the signed peer API, or 404.

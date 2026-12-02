@@ -49,6 +49,43 @@ type Template struct {
 	TemplateDef
 	TemplateHash string `json:"templateHash"` // lowercase hex, no 0x
 	CreatedAt    int64  `json:"createdAt"`
+	// RowSchema is the JSON Schema 2020-12 of one CSV row, derived from the
+	// column spec (ADR-K06). It is not hashed: the column spec it is built
+	// from is, so the same spec always gives the same row schema.
+	RowSchema json.RawMessage `json:"rowSchema,omitempty"`
+}
+
+// SchemaDraft is the only JSON Schema dialect templates accept (FR-A1).
+const SchemaDraft = "https://json-schema.org/draft/2020-12/schema"
+
+// CSVRowSchema turns a CSV column spec into the JSON Schema 2020-12 of one
+// row: an object with one property per column, typed as the column, the
+// required columns required and nothing else allowed.
+func CSVRowSchema(spec llm.CSVSpec) json.RawMessage {
+	props := map[string]any{}
+	required := []string{}
+	for _, c := range spec.Columns {
+		p := map[string]any{}
+		switch c.Type {
+		case llm.CSVInt:
+			p["type"] = "integer"
+		case llm.CSVNumber, llm.CSVDecimal:
+			p["type"] = "number"
+		case llm.CSVBool:
+			p["type"] = "boolean"
+		case llm.CSVDate:
+			p["type"], p["format"] = "string", "date"
+		default:
+			p["type"] = "string"
+		}
+		props[c.Name] = p
+		if c.Required {
+			required = append(required, c.Name)
+		}
+	}
+	raw, _ := json.Marshal(map[string]any{"$schema": SchemaDraft, "type": "object", "properties": props,
+		"required": required, "additionalProperties": false})
+	return raw
 }
 
 func (r templateRow) template() (Template, error) {
@@ -63,6 +100,7 @@ func (r templateRow) template() (Template, error) {
 			return t, err
 		}
 		t.CSV = &spec
+		t.RowSchema = CSVRowSchema(spec)
 	}
 	return t, nil
 }
@@ -94,6 +132,15 @@ func ValidateTemplate(def TemplateDef, example []byte) error {
 	case "json":
 		if len(def.Schema) == 0 || def.CSV != nil {
 			return bad("a json template needs schema and no csv spec")
+		}
+		var head struct {
+			Schema *string `json:"$schema"`
+		}
+		if err := json.Unmarshal(def.Schema, &head); err != nil {
+			return bad("schema is not a JSON object")
+		}
+		if head.Schema != nil && strings.TrimSuffix(*head.Schema, "#") != SchemaDraft {
+			return bad("schema must be JSON Schema Draft 2020-12 ($schema %q)", *head.Schema)
 		}
 		v, err := llm.ValidateStructuredJSON(example, def.Schema)
 		if err != nil {

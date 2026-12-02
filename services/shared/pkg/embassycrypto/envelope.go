@@ -24,7 +24,6 @@ package embassycrypto
 import (
 	"crypto/cipher"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -34,7 +33,6 @@ import (
 	"github.com/ethereum/go-ethereum/crypto"
 	"golang.org/x/crypto/chacha20poly1305"
 	"golang.org/x/crypto/curve25519"
-	"golang.org/x/crypto/hkdf"
 )
 
 const (
@@ -191,6 +189,31 @@ func Seal(r io.Reader, recipient PublicKey, aad AAD, plaintext []byte) ([]byte, 
 // keyVersion must equal aad.KeyVersion(). Every authentication failure is
 // ErrDecrypt.
 func Open(env []byte, priv PrivateKey, aad AAD) ([]byte, error) {
+	pub, err := priv.Public()
+	if err != nil {
+		return nil, err
+	}
+	return openWith(env, aad, pub, func(eph PublicKey) ([]byte, error) {
+		s, err := curve25519.X25519(priv[:], eph[:])
+		if err != nil {
+			return nil, ErrLowOrder
+		}
+		return s, nil
+	})
+}
+
+// OpenECDH is Open for a recipient whose private key never leaves its vault:
+// ecdh returns X25519(own key, peer) and ownPub is the matching public key
+// (F-STO-05, ADR-K18). The envelope format is the same, so a sender cannot
+// tell which form the recipient used.
+func OpenECDH(env []byte, ecdh ECDHFunc, ownPub PublicKey, aad AAD) ([]byte, error) {
+	if ecdh == nil {
+		return nil, errors.New("embassycrypto: no ECDH function")
+	}
+	return openWith(env, aad, ownPub, func(eph PublicKey) ([]byte, error) { return ecdh(eph) })
+}
+
+func openWith(env []byte, aad AAD, ownPub PublicKey, shared func(eph PublicKey) ([]byte, error)) ([]byte, error) {
 	h, err := ParseHeader(env)
 	if err != nil {
 		return nil, err
@@ -202,13 +225,14 @@ func Open(env []byte, priv PrivateKey, aad AAD) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	pub, err := priv.Public()
-	if err != nil {
-		return nil, err
-	}
-	aead, err := deriveAEAD(priv, h.EphPub, h.EphPub, pub)
-	if err != nil {
+	sec, err := shared(h.EphPub)
+	if err != nil || len(sec) != 32 {
 		// A low-order ephemeral key cannot come from an honest sender.
+		return nil, ErrDecrypt
+	}
+	aead, err := aeadFromShared(sec, h.EphPub, ownPub)
+	clear(sec)
+	if err != nil {
 		return nil, ErrDecrypt
 	}
 	inner, err := aead.Open(nil, h.Nonce[:], env[HeaderSize:], ad)
@@ -240,13 +264,5 @@ func deriveAEAD(priv PrivateKey, peer, ephPub, recipientPub PublicKey) (cipher.A
 		return nil, ErrLowOrder
 	}
 	defer clear(shared)
-	salt := make([]byte, 0, 64)
-	salt = append(salt, ephPub[:]...)
-	salt = append(salt, recipientPub[:]...)
-	key := make([]byte, chacha20poly1305.KeySize)
-	defer clear(key)
-	if _, err := io.ReadFull(hkdf.New(sha256.New, shared, salt, []byte(HKDFInfo)), key); err != nil {
-		return nil, fmt.Errorf("embassycrypto: hkdf: %w", err)
-	}
-	return chacha20poly1305.NewX(key)
+	return aeadFromShared(shared, ephPub, recipientPub)
 }
