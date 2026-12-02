@@ -27,6 +27,7 @@ import (
 
 	"github.com/agenttale/embassy-service/embassy"
 	"github.com/agenttale/embassy-service/embassyjobs"
+	"github.com/agenttale/embassy-service/embassyjobs/jobwf"
 	"github.com/agenttale/shared/pkg/cache"
 	"github.com/agenttale/shared/pkg/chaintq"
 	"github.com/agenttale/shared/pkg/config"
@@ -146,7 +147,7 @@ func main() {
 	defer stop()
 
 	relay := outbox.NewRelay(database.DB, map[string]outbox.Handler{
-		embassyjobs.TopicJobSubmit: embassyjobs.SubmitHandler(tc, cfg.EmbassyJobsQueue),
+		embassyjobs.TopicJobSubmit: jobwf.SubmitHandler(tc, cfg.EmbassyJobsQueue),
 	}, outbox.Options{})
 	safego.Go("embassyjobs-outbox", func() { relay.Run(ctx) })
 
@@ -199,9 +200,9 @@ func main() {
 		}
 	})
 
-	w := worker.New(tc, cfg.EmbassyJobsQueue, embassyjobs.WorkerOptions(cfg.EmbassyJobsMaxActivities, cfg.EmbassyJobsMaxWorkflowTask))
-	embassyjobs.Register(w, acts)
-	embassyjobs.RegisterNodeWorkflows(w)
+	w := worker.New(tc, cfg.EmbassyJobsQueue, jobwf.WorkerOptions(cfg.EmbassyJobsMaxActivities, cfg.EmbassyJobsMaxWorkflowTask))
+	jobwf.Register(w, acts)
+	jobwf.RegisterNodeWorkflows(w)
 	log.Printf("embassyjobs polling queue=%s node=%s jobs=%s", cfg.EmbassyJobsQueue, self.Hex(), jobsAddr.Hex())
 	if err := w.Run(worker.InterruptCh()); err != nil {
 		log.Fatalf("embassyjobs: worker stopped: %v", err)

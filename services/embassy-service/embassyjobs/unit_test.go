@@ -19,13 +19,11 @@ import (
 	"github.com/agenttale/shared/pkg/embassycrypto"
 	"github.com/agenttale/shared/pkg/middleware"
 	"github.com/agenttale/shared/pkg/models"
-	"github.com/agenttale/shared/pkg/outbox"
 	"github.com/agenttale/shared/testutil"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 	"go.temporal.io/api/serviceerror"
-	"go.temporal.io/sdk/client"
 	"gorm.io/gorm"
 )
 
@@ -199,31 +197,6 @@ func TestSubmit_ValidatesAndSealsCallOutsideOutbox(t *testing.T) {
 	require.Contains(t, string(plain), "SECRET-12345678901")
 	_, err = openContent("wrong", row.ContentEnc, row.ContentKeyEnc)
 	require.Error(t, err)
-}
-
-type fakeStarter struct {
-	opts client.StartWorkflowOptions
-	args []interface{}
-	err  error
-}
-
-func (f *fakeStarter) ExecuteWorkflow(_ context.Context, o client.StartWorkflowOptions, _ interface{}, args ...interface{}) (client.WorkflowRun, error) {
-	f.opts, f.args = o, args
-	return nil, f.err
-}
-
-func TestSubmitHandler_StartsOutboundWorkflowFromIDsOnly(t *testing.T) {
-	st := &fakeStarter{}
-	h := SubmitHandler(st, "embassy-jobs-tq")
-	body, _ := json.Marshal(SubmitPayload{RowID: 4, Peer: peerB.Hex(), WorkflowID: "embassy-job-sub-4-abcd"})
-	require.NoError(t, h(context.Background(), outbox.Event{ID: 1, Topic: TopicJobSubmit, Payload: body}))
-	require.Equal(t, "embassy-job-sub-4-abcd", st.opts.ID)
-	require.Equal(t, "embassy-jobs-tq", st.opts.TaskQueue)
-	require.Equal(t, OutboundInput{RowID: 4, Peer: peerB.Hex()}, st.args[0])
-
-	st.err = &serviceerror.WorkflowExecutionAlreadyStarted{}
-	require.NoError(t, h(context.Background(), outbox.Event{ID: 1, Topic: TopicJobSubmit, Payload: body}), "redelivery is a dedupe")
-	require.Error(t, h(context.Background(), outbox.Event{ID: 2, Topic: TopicJobSubmit, Payload: []byte(`{"row_id":0}`)}))
 }
 
 func seedJobs(t *testing.T, db *gorm.DB) (out, in uint) {

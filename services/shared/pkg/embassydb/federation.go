@@ -147,6 +147,14 @@ func (s Jobs) List(ctx context.Context, f JobFilter) ([]models.EmbassyJob, error
 	return rows, q.Find(&rows).Error
 }
 
+// InStates returns every job in one of states, oldest first (the node's job
+// engine walks open jobs in order).
+func (s Jobs) InStates(ctx context.Context, states ...string) ([]models.EmbassyJob, error) {
+	var rows []models.EmbassyJob
+	err := s.db.WithContext(ctx).Where("state IN ?", states).Order("id").Find(&rows).Error
+	return rows, err
+}
+
 // ShredExpired clears the sealed content of every job whose content TTL
 // passed (EMBASSY_INBOUND_TTL) and bumps each row's version, so a writer that
 // read the row before the shred gets ErrConflict instead of resurrecting it.
@@ -200,6 +208,16 @@ func (s Links) GetForUpdate(ctx context.Context, from, to string) (*models.Embas
 func (s Links) Involving(ctx context.Context, self string) ([]models.EmbassyLink, error) {
 	var rows []models.EmbassyLink
 	err := s.db.WithContext(ctx).Where("from_node = ? OR to_node = ?", self, self).Order("id").Find(&rows).Error
+	return rows, err
+}
+
+// ActiveInvolving lists the active links with self (any letter case) on
+// either side; the mirror keeps checksummed addresses.
+func (s Links) ActiveInvolving(ctx context.Context, self string) ([]models.EmbassyLink, error) {
+	self = strings.ToLower(self)
+	var rows []models.EmbassyLink
+	err := s.db.WithContext(ctx).Where("state = ? AND (LOWER(from_node) = ? OR LOWER(to_node) = ?)", "active", self, self).
+		Order("id").Find(&rows).Error
 	return rows, err
 }
 

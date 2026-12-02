@@ -1,8 +1,9 @@
-package embassyjobs
+package jobwf
 
 import (
 	"context"
 	"fmt"
+	"github.com/agenttale/embassy-service/embassyjobs"
 	"math/big"
 	"strings"
 	"sync"
@@ -113,11 +114,11 @@ func (r fakeReads) RevokedAtVersion(ctx context.Context, from, to common.Address
 
 type nodeSim struct {
 	*sim
-	engA, engB *NodeEngine
+	engA, engB *embassyjobs.NodeEngine
 }
 
 // newNodeSim is the two-node simulation without Temporal: each node records
-// finalized logs (Dispatcher with no Temporal) and its NodeEngine steps.
+// finalized logs (Dispatcher with no Temporal) and its embassyjobs.NodeEngine steps.
 func newNodeSim(t *testing.T, scope ...string) *nodeSim {
 	t.Helper()
 	fc := newFakeChain(common.HexToAddress("0x00000000000000000000000000000000000e1b05"))
@@ -127,12 +128,12 @@ func newNodeSim(t *testing.T, scope ...string) *nodeSim {
 		scope = []string{"tools/echo"}
 	}
 	fc.activateLink(s.a.addr, s.b.addr, 1, scope...)
-	require.NoError(t, SaveLinkScope(s.b.db, s.a.addr, s.b.addr, 1, models.EmbassyScopeAgreed, scope))
+	require.NoError(t, embassyjobs.SaveLinkScope(s.b.db, s.a.addr, s.b.addr, 1, models.EmbassyScopeAgreed, scope))
 	ns := &nodeSim{sim: s}
-	mk := func(n *simNode) *NodeEngine {
+	mk := func(n *simNode) *embassyjobs.NodeEngine {
 		n.disp.Temporal = nil
 		w := &nodeWriter{c: fc, self: n.addr}
-		return &NodeEngine{A: n.acts, Chain: newFakeQueue(w), Reads: fakeReads{reg: &fakeRegistry{c: fc}, w: w},
+		return &embassyjobs.NodeEngine{A: n.acts, Chain: newFakeQueue(w), Reads: fakeReads{reg: &fakeRegistry{c: fc}, w: w},
 			Signer: embassyblob.NewKeySigner(n.key)}
 	}
 	ns.engA, ns.engB = mk(s.a), mk(s.b)
@@ -264,7 +265,7 @@ func TestNodeEngine_StaleKeyIsResealedOnce(t *testing.T) {
 	require.EqualValues(t, 2, a.ToKeyVersion)
 }
 
-// Links on the node: the shared LinksService over the node queue, with the
+// Links on the node: the shared embassyjobs.LinksService over the node queue, with the
 // finalized mirror written by the node's own listener.
 func TestNodeLinks_ProposeAcceptGrantWidensScope(t *testing.T) {
 	fc := newFakeChain(common.HexToAddress("0x00000000000000000000000000000000000e1b06"))
@@ -272,11 +273,11 @@ func TestNodeLinks_ProposeAcceptGrantWidensScope(t *testing.T) {
 	s.a, s.b = s.newNode("A", simOpts{}), s.newNode("B", simOpts{})
 	ns := &nodeSim{sim: s}
 	ctx := context.Background()
-	links := map[*simNode]*LinksService{}
+	links := map[*simNode]*embassyjobs.LinksService{}
 	for _, n := range []*simNode{s.a, s.b} {
 		n.disp.Temporal = nil
 		q := newFakeQueue(&nodeWriter{c: fc, self: n.addr})
-		links[n] = &LinksService{DB: n.db, Self: n.addr, Chain: &NodeLinkChain{Queue: q, Poll: time.Millisecond}}
+		links[n] = &embassyjobs.LinksService{DB: n.db, Self: n.addr, Chain: &embassyjobs.NodeLinkChain{Queue: q, Poll: time.Millisecond}}
 	}
 	drain := func() {
 		for _, n := range []*simNode{s.a, s.b} {
@@ -291,20 +292,20 @@ func TestNodeLinks_ProposeAcceptGrantWidensScope(t *testing.T) {
 		}
 	}
 	_ = ns
-	res, err := links[s.a].Do(ctx, "0xop-a", chaintq.LinkOpPropose, s.b.addr.Hex(), LinkRequest{Tools: []string{"tools/echo"}})
+	res, err := links[s.a].Do(ctx, "0xop-a", chaintq.LinkOpPropose, s.b.addr.Hex(), embassyjobs.LinkRequest{Tools: []string{"tools/echo"}})
 	require.NoError(t, err)
 	require.False(t, res.Pending)
 	drain()
 	// B accepts the list it was offered (here typed; the gateway fetches it
 	// from A over /peer/v1 and checks the hash).
-	_, err = links[s.b].Do(ctx, "0xop-b", chaintq.LinkOpAccept, s.a.addr.Hex(), LinkRequest{Tools: []string{"tools/other"}})
-	var le *LinkOpError
+	_, err = links[s.b].Do(ctx, "0xop-b", chaintq.LinkOpAccept, s.a.addr.Hex(), embassyjobs.LinkRequest{Tools: []string{"tools/other"}})
+	var le *embassyjobs.LinkOpError
 	require.ErrorAs(t, err, &le, "a list that does not hash to the pending scope is refused before sending")
 	require.Equal(t, "scope_mismatch", le.Code)
-	_, err = links[s.b].Do(ctx, "0xop-b", chaintq.LinkOpAccept, s.a.addr.Hex(), LinkRequest{Tools: []string{"tools/echo"}})
+	_, err = links[s.b].Do(ctx, "0xop-b", chaintq.LinkOpAccept, s.a.addr.Hex(), embassyjobs.LinkRequest{Tools: []string{"tools/echo"}})
 	require.NoError(t, err)
 	drain()
-	_, err = links[s.b].Do(ctx, "0xop-b", chaintq.LinkOpGrant, s.a.addr.Hex(), LinkRequest{Tools: []string{"tools/more"}})
+	_, err = links[s.b].Do(ctx, "0xop-b", chaintq.LinkOpGrant, s.a.addr.Hex(), embassyjobs.LinkRequest{Tools: []string{"tools/more"}})
 	require.NoError(t, err)
 	drain()
 
@@ -313,7 +314,7 @@ func TestNodeLinks_ProposeAcceptGrantWidensScope(t *testing.T) {
 	require.Len(t, views, 1)
 	require.Equal(t, "active", views[0].State)
 	require.ElementsMatch(t, []string{"tools/echo", "tools/more"}, views[0].EffectiveTools)
-	scope, err := (&DBScopeProvider{DB: s.b.db}).EffectiveScope(ctx, s.a.addr, s.b.addr, views[0].Version)
+	scope, err := (&embassyjobs.DBScopeProvider{DB: s.b.db}).EffectiveScope(ctx, s.a.addr, s.b.addr, views[0].Version)
 	require.NoError(t, err)
 	require.ElementsMatch(t, []string{"tools/echo", "tools/more"}, scope)
 }

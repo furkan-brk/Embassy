@@ -19,7 +19,6 @@ import (
 	"github.com/agenttale/shared/pkg/models"
 	"github.com/agenttale/shared/pkg/netguard"
 	"github.com/ethereum/go-ethereum/common"
-	"go.temporal.io/sdk/worker"
 	"gorm.io/gorm"
 )
 
@@ -775,11 +774,4 @@ func (s *NodeService) Deregister(ctx context.Context, operator, confirm string) 
 		return WriteResult{}, err
 	}
 	return WriteResult{Op: chaintq.RegistryOpDeregister, Status: status, TxHash: hash, TxCount: 1, Node: s.Status(ctx)}, nil
-}
-
-// RegisterNodeWorkflows puts chaintq.RegistryWorkflow on w (embassy-jobs-tq):
-// the key-less workflow NodeService's chain-tq client starts. Its write
-// activities run on chain-tq in the chain worker.
-func RegisterNodeWorkflows(w worker.Registry) {
-	w.RegisterWorkflow(chaintq.RegistryWorkflow)
 }

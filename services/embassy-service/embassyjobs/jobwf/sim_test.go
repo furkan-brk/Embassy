@@ -1,10 +1,11 @@
-package embassyjobs
+package jobwf
 
 import (
 	"context"
 	"crypto/ecdsa"
 	"encoding/json"
 	"fmt"
+	"github.com/agenttale/embassy-service/embassyjobs"
 	"io"
 	"log/slog"
 	"net/http"
@@ -58,9 +59,9 @@ var (
 
 func TestMain(m *testing.M) {
 	// Fast cadence for the simulation (production values are minutes).
-	fetchBackoff = 150 * time.Millisecond
-	finalizeRecheck = 700 * time.Millisecond
-	createResolvePoll = 300 * time.Millisecond
+	embassyjobs.FetchBackoff = 150 * time.Millisecond
+	embassyjobs.FinalizeRecheck = 700 * time.Millisecond
+	embassyjobs.CreateResolvePoll = 300 * time.Millisecond
 	code := m.Run()
 	if devSrv != nil {
 		_ = devSrv.Stop()
@@ -143,13 +144,13 @@ type simNode struct {
 	addr    common.Address
 	db      *gorm.DB
 	kek     string
-	keys    *KeyringStore
+	keys    *embassyjobs.KeyringStore
 	kr      *embassycrypto.Keyring
 	blobs   *embassyblob.Store
 	srv     *httptest.Server
 	hits    atomic.Int64
 	serve   atomic.Value // http.Handler override
-	acts    *Activities
+	acts    *embassyjobs.Activities
 	jobsQ   string
 	chainQ  string
 	workers []worker.Worker
@@ -159,9 +160,9 @@ type simNode struct {
 	feed    chan types.Log
 	hold    atomic.Bool
 	runner  *fakeRunner
-	svc     *JobsService
-	links   *LinksService
-	pol     *PolicyService
+	svc     *embassyjobs.JobsService
+	links   *embassyjobs.LinksService
+	pol     *embassyjobs.PolicyService
 	relay   *outbox.Relay
 	chain   *fakeChain
 	cancel  context.CancelFunc
@@ -175,13 +176,13 @@ type sim struct {
 }
 
 type simOpts struct {
-	settings  func(*Settings)
+	settings  func(*embassyjobs.Settings)
 	bMax      int64
-	bPolicy   InboundPolicy
+	bPolicy   embassyjobs.InboundPolicy
 	scope     []string
-	noLink    bool                          // no pre-activated A→B link (the test negotiates one)
-	bLimit    func(*gorm.DB) InboundLimiter // default AllowAll
-	bDBPolicy bool                          // B uses DBPolicy over its own DB
+	noLink    bool                                      // no pre-activated A→B link (the test negotiates one)
+	bLimit    func(*gorm.DB) embassyjobs.InboundLimiter // default embassyjobs.AllowAll
+	bDBPolicy bool                                      // B uses embassyjobs.DBPolicy over its own DB
 }
 
 func newSim(t *testing.T, o simOpts) *sim {
@@ -198,13 +199,13 @@ func newSim(t *testing.T, o simOpts) *sim {
 	}
 	if !o.noLink {
 		fc.activateLink(s.a.addr, s.b.addr, 1, scope...)
-		require.NoError(t, SaveLinkScope(s.b.db, s.a.addr, s.b.addr, 1, models.EmbassyScopeAgreed, scope))
+		require.NoError(t, embassyjobs.SaveLinkScope(s.b.db, s.a.addr, s.b.addr, 1, models.EmbassyScopeAgreed, scope))
 	}
 	if o.bLimit != nil {
 		s.b.acts.Limiter = o.bLimit(s.b.db)
 	}
 	if o.bDBPolicy {
-		s.b.acts.Policy = &DBPolicy{DB: s.b.db}
+		s.b.acts.Policy = &embassyjobs.DBPolicy{DB: s.b.db}
 	}
 	if o.bMax > 0 {
 		s.b.acts.MaxBlobBytes = o.bMax
@@ -224,17 +225,17 @@ func (s *sim) newNode(name string, o simOpts) *simNode {
 		kek: "kek-" + name + "-" + t.Name(), tc: s.tc, chain: s.chain, runner: &fakeRunner{}}
 	suffix := fmt.Sprintf("%s-%s-%d", name, strings.ReplaceAll(t.Name(), "/", "_"), time.Now().UnixNano())
 	n.jobsQ, n.chainQ = "jobs-"+suffix, "chain-"+suffix
-	n.keys = &KeyringStore{DB: n.db, KEK: n.kek}
+	n.keys = &embassyjobs.KeyringStore{DB: n.db, KEK: n.kek}
 	kr, err := n.keys.Load(context.Background(), time.Hour, time.Hour)
 	require.NoError(t, err)
 	pub, err := n.keys.Rotate(context.Background(), kr, 1, false, time.Now())
 	require.NoError(t, err)
 	n.kr = kr
-	blobs, err := embassyblob.New(embassyblob.NewMemObjectStore(), &DBCatalog{DB: n.db}, embassyblob.Options{})
+	blobs, err := embassyblob.New(embassyblob.NewMemObjectStore(), &embassyjobs.DBCatalog{DB: n.db}, embassyblob.Options{})
 	require.NoError(t, err)
 	n.blobs = blobs
 
-	bh, err := embassyblob.NewHandler(embassyblob.HandlerConfig{Store: blobs, Jobs: &DBJobLookup{DB: n.db, Self: n.addr},
+	bh, err := embassyblob.NewHandler(embassyblob.HandlerConfig{Store: blobs, Jobs: &embassyjobs.DBJobLookup{DB: n.db, Self: n.addr},
 		Domain: embassyblob.Domain{ChainID: s.chain.chainID, Jobs: s.chain.contract}, Self: n.addr})
 	require.NoError(t, err)
 	n.srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -248,25 +249,25 @@ func (s *sim) newNode(name string, o simOpts) *simNode {
 	t.Cleanup(n.srv.Close)
 	s.chain.setNode(n.addr, chain.EmbassyNode{EncPubKey: pub, KeyVersion: 1, Active: true, BlobEndpoint: n.srv.URL, DisplayName: name})
 
-	settings := Settings{Self: n.addr.Hex(), ChainQueue: n.chainQ, OpenTimeout: time.Minute, JobTimeout: 2 * time.Minute,
+	settings := embassyjobs.Settings{Self: n.addr.Hex(), ChainQueue: n.chainQ, OpenTimeout: time.Minute, JobTimeout: 2 * time.Minute,
 		ApprovalTimeout: time.Minute}
 	if o.settings != nil {
 		o.settings(&settings)
 	}
-	n.acts = &Activities{DB: n.db, Blobs: blobs, Keyring: kr, KEK: n.kek, Self: n.addr, ChainID: s.chain.chainID,
+	n.acts = &embassyjobs.Activities{DB: n.db, Blobs: blobs, Keyring: kr, KEK: n.kek, Self: n.addr, ChainID: s.chain.chainID,
 		JobsContract: s.chain.contract, Guard: netguard.New([]string{"127.0.0.0/8", "::1/128"}), HTTPClient: n.srv.Client(),
-		InboundTTL: time.Hour, Scopes: &DBScopeProvider{DB: n.db}, Policy: RequireApprovalPolicy{}, Limiter: AllowAll{},
+		InboundTTL: time.Hour, Scopes: &embassyjobs.DBScopeProvider{DB: n.db}, Policy: embassyjobs.RequireApprovalPolicy{}, Limiter: embassyjobs.AllowAll{},
 		Runner: n.runner, Settings: settings}
 	n.dt = &dropTemporal{Client: s.tc}
 	n.disp = &chaintq.Dispatcher{Temporal: n.dt, Self: n.addr, InboundWorkflow: chaintq.InboundJobWorkflowName,
 		Queue: n.jobsQ, Record: chaintq.RecordJobEvents(n.db), OnLink: chaintq.RecordLinkEvents(n.db, n.addr)}
 	n.feed = make(chan types.Log, 1000)
 	s.chain.subscribe(func(l types.Log) { n.feed <- l })
-	n.relay = outbox.NewRelay(n.db, map[string]outbox.Handler{TopicJobSubmit: SubmitHandler(s.tc, n.jobsQ)},
+	n.relay = outbox.NewRelay(n.db, map[string]outbox.Handler{embassyjobs.TopicJobSubmit: SubmitHandler(s.tc, n.jobsQ)},
 		outbox.Options{Interval: 100 * time.Millisecond})
-	n.svc = &JobsService{DB: n.db, KEK: n.kek, Self: n.addr, Temporal: s.tc, Notify: n.relay.Notify, PollEvery: 100 * time.Millisecond}
-	n.links = &LinksService{DB: n.db, Self: n.addr, Chain: chaintq.NewClient(s.tc, n.jobsQ, n.chainQ)}
-	n.pol = &PolicyService{DB: n.db}
+	n.svc = &embassyjobs.JobsService{DB: n.db, KEK: n.kek, Self: n.addr, Temporal: s.tc, Notify: n.relay.Notify, PollEvery: 100 * time.Millisecond}
+	n.links = &embassyjobs.LinksService{DB: n.db, Self: n.addr, Chain: chaintq.NewClient(s.tc, n.jobsQ, n.chainQ)}
+	n.pol = &embassyjobs.PolicyService{DB: n.db}
 	return n
 }
 
@@ -317,7 +318,7 @@ func (n *simNode) stopWorkers() {
 	n.workers = nil
 }
 
-// restartWorkers simulates a jobs-worker process restart: new Activities
+// restartWorkers simulates a jobs-worker process restart: new embassyjobs.Activities
 // whose keyring is re-loaded from the DB (KEK-sealed rows).
 func (n *simNode) restartWorkers() {
 	n.stopWorkers()

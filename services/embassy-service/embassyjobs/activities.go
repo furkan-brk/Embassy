@@ -98,8 +98,8 @@ func (a *Activities) keys() JobKeys {
 
 // Typed activity failures (temporal.ApplicationError.Type).
 const (
-	errTypeBadRow   = "EmbassyJobBadRow"
-	errTypeNotFinal = "EmbassyJobAcceptNotFinal"
+	ErrTypeBadRow   = "EmbassyJobBadRow"
+	ErrTypeNotFinal = "EmbassyJobAcceptNotFinal"
 )
 
 func (a *Activities) now() time.Time {
@@ -128,7 +128,7 @@ func (a *Activities) inboundTTL() time.Duration {
 }
 
 func badRow(msg string) error {
-	return temporal.NewNonRetryableApplicationError(msg, errTypeBadRow, nil)
+	return temporal.NewNonRetryableApplicationError(msg, ErrTypeBadRow, nil)
 }
 
 func (a *Activities) jobs() embassydb.Jobs { return embassydb.NewJobs(a.DB) }
@@ -694,7 +694,7 @@ func (a *Activities) RunInboundTool(ctx context.Context, in RunToolInput) (Resul
 		return ResultRef{}, err
 	}
 	if finalized == 0 {
-		return ResultRef{}, temporal.NewNonRetryableApplicationError("job acceptance is not finalized", errTypeNotFinal, nil)
+		return ResultRef{}, temporal.NewNonRetryableApplicationError("job acceptance is not finalized", ErrTypeNotFinal, nil)
 	}
 	pub, err := embassycrypto.ParsePublicKey(in.PeerPub)
 	if err != nil {

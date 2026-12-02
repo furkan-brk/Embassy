@@ -17,7 +17,6 @@ import (
 	"github.com/agenttale/shared/pkg/outbox"
 	"github.com/ethereum/go-ethereum/common"
 	"go.temporal.io/api/serviceerror"
-	"go.temporal.io/sdk/client"
 	"gorm.io/gorm"
 )
 
@@ -162,24 +161,6 @@ func (s *JobsService) Submit(ctx context.Context, wallet, peer, tool string, arg
 		s.Notify()
 	}
 	return row, nil
-}
-
-// SubmitHandler is the outbox handler for TopicJobSubmit.
-func SubmitHandler(c outbox.WorkflowStarter, queue string) outbox.Handler {
-	return outbox.StartWorkflow(c, func(ev outbox.Event) (outbox.WorkflowStart, error) {
-		var p SubmitPayload
-		if err := ev.Decode(&p); err != nil {
-			return outbox.WorkflowStart{}, err
-		}
-		if p.RowID == 0 || p.WorkflowID == "" || !common.IsHexAddress(p.Peer) {
-			return outbox.WorkflowStart{}, errors.New("incomplete submit payload")
-		}
-		return outbox.WorkflowStart{
-			Options:  client.StartWorkflowOptions{ID: p.WorkflowID, TaskQueue: queue},
-			Workflow: OutboundJobWorkflow,
-			Args:     []interface{}{OutboundInput{RowID: p.RowID, Peer: p.Peer}},
-		}, nil
-	})
 }
 
 // List returns jobs visible to wallet: its own outbound jobs; admins (node

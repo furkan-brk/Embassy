@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/agenttale/shared/pkg/embassydb"
 	"github.com/agenttale/shared/pkg/embassyports"
 )
 
@@ -96,13 +97,8 @@ func (s *Service) ListDirectory(ctx context.Context) (Directory, error) {
 	}
 	self := s.self()
 	out, in := map[string]bool{}, map[string]bool{}
-	var links []struct {
-		FromNode string `gorm:"column:from_node"`
-		ToNode   string `gorm:"column:to_node"`
-	}
-	// embassy_links keeps checksummed addresses (chaintq.RecordLinkEvents).
-	if err := s.cfg.DB.WithContext(ctx).Raw(`SELECT from_node, to_node FROM embassy_links WHERE state = ? AND (LOWER(from_node) = ? OR LOWER(to_node) = ?)`,
-		"active", self, self).Scan(&links).Error; err != nil {
+	links, err := embassydb.NewLinks(s.cfg.DB).ActiveInvolving(ctx, self)
+	if err != nil {
 		return Directory{}, err
 	}
 	for _, l := range links {

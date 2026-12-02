@@ -1,7 +1,8 @@
-package embassyjobs
+package jobwf
 
 import (
 	"context"
+	"github.com/agenttale/embassy-service/embassyjobs"
 	"math/big"
 	"net/http"
 	"strings"
@@ -19,12 +20,12 @@ import (
 
 func workflowOpts(name string) workflow.RegisterOptions { return workflow.RegisterOptions{Name: name} }
 
-func autoApprove() InboundPolicy { return approvePolicy{} }
+func autoApprove() embassyjobs.InboundPolicy { return approvePolicy{} }
 
 type approvePolicy struct{}
 
-func (approvePolicy) Decide(context.Context, PolicyInput) (PolicyDecision, error) {
-	return PolicyDecision{Action: DecisionApprove}, nil
+func (approvePolicy) Decide(context.Context, embassyjobs.PolicyInput) (embassyjobs.PolicyDecision, error) {
+	return embassyjobs.PolicyDecision{Action: embassyjobs.DecisionApprove}, nil
 }
 
 // Happy path: A → B tool call with operator approval; A gets the result.
@@ -81,7 +82,7 @@ func TestSim_UnfetchableBlob(t *testing.T) {
 	out := s.submit()
 	r := s.outRow(out.ID, models.EmbassyJobRejected)
 	require.EqualValues(t, chain.ReasonBlobFetch, r.ReasonCode)
-	require.GreaterOrEqual(t, s.a.hits.Load(), int64(fetchAttempts), "B retried the fetch")
+	require.GreaterOrEqual(t, s.a.hits.Load(), int64(embassyjobs.FetchAttempts), "B retried the fetch")
 }
 
 func TestSim_HashMismatch(t *testing.T) {
@@ -157,7 +158,7 @@ func TestSim_Oversize(t *testing.T) {
 // Race, cancel first: A's open-timeout cancel lands while B waits for its
 // operator → B sees the finalized cancel and never runs the tool.
 func TestSim_Race_CancelBeforeAccept(t *testing.T) {
-	s := newSim(t, simOpts{settings: func(st *Settings) { st.OpenTimeout = 3 * time.Second }})
+	s := newSim(t, simOpts{settings: func(st *embassyjobs.Settings) { st.OpenTimeout = 3 * time.Second }})
 	out := s.submit()
 	s.inboundRow(models.EmbassyJobWaitingApproval)
 	r := s.outRow(out.ID, models.EmbassyJobCancelled)
@@ -186,7 +187,7 @@ func TestSim_Race_CancelWinsAcceptTx(t *testing.T) {
 // and its open-timeout cancel reverts JobNotOpen → A keeps waiting and gets
 // the result.
 func TestSim_Race_AcceptBeforeCancel(t *testing.T) {
-	s := newSim(t, simOpts{bPolicy: autoApprove(), settings: func(st *Settings) { st.OpenTimeout = 2 * time.Second }})
+	s := newSim(t, simOpts{bPolicy: autoApprove(), settings: func(st *embassyjobs.Settings) { st.OpenTimeout = 2 * time.Second }})
 	block := make(chan struct{})
 	s.b.runner.block = block
 	out := s.submit()

@@ -406,12 +406,3 @@ func TestBlobGuards_DBAndRedisFailurePolicy(t *testing.T) {
 	require.True(t, lim.Allow(peerB, now))
 	require.False(t, lim.Allow(peerB, now))
 }
-
-func TestWorkerOptions_Bounded(t *testing.T) {
-	o := WorkerOptions(0, 0)
-	require.Equal(t, 16, o.MaxConcurrentActivityExecutionSize)
-	require.Equal(t, 16, o.MaxConcurrentWorkflowTaskExecutionSize)
-	o = WorkerOptions(3, 1)
-	require.Equal(t, 3, o.MaxConcurrentActivityExecutionSize)
-	require.GreaterOrEqual(t, o.MaxConcurrentWorkflowTaskPollers, 2)
-}

@@ -116,8 +116,8 @@ func (e *NodeEngine) Step(ctx context.Context) error {
 	}
 	open := []string{models.EmbassyJobSubmitted, models.EmbassyJobCreating, models.EmbassyJobOpen, models.EmbassyJobReceived,
 		models.EmbassyJobWaitingApproval, models.EmbassyJobAccepted, models.EmbassyJobRunning}
-	var rows []models.EmbassyJob
-	if err := e.A.DB.WithContext(ctx).Where("state IN ?", open).Order("id").Find(&rows).Error; err != nil {
+	rows, err := embassydb.NewJobs(e.A.DB).InStates(ctx, open...)
+	if err != nil {
 		return err
 	}
 	for i := range rows {
@@ -208,7 +208,7 @@ func (e *NodeEngine) resolveCreate(ctx context.Context, row *models.EmbassyJob) 
 	}
 	jobID, err := e.A.LookupCreatedJob(ctx, t.TxHash)
 	if err != nil || jobID == "" {
-		if e.now().Sub(row.UpdatedAt) > createResolveDeadline {
+		if e.now().Sub(row.UpdatedAt) > CreateResolveDeadline {
 			return e.failOut(ctx, row, 0, "createJob outcome unknown (tx "+t.TxHash+")")
 		}
 		return err // not finalized yet

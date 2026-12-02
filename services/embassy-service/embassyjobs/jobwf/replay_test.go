@@ -1,4 +1,4 @@
-package embassyjobs
+package jobwf
 
 import (
 	"path/filepath"

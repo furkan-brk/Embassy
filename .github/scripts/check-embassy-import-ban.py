@@ -27,7 +27,11 @@ GO_BANNED_PREFIXES = [
     "github.com/agenttale/lore-service",
     "github.com/agenttale/core-service",
     "github.com/agenttale/embassy-service/mcpbridge",
-    "github.com/agenttale/embassy-service/embassyjobs",
+    # The platform's Temporal job workflows. The rules they run (package
+    # embassyjobs) are shared with the node's Temporal-free engine (ADR-K19).
+    "github.com/agenttale/embassy-service/embassyjobs/jobwf",
+    # The node runs no Temporal worker.
+    "go.temporal.io/sdk/worker",
     # Shared packages that only serve the marketplace / credit economy.
     "github.com/agenttale/shared/pkg/gamification",
     "github.com/agenttale/shared/pkg/imagedeck",

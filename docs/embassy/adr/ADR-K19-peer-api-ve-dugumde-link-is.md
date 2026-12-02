@@ -66,6 +66,7 @@ This updates ADR-K16 §2.3 ("chain-tq stays on the platform side") for the node:
   - The state lives only in the job row, and the task being waited on is written to the row (`workflow_id = node-task:<op>:<attempt>:<task>`).
   - Every step is idempotent.
   - A row found in `running` with no `completeJob` task becomes `failed(interrupted)`, and the tool is not run again (the F-EXE-11 rule).
+- **Package split (2 Dec 2026, CI follow-up):** the platform's Temporal workflows and their registration (`OutboundJobWorkflow`, `OutboundWatchWorkflow`, `InboundJobWorkflow`, `Register`, `WorkerOptions`, `SubmitHandler`, `RegisterNodeWorkflows`) moved to `embassyjobs/jobwf`, with the workflow simulation and replay tests. `embassyjobs` keeps the rules both sides run. The F-FND-01 import ban now bans `embassyjobs/jobwf` and `go.temporal.io/sdk/worker` instead of all of `embassyjobs`: the node binary may use the federation rules, never the platform's workflows or a Temporal worker. The node still links the platform's toolset mirror and HTTP handler code in the same package (accepted; a full split was not chosen). `embassyjobs` coverage is measured from both test packages.
 - **Links:** `embassyjobs.LinksService` (prechecks, scope lists, audit) is shared unchanged; on the node its `LinkChain` is `NodeLinkChain` (the queue plus a wait).
 - **Keys:** under ADR-K18 the node's X25519 key never leaves the vault.
   - `embassycrypto.OpenECDH` opens the same v1 envelope with `vault.SharedSecret`.

@@ -146,6 +146,7 @@ Kurum düğümü (`mcpbase`) link, grant ve uzak işi platforma gerek kalmadan k
 - **Akış:** `NodeEngine.Step` her açık işi bir adım ilerletir; beklenen görev satırda (`workflow_id = node-task:…`). Çalışırken kesilen iş tekrar koşulmaz, `failed`.
 - **Anahtar:** X25519 kasada kalır; zarf `embassycrypto.OpenECDH` ile açılır (`Activities.Keys`).
 - **Dizin:** Registry olaylarından `embassy_chain_nodes`; dinleyici 5 dk'dan eskiyse `stale`, yeni iş reddedilir.
+- **Paket ayrımı:** platformun Temporal iş akışları `embassyjobs/jobwf`'te; düğüm yalnız `embassyjobs`'u kullanır. CI import yasağı `jobwf`'i ve Temporal `worker`'ı yasaklar.
 - **Peer API:** `GET /peer/v1/health` (imzasız), `GET /peer/v1/links/{from}/{to}/scope?hash=` (karşı taraf teklif edilen listeyi buradan çeker, hash'i kendisi doğrular).
 
 İlgili: [[Embassy-Servisi]], [[Edge-APISIX]].
