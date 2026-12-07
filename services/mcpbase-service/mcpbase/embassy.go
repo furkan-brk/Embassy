@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/agenttale/shared/pkg/httpx"
 	"github.com/agenttale/shared/pkg/models"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -365,7 +366,7 @@ func truncate(s string, n int) string {
 func (h *Handler) EmbassySync(c *gin.Context) {
 	baseID, err := strconv.ParseUint(c.Query("base_id"), 10, 64)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid base_id"})
+		httpx.JSON(c, http.StatusBadRequest, "invalid base_id")
 		return
 	}
 	resp, serr := h.svc.EmbassySync(c.Request.Context(), c.GetString("wallet"), uint(baseID), c.GetHeader("X-Runner-Version"))
@@ -380,7 +381,7 @@ func (h *Handler) EmbassySync(c *gin.Context) {
 func (h *Handler) EmbassySubmitReport(c *gin.Context) {
 	var body EmbassyReportRequest
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.JSON(c, http.StatusBadRequest, err.Error())
 		return
 	}
 	id, deduped, err := h.svc.EmbassySubmitReport(

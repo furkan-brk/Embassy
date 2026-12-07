@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/agenttale/shared/pkg/httpx"
 	"github.com/agenttale/shared/pkg/models"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -97,7 +98,7 @@ func (h *Handler) ListReports(c *gin.Context) {
 	}
 	status := c.Query("status")
 	if status != "" && status != "success" && status != "failed" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "status must be success or failed"})
+		httpx.JSON(c, http.StatusBadRequest, "status must be success or failed")
 		return
 	}
 	limit, _ := strconv.Atoi(c.Query("limit"))

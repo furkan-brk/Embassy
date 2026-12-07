@@ -147,9 +147,14 @@ func New(w io.Writer, opts Options) *slog.Logger {
 
 // Setup installs a JSON logger on stderr as the process default, so both slog
 // and the standard log package (log.Printf) go through it. The level comes
-// from EMBASSY_LOG_LEVEL (debug|info|warn|error, default info).
+// from LOG_LEVEL, or EMBASSY_LOG_LEVEL for the Embassy binaries
+// (debug|info|warn|error, default info).
 func Setup(subsystem string) *slog.Logger {
-	l := New(os.Stderr, Options{Subsystem: subsystem, Level: ParseLevel(os.Getenv("EMBASSY_LOG_LEVEL"))})
+	level := os.Getenv("LOG_LEVEL")
+	if level == "" {
+		level = os.Getenv("EMBASSY_LOG_LEVEL")
+	}
+	l := New(os.Stderr, Options{Subsystem: subsystem, Level: ParseLevel(level)})
 	slog.SetDefault(l)
 	log.SetFlags(0) // the JSON handler stamps ts itself
 	return l

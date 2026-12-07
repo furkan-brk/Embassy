@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/agenttale/shared/pkg/httpx"
 	"github.com/gin-gonic/gin"
 )
 
@@ -22,30 +23,30 @@ func writeErr(c *gin.Context, err error) {
 	case errors.Is(err, ErrBaseNotFound), errors.Is(err, ErrRunNotFound),
 		errors.Is(err, ErrAssignmentNotFound), errors.Is(err, ErrAgentNotFound),
 		errors.Is(err, ErrReportNotFound):
-		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+		httpx.JSON(c, http.StatusNotFound, err.Error())
 	case errors.Is(err, ErrInsufficientCredits):
-		c.JSON(http.StatusPaymentRequired, gin.H{"error": err.Error()})
+		httpx.JSON(c, http.StatusPaymentRequired, err.Error())
 	case errors.Is(err, ErrRunnerKeyMismatch):
-		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+		httpx.JSON(c, http.StatusConflict, err.Error())
 	case errors.Is(err, ErrReportTooLarge):
-		c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": err.Error()})
+		httpx.JSON(c, http.StatusRequestEntityTooLarge, err.Error())
 	case errors.Is(err, ErrUnknownCase), errors.Is(err, ErrBaseCount), errors.Is(err, ErrRunNotFinished),
 		errors.Is(err, ErrReportTimestamp), errors.Is(err, ErrReportInvalid),
 		errors.Is(err, ErrInvalidSchedule):
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.JSON(c, http.StatusBadRequest, err.Error())
 	case errors.Is(err, ErrInputUnavailable):
-		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
+		httpx.JSON(c, http.StatusUnprocessableEntity, err.Error())
 	case errors.Is(err, ErrChainDisabled):
-		c.JSON(http.StatusNotImplemented, gin.H{"error": err.Error()})
+		httpx.JSON(c, http.StatusNotImplemented, err.Error())
 	default:
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.JSON(c, http.StatusBadRequest, err.Error())
 	}
 }
 
 func parseUintParam(c *gin.Context, name string) (uint, bool) {
 	v, err := strconv.ParseUint(c.Param(name), 10, 64)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid " + name})
+		httpx.JSON(c, http.StatusBadRequest, "invalid "+name)
 		return 0, false
 	}
 	return uint(v), true
@@ -55,7 +56,7 @@ func parseUintParam(c *gin.Context, name string) (uint, bool) {
 func (h *Handler) CreateBase(c *gin.Context) {
 	var body BaseInput
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.JSON(c, http.StatusBadRequest, err.Error())
 		return
 	}
 	base, err := h.svc.CreateBase(c.Request.Context(), c.GetString("wallet"), body)
@@ -98,7 +99,7 @@ func (h *Handler) UpdateBase(c *gin.Context) {
 	}
 	var body BaseInput
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.JSON(c, http.StatusBadRequest, err.Error())
 		return
 	}
 	base, err := h.svc.UpdateBase(c.Request.Context(), id, c.GetString("wallet"), body)
@@ -160,7 +161,7 @@ func (h *Handler) CreateCaseRun(c *gin.Context) {
 		InputJSON string `json:"input_json"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.JSON(c, http.StatusBadRequest, err.Error())
 		return
 	}
 	run, err := h.svc.RunCase(c.Request.Context(), c.GetString("wallet"), body.CaseNo, body.BaseIDs, body.InputJSON)
