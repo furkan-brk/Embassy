@@ -68,6 +68,17 @@ var (
 	BlobFetchType = Type{Name: "BlobFetch", Fields: []Field{
 		{"jobId", "uint256"}, {"blobId", "bytes32"}, {"kind", "uint8"}, {"ts", "uint64"},
 	}}
+	// ManualDisputeType is the requester Officer's manual dispute
+	// (EmbassyAgreements.manuallyDisputeReport, agreements domain).
+	ManualDisputeType = Type{Name: "ManualDispute", Fields: []Field{
+		{"agreementId", "bytes32"}, {"reportId", "bytes32"}, {"reasonHash", "bytes32"}, {"deadline", "uint256"},
+	}}
+	// JobDecisionType is off-chain: the recipient Officer's approve/reject of
+	// an inbound job (F-GW-03b), in the jobs (BlobDomain) domain.
+	JobDecisionType = Type{Name: "JobDecision", Fields: []Field{
+		{"recipient", "address"}, {"jobId", "uint256"}, {"approve", "bool"},
+		{"reasonCode", "uint8"}, {"reasonHash", "bytes32"}, {"deadline", "uint256"},
+	}}
 )
 
 // Decision is AgreementDecision.decision.

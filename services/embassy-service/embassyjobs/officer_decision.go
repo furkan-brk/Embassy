@@ -15,6 +15,10 @@ import (
 
 var ErrOfficerRequired = errors.New("embassyjobs: finalized recipient Officer signature required")
 
+// ErrAdminCannotApprove: the caller is an admin (node operator) but not an
+// Officer. Admins never approve or reject inbound jobs (ADR-K01 / K-14).
+var ErrAdminCannotApprove = errors.New("embassyjobs: admin or operator cannot decide inbound jobs")
+
 type OfficerReader interface {
 	IsOfficerFinalized(context.Context, common.Address, common.Address) (bool, error)
 }
@@ -38,10 +42,7 @@ type OfficerChallenge struct {
 	TypedData map[string]any `json:"typed_data"`
 }
 
-var jobDecisionType = eip712.Type{Name: "JobDecision", Fields: []eip712.Field{
-	{Name: "recipient", Type: "address"}, {Name: "jobId", Type: "uint256"}, {Name: "approve", Type: "bool"},
-	{Name: "reasonCode", Type: "uint8"}, {Name: "reasonHash", Type: "bytes32"}, {Name: "deadline", Type: "uint256"},
-}}
+var jobDecisionType = eip712.JobDecisionType
 
 func (d *OfficerDecisions) IsOfficer(ctx context.Context, actor string) (bool, error) {
 	if d == nil || d.Registry == nil || d.Recipient == (common.Address{}) {

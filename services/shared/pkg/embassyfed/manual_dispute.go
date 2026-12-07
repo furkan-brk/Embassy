@@ -11,10 +11,7 @@ import (
 	"github.com/agenttale/shared/pkg/embassyports"
 )
 
-var manualDisputeType = eip712.Type{Name: "ManualDispute", Fields: []eip712.Field{
-	{Name: "agreementId", Type: "bytes32"}, {Name: "reportId", Type: "bytes32"},
-	{Name: "reasonHash", Type: "bytes32"}, {Name: "deadline", Type: "uint256"},
-}}
+var manualDisputeType = eip712.ManualDisputeType
 
 // FinalizedManualDispute reads the transaction hash recorded by the chain projector.
 func (s *Service) FinalizedManualDispute(ctx context.Context, agreementID, reportID string) (string, error) {

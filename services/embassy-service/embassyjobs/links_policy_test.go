@@ -291,8 +291,21 @@ func TestHTTP_LinksPoliciesAuditAndApprovalCall(t *testing.T) {
 	// A challenge cannot signal the workflow. The signed decision binds the audit note.
 	path := "/api/v1/embassy/jobs/" + itoa(in.ID) + "/reject"
 	const rejected = `{"reason_code":1,"note":"not in contract"}`
-	require.Equal(t, http.StatusForbidden, do(r, "POST", path, alice, rejected).Code)
-	require.Equal(t, http.StatusForbidden, do(r, "POST", path, "0xadmin", rejected).Code)
+	// Role × decision matrix: a plain wallet is not an Officer, an admin can
+	// never decide (approve or reject), only the Officer gets a challenge.
+	approvePath := "/api/v1/embassy/jobs/" + itoa(in.ID) + "/approve"
+	for _, p := range []string{path, approvePath} {
+		w = do(r, "POST", p, alice, rejected)
+		require.Equal(t, http.StatusForbidden, w.Code, p)
+		require.Contains(t, w.Body.String(), `"code":"NOT_OFFICER"`, p)
+		w = do(r, "POST", p, "0xadmin", rejected)
+		require.Equal(t, http.StatusForbidden, w.Code, p)
+		require.Contains(t, w.Body.String(), `"code":"ADMIN_CANNOT_APPROVE"`, p)
+	}
+	require.Empty(t, sig.calls)
+	w = do(r, "POST", approvePath, officer.Hex(), "")
+	require.Equal(t, http.StatusOK, w.Code)
+	require.Empty(t, sig.calls)
 	w = do(r, "POST", path, officer.Hex(), rejected)
 	require.Equal(t, http.StatusOK, w.Code)
 	require.Empty(t, sig.calls)

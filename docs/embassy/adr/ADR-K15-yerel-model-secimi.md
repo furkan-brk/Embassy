@@ -33,3 +33,4 @@ Karar verilmesi gereken: demo ve PoC hangi modelle koşar.
 - Demo ve PoC ölçümleri (F-EXE-03 tur süresi, F-EXE-05 şema uyumu) Phi-3.5-mini ile raporlanır.
 - **Llama yolu henüz çalışır değil.** `entrypoint.sh` yalnız phi'nin sohbet şablonuyla araç destekli Modelfile üretiyor. `OLLAMA_PULL_MODEL=llama3.1:8b` vermek tek başına yetmez; Llama için ayrı şablon (ya da Ollama'nın yerleşik llama3.1 araç şablonu) ve bir duman testi gerekir. Ayrı iş.
 - Plan §16.3'teki örnek değer (`llama3.1:8b`) bu ADR kabul edilince `phi-3.5-mini` olarak düzeltilir.
+- **Araç çağırmayan koşu koruması (2026-12-07).** Küçük bir yerel model araç çağırmadan "bildiğini" yazabilir. İzin listesi olan bir anlaşma koşusu hiç araç çağırmadan biterse koşu `failed` olur, neden `no_tool_call`, katalog kodu `NO_TOOL_CALL` (`mcpbase-service/embassy/runner.go`). Bu çıktı onaya ve teslime gitmez. Anlaşmasız platform koşuları etkilenmez. Phi ile Llama arasında araç çağırma oranı ölçümü yapılmadı; ayrı iş.

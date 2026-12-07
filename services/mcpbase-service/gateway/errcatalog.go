@@ -20,6 +20,7 @@ import (
 	"github.com/agenttale/shared/pkg/elog"
 	"github.com/agenttale/shared/pkg/embassyfed"
 	"github.com/agenttale/shared/pkg/embassyports"
+	"github.com/agenttale/shared/pkg/netguard"
 )
 
 // Error codes defined in Plan §16.1 plus EPIC 3 gateway codes (F-GW-01..07).
@@ -82,6 +83,28 @@ const (
 	ErrCodeInsufficientGas = "INSUFFICIENT_GAS"
 	ErrCodeTxAmbiguous     = "TX_AMBIGUOUS"
 	ErrCodeContractRevert  = "CONTRACT_REVERT"
+
+	// Link / job state codes from EmbassyJobs (z8tj1j3ra9, F-FED-15).
+	ErrCodeLinkNotActive       = "LINK_NOT_ACTIVE"
+	ErrCodeLinkState           = "LINK_STATE"
+	ErrCodeScopeMismatch       = "SCOPE_MISMATCH"
+	ErrCodeJobState            = "JOB_STATE"
+	ErrCodeKeyStale            = "KEY_STALE"
+	ErrCodeChainWritesDisabled = "CHAIN_WRITES_DISABLED"
+	// An agreement run ended without calling any allowed tool (ADR-K15).
+	ErrCodeNoToolCall = "NO_TOOL_CALL"
+
+	// Inbound job rejection reasons (rejectJob reason codes, ADR §3.3). The
+	// requester sees one of these for a rejected job (F-FED-15).
+	ErrCodeJobRejected              = "JOB_REJECTED"
+	ErrCodeJobRejectedPolicyScope   = "JOB_REJECTED_POLICY_SCOPE"
+	ErrCodeJobRejectedQuota         = "JOB_REJECTED_QUOTA"
+	ErrCodeJobRejectedSize          = "JOB_REJECTED_SIZE"
+	ErrCodeJobRejectedLink          = "JOB_REJECTED_LINK"
+	ErrCodeJobRejectedOfficer       = "JOB_REJECTED_OFFICER"
+	ErrCodeJobRejectedKeyRevoked    = "JOB_REJECTED_KEY_REVOKED"
+	ErrCodeJobRejectedBlobFetch     = "JOB_REJECTED_BLOB_FETCH"
+	ErrCodeJobRejectedDuplicateBlob = "JOB_REJECTED_DUPLICATE_BLOB"
 )
 
 // Typed Err* sentinels corresponding to each catalogue code (Plan §8 F-GW-07).
@@ -137,6 +160,13 @@ var (
 	ErrInsufficientGas     = &CatalogError{Code: ErrCodeInsufficientGas}
 	ErrTxAmbiguous         = &CatalogError{Code: ErrCodeTxAmbiguous}
 	ErrContractRevert      = &CatalogError{Code: ErrCodeContractRevert}
+	ErrLinkNotActive       = &CatalogError{Code: ErrCodeLinkNotActive}
+	ErrLinkState           = &CatalogError{Code: ErrCodeLinkState}
+	ErrScopeMismatch       = &CatalogError{Code: ErrCodeScopeMismatch}
+	ErrJobState            = &CatalogError{Code: ErrCodeJobState}
+	ErrKeyStale            = &CatalogError{Code: ErrCodeKeyStale}
+	ErrChainWritesDisabled = &CatalogError{Code: ErrCodeChainWritesDisabled}
+	ErrNoToolCall          = &CatalogError{Code: ErrCodeNoToolCall}
 )
 
 // ErrorBody is the canonical error payload returned by every gateway surface
@@ -575,6 +605,201 @@ var defaultCatalog = map[string]CatalogEntry{
 		MessageTR:  "Akıllı kontrat bu işlemi reddetti.",
 		NextStepTR: "Düğüm, anlaşma ve imza durumunu kontrol edip tekrar deneyin.",
 	},
+	ErrCodeLinkNotActive: {
+		Code:       ErrCodeLinkNotActive,
+		HTTPStatus: http.StatusConflict,
+		MessageEN:  "No active link with this peer.",
+		NextStepEN: "Propose a link or ask the peer to accept it.",
+		MessageTR:  "Bu düğümle etkin bir bağlantı yok.",
+		NextStepTR: "Bağlantı önerin veya karşı tarafın kabul etmesini isteyin.",
+	},
+	ErrCodeLinkState: {
+		Code:       ErrCodeLinkState,
+		HTTPStatus: http.StatusConflict,
+		MessageEN:  "The link is not in a state that allows this.",
+		NextStepEN: "Refresh the link list and retry the step it shows.",
+		MessageTR:  "Bağlantı bu işlem için uygun durumda değil.",
+		NextStepTR: "Bağlantı listesini yenileyip gösterilen adımı tekrar deneyin.",
+	},
+	ErrCodeScopeMismatch: {
+		Code:       ErrCodeScopeMismatch,
+		HTTPStatus: http.StatusConflict,
+		MessageEN:  "The tool list changed after you reviewed it.",
+		NextStepEN: "Review the current tool list and decide again.",
+		MessageTR:  "Araç listesi siz inceledikten sonra değişti.",
+		NextStepTR: "Güncel araç listesini inceleyip yeniden karar verin.",
+	},
+	ErrCodeJobState: {
+		Code:       ErrCodeJobState,
+		HTTPStatus: http.StatusConflict,
+		MessageEN:  "The job is no longer open for this action.",
+		NextStepEN: "Refresh the job; another decision already landed.",
+		MessageTR:  "İş bu işlem için artık açık değil.",
+		NextStepTR: "İşi yenileyin; başka bir karar zincire yazılmış.",
+	},
+	ErrCodeKeyStale: {
+		Code:       ErrCodeKeyStale,
+		HTTPStatus: http.StatusConflict,
+		MessageEN:  "The recipient rotated its encryption key.",
+		NextStepEN: "Refresh the peer and send the job again.",
+		MessageTR:  "Alıcı düğüm şifreleme anahtarını yeniledi.",
+		NextStepTR: "Karşı düğümü yenileyip işi tekrar gönderin.",
+	},
+	ErrCodeChainWritesDisabled: {
+		Code:       ErrCodeChainWritesDisabled,
+		HTTPStatus: http.StatusServiceUnavailable,
+		MessageEN:  "Chain writes are off on this server.",
+		NextStepEN: "Start the chain worker (USE_TEMPORAL=true) and retry.",
+		MessageTR:  "Bu sunucuda zincire yazma kapalı.",
+		NextStepTR: "Zincir işçisini başlatın (USE_TEMPORAL=true) ve tekrar deneyin.",
+	},
+	ErrCodeNoToolCall: {
+		Code:       ErrCodeNoToolCall,
+		HTTPStatus: http.StatusUnprocessableEntity,
+		MessageEN:  "The agent finished without calling any allowed tool.",
+		NextStepEN: "Use a model that supports tool calls, then run again.",
+		MessageTR:  "Ajan izin verilen hiçbir aracı çağırmadan bitirdi.",
+		NextStepTR: "Araç çağırabilen bir model seçip yeniden çalıştırın.",
+	},
+	ErrCodeJobRejected: {
+		Code:       ErrCodeJobRejected,
+		HTTPStatus: http.StatusConflict,
+		MessageEN:  "The recipient rejected the job.",
+		NextStepEN: "Contact the recipient's operator.",
+		MessageTR:  "Alıcı düğüm işi reddetti.",
+		NextStepTR: "Alıcı düğümün operatörüyle görüşün.",
+	},
+	ErrCodeJobRejectedPolicyScope: {
+		Code:       ErrCodeJobRejectedPolicyScope,
+		HTTPStatus: http.StatusConflict,
+		MessageEN:  "Rejected: the tool or arguments are outside the agreed scope.",
+		NextStepEN: "Ask the recipient to widen the link scope or policy.",
+		MessageTR:  "Reddedildi: araç veya argümanlar anlaşılan kapsamın dışında.",
+		NextStepTR: "Alıcıdan bağlantı kapsamını veya politikayı genişletmesini isteyin.",
+	},
+	ErrCodeJobRejectedQuota: {
+		Code:       ErrCodeJobRejectedQuota,
+		HTTPStatus: http.StatusConflict,
+		MessageEN:  "Rejected: the recipient's quota or rate limit was reached.",
+		NextStepEN: "Wait and send the job again later.",
+		MessageTR:  "Reddedildi: alıcının kotası veya hız sınırı doldu.",
+		NextStepTR: "Bir süre bekleyip işi yeniden gönderin.",
+	},
+	ErrCodeJobRejectedSize: {
+		Code:       ErrCodeJobRejectedSize,
+		HTTPStatus: http.StatusConflict,
+		MessageEN:  "Rejected: the job payload is too large.",
+		NextStepEN: "Send smaller arguments.",
+		MessageTR:  "Reddedildi: iş içeriği çok büyük.",
+		NextStepTR: "Daha küçük argümanlarla gönderin.",
+	},
+	ErrCodeJobRejectedLink: {
+		Code:       ErrCodeJobRejectedLink,
+		HTTPStatus: http.StatusConflict,
+		MessageEN:  "Rejected: the link was not active for this job.",
+		NextStepEN: "Check the link with this peer and send again.",
+		MessageTR:  "Reddedildi: bu iş için bağlantı etkin değildi.",
+		NextStepTR: "Bu düğümle bağlantıyı kontrol edip yeniden gönderin.",
+	},
+	ErrCodeJobRejectedOfficer: {
+		Code:       ErrCodeJobRejectedOfficer,
+		HTTPStatus: http.StatusConflict,
+		MessageEN:  "Rejected by the recipient's Officer.",
+		NextStepEN: "Read the Officer's note and contact the recipient.",
+		MessageTR:  "Alıcının yetkilisi (Officer) işi reddetti.",
+		NextStepTR: "Officer notunu okuyup alıcıyla görüşün.",
+	},
+	ErrCodeJobRejectedKeyRevoked: {
+		Code:       ErrCodeJobRejectedKeyRevoked,
+		HTTPStatus: http.StatusConflict,
+		MessageEN:  "Rejected: the recipient revoked the key used for this job.",
+		NextStepEN: "Refresh the peer and send the job again.",
+		MessageTR:  "Reddedildi: alıcı bu işte kullanılan anahtarı iptal etti.",
+		NextStepTR: "Karşı düğümü yenileyip işi tekrar gönderin.",
+	},
+	ErrCodeJobRejectedBlobFetch: {
+		Code:       ErrCodeJobRejectedBlobFetch,
+		HTTPStatus: http.StatusConflict,
+		MessageEN:  "Rejected: the recipient could not fetch or verify the payload.",
+		NextStepEN: "Check this node's blob endpoint and send again.",
+		MessageTR:  "Reddedildi: alıcı iş içeriğini alamadı veya doğrulayamadı.",
+		NextStepTR: "Bu düğümün blob uç noktasını kontrol edip yeniden gönderin.",
+	},
+	ErrCodeJobRejectedDuplicateBlob: {
+		Code:       ErrCodeJobRejectedDuplicateBlob,
+		HTTPStatus: http.StatusConflict,
+		MessageEN:  "Rejected: the same payload was already sent.",
+		NextStepEN: "Send a new job instead of repeating the old one.",
+		MessageTR:  "Reddedildi: aynı içerik daha önce gönderilmiş.",
+		NextStepTR: "Eski işi tekrarlamak yerine yeni bir iş gönderin.",
+	},
+}
+
+// CatalogCodeForRejectReason maps a rejectJob reason code (ADR §3.3) to the
+// catalogue code the requester is shown (F-FED-15). Unknown codes fall back
+// to JOB_REJECTED.
+func CatalogCodeForRejectReason(reason chain.ReasonCode) string {
+	switch reason {
+	case chain.ReasonPolicyScope:
+		return ErrCodeJobRejectedPolicyScope
+	case chain.ReasonQuota:
+		return ErrCodeJobRejectedQuota
+	case chain.ReasonSize:
+		return ErrCodeJobRejectedSize
+	case chain.ReasonLink:
+		return ErrCodeJobRejectedLink
+	case chain.ReasonOperator:
+		return ErrCodeJobRejectedOfficer
+	case chain.ReasonKeyRevoked:
+		return ErrCodeJobRejectedKeyRevoked
+	case chain.ReasonBlobFetch:
+		return ErrCodeJobRejectedBlobFetch
+	case chain.ReasonDuplicateBlob:
+		return ErrCodeJobRejectedDuplicateBlob
+	}
+	return ErrCodeJobRejected
+}
+
+// codeForChainType maps a chaintq typed outcome (RegistryError.Type,
+// LinkError.Type or a Temporal ApplicationError's Type()) to a code.
+func codeForChainType(t string) (string, bool) {
+	switch t {
+	case chaintq.ErrTypeEmbassyNotOfficer:
+		return ErrCodeNotOfficer, true
+	case chaintq.ErrTypeEmbassyOfficerSignature, chaintq.ErrTypeEmbassyOwnerSignature:
+		return ErrCodeSignatureInvalid, true
+	case chaintq.ErrTypeEmbassyNodeFrozen:
+		return ErrCodeNodeFrozen, true
+	case chaintq.ErrTypeEmbassyNodeInactive:
+		return ErrCodeNodeInactive, true
+	case chaintq.ErrTypeEmbassyWrongParty, chaintq.ErrTypeEmbassyNotJobParty, chaintq.ErrTypeEmbassyNotAuthorized:
+		return ErrCodeForbidden, true
+	case chaintq.ErrTypeEmbassyAgreementState, chaintq.ErrTypeEmbassyNodeAlreadyActive:
+		return ErrCodeConflict, true
+	case chaintq.ErrTypeEmbassyAgreementBadInput, chaintq.ErrTypeEmbassyRegistryBadInput, chaintq.ErrTypeEmbassyBadScope:
+		return ErrCodeBadRequest, true
+	case chaintq.ErrTypeEmbassyPaused, chaintq.ErrTypeNotConfigured:
+		return ErrCodeServiceUnavailable, true
+	case chaintq.ErrTypeEmbassySignerMismatch:
+		return ErrCodeConfigInvalid, true
+	case chaintq.ErrTypeInsufficientFunds:
+		return ErrCodeInsufficientGas, true
+	case chaintq.ErrTypeSendAmbiguous:
+		return ErrCodeTxAmbiguous, true
+	case chaintq.ErrTypeTxFailed:
+		return ErrCodeContractRevert, true
+	case chaintq.ErrTypeEmbassyLinkNotActive:
+		return ErrCodeLinkNotActive, true
+	case chaintq.ErrTypeEmbassyLinkState:
+		return ErrCodeLinkState, true
+	case chaintq.ErrTypeEmbassyScopeMismatch:
+		return ErrCodeScopeMismatch, true
+	case chaintq.ErrTypeEmbassyJobNotOpen, chaintq.ErrTypeEmbassyJobNotAccepted:
+		return ErrCodeJobState, true
+	case chaintq.ErrTypeEmbassyStaleKey:
+		return ErrCodeKeyStale, true
+	}
+	return "", false
 }
 
 // CatalogCodeForChainError maps pkg/chain, pkg/chaintq, and pkg/embassyfed
@@ -597,27 +822,22 @@ func CatalogCodeForChainError(err error) (string, bool) {
 	}
 	var regErr *chaintq.RegistryError
 	if errors.As(err, &regErr) {
-		switch regErr.Type {
-		case chaintq.ErrTypeEmbassyNotOfficer:
-			return ErrCodeNotOfficer, true
-		case chaintq.ErrTypeEmbassyOfficerSignature, chaintq.ErrTypeEmbassyOwnerSignature:
-			return ErrCodeSignatureInvalid, true
-		case chaintq.ErrTypeEmbassyNodeFrozen:
-			return ErrCodeNodeFrozen, true
-		case chaintq.ErrTypeEmbassyNodeInactive:
-			return ErrCodeNodeInactive, true
-		case chaintq.ErrTypeEmbassyWrongParty:
-			return ErrCodeForbidden, true
-		case chaintq.ErrTypeEmbassyAgreementState, chaintq.ErrTypeEmbassyNodeAlreadyActive:
-			return ErrCodeConflict, true
-		case chaintq.ErrTypeEmbassyAgreementBadInput, chaintq.ErrTypeEmbassyRegistryBadInput:
-			return ErrCodeBadRequest, true
-		case chaintq.ErrTypeEmbassyPaused, chaintq.ErrTypeNotConfigured:
-			return ErrCodeServiceUnavailable, true
-		case chaintq.ErrTypeInsufficientFunds:
-			return ErrCodeInsufficientGas, true
-		case chaintq.ErrTypeSendAmbiguous:
-			return ErrCodeTxAmbiguous, true
+		if code, ok := codeForChainType(regErr.Type); ok {
+			return code, true
+		}
+	}
+	var linkErr *chaintq.LinkError
+	if errors.As(err, &linkErr) {
+		if code, ok := codeForChainType(linkErr.Type); ok {
+			return code, true
+		}
+	}
+	// Job writes come back as Temporal application errors; read their Type()
+	// through an interface so the gateway does not import the SDK.
+	var typed interface{ Type() string }
+	if errors.As(err, &typed) {
+		if code, ok := codeForChainType(typed.Type()); ok {
+			return code, true
 		}
 	}
 	switch {
@@ -650,6 +870,35 @@ func CatalogCodeForChainError(err error) (string, bool) {
 		return ErrCodeBadRequest, true
 	case errors.Is(err, chain.ErrPaused):
 		return ErrCodeServiceUnavailable, true
+	case errors.Is(err, chain.ErrLinkNotActive):
+		return ErrCodeLinkNotActive, true
+	case errors.Is(err, chain.ErrNotProposed), errors.Is(err, chain.ErrNotCountered),
+		errors.Is(err, chain.ErrNoPendingProposal), errors.Is(err, chain.ErrNothingToRevoke):
+		return ErrCodeLinkState, true
+	case errors.Is(err, chain.ErrJobNotOpen), errors.Is(err, chain.ErrJobNotAccepted):
+		return ErrCodeJobState, true
+	case errors.Is(err, chain.ErrNotAuthorized), errors.Is(err, chain.ErrNotJobSender),
+		errors.Is(err, chain.ErrNotJobRecipient):
+		return ErrCodeForbidden, true
+	case errors.Is(err, chain.ErrNotPaused), errors.Is(err, chain.ErrRenounceDisabled):
+		return ErrCodeConflict, true
+	case errors.Is(err, chain.ErrSelfJob), errors.Is(err, chain.ErrSelfLink),
+		errors.Is(err, chain.ErrZeroAddress), errors.Is(err, chain.ErrZeroPayloadHash),
+		errors.Is(err, chain.ErrZeroPayloadSize), errors.Is(err, chain.ErrZeroResultHash),
+		errors.Is(err, chain.ErrZeroScopeHash), errors.Is(err, chain.ErrInvalidScopeTool):
+		return ErrCodeBadRequest, true
+	case errors.Is(err, chain.ErrNoSigner), errors.Is(err, chain.ErrRegistryNotConfigured):
+		return ErrCodeConfigInvalid, true
+	case errors.Is(err, chaintq.ErrDisabled):
+		return ErrCodeChainWritesDisabled, true
+	case errors.Is(err, chain.ErrTxReverted), errors.Is(err, chain.ErrOutOfGas):
+		return ErrCodeContractRevert, true
+	case errors.Is(err, chain.ErrUnexpectedLog), errors.Is(err, chain.ErrLogWrongContract),
+		errors.Is(err, chain.ErrLogRemoved), errors.Is(err, chain.ErrJobCreatedLogMissing),
+		errors.Is(err, chain.ErrJobCreatedLogMismatch):
+		return ErrCodeTxAmbiguous, true
+	case errors.Is(err, netguard.ErrBodyTooLarge):
+		return ErrCodeUpstreamFailed, true
 	case chain.IsInsufficientFunds(err):
 		return ErrCodeInsufficientGas, true
 	case errors.Is(err, chain.ErrReceiptTimeout):

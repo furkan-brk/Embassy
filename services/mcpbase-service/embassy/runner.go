@@ -380,6 +380,9 @@ func (r *Runner) execute(ctx context.Context, a Assignment, opt runOptions) (Rep
 		finalText = resp.Text()
 		note = fmt.Sprintf("tool turn budget (%d) exhausted; summarised without tools", maxTurns)
 	}
+	if a.AgreementID != "" && len(a.AllowList) > 0 && len(report.ToolCalls) == 0 {
+		return r.fail(ctx, report, FailNoToolCall, "the agent answered without calling any allowed tool")
+	}
 
 	output, violations := r.checkOutput(finalText, a)
 	if len(violations) > 0 {
