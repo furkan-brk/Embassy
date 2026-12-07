@@ -7,6 +7,7 @@ import 'package:agent_tale_core/embassy/embassy_error_catalogue.dart';
 import 'package:flutter/material.dart';
 
 import '../../../model/node/node_models.dart';
+import '../../../service/node/node_api.dart';
 import '../../../service/node/node_session.dart';
 
 /// Message and next step for [e] in the current locale.
@@ -30,6 +31,9 @@ import '../../../service/node/node_session.dart';
         l.embassyNodeErrDigestMismatch,
         l.embassyNodeErrDigestMismatchNext,
       );
+  }
+  if (e.code == NodeApi.badResponse) {
+    return (l.embassyNodeErrBadResponse, l.embassyNodeErrBadResponseNext);
   }
   if (e.isTransport) {
     return (l.embassyNodeErrUnreachable, l.embassyNodeErrUnreachableNext);

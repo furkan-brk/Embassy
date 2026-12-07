@@ -1,0 +1,105 @@
+// Top bar of the signed-in node app: the pages this wallet's roles open,
+// live-updates state, the wallet and sign-out.
+import 'package:agent_tale_core/agent_tale_core.dart';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../model/node/node_models.dart';
+import 'node_live_status.dart';
+import 'node_role_labels.dart';
+import 'node_scope.dart';
+
+/// A page in the node app and the roles that open it (same matrix as the
+/// gateway's rbac.go; the node enforces it, this only hides dead links).
+class NodePage {
+  const NodePage(this.path, this.roles);
+  final String path;
+  final Set<NodeRole> roles;
+
+  bool openFor(Set<NodeRole> r) => roles.any(r.contains);
+}
+
+const kNodePages = [
+  NodePage('/dashboard', {NodeRole.owner, NodeRole.operator}),
+  NodePage('/tools', {NodeRole.operator}),
+  NodePage(
+    '/agreements',
+    {NodeRole.operator, NodeRole.officer, NodeRole.auditor},
+  ),
+  NodePage('/runs', {NodeRole.operator, NodeRole.officer, NodeRole.auditor}),
+  NodePage('/audit', {
+    NodeRole.owner,
+    NodeRole.operator,
+    NodeRole.officer,
+    NodeRole.auditor,
+  }),
+];
+
+String nodePageLabel(BuildContext context, String path) {
+  final l = context.l10n;
+  return switch (path) {
+    '/dashboard' => l.embassyNodeNavDashboard,
+    '/tools' => l.embassyNodeNavTools,
+    '/agreements' => l.embassyNodeNavAgreements,
+    '/runs' => l.embassyNodeNavRuns,
+    '/audit' => l.embassyNodeNavAudit,
+    _ => path,
+  };
+}
+
+class NodeShell extends StatelessWidget {
+  const NodeShell({super.key, required this.location, required this.child});
+  final String location;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = NodeScope.of(context);
+    final s = scope.session;
+    final pages = [
+      for (final p in kNodePages)
+        if (p.openFor(s.roles)) p,
+    ];
+    final selected = pages.indexWhere((p) => location.startsWith(p.path));
+    final c = context.colors;
+    final who = '${shortAddress(s.address ?? '')} · '
+        '${nodeRolesLabel(context, s.roles)}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: c.hairline)),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.x16),
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.x16,
+            runSpacing: AppSpacing.x4,
+            children: [
+              Text(
+                context.l10n.embassyNodeAppTitle,
+                style: context.type.eyebrow,
+              ),
+              AppTabs(
+                tabs: [
+                  for (final p in pages)
+                    AppTab(label: nodePageLabel(context, p.path)),
+                ],
+                selected: selected < 0 ? 0 : selected,
+                onChanged: (i) => context.go(pages[i].path),
+              ),
+              NodeLiveStatus(stream: scope.events),
+              Text(who, style: context.type.small),
+              TextLinkButton(
+                label: context.l10n.embassyNodeSignOut,
+                onPressed: s.signOut,
+              ),
+            ],
+          ),
+        ),
+        Expanded(child: child),
+      ],
+    );
+  }
+}

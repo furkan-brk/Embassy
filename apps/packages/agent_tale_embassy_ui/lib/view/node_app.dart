@@ -1,4 +1,4 @@
-// The Embassy node dashboard app (F-UI-01..03): its own session against the
+// The Embassy node dashboard app (F-UI-01..06): its own session against the
 // node API, one live event stream, and routes guarded by role. Mounted by
 // apps/web/lib/main_embassy.dart.
 import 'package:go_router/go_router.dart';
@@ -6,28 +6,31 @@ import 'package:go_router/go_router.dart';
 import '../model/node/node_models.dart';
 import '../service/node/node_event_stream.dart';
 import '../service/node/node_session.dart';
+import 'screen/node/node_audit_screen.dart';
+import 'screen/node/node_dashboard_screen.dart';
 import 'screen/node/node_home_screen.dart';
 import 'screen/node/node_login_screen.dart';
+import 'screen/node/node_setup_screen.dart';
+import 'screen/node/node_tools_screen.dart';
+import 'widget/node/node_shell.dart';
 
 /// Which routes a role set may open; the gateway enforces the same matrix.
 bool nodeRouteAllowed(String path, Set<NodeRole> roles) {
-  bool any(List<NodeRole> r) => r.any(roles.contains);
-  if (path.startsWith('/setup')) return any(const [NodeRole.owner]);
-  if (path.startsWith('/dashboard')) {
-    return any(const [NodeRole.owner, NodeRole.operator]);
+  if (path.startsWith('/setup')) return roles.contains(NodeRole.owner);
+  for (final p in kNodePages) {
+    if (path.startsWith(p.path)) return p.openFor(roles);
   }
-  if (path.startsWith('/agreements')) {
-    return any(const [NodeRole.operator, NodeRole.officer, NodeRole.auditor]);
-  }
-  if (path.startsWith('/audit')) return roles.isNotEmpty;
   return true;
 }
 
-/// Redirect rule: signed-out → /login, signed-in on /login or on a route its
-/// roles cannot open → its home.
+/// Redirect rule: signed-out → /login (setup stays open: nobody has a role
+/// before registration); signed-in on /login or on a route its roles cannot
+/// open → its home.
 String? nodeRedirect(NodeSession session, String location) {
   final atLogin = location == '/login';
-  if (!session.signedIn) return atLogin ? null : '/login';
+  if (!session.signedIn) {
+    return atLogin || location.startsWith('/setup') ? null : '/login';
+  }
   final home = nodeHomeFor(session.roles);
   if (atLogin || location == '/') return home;
   return nodeRouteAllowed(location, session.roles) ? null : home;
@@ -43,8 +46,30 @@ GoRouter buildNodeRouter(NodeSession session) => GoRouter(
           path: '/login',
           builder: (_, __) => const NodeLoginScreen(),
         ),
-        for (final p in const ['/dashboard', '/agreements', '/audit'])
-          GoRoute(path: p, builder: (_, __) => const NodeHomeScreen()),
+        GoRoute(
+          path: '/setup',
+          builder: (_, __) => const NodeSetupScreen(),
+        ),
+        ShellRoute(
+          builder: (_, state, child) =>
+              NodeShell(location: state.matchedLocation, child: child),
+          routes: [
+            GoRoute(
+              path: '/dashboard',
+              builder: (_, __) => const NodeDashboardScreen(),
+            ),
+            GoRoute(
+              path: '/tools',
+              builder: (_, __) => const NodeToolsScreen(),
+            ),
+            GoRoute(
+              path: '/audit',
+              builder: (_, __) => const NodeAuditScreen(),
+            ),
+            for (final p in const ['/agreements', '/runs'])
+              GoRoute(path: p, builder: (_, __) => const NodeHomeScreen()),
+          ],
+        ),
       ],
     );
 

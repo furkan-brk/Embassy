@@ -4,6 +4,7 @@
 // signature on this node is typed data for that chain.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../model/node/node_models.dart';
 import '../../../service/node/node_wallet.dart';
@@ -20,11 +21,18 @@ class NodeLoginScreen extends StatefulWidget {
 class _NodeLoginScreenState extends State<NodeLoginScreen> {
   NodeError? _error;
   bool _wrongChain = false;
+  SetupStatus? _setup;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _checkChain();
+    _loadSetup();
+  }
+
+  Future<void> _loadSetup() async {
+    final r = await NodeScope.of(context).session.api.setupStatus();
+    if (mounted && r.ok) setState(() => _setup = r.data);
   }
 
   Future<void> _checkChain() async {
@@ -79,6 +87,14 @@ class _NodeLoginScreenState extends State<NodeLoginScreen> {
             SecondaryButton(
               label: l.embassyNodeNetworkSwitch,
               onPressed: _switch,
+            ),
+            const Gap(AppSpacing.x8),
+          ],
+          if (_setup != null && _setup!.state != SetupState.registered) ...[
+            InlineNote(l.embassyNodeNotSetUp, tone: NoteTone.warn),
+            SecondaryButton(
+              label: l.embassyNodeOpenSetup,
+              onPressed: () => context.go('/setup'),
             ),
             const Gap(AppSpacing.x8),
           ],

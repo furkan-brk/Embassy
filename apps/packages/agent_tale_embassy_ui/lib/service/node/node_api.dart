@@ -41,6 +41,9 @@ class NodeApi {
   /// Called once per 401 on an authenticated call (session expired).
   void Function()? onUnauthorized;
 
+  /// Error code for a 2xx answer this client cannot read (version skew).
+  static const badResponse = 'BAD_RESPONSE';
+
   /// Chain writes wait for a receipt server-side.
   static const chainTimeout = Duration(seconds: 90);
 
@@ -83,10 +86,21 @@ class NodeApi {
         }
       }
       if (res.statusCode >= 200 && res.statusCode < 300) {
-        return NodeResult<T>.ok(
-          parse == null ? null : parse(json),
-          status: res.statusCode,
-        );
+        try {
+          return NodeResult<T>.ok(
+            parse == null ? null : parse(json),
+            status: res.statusCode,
+          );
+        } catch (_) {
+          // The node answered, but not with what this client expects.
+          return NodeResult<T>.fail(
+            NodeError(
+              status: res.statusCode,
+              code: badResponse,
+              requestId: res.headers['x-request-id'] ?? '',
+            ),
+          );
+        }
       }
       if (res.statusCode == 401 && token != null) onUnauthorized?.call();
       return NodeResult<T>.fail(
