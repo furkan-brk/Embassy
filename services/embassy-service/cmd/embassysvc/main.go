@@ -20,6 +20,7 @@ import (
 	"github.com/agenttale/shared/pkg/httputil"
 	"github.com/agenttale/shared/pkg/middleware"
 	"github.com/agenttale/shared/pkg/netguard"
+	"github.com/agenttale/shared/pkg/platformdb"
 	"github.com/agenttale/shared/pkg/redisx"
 	"github.com/agenttale/shared/pkg/safego"
 	"github.com/gin-gonic/gin"
@@ -41,8 +42,12 @@ func main() {
 	schemaReady := make(chan struct{})
 	safego.Go("embassysvc-migrate", func() {
 		database.ConnectWithRetry(cfg.PostgresDSN)
-		embassy.Migrate()
-		mcpbase.Migrate()
+		if platformdb.AutoMigrateEnabled() {
+			embassy.Migrate()
+			mcpbase.Migrate()
+		} else {
+			log.Println("embassysvc: SKIP_AUTOMIGRATE set, schema is owned by the migrate job")
+		}
 		close(schemaReady)
 	})
 
