@@ -35,6 +35,8 @@ Her düğüm yalnız **kendi** kaydını değiştirir. Aktif düğümün tekrar 
 
 Kurallar: owner ilk kayıtta bağlanır ve bir daha değişmez (çalınan operator anahtarı kendi owner'ını bağlayamaz); `owner ≠ operator`; operator officer olamaz; her imza `ownerNonce[node]` tüketir ve deadline taşır; dondurulan node bir daha kaydolamaz, `freezeNode` pause'da da çalışır. View: `ownerOf`, `ownerNonce`, `isOfficer`, `frozen`. [[EmbassyAgreements]] imzacının officer olduğunu `isOfficer` ile doğrular.
 
+Flutter, operatör oturumunda RegisterNode mesajını alır ve MetaMask'i owner hesabıyla imzalamaya çağırır. TUI, aynı mesaj için node ve owner adreslerini doğrular ve imzayı yerelde üretir. İki istemci de imzayı operatör oturumundan gönderir.
+
 ## Yönetim
 
 `Ownable2Step` + `Pausable`. `pause()` yalnız **`register`**'ı keser; güncelleme, rotasyon ve `deregister` her zaman açık. Proxy/yükseltme yok: yeni sürüm = yeni deploy.

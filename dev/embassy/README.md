@@ -86,3 +86,15 @@ docker compose -f dev/deployment/out-embassy/compose.generated.yaml exec wms-sim
 ```
 
 wms-sim testleri: `cd dev/embassy/wms-sim && go test ./...` (Go stdlib, OAS 3.1; `-seed`, `-rows` bayrakları)
+
+
+## Officer push notifications
+
+Mount the Firebase service-account JSON as a read-only secret and set
+`EMBASSY_FCM_CREDENTIALS_FILE` to its path inside the node. Enable Firebase
+Cloud Messaging for the project in the JSON, and register a device token for
+an Officer. The node sends only the notification type and count as FCM data.
+The node API provides report details after the Officer authenticates.
+
+`EMBASSY_FCM_ENDPOINT` and `EMBASSY_FCM_SERVER_KEY` can still configure an
+existing compatible relay. The default Firebase endpoint uses HTTP v1 and OAuth.

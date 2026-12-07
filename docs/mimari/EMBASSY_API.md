@@ -15,7 +15,8 @@ ambiguous send; re-run the same call later, it converges by reading the chain).
 | Method | Path | Who | Body |
 | --- | --- | --- | --- |
 | GET | `/api/v1/embassy/node` | any signed-in wallet | — |
-| POST | `/api/v1/embassy/node/register` | operator | `{displayName, blobEndpoint}` |
+| GET | `/api/v1/embassy/node/register-typed-data` | operator | `?owner=0x…` → Registry v2 EIP-712 `RegisterNode` |
+| POST | `/api/v1/embassy/node/register` | operator | `{displayName, blobEndpoint, owner, ownerDeadline, ownerSig}` |
 | PUT | `/api/v1/embassy/node` | operator | `{displayName?, blobEndpoint?}` (unchanged values are skipped) |
 | POST | `/api/v1/embassy/node/rotate-key` | operator | `{compromised: bool}` (body optional = normal) |
 | DELETE | `/api/v1/embassy/node` | operator | `{confirm: "<this node's address>"}` |
