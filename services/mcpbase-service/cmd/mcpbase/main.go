@@ -290,9 +290,9 @@ func listenAndServeMaybeTLS(addr string, handler http.Handler) error {
 			return err
 		}
 		srv.TLSConfig = tlsCfg
-		return srv.ListenAndServeTLS("", "")
+		return httpserver.RunWith(srv, func() error { return srv.ListenAndServeTLS("", "") })
 	}
-	return srv.ListenAndServe()
+	return httpserver.Run(srv)
 }
 
 // startOptionalNodeEdges starts the dedicated dashboard (:8443), peer (:9443),

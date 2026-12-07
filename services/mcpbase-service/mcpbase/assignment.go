@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/agenttale/shared/pkg/httpx"
 	"github.com/agenttale/shared/pkg/models"
 	"github.com/gin-gonic/gin"
 	"github.com/robfig/cron/v3"
@@ -233,7 +234,7 @@ func (h *Handler) CreateAssignment(c *gin.Context) {
 	}
 	var body AssignmentInput
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.JSON(c, http.StatusBadRequest, err.Error())
 		return
 	}
 	a, err := h.svc.CreateAssignment(c.Request.Context(), c.GetString("wallet"), baseID, body)
@@ -270,7 +271,7 @@ func (h *Handler) UpdateAssignment(c *gin.Context) {
 	}
 	var body AssignmentPatch
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		httpx.JSON(c, http.StatusBadRequest, err.Error())
 		return
 	}
 	a, err := h.svc.UpdateAssignment(c.Request.Context(), c.GetString("wallet"), baseID, aid, body)

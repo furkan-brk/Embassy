@@ -168,7 +168,7 @@ func main() {
 
 	port := cfg.Port
 	log.Printf("MCP Bridge Service starting on :%s", port)
-	if err := httpserver.New(":"+port, elog.Middleware(router)).ListenAndServe(); err != nil {
+	if err := httpserver.Run(httpserver.New(":"+port, elog.HTTP(router))); err != nil {
 		log.Fatalf("MCP Bridge Service error: %v", err)
 	}
 }

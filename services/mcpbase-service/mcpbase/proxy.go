@@ -18,6 +18,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/agenttale/shared/pkg/httpx"
 	"github.com/agenttale/shared/pkg/mcp"
 	"github.com/gin-gonic/gin"
 )
@@ -94,7 +95,7 @@ func (h *Handler) ProxyCallTool(c *gin.Context) {
 	var body proxyCallBody
 	if c.Request.ContentLength != 0 {
 		if err := c.ShouldBindJSON(&body); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			httpx.JSON(c, http.StatusBadRequest, err.Error())
 			return
 		}
 	}
