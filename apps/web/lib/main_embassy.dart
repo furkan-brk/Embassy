@@ -7,10 +7,10 @@
 // audit) — no marketplace, credits or Agent Tale shell. The session is the
 // one the platform app stored for this origin; until the node dashboard API
 // (:8443) takes over login (F-UI-02/03), sign in through the main app.
-import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,7 +24,8 @@ Future<void> main() async {
     ]);
   } catch (e, st) {
     FlutterError.reportError(
-        FlutterErrorDetails(exception: e, stack: st, library: 'embassy boot'));
+      FlutterErrorDetails(exception: e, stack: st, library: 'embassy boot'),
+    );
   }
   Get.put(ThemeController(), permanent: true);
   Get.put(AuthController(), permanent: true);
@@ -39,16 +40,18 @@ class EmbassyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final themeCtrl = ThemeController.to;
-    return Obx(() => MaterialApp(
-          title: 'Agent Tale Embassy',
-          theme: themeCtrl.lightSlotTheme,
-          darkTheme: AppTheme.darkTheme,
-          themeMode: themeCtrl.materialMode,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: const Scaffold(
-            body: SafeArea(child: EmbassyPanel()),
-          ),
-        ));
+    return Obx(
+      () => MaterialApp(
+        title: 'Agent Tale Embassy',
+        theme: themeCtrl.lightSlotTheme,
+        darkTheme: AppTheme.darkTheme,
+        themeMode: themeCtrl.materialMode,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const Scaffold(
+          body: SafeArea(child: EmbassyPanel()),
+        ),
+      ),
+    );
   }
 }

@@ -6,8 +6,9 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
+
 import 'package:agent_tale_core/agent_tale_core.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../model/base_assignment_model.dart';
 import '../../model/base_report_model.dart';
@@ -35,7 +36,8 @@ extension McpBaseApi on ApiService {
           .timeout(const Duration(seconds: 10));
       if (res.statusCode == 200) {
         return McpBaseModel.listFromJson(
-            jsonDecode(res.body) as Map<String, dynamic>);
+          jsonDecode(res.body) as Map<String, dynamic>,
+        );
       }
       debugPrint('listMcpBases: HTTP ${res.statusCode}');
     } catch (e) {
@@ -57,14 +59,15 @@ extension McpBaseApi on ApiService {
   }) async {
     if (isMock) {
       return _mock(
-          this,
-          Invocation.method(#createMcpBase, [], {
-            #name: name,
-            #mcpUrl: mcpUrl,
-            #authHeader: authHeader,
-            #authToken: authToken,
-            #baseUrl: baseUrl,
-          }));
+        this,
+        Invocation.method(#createMcpBase, [], {
+          #name: name,
+          #mcpUrl: mcpUrl,
+          #authHeader: authHeader,
+          #authToken: authToken,
+          #baseUrl: baseUrl,
+        }),
+      );
     }
     try {
       final res = await httpClient
@@ -82,7 +85,8 @@ extension McpBaseApi on ApiService {
           .timeout(const Duration(seconds: 10));
       if (res.statusCode == 201 || res.statusCode == 200) {
         return McpBaseModel.fromJson(
-            jsonDecode(res.body) as Map<String, dynamic>);
+          jsonDecode(res.body) as Map<String, dynamic>,
+        );
       }
       debugPrint('createMcpBase: HTTP ${res.statusCode} — ${res.body}');
     } catch (e) {
@@ -104,16 +108,17 @@ extension McpBaseApi on ApiService {
   }) async {
     if (isMock) {
       return _mock(
-          this,
-          Invocation.method(#updateMcpBase, [
-            id
-          ], {
-            #name: name,
-            #mcpUrl: mcpUrl,
-            #authHeader: authHeader,
-            #authToken: authToken,
-            #baseUrl: baseUrl,
-          }));
+        this,
+        Invocation.method(#updateMcpBase, [
+          id,
+        ], {
+          #name: name,
+          #mcpUrl: mcpUrl,
+          #authHeader: authHeader,
+          #authToken: authToken,
+          #baseUrl: baseUrl,
+        }),
+      );
     }
     try {
       final res = await httpClient
@@ -131,7 +136,8 @@ extension McpBaseApi on ApiService {
           .timeout(const Duration(seconds: 10));
       if (res.statusCode == 200) {
         return McpBaseModel.fromJson(
-            jsonDecode(res.body) as Map<String, dynamic>);
+          jsonDecode(res.body) as Map<String, dynamic>,
+        );
       }
       debugPrint('updateMcpBase: HTTP ${res.statusCode} — ${res.body}');
     } catch (e) {
@@ -169,7 +175,8 @@ extension McpBaseApi on ApiService {
           .timeout(const Duration(seconds: 20));
       if (res.statusCode == 200) {
         return McpBaseModel.fromJson(
-            jsonDecode(res.body) as Map<String, dynamic>);
+          jsonDecode(res.body) as Map<String, dynamic>,
+        );
       }
       debugPrint('checkMcpBase: HTTP ${res.statusCode} — ${res.body}');
     } catch (e) {
@@ -189,12 +196,15 @@ extension McpBaseApi on ApiService {
     }
     try {
       final res = await httpClient
-          .get(Uri.parse('$_basesUrl/$baseId/assignments'),
-              headers: authHeaders)
+          .get(
+            Uri.parse('$_basesUrl/$baseId/assignments'),
+            headers: authHeaders,
+          )
           .timeout(const Duration(seconds: 10));
       if (res.statusCode == 200) {
         return BaseAssignmentModel.listFromJson(
-            jsonDecode(res.body) as Map<String, dynamic>);
+          jsonDecode(res.body) as Map<String, dynamic>,
+        );
       }
       debugPrint('listBaseAssignments: HTTP ${res.statusCode}');
     } catch (e) {
@@ -232,14 +242,15 @@ extension McpBaseApi on ApiService {
   }) async {
     if (isMock) {
       return _mock(
-          this,
-          Invocation.method(#createBaseAssignment, [
-            baseId,
-            agentId
-          ], {
-            #maxTurns: maxTurns,
-            #schedule: schedule,
-          }));
+        this,
+        Invocation.method(#createBaseAssignment, [
+          baseId,
+          agentId,
+        ], {
+          #maxTurns: maxTurns,
+          #schedule: schedule,
+        }),
+      );
     }
     try {
       final res = await httpClient
@@ -256,7 +267,8 @@ extension McpBaseApi on ApiService {
       if (res.statusCode == 201 || res.statusCode == 200) {
         return (
           model: BaseAssignmentModel.fromJson(
-              jsonDecode(res.body) as Map<String, dynamic>),
+            jsonDecode(res.body) as Map<String, dynamic>,
+          ),
           error: null,
         );
       }
@@ -282,16 +294,17 @@ extension McpBaseApi on ApiService {
   }) async {
     if (isMock) {
       return _mock(
-          this,
-          Invocation.method(#updateBaseAssignment, [
-            baseId,
-            assignmentId
-          ], {
-            #enabled: enabled,
-            #maxTurns: maxTurns,
-            #schedule: schedule,
-            #resyncPrompt: resyncPrompt,
-          }));
+        this,
+        Invocation.method(#updateBaseAssignment, [
+          baseId,
+          assignmentId,
+        ], {
+          #enabled: enabled,
+          #maxTurns: maxTurns,
+          #schedule: schedule,
+          #resyncPrompt: resyncPrompt,
+        }),
+      );
     }
     try {
       final res = await httpClient
@@ -309,7 +322,8 @@ extension McpBaseApi on ApiService {
       if (res.statusCode == 200) {
         return (
           model: BaseAssignmentModel.fromJson(
-              jsonDecode(res.body) as Map<String, dynamic>),
+            jsonDecode(res.body) as Map<String, dynamic>,
+          ),
           error: null,
         );
       }
@@ -324,8 +338,10 @@ extension McpBaseApi on ApiService {
   /// DELETE /mcp-bases/:id/assignments/:aid → true on success.
   Future<bool> deleteBaseAssignment(int baseId, int assignmentId) async {
     if (isMock) {
-      return _mock(this,
-          Invocation.method(#deleteBaseAssignment, [baseId, assignmentId]));
+      return _mock(
+        this,
+        Invocation.method(#deleteBaseAssignment, [baseId, assignmentId]),
+      );
     }
     try {
       final res = await httpClient
@@ -356,14 +372,15 @@ extension McpBaseApi on ApiService {
   }) async {
     if (isMock) {
       return _mock(
-          this,
-          Invocation.method(#listBaseReports, [
-            baseId
-          ], {
-            #status: status,
-            #limit: limit,
-            #offset: offset,
-          }));
+        this,
+        Invocation.method(#listBaseReports, [
+          baseId,
+        ], {
+          #status: status,
+          #limit: limit,
+          #offset: offset,
+        }),
+      );
     }
     try {
       final uri = Uri.parse('$_basesUrl/$baseId/reports').replace(
@@ -378,7 +395,8 @@ extension McpBaseApi on ApiService {
           .timeout(const Duration(seconds: 10));
       if (res.statusCode == 200) {
         return BaseReportModel.listFromJson(
-            jsonDecode(res.body) as Map<String, dynamic>);
+          jsonDecode(res.body) as Map<String, dynamic>,
+        );
       }
       debugPrint('listBaseReports: HTTP ${res.statusCode}');
     } catch (e) {
@@ -395,12 +413,15 @@ extension McpBaseApi on ApiService {
     }
     try {
       final res = await httpClient
-          .get(Uri.parse('$_basesUrl/$baseId/reports/$reportId'),
-              headers: authHeaders)
+          .get(
+            Uri.parse('$_basesUrl/$baseId/reports/$reportId'),
+            headers: authHeaders,
+          )
           .timeout(const Duration(seconds: 10));
       if (res.statusCode == 200) {
         return BaseReportModel.fromJson(
-            jsonDecode(res.body) as Map<String, dynamic>);
+          jsonDecode(res.body) as Map<String, dynamic>,
+        );
       }
       debugPrint('getBaseReport: HTTP ${res.statusCode}');
     } catch (e) {
@@ -429,7 +450,8 @@ extension McpBaseApi on ApiService {
           .timeout(const Duration(seconds: 15));
       if (res.statusCode == 200) {
         return McpToolInfo.listFromJson(
-            jsonDecode(res.body) as Map<String, dynamic>);
+          jsonDecode(res.body) as Map<String, dynamic>,
+        );
       }
       debugPrint('listBaseTools: HTTP ${res.statusCode} — ${res.body}');
     } catch (e) {
@@ -447,14 +469,17 @@ extension McpBaseApi on ApiService {
     Map<String, dynamic> arguments,
   ) async {
     if (isMock) {
-      return _mock(this,
-          Invocation.method(#callBaseTool, [baseId, toolName, arguments]));
+      return _mock(
+        this,
+        Invocation.method(#callBaseTool, [baseId, toolName, arguments]),
+      );
     }
     try {
       final res = await httpClient
           .post(
             Uri.parse(
-                '$_basesUrl/$baseId/tools/${Uri.encodeComponent(toolName)}/call'),
+              '$_basesUrl/$baseId/tools/${Uri.encodeComponent(toolName)}/call',
+            ),
             headers: authHeaders,
             body: jsonEncode({'arguments': arguments}),
           )
@@ -463,7 +488,8 @@ extension McpBaseApi on ApiService {
           .timeout(const Duration(seconds: 30));
       if (res.statusCode == 200) {
         return McpCallResult.fromJson(
-            jsonDecode(res.body) as Map<String, dynamic>);
+          jsonDecode(res.body) as Map<String, dynamic>,
+        );
       }
       debugPrint('callBaseTool: HTTP ${res.statusCode} — ${res.body}');
     } catch (e) {
@@ -495,12 +521,13 @@ extension McpBaseApi on ApiService {
   }) async {
     if (isMock) {
       return _mock(
-          this,
-          Invocation.method(#createCaseRun, [], {
-            #caseNo: caseNo,
-            #baseIds: baseIds,
-            #inputJson: inputJson,
-          }));
+        this,
+        Invocation.method(#createCaseRun, [], {
+          #caseNo: caseNo,
+          #baseIds: baseIds,
+          #inputJson: inputJson,
+        }),
+      );
     }
     try {
       final res = await httpClient
@@ -521,7 +548,8 @@ extension McpBaseApi on ApiService {
           res.statusCode == 200) {
         return (
           run: CaseRunModel.fromJson(
-              jsonDecode(res.body) as Map<String, dynamic>),
+            jsonDecode(res.body) as Map<String, dynamic>,
+          ),
           error: null,
         );
       }
@@ -538,10 +566,11 @@ extension McpBaseApi on ApiService {
   Future<List<CaseRunModel>?> listCaseRuns({int? caseNo}) async {
     if (isMock) {
       return _mock(
-          this,
-          Invocation.method(#listCaseRuns, [], {
-            #caseNo: caseNo,
-          }));
+        this,
+        Invocation.method(#listCaseRuns, [], {
+          #caseNo: caseNo,
+        }),
+      );
     }
     try {
       final uri = Uri.parse(_runsUrl).replace(
@@ -554,7 +583,8 @@ extension McpBaseApi on ApiService {
           .timeout(const Duration(seconds: 10));
       if (res.statusCode == 200) {
         return CaseRunModel.listFromJson(
-            jsonDecode(res.body) as Map<String, dynamic>);
+          jsonDecode(res.body) as Map<String, dynamic>,
+        );
       }
       debugPrint('listCaseRuns: HTTP ${res.statusCode}');
     } catch (e) {
@@ -575,7 +605,8 @@ extension McpBaseApi on ApiService {
           .timeout(const Duration(seconds: 10));
       if (res.statusCode == 200) {
         return CaseRunModel.fromJson(
-            jsonDecode(res.body) as Map<String, dynamic>);
+          jsonDecode(res.body) as Map<String, dynamic>,
+        );
       }
       debugPrint('getCaseRun: HTTP ${res.statusCode}');
     } catch (e) {
@@ -603,7 +634,8 @@ extension McpBaseApi on ApiService {
       if (res.statusCode == 200) {
         return (
           run: CaseRunModel.fromJson(
-              jsonDecode(res.body) as Map<String, dynamic>),
+            jsonDecode(res.body) as Map<String, dynamic>,
+          ),
           notConfigured: false,
           error: null,
         );

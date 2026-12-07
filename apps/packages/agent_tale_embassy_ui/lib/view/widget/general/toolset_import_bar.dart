@@ -9,12 +9,12 @@
 // chrome` (see test/widget/settings_screen_test.dart).
 
 import 'dart:convert';
-import 'package:flutter/material.dart';
 
 import 'package:agent_tale_core/agent_tale_core.dart';
-import 'package:agent_tale_embassy_ui/service/api/toolset_api.dart';
 import 'package:agent_tale_embassy_ui/model/mcp_config_import.dart';
 import 'package:agent_tale_embassy_ui/model/stdio_package_model.dart';
+import 'package:agent_tale_embassy_ui/service/api/toolset_api.dart';
+import 'package:flutter/material.dart';
 
 enum ToolsetImportMode { openapi, mcp, lore }
 
@@ -56,8 +56,10 @@ List<Widget> _stdioVerdictLines(
       if (!v.rewritten || (v.version ?? '').isEmpty) return const [];
       return [
         const Gap(AppSpacing.x8),
-        Text(context.l10n.toolsetImportStdioPinned(v.version!),
-            style: style?.copyWith(color: c.textM)),
+        Text(
+          context.l10n.toolsetImportStdioPinned(v.version!),
+          style: style?.copyWith(color: c.textM),
+        ),
       ];
     case StdioResolveStatus.pending:
       final hasVersion = (v.version ?? '').isNotEmpty && !v.unpinned;
@@ -71,12 +73,16 @@ List<Widget> _stdioVerdictLines(
           style: style?.copyWith(color: c.warning),
         ),
         if ((v.hint ?? '').isNotEmpty)
-          Text(context.l10n.toolsetImportStdioApprovedVersions(v.hint!),
-              style: style?.copyWith(color: c.textM)),
+          Text(
+            context.l10n.toolsetImportStdioApprovedVersions(v.hint!),
+            style: style?.copyWith(color: c.textM),
+          ),
         if (requested) ...[
           const Gap(AppSpacing.x4),
-          Text(context.l10n.toolsetImportStdioRequested,
-              style: style?.copyWith(color: c.success)),
+          Text(
+            context.l10n.toolsetImportStdioRequested,
+            style: style?.copyWith(color: c.success),
+          ),
         ] else if (v.canRequest) ...[
           const Gap(AppSpacing.x4),
           Align(
@@ -91,8 +97,10 @@ List<Widget> _stdioVerdictLines(
     case StdioResolveStatus.rejected:
       return [
         const Gap(AppSpacing.x8),
-        Text(context.l10n.toolsetImportStdioRejected,
-            style: style?.copyWith(color: c.error)),
+        Text(
+          context.l10n.toolsetImportStdioRejected,
+          style: style?.copyWith(color: c.error),
+        ),
       ];
     case StdioResolveStatus.unsupported:
       return [
@@ -208,8 +216,10 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
     }
     try {
       final res = await ApiService.instance.httpClient
-          .get(Uri.parse(ApiConstants.loreBases),
-              headers: ApiService.instance.authHeaders)
+          .get(
+            Uri.parse(ApiConstants.loreBases),
+            headers: ApiService.instance.authHeaders,
+          )
           .timeout(const Duration(seconds: 10));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
@@ -322,7 +332,8 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
     final ts = res.toolset;
     if (ts == null) {
       setState(
-          () => _errorText = res.error ?? context.l10n.settingsImportFailed);
+        () => _errorText = res.error ?? context.l10n.settingsImportFailed,
+      );
       return;
     }
     _loreName.clear();
@@ -332,7 +343,9 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
 
   Future<void> _finish(String name, int toolCount) async {
     AppSnackBar.success(
-        context, context.l10n.settingsImportSuccess(name, toolCount));
+      context,
+      context.l10n.settingsImportSuccess(name, toolCount),
+    );
     await widget.onImported();
   }
 
@@ -359,7 +372,8 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
     final ts = res.toolset;
     if (ts == null) {
       setState(
-          () => _errorText = res.error ?? context.l10n.settingsImportFailed);
+        () => _errorText = res.error ?? context.l10n.settingsImportFailed,
+      );
       return;
     }
     _specUrl.clear();
@@ -535,9 +549,11 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
     setState(() => _busy = false);
     final ts = res.toolset;
     if (ts == null) {
-      setState(() => _errorText = res.forbidden
-          ? context.l10n.toolsetImportMcpAdminOnly
-          : res.error ?? context.l10n.toolsetImportMcpFailed);
+      setState(
+        () => _errorText = res.forbidden
+            ? context.l10n.toolsetImportMcpAdminOnly
+            : res.error ?? context.l10n.toolsetImportMcpFailed,
+      );
       return;
     }
     for (final ctrl in [
@@ -760,8 +776,11 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
           ),
         ),
         const Gap(AppSpacing.x6),
-        _field(context,
-            controller: _mcpName, label: context.l10n.toolsetImportMcpName),
+        _field(
+          context,
+          controller: _mcpName,
+          label: context.l10n.toolsetImportMcpName,
+        ),
         // Only offered where the backend can actually run it: a deployment
         // without the sandbox runner has nothing behind this option.
         if (_stdioEnabled) ...[
@@ -792,10 +811,12 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
         const Gap(AppSpacing.x10),
         if (_localCmd) _localCommandFields(context),
         if (!_localCmd) ...[
-          _field(context,
-              controller: _mcpUrl,
-              label: context.l10n.toolsetImportMcpUrl,
-              hint: context.l10n.toolsetImportMcpUrlHint),
+          _field(
+            context,
+            controller: _mcpUrl,
+            label: context.l10n.toolsetImportMcpUrl,
+            hint: context.l10n.toolsetImportMcpUrlHint,
+          ),
           const Gap(AppSpacing.x12),
           Text(
             context.l10n.toolsetImportAuthMode,
@@ -827,15 +848,19 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
         ],
         if (!_localCmd && _staticAuth) ...[
           const Gap(AppSpacing.x10),
-          _field(context,
-              controller: _mcpAuthParam,
-              label: context.l10n.toolsetImportMcpAuthParam,
-              hint: context.l10n.toolsetImportMcpAuthParamHint),
+          _field(
+            context,
+            controller: _mcpAuthParam,
+            label: context.l10n.toolsetImportMcpAuthParam,
+            hint: context.l10n.toolsetImportMcpAuthParamHint,
+          ),
           const Gap(AppSpacing.x10),
-          _field(context,
-              controller: _mcpAuthToken,
-              label: context.l10n.toolsetImportMcpAuthToken,
-              obscure: true),
+          _field(
+            context,
+            controller: _mcpAuthToken,
+            label: context.l10n.toolsetImportMcpAuthToken,
+            obscure: true,
+          ),
         ],
         if (!_localCmd && _oauth) ...[
           const Gap(AppSpacing.x10),
@@ -864,25 +889,33 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
             ),
           ),
           const Gap(AppSpacing.x10),
-          _field(context,
-              controller: _oauthTokenEndpoint,
-              label: context.l10n.toolsetImportOauthTokenEndpoint,
-              hint: context.l10n.toolsetImportOauthTokenEndpointHint,
-              helper: context.l10n.toolsetImportOauthHelper),
+          _field(
+            context,
+            controller: _oauthTokenEndpoint,
+            label: context.l10n.toolsetImportOauthTokenEndpoint,
+            hint: context.l10n.toolsetImportOauthTokenEndpointHint,
+            helper: context.l10n.toolsetImportOauthHelper,
+          ),
           const Gap(AppSpacing.x10),
-          _field(context,
-              controller: _oauthClientId,
-              label: context.l10n.toolsetImportOauthClientId),
+          _field(
+            context,
+            controller: _oauthClientId,
+            label: context.l10n.toolsetImportOauthClientId,
+          ),
           const Gap(AppSpacing.x10),
-          _field(context,
-              controller: _oauthClientSecret,
-              label: context.l10n.toolsetImportOauthClientSecret,
-              obscure: true),
+          _field(
+            context,
+            controller: _oauthClientSecret,
+            label: context.l10n.toolsetImportOauthClientSecret,
+            obscure: true,
+          ),
           const Gap(AppSpacing.x10),
-          _field(context,
-              controller: _oauthRefreshToken,
-              label: context.l10n.toolsetImportOauthRefreshToken,
-              obscure: true),
+          _field(
+            context,
+            controller: _oauthRefreshToken,
+            label: context.l10n.toolsetImportOauthRefreshToken,
+            obscure: true,
+          ),
         ],
         const Gap(AppSpacing.x12),
         PrimaryButton(
@@ -912,14 +945,16 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _field(context,
-            controller: _mcpCommand,
-            label: context.l10n.toolsetImportMcpCommand,
-            hint: mcpAllowedCommands.first,
-            helper: cmdError == null
-                ? context.l10n.toolsetImportMcpCommandHelper
-                : null,
-            errorText: cmdError),
+        _field(
+          context,
+          controller: _mcpCommand,
+          label: context.l10n.toolsetImportMcpCommand,
+          hint: mcpAllowedCommands.first,
+          helper: cmdError == null
+              ? context.l10n.toolsetImportMcpCommandHelper
+              : null,
+          errorText: cmdError,
+        ),
         const Gap(AppSpacing.x10),
         Text(
           context.l10n.toolsetImportMcpLocalNotice,
@@ -955,9 +990,11 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
             child: Row(
               children: [
                 Expanded(
-                  child: _field(context,
-                      controller: _mcpArgs[i],
-                      label: context.l10n.toolsetImportMcpArgLabel(i + 1)),
+                  child: _field(
+                    context,
+                    controller: _mcpArgs[i],
+                    label: context.l10n.toolsetImportMcpArgLabel(i + 1),
+                  ),
                 ),
                 _rowIconButton(
                   context,
@@ -997,16 +1034,20 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
             child: Row(
               children: [
                 Expanded(
-                  child: _field(context,
-                      controller: _mcpEnv[i].key,
-                      label: context.l10n.toolsetImportMcpEnvKey),
+                  child: _field(
+                    context,
+                    controller: _mcpEnv[i].key,
+                    label: context.l10n.toolsetImportMcpEnvKey,
+                  ),
                 ),
                 const Gap(AppSpacing.x8),
                 Expanded(
-                  child: _field(context,
-                      controller: _mcpEnv[i].value,
-                      label: context.l10n.toolsetImportMcpEnvValue,
-                      obscure: true),
+                  child: _field(
+                    context,
+                    controller: _mcpEnv[i].value,
+                    label: context.l10n.toolsetImportMcpEnvValue,
+                    obscure: true,
+                  ),
                 ),
                 _rowIconButton(
                   context,
@@ -1045,11 +1086,15 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title,
-                  style: context.text.labelSmall?.copyWith(color: c.textM)),
+              Text(
+                title,
+                style: context.text.labelSmall?.copyWith(color: c.textM),
+              ),
               if (hint != null)
-                Text(hint,
-                    style: context.text.labelSmall?.copyWith(color: c.textM)),
+                Text(
+                  hint,
+                  style: context.text.labelSmall?.copyWith(color: c.textM),
+                ),
             ],
           ),
         ),
@@ -1103,8 +1148,10 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
         ),
         const Gap(AppSpacing.x12),
         if (total == 0)
-          Text(context.l10n.toolsetImportMcpNoToolsFound,
-              style: context.text.bodySmall?.copyWith(color: c.textM))
+          Text(
+            context.l10n.toolsetImportMcpNoToolsFound,
+            style: context.text.bodySmall?.copyWith(color: c.textM),
+          )
         else ...[
           // The subset picker is remote-only — a stdio set is registered
           // whole, so local mode just lists what the process exposed.
@@ -1127,9 +1174,11 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
                   label: context.l10n.toolsetImportMcpSelectAll,
                   onPressed: _busy
                       ? null
-                      : () => setState(() => _selectedTools
-                        ..clear()
-                        ..addAll(preview.tools.map((t) => t.name))),
+                      : () => setState(
+                            () => _selectedTools
+                              ..clear()
+                              ..addAll(preview.tools.map((t) => t.name)),
+                          ),
                 ),
                 const Gap(AppSpacing.x8),
                 TextLinkButton(
@@ -1158,17 +1207,21 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
                   final on = _selectedTools.contains(tool.name);
                   final subtitle = tool.description.isEmpty
                       ? null
-                      : Text(tool.description,
+                      : Text(
+                          tool.description,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: context.text.labelSmall
-                              ?.copyWith(color: c.textM));
+                          style:
+                              context.text.labelSmall?.copyWith(color: c.textM),
+                        );
                   if (_localCmd) {
                     return ListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
-                      title: Text(tool.name,
-                          style: context.monoWith(size: 12, color: c.textH)),
+                      title: Text(
+                        tool.name,
+                        style: context.monoWith(size: 12, color: c.textH),
+                      ),
                       subtitle: subtitle,
                     );
                   }
@@ -1179,11 +1232,15 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
                     value: on,
                     onChanged: _busy
                         ? null
-                        : (v) => setState(() => v == true
-                            ? _selectedTools.add(tool.name)
-                            : _selectedTools.remove(tool.name)),
-                    title: Text(tool.name,
-                        style: context.monoWith(size: 12, color: c.textH)),
+                        : (v) => setState(
+                              () => v == true
+                                  ? _selectedTools.add(tool.name)
+                                  : _selectedTools.remove(tool.name),
+                            ),
+                    title: Text(
+                      tool.name,
+                      style: context.monoWith(size: 12, color: c.textH),
+                    ),
                     subtitle: subtitle,
                   );
                 },
@@ -1219,10 +1276,11 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
         final bases = snap.data ?? const <LoreBaseOption>[];
         if (snap.connectionState != ConnectionState.done) {
           return const Center(
-              child: Padding(
-            padding: EdgeInsets.symmetric(vertical: AppSpacing.x12),
-            child: AppSpinner(size: AppSpinnerSize.lg),
-          ));
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: AppSpacing.x12),
+              child: AppSpinner(size: AppSpinnerSize.lg),
+            ),
+          );
         }
         if (bases.isEmpty) {
           return Text(
@@ -1251,9 +1309,11 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
                   _busy ? null : (v) => setState(() => _selectedLoreSlug = v),
             ),
             const Gap(AppSpacing.x10),
-            _field(context,
-                controller: _loreName,
-                label: context.l10n.toolsetImportLoreName),
+            _field(
+              context,
+              controller: _loreName,
+              label: context.l10n.toolsetImportLoreName,
+            ),
             const Gap(AppSpacing.x12),
             PrimaryButton(
               label: context.l10n.toolsetImportLoreSubmit,
@@ -1404,9 +1464,11 @@ class _McpConfigPasteDialogState extends State<_McpConfigPasteDialog> {
       // once the catalog has approved them (below).
       _selected
         ..clear()
-        ..addAll(result.entries
-            .where((e) => e.supported && !e.isStdio)
-            .map((e) => e.key));
+        ..addAll(
+          result.entries
+              .where((e) => e.supported && !e.isStdio)
+              .map((e) => e.key),
+        );
     });
     final stdio =
         result.entries.where((e) => e.isStdio).toList(growable: false);
@@ -1462,8 +1524,10 @@ class _McpConfigPasteDialogState extends State<_McpConfigPasteDialog> {
     setState(() => _busy = true);
     final toImport = result.entries.where((e) => _selected.contains(e.key));
     for (final e in toImport) {
-      setState(() =>
-          _outcomes[e.key] = (inFlight: true, error: _outcomes[e.key]?.error));
+      setState(
+        () =>
+            _outcomes[e.key] = (inFlight: true, error: _outcomes[e.key]?.error),
+      );
       // Remote and stdio entries go through the same extended call — exactly
       // one target is populated (see importFromMcp's contract). A stdio entry
       // runs the catalog's pinned argv, plus the secrets typed for it.
@@ -1557,8 +1621,11 @@ class _McpConfigPasteDialogState extends State<_McpConfigPasteDialog> {
                     selected: _selected.contains(e.key),
                     onToggle: !_importable(e) || _busy
                         ? null
-                        : (v) => setState(() =>
-                            v ? _selected.add(e.key) : _selected.remove(e.key)),
+                        : (v) => setState(
+                              () => v
+                                  ? _selected.add(e.key)
+                                  : _selected.remove(e.key),
+                            ),
                     inFlight: _outcomes[e.key]?.inFlight ?? false,
                     error: _outcomes[e.key]?.error,
                     imported: _outcomes[e.key] != null &&
@@ -1653,8 +1720,10 @@ class _McpConfigEntryRow extends StatelessWidget {
     if (!stdioEnabled) {
       return [
         const SizedBox(height: AppSpacing.x4),
-        Text(context.l10n.toolsetImportMcpConfigStdioDisabled,
-            style: style?.copyWith(color: c.warning)),
+        Text(
+          context.l10n.toolsetImportMcpConfigStdioDisabled,
+          style: style?.copyWith(color: c.warning),
+        ),
       ];
     }
     if (v == null) {
@@ -1669,12 +1738,18 @@ class _McpConfigEntryRow extends StatelessWidget {
       ];
     }
     return [
-      ..._stdioVerdictLines(context, v,
-          requested: requested, onRequest: onRequest),
+      ..._stdioVerdictLines(
+        context,
+        v,
+        requested: requested,
+        onRequest: onRequest,
+      ),
       if (v.isApproved && envInputs.isNotEmpty) ...[
         const SizedBox(height: AppSpacing.x8),
-        Text(context.l10n.toolsetImportMcpConfigEnvNeeded,
-            style: style?.copyWith(color: c.textM)),
+        Text(
+          context.l10n.toolsetImportMcpConfigEnvNeeded,
+          style: style?.copyWith(color: c.textM),
+        ),
         for (final kv in envInputs.entries)
           Padding(
             padding: const EdgeInsets.only(top: AppSpacing.x6),
@@ -1713,18 +1788,22 @@ class _McpConfigEntryRow extends StatelessWidget {
             children: [
               if (importable) ...[
                 Checkbox(
-                    value: selected,
-                    onChanged:
-                        onToggle == null ? null : (v) => onToggle!(v ?? false)),
+                  value: selected,
+                  onChanged:
+                      onToggle == null ? null : (v) => onToggle!(v ?? false),
+                ),
                 const SizedBox(width: AppSpacing.x4),
               ],
               Expanded(
-                child: Text(entry.key,
-                    style: context.text.labelMedium?.copyWith(
-                        color: c.textH, fontWeight: FontWeight.w700)),
+                child: Text(
+                  entry.key,
+                  style: context.text.labelMedium?.copyWith(
+                    color: c.textH,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
-              if (inFlight)
-                const AppSpinner(size: AppSpinnerSize.sm),
+              if (inFlight) const AppSpinner(size: AppSpinnerSize.sm),
             ],
           ),
           if (entry.isStdio) ...[
@@ -1745,44 +1824,56 @@ class _McpConfigEntryRow extends StatelessWidget {
               const SizedBox(height: AppSpacing.x4),
               Text(
                 context.l10n.toolsetImportMcpConfigDetectedUrl(
-                    entry.detectedCommandUrl!),
+                  entry.detectedCommandUrl!,
+                ),
                 style: context.text.labelSmall?.copyWith(color: c.textM),
               ),
             ],
             ..._stdioStatus(context),
           ] else if (entry.supported) ...[
             const SizedBox(height: AppSpacing.x4),
-            Text(entry.url ?? '',
-                style: context.monoWith(size: 11, color: c.textM)),
+            Text(
+              entry.url ?? '',
+              style: context.monoWith(size: 11, color: c.textM),
+            ),
             if (entry.extraHeadersIgnored) ...[
               const SizedBox(height: AppSpacing.x4),
-              Text(context.l10n.toolsetImportMcpConfigExtraHeadersIgnored,
-                  style: context.text.labelSmall?.copyWith(color: c.warning)),
+              Text(
+                context.l10n.toolsetImportMcpConfigExtraHeadersIgnored,
+                style: context.text.labelSmall?.copyWith(color: c.warning),
+              ),
             ],
             if (entry.valueIsPlaceholder) ...[
               const SizedBox(height: AppSpacing.x4),
-              Text(context.l10n.toolsetImportMcpConfigPlaceholderValue,
-                  style: context.text.labelSmall?.copyWith(color: c.warning)),
+              Text(
+                context.l10n.toolsetImportMcpConfigPlaceholderValue,
+                style: context.text.labelSmall?.copyWith(color: c.warning),
+              ),
             ],
           ] else ...[
             const SizedBox(height: AppSpacing.x4),
             Text(
               entry.reason == McpConfigUnsupportedReason.commandNotAllowed
                   ? context.l10n.toolsetImportMcpConfigUnsupportedCommand(
-                      entry.command ?? '')
+                      entry.command ?? '',
+                    )
                   : context.l10n.toolsetImportMcpConfigUnsupportedNoUrl,
               style: context.text.labelSmall?.copyWith(color: c.warning),
             ),
           ],
           if (imported) ...[
             const SizedBox(height: AppSpacing.x4),
-            Text(context.l10n.toolsetImportMcpConfigResultSuccess,
-                style: context.text.labelSmall
-                    ?.copyWith(color: c.success, fontWeight: FontWeight.w700)),
+            Text(
+              context.l10n.toolsetImportMcpConfigResultSuccess,
+              style: context.text.labelSmall
+                  ?.copyWith(color: c.success, fontWeight: FontWeight.w700),
+            ),
           ] else if (error != null) ...[
             const SizedBox(height: AppSpacing.x4),
-            Text(context.l10n.toolsetImportMcpConfigResultFailed(error!),
-                style: context.text.labelSmall?.copyWith(color: c.error)),
+            Text(
+              context.l10n.toolsetImportMcpConfigResultFailed(error!),
+              style: context.text.labelSmall?.copyWith(color: c.error),
+            ),
           ],
         ],
       ),

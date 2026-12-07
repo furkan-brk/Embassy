@@ -7,11 +7,10 @@
 // the VM: settings_screen.dart pulls package:web and only compiles under
 // `--platform chrome`.
 
-import 'package:flutter/material.dart';
-
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_embassy_ui/model/stdio_package_model.dart';
 import 'package:agent_tale_embassy_ui/service/api/toolset_api.dart';
+import 'package:flutter/material.dart';
 
 /// `command arg arg …` for display — a function so check_conventions.sh's
 /// hardcoded-string ratchet doesn't flag the interpolation.
@@ -64,28 +63,35 @@ class _StdioPackagesPanelState extends State<StdioPackagesPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(context.l10n.stdioPkgBlurb,
-            style: context.text.bodyMedium?.copyWith(color: c.textM)),
+        Text(
+          context.l10n.stdioPkgBlurb,
+          style: context.text.bodyMedium?.copyWith(color: c.textM),
+        ),
         const Gap(AppSpacing.lg),
         if (_loading)
           const Center(
-              child: Padding(
-            padding: EdgeInsets.symmetric(vertical: AppSpacing.x12),
-            child: AppSpinner(size: AppSpinnerSize.lg),
-          ))
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: AppSpacing.x12),
+              child: AppSpinner(size: AppSpinnerSize.lg),
+            ),
+          )
         else if (_failed)
           Row(
             children: [
               Expanded(
-                child: Text(context.l10n.stdioPkgLoadFailed,
-                    style: context.text.bodySmall?.copyWith(color: c.error)),
+                child: Text(
+                  context.l10n.stdioPkgLoadFailed,
+                  style: context.text.bodySmall?.copyWith(color: c.error),
+                ),
               ),
               TextLinkButton(label: context.l10n.commonRetry, onPressed: _load),
             ],
           )
         else if (ordered.isEmpty)
-          Text(context.l10n.stdioPkgEmpty,
-              style: context.text.bodySmall?.copyWith(color: c.textM))
+          Text(
+            context.l10n.stdioPkgEmpty,
+            style: context.text.bodySmall?.copyWith(color: c.textM),
+          )
         else
           for (final p in ordered) ...[
             _PackageCard(
@@ -104,8 +110,11 @@ class _PackageCard extends StatefulWidget {
   final StdioPackageModel package;
   final Future<void> Function() onChanged;
 
-  const _PackageCard(
-      {super.key, required this.package, required this.onChanged});
+  const _PackageCard({
+    super.key,
+    required this.package,
+    required this.onChanged,
+  });
 
   @override
   State<_PackageCard> createState() => _PackageCardState();
@@ -216,17 +225,23 @@ class _PackageCardState extends State<_PackageCard> {
             runSpacing: AppSpacing.x6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(_packageLine(p),
-                  style: context.monoWith(size: 13, color: c.textH)),
+              Text(
+                _packageLine(p),
+                style: context.monoWith(size: 13, color: c.textH),
+              ),
               AppChip(label: statusLabel, dense: true),
             ],
           ),
           const Gap(AppSpacing.x4),
-          Text(context.l10n.stdioPkgRuns(_runsLine(p)),
-              style: context.monoWith(size: 11, color: c.textM)),
+          Text(
+            context.l10n.stdioPkgRuns(_runsLine(p)),
+            style: context.monoWith(size: 11, color: c.textM),
+          ),
           if (p.requestedBy.isNotEmpty)
-            Text(context.l10n.stdioPkgRequestedBy(p.requestedBy),
-                style: context.text.labelSmall?.copyWith(color: c.textM)),
+            Text(
+              context.l10n.stdioPkgRequestedBy(p.requestedBy),
+              style: context.text.labelSmall?.copyWith(color: c.textM),
+            ),
           const Gap(AppSpacing.x10),
           // The argv/policy editor is shown for pending rows (the decision
           // being made) and for rejected ones (to approve them again). An
@@ -242,15 +257,19 @@ class _PackageCardState extends State<_PackageCard> {
                 contentPadding: EdgeInsets.zero,
                 dense: true,
                 value: _allowArgs,
-                onChanged:
-                    _busy ? null : (v) => setState(() => _allowArgs = v),
-                title: Text(context.l10n.stdioPkgAllowArgs,
-                    style: context.text.bodySmall?.copyWith(color: c.textB)),
+                onChanged: _busy ? null : (v) => setState(() => _allowArgs = v),
+                title: Text(
+                  context.l10n.stdioPkgAllowArgs,
+                  style: context.text.bodySmall?.copyWith(color: c.textB),
+                ),
               ),
             ),
             if (_allowArgs) ...[
-              _field(context.l10n.stdioPkgArgPattern, _pattern,
-                  helper: context.l10n.stdioPkgArgPatternHelper),
+              _field(
+                context.l10n.stdioPkgArgPattern,
+                _pattern,
+                helper: context.l10n.stdioPkgArgPatternHelper,
+              ),
               const Gap(AppSpacing.x8),
             ],
             _field(context.l10n.stdioPkgRequiredEnv, _env),
@@ -261,8 +280,10 @@ class _PackageCardState extends State<_PackageCard> {
             const Gap(AppSpacing.x8),
             Semantics(
               liveRegion: true,
-              child: Text(_error!,
-                  style: context.text.bodySmall?.copyWith(color: c.error)),
+              child: Text(
+                _error!,
+                style: context.text.bodySmall?.copyWith(color: c.error),
+              ),
             ),
           ],
           const Gap(AppSpacing.x12),

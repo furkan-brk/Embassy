@@ -8,21 +8,31 @@ import 'package:flutter_test/flutter_test.dart';
 // F-DLV-02 / ADR-K02 §2.5: Dart hashes every Embassy EIP-712 message exactly
 // as ethers (contracts/test/vectors/eip712.json) and Go do.
 void main() {
-  final file = jsonDecode(File(
-    '../../../contracts/test/vectors/eip712.json',
-  ).readAsStringSync()) as Map<String, dynamic>;
+  final file = jsonDecode(
+    File(
+      '../../../contracts/test/vectors/eip712.json',
+    ).readAsStringSync(),
+  ) as Map<String, dynamic>;
 
   test('keccak256 known answers', () {
-    expect(embassyHex(embassyKeccak256(const [])),
-        '0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470');
-    expect(embassyHex(embassyKeccak256Utf8('abc')),
-        '0x4e03657aea45a94fc7d47ba826c8d667c0d1e6e33a64a036ec44f58fa12d6c45');
+    expect(
+      embassyHex(embassyKeccak256(const [])),
+      '0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470',
+    );
+    expect(
+      embassyHex(embassyKeccak256Utf8('abc')),
+      '0x4e03657aea45a94fc7d47ba826c8d667c0d1e6e33a64a036ec44f58fa12d6c45',
+    );
     // Longer than one 136-byte block, and exactly one block (values from
     // go-ethereum crypto.Keccak256).
-    expect(embassyHex(embassyKeccak256Utf8('a' * 200)),
-        '0x96ea54061def936c4be90b518992fdc6f12f535068a256229aca54267b4d084d');
-    expect(embassyHex(embassyKeccak256Utf8('b' * 136)),
-        '0x121b76d0b19f3c2c7632310b92c54cddd59d16a6b5aafe84696426f10e5733bf');
+    expect(
+      embassyHex(embassyKeccak256Utf8('a' * 200)),
+      '0x96ea54061def936c4be90b518992fdc6f12f535068a256229aca54267b4d084d',
+    );
+    expect(
+      embassyHex(embassyKeccak256Utf8('b' * 136)),
+      '0x121b76d0b19f3c2c7632310b92c54cddd59d16a6b5aafe84696426f10e5733bf',
+    );
   });
 
   for (final raw in file['vectors'] as List<dynamic>) {
@@ -46,9 +56,13 @@ void main() {
       expect(embassyHex(embassyTypeHash(primary, fields)), v['typeHash']);
       expect(embassyHex(embassyDomainSeparator(domain)), v['domainSeparator']);
       expect(
-          embassyHex(embassyHashStruct(primary, fields, msg)), v['structHash']);
-      expect(embassyHex(embassyEip712Digest(domain, primary, fields, msg)),
-          v['digest']);
+        embassyHex(embassyHashStruct(primary, fields, msg)),
+        v['structHash'],
+      );
+      expect(
+        embassyHex(embassyEip712Digest(domain, primary, fields, msg)),
+        v['digest'],
+      );
     });
   }
 
@@ -116,18 +130,31 @@ void main() {
       final msg =
           (v['message'] as Map<String, dynamic>).cast<String, Object?>();
 
-      expect(embassyEncodeType(primary, fields), v['encodeType'],
-          reason: entry.key);
-      expect(embassyHex(embassyTypeHash(primary, fields)), v['typeHash'],
-          reason: entry.key);
-      expect(embassyHex(embassyDomainSeparator(domain)), v['domainSeparator'],
-          reason: entry.key);
       expect(
-          embassyHex(embassyHashStruct(primary, fields, msg)), v['structHash'],
-          reason: entry.key);
-      expect(embassyHex(embassyEip712Digest(domain, primary, fields, msg)),
-          v['digest'],
-          reason: entry.key);
+        embassyEncodeType(primary, fields),
+        v['encodeType'],
+        reason: entry.key,
+      );
+      expect(
+        embassyHex(embassyTypeHash(primary, fields)),
+        v['typeHash'],
+        reason: entry.key,
+      );
+      expect(
+        embassyHex(embassyDomainSeparator(domain)),
+        v['domainSeparator'],
+        reason: entry.key,
+      );
+      expect(
+        embassyHex(embassyHashStruct(primary, fields, msg)),
+        v['structHash'],
+        reason: entry.key,
+      );
+      expect(
+        embassyHex(embassyEip712Digest(domain, primary, fields, msg)),
+        v['digest'],
+        reason: entry.key,
+      );
 
       final typed = embassyTypedData(domain, primary, fields, msg);
       expect(typed['primaryType'], primary);

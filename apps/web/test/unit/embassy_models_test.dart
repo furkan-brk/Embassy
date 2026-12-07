@@ -2,9 +2,8 @@
 // parse field-for-field, and missing/mistyped fields fall back to safe
 // defaults instead of throwing.
 
-import 'package:flutter_test/flutter_test.dart';
-
 import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('EmbassyJob', () {
@@ -27,19 +26,22 @@ void main() {
           'v': 1,
           'ok': true,
           'output': {'n': 1},
-          'error': ''
+          'error': '',
         },
         'call': {
           'tool': 'crm/lookup',
-          'args': {'q': 'acme'}
+          'args': {'q': 'acme'},
         },
       });
       expect(j.id, 12);
       expect(j.direction, 'in');
       expect(j.isWaitingApproval, isTrue);
       expect(j.isTerminal, isFalse);
-      expect(j.canCancel, isFalse,
-          reason: 'inbound jobs are never cancellable');
+      expect(
+        j.canCancel,
+        isFalse,
+        reason: 'inbound jobs are never cancellable',
+      );
       expect(j.result!.ok, isTrue);
       expect(j.result!.output, {'n': 1});
       expect(j.call!.args, {'q': 'acme'});
@@ -130,7 +132,7 @@ void main() {
           'balanceWei': '1000',
           'level': 'low',
           'estimatedActions': 12,
-          'message': 'top up'
+          'message': 'top up',
         },
         'lastOp': {'op': 'rotate', 'status': 'pending', 'tx_hash': '0xt'},
         'warnings': ['w1'],
@@ -176,7 +178,7 @@ void main() {
     test('audit page: next_before absent means last page', () {
       final last = EmbassyAuditPage.fromJson({
         'entries': [
-          {'id': 9, 'action': 'job.reject', 'result': 'sent reject(1)'}
+          {'id': 9, 'action': 'job.reject', 'result': 'sent reject(1)'},
         ],
       });
       expect(last.entries.single.action, 'job.reject');

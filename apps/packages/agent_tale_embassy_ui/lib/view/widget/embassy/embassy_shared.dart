@@ -3,11 +3,10 @@
 // loading/error/empty switch used by the Settings developer sections, the
 // hairline section header, state colours, and the scope-list field.
 
-import 'package:flutter/material.dart';
-
+import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_embassy_ui/model/embassy_logic.dart';
 import 'package:agent_tale_embassy_ui/model/embassy_models.dart';
-import 'package:agent_tale_core/agent_tale_core.dart';
+import 'package:flutter/material.dart';
 
 /// Localized explanation of a failed embassy call. Known codes get a specific
 /// sentence; otherwise the server's own text (when present) beats a generic.
@@ -111,8 +110,10 @@ class EmbassyStateSwitch extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
-              child: Text(embassyLoadErrorText(context, err),
-                  style: context.text.bodySmall?.copyWith(color: c.error)),
+              child: Text(
+                embassyLoadErrorText(context, err),
+                style: context.text.bodySmall?.copyWith(color: c.error),
+              ),
             ),
             TextLinkButton(label: context.l10n.commonRetry, onPressed: onRetry),
           ],
@@ -120,8 +121,10 @@ class EmbassyStateSwitch extends StatelessWidget {
       );
     }
     if (empty) {
-      return Text(emptyText,
-          style: context.text.bodySmall?.copyWith(color: c.textM));
+      return Text(
+        emptyText,
+        style: context.text.bodySmall?.copyWith(color: c.textM),
+      );
     }
     return builder(context);
   }
@@ -145,8 +148,10 @@ class EmbassySectionHeader extends StatelessWidget {
             Expanded(
               child: Semantics(
                 header: true,
-                child: Text(title.toUpperCase(),
-                    style: context.type.label.copyWith(color: c.gold)),
+                child: Text(
+                  title.toUpperCase(),
+                  style: context.type.label.copyWith(color: c.gold),
+                ),
               ),
             ),
             if (trailing != null) trailing!,
@@ -165,8 +170,13 @@ class EmbassyKv extends StatelessWidget {
   final String value;
   final bool mono;
   final Color? valueColor;
-  const EmbassyKv(this.label, this.value,
-      {super.key, this.mono = true, this.valueColor});
+  const EmbassyKv(
+    this.label,
+    this.value, {
+    super.key,
+    this.mono = true,
+    this.valueColor,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -177,9 +187,11 @@ class EmbassyKv extends StatelessWidget {
         spacing: AppSpacing.x8,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Text(label,
-              style: context.text.labelSmall
-                  ?.copyWith(color: c.textM, letterSpacing: 0.6)),
+          Text(
+            label,
+            style: context.text.labelSmall
+                ?.copyWith(color: c.textM, letterSpacing: 0.6),
+          ),
           SelectableText(
             value,
             style: mono
@@ -260,8 +272,10 @@ class EmbassyOperatorOnly extends StatelessWidget {
     final c = context.colors;
     return Semantics(
       liveRegion: true,
-      child: Text(context.l10n.embassyOperatorRequired,
-          style: context.text.bodySmall?.copyWith(color: c.textM)),
+      child: Text(
+        context.l10n.embassyOperatorRequired,
+        style: context.text.bodySmall?.copyWith(color: c.textM),
+      ),
     );
   }
 }
@@ -302,8 +316,10 @@ class EmbassyScopeField extends StatelessWidget {
   }
 }
 
-String? scopeIssueText(BuildContext context,
-    ({List<String> tools, ScopeIssue? issue, String bad}) r) {
+String? scopeIssueText(
+  BuildContext context,
+  ({List<String> tools, ScopeIssue? issue, String bad}) r,
+) {
   return switch (r.issue) {
     null => null,
     ScopeIssue.empty => context.l10n.embassyScopeEmpty,
@@ -391,8 +407,11 @@ class EmbassyDropdown<T> extends StatelessWidget {
             AppDropdownItem(
               it,
               itemLabel(it),
-              child: Text(itemLabel(it),
-                  overflow: TextOverflow.ellipsis, style: style),
+              child: Text(
+                itemLabel(it),
+                overflow: TextOverflow.ellipsis,
+                style: style,
+              ),
             ),
         ],
         onChanged: onChanged,

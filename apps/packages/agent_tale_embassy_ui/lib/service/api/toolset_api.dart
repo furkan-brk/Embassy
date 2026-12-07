@@ -5,8 +5,9 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
+
 import 'package:agent_tale_core/agent_tale_core.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../model/agent_grant_model.dart';
 import '../../model/stdio_package_model.dart';
@@ -50,7 +51,8 @@ extension ToolsetApi on ApiService {
   /// must show an error, never sample data. `ok: true` with a null [toolset]
   /// means the backend answered and the slug simply isn't a live toolset,
   /// which is what the detail screen's demo body is for.
-  Future<({ToolSetModel? toolset, List<ToolDefModel> tools, bool ok})> getToolSet(String slug) async {
+  Future<({ToolSetModel? toolset, List<ToolDefModel> tools, bool ok})>
+      getToolSet(String slug) async {
     if (isMock) {
       return _mock(
         this,
@@ -59,7 +61,10 @@ extension ToolsetApi on ApiService {
     }
     try {
       final res = await httpClient
-          .get(Uri.parse('${ApiConstants.toolsets}/$slug'), headers: authHeaders)
+          .get(
+            Uri.parse('${ApiConstants.toolsets}/$slug'),
+            headers: authHeaders,
+          )
           .timeout(const Duration(seconds: 10));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
@@ -90,7 +95,13 @@ extension ToolsetApi on ApiService {
   /// any authenticated wallet (v3.85), rate-limited server-side rather than
   /// admin-gated. On success the toolsets cache would be stale — the caller
   /// reloads via [getToolSets].
-  Future<({ToolSetModel? toolset, int toolCount, String? error, List<String> warnings})> importToolSet({
+  Future<
+      ({
+        ToolSetModel? toolset,
+        int toolCount,
+        String? error,
+        List<String> warnings
+      })> importToolSet({
     required String name,
     required String baseUrl,
     required String specUrl,
@@ -121,15 +132,19 @@ extension ToolsetApi on ApiService {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
         final ts = data['toolset'];
         return (
-          toolset: ts is Map<String, dynamic> ? ToolSetModel.fromJson(ts) : null,
+          toolset:
+              ts is Map<String, dynamic> ? ToolSetModel.fromJson(ts) : null,
           toolCount: ((data['tools'] as List<dynamic>?) ?? const []).length,
           error: null,
-          warnings: ((data['warnings'] as List<dynamic>?) ?? const []).whereType<String>().toList(),
+          warnings: ((data['warnings'] as List<dynamic>?) ?? const [])
+              .whereType<String>()
+              .toList(),
         );
       }
       String? msg;
       try {
-        msg = (jsonDecode(res.body) as Map<String, dynamic>)['error'] as String?;
+        msg =
+            (jsonDecode(res.body) as Map<String, dynamic>)['error'] as String?;
       } catch (_) {}
       debugPrint('importToolSet: HTTP ${res.statusCode} — ${res.body}');
       return (
@@ -153,7 +168,8 @@ extension ToolsetApi on ApiService {
   /// `Kind="lore"` toolset (`search_lore` + `list_documents`), reachable from
   /// the TUI, elçilik runners and external MCP clients. Any authenticated
   /// wallet may call this.
-  Future<({ToolSetModel? toolset, int toolCount, String? error})> importLoreToolSet({
+  Future<({ToolSetModel? toolset, int toolCount, String? error})>
+      importLoreToolSet({
     required String loreSlug,
     String? name,
   }) async {
@@ -181,20 +197,30 @@ extension ToolsetApi on ApiService {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
         final ts = data['toolset'];
         return (
-          toolset: ts is Map<String, dynamic> ? ToolSetModel.fromJson(ts) : null,
+          toolset:
+              ts is Map<String, dynamic> ? ToolSetModel.fromJson(ts) : null,
           toolCount: ((data['tools'] as List<dynamic>?) ?? const []).length,
           error: null,
         );
       }
       String? msg;
       try {
-        msg = (jsonDecode(res.body) as Map<String, dynamic>)['error'] as String?;
+        msg =
+            (jsonDecode(res.body) as Map<String, dynamic>)['error'] as String?;
       } catch (_) {}
       debugPrint('importLoreToolSet: HTTP ${res.statusCode} — ${res.body}');
-      return (toolset: null, toolCount: 0, error: msg ?? 'Import failed (${res.statusCode}).');
+      return (
+        toolset: null,
+        toolCount: 0,
+        error: msg ?? 'Import failed (${res.statusCode}).'
+      );
     } catch (e) {
       debugPrint('importLoreToolSet: $e');
-      return (toolset: null, toolCount: 0, error: 'Could not reach the toolset service.');
+      return (
+        toolset: null,
+        toolCount: 0,
+        error: 'Could not reach the toolset service.'
+      );
     }
   }
 
@@ -214,7 +240,13 @@ extension ToolsetApi on ApiService {
   /// ([command] + [args] + [env]) the backend launches in a sandboxed
   /// container. The auth/OAuth fields are meaningless for stdio — a stdio
   /// server is credentialled through [env].
-  Future<({ToolSetModel? toolset, int toolCount, String? error, bool forbidden})> importFromMcp({
+  Future<
+      ({
+        ToolSetModel? toolset,
+        int toolCount,
+        String? error,
+        bool forbidden
+      })> importFromMcp({
     required String name,
     String description = '',
     String? mcpUrl,
@@ -269,7 +301,8 @@ extension ToolsetApi on ApiService {
                 clientSecret: clientSecret,
                 refreshToken: refreshToken,
               ),
-              if (enabledTools != null && enabledTools.isNotEmpty) 'enabled_tools': enabledTools,
+              if (enabledTools != null && enabledTools.isNotEmpty)
+                'enabled_tools': enabledTools,
             }),
           )
           .timeout(_mcpImportTimeout(command));
@@ -277,7 +310,8 @@ extension ToolsetApi on ApiService {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
         final ts = data['toolset'];
         return (
-          toolset: ts is Map<String, dynamic> ? ToolSetModel.fromJson(ts) : null,
+          toolset:
+              ts is Map<String, dynamic> ? ToolSetModel.fromJson(ts) : null,
           toolCount: ((data['tools'] as List<dynamic>?) ?? const []).length,
           error: null,
           forbidden: false,
@@ -285,7 +319,8 @@ extension ToolsetApi on ApiService {
       }
       String? msg;
       try {
-        msg = (jsonDecode(res.body) as Map<String, dynamic>)['error'] as String?;
+        msg =
+            (jsonDecode(res.body) as Map<String, dynamic>)['error'] as String?;
       } catch (_) {}
       debugPrint('importFromMcp: HTTP ${res.statusCode} — ${res.body}');
       return (
@@ -308,7 +343,8 @@ extension ToolsetApi on ApiService {
   /// Same two mutually exclusive targets as [importFromMcp]. A stdio dry run
   /// really does start the sandboxed process, so it is no faster than the
   /// remote one and answers with `transport: "stdio"`.
-  Future<({McpPreviewModel? preview, String? error, bool forbidden})> dryRunImportFromMcp({
+  Future<({McpPreviewModel? preview, String? error, bool forbidden})>
+      dryRunImportFromMcp({
     required String name,
     String? mcpUrl,
     String? command,
@@ -372,7 +408,8 @@ extension ToolsetApi on ApiService {
       }
       String? msg;
       try {
-        msg = (jsonDecode(res.body) as Map<String, dynamic>)['error'] as String?;
+        msg =
+            (jsonDecode(res.body) as Map<String, dynamic>)['error'] as String?;
       } catch (_) {}
       debugPrint('dryRunImportFromMcp: HTTP ${res.statusCode} — ${res.body}');
       return (preview: null, error: msg, forbidden: res.statusCode == 403);
@@ -386,7 +423,9 @@ extension ToolsetApi on ApiService {
   /// `npx`/`uvx` run may fetch the package before the server answers
   /// `tools/list` — so it gets a far longer budget than a remote probe.
   Duration _mcpImportTimeout(String? command) =>
-      command != null && command.isNotEmpty ? const Duration(seconds: 120) : const Duration(seconds: 30);
+      command != null && command.isNotEmpty
+          ? const Duration(seconds: 120)
+          : const Duration(seconds: 30);
 
   /// The `import-mcp` target: either the remote endpoint plus its auth fields,
   /// or the stdio process shape. The backend requires exactly one of `mcp_url`
@@ -414,7 +453,8 @@ extension ToolsetApi on ApiService {
     }
     return {
       'mcp_url': mcpUrl ?? '',
-      if (authParamName != null && authParamName.isNotEmpty) 'auth_param_name': authParamName,
+      if (authParamName != null && authParamName.isNotEmpty)
+        'auth_param_name': authParamName,
       if (authToken != null && authToken.isNotEmpty) 'auth_token': authToken,
       ..._oauthFields(
         tokenEndpoint: tokenEndpoint,
@@ -435,10 +475,13 @@ extension ToolsetApi on ApiService {
     String? refreshToken,
   }) =>
       {
-        if (tokenEndpoint != null && tokenEndpoint.isNotEmpty) 'token_endpoint': tokenEndpoint,
+        if (tokenEndpoint != null && tokenEndpoint.isNotEmpty)
+          'token_endpoint': tokenEndpoint,
         if (clientId != null && clientId.isNotEmpty) 'client_id': clientId,
-        if (clientSecret != null && clientSecret.isNotEmpty) 'client_secret': clientSecret,
-        if (refreshToken != null && refreshToken.isNotEmpty) 'refresh_token': refreshToken,
+        if (clientSecret != null && clientSecret.isNotEmpty)
+          'client_secret': clientSecret,
+        if (refreshToken != null && refreshToken.isNotEmpty)
+          'refresh_token': refreshToken,
       };
 
   /// POST /toolsets/:slug/resync (owner-only) — re-reads the upstream
@@ -454,7 +497,10 @@ extension ToolsetApi on ApiService {
     }
     try {
       final res = await httpClient
-          .post(Uri.parse('${ApiConstants.toolsets}/$slug/resync'), headers: authHeaders)
+          .post(
+            Uri.parse('${ApiConstants.toolsets}/$slug/resync'),
+            headers: authHeaders,
+          )
           .timeout(const Duration(seconds: 30));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
@@ -512,7 +558,7 @@ extension ToolsetApi on ApiService {
       return _mock(
         this,
         Invocation.method(#updateCredential, [
-          slug
+          slug,
         ], {
           #credential: credential,
           #authType: authType,
@@ -539,9 +585,12 @@ extension ToolsetApi on ApiService {
       }
       String? msg;
       try {
-        msg = (jsonDecode(res.body) as Map<String, dynamic>)['error'] as String?;
+        msg =
+            (jsonDecode(res.body) as Map<String, dynamic>)['error'] as String?;
       } catch (_) {}
-      debugPrint('updateCredential($slug): HTTP ${res.statusCode} — ${res.body}');
+      debugPrint(
+        'updateCredential($slug): HTTP ${res.statusCode} — ${res.body}',
+      );
       return (
         ok: false,
         forbidden: res.statusCode == 403,
@@ -564,7 +613,7 @@ extension ToolsetApi on ApiService {
       return _mock(
         this,
         Invocation.method(#updateQuota, [
-          slug
+          slug,
         ], {
           #dailyCreditQuota: dailyCreditQuota,
           #monthlyCreditQuota: monthlyCreditQuota,
@@ -577,8 +626,10 @@ extension ToolsetApi on ApiService {
             Uri.parse('${ApiConstants.toolsets}/$slug/quota'),
             headers: authHeaders,
             body: jsonEncode({
-              if (dailyCreditQuota != null) 'daily_credit_quota': dailyCreditQuota,
-              if (monthlyCreditQuota != null) 'monthly_credit_quota': monthlyCreditQuota,
+              if (dailyCreditQuota != null)
+                'daily_credit_quota': dailyCreditQuota,
+              if (monthlyCreditQuota != null)
+                'monthly_credit_quota': monthlyCreditQuota,
             }),
           )
           .timeout(const Duration(seconds: 15));
@@ -586,14 +637,16 @@ extension ToolsetApi on ApiService {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
         final ts = data['toolset'];
         return (
-          toolset: ts is Map<String, dynamic> ? ToolSetModel.fromJson(ts) : null,
+          toolset:
+              ts is Map<String, dynamic> ? ToolSetModel.fromJson(ts) : null,
           forbidden: false,
           error: null,
         );
       }
       String? msg;
       try {
-        msg = (jsonDecode(res.body) as Map<String, dynamic>)['error'] as String?;
+        msg =
+            (jsonDecode(res.body) as Map<String, dynamic>)['error'] as String?;
       } catch (_) {}
       debugPrint('updateQuota($slug): HTTP ${res.statusCode} — ${res.body}');
       return (
@@ -610,7 +663,8 @@ extension ToolsetApi on ApiService {
   /// PUT /toolsets/:slug/default (admin-only) — marks/unmarks a platform
   /// default toolset (v3.85). Marking one default also force-publishes it
   /// server-side.
-  Future<({ToolSetModel? toolset, bool forbidden, String? error})> updateToolSetDefault(
+  Future<({ToolSetModel? toolset, bool forbidden, String? error})>
+      updateToolSetDefault(
     String slug, {
     required bool isDefault,
   }) async {
@@ -618,7 +672,7 @@ extension ToolsetApi on ApiService {
       return _mock(
         this,
         Invocation.method(#updateToolSetDefault, [
-          slug
+          slug,
         ], {
           #isDefault: isDefault,
         }),
@@ -636,16 +690,20 @@ extension ToolsetApi on ApiService {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
         final ts = data['toolset'];
         return (
-          toolset: ts is Map<String, dynamic> ? ToolSetModel.fromJson(ts) : null,
+          toolset:
+              ts is Map<String, dynamic> ? ToolSetModel.fromJson(ts) : null,
           forbidden: false,
           error: null,
         );
       }
       String? msg;
       try {
-        msg = (jsonDecode(res.body) as Map<String, dynamic>)['error'] as String?;
+        msg =
+            (jsonDecode(res.body) as Map<String, dynamic>)['error'] as String?;
       } catch (_) {}
-      debugPrint('updateToolSetDefault($slug): HTTP ${res.statusCode} — ${res.body}');
+      debugPrint(
+        'updateToolSetDefault($slug): HTTP ${res.statusCode} — ${res.body}',
+      );
       return (
         toolset: null,
         forbidden: res.statusCode == 403,
@@ -674,10 +732,15 @@ extension ToolsetApi on ApiService {
     }
     try {
       final res = await httpClient
-          .get(Uri.parse('${ApiConstants.toolsets}/capabilities'), headers: authHeaders)
+          .get(
+            Uri.parse('${ApiConstants.toolsets}/capabilities'),
+            headers: authHeaders,
+          )
           .timeout(const Duration(seconds: 10));
       if (res.statusCode == 200) {
-        return ToolsetCapabilities.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+        return ToolsetCapabilities.fromJson(
+          jsonDecode(res.body) as Map<String, dynamic>,
+        );
       }
       debugPrint('getToolsetCapabilities: HTTP ${res.statusCode}');
     } catch (e) {
@@ -691,7 +754,8 @@ extension ToolsetApi on ApiService {
   /// false when the call itself failed (the caller must then treat every entry
   /// as not importable).
   Future<({Map<String, StdioResolution> results, bool ok})> resolveStdioEntries(
-      List<({String key, String command, List<String> args})> entries) async {
+    List<({String key, String command, List<String> args})> entries,
+  ) async {
     if (isMock) {
       return _mock(
         this,
@@ -705,7 +769,8 @@ extension ToolsetApi on ApiService {
             headers: authHeaders,
             body: jsonEncode({
               'entries': [
-                for (final e in entries) {'key': e.key, 'command': e.command, 'args': e.args},
+                for (final e in entries)
+                  {'key': e.key, 'command': e.command, 'args': e.args},
               ],
             }),
           )
@@ -713,7 +778,8 @@ extension ToolsetApi on ApiService {
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
         final out = <String, StdioResolution>{};
-        for (final r in ((data['results'] as List<dynamic>?) ?? const []).whereType<Map<String, dynamic>>()) {
+        for (final r in ((data['results'] as List<dynamic>?) ?? const [])
+            .whereType<Map<String, dynamic>>()) {
           final resolution = r['resolution'];
           if (resolution is Map<String, dynamic>) {
             out['${r['key']}'] = StdioResolution.fromJson(resolution);
@@ -762,7 +828,8 @@ extension ToolsetApi on ApiService {
       }
       String? msg;
       try {
-        msg = (jsonDecode(res.body) as Map<String, dynamic>)['error'] as String?;
+        msg =
+            (jsonDecode(res.body) as Map<String, dynamic>)['error'] as String?;
       } catch (_) {}
       debugPrint('requestStdioPackage: HTTP ${res.statusCode} — ${res.body}');
       return (ok: false, error: msg);
@@ -774,7 +841,8 @@ extension ToolsetApi on ApiService {
 
   /// GET /toolsets/stdio/catalog[?status=] — admin only. `forbidden`
   /// distinguishes "not an admin" from a failed request.
-  Future<({List<StdioPackageModel> packages, bool ok, bool forbidden})> getStdioCatalog({String? status}) async {
+  Future<({List<StdioPackageModel> packages, bool ok, bool forbidden})>
+      getStdioCatalog({String? status}) async {
     if (isMock) {
       return _mock(
         this,
@@ -784,9 +852,13 @@ extension ToolsetApi on ApiService {
       );
     }
     try {
-      final uri = Uri.parse('${ApiConstants.toolsets}/stdio/catalog')
-          .replace(queryParameters: status == null || status.isEmpty ? null : {'status': status});
-      final res = await httpClient.get(uri, headers: authHeaders).timeout(const Duration(seconds: 10));
+      final uri = Uri.parse('${ApiConstants.toolsets}/stdio/catalog').replace(
+        queryParameters:
+            status == null || status.isEmpty ? null : {'status': status},
+      );
+      final res = await httpClient
+          .get(uri, headers: authHeaders)
+          .timeout(const Duration(seconds: 10));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
         return (
@@ -829,7 +901,7 @@ extension ToolsetApi on ApiService {
       return _mock(
         this,
         Invocation.method(#decideStdioPackage, [
-          id
+          id,
         ], {
           #approve: approve,
           #canonicalArgs: canonicalArgs,
@@ -843,13 +915,17 @@ extension ToolsetApi on ApiService {
     try {
       final res = await httpClient
           .post(
-            Uri.parse('${ApiConstants.toolsets}/stdio/catalog/$id/${approve ? 'approve' : 'reject'}'),
+            Uri.parse(
+              '${ApiConstants.toolsets}/stdio/catalog/$id/${approve ? 'approve' : 'reject'}',
+            ),
             headers: authHeaders,
             body: jsonEncode({
-              if (canonicalArgs != null && canonicalArgs.isNotEmpty) 'canonical_args': canonicalArgs,
+              if (canonicalArgs != null && canonicalArgs.isNotEmpty)
+                'canonical_args': canonicalArgs,
               'allow_user_args': allowUserArgs,
               if (argPattern.isNotEmpty) 'arg_pattern': argPattern,
-              if (requiredEnv != null && requiredEnv.isNotEmpty) 'required_env': requiredEnv,
+              if (requiredEnv != null && requiredEnv.isNotEmpty)
+                'required_env': requiredEnv,
               if (note.isNotEmpty) 'note': note,
             }),
           )
@@ -857,7 +933,8 @@ extension ToolsetApi on ApiService {
       if (res.statusCode == 200) return (ok: true, error: null);
       String? msg;
       try {
-        msg = (jsonDecode(res.body) as Map<String, dynamic>)['error'] as String?;
+        msg =
+            (jsonDecode(res.body) as Map<String, dynamic>)['error'] as String?;
       } catch (_) {}
       debugPrint('decideStdioPackage($id): HTTP ${res.statusCode}');
       return (ok: false, error: msg);
@@ -899,7 +976,9 @@ extension ToolsetApi on ApiService {
   /// GET /toolsets?agent_id=N — the toolset list narrowed to the sets this
   /// agent actually holds a grant for. [ok] is false on a transport/HTTP
   /// failure so a caller can tell "nothing granted" from "couldn't load".
-  Future<({List<ToolSetModel> toolsets, bool ok})> getToolSetsForAgent(int agentId) async {
+  Future<({List<ToolSetModel> toolsets, bool ok})> getToolSetsForAgent(
+    int agentId,
+  ) async {
     if (isMock) {
       return _mock(
         this,
@@ -908,7 +987,10 @@ extension ToolsetApi on ApiService {
     }
     try {
       final res = await httpClient
-          .get(Uri.parse('${ApiConstants.toolsets}?agent_id=$agentId'), headers: authHeaders)
+          .get(
+            Uri.parse('${ApiConstants.toolsets}?agent_id=$agentId'),
+            headers: authHeaders,
+          )
           .timeout(const Duration(seconds: 10));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
@@ -941,7 +1023,7 @@ extension ToolsetApi on ApiService {
         this,
         Invocation.method(#createAgentGrant, [
           agentId,
-          toolSetSlug
+          toolSetSlug,
         ], {
           #enabledTools: enabledTools,
         }),
@@ -954,7 +1036,8 @@ extension ToolsetApi on ApiService {
             headers: authHeaders,
             body: jsonEncode({
               'tool_set_slug': toolSetSlug,
-              if (enabledTools != null && enabledTools.isNotEmpty) 'enabled_tools': enabledTools,
+              if (enabledTools != null && enabledTools.isNotEmpty)
+                'enabled_tools': enabledTools,
             }),
           )
           .timeout(const Duration(seconds: 15));
@@ -962,7 +1045,9 @@ extension ToolsetApi on ApiService {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
         final g = data['grant'] ?? data;
         return (
-          grant: g is Map<String, dynamic> ? AgentToolGrantModel.fromJson(g) : null,
+          grant: g is Map<String, dynamic>
+              ? AgentToolGrantModel.fromJson(g)
+              : null,
           forbidden: false,
         );
       }
@@ -988,7 +1073,7 @@ extension ToolsetApi on ApiService {
         this,
         Invocation.method(#updateAgentGrant, [
           agentId,
-          slug
+          slug,
         ], {
           #enabledTools: enabledTools,
           #enabled: enabled,
@@ -1025,7 +1110,10 @@ extension ToolsetApi on ApiService {
     }
     try {
       final res = await httpClient
-          .delete(Uri.parse('${_grantsBase(agentId)}/$slug'), headers: authHeaders)
+          .delete(
+            Uri.parse('${_grantsBase(agentId)}/$slug'),
+            headers: authHeaders,
+          )
           .timeout(const Duration(seconds: 15));
       if (res.statusCode == 200 || res.statusCode == 204) return true;
       debugPrint('deleteAgentGrant($agentId,$slug): HTTP ${res.statusCode}');

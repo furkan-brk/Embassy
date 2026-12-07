@@ -6,9 +6,8 @@
 
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
-
 import 'package:agent_tale_core/agent_tale_core.dart';
+import 'package:flutter/material.dart';
 
 enum McpFieldKind { string, number, integer, boolean, other }
 
@@ -55,13 +54,16 @@ List<McpFormField> buildMcpFormFields(dynamic inputSchema) {
       'string' => McpFieldKind.string,
       _ => McpFieldKind.other,
     };
-    fields.add(McpFormField(
-      key: key,
-      kind: kind,
-      required: required.contains(key),
-      description: (def['description'] as String?) ?? '',
-      controller: kind == McpFieldKind.boolean ? null : TextEditingController(),
-    ));
+    fields.add(
+      McpFormField(
+        key: key,
+        kind: kind,
+        required: required.contains(key),
+        description: (def['description'] as String?) ?? '',
+        controller:
+            kind == McpFieldKind.boolean ? null : TextEditingController(),
+      ),
+    );
   });
   return fields;
 }
@@ -205,8 +207,10 @@ class _McpToolCallFormState extends State<McpToolCallForm> {
             contentPadding: EdgeInsets.zero,
             dense: true,
             value: f.boolValue,
-            title: Text(label,
-                style: context.text.bodySmall!.copyWith(color: c.textH)),
+            title: Text(
+              label,
+              style: context.text.bodySmall!.copyWith(color: c.textH),
+            ),
             onChanged:
                 _submitting ? null : (v) => setState(() => f.boolValue = v),
           ),

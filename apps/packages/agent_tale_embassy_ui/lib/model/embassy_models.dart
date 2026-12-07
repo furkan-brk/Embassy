@@ -266,8 +266,12 @@ class EmbassyLinkOpResult {
   final String peer;
   final String txHash;
   final bool pending;
-  const EmbassyLinkOpResult(
-      {this.op = '', this.peer = '', this.txHash = '', this.pending = false});
+  const EmbassyLinkOpResult({
+    this.op = '',
+    this.peer = '',
+    this.txHash = '',
+    this.pending = false,
+  });
 
   factory EmbassyLinkOpResult.fromJson(Map<String, dynamic> j) =>
       EmbassyLinkOpResult(
@@ -428,8 +432,12 @@ class EmbassyLastOp {
   final String status; // ok | pending | converged | failed
   final String txHash;
   final String errorType;
-  const EmbassyLastOp(
-      {this.op = '', this.status = '', this.txHash = '', this.errorType = ''});
+  const EmbassyLastOp({
+    this.op = '',
+    this.status = '',
+    this.txHash = '',
+    this.errorType = '',
+  });
 
   factory EmbassyLastOp.fromJson(Map<String, dynamic> j) => EmbassyLastOp(
         op: _s(j['op']),
@@ -510,12 +518,13 @@ class EmbassyNodeWrite {
   final String txHash;
   final String note;
   final EmbassyNode? node;
-  const EmbassyNodeWrite(
-      {this.op = '',
-      this.status = '',
-      this.txHash = '',
-      this.note = '',
-      this.node});
+  const EmbassyNodeWrite({
+    this.op = '',
+    this.status = '',
+    this.txHash = '',
+    this.note = '',
+    this.node,
+  });
 
   factory EmbassyNodeWrite.fromJson(Map<String, dynamic> j) {
     final node = j['node'];

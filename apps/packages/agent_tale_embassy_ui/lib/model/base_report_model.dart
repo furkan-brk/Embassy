@@ -125,7 +125,8 @@ class BaseReportModel {
   /// Parses {reports: [...], total: N} from GET /mcp-bases/:id/reports,
   /// skipping malformed rows. [total] falls back to the parsed row count.
   static ({List<BaseReportModel> reports, int total}) listFromJson(
-      Map<String, dynamic>? json) {
+    Map<String, dynamic>? json,
+  ) {
     final reports = <BaseReportModel>[
       for (final raw
           in (json?['reports'] as List<dynamic>?) ?? const <dynamic>[])

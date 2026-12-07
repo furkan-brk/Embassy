@@ -9,11 +9,10 @@
 // card_editor_screen.dart cards (_cardBox/_fieldLabel) without importing its
 // private widgets.
 
-import 'package:flutter/material.dart';
-
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_embassy_ui/model/agent_grant_model.dart';
 import 'package:agent_tale_embassy_ui/service/api/toolset_api.dart';
+import 'package:flutter/material.dart';
 
 class AgentToolGrantsCard extends StatefulWidget {
   final int agentId;
@@ -162,7 +161,8 @@ class _AgentToolGrantsCardState extends State<AgentToolGrantsCard> {
               ? Text(dialogCtx.l10n.cardEditorToolsManageEmpty)
               : ConstrainedBox(
                   constraints: const BoxConstraints(
-                      maxHeight: AppSizing.inlinePickListMax),
+                    maxHeight: AppSizing.inlinePickListMax,
+                  ),
                   child: ListView(
                     shrinkWrap: true,
                     children: [
@@ -172,12 +172,18 @@ class _AgentToolGrantsCardState extends State<AgentToolGrantsCard> {
                           contentPadding: EdgeInsets.zero,
                           controlAffinity: ListTileControlAffinity.leading,
                           value: selected.contains(tool.name),
-                          onChanged: (v) => setDialogState(() => v == true
-                              ? selected.add(tool.name)
-                              : selected.remove(tool.name)),
-                          title: Text(tool.name,
-                              style: dialogCtx.monoWith(
-                                  size: 12, color: dialogCtx.colors.textH)),
+                          onChanged: (v) => setDialogState(
+                            () => v == true
+                                ? selected.add(tool.name)
+                                : selected.remove(tool.name),
+                          ),
+                          title: Text(
+                            tool.name,
+                            style: dialogCtx.monoWith(
+                              size: 12,
+                              color: dialogCtx.colors.textH,
+                            ),
+                          ),
                         ),
                     ],
                   ),
@@ -211,17 +217,19 @@ class _AgentToolGrantsCardState extends State<AgentToolGrantsCard> {
     if (ok) {
       final existing = _grants[ts.slug];
       if (existing != null) {
-        setState(() => _grants = {
-              ..._grants,
-              ts.slug: AgentToolGrantModel(
-                id: existing.id,
-                agentId: existing.agentId,
-                toolSetId: existing.toolSetId,
-                toolSetSlug: existing.toolSetSlug,
-                enabledTools: toSend,
-                enabled: existing.enabled,
-              ),
-            });
+        setState(
+          () => _grants = {
+            ..._grants,
+            ts.slug: AgentToolGrantModel(
+              id: existing.id,
+              agentId: existing.agentId,
+              toolSetId: existing.toolSetId,
+              toolSetSlug: existing.toolSetSlug,
+              enabledTools: toSend,
+              enabled: existing.enabled,
+            ),
+          },
+        );
       }
       widget.onChanged?.call();
     } else {
@@ -242,15 +250,20 @@ class _AgentToolGrantsCardState extends State<AgentToolGrantsCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(context.l10n.cardEditorToolsTitle,
-              style: context.text.labelSmall!.copyWith(
-                  color: col.textM,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.2)),
+          Text(
+            context.l10n.cardEditorToolsTitle,
+            style: context.text.labelSmall!.copyWith(
+              color: col.textM,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.2,
+            ),
+          ),
           const Gap(AppSpacing.x6),
-          Text(context.l10n.cardEditorToolsSubtitle,
-              style: context.text.bodySmall!
-                  .copyWith(color: col.textM, height: 1.4)),
+          Text(
+            context.l10n.cardEditorToolsSubtitle,
+            style:
+                context.text.bodySmall!.copyWith(color: col.textM, height: 1.4),
+          ),
           const Gap(AppSpacing.md),
           _body(context),
         ],
@@ -264,14 +277,18 @@ class _AgentToolGrantsCardState extends State<AgentToolGrantsCard> {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
         child: Center(
-          child: Text(context.l10n.cardEditorToolsLoading,
-              style: context.text.bodySmall!.copyWith(color: col.textM)),
+          child: Text(
+            context.l10n.cardEditorToolsLoading,
+            style: context.text.bodySmall!.copyWith(color: col.textM),
+          ),
         ),
       );
     }
     if (_visible.isEmpty) {
-      return Text(context.l10n.cardEditorToolsEmpty,
-          style: context.text.bodySmall!.copyWith(color: col.textM));
+      return Text(
+        context.l10n.cardEditorToolsEmpty,
+        style: context.text.bodySmall!.copyWith(color: col.textM),
+      );
     }
     return Column(
       children: [
@@ -294,7 +311,9 @@ class _AgentToolGrantsCardState extends State<AgentToolGrantsCard> {
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.x8),
       padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md, vertical: AppSpacing.x10),
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.x10,
+      ),
       decoration: BoxDecoration(
         color: col.bg,
         borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -310,23 +329,32 @@ class _AgentToolGrantsCardState extends State<AgentToolGrantsCard> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Flexible(
-                      child: Text(ts.name,
-                          overflow: TextOverflow.ellipsis,
-                          style: context.text.labelMedium!.copyWith(
-                              color: col.textH, fontWeight: FontWeight.w600)),
+                      child: Text(
+                        ts.name,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.text.labelMedium!.copyWith(
+                          color: col.textH,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
                     if (ts.isDefault) ...[
                       const SizedBox(width: AppSpacing.x6),
-                      Text(context.l10n.toolsetDefaultBadge,
-                          style: context.text.labelSmall?.copyWith(
-                              color: col.gold, fontWeight: FontWeight.w800)),
+                      Text(
+                        context.l10n.toolsetDefaultBadge,
+                        style: context.text.labelSmall?.copyWith(
+                          color: col.gold,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ],
                   ],
                 ),
                 if (subtitle != null)
-                  Text(subtitle,
-                      style:
-                          context.text.bodySmall!.copyWith(color: col.textM)),
+                  Text(
+                    subtitle,
+                    style: context.text.bodySmall!.copyWith(color: col.textM),
+                  ),
               ],
             ),
           ),

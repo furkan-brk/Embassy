@@ -8,11 +8,10 @@
 // Self-contained: own loading / empty / error state, quiet inline text rather
 // than spinners so the detail page doesn't flash while it loads.
 
-import 'package:flutter/material.dart';
-
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_embassy_ui/service/api/toolset_api.dart';
 import 'package:agent_tale_embassy_ui/view/widget/embassy/agent_tool_grants_card.dart';
+import 'package:flutter/material.dart';
 
 class AgentMcpTools extends StatefulWidget {
   final int agentId;

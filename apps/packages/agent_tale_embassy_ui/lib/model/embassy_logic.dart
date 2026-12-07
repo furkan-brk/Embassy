@@ -141,7 +141,13 @@ enum ScopeIssue { empty, badEntry, tooMany }
   String raw, {
   bool allowEmpty = false,
 }) {
-  final items = raw.split(RegExp(r'[\n,]')).map((s) => s.trim()).where((s) => s.isNotEmpty).toSet().toList()..sort();
+  final items = raw
+      .split(RegExp(r'[\n,]'))
+      .map((s) => s.trim())
+      .where((s) => s.isNotEmpty)
+      .toSet()
+      .toList()
+    ..sort();
   for (final t in items) {
     if (!isToolRef(t)) {
       return (tools: const [], issue: ScopeIssue.badEntry, bad: t);
@@ -185,7 +191,8 @@ bool isValidBlobEndpoint(String s) {
 // ── Display helpers ─────────────────────────────────────────────────────────
 
 /// `0x1234…abcd`.
-String shortAddress(String a) => a.length > 12 ? '${a.substring(0, 6)}…${a.substring(a.length - 4)}' : a;
+String shortAddress(String a) =>
+    a.length > 12 ? '${a.substring(0, 6)}…${a.substring(a.length - 4)}' : a;
 
 /// A peer as a person recognises it: `Acme · 0x1234…abcd`, or just the short
 /// address when the registry name is unknown. [full] keeps the whole address.
@@ -215,7 +222,15 @@ const defaultRejectReason = 5;
 List<EmbassyLink> sendableLinks(Iterable<EmbassyLink> links) =>
     links.where((l) => l.isOut && l.isActive).toList(growable: false);
 
-enum LinkAction { accept, counter, acceptCounter, reject, revoke, grant, attachScope }
+enum LinkAction {
+  accept,
+  counter,
+  acceptCounter,
+  reject,
+  revoke,
+  grant,
+  attachScope
+}
 
 bool _same(String a, String b) => a.toLowerCase() == b.toLowerCase();
 
@@ -252,4 +267,5 @@ List<String> missingScopeKinds(EmbassyLink l) => [
     ];
 
 /// A cleared grant may come back as `0x0…0`; that is "no hash", not unknown.
-bool _hasHash(String h) => h.replaceFirst('0x', '').replaceAll('0', '').isNotEmpty;
+bool _hasHash(String h) =>
+    h.replaceFirst('0x', '').replaceAll('0', '').isNotEmpty;

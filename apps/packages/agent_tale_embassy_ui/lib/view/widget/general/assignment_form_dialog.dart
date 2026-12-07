@@ -8,10 +8,9 @@
 // and its message is worth showing verbatim, which means keeping the form open
 // with the operator's input intact instead of popping and firing a snackbar.
 
-import 'package:flutter/material.dart';
-
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_embassy_ui/service/api/mcp_base_api.dart';
+import 'package:flutter/material.dart';
 
 /// Pops `true` once the assignment is created; `null` on cancel. `max_turns`
 /// stays at the server default, and an empty schedule means manual-trigger only.
