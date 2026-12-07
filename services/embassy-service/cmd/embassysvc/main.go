@@ -20,10 +20,12 @@ import (
 	"github.com/agenttale/shared/pkg/httputil"
 	"github.com/agenttale/shared/pkg/middleware"
 	"github.com/agenttale/shared/pkg/netguard"
+	"github.com/agenttale/shared/pkg/rbac"
 	"github.com/agenttale/shared/pkg/redisx"
 	"github.com/agenttale/shared/pkg/safego"
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
+	"gorm.io/gorm"
 )
 
 func main() {
@@ -109,7 +111,9 @@ func main() {
 	}
 	svc.StartHealthChecker(exec)
 
-	isAdmin := cfg.IsAdminWallet
+	// Admins: ADMIN_WALLETS + granted roles (shared/pkg/rbac).
+	roles := rbac.New(func() *gorm.DB { return database.DB }, cfg.AdminWallets)
+	isAdmin := roles.IsAdmin
 	handler := embassy.NewHandler(svc, exec,
 		embassy.ResolvedInference(aiRes, embassy.NewClaudeInference(claude.NewClient(cfg.ClaudeAPIKey))), isAdmin)
 	mcpHandler := embassy.NewMCPHandler(svc, exec, isAdmin)

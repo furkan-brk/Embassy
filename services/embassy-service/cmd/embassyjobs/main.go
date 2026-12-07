@@ -40,12 +40,14 @@ import (
 	"github.com/agenttale/shared/pkg/netguard"
 	"github.com/agenttale/shared/pkg/objstore"
 	"github.com/agenttale/shared/pkg/outbox"
+	"github.com/agenttale/shared/pkg/rbac"
 	"github.com/agenttale/shared/pkg/safego"
 	"github.com/agenttale/shared/pkg/temporalclient"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
 	"go.temporal.io/sdk/worker"
+	"gorm.io/gorm"
 )
 
 func main() {
@@ -182,11 +184,13 @@ func main() {
 	links := &embassyjobs.LinksService{DB: database.DB, Self: self, Chain: chaintq.NewClient(tc, cfg.EmbassyJobsQueue, cfg.TemporalChainQueue), Peers: peers}
 	// E9 #A1: mirror Active outbound links as callable "embassy_peer" toolsets.
 	safego.Go("embassyjobs-peer-toolsets", func() { links.RunPeerToolSetSync(ctx, 30*time.Second) })
-	api := setupAPIRouter(&embassyjobs.Handler{Svc: svc, IsAdmin: cfg.IsAdminWallet,
+	// Link/job approvals: operators and admins (shared/pkg/rbac).
+	roles := rbac.New(func() *gorm.DB { return database.DB }, cfg.AdminWallets)
+	api := setupAPIRouter(&embassyjobs.Handler{Svc: svc, IsAdmin: roles.IsOperator,
 		Links:    links,
 		Policies: &embassyjobs.PolicyService{DB: database.DB},
 		Peers:    peers})
-	embassyjobs.RegisterNodeRoutes(api.Group("/api/v1"), &embassyjobs.NodeHandler{Svc: node, IsAdmin: cfg.IsAdminWallet}, middleware.InternalAuth())
+	embassyjobs.RegisterNodeRoutes(api.Group("/api/v1"), &embassyjobs.NodeHandler{Svc: node, IsAdmin: roles.IsOperator}, middleware.InternalAuth())
 	safego.Go("embassyjobs-api", func() {
 		log.Printf("[embassyjobs] internal jobs API on :%s", cfg.EmbassyJobsPort)
 		if err := httpserver.New(":"+cfg.EmbassyJobsPort, elog.Middleware(api)).ListenAndServe(); err != nil && err != http.ErrServerClosed {
