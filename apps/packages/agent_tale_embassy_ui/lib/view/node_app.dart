@@ -1,4 +1,4 @@
-// The Embassy node dashboard app (F-UI-01..06): its own session against the
+// The Embassy node dashboard app (F-UI-01..11): its own session against the
 // node API, one live event stream, and routes guarded by role. Mounted by
 // apps/web/lib/main_embassy.dart.
 import 'package:go_router/go_router.dart';
@@ -6,10 +6,13 @@ import 'package:go_router/go_router.dart';
 import '../model/node/node_models.dart';
 import '../service/node/node_event_stream.dart';
 import '../service/node/node_session.dart';
+import 'screen/node/node_agreement_detail_screen.dart';
+import 'screen/node/node_agreements_screen.dart';
 import 'screen/node/node_audit_screen.dart';
 import 'screen/node/node_dashboard_screen.dart';
 import 'screen/node/node_home_screen.dart';
 import 'screen/node/node_login_screen.dart';
+import 'screen/node/node_propose_screen.dart';
 import 'screen/node/node_setup_screen.dart';
 import 'screen/node/node_tools_screen.dart';
 import 'widget/node/node_shell.dart';
@@ -66,8 +69,26 @@ GoRouter buildNodeRouter(NodeSession session) => GoRouter(
               path: '/audit',
               builder: (_, __) => const NodeAuditScreen(),
             ),
-            for (final p in const ['/agreements', '/runs'])
-              GoRoute(path: p, builder: (_, __) => const NodeHomeScreen()),
+            GoRoute(
+              path: '/agreements',
+              builder: (_, __) => const NodeAgreementsScreen(),
+              routes: [
+                GoRoute(
+                  path: 'new',
+                  builder: (_, __) => const NodeProposeScreen(),
+                ),
+                GoRoute(
+                  path: ':id',
+                  builder: (_, state) => NodeAgreementDetailScreen(
+                    id: state.pathParameters['id'] ?? '',
+                  ),
+                ),
+              ],
+            ),
+            GoRoute(
+              path: '/runs',
+              builder: (_, __) => const NodeHomeScreen(),
+            ),
           ],
         ),
       ],
