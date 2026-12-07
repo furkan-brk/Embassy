@@ -36,6 +36,8 @@ type Store interface {
 	// ListReports returns every report matching filter (nil matches all),
 	// ordered oldest run first.
 	ListReports(filter func(Report) bool) ([]Report, error)
+	// ListRunningReports reads startup markers without opening sealed reports.
+	ListRunningReports() ([]Report, error)
 	// UpdateReport applies mutate to the stored report and writes the result
 	// back atomically while holding the store lock, giving approve/reject/
 	// retry a compare-and-set point. A mutate error aborts the write.
@@ -189,6 +191,14 @@ func (s *FileStore) LoadReport(uid string) (Report, bool, error) {
 
 // ListReports scans the reports directory and returns matching records.
 func (s *FileStore) ListReports(filter func(Report) bool) ([]Report, error) {
+	return s.listReports(filter, true)
+}
+
+func (s *FileStore) ListRunningReports() ([]Report, error) {
+	return s.listReports(func(r Report) bool { return r.State == StateReportRunning }, false)
+}
+
+func (s *FileStore) listReports(filter func(Report) bool, includeContent bool) ([]Report, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -213,8 +223,10 @@ func (s *FileStore) ListReports(filter func(Report) bool) ([]Report, error) {
 			}
 			return nil, err
 		}
-		if err := openReport(s.sealer, &r); err != nil {
-			return nil, err
+		if includeContent {
+			if err := openReport(s.sealer, &r); err != nil {
+				return nil, err
+			}
 		}
 		if filter == nil || filter(r) {
 			out = append(out, r)

@@ -9,12 +9,18 @@ import (
 	"github.com/agenttale/shared/pkg/chaintq"
 	"github.com/agenttale/shared/pkg/config"
 	"github.com/agenttale/shared/pkg/database"
+	"github.com/agenttale/shared/pkg/eip712"
 	"github.com/agenttale/shared/pkg/embassycrypto"
 	"github.com/agenttale/shared/pkg/embassydb"
 	"github.com/agenttale/shared/pkg/netguard"
 	"github.com/ethereum/go-ethereum/common"
 	"go.temporal.io/sdk/client"
 )
+
+func officerDecisions(node *embassyjobs.NodeService, self, jobs common.Address, chainID *big.Int) *embassyjobs.OfficerDecisions {
+	reader, _ := node.Reader.(embassyjobs.OfficerReader)
+	return &embassyjobs.OfficerDecisions{Registry: reader, Recipient: self, Domain: eip712.BlobDomain(chainID, jobs)}
+}
 
 // newNodeService wires the E9 #20 node registration service: key-less RPC
 // reads (registry record, balance, gas price) and chain-tq writes through

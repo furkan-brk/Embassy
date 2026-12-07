@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/agenttale/shared/pkg/embassyports"
 	"log"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/agenttale/mcpbase-service/embassy"
+	"github.com/agenttale/shared/pkg/embassyports"
 )
 
 // Real port adapters over the node's existing runner state (F-GW-04 Step 2).
@@ -57,7 +57,9 @@ func NewEmbassyPorts(cfg EmbassyPortsConfig) Ports {
 	if cfg.Store != nil {
 		p.Execution = &embassyExecutionPort{ExecutionPort: mock.Execution, store: cfg.Store, runner: cfg.Runner, binder: cfg.Binder, bindSource: cfg.BindSource}
 		p.Approval = &embassyApprovalPort{ApprovalPort: mock.Approval, store: cfg.Store, binder: cfg.Binder, decider: cfg.Decider}
-		p.Delivery = &embassyDeliveryPort{DeliveryPort: mock.Delivery, store: cfg.Store, inbound: cfg.Inbound}
+	}
+	if cfg.Store != nil || cfg.Inbound != nil {
+		p.Delivery = &embassyDeliveryPort{DeliveryPort: mock.Delivery, outbox: embassy.OutboxPort{Store: cfg.Store}, inbound: cfg.Inbound, audit: cfg.Audit}
 	}
 	if cfg.Audit != nil {
 		p.Audit = &recorderAuditPort{AuditPort: mock.Audit, rec: cfg.Audit, integrity: cfg.Integrity}
@@ -250,18 +252,16 @@ func (p *embassyApprovalPort) GetApproval(_ context.Context, reportID string) (m
 
 type embassyDeliveryPort struct {
 	DeliveryPort
-	store   embassy.Store
+	outbox  embassy.OutboxPort
 	inbound InboundReader
+	audit   *MemoryAuditRecorder
 }
 
 func (p *embassyDeliveryPort) ListOutbox(_ context.Context) (map[string]any, error) {
-	reports, err := p.store.ListReports(func(r embassy.Report) bool {
-		switch r.State {
-		case embassy.StateReportApproved, embassy.StateReportDelivering, embassy.StateReportDead, embassy.StateReportDelivered:
-			return true
-		}
-		return false
-	})
+	if p.outbox.Store == nil {
+		return nil, NewCatalogError(ErrCodeServiceUnavailable, "report delivery is not configured")
+	}
+	reports, err := p.outbox.ListReports("")
 	if err != nil {
 		return nil, err
 	}
@@ -278,26 +278,24 @@ func (p *embassyDeliveryPort) ListOutbox(_ context.Context) (map[string]any, err
 
 // RetryOutbox requeues a dead delivery, the same transition as the admin
 // retry_report tool.
-func (p *embassyDeliveryPort) RetryOutbox(_ context.Context, _, envelopeID string) (map[string]any, error) {
-	var state embassy.ReportState
-	err := p.store.UpdateReport(envelopeID, func(r *embassy.Report) error {
-		if r.State != embassy.StateReportDead {
-			return NewCatalogError(ErrCodeBadRequest, fmt.Sprintf("report is %s, only %s deliveries can be retried", r.State, embassy.StateReportDead))
-		}
-		r.State = embassy.StateReportApproved
-		r.Attempts = 0
-		r.NextAttemptAt = time.Time{}
-		r.LastError = ""
-		state = r.State
-		return nil
-	})
-	if errors.Is(err, embassy.ErrReportNotFound) {
+func (p *embassyDeliveryPort) RetryOutbox(ctx context.Context, actor, envelopeID string) (map[string]any, error) {
+	if p.outbox.Store == nil {
+		return nil, NewCatalogError(ErrCodeServiceUnavailable, "report delivery is not configured")
+	}
+	err := p.outbox.RetryEnvelope(ctx, envelopeID)
+	if errors.Is(err, embassyports.ErrNotFound) {
 		return nil, reportNotFound(envelopeID)
+	}
+	if errors.Is(err, embassyports.ErrInvalidState) {
+		return nil, NewCatalogError(ErrCodeBadRequest, err.Error())
 	}
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"envelopeId": envelopeID, "status": string(state)}, nil
+	if p.audit != nil {
+		p.audit.RecordAudit(ctx, AuditEvent{EventType: embassy.AuditOutboxRetried, Actor: actor, PayloadRefs: map[string]string{"envelope_id": envelopeID}})
+	}
+	return map[string]any{"envelopeId": envelopeID, "status": string(embassy.StateReportApproved)}, nil
 }
 
 // --- Audit (query side) ---------------------------------------------------------

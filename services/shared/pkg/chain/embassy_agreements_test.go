@@ -31,16 +31,17 @@ func newTestAgreements(t *testing.T, f *embassyFakeRPC) *EmbassyAgreementsClient
 
 func TestAgreementTopics_MatchSignaturesAndABI(t *testing.T) {
 	sigs := map[common.Hash]string{
-		TopicAgreementProposed:     "AgreementProposed(bytes32,address,address,bytes32,bytes32,uint64,uint32,address)",
-		TopicAgreementAccepted:     "AgreementAccepted(bytes32,address,address)",
-		TopicAgreementRejected:     "AgreementRejected(bytes32,address,address,bytes32)",
-		TopicAgreementCancelled:    "AgreementCancelled(bytes32,address,address)",
-		TopicCancellationRequested: "CancellationRequested(bytes32,address,address)",
-		TopicAgreementFulfilled:    "AgreementFulfilled(bytes32,uint32)",
-		TopicReportAnchored:        "ReportAnchored(bytes32,bytes32,address,bytes32,address)",
-		TopicReceiptConfirmed:      "ReceiptConfirmed(bytes32,bytes32,address,uint32)",
-		TopicReportDisputed:        "ReportDisputed(bytes32,bytes32,address,bytes32)",
-		TopicAuditHeadAnchored:     "AuditHeadAnchored(address,uint64,bytes32)",
+		TopicAgreementProposed:      "AgreementProposed(bytes32,address,address,bytes32,bytes32,uint64,uint32,address)",
+		TopicAgreementAccepted:      "AgreementAccepted(bytes32,address,address)",
+		TopicAgreementRejected:      "AgreementRejected(bytes32,address,address,bytes32)",
+		TopicAgreementCancelled:     "AgreementCancelled(bytes32,address,address)",
+		TopicCancellationRequested:  "CancellationRequested(bytes32,address,address)",
+		TopicAgreementFulfilled:     "AgreementFulfilled(bytes32,uint32)",
+		TopicReportAnchored:         "ReportAnchored(bytes32,bytes32,address,bytes32,address)",
+		TopicReceiptConfirmed:       "ReceiptConfirmed(bytes32,bytes32,address,uint32)",
+		TopicReportDisputed:         "ReportDisputed(bytes32,bytes32,address,bytes32)",
+		TopicReportManuallyDisputed: "ReportManuallyDisputed(bytes32,bytes32,address,address,bytes32)",
+		TopicAuditHeadAnchored:      "AuditHeadAnchored(address,uint64,bytes32)",
 	}
 	require.Len(t, embassyAgreementsABI.Events, len(sigs))
 	require.Len(t, AgreementTopics(), len(sigs))

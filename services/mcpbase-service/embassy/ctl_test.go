@@ -265,8 +265,8 @@ func TestEmbassyCtl_EndToEnd(t *testing.T) {
 		t.Fatalf("expected 2 reports in freshStore after restore, got %d (err=%v)", len(restoredReports), err)
 	}
 
-	if len(auditTrail) < 2 || auditTrail[0] != "INTEGRITY_VERIFIED" || auditTrail[1] != "EXPORT_CREATED" {
-		t.Fatalf("expected INTEGRITY_VERIFIED and EXPORT_CREATED audit events, got %v", auditTrail)
+	if len(auditTrail) < 3 || auditTrail[0] != AuditOutboxRetried || auditTrail[1] != "INTEGRITY_VERIFIED" || auditTrail[2] != "EXPORT_CREATED" {
+		t.Fatalf("expected retry, integrity and export audit events in order, got %v", auditTrail)
 	}
 }
 

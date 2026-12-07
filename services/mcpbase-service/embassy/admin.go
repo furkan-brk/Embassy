@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/agenttale/shared/pkg/embassyports"
 	"github.com/agenttale/shared/pkg/mcp"
 )
 
@@ -230,7 +231,7 @@ func (h *AdminHandler) CallTool(ctx context.Context, name string, args map[strin
 	case ToolRejectReport:
 		return h.rejectReport(args)
 	case ToolRetryReport:
-		return h.retryReport(args)
+		return h.retryReport(ctx, args)
 	case ToolRunAssignment:
 		return h.runAssignment(ctx, args)
 	case ToolRunnerStatus:
@@ -548,22 +549,19 @@ func (h *AdminHandler) rejectReport(args map[string]any) (*mcp.CallResult, error
 	return h.mutationResult(uid, "rejected", err)
 }
 
-func (h *AdminHandler) retryReport(args map[string]any) (*mcp.CallResult, error) {
+func (h *AdminHandler) retryReport(ctx context.Context, args map[string]any) (*mcp.CallResult, error) {
 	uid, err := requiredString(args, "report_id")
 	if err != nil {
 		return mcp.TextResult(err.Error(), true), nil
 	}
 
-	err = h.store.UpdateReport(uid, func(r *Report) error {
-		if r.State != StateReportDead {
-			return fmt.Errorf("report is %s, not %s", r.State, StateReportDead)
-		}
-		r.State = StateReportApproved
-		r.Attempts = 0
-		r.NextAttemptAt = time.Time{} // zero value: due on the next sweep
-		r.LastError = ""
-		return nil
-	})
+	err = (OutboxPort{Store: h.store}).RetryEnvelope(ctx, uid)
+	if errors.Is(err, embassyports.ErrNotFound) {
+		err = ErrReportNotFound
+	}
+	if err == nil && h.auditRecorder != nil {
+		h.auditRecorder(ctx, AuditOutboxRetried, map[string]string{"envelope_id": uid})
+	}
 	return h.mutationResult(uid, "requeued", err)
 }
 

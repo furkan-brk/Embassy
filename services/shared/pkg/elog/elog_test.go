@@ -69,6 +69,7 @@ func TestSentinelNeverReachesTheLog(t *testing.T) {
 		"safe", safeReport{UID: "r2", Prompt: sentinel},
 	)
 	l.WithGroup("tool").Info("call", "result", sentinel)
+	l.Info("upstream detail: "+sentinel, "detail", sentinel, "details", []string{"safe", sentinel})
 
 	if strings.Contains(buf.String(), sentinel) {
 		t.Fatalf("sentinel leaked into the log:\n%s", buf.String())

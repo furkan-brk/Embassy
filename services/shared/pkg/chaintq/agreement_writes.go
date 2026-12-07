@@ -49,6 +49,7 @@ const (
 	AgreementOpAnchorReport        = "anchorReport"
 	AgreementOpConfirmReceipt      = "confirmReceipt"
 	AgreementOpDisputeReport       = "disputeReport"
+	AgreementOpManualDispute       = "manuallyDisputeReport"
 	AgreementOpAnchorAuditHead     = "anchorAuditHead"
 )
 
@@ -228,6 +229,26 @@ func (a *Activities) agreementSend(ctx context.Context, in AgreementWriteInput) 
 			return "", err
 		}
 		return w.DisputeReport(ctx, id, rid, computed)
+	case AgreementOpManualDispute:
+		writer, ok := w.(interface {
+			ManuallyDisputeReport(context.Context, [32]byte, [32]byte, [32]byte, chain.OfficerAuth) (string, error)
+		})
+		if !ok {
+			return "", fmt.Errorf("manual dispute writer unavailable: %w", errBadAgreementInput)
+		}
+		rid, err := in.hash("reportId", in.ReportID, false)
+		if err != nil {
+			return "", err
+		}
+		reason, err := in.hash("reasonHash", in.ReasonHash, false)
+		if err != nil {
+			return "", err
+		}
+		auth, err := in.auth()
+		if err != nil {
+			return "", err
+		}
+		return writer.ManuallyDisputeReport(ctx, id, rid, reason, auth)
 	}
 	return "", fmt.Errorf("unknown agreement op %q: %w", in.Op, errBadAgreementInput)
 }
@@ -309,7 +330,7 @@ func (c *Client) AgreementWrite(ctx context.Context, in AgreementWriteInput) (Tx
 func AgreementWorkflowID(in AgreementWriteInput) string {
 	key := strings.ToLower(strings.TrimPrefix(in.AgreementID, "0x"))
 	switch in.Op {
-	case AgreementOpAnchorReport, AgreementOpConfirmReceipt, AgreementOpDisputeReport:
+	case AgreementOpAnchorReport, AgreementOpConfirmReceipt, AgreementOpDisputeReport, AgreementOpManualDispute:
 		key += "-" + strings.ToLower(strings.TrimPrefix(in.ReportID, "0x"))
 	case AgreementOpAnchorAuditHead:
 		key = "audit-" + strconv.FormatUint(in.AuditIndex, 10)

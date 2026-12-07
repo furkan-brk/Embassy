@@ -150,6 +150,10 @@ type ReportDecider interface {
 type InboundReader interface {
 	InboundReports(ctx context.Context, limit int) ([]embassyfed.InboundReport, error)
 	Inbound(ctx context.Context, id string) (embassyfed.InboundReport, error)
+	DownloadInbound(ctx context.Context, actor, id string) ([]byte, string, error)
+	ChunkVerifiedReport(ctx context.Context, reportID, agreementID string) (embassyports.ChunkingResult, error)
+	RemoveReportFromLore(ctx context.Context, reportID string) error
+	SearchLore(ctx context.Context, query string, limit int) ([]embassyfed.LoreChunk, error)
 }
 
 func reportError(err error) error {
@@ -234,5 +238,97 @@ func (p *embassyDeliveryPort) GetInbound(ctx context.Context, reportID string) (
 	if err != nil {
 		return nil, execError(err)
 	}
-	return inboundView(r), nil
+	view := inboundView(r)
+	if reader, ok := p.inbound.(interface {
+		FinalizedManualDispute(context.Context, string, string) (string, error)
+	}); ok {
+		tx, err := reader.FinalizedManualDispute(ctx, r.AgreementID, r.ReportID)
+		if err != nil {
+			return nil, execError(err)
+		}
+		if tx != "" {
+			view["manualDisputeTx"] = tx
+		}
+	}
+	return view, nil
+}
+
+func (p *embassyDeliveryPort) DownloadInbound(ctx context.Context, actor, reportID string) (map[string]any, error) {
+	if p.inbound == nil {
+		return nil, NewCatalogError(ErrCodeServiceUnavailable, "inbound delivery is not configured")
+	}
+	body, format, err := p.inbound.DownloadInbound(ctx, actor, reportID)
+	switch {
+	case errors.Is(err, embassyports.ErrHashMismatch):
+		return nil, NewCatalogError(ErrCodeTamperDetected, "inbound report no longer matches its verified content")
+	case errors.Is(err, embassyports.ErrInvalidState):
+		return nil, NewCatalogError(ErrCodeConflict, "report must be verified before download")
+	case err != nil:
+		return nil, reportError(err)
+	}
+	var content any = json.RawMessage(body)
+	if format != "json" {
+		content = string(body)
+	}
+	return map[string]any{"reportId": reportID, "format": format, "content": content}, nil
+}
+
+func (p *embassyDeliveryPort) AddInboundLore(ctx context.Context, _, reportID string) (map[string]any, error) {
+	if p.inbound == nil {
+		return nil, NewCatalogError(ErrCodeServiceUnavailable, "inbound delivery is not configured")
+	}
+	result, err := p.inbound.ChunkVerifiedReport(ctx, reportID, "")
+	switch {
+	case errors.Is(err, embassyports.ErrNotVerified), errors.Is(err, embassyports.ErrLoreDisabled):
+		return nil, NewCatalogError(ErrCodeConflict, err.Error())
+	case errors.Is(err, embassyports.ErrHashMismatch):
+		return nil, NewCatalogError(ErrCodeTamperDetected, "inbound report no longer matches its verified content")
+	case err != nil:
+		return nil, reportError(err)
+	}
+	return map[string]any{"reportId": reportID, "loreStatus": "InLore", "chunks": result.Chunks}, nil
+}
+
+func (p *embassyDeliveryPort) RemoveInboundLore(ctx context.Context, _, reportID string) (map[string]any, error) {
+	if p.inbound == nil {
+		return nil, NewCatalogError(ErrCodeServiceUnavailable, "inbound delivery is not configured")
+	}
+	if err := p.inbound.RemoveReportFromLore(ctx, reportID); err != nil {
+		return nil, reportError(err)
+	}
+	return map[string]any{"reportId": reportID, "loreStatus": "Confirmed"}, nil
+}
+
+func (p *embassyDeliveryPort) SearchInboundLore(ctx context.Context, query string) (map[string]any, error) {
+	if p.inbound == nil {
+		return nil, NewCatalogError(ErrCodeServiceUnavailable, "inbound delivery is not configured")
+	}
+	chunks, err := p.inbound.SearchLore(ctx, query, 25)
+	if errors.Is(err, embassyfed.ErrBadInput) {
+		return nil, NewCatalogError(ErrCodeBadRequest, "provide a nonempty search query of at most 512 bytes")
+	}
+	if err != nil {
+		return nil, reportError(err)
+	}
+	return map[string]any{"chunks": chunks}, nil
+}
+
+func (p *embassyDeliveryPort) DisputeInbound(ctx context.Context, actor, id string, body map[string]any) (map[string]any, error) {
+	service, ok := p.inbound.(interface {
+		ManualDispute(context.Context, string, string, string, int64, string) (map[string]any, error)
+	})
+	if !ok {
+		return nil, NewCatalogError(ErrCodeServiceUnavailable, "manual disputes are not configured")
+	}
+	reason, _ := body["reason"].(string)
+	signature, _ := body["signature"].(string)
+	deadline, _ := body["deadline"].(float64)
+	if deadline < 0 || deadline > 1<<53 || float64(int64(deadline)) != deadline {
+		return nil, NewCatalogError(ErrCodeBadRequest, "invalid deadline")
+	}
+	result, err := service.ManualDispute(ctx, actor, id, reason, int64(deadline), signature)
+	if errors.Is(err, embassyports.ErrInvalidState) {
+		return nil, NewPublicCatalogError(ErrCodeConflict, "manual dispute requires a finalized receipt and a report with schema violations")
+	}
+	return result, reportError(err)
 }

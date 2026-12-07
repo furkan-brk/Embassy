@@ -19,7 +19,7 @@ services:
     hostname: ollama
     environment:
       LOCAL_AI_MODEL: ${EMBASSY_LLM_MODEL:-phi-3.5-mini}
-      OLLAMA_PULL_MODEL: ${OLLAMA_PULL_MODEL:-phi3.5}
+      OLLAMA_PULL_MODEL: ${OLLAMA_PULL_MODEL:-qwen2.5:1.5b}
       FOUNDRY_HOST_URL: ${FOUNDRY_HOST_URL:-http://host.docker.internal:5272}
       LOCAL_AI_AUTO_DETECT_FOUNDRY: ${LOCAL_AI_AUTO_DETECT_FOUNDRY:-true}
       # Low-memory guardrails for GitHub Codespaces / 2-core VMs:

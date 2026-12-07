@@ -184,12 +184,13 @@ func main() {
 	links := &embassyjobs.LinksService{DB: database.DB, Self: self, Chain: chaintq.NewClient(tc, cfg.EmbassyJobsQueue, cfg.TemporalChainQueue), Peers: peers}
 	// E9 #A1: mirror Active outbound links as callable "embassy_peer" toolsets.
 	safego.Go("embassyjobs-peer-toolsets", func() { links.RunPeerToolSetSync(ctx, 30*time.Second) })
-	// Link/job approvals: operators and admins (shared/pkg/rbac).
+	// Link administration uses platform roles. Job decisions require the recipient Officer.
 	roles := rbac.New(func() *gorm.DB { return database.DB }, cfg.AdminWallets)
 	api := setupAPIRouter(&embassyjobs.Handler{Svc: svc, IsAdmin: roles.IsOperator,
-		Links:    links,
-		Policies: &embassyjobs.PolicyService{DB: database.DB},
-		Peers:    peers})
+		OfficerDecisions: officerDecisions(node, self, jobsAddr, chainID),
+		Links:            links,
+		Policies:         &embassyjobs.PolicyService{DB: database.DB},
+		Peers:            peers})
 	embassyjobs.RegisterNodeRoutes(api.Group("/api/v1"), &embassyjobs.NodeHandler{Svc: node, IsAdmin: roles.IsOperator}, middleware.InternalAuth())
 	safego.Go("embassyjobs-api", func() {
 		log.Printf("[embassyjobs] internal jobs API on :%s", cfg.EmbassyJobsPort)

@@ -222,6 +222,24 @@ func TestEgressRepairAndFailure(t *testing.T) {
 	}
 }
 
+func TestWMSSentinelNeverLeavesRunnerInMessagesOrReports(t *testing.T) {
+	const marker = "SNTL-5f3c1e9a7b2d4c60"
+	provider := &msgProvider{fakeProvider: fakeProvider{script: []*llm.Response{
+		toolUse("1", "lookup", `{}`), endTurn(marker), endTurn(marker),
+	}}}
+	tools := &fakeHandler{result: mcp.TextResult("delivery note "+marker, false)}
+	report, err := NewRunner(provider, tools, newTestStore(t), 5, false).RunAssignment(t.Context(), Assignment{ID: 1})
+	if err != nil || report.State != StateReportFailed || report.FailureReason != FailEgress {
+		t.Fatalf("unsafe output should fail the run: %+v, %v", report, err)
+	}
+	for _, value := range []any{report, provider.msgs} {
+		encoded, err := json.Marshal(value)
+		if err != nil || bytes.Contains(encoded, []byte(marker)) {
+			t.Fatalf("privacy marker escaped redaction: %s, %v", encoded, err)
+		}
+	}
+}
+
 // F-EXE-05/08: a TR CSV template run and its content hash.
 func TestCSVTemplateRunAndContentHash(t *testing.T) {
 	spec := &llm.CSVSpec{Delimiter: ";", DecimalSeparator: ",", Columns: []llm.CSVColumn{{Name: "sku", Required: true}, {Name: "tutar", Type: llm.CSVDecimal, Required: true}}}

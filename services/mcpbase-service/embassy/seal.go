@@ -52,7 +52,7 @@ type sealedContent struct {
 
 // sealReport moves the content fields into Sealed.
 func sealReport(s Sealer, r *Report) error {
-	if s == nil {
+	if s == nil || (r.Sealed == "" && r.Summary == "" && r.OutputJSON == "" && r.RerunNote == "") {
 		return nil
 	}
 	plain, err := json.Marshal(sealedContent{Summary: r.Summary, OutputJSON: r.OutputJSON, RerunNote: r.RerunNote})

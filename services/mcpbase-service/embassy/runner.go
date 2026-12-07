@@ -171,6 +171,26 @@ func (r *Runner) audit(ctx context.Context, event string, refs map[string]string
 	}
 }
 
+// RecoverInterrupted runs once at startup, before the scheduler accepts work.
+func (r *Runner) RecoverInterrupted(ctx context.Context) error {
+	runs, err := r.store.ListRunningReports()
+	if err != nil {
+		return err
+	}
+	for _, run := range runs {
+		run.Status = StatusFailed
+		run.State = StateReportFailed
+		run.FailureReason = FailInterrupted
+		run.LastError = "node restarted before the run finished"
+		run.FinishedAt = r.now()
+		if err := r.store.SaveReport(run); err != nil {
+			return err
+		}
+		r.auditFailed(ctx, run)
+	}
+	return nil
+}
+
 // RunAssignment is the one entry point for a scheduled, manual or dashboard
 // run. It checks the gate and the cloud rule, allows at most one queued run
 // behind a running one, then runs and persists the report. A skipped run
@@ -269,7 +289,8 @@ func (r *Runner) execute(ctx context.Context, a Assignment, opt runOptions) (Rep
 		AssignmentID:  a.ID,
 		AgentID:       a.AgentID,
 		PromptVersion: a.PromptVersion,
-		Status:        StatusFailed,
+		Status:        StatusRunning,
+		State:         StateReportRunning,
 		Provider:      r.provider.Name(),
 		Model:         r.provider.Model(),
 		StartedAt:     r.now(),
@@ -282,9 +303,12 @@ func (r *Runner) execute(ctx context.Context, a Assignment, opt runOptions) (Rep
 	if opt.rerunOf != nil {
 		report.RerunOf = opt.rerunOf.UID
 		report.RerunCount = opt.rerunOf.RerunCount + 1
-		report.RerunNote = opt.officerMsg
 		report.PromptVersion = opt.rerunOf.PromptVersion + 1
 	}
+	if err := r.store.SaveReport(report); err != nil {
+		return report, fmt.Errorf("embassy: save run start: %w", err)
+	}
+	report.RerunNote = opt.officerMsg
 
 	maxTurns := r.maxTurns
 	if a.MaxTurns > 0 && a.MaxTurns < maxTurns {
@@ -332,7 +356,7 @@ func (r *Runner) execute(ctx context.Context, a Assignment, opt runOptions) (Rep
 			results = append(results, llm.ContentBlock{
 				Type:      "tool_result",
 				ToolUseID: use.ID,
-				Content:   text,
+				Content:   egress.MaskSentinels(text),
 				IsError:   isErr,
 			})
 			if isErr {
@@ -494,7 +518,7 @@ func (r *Runner) repair(ctx context.Context, system string, msgs []llm.Message, 
 	}
 	repairMsgs := make([]llm.Message, 0, len(msgs)+2)
 	repairMsgs = append(repairMsgs, msgs...)
-	repairMsgs = append(repairMsgs, llm.TextMessage("assistant", rawText), llm.TextMessage("user", b.String()))
+	repairMsgs = append(repairMsgs, llm.TextMessage("assistant", egress.MaskSentinels(rawText)), llm.TextMessage("user", egress.MaskSentinels(b.String())))
 	resp, _, err := r.completeRetry(ctx, augSystem, repairMsgs, nil)
 	if err != nil {
 		return "", err
@@ -507,17 +531,24 @@ func (r *Runner) repair(ctx context.Context, system string, msgs []llm.Message, 
 func (r *Runner) fail(ctx context.Context, report Report, reason, msg string) (Report, error) {
 	report.Status = StatusFailed
 	report.FailureReason = reason
-	report.LastError = msg
+	report.LastError = egress.MaskSentinels(msg)
 	report.FinishedAt = r.now()
 	report.State = StateReportFailed
 	report.Summary = ""
 	report.OutputJSON = "null"
+	for i := range report.Violations {
+		report.Violations[i].Path = egress.MaskSentinels(report.Violations[i].Path)
+	}
 	report.TraceDigest = traceDigest(report.ToolCalls)
 	if err := r.store.SaveReport(report); err != nil {
 		return report, fmt.Errorf("embassy: save report: %w", err)
 	}
-	r.audit(ctx, "RUN_FAILED", map[string]string{"report_uid": report.UID, "assignment_id": fmt.Sprint(report.AssignmentID), "agreement_id": report.AgreementID, "reason": reason})
+	r.auditFailed(ctx, report)
 	return report, nil
+}
+
+func (r *Runner) auditFailed(ctx context.Context, report Report) {
+	r.audit(ctx, "RUN_FAILED", map[string]string{"report_uid": report.UID, "assignment_id": fmt.Sprint(report.AssignmentID), "agreement_id": report.AgreementID, "reason": report.FailureReason})
 }
 
 // finish stamps the terminal fields, chooses the approval state and persists.
@@ -608,7 +639,7 @@ func traceDigest(calls []ToolCall) string {
 func (r *Runner) complete(ctx context.Context, system string, msgs []llm.Message, tools []llm.Tool) (*llm.Response, error) {
 	turnCtx, cancel := context.WithTimeout(ctx, turnTimeout)
 	defer cancel()
-	return r.provider.CompleteWithTools(turnCtx, system, msgs, tools)
+	return r.provider.CompleteWithTools(turnCtx, egress.MaskSentinels(system), msgs, tools)
 }
 
 // callTool invokes one tool and renders its outcome as tool_result text,

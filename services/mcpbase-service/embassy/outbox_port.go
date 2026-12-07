@@ -16,6 +16,8 @@ type OutboxPort struct{ Store Store }
 
 var _ embassyports.IOutboxService = OutboxPort{}
 
+const AuditOutboxRetried = "OUTBOX_RETRIED"
+
 // envelopeStatus maps a report state to the outbox vocabulary; ok=false
 // means the report is not in the outbox (pending approval, rejected).
 func envelopeStatus(s ReportState) (string, bool) {
@@ -41,14 +43,19 @@ func toEnvelope(r Report, status string) embassyports.Envelope {
 	return env
 }
 
+// ListReports returns the report metadata used by both delivery list views.
+func (p OutboxPort) ListReports(status string) ([]Report, error) {
+	return p.Store.ListReports(func(r Report) bool {
+		st, ok := envelopeStatus(r.State)
+		return ok && (status == "" || status == st)
+	})
+}
+
 // ListEnvelopes returns outbox entries, oldest run first, filtered by status
 // (SDD Table 27). Cursor is the last envelope id of the previous page; Next
 // is set when the page is full.
 func (p OutboxPort) ListEnvelopes(_ context.Context, f embassyports.EnvelopeFilter) (embassyports.Page[embassyports.EnvelopeStatus], error) {
-	reports, err := p.Store.ListReports(func(r Report) bool {
-		st, ok := envelopeStatus(r.State)
-		return ok && (f.Status == "" || f.Status == st)
-	})
+	reports, err := p.ListReports(f.Status)
 	if err != nil {
 		return embassyports.Page[embassyports.EnvelopeStatus]{}, err
 	}
@@ -81,7 +88,7 @@ func (p OutboxPort) RetryEnvelope(_ context.Context, id string) error {
 		}
 		r.State = StateReportApproved
 		r.Attempts = 0
-		r.NextAttemptAt = time.Now()
+		r.NextAttemptAt = time.Time{} // due on the next sweep
 		r.LastError = ""
 		return nil
 	})

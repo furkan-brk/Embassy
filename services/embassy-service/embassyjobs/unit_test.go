@@ -24,6 +24,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 	"go.temporal.io/api/serviceerror"
+	"go.temporal.io/sdk/client"
 	"gorm.io/gorm"
 )
 
@@ -163,6 +164,15 @@ func (f *fakeSignaler) SignalWorkflow(_ context.Context, id, _ string, name stri
 	return f.err
 }
 
+type fakeUpdateHandle struct{ client.WorkflowUpdateHandle }
+
+func (fakeUpdateHandle) Get(context.Context, interface{}) error { return nil }
+
+func (f *fakeSignaler) UpdateWorkflow(_ context.Context, options client.UpdateWorkflowOptions) (client.WorkflowUpdateHandle, error) {
+	f.calls = append(f.calls, options.WorkflowID+"|"+options.UpdateName)
+	return fakeUpdateHandle{}, f.err
+}
+
 func newSvc(t *testing.T) (*JobsService, *gorm.DB, *fakeSignaler) {
 	db := testutil.NewTestDB(t)
 	sig := &fakeSignaler{}
@@ -293,8 +303,8 @@ func TestHTTP_AuthOwnershipAndOperatorGate(t *testing.T) {
 	require.Equal(t, http.StatusOK, do(r, "GET", "/api/v1/embassy/jobs/"+itoa(out), alice, "").Code)
 	require.Equal(t, http.StatusBadRequest, do(r, "GET", "/api/v1/embassy/jobs/zero", alice, "").Code)
 
-	require.Equal(t, http.StatusForbidden, do(r, "POST", "/api/v1/embassy/jobs/"+itoa(in)+"/approve", alice, "").Code)
-	require.Equal(t, http.StatusAccepted, do(r, "POST", "/api/v1/embassy/jobs/"+itoa(in)+"/reject", "0xadmin", `{"reason_code":5}`).Code)
+	require.Equal(t, http.StatusServiceUnavailable, do(r, "POST", "/api/v1/embassy/jobs/"+itoa(in)+"/approve", alice, "").Code)
+	require.Equal(t, http.StatusServiceUnavailable, do(r, "POST", "/api/v1/embassy/jobs/"+itoa(in)+"/reject", "0xadmin", `{"reason_code":5}`).Code)
 	require.Equal(t, http.StatusAccepted, do(r, "POST", "/api/v1/embassy/jobs/"+itoa(out)+"/cancel", alice, "").Code)
 
 	w := do(r, "POST", "/api/v1/embassy/jobs", alice, `{"peer":"`+peerB.Hex()+`","tool":"crm/lookup","args":{"q":1}}`)

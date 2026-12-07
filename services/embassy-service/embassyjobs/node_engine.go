@@ -492,6 +492,10 @@ func (e *NodeEngine) run(ctx context.Context, row *models.EmbassyJob) error {
 // Decide is the operator's answer to an inbound job waiting for approval
 // (the node's counterpart of JobsService.DecideNote).
 func (e *NodeEngine) Decide(ctx context.Context, operator string, rowID uint, approve bool, reason uint8) (*models.EmbassyJob, error) {
+	return e.DecideNote(ctx, operator, rowID, approve, reason, "")
+}
+
+func (e *NodeEngine) DecideNote(ctx context.Context, operator string, rowID uint, approve bool, reason uint8, note string) (*models.EmbassyJob, error) {
 	row, err := embassydb.NewJobs(e.A.DB).Get(ctx, rowID, models.EmbassyJobIn)
 	if err != nil {
 		return nil, err
@@ -519,6 +523,6 @@ func (e *NodeEngine) Decide(ctx context.Context, operator string, rowID uint, ap
 		action = AuditJobApprove
 	}
 	writeAudit(ctx, e.A.DB, models.EmbassyAudit{Actor: operator, Action: action, JobRow: row.ID, JobID: *row.JobID,
-		Peer: row.Peer, Result: "queued"})
+		Peer: row.Peer, Result: "queued", Detail: truncate(strings.TrimSpace(note), 500)})
 	return embassydb.NewJobs(e.A.DB).Get(ctx, rowID, models.EmbassyJobIn)
 }

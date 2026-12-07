@@ -92,10 +92,11 @@ type DeliveryPort interface {
 	RetryOutbox(ctx context.Context, actor, envelopeID string) (map[string]any, error)
 	ListInbound(ctx context.Context) (map[string]any, error)
 	GetInbound(ctx context.Context, reportID string) (map[string]any, error)
-	DownloadInbound(ctx context.Context, reportID string) (map[string]any, error)
+	DownloadInbound(ctx context.Context, actor, reportID string) (map[string]any, error)
 	DisputeInbound(ctx context.Context, actor, reportID string, req map[string]any) (map[string]any, error)
 	AddInboundLore(ctx context.Context, actor, reportID string) (map[string]any, error)
 	RemoveInboundLore(ctx context.Context, actor, reportID string) (map[string]any, error)
+	SearchInboundLore(ctx context.Context, query string) (map[string]any, error)
 }
 
 // AuditPort backs AUDIT endpoints (§3.3 IAuditLog, §6.1).
@@ -393,7 +394,7 @@ func (m *MockPorts) GetInbound(_ context.Context, reportID string) (map[string]a
 	return map[string]any{"reportId": reportID, "status": "Verified"}, nil
 }
 
-func (m *MockPorts) DownloadInbound(_ context.Context, reportID string) (map[string]any, error) {
+func (m *MockPorts) DownloadInbound(_ context.Context, _, reportID string) (map[string]any, error) {
 	return map[string]any{"reportId": reportID, "format": "json", "content": map[string]any{}}, nil
 }
 
@@ -407,6 +408,10 @@ func (m *MockPorts) AddInboundLore(_ context.Context, _, reportID string) (map[s
 
 func (m *MockPorts) RemoveInboundLore(_ context.Context, _, reportID string) (map[string]any, error) {
 	return map[string]any{"reportId": reportID, "loreStatus": "Confirmed"}, nil
+}
+
+func (m *MockPorts) SearchInboundLore(_ context.Context, _ string) (map[string]any, error) {
+	return map[string]any{"chunks": []any{}}, nil
 }
 
 func (m *MockPorts) ListLinks(_ context.Context) (map[string]any, error) {

@@ -19,6 +19,7 @@ import (
 	"github.com/agenttale/mcpbase-service/toolgate"
 	chainpkg "github.com/agenttale/shared/pkg/chain"
 	"github.com/agenttale/shared/pkg/chaintq"
+	"github.com/agenttale/shared/pkg/eip712"
 	"github.com/agenttale/shared/pkg/embassyblob"
 	"github.com/agenttale/shared/pkg/embassycrypto"
 	"github.com/agenttale/shared/pkg/embassyports"
@@ -47,13 +48,14 @@ import (
 const nodeJobsListenerName = "embassy-node-jobs"
 
 type nodeJobs struct {
-	links  *embassyjobs.LinksService
-	jobs   *embassyjobs.JobsService
-	engine *embassyjobs.NodeEngine
-	blobs  http.Handler
-	wake   chan struct{}
-	peer   func(ctx context.Context, wallet string) (endpoint string, err error)
-	fetch  func(ctx context.Context, endpoint string, from, to common.Address, hash string) ([]string, error)
+	decisions *embassyjobs.OfficerDecisions
+	links     *embassyjobs.LinksService
+	jobs      *embassyjobs.JobsService
+	engine    *embassyjobs.NodeEngine
+	blobs     http.Handler
+	wake      chan struct{}
+	peer      func(ctx context.Context, wallet string) (endpoint string, err error)
+	fetch     func(ctx context.Context, endpoint string, from, to common.Address, hash string) ([]string, error)
 }
 
 func (j *nodeJobs) kick() {
@@ -203,7 +205,8 @@ func (n *nodeAPI) startJobs(ctx context.Context, cs *chainSetup, self common.Add
 		Runner: runner, Keys: vaultJobKeys{n: n, self: self, reg: cs.reader},
 		Settings: embassyjobs.Settings{Self: self.Hex(), OpenTimeout: envDuration("EMBASSY_JOB_OPEN_TIMEOUT", 30*time.Minute),
 			JobTimeout: envDuration("EMBASSY_JOB_TIMEOUT", 2*time.Hour), ApprovalTimeout: envDuration("EMBASSY_JOB_APPROVAL_TIMEOUT", 24*time.Hour)}}
-	j := &nodeJobs{wake: make(chan struct{}, 1)}
+	j := &nodeJobs{wake: make(chan struct{}, 1), decisions: &embassyjobs.OfficerDecisions{
+		Registry: cs.reader, Recipient: self, Domain: eip712.BlobDomain(chainID, contract)}}
 	j.engine = &embassyjobs.NodeEngine{A: acts, Chain: anchor, Reads: nodeReads{reg: cs.reader, jobs: jobsClient},
 		Signer: vaultBlobSigner{n: n, self: self}}
 	j.links = &embassyjobs.LinksService{DB: n.db, Self: self, Chain: &embassyjobs.NodeLinkChain{Queue: anchor}}

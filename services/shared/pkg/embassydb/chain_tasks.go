@@ -123,14 +123,16 @@ func (s *ChainTaskStore) CreateOrGet(ctx context.Context, task embassyports.Chai
 	// again: the row goes back to queued with the new payload (attempts
 	// kept), and the caller wakes the sender as for a new task.
 	if existing.Status == "failed" || existing.Status == "reverted" {
+		requeuedAt := s.now().UTC().UnixMilli()
 		res := s.db.WithContext(ctx).Exec(`UPDATE embassy_chain_tasks SET status = 'queued', calldata = ?, error = '', tx_hash = '',
 			created_at = ?, version = version + 1 WHERE task_id = ? AND version = ?`,
-			payloadBytes, s.now().UTC().UnixMilli(), existing.TaskID, existing.Version)
+			payloadBytes, requeuedAt, existing.TaskID, existing.Version)
 		if res.Error != nil {
 			return embassyports.ChainTask{}, false, fmt.Errorf("embassydb: requeue chain task: %w", res.Error)
 		}
 		if res.RowsAffected == 1 {
 			existing.Status, existing.Error, existing.TxHash = "queued", "", ""
+			existing.CreatedAt = requeuedAt
 			existing.Version++
 			return existing, true, nil
 		}

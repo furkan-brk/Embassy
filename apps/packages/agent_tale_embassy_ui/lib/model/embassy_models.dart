@@ -389,10 +389,11 @@ class EmbassyJobsPage {
 /// `GET /embassy/me` — what the signed-in wallet may do on this node.
 class EmbassyMe {
   final bool operator;
-  const EmbassyMe({this.operator = false});
+  final bool officer;
+  const EmbassyMe({this.operator = false, this.officer = false});
 
   factory EmbassyMe.fromJson(Map<String, dynamic> j) =>
-      EmbassyMe(operator: j['operator'] == true);
+      EmbassyMe(operator: j['operator'] == true, officer: j['officer'] == true);
 }
 
 // ── Node ────────────────────────────────────────────────────────────────────

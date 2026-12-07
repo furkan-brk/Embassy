@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/agenttale/shared/pkg/llm"
 	"github.com/agenttale/shared/pkg/mcp"
@@ -102,6 +103,44 @@ func newTestStore(t *testing.T) *FileStore {
 		t.Fatalf("NewFileStore: %v", err)
 	}
 	return s
+}
+
+func TestRecoverInterruptedRunsWithLockedVault(t *testing.T) {
+	ctx := context.Background()
+	store := newTestStore(t)
+	locked := false
+	store.SetSealer(KeySealer{Key: func() ([]byte, error) {
+		if locked {
+			return nil, errors.New("vault locked")
+		}
+		return make([]byte, 32), nil
+	}})
+	completed := seedReport(t, store, Report{State: StateReportDelivered, Summary: "sealed report"})
+	running := seedReport(t, store, Report{State: StateReportRunning, Status: StatusRunning, AssignmentID: 7})
+	locked = true
+
+	runner := NewRunner(nil, nil, store, 0, false)
+	var events int
+	runner.Audit = func(_ context.Context, event string, refs map[string]string) {
+		events++
+		if event != "RUN_FAILED" || refs["report_uid"] != running.UID || refs["reason"] != FailInterrupted {
+			t.Errorf("unexpected audit event: %s %v", event, refs)
+		}
+	}
+	for range 2 {
+		if err := runner.RecoverInterrupted(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, ok, err := store.LoadReport(running.UID)
+	if err != nil || !ok || got.State != StateReportFailed || got.Status != StatusFailed || got.FailureReason != FailInterrupted || got.FinishedAt.Equal(time.Time{}) || got.AssignmentID != 7 || events != 1 {
+		t.Fatalf("recovery = %+v, found=%v, err=%v, audit events=%d", got, ok, err, events)
+	}
+	locked = false
+	got, ok, err = store.LoadReport(completed.UID)
+	if err != nil || !ok || got.State != StateReportDelivered || got.Summary != "sealed report" {
+		t.Fatalf("completed report = %+v, found=%v, err=%v", got, ok, err)
+	}
 }
 
 func TestRunAssignmentRecordsToolCall(t *testing.T) {

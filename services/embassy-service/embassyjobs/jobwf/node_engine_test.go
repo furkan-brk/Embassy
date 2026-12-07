@@ -3,13 +3,14 @@ package jobwf
 import (
 	"context"
 	"fmt"
-	"github.com/agenttale/embassy-service/embassyjobs"
 	"math/big"
+	"net/http"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/agenttale/embassy-service/embassyjobs"
 	"github.com/agenttale/shared/pkg/chain"
 	"github.com/agenttale/shared/pkg/chaintq"
 	"github.com/agenttale/shared/pkg/embassyblob"
@@ -192,6 +193,33 @@ func TestNodeEngine_JobRoundTripWithApproval(t *testing.T) {
 	// More steps change nothing: the tool never runs again.
 	s.pump(t, 3)
 	require.Equal(t, 1, s.b.runner.count())
+}
+
+func TestNodeEngine_RejectsResultThatDoesNotMatchFinalizedHash(t *testing.T) {
+	s := newNodeSim(t)
+	ctx := t.Context()
+	out, err := s.a.svc.Submit(ctx, "0xuser", s.b.addr.Hex(), "tools/echo", map[string]any{"msg": "hi"})
+	require.NoError(t, err)
+	s.pump(t, 4)
+	in := s.rowB(t)
+	require.Equal(t, models.EmbassyJobWaitingApproval, in.State)
+	s.b.serve.Store(http.Handler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		var result models.EmbassyJob
+		if err := s.b.db.First(&result, in.ID).Error; err != nil || result.ResultSize == 0 {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "application/octet-stream")
+		_, _ = w.Write(make([]byte, result.ResultSize))
+	})))
+	_, err = s.engB.Decide(ctx, "0xop", in.ID, true, 0)
+	require.NoError(t, err)
+	s.pump(t, 6)
+	var got models.EmbassyJob
+	require.NoError(t, s.a.db.First(&got, out.ID).Error)
+	require.Equal(t, models.EmbassyJobFailed, got.State)
+	require.Equal(t, "result blob unusable (hash/size)", got.Error)
+	require.False(t, got.ResultOK)
 }
 
 func TestNodeEngine_OutOfScopeToolIsRejected(t *testing.T) {

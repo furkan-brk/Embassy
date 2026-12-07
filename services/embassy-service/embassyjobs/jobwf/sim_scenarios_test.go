@@ -68,6 +68,25 @@ func TestSim_OperatorReject(t *testing.T) {
 	checkHistories(t, s.tc, "operator_reject", out.WorkflowID, chaintq.InboundJobWorkflowID(*r.JobID))
 }
 
+func TestSim_SignedOfficerDecisionAcceptedOnce(t *testing.T) {
+	s := newSim(t, simOpts{})
+	out := s.submit()
+	row := s.inboundRow(models.EmbassyJobWaitingApproval)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	actor := "0x0000000000000000000000000000000000000001"
+	submit := func(approve bool, signature string) error {
+		_, err := s.b.svc.DecideSigned(ctx, actor, row.ID, approve,
+			embassyjobs.OfficerDecisionRequest{ReasonCode: 5, Signature: signature})
+		return err
+	}
+	require.NoError(t, submit(false, "0x01"))
+	require.ErrorIs(t, submit(true, "0x02"), embassyjobs.ErrConflict)
+	result := s.outRow(out.ID, models.EmbassyJobRejected)
+	require.EqualValues(t, chain.ReasonOperator, result.ReasonCode)
+	require.Zero(t, s.b.runner.count())
+}
+
 func TestSim_ScopeViolation(t *testing.T) {
 	s := newSim(t, simOpts{scope: []string{"tools/other"}})
 	out := s.submit()

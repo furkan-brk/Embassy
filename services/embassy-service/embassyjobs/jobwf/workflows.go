@@ -457,10 +457,22 @@ func InboundJobWorkflow(ctx workflow.Context, ev chaintq.JobEvent) (embassyjobs.
 
 	// 4. Operator approval when the policy asks for it (#18 builds the UI).
 	if chk.NeedsApproval {
+		var decision *embassyjobs.ApproveSignal
+		waiting := true
+		wake := workflow.NewBufferedChannel(ctx, 1)
+		if err := workflow.SetUpdateHandler(ctx, embassyjobs.OfficerDecisionUpdate, func(_ workflow.Context, d embassyjobs.ApproveSignal) error {
+			if !waiting || decision != nil {
+				return temporal.NewNonRetryableApplicationError("job is no longer waiting for an Officer decision", embassyjobs.OfficerDecisionConflict, nil)
+			}
+			decision = &d
+			wake.SendAsync(true)
+			return nil
+		}); err != nil {
+			return out, err
+		}
 		if err := setState(ctx, embassyjobs.StateInput{RowID: ib.row, State: models.EmbassyJobWaitingApproval}); err != nil {
 			return out, err
 		}
-		var decision *embassyjobs.ApproveSignal
 		timedOut, cancelled := false, false
 		for decision == nil && !timedOut && !cancelled {
 			tctx, stop := workflow.WithCancel(ctx)
@@ -468,17 +480,21 @@ func InboundJobWorkflow(ctx workflow.Context, ev chaintq.JobEvent) (embassyjobs.
 			sel.AddReceive(approveCh, func(c workflow.ReceiveChannel, _ bool) {
 				var d embassyjobs.ApproveSignal
 				c.Receive(ctx, &d)
-				decision = &d
+				if decision == nil {
+					decision = &d
+				}
 			})
 			sel.AddReceive(evCh, func(c workflow.ReceiveChannel, _ bool) {
 				var e chaintq.JobEvent
 				c.Receive(ctx, &e)
 				cancelled = e.Kind == chaintq.JobEventCancelled && e.JobID == ev.JobID
 			})
+			sel.AddReceive(wake, func(c workflow.ReceiveChannel, _ bool) { c.Receive(ctx, nil) })
 			sel.AddFuture(workflow.NewTimer(tctx, s.ApprovalTimeout), func(workflow.Future) { timedOut = true })
 			sel.Select(ctx)
 			stop()
 		}
+		waiting = false
 		switch {
 		case cancelled:
 			return ib.cancelled(ctx)

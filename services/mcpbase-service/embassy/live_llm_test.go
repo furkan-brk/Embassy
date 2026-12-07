@@ -57,4 +57,11 @@ func TestLive_LocalModelToolCall(t *testing.T) {
 	if rep.Status != StatusSuccess || rep.ContentHash == "" {
 		t.Fatalf("run did not produce a valid report: %+v", rep)
 	}
+	var result struct {
+		SKU       string `json:"sku"`
+		Available int    `json:"available"`
+	}
+	if err := json.Unmarshal([]byte(rep.Summary), &result); err != nil || result.SKU != "SKU-101" || result.Available != 19 {
+		t.Fatalf("report did not match the stock tool result: %+v, %v", result, err)
+	}
 }

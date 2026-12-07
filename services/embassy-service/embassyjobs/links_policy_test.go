@@ -17,6 +17,7 @@ import (
 	"github.com/agenttale/shared/testutil"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/require"
@@ -254,6 +255,11 @@ func TestHTTP_LinksPoliciesAuditAndApprovalCall(t *testing.T) {
 	r := gin.New()
 	h := &Handler{Svc: svc, IsAdmin: func(w string) bool { return w == "0xadmin" },
 		Links: &LinksService{DB: db, Self: selfA, Chain: &recChain{}}, Policies: &PolicyService{DB: db}}
+	officerKey, err := crypto.GenerateKey()
+	require.NoError(t, err)
+	officer := crypto.PubkeyToAddress(officerKey.PublicKey)
+	registry := &testDecisionRegistry{officer: officer, allowed: true}
+	h.OfficerDecisions = testOfficerDecisions(registry)
 	RegisterRoutes(r.Group("/api/v1"), h, middleware.InternalAuth())
 
 	// Inbound job waiting for approval, with a sealed call.
@@ -282,11 +288,30 @@ func TestHTTP_LinksPoliciesAuditAndApprovalCall(t *testing.T) {
 	require.Contains(t, do(r, "GET", "/api/v1/embassy/jobs/"+itoa(in.ID), "0xadmin", "").Body.String(), secret)
 	require.Equal(t, 0, strings.Count(do(r, "GET", "/api/v1/embassy/jobs?direction=in&state=completed", "0xadmin", "").Body.String(), secret))
 
-	// Reject with reason + note → signal carries reason, audit has the note, never the args.
-	require.Equal(t, http.StatusForbidden, do(r, "POST", "/api/v1/embassy/jobs/"+itoa(in.ID)+"/reject", alice, `{}`).Code)
-	require.Equal(t, http.StatusAccepted, do(r, "POST", "/api/v1/embassy/jobs/"+itoa(in.ID)+"/reject", "0xadmin",
-		`{"reason_code":1,"note":"not in contract"}`).Code)
-	require.Contains(t, sig.calls, "embassy-job-in-77|"+SignalApprove)
+	// A challenge cannot signal the workflow. The signed decision binds the audit note.
+	path := "/api/v1/embassy/jobs/" + itoa(in.ID) + "/reject"
+	const rejected = `{"reason_code":1,"note":"not in contract"}`
+	require.Equal(t, http.StatusForbidden, do(r, "POST", path, alice, rejected).Code)
+	require.Equal(t, http.StatusForbidden, do(r, "POST", path, "0xadmin", rejected).Code)
+	w = do(r, "POST", path, officer.Hex(), rejected)
+	require.Equal(t, http.StatusOK, w.Code)
+	require.Empty(t, sig.calls)
+	var challenge OfficerChallenge
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &challenge))
+	signature, err := crypto.Sign(common.HexToHash(challenge.Digest).Bytes(), officerKey)
+	require.NoError(t, err)
+	req := OfficerDecisionRequest{ReasonCode: 1, Note: "changed", Deadline: challenge.Deadline, Signature: common.Bytes2Hex(signature)}
+	signed, err := json.Marshal(req)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusForbidden, do(r, "POST", path, officer.Hex(), string(signed)).Code)
+	req.Note = "not in contract"
+	signed, err = json.Marshal(req)
+	require.NoError(t, err)
+	registry.allowed = false
+	require.Equal(t, http.StatusForbidden, do(r, "POST", path, officer.Hex(), string(signed)).Code)
+	registry.allowed = true
+	require.Equal(t, http.StatusAccepted, do(r, "POST", path, officer.Hex(), string(signed)).Code)
+	require.Contains(t, sig.calls, "embassy-job-in-77|"+OfficerDecisionUpdate)
 
 	// Links: read open, writes operator-only.
 	require.Equal(t, http.StatusUnauthorized, do(r, "GET", "/api/v1/embassy/links", "", "").Code)

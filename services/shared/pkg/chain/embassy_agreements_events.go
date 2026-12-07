@@ -10,16 +10,17 @@ import (
 // Topics of EmbassyAgreements v1 and the EmbassyRegistry v2 additions; the
 // test recomputes each from its signature and from the embedded ABI.
 var (
-	TopicAgreementProposed     = common.HexToHash("0x46b8627042592066096ef728ce91447bbf5375326ac5310b5a936ff2035e5fe3") // AgreementProposed(bytes32,address,address,bytes32,bytes32,uint64,uint32,address)
-	TopicAgreementAccepted     = common.HexToHash("0x0b7c521f6818b6fc62b15f245e2c1e50b37fe1e3dce46f06f6bbfcb4f39d96c6") // AgreementAccepted(bytes32,address,address)
-	TopicAgreementRejected     = common.HexToHash("0x4d964851864829e2495ad3d1afc84b4c5772a2b24ca87524531f4fb1db0c4020") // AgreementRejected(bytes32,address,address,bytes32)
-	TopicAgreementCancelled    = common.HexToHash("0x23419e99cf872bfcb1cbe18095e875d7d88d0f1065e7111230a192993ddd72e7") // AgreementCancelled(bytes32,address,address)
-	TopicCancellationRequested = common.HexToHash("0x3af3d776d845af24d5a4ef802738e5b8cc5524cd64b292aeb6cfe426e76d593a") // CancellationRequested(bytes32,address,address)
-	TopicAgreementFulfilled    = common.HexToHash("0x65c9370b81c970064bfe4ecc8d9a68b4445c8e925460a189de7816ff57e4bbb0") // AgreementFulfilled(bytes32,uint32)
-	TopicReportAnchored        = common.HexToHash("0x5a8ec39df20129c3eea2e13dad4dea40e5b5ae56d3766cda099b739789956091") // ReportAnchored(bytes32,bytes32,address,bytes32,address)
-	TopicReceiptConfirmed      = common.HexToHash("0x42dd5cb67a512aeb00741dcad52f9cd5f6b23fd36216abba48a0b0cd7a5a5a14") // ReceiptConfirmed(bytes32,bytes32,address,uint32)
-	TopicReportDisputed        = common.HexToHash("0xf4c1620b93e27866ca7fdc722bd30ce608cd299f42c4862dc0c66f9c5dcaa147") // ReportDisputed(bytes32,bytes32,address,bytes32)
-	TopicAuditHeadAnchored     = common.HexToHash("0xb12400b8af0ef990a734191a36ee3e1f30fbbbd3f9260663b6d8f9810d20e1e7") // AuditHeadAnchored(address,uint64,bytes32)
+	TopicAgreementProposed      = common.HexToHash("0x46b8627042592066096ef728ce91447bbf5375326ac5310b5a936ff2035e5fe3") // AgreementProposed(bytes32,address,address,bytes32,bytes32,uint64,uint32,address)
+	TopicAgreementAccepted      = common.HexToHash("0x0b7c521f6818b6fc62b15f245e2c1e50b37fe1e3dce46f06f6bbfcb4f39d96c6") // AgreementAccepted(bytes32,address,address)
+	TopicAgreementRejected      = common.HexToHash("0x4d964851864829e2495ad3d1afc84b4c5772a2b24ca87524531f4fb1db0c4020") // AgreementRejected(bytes32,address,address,bytes32)
+	TopicAgreementCancelled     = common.HexToHash("0x23419e99cf872bfcb1cbe18095e875d7d88d0f1065e7111230a192993ddd72e7") // AgreementCancelled(bytes32,address,address)
+	TopicCancellationRequested  = common.HexToHash("0x3af3d776d845af24d5a4ef802738e5b8cc5524cd64b292aeb6cfe426e76d593a") // CancellationRequested(bytes32,address,address)
+	TopicAgreementFulfilled     = common.HexToHash("0x65c9370b81c970064bfe4ecc8d9a68b4445c8e925460a189de7816ff57e4bbb0") // AgreementFulfilled(bytes32,uint32)
+	TopicReportAnchored         = common.HexToHash("0x5a8ec39df20129c3eea2e13dad4dea40e5b5ae56d3766cda099b739789956091") // ReportAnchored(bytes32,bytes32,address,bytes32,address)
+	TopicReceiptConfirmed       = common.HexToHash("0x42dd5cb67a512aeb00741dcad52f9cd5f6b23fd36216abba48a0b0cd7a5a5a14") // ReceiptConfirmed(bytes32,bytes32,address,uint32)
+	TopicReportDisputed         = common.HexToHash("0xf4c1620b93e27866ca7fdc722bd30ce608cd299f42c4862dc0c66f9c5dcaa147") // ReportDisputed(bytes32,bytes32,address,bytes32)
+	TopicReportManuallyDisputed = embassyAgreementsABI.Events["ReportManuallyDisputed"].ID
+	TopicAuditHeadAnchored      = common.HexToHash("0xb12400b8af0ef990a734191a36ee3e1f30fbbbd3f9260663b6d8f9810d20e1e7") // AuditHeadAnchored(address,uint64,bytes32)
 
 	TopicNodeOwnerBound = common.HexToHash("0x22e60bbfcaf6b2e7b3663bf0ecc9d71795ba2ea705cba14b777a65098dd50953") // NodeOwnerBound(address,address)
 	TopicOfficerSet     = common.HexToHash("0xee5975930a1a809576f1388b9ff5e4922f955364ba3062de9a8532bf4b08e95e") // OfficerSet(address,address,bool,uint256)
@@ -31,7 +32,7 @@ func AgreementTopics() []common.Hash {
 	return []common.Hash{
 		TopicAgreementProposed, TopicAgreementAccepted, TopicAgreementRejected, TopicAgreementCancelled,
 		TopicCancellationRequested, TopicAgreementFulfilled, TopicReportAnchored, TopicReceiptConfirmed,
-		TopicReportDisputed, TopicAuditHeadAnchored,
+		TopicReportDisputed, TopicReportManuallyDisputed, TopicAuditHeadAnchored,
 	}
 }
 
@@ -101,6 +102,12 @@ type ReceiptConfirmedEvent struct {
 	Requester             common.Address
 	Confirmed             uint32
 	Raw                   types.Log
+}
+
+type ReportManuallyDisputedEvent struct {
+	AgreementID, ReportID common.Hash
+	Requester, Officer    common.Address
+	ReasonHash            common.Hash
 }
 
 type ReportDisputedEvent struct {
@@ -287,6 +294,16 @@ func ParseAgreementsLog(l types.Log) (interface{}, error) {
 		return ParseReceiptConfirmed(l)
 	case TopicReportDisputed:
 		return ParseReportDisputed(l)
+	case TopicReportManuallyDisputed:
+		var out struct {
+			Officer    common.Address
+			ReasonHash [32]byte
+		}
+		if err := unpackEvent(embassyAgreementsABI, "ReportManuallyDisputed", TopicReportManuallyDisputed, 3, 3, l, &out); err != nil {
+			return nil, err
+		}
+		return &ReportManuallyDisputedEvent{AgreementID: l.Topics[1], ReportID: l.Topics[2],
+			Requester: topicAddress(l.Topics[3]), Officer: out.Officer, ReasonHash: out.ReasonHash}, nil
 	case TopicAuditHeadAnchored:
 		return ParseAuditHeadAnchored(l)
 	}

@@ -4,7 +4,7 @@ set -euo pipefail
 MODE="${LOCAL_AI_MODE:-auto}"
 FOUNDRY_URL="${FOUNDRY_HOST_URL%/}"
 TARGET_ALIAS="${EMBASSY_LLM_MODEL:-phi-3.5-mini}"
-PULL_MODEL="${OLLAMA_PULL_MODEL:-phi3.5}"
+PULL_MODEL="${OLLAMA_PULL_MODEL:-qwen2.5:1.5b}"
 
 echo "[embassy-local-ai] mode=${MODE} target_alias=${TARGET_ALIAS} pull_model=${PULL_MODEL}"
 
@@ -35,11 +35,29 @@ for i in $(seq 1 60); do
     sleep 1
 done
 
-if ! ollama list | awk 'NR>1 {print $1}' | grep -q "^${PULL_MODEL}"; then
-    echo "[embassy-local-ai] Pulling local model '${PULL_MODEL}' (Phi-3.5 Mini 3.8B Instruct)..."
+tagged_model() {
+    case "$1" in
+        *:*) printf '%s' "$1" ;;
+        *) printf '%s:latest' "$1" ;;
+    esac
+}
+
+if ! ollama list | awk 'NR>1 {print $1}' | grep -Fxq "$(tagged_model "$PULL_MODEL")"; then
+    echo "[embassy-local-ai] Pulling local model '${PULL_MODEL}'..."
     ollama pull "${PULL_MODEL}"
 else
     echo "[embassy-local-ai] Model '${PULL_MODEL}' already cached in volume."
+fi
+
+# Tool-capable Ollama models keep their own multi-turn chat templates. The
+# Phi wrapper is only for an explicit Phi-3.5 selection, which lacks that path.
+if [ "${PULL_MODEL%%:*}" != "phi3.5" ]; then
+    if [ "$(tagged_model "$PULL_MODEL")" != "$(tagged_model "$TARGET_ALIAS")" ]; then
+        ollama cp "$PULL_MODEL" "$TARGET_ALIAS"
+    fi
+    echo "[embassy-local-ai] Ready! Serving '${TARGET_ALIAS}' at http://0.0.0.0:11434/v1"
+    wait "$OLLAMA_PID"
+    exit 0
 fi
 
 # Build a tool-enabled Modelfile wrapper around phi3.5 so Ollama's /v1/chat/completions

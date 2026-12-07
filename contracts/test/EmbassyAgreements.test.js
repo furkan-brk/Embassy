@@ -322,6 +322,34 @@ describe("EmbassyAgreements", function () {
       await expect(agreements.connect(req).confirmReceipt(ID, R1)).to.be.revertedWithCustomError(agreements, "ReportNotAnchored");
     });
 
+    it("records a signed manual dispute without changing a fulfilled agreement or its confirmed count", async function () {
+      const report2 = h("report-2");
+      const reasonHash = h("schema violation");
+      const types = { ManualDispute: [
+        {name: "agreementId", type: "bytes32"}, {name: "reportId", type: "bytes32"},
+        {name: "reasonHash", type: "bytes32"}, {name: "deadline", type: "uint256"},
+      ] };
+      const message = { agreementId: ID, reportId: R1, reasonHash, deadline: FAR };
+      const sig = await offReq.signTypedData(domain, types, message);
+      await anchor();
+      await anchor(report2);
+      await expect(agreements.connect(req).manuallyDisputeReport(ID, R1, reasonHash, FAR, sig))
+        .to.be.revertedWithCustomError(agreements, "ReceiptNotConfirmed");
+      await agreements.connect(req).confirmReceipt(ID, R1);
+      await agreements.connect(req).confirmReceipt(ID, report2);
+      await expect(agreements.connect(prov).manuallyDisputeReport(ID, R1, reasonHash, FAR, sig))
+        .to.be.revertedWithCustomError(agreements, "WrongParty");
+      await expect(agreements.connect(req).manuallyDisputeReport(ID, report2, reasonHash, FAR, sig))
+        .to.be.revertedWithCustomError(agreements, "NotOfficer");
+      await expect(agreements.connect(req).manuallyDisputeReport(ID, R1, reasonHash, FAR, sig))
+        .to.emit(agreements, "ReportManuallyDisputed").withArgs(ID, R1, req.address, offReq.address, reasonHash);
+      await expect(agreements.connect(req).manuallyDisputeReport(ID, R1, reasonHash, FAR, sig))
+        .to.be.revertedWithCustomError(agreements, "ManualDisputeExists");
+      expect((await agreements.agreements(ID)).status).to.equal(S.Fulfilled);
+      expect((await agreements.agreements(ID)).confirmed).to.equal(2);
+      expect((await agreements.anchors(ID, R1)).state).to.equal(A_.Confirmed);
+    });
+
     it("receipts and disputes stay open while paused", async function () {
       await anchor();
       await anchor(h("report-2"), h("content-2"));

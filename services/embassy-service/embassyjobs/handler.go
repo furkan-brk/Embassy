@@ -16,8 +16,9 @@ import (
 // auth: core-service validates the JWT and forwards X-Wallet + the internal
 // token; see middleware.InternalAuth).
 type Handler struct {
-	Svc     *JobsService
-	IsAdmin func(wallet string) bool
+	Svc              *JobsService
+	IsAdmin          func(wallet string) bool
+	OfficerDecisions *OfficerDecisions
 	// Links / Policies back the #18 link + policy surface (nil = not mounted).
 	Links    *LinksService
 	Policies *PolicyService
@@ -32,7 +33,7 @@ type Handler struct {
 //	GET  /embassy/jobs/:id           one job (+ result for its requester)
 //	GET  /embassy/me                 {operator} for the signed-in wallet
 //	POST /embassy/jobs/:id/cancel    cancel (only while not accepted)
-//	POST /embassy/jobs/:id/approve   operator: approve an inbound job (admin)
+//	POST /embassy/jobs/:id/approve   Officer: sign or submit approval of an inbound job
 //	POST /embassy/jobs/:id/reject    operator: reject {reason_code?} (admin)
 func RegisterRoutes(v1 *gin.RouterGroup, h *Handler, authMW gin.HandlerFunc) {
 	v1.GET("/embassy/me", authMW, h.me)
@@ -110,7 +111,7 @@ func (h *Handler) submit(c *gin.Context) {
 func (h *Handler) list(c *gin.Context) {
 	limit, _ := strconv.Atoi(c.Query("limit"))
 	before, _ := strconv.ParseUint(c.Query("before"), 10, 32)
-	page, err := h.Svc.ListViewsPage(c.Request.Context(), c.GetString("wallet"), c.Query("direction"), c.Query("state"), h.admin(c), uint(before), limit)
+	page, err := h.Svc.ListViewsPage(c.Request.Context(), c.GetString("wallet"), c.Query("direction"), c.Query("state"), h.admin(c) || h.officer(c), uint(before), limit)
 	if err != nil {
 		writeErr(c, err)
 		return
@@ -125,7 +126,12 @@ func (h *Handler) list(c *gin.Context) {
 // me tells a client what the signed-in wallet may do on this node, so screens
 // need not probe an operator-only endpoint and read the 403.
 func (h *Handler) me(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"operator": h.admin(c)})
+	c.JSON(http.StatusOK, gin.H{"operator": h.admin(c), "officer": h.officer(c)})
+}
+
+func (h *Handler) officer(c *gin.Context) bool {
+	allowed, _ := h.OfficerDecisions.IsOfficer(c.Request.Context(), c.GetString("wallet"))
+	return allowed
 }
 
 func (h *Handler) get(c *gin.Context) {
@@ -133,7 +139,7 @@ func (h *Handler) get(c *gin.Context) {
 	if !ok {
 		return
 	}
-	v, err := h.Svc.Get(c.Request.Context(), c.GetString("wallet"), id, h.admin(c))
+	v, err := h.Svc.Get(c.Request.Context(), c.GetString("wallet"), id, h.admin(c) || h.officer(c))
 	if err != nil {
 		writeErr(c, err)
 		return
@@ -154,24 +160,42 @@ func (h *Handler) cancel(c *gin.Context) {
 	c.JSON(http.StatusAccepted, gin.H{"id": row.ID, "status": "cancel requested"})
 }
 
-type decideRequest struct {
-	ReasonCode uint8  `json:"reason_code"`
-	Note       string `json:"note"`
-}
-
 func (h *Handler) decide(approve bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if !h.admin(c) {
-			apierr.JSON(c, http.StatusForbidden, "operator only")
-			return
-		}
 		id, ok := parseID(c)
 		if !ok {
 			return
 		}
-		var req decideRequest
-		_ = c.ShouldBindJSON(&req) // body optional
-		row, err := h.Svc.DecideNote(c.Request.Context(), c.GetString("wallet"), id, approve, req.ReasonCode, req.Note)
+		var req OfficerDecisionRequest
+		if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+			writeErr(c, ErrBadRequest)
+			return
+		}
+		ctx, actor := c.Request.Context(), c.GetString("wallet")
+		allowed, err := h.OfficerDecisions.IsOfficer(ctx, actor)
+		if err != nil {
+			writeErr(c, ErrUnavailable)
+			return
+		}
+		if !allowed {
+			writeErr(c, ErrOfficerRequired)
+			return
+		}
+		job, err := h.Svc.visible(ctx, actor, id, true)
+		if err != nil {
+			writeErr(c, err)
+			return
+		}
+		challenge, err := h.OfficerDecisions.Verify(ctx, actor, job, approve, req)
+		if err != nil {
+			writeErr(c, err)
+			return
+		}
+		if challenge != nil {
+			c.JSON(http.StatusOK, challenge)
+			return
+		}
+		row, err := h.Svc.DecideSigned(ctx, actor, id, approve, req)
 		if err != nil {
 			writeErr(c, err)
 			return
@@ -200,6 +224,8 @@ func writeErr(c *gin.Context, err error) {
 		apierr.Coded(c, le.Status, le.Code, le.Msg, extra)
 	case errors.Is(err, ErrBadRequest):
 		apierr.JSON(c, http.StatusBadRequest, err.Error())
+	case errors.Is(err, ErrOfficerRequired):
+		apierr.Coded(c, http.StatusForbidden, "NOT_OFFICER", "recipient Officer signature required", nil)
 	case errors.Is(err, ErrNotFound):
 		apierr.JSON(c, http.StatusNotFound, "job not found")
 	case errors.Is(err, ErrConflict):

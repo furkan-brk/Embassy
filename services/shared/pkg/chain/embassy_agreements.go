@@ -20,6 +20,8 @@ import (
 // the node uses (contract-owner pause/ownership functions omitted). Topics are
 // checked against the signatures and this ABI in embassy_agreements_test.go.
 const embassyAgreementsABIJSON = `[
+  {"type":"function","name":"manuallyDisputeReport","stateMutability":"nonpayable","inputs":[{"type":"bytes32"},{"type":"bytes32"},{"type":"bytes32"},{"type":"uint256"},{"type":"bytes"}],"outputs":[]},
+  {"type":"event","name":"ReportManuallyDisputed","anonymous":false,"inputs":[{"type":"bytes32","name":"agreementId","indexed":true},{"type":"bytes32","name":"reportId","indexed":true},{"type":"address","name":"requester","indexed":true},{"type":"address","name":"officer","indexed":false},{"type":"bytes32","name":"reasonHash","indexed":false}]},
   {"type":"event","name":"AgreementAccepted","anonymous":false,"inputs":[{"type":"bytes32","name":"agreementId","indexed":true},{"type":"address","name":"provider","indexed":true},{"type":"address","name":"officer","indexed":false}]},
   {"type":"event","name":"AgreementCancelled","anonymous":false,"inputs":[{"type":"bytes32","name":"agreementId","indexed":true},{"type":"address","name":"by","indexed":true},{"type":"address","name":"officer","indexed":false}]},
   {"type":"event","name":"AgreementFulfilled","anonymous":false,"inputs":[{"type":"bytes32","name":"agreementId","indexed":true},{"type":"uint32","name":"confirmed","indexed":false}]},
@@ -332,6 +334,13 @@ func (c *EmbassyAgreementsClient) ConfirmReceipt(ctx context.Context, agreementI
 // DisputeReport sends disputeReport with the hash the requester recomputed.
 func (c *EmbassyAgreementsClient) DisputeReport(ctx context.Context, agreementID, reportID, computedHash [32]byte) (string, error) {
 	return c.write(ctx, "disputeReport", embassyGasDisputeReport, agreementID, reportID, computedHash)
+}
+
+func (c *EmbassyAgreementsClient) ManuallyDisputeReport(ctx context.Context, agreementID, reportID, reasonHash [32]byte, auth OfficerAuth) (string, error) {
+	if err := auth.validate(); err != nil {
+		return "", err
+	}
+	return c.write(ctx, "manuallyDisputeReport", embassyGasAnchorReport, agreementID, reportID, reasonHash, auth.Deadline, auth.Signature)
 }
 
 // AnchorAuditHead sends anchorAuditHead(index, headHash); index must grow.

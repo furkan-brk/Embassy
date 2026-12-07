@@ -26,6 +26,8 @@ import (
 	"os"
 	"reflect"
 	"strings"
+
+	"github.com/agenttale/shared/pkg/egress"
 )
 
 // Redacted is the replacement for any value elog refuses to print.
@@ -204,10 +206,13 @@ func replaceAttr(groups []string, a slog.Attr) slog.Attr {
 		case slog.TimeKey:
 			a.Key = "ts"
 			return a
-		case slog.LevelKey, slog.MessageKey:
+		case slog.LevelKey:
 			return a
+		case slog.MessageKey:
+			return slog.String(a.Key, egress.MaskSentinels(a.Value.String()))
 		}
 	}
+	a.Key = egress.MaskSentinels(a.Key)
 	if isSensitiveKey(a.Key) {
 		return slog.String(a.Key, Redacted)
 	}
@@ -215,6 +220,9 @@ func replaceAttr(groups []string, a slog.Attr) slog.Attr {
 }
 
 func safeValue(v slog.Value) slog.Value {
+	if v.Kind() == slog.KindString {
+		return slog.StringValue(egress.MaskSentinels(v.String()))
+	}
 	if v.Kind() != slog.KindAny {
 		return v
 	}
@@ -225,7 +233,7 @@ func safeValue(v slog.Value) slog.Value {
 	case Redactable:
 		return slog.StringValue(Redacted)
 	case error:
-		return slog.StringValue(t.Error())
+		return slog.StringValue(egress.MaskSentinels(t.Error()))
 	}
 	rv := reflect.ValueOf(x)
 	for rv.Kind() == reflect.Pointer || rv.Kind() == reflect.Interface {
@@ -240,6 +248,13 @@ func safeValue(v slog.Value) slog.Value {
 			return slog.StringValue(Redacted) // raw bytes: keys, ciphertexts, bodies
 		}
 		if isScalarSlice(rv) {
+			if rv.Type().Elem().Kind() == reflect.String {
+				values := make([]string, rv.Len())
+				for i := range values {
+					values[i] = egress.MaskSentinels(rv.Index(i).String())
+				}
+				return slog.AnyValue(values)
+			}
 			return v
 		}
 		return slog.StringValue(Redacted + " struct")

@@ -20,6 +20,15 @@ func TestRun_RestoresAndReportsGap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	sourceConnection, err := src.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := sourceConnection.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	if _, err := embassydb.Migrate(ctx, src); err != nil {
 		t.Fatal(err)
 	}

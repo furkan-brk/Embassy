@@ -5,7 +5,7 @@ Demo, katalogdan üretilen `embassy-two-node` profiliyle kalkar (`dev/deployment
 - **embassy-node-b** (Kuzey Logistics): WMS araçları ve yerel AI ile sağlayıcı düğüm.
 - **embassy-node-a** (NovaRetail): yalnız istek yapan düğüm, yerel LLM yok (K-12).
 - **wms-sim**: sentetik WMS (F-FND-07).
-- **ollama**: yerel model. Hiçbir portu host'a açılmaz.
+- **ollama**: yerel model. Hiçbir portu host'a açılmaz. Ollama varsayılan olarak araç çağrısını destekleyen `qwen2.5:1.5b` modelini indirir ve düğümün `EMBASSY_LLM_MODEL` takma adıyla sunar. `OLLAMA_PULL_MODEL` indirilecek modeli seçer.
 - **hardhat** (isteğe bağlı): yerel zincir.
 
 Düğümler ayrı iç ağlarda (`net-a`, `net-b`) çalışır ve birbirine `peer-net` üzerinden ulaşır.

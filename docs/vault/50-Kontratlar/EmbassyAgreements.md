@@ -18,6 +18,7 @@ etiketler: [kontrat, blockchain, federasyon, embassy]
 | `requestCancellation` (Active) | iki taraf | kendi officer'ı — karar 4; iki istek 14 gün içindeyse iptal |
 | `anchorReport` | provider node | provider officer — `ReportApproval(id, reportId, contentHash, deadline)` |
 | `confirmReceipt` / `disputeReport` | requester node | imza yok (hash eşleşmesi nesnel) |
+| `manuallyDisputeReport` | requester node | requester officer — `ManualDispute(agreementId, reportId, reasonHash, deadline)` |
 | `anchorAuditHead(index, head)` | her node | imza yok; index artmalı |
 
 Kontrol sırası: node aktif → doğru taraf → deadline → `ECDSA.recover` (yüksek-s reddedilir) → `isOfficer` → durum. Olaylarda imzalayan officer'ın adresi yayınlanır.
@@ -26,6 +27,7 @@ Kontrol sırası: node aktif → doğru taraf → deadline → `ECDSA.recover` (
 
 - K-04: rapor yalnız `Active` ve `block.timestamp < validUntil` iken anchor'lanır, ek süre yok.
 - K-05: zincirdeki sayaç **onaylanan alındılar**; `maxRuns`'a ulaşınca `Fulfilled`.
+- Manuel itiraz, kesinleşmiş alındıdan sonra rapor başına bir kez açılır. Gerekçe hash'i ve Officer adresi `ReportManuallyDisputed` olayından `embassy_manual_disputes` tablosuna yansır. Anchor durumu, onaylanan alındı sayısı ve anlaşma durumu korunur.
 - K-11: `reportId` imzalı mesajın içinde.
 - Tekrar koruması nonce'suz: imzalar `agreementId` (+ `reportId`) ve deadline'a bağlı, durum makinesi aynı geçişi tekrarlamaz.
 - `pause()` yalnız yeni taahhütleri (propose, accept, anchor) keser.

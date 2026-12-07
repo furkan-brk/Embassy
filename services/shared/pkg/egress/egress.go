@@ -26,6 +26,7 @@ const (
 	KindTCKN           = "tckn"
 	KindIBAN           = "iban"
 	KindCard           = "card"
+	KindSentinel       = "sentinel"
 	KindForbiddenField = "forbidden_field"
 	KindGroupTooSmall  = "group_too_small"
 	KindTooLarge       = "too_large"
@@ -41,7 +42,8 @@ type Finding struct {
 func (f Finding) String() string { return f.Path + ": " + f.Kind }
 
 var (
-	reEmail = regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}`)
+	reEmail    = regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}`)
+	reSentinel = regexp.MustCompile(`(?i)SNTL-[a-f0-9]{16}`) // WMS privacy probe marker
 	// IBAN: country + check digits + 11..30 alphanumerics, spaces allowed.
 	reIBAN = regexp.MustCompile(`\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){2,7}(?:\s?[A-Z0-9]{1,4})?\b`)
 	reCard = regexp.MustCompile(`\b(?:\d[ -]?){12,18}\d\b`)
@@ -144,12 +146,16 @@ type detector struct {
 // Order matters: IBAN before card before TCKN before phone, so one value is
 // reported once, as its most specific kind.
 var detectors = []detector{
+	{KindSentinel, reSentinel, nil},
 	{KindEmail, reEmail, nil},
 	{KindIBAN, reIBAN, ValidIBAN},
 	{KindCard, reCard, ValidLuhn},
 	{KindTCKN, reTCKN, ValidTCKN},
 	{KindPhone, rePhone, func(s string) bool { n := len(digitsOnly(s)); return n == 10 || n == 11 || n == 12 || n == 14 }},
 }
+
+// MaskSentinels removes WMS privacy probe markers from diagnostic text.
+func MaskSentinels(s string) string { return reSentinel.ReplaceAllString(s, "[MASKED:sentinel]") }
 
 // DetectText returns the kinds of personal data found in s (each kind once).
 func DetectText(s string) []string {
@@ -244,7 +250,10 @@ func ScanJSON(data []byte, r Rules) []Finding {
 			}
 			sort.Strings(keys)
 			for _, k := range keys {
-				p := path + "." + k
+				p := path + "." + MaskSentinels(k)
+				if reSentinel.MatchString(k) {
+					out = append(out, Finding{p, KindSentinel})
+				}
 				if forb[strings.ToLower(k)] {
 					out = append(out, Finding{p, KindForbiddenField})
 				}
@@ -293,8 +302,12 @@ func ScanCSV(data []byte, delimiter rune, r Rules) []Finding {
 	countCol := -1
 	for i, h := range head {
 		name := strings.ToLower(strings.TrimSpace(h))
+		path := "header." + MaskSentinels(h)
+		if reSentinel.MatchString(h) {
+			out = append(out, Finding{path, KindSentinel})
+		}
 		if forb[name] {
-			out = append(out, Finding{"header." + h, KindForbiddenField})
+			out = append(out, Finding{path, KindForbiddenField})
 		}
 		if name == cf {
 			countCol = i
@@ -304,7 +317,7 @@ func ScanCSV(data []byte, delimiter rune, r Rules) []Finding {
 		for ci, cell := range row {
 			col := strconv.Itoa(ci)
 			if ci < len(head) {
-				col = head[ci]
+				col = MaskSentinels(head[ci])
 			}
 			p := fmt.Sprintf("row[%d].%s", ri+1, col)
 			for _, k := range DetectText(cell) {

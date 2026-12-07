@@ -376,6 +376,21 @@ func (p *AnchorPort) DisputeReport(ctx context.Context, agreementID, reportID, c
 	return p.enqueue(ctx, "dispute_report", normHex32(aid)+":"+normHex32(rid), in)
 }
 
+// ManuallyDisputeReport queues a signed Officer dispute idempotently per report.
+func (p *AnchorPort) ManuallyDisputeReport(ctx context.Context, agreementID, reportID, reasonHash, deadline, signature string) (string, error) {
+	in := AgreementWriteInput{Op: AgreementOpManualDispute, AgreementID: agreementID, ReportID: reportID,
+		ReasonHash: reasonHash, Deadline: deadline, Signature: signature}
+	aid, err := in.hash("agreementId", agreementID, false)
+	if err != nil {
+		return "", err
+	}
+	rid, err := in.hash("reportId", reportID, false)
+	if err != nil {
+		return "", err
+	}
+	return p.enqueue(ctx, "manual_dispute", normHex32(aid)+":"+normHex32(rid), in)
+}
+
 // TaskStatus returns the persisted ChainTask or embassyports.ErrNotFound.
 func (p *AnchorPort) TaskStatus(ctx context.Context, taskID string) (embassyports.ChainTask, error) {
 	return p.store.Get(ctx, taskID)

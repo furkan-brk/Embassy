@@ -29,6 +29,7 @@ const ReportSchemaVersion = 1
 type ReportState string
 
 const (
+	StateReportRunning         ReportState = "running"
 	StateReportPendingApproval ReportState = "pending_approval"
 	StateReportRejected        ReportState = "rejected"
 	StateReportApproved        ReportState = "approved"
@@ -49,6 +50,7 @@ const (
 
 // Failure reasons carried in Report.FailureReason.
 const (
+	FailInterrupted  = "interrupted"   // the node restarted during the run (F-EXE-11)
 	FailToolErrors   = "tool_errors"   // 3 consecutive tool errors (F-EXE-03)
 	FailTurnTimeout  = "turn_timeout"  // a model turn timed out twice (F-EXE-03)
 	FailModelError   = "model_error"   // the model call failed
@@ -63,6 +65,7 @@ const MaxRunTurns = 5
 // Run outcomes carried in Report.Status (distinct from ReportState, which
 // tracks approval/delivery rather than whether the run itself worked).
 const (
+	StatusRunning = "running"
 	StatusSuccess = "success"
 	StatusFailed  = "failed"
 )

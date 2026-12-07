@@ -140,7 +140,8 @@ func TestEmbassyExecutionPortTriggerRunsInBackground(t *testing.T) {
 
 func TestEmbassyDeliveryPortOutboxAndRetry(t *testing.T) {
 	store := newTestReportStore(t)
-	p := NewEmbassyPorts(EmbassyPortsConfig{Store: store})
+	audit := NewMemoryAuditRecorder()
+	p := NewEmbassyPorts(EmbassyPortsConfig{Store: store, Audit: audit})
 	ctx := context.Background()
 
 	out, err := p.Delivery.ListOutbox(ctx)
@@ -162,6 +163,10 @@ func TestEmbassyDeliveryPortOutboxAndRetry(t *testing.T) {
 	}
 	if _, err := p.Delivery.RetryOutbox(ctx, "0xop", "nope"); catalogCode(err) != ErrCodeNotFound {
 		t.Fatalf("retry of missing err = %v, want NOT_FOUND", err)
+	}
+	events := audit.Events()
+	if len(events) != 1 || events[0].EventType != embassy.AuditOutboxRetried || events[0].Actor != "0xop" || events[0].PayloadRefs["envelope_id"] != "rep-dead" {
+		t.Fatalf("retry audit events = %+v", events)
 	}
 }
 

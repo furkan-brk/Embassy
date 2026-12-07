@@ -9,7 +9,9 @@ import (
 	"github.com/agenttale/embassy-service/embassyjobs"
 	"github.com/agenttale/mcpbase-service/gateway"
 	"github.com/agenttale/shared/pkg/chaintq"
+	"github.com/agenttale/shared/pkg/embassydb"
 	"github.com/agenttale/shared/pkg/embassyfed"
+	"github.com/agenttale/shared/pkg/models"
 	"github.com/ethereum/go-ethereum/common"
 )
 
@@ -25,6 +27,8 @@ func jobsError(err error) error {
 	switch {
 	case err == nil:
 		return nil
+	case errors.Is(err, embassyjobs.ErrOfficerRequired):
+		return gateway.NewCatalogError(gateway.ErrCodeNotOfficer, "recipient Officer signature required")
 	case errors.As(err, &le):
 		code := gateway.ErrCodeConflict
 		switch le.Status {
@@ -44,7 +48,9 @@ func jobsError(err error) error {
 		return gateway.NewCatalogError(gateway.ErrCodeBadRequest, err.Error())
 	case errors.Is(err, embassyjobs.ErrConflict):
 		return gateway.NewCatalogError(gateway.ErrCodeConflict, err.Error())
-	case errors.Is(err, embassyjobs.ErrNotFound):
+	case errors.Is(err, embassyjobs.ErrUnavailable):
+		return gateway.NewCatalogError(gateway.ErrCodeServiceUnavailable, err.Error())
+	case errors.Is(err, embassyjobs.ErrNotFound), errors.Is(err, embassydb.ErrNotFound):
 		return gateway.NewCatalogError(gateway.ErrCodeNotFound, err.Error())
 	}
 	return fedError(err)
@@ -230,7 +236,31 @@ func (p *fedPorts) DecideJob(ctx context.Context, actor, id string, req map[stri
 	if !ok {
 		return nil, gateway.NewCatalogError(gateway.ErrCodeBadRequest, "approve (bool) is required")
 	}
-	row, err := j.engine.Decide(ctx, actor, uint(rowID), approve, uint8(num(req, "reason")))
+	details, err := embassydb.NewJobs(j.jobs.DB).Get(ctx, uint(rowID), models.EmbassyJobIn)
+	if err != nil {
+		return nil, jobsError(err)
+	}
+	var decision embassyjobs.OfficerDecisionRequest
+	if err := decode(req, &decision); err != nil {
+		return nil, err
+	}
+	if _, exists := req["reason"]; exists {
+		var legacy struct {
+			Reason uint8 `json:"reason"`
+		}
+		if err := decode(req, &legacy); err != nil {
+			return nil, err
+		}
+		decision.ReasonCode = legacy.Reason
+	}
+	challenge, err := j.decisions.Verify(ctx, actor, details, approve, decision)
+	if err != nil {
+		return nil, jobsError(err)
+	}
+	if challenge != nil {
+		return toMap(challenge), nil
+	}
+	row, err := j.engine.DecideNote(ctx, actor, uint(rowID), approve, decision.ReasonCode, decision.Note)
 	if err != nil {
 		return nil, jobsError(err)
 	}

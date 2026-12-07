@@ -645,7 +645,25 @@ erDiagram
     bigint block_number
     integer log_index
   }
+  embassy_lore_chunks {
+    text report_id PK,FK
+    integer chunk_no PK
+    text agreement_id
+    text content_hash
+    integer template_version
+    bigint received_at
+    text content
+  }
+  embassy_manual_disputes {
+    text agreement_id PK
+    text report_id PK
+    text requester
+    text officer
+    text reason_hash
+    text tx_hash
+  }
+  embassy_inbound_reports ||--o{ embassy_lore_chunks : "report_id"
 ```
 
-_41 tables · schema version 8 · types as the SQLite test dialect renders them; Postgres types are in the migration files._
+_43 tables · schema version 10 · types as the SQLite test dialect renders them; Postgres types are in the migration files._
 <!-- schema:end -->

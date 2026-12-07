@@ -50,6 +50,23 @@ func TestDetectAndMask(t *testing.T) {
 	}
 }
 
+func TestWMSSentinelKeysAndValues(t *testing.T) {
+	const marker = "SNTL-5f3c1e9a7b2d4c60"
+	for name, findings := range map[string][]Finding{
+		"json": ScanJSON([]byte(`{"`+marker+`":"`+marker+`"}`), Rules{}),
+		"csv":  ScanCSV([]byte(marker+"\n"+marker+"\n"), ',', Rules{}),
+	} {
+		if len(findings) != 2 || findings[0].Kind != KindSentinel || findings[1].Kind != KindSentinel {
+			t.Errorf("%s findings = %+v", name, findings)
+		}
+		for _, f := range findings {
+			if strings.Contains(f.Path, marker) {
+				t.Errorf("%s finding contains the marker: %+v", name, f)
+			}
+		}
+	}
+}
+
 // F-EXE-06: every rule, and no finding ever carries the value.
 func TestScanJSONAndCSV_NoValues(t *testing.T) {
 	const sentinel = "sentinel-7f3a@leak.example"

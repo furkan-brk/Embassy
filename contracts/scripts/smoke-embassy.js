@@ -192,14 +192,33 @@ async function main() {
   await send("anchorReport", agreements.connect(B).anchorReport(agreementId, reportId, contentHash, FAR,
     await sign(offB, "ReportApproval", { agreementId, reportId, contentHash, deadline: FAR })));
   const confirmed = await send("confirmReceipt", agreements.connect(A).confirmReceipt(agreementId, reportId));
-  const status = (await agreements.agreements(agreementId)).status;
-  if (status !== 5n) throw new Error(`agreement status ${status}, expected Fulfilled (5)`);
+  await waitFinalized(confirmed.blockNumber);
+  const reasonHash = h("smoke-schema-violations");
+  const disputeSignature = await offA.signTypedData(dom, {
+    ManualDispute: [
+      { name: "agreementId", type: "bytes32" },
+      { name: "reportId", type: "bytes32" },
+      { name: "reasonHash", type: "bytes32" },
+      { name: "deadline", type: "uint256" },
+    ],
+  }, { agreementId, reportId, reasonHash, deadline: FAR });
+  const disputed = await send("manuallyDisputeReport", agreements.connect(A).manuallyDisputeReport(
+    agreementId, reportId, reasonHash, FAR, disputeSignature));
+  const snapshot = await agreements.agreements(agreementId);
+  if (snapshot.status !== 5n || snapshot.confirmed !== 1n) {
+    throw new Error("manual dispute changed the finalized receipt count or agreement status");
+  }
 
-  const fin = await waitFinalized(confirmed.blockNumber);
+  const fin = await waitFinalized(disputed.blockNumber);
   const logs = await jobs.queryFilter(jobs.filters.JobCompleted(jobId, A.address, B.address), done.blockNumber, "finalized");
   if (logs.length !== 1) throw new Error(`expected 1 finalized JobCompleted log, got ${logs.length}`);
   const receipts = await agreements.queryFilter(agreements.filters.ReceiptConfirmed(agreementId), confirmed.blockNumber, "finalized");
   if (receipts.length !== 1) throw new Error(`expected 1 finalized ReceiptConfirmed log, got ${receipts.length}`);
+  const disputes = await agreements.queryFilter(agreements.filters.ReportManuallyDisputed(agreementId, reportId),
+    disputed.blockNumber, "finalized");
+  if (disputes.length !== 1 || disputes[0].args.reasonHash !== reasonHash) {
+    throw new Error("expected one finalized ReportManuallyDisputed for the signed reason hash");
+  }
   const state = (await jobs.jobs(jobId)).state;
   if (state !== 5n) throw new Error(`job state ${state}, expected Completed (5)`);
   console.log(`\n  ✓ JobCompleted read at finalized block ${fin} (event block ${done.blockNumber})`);

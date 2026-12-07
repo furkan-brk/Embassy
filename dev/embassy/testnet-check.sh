@@ -60,7 +60,7 @@ else
   CHAIN_ID=10143
   KEY_VAR="${KEY_VAR:-DEPLOYER_PRIVATE_KEY}"
   if [[ -z "${DEPLOYER_PRIVATE_KEY:-}" ]]; then
-    for f in ${ENV_FILE:-} "$CONTRACTS/.env" "$ROOT/.env"; do
+    for f in "${ENV_FILE:-}" "$CONTRACTS/.env" "$ROOT/.env"; do
       DEPLOYER_PRIVATE_KEY="$(dotenv_get "$f" "$KEY_VAR" || true)"
       [[ -n "$DEPLOYER_PRIVATE_KEY" ]] && break
     done
@@ -70,6 +70,10 @@ else
     exit 1
   fi
   [[ "$DEPLOYER_PRIVATE_KEY" == 0x* ]] || DEPLOYER_PRIVATE_KEY="0x$DEPLOYER_PRIVATE_KEY"
+  if [[ ! "$DEPLOYER_PRIVATE_KEY" =~ ^0x[0-9a-fA-F]{64}$ ]]; then
+    echo "$KEY_VAR must be a funded 32-byte hex private key." >&2
+    exit 1
+  fi
   export MONAD_RPC_URL="$RPC"
   TIMEOUT_SCALE=6
 fi
@@ -109,15 +113,23 @@ say "addresses: registry $REG  jobs $JOBS  agreements $AGR  (start block $START)
 export EMBASSY_REGISTRY_ADDRESS="$REG" EMBASSY_JOBS_ADDRESS="$JOBS" EMBASSY_AGREEMENTS_ADDRESS="$AGR" EMBASSY_LISTENER_START_BLOCK="$START"
 
 # 2. Throwaway wallets (keys only in a temp file, deleted on exit).
-WALLETS="$(npath "$(mktemp)")"
-trap 'rm -f "$WALLETS"' EXIT
+WALLET_TEMP="$(mktemp)" || exit 1
+trap 'rm -f "$WALLET_TEMP"' EXIT
+WALLETS="$(npath "$WALLET_TEMP")"
 WALLET_GAS="$WALLET_GAS" NODE_COUNT=4 WALLETS_OUT="$WALLETS" npx hardhat run scripts/testnet-wallets.js --network "$NET" 2>&1 | tee -a "$SUMMARY"
-result "fund throwaway wallets" "${PIPESTATUS[0]}"
-wkey() { node -e "const w=require(process.argv[1]);process.stdout.write(w.wallets[process.argv[2]].privateKey)" "$WALLETS" "$1"; }
-NODE_FUND_WEI="$(node -e "process.stdout.write(require(process.argv[1]).nodeFundWei)" "$WALLETS")"
+fund_rc="${PIPESTATUS[0]}"
+result "fund throwaway wallets" "$fund_rc"
+[[ "$fund_rc" -eq 0 ]] || exit 1
+wkey() {
+  node -e 'const w=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8"));process.stdout.write(w.wallets[process.argv[2]].privateKey)' "$WALLETS" "$1"
+}
+NODE_FUND_WEI="$(node -e 'const w=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8"));process.stdout.write(w.nodeFundWei)' "$WALLETS")" || exit 1
+SMOKE_KEY="$(wkey smoke)" || exit 1
+BENCH_REQUESTER_KEY="$(wkey benchReq)" || exit 1
+BENCH_PROVIDER_KEY="$(wkey benchProv)" || exit 1
 
 # 3. Smoke: register ×2, re-register, link + job, officers, agreement round trip, finalized logs.
-SMOKE_SECOND_PRIVATE_KEY="$(wkey smoke)" npx hardhat run scripts/smoke-embassy.js --network "$NET" 2>&1 | tee -a "$SUMMARY"
+SMOKE_SECOND_PRIVATE_KEY="$SMOKE_KEY" npx hardhat run scripts/smoke-embassy.js --network "$NET" 2>&1 | tee -a "$SUMMARY"
 result "smoke-embassy.js" "${PIPESTATUS[0]}"
 
 # 4. Two vault-wallet nodes end to end through the single-signer queue.
@@ -132,7 +144,7 @@ result "two nodes: setup, audit head, agreement → report → receipt" "$rc"
 
 # 5. 100 transactions through the chain client, p95 < 30 s (NFR-P3).
 cd "$ROOT/services/shared" || exit 1
-EMBASSY_HARDHAT_RPC="$RPC" EMBASSY_BENCH_CHAIN_ID="$CHAIN_ID" EMBASSY_BENCH_KEYS="$(wkey benchReq),$(wkey benchProv)" \
+EMBASSY_HARDHAT_RPC="$RPC" EMBASSY_BENCH_CHAIN_ID="$CHAIN_ID" EMBASSY_BENCH_KEYS="$BENCH_REQUESTER_KEY,$BENCH_PROVIDER_KEY" \
   go test -count=1 -timeout 60m -v -run 'TestHardhat_100Tx_P95Under30s$' ./pkg/chaintq/ 2>&1 \
   | grep -E '^(=== RUN|--- |ok|FAIL)|p95|_test.go:[0-9]+:' | tee "$ROOT/dev/embassy/.go-step.log" | tee -a "$SUMMARY"
 rc=${PIPESTATUS[0]}; grep -q -- '--- SKIP' "$ROOT/dev/embassy/.go-step.log" && rc=1

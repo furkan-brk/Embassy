@@ -215,6 +215,9 @@ func main() {
 		}
 		runner := embassy.NewRunner(provider, h, runnerStore, rcfg.MaxToolTurns, rcfg.RunnerAutoApprove)
 		node.wireRunner(runnerStore, runner, cloudProvider(provider, rcfg.LLMBaseURL))
+		if err := runner.RecoverInterrupted(context.Background()); err != nil {
+			log.Fatalf("embassy: recover interrupted runs: %v", err)
+		}
 		if node.gate != nil {
 			wireToolCaller(runner, runnerStore, node.gate, h, node.jobScope)
 		}

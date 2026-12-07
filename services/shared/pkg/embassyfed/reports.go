@@ -356,6 +356,10 @@ func (s *Service) DeliverReport(ctx context.Context, req DeliverRequest) (embass
 }
 
 func (s *Service) reportAAD(agreementID, uid, contentHash string, keyVersion uint32) (embassycrypto.ReportAAD, error) {
+	return s.reportAADForID(agreementID, ReportID32(uid), contentHash, keyVersion)
+}
+
+func (s *Service) reportAADForID(agreementID string, reportID [32]byte, contentHash string, keyVersion uint32) (embassycrypto.ReportAAD, error) {
 	d, err := s.domain()
 	if err != nil {
 		return embassycrypto.ReportAAD{}, err
@@ -369,7 +373,7 @@ func (s *Service) reportAAD(agreementID, uid, contentHash string, keyVersion uin
 		return embassycrypto.ReportAAD{}, err
 	}
 	return embassycrypto.ReportAAD{ChainID: d.ChainID, Agreements: d.VerifyingContract, AgreementID: aid,
-		ReportID: ReportID32(uid), ReportHash: ch, ToKeyVersion: keyVersion}, nil
+		ReportID: reportID, ReportHash: ch, ToKeyVersion: keyVersion}, nil
 }
 
 // InboundReport is a received report (embassy_inbound_reports).
@@ -510,6 +514,11 @@ func (s *Service) onReportDeliver(ctx context.Context, m embassyports.PeerMessag
 		"recomputed_hash": recomputed, "anchored_hash": anchored, "violations": fmt.Sprint(len(res.Violations))}
 	s.audit(ctx, EvReportReceived, addr(m.FromNode), refs)
 	s.settleInbound(ctx, b.AgreementID, b.ReportUID, rid, status, recomputed)
+	if r.LoreEnabled && status == InboundVerified {
+		if _, err := s.indexLore(ctx, row, plain, format); err != nil {
+			s.audit(ctx, "REPORT_LORE_INDEX_FAILED", s.self(), map[string]string{"report_id": rid, "agreement_id": r.AgreementID})
+		}
+	}
 	return "", nil
 }
 

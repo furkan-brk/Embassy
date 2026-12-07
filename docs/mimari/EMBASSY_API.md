@@ -74,9 +74,9 @@ does not allow it, `503` job engine unavailable.
 | POST | `/api/v1/embassy/jobs` | any wallet | `{peer, tool: "<toolset>/<tool>", args?: {}, wait_seconds?: 0..120}` |
 | GET | `/api/v1/embassy/me` | any wallet | → `{"operator": bool}` (whether the signed-in wallet is a node operator; use instead of probing an operator-only endpoint for a 403) |
 | GET | `/api/v1/embassy/jobs` | any wallet | `?direction=out\|in&state=<state>&limit=1..200&before=<id>` (default 50, newest first) |
-| GET | `/api/v1/embassy/jobs/:id` | owner (out) / operator (in) | — |
+| GET | `/api/v1/embassy/jobs/:id` | owner (out) / operator or Officer (in) | — |
 | POST | `/api/v1/embassy/jobs/:id/cancel` | owner of an outbound job | — (only `submitted\|creating\|open`) |
-| POST | `/api/v1/embassy/jobs/:id/approve` | operator | `{note?}` |
+| POST | `/api/v1/embassy/jobs/:id/approve` | recipient Officer | `{note?, deadline?, signature?}` |
 | POST | `/api/v1/embassy/jobs/:id/reject` | operator | `{reason_code?: 0..8 (0/absent → 5), note?}` |
 
 - POST without `wait_seconds` → `202` + the job row; with it → `200` + `JobView` once
@@ -86,11 +86,9 @@ does not allow it, `503` job engine unavailable.
 - `POST …/cancel` → `202 {"id", "status": "cancel requested"}`; the cancel travels as a
   Temporal signal, so watch the row (`state` → `cancelled`). `409` once the job is past
   `open` (accepted/running/terminal); `404` for a job that is not yours.
-- Visibility: a wallet sees only its own **outbound** jobs; inbound jobs are
-  operator-only (`direction=in` returns `[]` for others).
-- approve/reject → `202 {"id", "status": "decision sent"}`; `409` unless the job is
-  inbound and `waiting_approval`. The verdict travels as a Temporal signal; watch the row.
-  `note` (≤500 chars) goes to the audit trail only — never to the chain or the peer.
+- A wallet sees its own outbound jobs. Node operators and finalized Registry Officers can read inbound jobs.
+- An unsigned approve/reject returns `200` with `digest`, `deadline`, and `typed_data` for the recipient Officer. Submit the same verdict, reason and note with the returned deadline and signature. The JWT wallet and signer must match.
+- A signed decision returns `202 {"id", "status": "decision sent"}` after the Temporal workflow accepts it. The workflow accepts one decision while the job is in `waiting_approval`. The REST endpoint returns `409` outside that state. The optional note (up to 500 bytes) goes to the local audit trail.
 
 **`JobView`** (list returns `{"jobs": [JobView]}`):
 

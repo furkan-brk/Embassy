@@ -518,13 +518,20 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 		dr.respond(w, r, http.StatusOK, res, err)
 		return
 	}
+	if cleanPath == "/api/v1/inbound/lore/search" && method == http.MethodGet {
+		w.Header().Set("Cache-Control", "no-store")
+		res, err := dr.ports.Delivery.SearchInboundLore(r.Context(), r.URL.Query().Get("q"))
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
 	if id, ok := extractSingleParam("/api/v1/inbound/{id}", cleanPath); ok && method == http.MethodGet {
 		res, err := dr.ports.Delivery.GetInbound(r.Context(), id)
 		dr.respond(w, r, http.StatusOK, res, err)
 		return
 	}
 	if id, ok := extractSingleParam("/api/v1/inbound/{id}/download", cleanPath); ok && method == http.MethodGet {
-		res, err := dr.ports.Delivery.DownloadInbound(r.Context(), id)
+		w.Header().Set("Cache-Control", "no-store")
+		res, err := dr.ports.Delivery.DownloadInbound(r.Context(), actor, id)
 		dr.respond(w, r, http.StatusOK, res, err)
 		return
 	}

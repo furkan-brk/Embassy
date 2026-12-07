@@ -225,6 +225,10 @@ func (p *Projector) apply(tx *gorm.DB, ev interface{}, l types.Log) (bool, error
 		}
 		return false, exec(`UPDATE `+agr+` SET confirmed = ? WHERE agreement_id = ? AND confirmed < ?`,
 			e.Confirmed, h32(e.AgreementID), e.Confirmed)
+	case *chain.ReportManuallyDisputedEvent:
+		return false, exec(`INSERT INTO embassy_manual_disputes (agreement_id, report_id, requester, officer, reason_hash, tx_hash)
+			VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (agreement_id, report_id) DO NOTHING`,
+			h32(e.AgreementID), h32(e.ReportID), addr(e.Requester), addr(e.Officer), h32(e.ReasonHash), txh)
 	case *chain.ReportDisputedEvent:
 		return false, exec(`UPDATE embassy_chain_anchors SET state = 'disputed', computed_hash = ?, block_number = ?, log_index = ?
 			WHERE agreement_id = ? AND report_id = ? AND `+guard("embassy_chain_anchors"),

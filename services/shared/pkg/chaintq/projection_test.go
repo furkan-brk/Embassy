@@ -117,6 +117,7 @@ const agreementEventsABI = `[
  {"type":"event","name":"ReportAnchored","inputs":[{"type":"bytes32","name":"agreementId","indexed":true},{"type":"bytes32","name":"reportId","indexed":true},{"type":"address","name":"provider","indexed":true},{"type":"bytes32","name":"contentHash"},{"type":"address","name":"officer"}]},
  {"type":"event","name":"ReceiptConfirmed","inputs":[{"type":"bytes32","name":"agreementId","indexed":true},{"type":"bytes32","name":"reportId","indexed":true},{"type":"address","name":"requester","indexed":true},{"type":"uint32","name":"confirmed"}]},
  {"type":"event","name":"ReportDisputed","inputs":[{"type":"bytes32","name":"agreementId","indexed":true},{"type":"bytes32","name":"reportId","indexed":true},{"type":"address","name":"requester","indexed":true},{"type":"bytes32","name":"computedHash"}]},
+ {"type":"event","name":"ReportManuallyDisputed","inputs":[{"type":"bytes32","name":"agreementId","indexed":true},{"type":"bytes32","name":"reportId","indexed":true},{"type":"address","name":"requester","indexed":true},{"type":"address","name":"officer"},{"type":"bytes32","name":"reasonHash"}]},
  {"type":"event","name":"AuditHeadAnchored","inputs":[{"type":"address","name":"node","indexed":true},{"type":"uint64","name":"index"},{"type":"bytes32","name":"headHash"}]}
 ]`
 
@@ -128,7 +129,8 @@ func TestProjection_TopicsMatchChainPackage(t *testing.T) {
 	require.Equal(t, chain.TopicReceiptConfirmed, agr.Events["ReceiptConfirmed"].ID)
 	p := &Projector{Registry: regAddr, Agreements: agrAddr}
 	require.Equal(t, []common.Address{regAddr, agrAddr}, p.Addresses())
-	require.Len(t, p.Topics(), 17)
+	require.Equal(t, chain.TopicReportManuallyDisputed, agr.Events["ReportManuallyDisputed"].ID)
+	require.Len(t, p.Topics(), 18)
 }
 
 func TestProjection_FullLifecycleExactlyOnce(t *testing.T) {
@@ -148,6 +150,7 @@ func TestProjection_FullLifecycleExactlyOnce(t *testing.T) {
 			rid := crypto.Keccak256Hash([]byte("report"))
 			rid2 := crypto.Keccak256Hash([]byte("report-2"))
 			ch1 := crypto.Keccak256Hash([]byte("content"))
+			reason := crypto.Keccak256Hash([]byte("reason"))
 			logs := []types.Log{
 				m.log(regAddr, reg, "NodeOwnerBound", 10, []common.Hash{at(nodeA), at(ownerA)}),
 				m.log(regAddr, reg, "OfficerSet", 11, []common.Hash{at(nodeA), at(offA)}, true, big.NewInt(1)),
@@ -158,13 +161,14 @@ func TestProjection_FullLifecycleExactlyOnce(t *testing.T) {
 				m.log(agrAddr, agr, "ReceiptConfirmed", 15, []common.Hash{id, rid, at(nodeA)}, uint32(1)),
 				m.log(agrAddr, agr, "ReportAnchored", 16, []common.Hash{id, rid2, at(nodeB)}, ch1, offB),
 				m.log(agrAddr, agr, "ReportDisputed", 17, []common.Hash{id, rid2, at(nodeA)}, crypto.Keccak256Hash([]byte("x"))),
+				m.log(agrAddr, agr, "ReportManuallyDisputed", 18, []common.Hash{id, rid, at(nodeA)}, offA, reason),
 			}
 			for _, l := range logs {
 				require.NoError(t, p.Handle(ctx, l))
 			}
 			cp, err := bus.GetCheckpoint(ctx)
 			require.NoError(t, err)
-			require.EqualValues(t, 17, cp, "GetCheckpoint is the highest published block")
+			require.EqualValues(t, 18, cp, "GetCheckpoint is the highest published block")
 			// Replay the whole window (a crash between handler and checkpoint): nothing changes.
 			for _, l := range logs {
 				require.NoError(t, p.Handle(ctx, l))
@@ -197,6 +201,13 @@ func TestProjection_FullLifecycleExactlyOnce(t *testing.T) {
 			db.Raw(`SELECT state FROM embassy_chain_anchors WHERE agreement_id = ? ORDER BY block_number`, h32(id)).Scan(&states)
 			require.Equal(t, []string{"confirmed", "disputed"}, states)
 
+			var dispute struct{ Officer, ReasonHash, TxHash string }
+			require.NoError(t, db.Raw(`SELECT officer, reason_hash, tx_hash FROM embassy_manual_disputes
+				WHERE agreement_id = ? AND report_id = ?`, h32(id), h32(rid)).Scan(&dispute).Error)
+			require.Equal(t, addr(offA), dispute.Officer)
+			require.Equal(t, h32(reason), dispute.ReasonHash)
+			require.NotEmpty(t, dispute.TxHash)
+
 			var n int64
 			db.Raw(`SELECT COUNT(*) FROM embassy_chain_events`).Scan(&n)
 			require.Equal(t, int64(len(logs)), n)
@@ -214,7 +225,7 @@ func TestProjection_FullLifecycleExactlyOnce(t *testing.T) {
 				}
 			}
 			require.Equal(t, []string{"NodeOwnerBound", "OfficerSet", "AgreementProposed", "AgreementAccepted",
-				"ReportAnchored", "ReceiptConfirmed", "ReportAnchored", "ReportDisputed"}, got)
+				"ReportAnchored", "ReceiptConfirmed", "ReportAnchored", "ReportDisputed", "ReportManuallyDisputed"}, got)
 			select {
 			case ev := <-ch:
 				t.Fatalf("replay published %s again", ev.Event)

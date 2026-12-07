@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/agenttale/shared/pkg/embassyports"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
+	"github.com/stretchr/testify/require"
 )
 
 // Report writes of the fake chain: mirrored into every node's projection
@@ -160,6 +162,9 @@ func TestReports_ApproveAnchorDeliverVerify(t *testing.T) {
 	}
 
 	// F-DLV-04/06/07: delivered over the signed peer API, verified, confirmed.
+	if _, err := a.svc.SetLore(ctx, "officer", agr, true); err != nil {
+		t.Fatal(err)
+	}
 	ack, err := b.svc.DeliverReport(ctx, DeliverRequest{AgreementID: agr, UID: "rep-1", ContentHash: ch, Format: "json", Body: body})
 	if err != nil || !ack.Accepted {
 		t.Fatalf("deliver: %+v %v", ack, err)
@@ -170,6 +175,31 @@ func TestReports_ApproveAnchorDeliverVerify(t *testing.T) {
 	}
 	if !strings.Contains(a.events(), EvReportReceived) || !strings.Contains(a.events(), EvReceiptConfirmed) {
 		t.Fatalf("requester audit: %s", a.events())
+	}
+	got, format, err := a.svc.DownloadInbound(ctx, "officer", "0x"+in.ReportID)
+	if err != nil || format != "json" || string(got) != string(body) || !strings.Contains(a.events(), EvReportDownloaded) {
+		t.Fatalf("download: %q %q, err=%v, audit=%s", got, format, err, a.events())
+	}
+	chunks, err := a.svc.SearchLore(ctx, "SKU-1001", 5)
+	if err != nil || len(chunks) != 1 || chunks[0].ReportID != in.ReportID || chunks[0].ContentHash != ch {
+		t.Fatalf("indexed report: %+v, %v", chunks, err)
+	}
+	if err := a.svc.RemoveReportFromLore(ctx, "rep-1"); err != nil {
+		t.Fatal(err)
+	}
+	if chunks, err := a.svc.SearchLore(ctx, "SKU-1001", 5); err != nil || len(chunks) != 0 {
+		t.Fatalf("removed report returned from Lore: %+v, %v", chunks, err)
+	}
+	sealed, err := os.ReadFile(in.BlobPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sealed[len(sealed)-1] ^= 1
+	if err := os.WriteFile(in.BlobPath, sealed, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, _, err := a.svc.DownloadInbound(ctx, "officer", "rep-1"); !errors.Is(err, embassyports.ErrHashMismatch) || len(got) != 0 {
+		t.Fatalf("tampered envelope download: %q, %v", got, err)
 	}
 	// Duplicate: the earlier outcome stands, nothing new on chain.
 	calls := len(fc.calls)
@@ -195,6 +225,9 @@ func TestReports_ApproveAnchorDeliverVerify(t *testing.T) {
 	if in2.Status != InboundDisputed || in2.RecomputedHash != ch2 || in2.DisputeTx != "0xdp" {
 		t.Fatalf("dispute: %+v", in2)
 	}
+	if got, _, err := a.svc.DownloadInbound(ctx, "officer", "rep-2"); !errors.Is(err, embassyports.ErrInvalidState) || len(got) != 0 {
+		t.Fatalf("disputed report download: %q, %v", got, err)
+	}
 
 	// Violations: content matches its anchor but breaks the template.
 	bad := []byte(`{"sku":"SKU-1001","qty":"many"}`)
@@ -219,6 +252,58 @@ func TestReports_ApproveAnchorDeliverVerify(t *testing.T) {
 	if _, err := b.svc.AnchorReport(ctx, who, agr, "rep-4", ch, dl4, off.signHex(t, dg4)); !errors.Is(err, embassyports.ErrRunLimitReached) {
 		t.Fatalf("run limit: %v", err)
 	}
+}
+
+type manualDisputeQueue struct {
+	embassyports.IChainAnchorService
+	reasonHash string
+}
+
+func (q *manualDisputeQueue) ManuallyDisputeReport(_ context.Context, _, _, reasonHash, _, _ string) (string, error) {
+	q.reasonHash = reasonHash
+	return "dispute-task", nil
+}
+
+func TestManualDisputeRequiresFinalReceiptAndRequesterOfficer(t *testing.T) {
+	ctx := context.Background()
+	a, b, chain, _, agr, providerOfficer := activeAgreement(t, 1)
+	const id = "manual-dispute-report"
+	const reason = "quantity breaks the schema"
+	body := []byte(`{"sku":"SKU-1","qty":"invalid"}`)
+	hash, err := canon.ReportContentHash("json", body)
+	require.NoError(t, err)
+	digest, deadline, err := b.svc.ApprovalDigest(ctx, agr, id, hash, 0)
+	require.NoError(t, err)
+	_, err = b.svc.AnchorReport(ctx, providerOfficer.addr.Hex(), agr, id, hash, deadline, providerOfficer.signHex(t, digest))
+	require.NoError(t, err)
+	_, err = b.svc.DeliverReport(ctx, DeliverRequest{AgreementID: agr, UID: id, ContentHash: hash, Format: "json", Body: body})
+	require.NoError(t, err)
+	report, err := a.svc.Inbound(ctx, id)
+	require.NoError(t, err)
+	queue := &manualDisputeQueue{}
+	a.svc.SetAnchor(queue)
+	chain.mirror(`UPDATE embassy_chain_anchors SET state = 'anchored' WHERE report_id = ?`, report.ReportID)
+	_, err = a.svc.ManualDispute(ctx, a.officer.addr.Hex(), id, reason, 0, "")
+	require.ErrorIs(t, err, embassyports.ErrInvalidState)
+
+	chain.mirror(`UPDATE embassy_chain_anchors SET state = 'confirmed' WHERE report_id = ?`, report.ReportID)
+	challenge, err := a.svc.ManualDispute(ctx, a.officer.addr.Hex(), id, reason, 0, "")
+	require.NoError(t, err)
+	signature := a.signDigestHex(t, challenge["digest"].(string))
+	expires := challenge["deadline"].(int64)
+	_, err = a.svc.ManualDispute(ctx, b.officer.addr.Hex(), id, reason, expires, signature)
+	require.ErrorIs(t, err, ErrNotOfficer)
+	require.Empty(t, queue.reasonHash)
+	pending, err := a.svc.ManualDispute(ctx, a.officer.addr.Hex(), id, reason, expires, signature)
+	require.NoError(t, err)
+	require.Equal(t, map[string]any{"status": "pending", "taskId": "dispute-task"}, pending)
+	require.Equal(t, "0x"+hexNo0x(ReasonHash(reason)), queue.reasonHash)
+
+	chain.mirror(`INSERT INTO embassy_manual_disputes (agreement_id, report_id, requester, officer, reason_hash, tx_hash)
+		VALUES (?, ?, ?, ?, ?, ?)`, report.AgreementID, report.ReportID, a.key.addr.Hex(), a.officer.addr.Hex(), queue.reasonHash, "0xdispute")
+	finalized, err := a.svc.ManualDispute(ctx, a.officer.addr.Hex(), id, reason, expires, signature)
+	require.NoError(t, err)
+	require.Equal(t, map[string]any{"status": "confirmed", "txHash": "0xdispute"}, finalized)
 }
 
 // F-DLV-07: retry until the anchor is finalized, and the refusals.

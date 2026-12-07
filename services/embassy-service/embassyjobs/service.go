@@ -17,6 +17,8 @@ import (
 	"github.com/agenttale/shared/pkg/outbox"
 	"github.com/ethereum/go-ethereum/common"
 	"go.temporal.io/api/serviceerror"
+	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/temporal"
 	"gorm.io/gorm"
 )
 
@@ -307,6 +309,15 @@ func (s *JobsService) Decide(ctx context.Context, operator string, id uint, appr
 // DecideNote is Decide with the operator's optional note (audit only; it
 // never reaches the chain or the peer). A reject without a reason code uses 5.
 func (s *JobsService) DecideNote(ctx context.Context, operator string, id uint, approve bool, reason uint8, note string) (*models.EmbassyJob, error) {
+	return s.decideNote(ctx, operator, id, approve, reason, note, "")
+}
+
+// DecideSigned submits the signed Officer verdict through a durable workflow update.
+func (s *JobsService) DecideSigned(ctx context.Context, operator string, id uint, approve bool, req OfficerDecisionRequest) (*models.EmbassyJob, error) {
+	return s.decideNote(ctx, operator, id, approve, req.ReasonCode, req.Note, req.Signature)
+}
+
+func (s *JobsService) decideNote(ctx context.Context, operator string, id uint, approve bool, reason uint8, note, signature string) (*models.EmbassyJob, error) {
 	row, err := s.visible(ctx, operator, id, true)
 	if err != nil {
 		return nil, err
@@ -325,7 +336,11 @@ func (s *JobsService) DecideNote(ctx context.Context, operator string, id uint, 
 	}
 	op := strings.ToLower(operator)
 	sig := ApproveSignal{Approve: approve, Reason: reason, Operator: op}
-	err = s.signal(ctx, row.WorkflowID, SignalApprove, sig)
+	if signature == "" {
+		err = s.signal(ctx, row.WorkflowID, SignalApprove, sig)
+	} else {
+		err = s.submitOfficerUpdate(ctx, row.WorkflowID, signature, sig)
+	}
 	action, result := AuditJobApprove, "sent"
 	if !approve {
 		action, result = AuditJobReject, fmt.Sprintf("sent reject(%d)", reason)
@@ -347,6 +362,37 @@ func (s *JobsService) DecideNote(ctx context.Context, operator string, id uint, 
 		return nil, err
 	}
 	return row, nil
+}
+
+const OfficerDecisionUpdate = "embassy-officer-decision"
+const OfficerDecisionConflict = "embassy-officer-decision-conflict"
+
+func (s *JobsService) submitOfficerUpdate(ctx context.Context, workflowID, signature string, decision ApproveSignal) error {
+	temporalClient, ok := s.Temporal.(interface {
+		UpdateWorkflow(context.Context, client.UpdateWorkflowOptions) (client.WorkflowUpdateHandle, error)
+	})
+	if !ok || workflowID == "" {
+		return ErrUnavailable
+	}
+	update, err := temporalClient.UpdateWorkflow(ctx, client.UpdateWorkflowOptions{
+		WorkflowID: workflowID, UpdateName: OfficerDecisionUpdate,
+		UpdateID:     strings.ToLower(strings.TrimPrefix(signature, "0x")),
+		WaitForStage: client.WorkflowUpdateStageCompleted, Args: []interface{}{decision},
+	})
+	if err == nil {
+		err = update.Get(ctx, nil)
+	}
+	var notFound *serviceerror.NotFound
+	var application *temporal.ApplicationError
+	switch {
+	case err == nil:
+		return nil
+	case errors.As(err, &notFound), errors.As(err, &application) && application.Type() == OfficerDecisionConflict:
+		return ErrConflict
+	default:
+		log.Printf("[embassyjobs] Officer decision update failed for %s: %v", workflowID, err)
+		return ErrUnavailable
+	}
 }
 
 func (s *JobsService) signal(ctx context.Context, workflowID, name string, arg interface{}) error {

@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"testing"
 
@@ -25,6 +26,29 @@ func (f *fakeDecider) Decide(_ context.Context, uid string, d embassy.Decision) 
 }
 
 type fakeInbound struct{}
+
+func (fakeInbound) DownloadInbound(_ context.Context, _, _ string) ([]byte, string, error) {
+	return []byte(`{"qty":42}`), "json", nil
+}
+
+func (fakeInbound) ChunkVerifiedReport(context.Context, string, string) (embassyports.ChunkingResult, error) {
+	return embassyports.ChunkingResult{}, nil
+}
+
+func (fakeInbound) RemoveReportFromLore(context.Context, string) error { return nil }
+
+func (fakeInbound) SearchLore(context.Context, string, int) ([]embassyfed.LoreChunk, error) {
+	return []embassyfed.LoreChunk{}, nil
+}
+
+func TestRequesterCanDownloadWithoutRunner(t *testing.T) {
+	ports := NewEmbassyPorts(EmbassyPortsConfig{Inbound: fakeInbound{}})
+	got, err := ports.Delivery.DownloadInbound(context.Background(), "officer", "report-1")
+	content, _ := got["content"].(json.RawMessage)
+	if err != nil || got["format"] != "json" || string(content) != `{"qty":42}` {
+		t.Fatalf("download without a runner: %v, %v", got, err)
+	}
+}
 
 func (fakeInbound) InboundReports(context.Context, int) ([]embassyfed.InboundReport, error) {
 	ok := true

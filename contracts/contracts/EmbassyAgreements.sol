@@ -59,6 +59,8 @@ contract EmbassyAgreements is EIP712, Ownable2Step, Pausable {
         keccak256("AgreementDecision(bytes32 agreementId,bytes32 termsHash,uint8 decision,uint256 deadline)");
     bytes32 public constant REPORT_APPROVAL_TYPEHASH =
         keccak256("ReportApproval(bytes32 agreementId,bytes32 reportId,bytes32 contentHash,uint256 deadline)");
+    bytes32 public constant MANUAL_DISPUTE_TYPEHASH =
+        keccak256("ManualDispute(bytes32 agreementId,bytes32 reportId,bytes32 reasonHash,uint256 deadline)");
 
     struct Agreement {
         address requester;          // requester + validUntil + maxRuns share one slot
@@ -85,6 +87,11 @@ contract EmbassyAgreements is EIP712, Ownable2Step, Pausable {
 
     mapping(bytes32 => Agreement) public agreements;
     mapping(bytes32 => mapping(bytes32 => Anchor)) public anchors;
+    mapping(bytes32 => mapping(bytes32 => bytes32)) public manualDisputes;
+    event ReportManuallyDisputed(bytes32 indexed agreementId, bytes32 indexed reportId, address indexed requester,
+        address officer, bytes32 reasonHash);
+    error ManualDisputeExists();
+    error ReceiptNotConfirmed();
     /// @notice node => last anchored audit-log index / head hash.
     mapping(address => uint64) public lastAuditIndex;
     mapping(address => bytes32) public lastAuditHead;
@@ -319,6 +326,20 @@ contract EmbassyAgreements is EIP712, Ownable2Step, Pausable {
         if (computedHash == an.contentHash) revert HashMatches();
         an.state = AnchorState.Disputed;
         emit ReportDisputed(agreementId, reportId, msg.sender, computedHash);
+    }
+
+    /// @notice An Officer can contest a confirmed report without altering its receipt or the run counter.
+    function manuallyDisputeReport(bytes32 agreementId, bytes32 reportId, bytes32 reasonHash,
+        uint256 deadline, bytes calldata officerSig) external {
+        _requireActive(msg.sender);
+        if (msg.sender != agreements[agreementId].requester) revert WrongParty();
+        if (anchors[agreementId][reportId].state != AnchorState.Confirmed) revert ReceiptNotConfirmed();
+        if (reasonHash == bytes32(0)) revert ZeroHash();
+        if (manualDisputes[agreementId][reportId] != bytes32(0)) revert ManualDisputeExists();
+        bytes32 structHash = keccak256(abi.encode(MANUAL_DISPUTE_TYPEHASH, agreementId, reportId, reasonHash, deadline));
+        address officer = _requireOfficer(msg.sender, structHash, deadline, officerSig);
+        manualDisputes[agreementId][reportId] = reasonHash;
+        emit ReportManuallyDisputed(agreementId, reportId, msg.sender, officer, reasonHash);
     }
 
     // ── Audit head ──────────────────────────────────────────────────────────

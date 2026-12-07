@@ -665,9 +665,42 @@ paths:
           required: true
           schema:
             type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  maxLength: 1024
+                deadline:
+                  type: integer
+                  format: int64
+                signature:
+                  type: string
       responses:
         "200":
-          description: Dispute submitted
+          description: EIP-712 challenge, queued taskId, or confirmed txHash. Repeat the first request with deadline and signature to queue it.
+        "403":
+          description: The authenticated wallet must be the Requester Officer who signed the dispute
+        "409":
+          description: A finalized receipt and a report with schema violations are required
+  /api/v1/inbound/lore/search:
+    get:
+      operationId: inbound_search_lore
+      summary: Search locally indexed verified report chunks (Requester Officer)
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Up to 25 matching report chunks
   /api/v1/inbound/{id}/lore:
     post:
       operationId: inbound_add_lore
@@ -768,9 +801,35 @@ paths:
           required: true
           schema:
             type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [approve]
+              properties:
+                approve:
+                  type: boolean
+                reason_code:
+                  type: integer
+                  minimum: 0
+                  maximum: 8
+                note:
+                  type: string
+                  maxLength: 500
+                deadline:
+                  type: integer
+                  format: int64
+                signature:
+                  type: string
       responses:
         "200":
-          description: Decision queued on chain
+          description: EIP-712 challenge with digest, deadline and typed_data, or current job state after the signed decision is queued
+        "403":
+          description: A finalized recipient Officer must authenticate and sign
+        "409":
+          description: The inbound job has left waiting_approval or already has a decision pending
   /api/v1/audit:
     get:
       operationId: audit_query
