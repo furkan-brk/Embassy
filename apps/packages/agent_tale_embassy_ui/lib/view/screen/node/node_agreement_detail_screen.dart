@@ -12,6 +12,7 @@ import '../../../service/node/node_api_fed.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_agreement_widgets.dart';
 import '../../widget/node/node_role_labels.dart';
+import '../../widget/node/node_run_widgets.dart';
 import '../../widget/node/node_scope.dart';
 
 class NodeAgreementDetailScreen extends StatefulWidget {
@@ -249,6 +250,14 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
                     ),
             ),
           ..._actions(context, a),
+          if (a.isProvider &&
+              a.chainActive &&
+              !a.suspended &&
+              NodeScope.of(context).session.roles.contains(NodeRole.operator))
+            ModuleSection(
+              label: l.embassyBindTitleSection,
+              child: NodeBindPanel(agreement: a),
+            ),
         ],
       ),
     );

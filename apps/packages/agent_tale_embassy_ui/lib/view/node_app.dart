@@ -1,4 +1,4 @@
-// The Embassy node dashboard app (F-UI-01..11): its own session against the
+// The Embassy node dashboard app (F-UI-01..12): its own session against the
 // node API, one live event stream, and routes guarded by role. Mounted by
 // apps/web/lib/main_embassy.dart.
 import 'package:go_router/go_router.dart';
@@ -10,9 +10,10 @@ import 'screen/node/node_agreement_detail_screen.dart';
 import 'screen/node/node_agreements_screen.dart';
 import 'screen/node/node_audit_screen.dart';
 import 'screen/node/node_dashboard_screen.dart';
-import 'screen/node/node_home_screen.dart';
 import 'screen/node/node_login_screen.dart';
 import 'screen/node/node_propose_screen.dart';
+import 'screen/node/node_run_detail_screen.dart';
+import 'screen/node/node_runs_screen.dart';
 import 'screen/node/node_setup_screen.dart';
 import 'screen/node/node_tools_screen.dart';
 import 'widget/node/node_shell.dart';
@@ -87,7 +88,20 @@ GoRouter buildNodeRouter(NodeSession session) => GoRouter(
             ),
             GoRoute(
               path: '/runs',
-              builder: (_, __) => const NodeHomeScreen(),
+              builder: (_, state) => NodeRunsScreen(
+                assignment: int.tryParse(
+                      state.uri.queryParameters['assignment'] ?? '',
+                    ) ??
+                    0,
+              ),
+              routes: [
+                GoRoute(
+                  path: ':id',
+                  builder: (_, state) => NodeRunDetailScreen(
+                    id: state.pathParameters['id'] ?? '',
+                  ),
+                ),
+              ],
             ),
           ],
         ),
