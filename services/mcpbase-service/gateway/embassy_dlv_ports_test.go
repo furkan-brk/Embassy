@@ -102,8 +102,8 @@ func TestApprovalPort_AgreementDecisions(t *testing.T) {
 			t.Errorf("%v → %s, want %s", c.err, got, c.code)
 		}
 	}
-	// A platform report still takes the old path (the mock).
-	if res, err := p.Approval.SubmitApprovalDecision(ctx, "a", "rep-pending", map[string]any{"decision": "approve"}); err != nil || res["needsSignature"] == true {
+	// A local platform report cannot appear approved through a mock response.
+	if res, err := p.Approval.SubmitApprovalDecision(ctx, "a", "rep-pending", map[string]any{"decision": "approve"}); catalogCode(err) != ErrCodeServiceUnavailable || res != nil {
 		t.Fatalf("platform report: %v %v", res, err)
 	}
 

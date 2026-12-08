@@ -12,7 +12,7 @@ etiketler: [servis, backend, federasyon, temporal, e9]
 
 ## Akış
 
-- **Officer kararı:** Düğüm ve platform REST uçları aynı `JobDecision` EIP-712 mesajını üretir ve isteği oturumdaki cüzdanla eşler. Registry rolü kesinleşmiş blokta okunur. Temporal, bekleyen iş için ilk geçerli güncellemeyi kabul eder. Düğüm motoru geçişi veritabanında koşullu uygular. Araç çağrısı `JobAccepted` kesinleşince başlar.
+- **Officer kararı:** Düğüm ve platform REST uçları aynı `JobDecision` EIP-712 mesajını üretir ve isteği oturumdaki cüzdanla eşler. Registry rolü kesinleşmiş blokta okunur. Web ve TUI karar kontrollerini Officer rolüyle açar. Temporal, bekleyen iş için ilk geçerli güncellemeyi kabul eder. Düğüm motoru geçişi veritabanında koşullu uygular. Araç çağrısı `JobAccepted` kesinleşince başlar.
 
 - **Giden (A):** `JobsService.Submit` → satır + outbox olayı tek transaction'da (çağrı içeriği satırda KEK +
   satır anahtarıyla mühürlü, outbox'ta yalnız id) → relay → `OutboundJobWorkflow`

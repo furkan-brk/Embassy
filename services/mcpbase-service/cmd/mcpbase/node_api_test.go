@@ -116,8 +116,11 @@ func TestDashboardEdgeRealLoginAndRBAC(t *testing.T) {
 		t.Fatalf("role = %q, want officer from EMBASSY_OFFICER_WALLETS", verified.Role)
 	}
 
-	if rec := get(t, h, "/api/v1/node", verified.Token); rec.Code != http.StatusOK {
+	if rec := get(t, h, "/api/v1/node", verified.Token); rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "node-mock") {
 		t.Fatalf("GET /api/v1/node with officer JWT = %d: %s", rec.Code, rec.Body)
+	}
+	if rec := get(t, h, "/api/v1/officers", verified.Token); rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("GET /api/v1/officers without a live port = %d, want 503", rec.Code)
 	}
 	// Officers are not operators: settings stay forbidden.
 	if rec := get(t, h, "/api/v1/settings", verified.Token); rec.Code != http.StatusForbidden {

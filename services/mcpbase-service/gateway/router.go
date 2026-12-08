@@ -12,20 +12,22 @@ import (
 
 // RouterConfig configures DashboardRouter (Plan §6.1, §8 F-GW-04..10).
 type RouterConfig struct {
-	Auth            *WalletAuthGuard
-	Resolver        *NodeRoleResolver
-	Ports           Ports
-	Audit           AuditSink
-	HealthMonitor   *HealthMonitor        // Optional live HealthMonitor (F-GW-06)
-	SetupWizard     *SetupWizard          // Optional cold-start SetupWizard (F-GW-08)
-	EventsHandler   http.Handler          // Optional custom SSE handler (F-GW-05)
-	PushNotifier    *ApprovalPushNotifier // Optional zero-data push notifier (F-GW-10)
-	AdminMCPHandler http.Handler          // Optional custom /admin/mcp handler (F-GW-09)
+	RequireLivePorts bool // Refuse unwired subsystem routes in the node process.
+	Auth             *WalletAuthGuard
+	Resolver         *NodeRoleResolver
+	Ports            Ports
+	Audit            AuditSink
+	HealthMonitor    *HealthMonitor        // Optional live HealthMonitor (F-GW-06)
+	SetupWizard      *SetupWizard          // Optional cold-start SetupWizard (F-GW-08)
+	EventsHandler    http.Handler          // Optional custom SSE handler (F-GW-05)
+	PushNotifier     *ApprovalPushNotifier // Optional zero-data push notifier (F-GW-10)
+	AdminMCPHandler  http.Handler          // Optional custom /admin/mcp handler (F-GW-09)
 }
 
 // DashboardRouter implements the Plan §6.1 REST facade over subsystem ports,
 // guarded by RBACAuthorizer and ApprovalServiceGuard.
 type DashboardRouter struct {
+	livePorts     *Ports
 	auth          *WalletAuthGuard
 	resolver      *NodeRoleResolver
 	rbac          *RBACAuthorizer
@@ -82,6 +84,9 @@ func NewDashboardRouter(cfg RouterConfig) *DashboardRouter {
 		pushNotifier:  pushNotif,
 		adminMCP:      cfg.AdminMCPHandler,
 	}
+	if cfg.RequireLivePorts {
+		dr.livePorts = &cfg.Ports
+	}
 	dr.handler = RecoverAndCatalogMiddleware(rbac.Wrap(http.HandlerFunc(dr.dispatch)))
 	return dr
 }
@@ -91,10 +96,47 @@ func (dr *DashboardRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	dr.handler.ServeHTTP(w, r)
 }
 
+func (p *Ports) routeAvailable(path string) bool {
+	group, rest, _ := strings.Cut(strings.TrimPrefix(path, "/api/v1/"), "/")
+	switch group {
+	case "node", "settings", "officers":
+		return p.Node != nil
+	case "mcp":
+		return p.MCPAdmin != nil
+	case "peers", "directory", "links", "jobs":
+		return p.Federation != nil
+	case "templates":
+		return p.Agreement != nil
+	case "agreements":
+		if strings.HasSuffix(rest, "/assignments") {
+			return p.Execution != nil
+		}
+		return p.Agreement != nil
+	case "assignments", "runs":
+		return p.Execution != nil
+	case "approvals":
+		return p.Approval != nil
+	case "outbox", "inbound":
+		return p.Delivery != nil
+	case "audit":
+		return p.Audit != nil
+	default:
+		return true
+	}
+}
+
 func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 	cleanPath := normalizeRoutePath(r.URL.Path)
 	method := r.Method
 	actor := actorFromRequest(r)
+	if dr.livePorts != nil && cleanPath == "/api/v1/node" && method == http.MethodGet && dr.livePorts.Node == nil {
+		dr.setupWizard.HandleStatus(w, r)
+		return
+	}
+	if dr.livePorts != nil && !dr.livePorts.routeAvailable(cleanPath) {
+		WriteCatalogError(w, r, ErrCodeServiceUnavailable)
+		return
+	}
 
 	// 0. SETUP / COLD-START ONBOARDING (UC-01 / UC-B1 / F-GW-08)
 	if (cleanPath == "/setup/init" || cleanPath == "/api/v1/setup/init") && method == http.MethodPost {

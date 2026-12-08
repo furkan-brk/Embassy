@@ -28,6 +28,7 @@ Kontrol sırası: node aktif → doğru taraf → deadline → `ECDSA.recover` (
 - K-04: rapor yalnız `Active` ve `block.timestamp < validUntil` iken anchor'lanır, ek süre yok.
 - K-05: zincirdeki sayaç **onaylanan alındılar**; `maxRuns`'a ulaşınca `Fulfilled`.
 - Manuel itiraz, kesinleşmiş alındıdan sonra rapor başına bir kez açılır. Gerekçe hash'i ve Officer adresi `ReportManuallyDisputed` olayından `embassy_manual_disputes` tablosuna yansır. Anchor durumu, onaylanan alındı sayısı ve anlaşma durumu korunur.
+- Alıcı yalnız `verified` raporu indirebilir. `verified_with_violations` durumunda ihlal özeti ve kesinleşmiş alındı sonrası manuel itiraz kullanılabilir.
 - K-11: `reportId` imzalı mesajın içinde.
 - Tekrar koruması nonce'suz: imzalar `agreementId` (+ `reportId`) ve deadline'a bağlı, durum makinesi aynı geçişi tekrarlamaz.
 - `pause()` yalnız yeni taahhütleri (propose, accept, anchor) keser.

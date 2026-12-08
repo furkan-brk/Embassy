@@ -293,8 +293,7 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 		Resolver: resolver,
 	})
 
-	// Execution, Approval (read side), Delivery (outbox) and Audit are real
-	// when the runner / audit database are on; the rest stay mocks (F-GW-04).
+	// Expose live node ports according to the configured subsystems.
 	pc := gateway.EmbassyPortsConfig{
 		Store:     n.store,
 		Runner:    n.runner,
@@ -323,15 +322,16 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 	}
 
 	return gateway.NewDashboardRouter(gateway.RouterConfig{
-		Auth:            auth,
-		Resolver:        resolver,
-		Ports:           ports,
-		Audit:           n.audit,
-		HealthMonitor:   health,
-		EventsHandler:   events,
-		PushNotifier:    n.push,
-		AdminMCPHandler: adminFacade,
-		SetupWizard:     n.wizard,
+		RequireLivePorts: true,
+		Auth:             auth,
+		Resolver:         resolver,
+		Ports:            ports,
+		Audit:            n.audit,
+		HealthMonitor:    health,
+		EventsHandler:    events,
+		PushNotifier:     n.push,
+		AdminMCPHandler:  adminFacade,
+		SetupWizard:      n.wizard,
 	}), nil
 }
 

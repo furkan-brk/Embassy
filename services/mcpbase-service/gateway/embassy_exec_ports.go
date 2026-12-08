@@ -85,7 +85,7 @@ func bindResultView(res embassy.BindResult) map[string]any {
 // CreateAssignment binds an agent to an agreement and runs the dry run.
 func (p *embassyExecutionPort) CreateAssignment(ctx context.Context, actor, agreementID string, req map[string]any) (map[string]any, error) {
 	if p.binder == nil {
-		return p.ExecutionPort.CreateAssignment(ctx, actor, agreementID, req)
+		return nil, NewCatalogError(ErrCodeServiceUnavailable, "assignment binding is not configured")
 	}
 	turns := 0
 	if f, ok := req["maxTurns"].(float64); ok {
@@ -110,8 +110,7 @@ func (p *embassyExecutionPort) dryRun(ctx context.Context, id uint64) (map[strin
 }
 
 // SubmitApprovalDecision handles {"decision":"reject","rerun":true,"reason":…}
-// (F-EXE-09); every other decision stays on the mock until officer approval
-// signatures land (F-DLV-02).
+// (F-EXE-09) and signed agreement report decisions (F-DLV-02).
 func (p *embassyApprovalPort) SubmitApprovalDecision(ctx context.Context, actor, reportID string, req map[string]any) (map[string]any, error) {
 	if p.decider != nil {
 		if rep, ok, err := p.store.LoadReport(reportID); err == nil && ok && rep.AgreementID != "" {
@@ -121,7 +120,7 @@ func (p *embassyApprovalPort) SubmitApprovalDecision(ctx context.Context, actor,
 	decision, _ := req["decision"].(string)
 	rerun, _ := req["rerun"].(bool)
 	if p.binder == nil || decision != "reject" || !rerun {
-		return p.ApprovalPort.SubmitApprovalDecision(ctx, actor, reportID, req)
+		return nil, NewCatalogError(ErrCodeServiceUnavailable, "signed report approval is not available")
 	}
 	reason, _ := req["reason"].(string)
 	next, err := p.binder.RejectRerun(ctx, reportID, reason, actor)
@@ -217,7 +216,7 @@ func inboundView(r embassyfed.InboundReport) map[string]any {
 
 func (p *embassyDeliveryPort) ListInbound(ctx context.Context) (map[string]any, error) {
 	if p.inbound == nil {
-		return p.DeliveryPort.ListInbound(ctx)
+		return nil, NewCatalogError(ErrCodeServiceUnavailable, "inbound delivery is not configured")
 	}
 	list, err := p.inbound.InboundReports(ctx, 200)
 	if err != nil {
@@ -232,7 +231,7 @@ func (p *embassyDeliveryPort) ListInbound(ctx context.Context) (map[string]any, 
 
 func (p *embassyDeliveryPort) GetInbound(ctx context.Context, reportID string) (map[string]any, error) {
 	if p.inbound == nil {
-		return p.DeliveryPort.GetInbound(ctx, reportID)
+		return nil, NewCatalogError(ErrCodeServiceUnavailable, "inbound delivery is not configured")
 	}
 	r, err := p.inbound.Inbound(ctx, reportID)
 	if err != nil {
