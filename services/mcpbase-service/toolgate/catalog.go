@@ -186,10 +186,11 @@ const (
 // Catalog is the node's tool catalogue, persisted crash-safely (atomicfs) as
 // one JSON file. Safe for concurrent use.
 type Catalog struct {
-	store *atomicfs.Store
-	name  string
-	audit AuditFunc
-	now   func() time.Time
+	store        *atomicfs.Store
+	name         string
+	audit        AuditFunc
+	defaultClass DataClass
+	now          func() time.Time
 
 	mu   sync.RWMutex
 	file catalogFile
@@ -199,11 +200,16 @@ const catalogFileName = "tool-catalog.json"
 
 // OpenCatalog loads (or starts) the catalogue under dir.
 func OpenCatalog(dir string, audit AuditFunc) (*Catalog, error) {
+	return OpenCatalogWithDefault(dir, audit, "")
+}
+
+// OpenCatalogWithDefault gives automatically classified tools a minimum sensitivity.
+func OpenCatalogWithDefault(dir string, audit AuditFunc, defaultClass DataClass) (*Catalog, error) {
 	st, err := atomicfs.New(dir)
 	if err != nil {
 		return nil, err
 	}
-	c := &Catalog{store: st, name: catalogFileName, audit: audit, now: time.Now,
+	c := &Catalog{store: st, name: catalogFileName, audit: audit, now: time.Now, defaultClass: defaultClass,
 		file: catalogFile{Version: catalogVersion}}
 	raw, err := st.Read(context.Background(), c.name)
 	switch {
@@ -351,6 +357,18 @@ func renamed(svc Service, doc *openapi.Doc) []openapi.Tool {
 
 // Sync compares doc with the default service's tools (SyncService with
 // DefaultService).
+func (c *Catalog) classify(t openapi.Tool) DataClass {
+	class := Classify(t)
+	switch {
+	case c.defaultClass == ClassConfidential:
+		return ClassConfidential
+	case c.defaultClass == ClassInternal && class == ClassPublic:
+		return ClassInternal
+	default:
+		return class
+	}
+}
+
 func (c *Catalog) Sync(ctx context.Context, doc *openapi.Doc, actor string) (*Diff, error) {
 	return c.SyncService(ctx, Service{ID: DefaultService}, doc, actor)
 }
@@ -376,7 +394,7 @@ func (c *Catalog) SyncService(ctx context.Context, svc Service, doc *openapi.Doc
 			}
 		}
 		for _, t := range tools {
-			class := Classify(t)
+			class := c.classify(t)
 			c.file.Entries[t.Name] = Entry{Name: t.Name, Service: svc.ID, DataClass: class, ClassSource: "auto",
 				AgentEnabled: class != ClassConfidential, SchemaHash: SchemaHash(t), Def: t, UpdatedAt: now, UpdatedBy: actor}
 		}
@@ -512,7 +530,7 @@ func (c *Catalog) ApplyImport(ctx context.Context, svc Service, doc *openapi.Doc
 		if e, ok := c.file.Entries[t.Name]; ok {
 			return ImportApplied{}, fmt.Errorf("%w: %s (%s)", ErrToolNameTaken, t.Name, e.Service)
 		}
-		class, source := Classify(t), "auto"
+		class, source := c.classify(t), "auto"
 		if cl, ok := classes[t.Name]; ok {
 			class, source = cl, "operator"
 		}
@@ -552,7 +570,7 @@ func (c *Catalog) diffLocked(service string, tools []openapi.Tool) *Diff {
 			ok = false // another service's tool: reported as added, refused at apply
 		}
 		if !ok {
-			d.Changes = append(d.Changes, ToolChange{Name: t.Name, Kind: "added", NewHash: h, DataClass: Classify(t)})
+			d.Changes = append(d.Changes, ToolChange{Name: t.Name, Kind: "added", NewHash: h, DataClass: c.classify(t)})
 			d.Defs[t.Name] = t
 			continue
 		}
@@ -565,7 +583,7 @@ func (c *Catalog) diffLocked(service string, tools []openapi.Tool) *Diff {
 		}
 		if len(fields) > 0 {
 			d.Changes = append(d.Changes, ToolChange{Name: t.Name, Kind: "changed", OldHash: old.SchemaHash,
-				NewHash: h, DataClass: Classify(t), Fields: fields})
+				NewHash: h, DataClass: c.classify(t), Fields: fields})
 			d.Defs[t.Name] = t
 		}
 	}

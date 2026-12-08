@@ -192,49 +192,135 @@ paths:
     post:
       operationId: node_register
       summary: Register node on EmbassyRegistry v2 with Owner EIP-712 signature
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [owner, displayName, blobEndpoint, deadline, ownerSig]
+              properties:
+                owner: {type: string}
+                displayName: {type: string}
+                blobEndpoint: {type: string}
+                deadline: {type: integer, format: int64}
+                ownerSig: {type: string}
       responses:
         "200":
-          description: Registration submitted
+          description: Setup state after registration submission. The node becomes registered after finality.
   /api/v1/node/update:
     post:
       operationId: node_update
-      summary: Update node endpoint or display name (Operator only)
+      summary: Update one Registry field (Operator only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [displayName]
+                  properties:
+                    displayName: {type: string}
+                - type: object
+                  additionalProperties: false
+                  required: [blobEndpoint]
+                  properties:
+                    blobEndpoint: {type: string}
       responses:
         "200":
-          description: Update submitted
+          description: Pending transaction and txHash
   /api/v1/node/freeze:
     post:
       operationId: node_freeze
       summary: Emergency freeze node on-chain with Owner EIP-712 signature
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                deadline:
+                  type: string
+                  description: Decimal Unix seconds from the challenge
+                ownerSig: {type: string}
       responses:
         "200":
-          description: Node frozen
+          description: EIP-712 challenge for an empty object, or pending transaction and txHash after signature verification
+        "400":
+          description: Signature, nonce, or expiry invalid
   /api/v1/settings:
     get:
       operationId: settings_get
-      summary: Get LLM, defaultDataClass, notifications, and allowed CIDRs
+      summary: Get running node settings and saved dashboard overrides
       responses:
         "200":
-          description: Settings object
+          description: Running settings plus savedOverrides. Credentials are excluded.
     put:
       operationId: settings_put
-      summary: Update node settings (Operator only)
+      summary: Persist node settings for the next restart (Operator only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                llm:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    provider: {type: string}
+                    baseUrl: {type: string}
+                    model: {type: string}
+                defaultDataClass: {type: string, enum: [auto, public, internal, confidential]}
+                notifications:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    pushEnabled: {type: boolean}
+                cidrs:
+                  type: array
+                  items: {type: string}
       responses:
         "200":
-          description: Updated settings
+          description: Running settings, savedOverrides and restartRequired
+        "400":
+          description: Invalid setting or deployment policy violation
   /api/v1/officers:
     get:
       operationId: officers_list
-      summary: List officers and role assignments
+      summary: List officer grants and revocations from the finalized Registry projection
       responses:
         "200":
-          description: Officer list
+          description: Officer wallet, active flag and finalized block number
+        "503":
+          description: Finalized role projection is unavailable
     put:
       operationId: officers_update
-      summary: Propose or update officer role assignments (Owner / Operator)
+      summary: Add or remove one Officer with the bound Owner signature
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [officer, active]
+              properties:
+                officer: {type: string}
+                active: {type: boolean}
+                deadline:
+                  type: string
+                  description: Decimal Unix seconds from the challenge
+                ownerSig: {type: string}
       responses:
         "200":
-          description: Updated officer assignments
+          description: EIP-712 challenge when ownerSig is absent, or pending transaction and txHash after verification
+        "400":
+          description: Officer address, signature, nonce, or expiry invalid
   /api/v1/mcp/services/import:
     post:
       operationId: mcp_import_service
