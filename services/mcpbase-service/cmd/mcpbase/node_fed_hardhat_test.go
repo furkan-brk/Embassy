@@ -253,10 +253,10 @@ func TestHardhat_FederationAgreementLifecycle(t *testing.T) {
 	}
 	disputeDeadline := challenge["deadline"].(int64)
 	disputeSig := officerSign(t, a.officer, challenge["digest"].(string))
-	before, err := a.n.fed.Agreement(ctx, d.AgreementID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	waitFor(t, "both receipts reflected in the agreement count", 40*time.Second, func() bool {
+		view, err := a.n.fed.Agreement(ctx, d.AgreementID)
+		return err == nil && view.RunsConfirmed == 2
+	})
 	if pending, err := a.n.fed.ManualDispute(ctx, requester, badID, reason, disputeDeadline, disputeSig); err != nil || pending["status"] != "pending" {
 		t.Fatalf("queue manual dispute: %+v, %v", pending, err)
 	}
@@ -265,8 +265,8 @@ func TestHardhat_FederationAgreementLifecycle(t *testing.T) {
 		return err == nil && got["status"] == "confirmed" && got["txHash"] != ""
 	})
 	after, err := a.n.fed.Agreement(ctx, d.AgreementID)
-	if err != nil || before.RunsConfirmed != after.RunsConfirmed {
-		t.Fatalf("manual dispute changed the receipt count: before %+v, after %+v, err %v", before, after, err)
+	if err != nil || after.RunsConfirmed != 2 {
+		t.Fatalf("manual dispute changed the receipt count: after %+v, err %v", after, err)
 	}
 	// The whole story is in both hash-chained audit logs.
 	for name, s := range map[string]side{"A": a, "B": b} {

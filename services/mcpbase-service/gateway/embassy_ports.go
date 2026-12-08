@@ -29,7 +29,7 @@ type EmbassyPortsConfig struct {
 	Store  embassy.Store
 	Runner AssignmentRunner
 	Audit  *MemoryAuditRecorder
-	// MCPAdmin is the node's tool catalogue (toolgate.Gate); nil = mock.
+	// MCPAdmin is the node's tool catalogue (toolgate.Gate).
 	MCPAdmin MCPAdminPort
 	// Integrity verifies the hash-chained log and signs exports (F-STO-07/09);
 	// nil = no persistent log, verify/export answer SERVICE_UNAVAILABLE.
@@ -39,30 +39,28 @@ type EmbassyPortsConfig struct {
 	Federation FederationPort
 	Agreement  AgreementPort
 	// Binder + BindSource back agreement binding, dry run and
-	// reject-and-rerun (F-EXE-02/09); nil = the mock.
+	// reject-and-rerun (F-EXE-02/09).
 	Binder     AgentBinder
 	BindSource embassy.BindSource
 	// Decider / Inbound back Officer decisions on agreement reports and the
-	// received-report list (EPIC 7); nil = previous behaviour / mock.
+	// received-report list (EPIC 7).
 	Decider ReportDecider
 	Inbound InboundReader
 }
 
 // NewEmbassyPorts returns Ports whose Execution, Approval, Delivery and Audit
-// ports read the runner's report store. With a nil Store it returns empty
-// Ports, so every port falls back to the mocks.
+// ports read the runner's report store. Unconfigured subsystem ports stay nil.
 func NewEmbassyPorts(cfg EmbassyPortsConfig) Ports {
-	mock := NewMockPorts(cfg.Audit)
 	var p Ports
 	if cfg.Store != nil {
-		p.Execution = &embassyExecutionPort{ExecutionPort: mock.Execution, store: cfg.Store, runner: cfg.Runner, binder: cfg.Binder, bindSource: cfg.BindSource}
-		p.Approval = &embassyApprovalPort{ApprovalPort: mock.Approval, store: cfg.Store, binder: cfg.Binder, decider: cfg.Decider}
+		p.Execution = &embassyExecutionPort{store: cfg.Store, runner: cfg.Runner, binder: cfg.Binder, bindSource: cfg.BindSource}
+		p.Approval = &embassyApprovalPort{store: cfg.Store, binder: cfg.Binder, decider: cfg.Decider}
 	}
 	if cfg.Store != nil || cfg.Inbound != nil {
-		p.Delivery = &embassyDeliveryPort{DeliveryPort: mock.Delivery, outbox: embassy.OutboxPort{Store: cfg.Store}, inbound: cfg.Inbound, audit: cfg.Audit}
+		p.Delivery = &embassyDeliveryPort{outbox: embassy.OutboxPort{Store: cfg.Store}, inbound: cfg.Inbound, audit: cfg.Audit}
 	}
 	if cfg.Audit != nil {
-		p.Audit = &recorderAuditPort{AuditPort: mock.Audit, rec: cfg.Audit, integrity: cfg.Integrity}
+		p.Audit = &recorderAuditPort{rec: cfg.Audit, integrity: cfg.Integrity}
 	}
 	if cfg.MCPAdmin != nil {
 		p.MCPAdmin = cfg.MCPAdmin
@@ -136,7 +134,6 @@ func summaries(rs []embassy.Report) []map[string]any {
 // --- Execution ---------------------------------------------------------------
 
 type embassyExecutionPort struct {
-	ExecutionPort
 	store      embassy.Store
 	runner     AssignmentRunner
 	binder     AgentBinder
@@ -221,7 +218,6 @@ func (p *embassyExecutionPort) TriggerAssignment(ctx context.Context, actor, ass
 // decision itself (SubmitApprovalDecision) stays on the mock until officer
 // EIP-712 approval signatures (F-DLV-02) exist.
 type embassyApprovalPort struct {
-	ApprovalPort
 	store   embassy.Store
 	binder  AgentBinder
 	decider ReportDecider
@@ -251,7 +247,6 @@ func (p *embassyApprovalPort) GetApproval(_ context.Context, reportID string) (m
 // --- Delivery (outbox) ----------------------------------------------------------
 
 type embassyDeliveryPort struct {
-	DeliveryPort
 	outbox  embassy.OutboxPort
 	inbound InboundReader
 	audit   *MemoryAuditRecorder
@@ -304,7 +299,6 @@ func (p *embassyDeliveryPort) RetryOutbox(ctx context.Context, actor, envelopeID
 // the hash-chained log when the recorder has a backend (F-STO-06). Integrity
 // verification and signed export need the persistent log (F-STO-07/09).
 type recorderAuditPort struct {
-	AuditPort
 	rec       *MemoryAuditRecorder
 	integrity AuditIntegrity
 }
