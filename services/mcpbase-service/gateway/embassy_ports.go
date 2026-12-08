@@ -57,7 +57,8 @@ func NewEmbassyPorts(cfg EmbassyPortsConfig) Ports {
 		p.Approval = &embassyApprovalPort{store: cfg.Store, binder: cfg.Binder, decider: cfg.Decider}
 	}
 	if cfg.Store != nil || cfg.Inbound != nil {
-		p.Delivery = &embassyDeliveryPort{outbox: embassy.OutboxPort{Store: cfg.Store}, inbound: cfg.Inbound, audit: cfg.Audit}
+		p.Delivery = &embassyDeliveryPort{outbox: embassy.OutboxPort{Store: cfg.Store}, inbound: cfg.Inbound, audit: cfg.Audit,
+			retryLimit: NewIPRateLimiter(OutboxRetryRatePerSecond, OutboxRetryBurst)}
 	}
 	if cfg.Audit != nil {
 		p.Audit = &recorderAuditPort{rec: cfg.Audit, integrity: cfg.Integrity}
@@ -246,10 +247,20 @@ func (p *embassyApprovalPort) GetApproval(_ context.Context, reportID string) (m
 
 // --- Delivery (outbox) ----------------------------------------------------------
 
+// Outbox retry limit (F-DLV-08 risk "retry spam"): per Operator, a burst of
+// OutboxRetryBurst retries, then one every 1/OutboxRetryRatePerSecond s. The
+// edge's per-IP limit still applies on top.
+const (
+	OutboxRetryRatePerSecond = 0.1
+	OutboxRetryBurst         = 5
+)
+
 type embassyDeliveryPort struct {
 	outbox  embassy.OutboxPort
 	inbound InboundReader
 	audit   *MemoryAuditRecorder
+	// retryLimit is keyed by actor; nil disables the per-actor limit.
+	retryLimit *IPRateLimiter
 }
 
 func (p *embassyDeliveryPort) ListOutbox(_ context.Context) (map[string]any, error) {
@@ -276,6 +287,11 @@ func (p *embassyDeliveryPort) ListOutbox(_ context.Context) (map[string]any, err
 func (p *embassyDeliveryPort) RetryOutbox(ctx context.Context, actor, envelopeID string) (map[string]any, error) {
 	if p.outbox.Store == nil {
 		return nil, NewCatalogError(ErrCodeServiceUnavailable, "report delivery is not configured")
+	}
+	if p.retryLimit != nil {
+		if ok, _ := p.retryLimit.Allow("actor:" + strings.ToLower(actor)); !ok {
+			return nil, NewCatalogError(ErrCodeRateLimited, "too many outbox retries; wait before retrying again")
+		}
 	}
 	err := p.outbox.RetryEnvelope(ctx, envelopeID)
 	if errors.Is(err, embassyports.ErrNotFound) {

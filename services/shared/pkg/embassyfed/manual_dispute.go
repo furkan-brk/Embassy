@@ -21,7 +21,10 @@ func (s *Service) FinalizedManualDispute(ctx context.Context, agreementID, repor
 	return dispute.TxHash, err
 }
 
-// ManualDispute prepares or submits an Officer dispute for a confirmed receipt.
+// ManualDispute prepares or submits an Officer dispute for a confirmed receipt
+// (F-DLV-09). Any report the requester accepted can be contested with a
+// reason: verified or verified_with_violations. A disputed report already
+// carries an automatic on-chain dispute and cannot be disputed again here.
 func (s *Service) ManualDispute(ctx context.Context, actor, id, reason string, deadline int64, signature string) (map[string]any, error) {
 	report, err := s.Inbound(ctx, id)
 	if err != nil {
@@ -31,7 +34,7 @@ func (s *Service) ManualDispute(ctx context.Context, actor, id, reason string, d
 	if err != nil {
 		return nil, err
 	}
-	if agreement.LocalRole != roleRequester || report.Status != InboundVerifiedViolations {
+	if agreement.LocalRole != roleRequester || !manuallyDisputable(report.Status) {
 		return nil, embassyports.ErrInvalidState
 	}
 	txHash, err := s.FinalizedManualDispute(ctx, report.AgreementID, report.ReportID)
@@ -103,6 +106,11 @@ func (s *Service) ManualDispute(ctx context.Context, actor, id, reason string, d
 		return nil, err
 	}
 	return map[string]any{"status": "pending", "taskId": taskID}, nil
+}
+
+// manuallyDisputable: the inbound outcomes an Officer may contest by hand.
+func manuallyDisputable(status string) bool {
+	return status == InboundVerified || status == InboundVerifiedViolations
 }
 
 func typedFields(fields []eip712.Field) []map[string]string {
