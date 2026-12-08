@@ -240,12 +240,12 @@ func (p *fedPorts) decide(ctx context.Context, actor, id, decision string, req m
 	}
 	// Without a signature: return the digest to sign (two-step UI flow).
 	if strings.TrimSpace(r.OfficerSig) == "" {
-		digest, deadline, err := p.svc.DecisionDigest(ctx, id, r.Decision, r.Deadline)
+		td, deadline, err := p.svc.DecisionTypedData(ctx, id, r.Decision, r.Deadline)
 		if err != nil {
 			return nil, fedError(err)
 		}
-		return map[string]any{"agreementId": id, "decision": r.Decision, "digest": digest, "deadline": deadline,
-			"status": "signature_required"}, nil
+		return map[string]any{"agreementId": id, "decision": r.Decision, "digest": td["digest"], "deadline": deadline,
+			"typed_data": td, "status": "signature_required"}, nil
 	}
 	a, err := p.svc.Decide(ctx, actor, id, r)
 	if err != nil {

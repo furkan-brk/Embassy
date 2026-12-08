@@ -32,6 +32,14 @@
     "next_step_tr": "İstek alanlarını kontrol edip tekrar deneyin."
   },
   {
+    "code": "CHAIN_WRITES_DISABLED",
+    "http_status": 503,
+    "message_en": "Chain writes are off on this server.",
+    "next_step_en": "Start the chain worker (USE_TEMPORAL=true) and retry.",
+    "message_tr": "Bu sunucuda zincire yazma kapalı.",
+    "next_step_tr": "Zincir işçisini başlatın (USE_TEMPORAL=true) ve tekrar deneyin."
+  },
+  {
     "code": "CONFIG_INVALID",
     "http_status": 500,
     "message_en": "Node configuration is invalid.",
@@ -104,6 +112,110 @@
     "next_step_tr": "İstek kimliği (request_id) ile düğüm kayıtlarını kontrol edin."
   },
   {
+    "code": "JOB_REJECTED",
+    "http_status": 409,
+    "message_en": "The recipient rejected the job.",
+    "next_step_en": "Contact the recipient's operator.",
+    "message_tr": "Alıcı düğüm işi reddetti.",
+    "next_step_tr": "Alıcı düğümün operatörüyle görüşün."
+  },
+  {
+    "code": "JOB_REJECTED_BLOB_FETCH",
+    "http_status": 409,
+    "message_en": "Rejected: the recipient could not fetch or verify the payload.",
+    "next_step_en": "Check this node's blob endpoint and send again.",
+    "message_tr": "Reddedildi: alıcı iş içeriğini alamadı veya doğrulayamadı.",
+    "next_step_tr": "Bu düğümün blob uç noktasını kontrol edip yeniden gönderin."
+  },
+  {
+    "code": "JOB_REJECTED_DUPLICATE_BLOB",
+    "http_status": 409,
+    "message_en": "Rejected: the same payload was already sent.",
+    "next_step_en": "Send a new job instead of repeating the old one.",
+    "message_tr": "Reddedildi: aynı içerik daha önce gönderilmiş.",
+    "next_step_tr": "Eski işi tekrarlamak yerine yeni bir iş gönderin."
+  },
+  {
+    "code": "JOB_REJECTED_KEY_REVOKED",
+    "http_status": 409,
+    "message_en": "Rejected: the recipient revoked the key used for this job.",
+    "next_step_en": "Refresh the peer and send the job again.",
+    "message_tr": "Reddedildi: alıcı bu işte kullanılan anahtarı iptal etti.",
+    "next_step_tr": "Karşı düğümü yenileyip işi tekrar gönderin."
+  },
+  {
+    "code": "JOB_REJECTED_LINK",
+    "http_status": 409,
+    "message_en": "Rejected: the link was not active for this job.",
+    "next_step_en": "Check the link with this peer and send again.",
+    "message_tr": "Reddedildi: bu iş için bağlantı etkin değildi.",
+    "next_step_tr": "Bu düğümle bağlantıyı kontrol edip yeniden gönderin."
+  },
+  {
+    "code": "JOB_REJECTED_OFFICER",
+    "http_status": 409,
+    "message_en": "Rejected by the recipient's Officer.",
+    "next_step_en": "Read the Officer's note and contact the recipient.",
+    "message_tr": "Alıcının yetkilisi (Officer) işi reddetti.",
+    "next_step_tr": "Officer notunu okuyup alıcıyla görüşün."
+  },
+  {
+    "code": "JOB_REJECTED_POLICY_SCOPE",
+    "http_status": 409,
+    "message_en": "Rejected: the tool or arguments are outside the agreed scope.",
+    "next_step_en": "Ask the recipient to widen the link scope or policy.",
+    "message_tr": "Reddedildi: araç veya argümanlar anlaşılan kapsamın dışında.",
+    "next_step_tr": "Alıcıdan bağlantı kapsamını veya politikayı genişletmesini isteyin."
+  },
+  {
+    "code": "JOB_REJECTED_QUOTA",
+    "http_status": 409,
+    "message_en": "Rejected: the recipient's quota or rate limit was reached.",
+    "next_step_en": "Wait and send the job again later.",
+    "message_tr": "Reddedildi: alıcının kotası veya hız sınırı doldu.",
+    "next_step_tr": "Bir süre bekleyip işi yeniden gönderin."
+  },
+  {
+    "code": "JOB_REJECTED_SIZE",
+    "http_status": 409,
+    "message_en": "Rejected: the job payload is too large.",
+    "next_step_en": "Send smaller arguments.",
+    "message_tr": "Reddedildi: iş içeriği çok büyük.",
+    "next_step_tr": "Daha küçük argümanlarla gönderin."
+  },
+  {
+    "code": "JOB_STATE",
+    "http_status": 409,
+    "message_en": "The job is no longer open for this action.",
+    "next_step_en": "Refresh the job; another decision already landed.",
+    "message_tr": "İş bu işlem için artık açık değil.",
+    "next_step_tr": "İşi yenileyin; başka bir karar zincire yazılmış."
+  },
+  {
+    "code": "KEY_STALE",
+    "http_status": 409,
+    "message_en": "The recipient rotated its encryption key.",
+    "next_step_en": "Refresh the peer and send the job again.",
+    "message_tr": "Alıcı düğüm şifreleme anahtarını yeniledi.",
+    "next_step_tr": "Karşı düğümü yenileyip işi tekrar gönderin."
+  },
+  {
+    "code": "LINK_NOT_ACTIVE",
+    "http_status": 409,
+    "message_en": "No active link with this peer.",
+    "next_step_en": "Propose a link or ask the peer to accept it.",
+    "message_tr": "Bu düğümle etkin bir bağlantı yok.",
+    "next_step_tr": "Bağlantı önerin veya karşı tarafın kabul etmesini isteyin."
+  },
+  {
+    "code": "LINK_STATE",
+    "http_status": 409,
+    "message_en": "The link is not in a state that allows this.",
+    "next_step_en": "Refresh the link list and retry the step it shows.",
+    "message_tr": "Bağlantı bu işlem için uygun durumda değil.",
+    "next_step_tr": "Bağlantı listesini yenileyip gösterilen adımı tekrar deneyin."
+  },
+  {
     "code": "LLM_UNREACHABLE",
     "http_status": 503,
     "message_en": "LLM runtime is unreachable.",
@@ -150,6 +262,14 @@
     "next_step_en": "Sign with an Officer wallet that is set on chain for this node.",
     "message_tr": "İmza bu düğümün etkin bir Officer'ından gelmiyor.",
     "next_step_tr": "Bu düğüm için zincirde tanımlı bir Officer cüzdanıyla imzalayın."
+  },
+  {
+    "code": "NO_TOOL_CALL",
+    "http_status": 422,
+    "message_en": "The agent finished without calling any allowed tool.",
+    "next_step_en": "Use a model that supports tool calls, then run again.",
+    "message_tr": "Ajan izin verilen hiçbir aracı çağırmadan bitirdi.",
+    "next_step_tr": "Araç çağırabilen bir model seçip yeniden çalıştırın."
   },
   {
     "code": "OFFICER_PENDING_ONCHAIN",
@@ -270,6 +390,14 @@
     "next_step_en": "Propose a new agreement to continue.",
     "message_tr": "Anlaşmanın çalıştırma hakkı doldu.",
     "next_step_tr": "Devam etmek için yeni bir anlaşma önerin."
+  },
+  {
+    "code": "SCOPE_MISMATCH",
+    "http_status": 409,
+    "message_en": "The tool list changed after you reviewed it.",
+    "next_step_en": "Review the current tool list and decide again.",
+    "message_tr": "Araç listesi siz inceledikten sonra değişti.",
+    "next_step_tr": "Güncel araç listesini inceleyip yeniden karar verin."
   },
   {
     "code": "SERVICE_UNAVAILABLE",

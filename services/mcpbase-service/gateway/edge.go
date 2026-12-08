@@ -17,6 +17,7 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"net/url"
 	"path"
 	"strconv"
 	"strings"
@@ -81,6 +82,32 @@ type EdgeConfig struct {
 	// (default: SpecUploadRoutes — an OpenAPI spec up to 10 MiB, sent as a
 	// file upload, F-MCP-02). Every other route keeps MaxBodyBytes.
 	RouteBodyLimits map[string]int64
+
+	// AllowedOrigins lets a browser dashboard served from another origin call
+	// this listener (F-UI-01): exact origins only ("https://host[:port]"),
+	// never "*". Empty = no CORS headers, preflights fall through to RBAC
+	// (403). Only the dashboard surface honours it; no credentials — the
+	// dashboard sends a Bearer token, not cookies.
+	AllowedOrigins []string
+}
+
+// corsAllowHeaders are the request headers a dashboard sends.
+const corsAllowHeaders = "Authorization, Content-Type, Accept-Language, Last-Event-ID, X-Request-Id"
+
+// NormalizeOrigins keeps the valid exact origins of a comma-separated list
+// (EMBASSY_CORS_ORIGINS): scheme://host[:port], no path, no wildcard.
+func NormalizeOrigins(raw string) []string {
+	var out []string
+	for _, o := range strings.Split(raw, ",") {
+		o = strings.TrimRight(strings.TrimSpace(o), "/")
+		u, err := url.Parse(o)
+		if o == "" || strings.Contains(o, "*") || err != nil || u.Host == "" ||
+			(u.Scheme != "http" && u.Scheme != "https") || u.Path != "" || u.RawQuery != "" {
+			continue
+		}
+		out = append(out, u.Scheme+"://"+u.Host)
+	}
+	return out
 }
 
 // MaxSpecUploadBytes is the body cap of the spec import route: a 10 MiB spec
@@ -103,6 +130,7 @@ type EdgeReverseProxy struct {
 	surface      Surface
 	maxBodyBytes int64
 	routeLimits  map[string]int64
+	origins      map[string]bool
 	limiter      *IPRateLimiter
 	audit        AuditSink
 	next         http.Handler
@@ -129,10 +157,17 @@ func NewEdgeReverseProxy(next http.Handler, cfg EdgeConfig) *EdgeReverseProxy {
 	if routeLimits == nil {
 		routeLimits = SpecUploadRoutes
 	}
+	origins := map[string]bool{}
+	if surface == SurfaceDashboard {
+		for _, o := range cfg.AllowedOrigins {
+			origins[o] = true
+		}
+	}
 	return &EdgeReverseProxy{
 		surface:      surface,
 		maxBodyBytes: maxBytes,
 		routeLimits:  routeLimits,
+		origins:      origins,
 		limiter:      limiter,
 		audit:        cfg.Audit,
 		next:         next,
@@ -155,6 +190,21 @@ func (e *EdgeReverseProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	// 2. Strip any spoofed identity headers before anything else can read them.
 	stripIdentityHeaders(r.Header)
+
+	// 2b. CORS for an allow-listed dashboard origin; its preflight ends here.
+	if origin := r.Header.Get("Origin"); origin != "" && e.origins[origin] {
+		h := w.Header()
+		h.Set("Access-Control-Allow-Origin", origin)
+		h.Add("Vary", "Origin")
+		h.Set("Access-Control-Expose-Headers", HeaderRequestID+", Retry-After")
+		if r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != "" {
+			h.Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE")
+			h.Set("Access-Control-Allow-Headers", corsAllowHeaders)
+			h.Set("Access-Control-Max-Age", "600")
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+	}
 
 	clientIP := ClientIPFromRequest(r)
 

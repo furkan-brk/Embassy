@@ -1,0 +1,265 @@
+// One agreement (F-UI-09, F-UI-11): the terms with their hash checked on
+// this device, chain state and transactions, what this node cannot do yet
+// (feasibility), and the Officer's signed decisions.
+import 'dart:async';
+
+import 'package:agent_tale_core/agent_tale_core.dart';
+import 'package:flutter/material.dart';
+
+import '../../../model/node/node_fed_models.dart';
+import '../../../model/node/node_models.dart';
+import '../../../service/node/node_api_fed.dart';
+import '../../widget/node/embassy_error_note.dart';
+import '../../widget/node/node_agreement_widgets.dart';
+import '../../widget/node/node_role_labels.dart';
+import '../../widget/node/node_run_widgets.dart';
+import '../../widget/node/node_scope.dart';
+
+class NodeAgreementDetailScreen extends StatefulWidget {
+  const NodeAgreementDetailScreen({super.key, required this.id});
+  final String id;
+
+  @override
+  State<NodeAgreementDetailScreen> createState() =>
+      _NodeAgreementDetailScreenState();
+}
+
+class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
+  final _reason = TextEditingController();
+  NodeAgreement? _a;
+  NodeError? _error;
+  String _busy = '';
+  bool _done = false;
+  StreamSubscription<NodeEvent>? _sub;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_sub == null) {
+      _sub = NodeScope.of(context).events.events.listen((e) {
+        final ref = e.refs['agreement_id'] ?? e.refs['agreement'] ?? '';
+        if (e.type.startsWith('agreement') &&
+            (ref.isEmpty || sameHex(ref, widget.id))) {
+          _load();
+        }
+      });
+      _load();
+    }
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    _reason.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final r = await NodeScope.of(context).session.api.agreement(widget.id);
+    if (!mounted) return;
+    setState(() {
+      if (r.ok) _a = r.data;
+      _error = r.ok ? null : r.error;
+    });
+  }
+
+  Future<void> _decide(String decision) async {
+    final a = _a;
+    if (a == null) return;
+    setState(() {
+      _busy = decision;
+      _error = null;
+      _done = false;
+    });
+    final reason = _reason.text.trim();
+    final updated = await runNodeDecision(
+      context,
+      agreement: a,
+      decision: decision,
+      reason: reason,
+      change: decision == 'change_request' && reason.isNotEmpty
+          ? {'note': reason}
+          : null,
+      onError: (e) => _error = e,
+    );
+    if (!mounted) return;
+    setState(() {
+      _busy = '';
+      if (updated != null) {
+        _a = updated;
+        _done = true;
+      }
+    });
+  }
+
+  List<Widget> _actions(BuildContext context, NodeAgreement a) {
+    final officer =
+        NodeScope.of(context).session.roles.contains(NodeRole.officer);
+    if (!officer) return const [];
+    final l = context.l10n;
+    final decisions = [
+      if (a.canAccept) 'accept',
+      if (a.canReject) 'reject',
+      if (a.canChangeRequest) 'change_request',
+      if (a.canWithdraw) 'withdraw',
+      if (a.canRequestCancel) 'request_cancellation',
+    ];
+    if (decisions.isEmpty) return const [];
+    return [
+      ModuleSection(
+        label: l.embassyAgrDecide,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppTextField(
+              controller: _reason,
+              label: a.canChangeRequest
+                  ? l.embassyAgrChangeNote
+                  : l.embassyAgrReason,
+              maxLines: 3,
+              minLines: 1,
+            ),
+            const Gap(AppSpacing.x12),
+            Wrap(
+              spacing: AppSpacing.x12,
+              runSpacing: AppSpacing.x8,
+              children: [
+                for (final d in decisions)
+                  if (d == 'accept')
+                    PrimaryButton(
+                      label: nodeDecisionLabel(context, d),
+                      isLoading: _busy == d,
+                      onPressed: _busy.isEmpty ? () => _decide(d) : null,
+                    )
+                  else
+                    SecondaryButton(
+                      label: nodeDecisionLabel(context, d),
+                      isLoading: _busy == d,
+                      onPressed: _busy.isEmpty ? () => _decide(d) : null,
+                    ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final a = _a;
+    if (a == null) {
+      return ModulePage(
+        child: _error != null
+            ? EmbassyErrorNote(_error!)
+            : const ModuleStateView(
+                kind: ModuleStateKind.loading,
+                eyebrow: '',
+              ),
+      );
+    }
+    final change = a.changeRequest;
+    final changeNote = change == null
+        ? ''
+        : '${(change['change'] is Map ? (change['change'] as Map)['note'] : null) ?? change['reason'] ?? ''}';
+    final validity = [
+      nodeDate(context, a.validFrom),
+      nodeDate(context, a.validUntil),
+    ].join(' – ');
+    return ModulePage(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ModulePageHeader(
+            eyebrow: l.embassyNodeNavAgreements,
+            title: shortAddress(a.counterparty),
+            subtitle: a.isProvider
+                ? l.embassyAgrRoleProvider
+                : l.embassyAgrRoleRequester,
+            actions: [NodeAgreementStatusPill(a)],
+          ),
+          if (_error != null) EmbassyErrorNote(_error!),
+          if (_done) InlineNote(l.embassyAgrDecisionSent, tone: NoteTone.ok),
+          InlineNote(
+            a.termsVerified
+                ? l.embassyAgrTermsVerified
+                : l.embassyAgrTermsNotVerified,
+            tone: a.termsVerified ? NoteTone.ok : NoteTone.error,
+          ),
+          if (a.termsMismatch.isNotEmpty)
+            InlineNote(
+              l.embassyAgrMismatch(a.termsMismatch),
+              tone: NoteTone.error,
+            ),
+          if (changeNote.isNotEmpty)
+            InlineNote(
+              l.embassyAgrChangeRequested(changeNote),
+              tone: NoteTone.warn,
+            ),
+          if (a.cancelRequestedBy.isNotEmpty)
+            InlineNote(
+              l.embassyAgrCancelPending(
+                a.cancelRequestedBy.map(shortAddress).join(', '),
+                nodeDate(context, a.cancelWindowEndsAt),
+              ),
+              tone: NoteTone.warn,
+            ),
+          ModuleSection(
+            label: l.embassyAgrDetailTitle,
+            child: KeyValueList(
+              rows: [
+                (l.embassyAgrCounterparty, SelectableText(a.counterparty)),
+                (l.embassyAgrTemplate, SelectableText(a.templateHash)),
+                (l.embassyAgrTermsHash, SelectableText(a.termsHash)),
+                (l.embassyAgrValidity, Text(validity)),
+                (
+                  l.embassyAgrRunsLabel,
+                  Text(l.embassyAgrRuns(a.runsConfirmed, a.maxRuns)),
+                ),
+                if (a.schedule.isNotEmpty)
+                  (l.embassyAgrSchedule, Text(a.schedule)),
+                (
+                  l.embassyAgrChain,
+                  Text(
+                    a.chainStatus.isEmpty
+                        ? '—'
+                        : nodeAgreementStatusLabel(context, a.chainStatus),
+                  ),
+                ),
+                for (final tx in [a.proposeTx, a.decisionTx, a.cancelTx])
+                  if (tx.isNotEmpty) (l.embassyAgrTx, SelectableText(tx)),
+              ],
+            ),
+          ),
+          ModuleSection(
+            label: l.embassyAgrConditions,
+            child: KeyValueList(rows: nodeConditionRows(context, a.conditions)),
+          ),
+          if (a.isProvider)
+            ModuleSection(
+              label: l.embassyAgrFeasibility,
+              child: a.feasibility.isEmpty
+                  ? InlineNote(l.embassyAgrFeasibilityOk, tone: NoteTone.ok)
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final f in a.feasibility)
+                          InlineNote(f, tone: NoteTone.warn),
+                      ],
+                    ),
+            ),
+          ..._actions(context, a),
+          if (a.isProvider &&
+              a.chainActive &&
+              !a.suspended &&
+              NodeScope.of(context).session.roles.contains(NodeRole.operator))
+            ModuleSection(
+              label: l.embassyBindTitleSection,
+              child: NodeBindPanel(agreement: a),
+            ),
+        ],
+      ),
+    );
+  }
+}

@@ -34,7 +34,11 @@ type Handler struct {
 //	GET  /embassy/me                 {operator} for the signed-in wallet
 //	POST /embassy/jobs/:id/cancel    cancel (only while not accepted)
 //	POST /embassy/jobs/:id/approve   Officer: sign or submit approval of an inbound job
-//	POST /embassy/jobs/:id/reject    operator: reject {reason_code?} (admin)
+//	POST /embassy/jobs/:id/reject    Officer: sign or submit rejection {reason_code?, note?}
+//
+// Approve and reject are Officer-only (ADR-K01 / K-14). An admin (node
+// operator) who is not an Officer gets 403 ADMIN_CANNOT_APPROVE; any other
+// wallet gets 403 NOT_OFFICER — the same split as the node gateway.
 func RegisterRoutes(v1 *gin.RouterGroup, h *Handler, authMW gin.HandlerFunc) {
 	v1.GET("/embassy/me", authMW, h.me)
 	g := v1.Group("/embassy/jobs", authMW)
@@ -179,7 +183,7 @@ func (h *Handler) decide(approve bool) gin.HandlerFunc {
 		}
 		if !allowed {
 			if h.admin(c) {
-				apierr.Coded(c, http.StatusForbidden, "ADMIN_CANNOT_APPROVE", "recipient Officer role required", nil)
+				writeErr(c, ErrAdminCannotApprove)
 				return
 			}
 			writeErr(c, ErrOfficerRequired)
@@ -228,6 +232,8 @@ func writeErr(c *gin.Context, err error) {
 		apierr.Coded(c, le.Status, le.Code, le.Msg, extra)
 	case errors.Is(err, ErrBadRequest):
 		apierr.JSON(c, http.StatusBadRequest, err.Error())
+	case errors.Is(err, ErrAdminCannotApprove):
+		apierr.Coded(c, http.StatusForbidden, "ADMIN_CANNOT_APPROVE", "an admin or operator cannot decide inbound jobs; a recipient Officer must sign", nil)
 	case errors.Is(err, ErrOfficerRequired):
 		apierr.Coded(c, http.StatusForbidden, "NOT_OFFICER", "recipient Officer signature required", nil)
 	case errors.Is(err, ErrNotFound):

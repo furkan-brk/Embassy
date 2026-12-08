@@ -229,3 +229,91 @@ func TestChainTasks_ReportWritesGoThroughTheQueue(t *testing.T) {
 		t.Fatalf("decision not queued: %s", got)
 	}
 }
+
+// F-DLV-07: a receipt or dispute whose first send fails is queued again by the
+// next SettlePending and recorded once sent; a report the projection already
+// shows settled is recorded from it and never queued again.
+func TestChainTasks_SettleRetriesFailedWritesAndSkipsSettled(t *testing.T) {
+	ctx := context.Background()
+	a, b, fc, _, agr, off := activeAgreement(t, 5)
+	qa, qb := newQueueAnchor(fc), newQueueAnchor(fc)
+	a.svc.SetAnchor(qa)
+	b.svc.SetAnchor(qb)
+	body := []byte(`{"sku":"SKU-1001","qty":42}`)
+	other := []byte(`{"sku":"SKU-1001","qty":7}`)
+	ch, _ := canon.ReportContentHash("json", body)
+	anchor := func(uid string) {
+		t.Helper()
+		dg, dl, _ := b.svc.ApprovalDigest(ctx, agr, uid, ch, 0)
+		if _, err := b.svc.AnchorReport(ctx, "off", agr, uid, ch, dl, off.signHex(t, dg)); err != nil {
+			t.Fatal(err)
+		}
+		qb.run()
+	}
+	setFail := func(err error) {
+		fc.mu.Lock()
+		fc.fail = err
+		fc.mu.Unlock()
+	}
+	count := func(kind string) int {
+		n := 0
+		for _, k := range qa.kinds {
+			if k == kind {
+				n++
+			}
+		}
+		return n
+	}
+
+	anchor("rep-ok")
+	anchor("rep-bad")
+	setFail(errors.New("rpc down"))
+	for uid, content := range map[string][]byte{"rep-ok": body, "rep-bad": other} {
+		if _, err := b.svc.DeliverReport(ctx, DeliverRequest{AgreementID: agr, UID: uid, ContentHash: ch, Format: "json", Body: content}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	qa.run() // both writes fail
+	if err := a.svc.SettlePending(ctx); err != nil {
+		t.Fatal(err)
+	}
+	ok, _ := a.svc.Inbound(ctx, "rep-ok")
+	bad, _ := a.svc.Inbound(ctx, "rep-bad")
+	if ok.ReceiptTx != "" || bad.Status != InboundDisputed || bad.DisputeTx != "" {
+		t.Fatalf("recorded a failed write: ok=%+v bad=%+v", ok, bad)
+	}
+	if count("confirm_receipt") != 2 || count("dispute_report") != 2 {
+		t.Fatalf("failed writes not queued again: %v", qa.kinds)
+	}
+
+	setFail(nil)
+	qa.run()
+	if err := a.svc.SettlePending(ctx); err != nil {
+		t.Fatal(err)
+	}
+	ok, _ = a.svc.Inbound(ctx, "rep-ok")
+	bad, _ = a.svc.Inbound(ctx, "rep-bad")
+	if ok.ReceiptTx != "0xcr" || bad.DisputeTx != "0xdp" {
+		t.Fatalf("second try not recorded: ok=%+v bad=%+v", ok, bad)
+	}
+
+	// Settled on chain while this node lost the tx: recorded from the
+	// projection, no new task.
+	anchor("rep-lost")
+	if _, err := b.svc.DeliverReport(ctx, DeliverRequest{AgreementID: agr, UID: "rep-lost", ContentHash: ch, Format: "json", Body: body}); err != nil {
+		t.Fatal(err)
+	}
+	lost, _ := a.svc.Inbound(ctx, "rep-lost")
+	if err := a.db.Exec(`UPDATE embassy_chain_anchors SET state = 'confirmed', receipt_tx = '0xfromchain' WHERE report_id = ?`,
+		strings.TrimPrefix(strings.ToLower(lost.ReportID), "0x")).Error; err != nil {
+		t.Fatal(err)
+	}
+	before := len(qa.kinds)
+	if err := a.svc.SettlePending(ctx); err != nil {
+		t.Fatal(err)
+	}
+	lost, _ = a.svc.Inbound(ctx, "rep-lost")
+	if lost.ReceiptTx != "0xfromchain" || len(qa.kinds) != before {
+		t.Fatalf("projection not used: %+v kinds=%v", lost, qa.kinds[before:])
+	}
+}

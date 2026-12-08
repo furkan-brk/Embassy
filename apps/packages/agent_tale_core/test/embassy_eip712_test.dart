@@ -66,7 +66,7 @@ void main() {
     });
   }
 
-  test('all 8 app field lists, constants, and embassyTypedData match vectors',
+  test('all 10 app field lists, constants, and embassyTypedData match vectors',
       () {
     expect(kEmbassyRegistryDomainName, 'EmbassyRegistry');
     expect(kEmbassyRegistryDomainVersion, '2');
@@ -115,6 +115,9 @@ void main() {
         embassyReportDecisionFields
       ),
       'blob_fetch': ('BlobFetch', embassyBlobFetchFields),
+      'manual_dispute': ('ManualDispute', embassyManualDisputeFields),
+      'job_decision_approve': ('JobDecision', embassyJobDecisionFields),
+      'job_decision_reject': ('JobDecision', embassyJobDecisionFields),
     };
 
     for (final entry in cases.entries) {

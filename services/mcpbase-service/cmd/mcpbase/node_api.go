@@ -51,6 +51,7 @@ import (
 //	EMBASSY_DEV_KEYS          "true" enables the legacy ADMIN_WALLETS fallback (K-14)
 //	EMBASSY_RATE_PER_SEC      edge per-IP token rate (default 20)
 //	EMBASSY_RATE_BURST        edge per-IP burst (default 40)
+//	EMBASSY_CORS_ORIGINS      dashboard app origins allowed cross-origin (comma list, exact; empty = none)
 //	EMBASSY_FCM_*             push sender, see shared/pkg/notify (F-GW-10)
 
 const minJWTSecretBytes = 32
@@ -242,6 +243,9 @@ func (n *nodeAPI) edgeConfig(surface gateway.Surface) gateway.EdgeConfig {
 		MaxBodyBytes: maxRequestBody,
 		RateLimiter:  n.limiter,
 		Audit:        n.audit,
+		// The node dashboard app's origin(s) when it is served elsewhere
+		// (F-UI-01); empty keeps the listener same-origin only.
+		AllowedOrigins: gateway.NormalizeOrigins(os.Getenv("EMBASSY_CORS_ORIGINS")),
 	}
 }
 

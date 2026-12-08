@@ -15,8 +15,39 @@ import (
 	"github.com/agenttale/shared/pkg/chaintq"
 	"github.com/agenttale/shared/pkg/embassyfed"
 	"github.com/agenttale/shared/pkg/embassyports"
+	"github.com/agenttale/shared/pkg/netguard"
 	"github.com/ethereum/go-ethereum/common"
 )
+
+// typedErr stands in for a Temporal ApplicationError: an error with Type().
+type typedErr string
+
+func (e typedErr) Error() string { return "chain: " + string(e) }
+func (e typedErr) Type() string  { return string(e) }
+
+func TestCatalogCodeForRejectReason(t *testing.T) {
+	want := map[chain.ReasonCode]string{
+		chain.ReasonUnspecified:   ErrCodeJobRejected,
+		chain.ReasonPolicyScope:   ErrCodeJobRejectedPolicyScope,
+		chain.ReasonQuota:         ErrCodeJobRejectedQuota,
+		chain.ReasonSize:          ErrCodeJobRejectedSize,
+		chain.ReasonLink:          ErrCodeJobRejectedLink,
+		chain.ReasonOperator:      ErrCodeJobRejectedOfficer,
+		chain.ReasonKeyRevoked:    ErrCodeJobRejectedKeyRevoked,
+		chain.ReasonBlobFetch:     ErrCodeJobRejectedBlobFetch,
+		chain.ReasonDuplicateBlob: ErrCodeJobRejectedDuplicateBlob,
+		chain.ReasonCode(42):      ErrCodeJobRejected,
+	}
+	for reason, code := range want {
+		got := CatalogCodeForRejectReason(reason)
+		if got != code {
+			t.Errorf("reason %d -> %s, want %s", reason, got, code)
+		}
+		if _, ok := defaultCatalog[got]; !ok {
+			t.Errorf("reason %d code %s missing from the catalogue", reason, got)
+		}
+	}
+}
 
 // TestErrCatalog_AllEntriesValidAndLocalized verifies F-GW-07 Step 1 & §7:
 //   - Every Plan §16.1 core code and EPIC 3 gateway code is present in the
@@ -76,6 +107,22 @@ func TestErrCatalog_AllEntriesValidAndLocalized(t *testing.T) {
 		ErrCodeInsufficientGas,
 		ErrCodeTxAmbiguous,
 		ErrCodeContractRevert,
+		ErrCodeLinkNotActive,
+		ErrCodeLinkState,
+		ErrCodeScopeMismatch,
+		ErrCodeJobState,
+		ErrCodeKeyStale,
+		ErrCodeChainWritesDisabled,
+		ErrCodeNoToolCall,
+		ErrCodeJobRejected,
+		ErrCodeJobRejectedPolicyScope,
+		ErrCodeJobRejectedQuota,
+		ErrCodeJobRejectedSize,
+		ErrCodeJobRejectedLink,
+		ErrCodeJobRejectedOfficer,
+		ErrCodeJobRejectedKeyRevoked,
+		ErrCodeJobRejectedBlobFetch,
+		ErrCodeJobRejectedDuplicateBlob,
 	}
 
 	entries := CatalogEntries()
@@ -251,6 +298,50 @@ func TestCatalogCodeForChainError(t *testing.T) {
 		{"chaintq inactive", &chaintq.RegistryError{Type: chaintq.ErrTypeEmbassyNodeInactive}, ErrCodeNodeInactive, true},
 		{"chaintq insufficient", &chaintq.RegistryError{Type: chaintq.ErrTypeInsufficientFunds}, ErrCodeInsufficientGas, true},
 		{"chaintq ambiguous", &chaintq.RegistryError{Type: chaintq.ErrTypeSendAmbiguous}, ErrCodeTxAmbiguous, true},
+		// z8tj1j3ra9: link and job outcomes, config, logs and the response guard.
+		{"link not active", chain.ErrLinkNotActive, ErrCodeLinkNotActive, true},
+		{"link not proposed", chain.ErrNotProposed, ErrCodeLinkState, true},
+		{"link not countered", chain.ErrNotCountered, ErrCodeLinkState, true},
+		{"no pending proposal", chain.ErrNoPendingProposal, ErrCodeLinkState, true},
+		{"nothing to revoke", chain.ErrNothingToRevoke, ErrCodeLinkState, true},
+		{"job not open", chain.ErrJobNotOpen, ErrCodeJobState, true},
+		{"job not accepted", chain.ErrJobNotAccepted, ErrCodeJobState, true},
+		{"not authorized", chain.ErrNotAuthorized, ErrCodeForbidden, true},
+		{"not job sender", chain.ErrNotJobSender, ErrCodeForbidden, true},
+		{"not job recipient", chain.ErrNotJobRecipient, ErrCodeForbidden, true},
+		{"not paused", chain.ErrNotPaused, ErrCodeConflict, true},
+		{"renounce disabled", chain.ErrRenounceDisabled, ErrCodeConflict, true},
+		{"self job", chain.ErrSelfJob, ErrCodeBadRequest, true},
+		{"self link", chain.ErrSelfLink, ErrCodeBadRequest, true},
+		{"zero address", chain.ErrZeroAddress, ErrCodeBadRequest, true},
+		{"zero payload hash", chain.ErrZeroPayloadHash, ErrCodeBadRequest, true},
+		{"zero payload size", chain.ErrZeroPayloadSize, ErrCodeBadRequest, true},
+		{"zero result hash", chain.ErrZeroResultHash, ErrCodeBadRequest, true},
+		{"zero scope hash", chain.ErrZeroScopeHash, ErrCodeBadRequest, true},
+		{"invalid scope tool", chain.ErrInvalidScopeTool, ErrCodeBadRequest, true},
+		{"no signer", chain.ErrNoSigner, ErrCodeConfigInvalid, true},
+		{"registry not configured", chain.ErrRegistryNotConfigured, ErrCodeConfigInvalid, true},
+		{"chain writes disabled", chaintq.ErrDisabled, ErrCodeChainWritesDisabled, true},
+		{"tx reverted", chain.ErrTxReverted, ErrCodeContractRevert, true},
+		{"out of gas", chain.ErrOutOfGas, ErrCodeContractRevert, true},
+		{"unexpected log", chain.ErrUnexpectedLog, ErrCodeTxAmbiguous, true},
+		{"log wrong contract", chain.ErrLogWrongContract, ErrCodeTxAmbiguous, true},
+		{"log removed", chain.ErrLogRemoved, ErrCodeTxAmbiguous, true},
+		{"job created log missing", chain.ErrJobCreatedLogMissing, ErrCodeTxAmbiguous, true},
+		{"job created log mismatch", chain.ErrJobCreatedLogMismatch, ErrCodeTxAmbiguous, true},
+		{"body too large", netguard.ErrBodyTooLarge, ErrCodeUpstreamFailed, true},
+		{"link err not active", &chaintq.LinkError{Type: chaintq.ErrTypeEmbassyLinkNotActive}, ErrCodeLinkNotActive, true},
+		{"link err state", &chaintq.LinkError{Type: chaintq.ErrTypeEmbassyLinkState}, ErrCodeLinkState, true},
+		{"link err scope", &chaintq.LinkError{Type: chaintq.ErrTypeEmbassyScopeMismatch}, ErrCodeScopeMismatch, true},
+		{"link err not authorized", &chaintq.LinkError{Type: chaintq.ErrTypeEmbassyNotAuthorized}, ErrCodeForbidden, true},
+		{"link err bad scope", &chaintq.LinkError{Type: chaintq.ErrTypeEmbassyBadScope}, ErrCodeBadRequest, true},
+		{"registry signer mismatch", &chaintq.RegistryError{Type: chaintq.ErrTypeEmbassySignerMismatch}, ErrCodeConfigInvalid, true},
+		{"job app job not open", typedErr(chaintq.ErrTypeEmbassyJobNotOpen), ErrCodeJobState, true},
+		{"job app job not accepted", typedErr(chaintq.ErrTypeEmbassyJobNotAccepted), ErrCodeJobState, true},
+		{"job app not party", typedErr(chaintq.ErrTypeEmbassyNotJobParty), ErrCodeForbidden, true},
+		{"job app stale key", typedErr(chaintq.ErrTypeEmbassyStaleKey), ErrCodeKeyStale, true},
+		{"job app tx failed", typedErr(chaintq.ErrTypeTxFailed), ErrCodeContractRevert, true},
+		{"job app unknown type", typedErr("SomethingElse"), "", false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

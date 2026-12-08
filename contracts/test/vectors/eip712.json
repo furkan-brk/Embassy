@@ -614,6 +614,155 @@
       "digest": "0x619cd7ee3eafb438f9804334d9430f3cd04f8123606663a6c09c070061f0fa07",
       "signer": "0x3762ec0Df9eD163E5Ffb7a7b2C60c0b14bf6be57",
       "signature": "0x4b3789233d2c667a998d1a5decf5485e4e544286757ca7d25c857b14fcedc8202acadebf7c10ab2c67f773220093e3bd1b8ef0eb49b77efcb7f5508bd40043611c"
+    },
+    {
+      "name": "manual_dispute",
+      "domain": {
+        "name": "EmbassyAgreements",
+        "version": "1",
+        "chainId": 10143,
+        "verifyingContract": "0x2222222222222222222222222222222222222222"
+      },
+      "primaryType": "ManualDispute",
+      "types": {
+        "ManualDispute": [
+          {
+            "name": "agreementId",
+            "type": "bytes32"
+          },
+          {
+            "name": "reportId",
+            "type": "bytes32"
+          },
+          {
+            "name": "reasonHash",
+            "type": "bytes32"
+          },
+          {
+            "name": "deadline",
+            "type": "uint256"
+          }
+        ]
+      },
+      "message": {
+        "agreementId": "0x713936c6fd07db8ecf084eac84e996205eb9438fdd19650b819a6b3928915312",
+        "reportId": "0x3201c9d60f6cd12d12342a3eae872e483756a116545b1d98382d61e5b85018ad",
+        "reasonHash": "0xb294385c5abd6391928b3c6937723c3b90b83ac52ef8d2b0de8d0a6d1b0fbb30",
+        "deadline": "1798761600"
+      },
+      "encodeType": "ManualDispute(bytes32 agreementId,bytes32 reportId,bytes32 reasonHash,uint256 deadline)",
+      "typeHash": "0x8988512ae8f79c66fab9869a669534fd3e4158f92efdb53df45ec9b640040f72",
+      "domainSeparator": "0x111bf37484b0e3ed33fcd6e0c538e2d943e793f5a121f05f085a935d5f82e526",
+      "structHash": "0xe0259bc01ab742ddc04772d710bb14482a730d9b97172049c4143f6557d07747",
+      "digest": "0x32ea6359d8467eea3b059ec2a0994c9d010d6366b64d7bda4de6ef707df086ee",
+      "signer": "0x3303Ef23F8b37b187eF69156bDD33F9013C089E6",
+      "signature": "0x6d8550164f63d7de1ee15282628decf1ec7e85d68ef59b62e92f72c638407cfa72a328f1fdb614db113fc640a85632c7f2a3c85530f8de005c3952fa56568f7e1b"
+    },
+    {
+      "name": "job_decision_approve",
+      "domain": {
+        "name": "AgentTaleEmbassy",
+        "version": "1",
+        "chainId": 10143,
+        "verifyingContract": "0x3333333333333333333333333333333333333333"
+      },
+      "primaryType": "JobDecision",
+      "types": {
+        "JobDecision": [
+          {
+            "name": "recipient",
+            "type": "address"
+          },
+          {
+            "name": "jobId",
+            "type": "uint256"
+          },
+          {
+            "name": "approve",
+            "type": "bool"
+          },
+          {
+            "name": "reasonCode",
+            "type": "uint8"
+          },
+          {
+            "name": "reasonHash",
+            "type": "bytes32"
+          },
+          {
+            "name": "deadline",
+            "type": "uint256"
+          }
+        ]
+      },
+      "message": {
+        "recipient": "0x3762ec0Df9eD163E5Ffb7a7b2C60c0b14bf6be57",
+        "jobId": "42",
+        "approve": true,
+        "reasonCode": 0,
+        "reasonHash": "0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470",
+        "deadline": "1798761600"
+      },
+      "encodeType": "JobDecision(address recipient,uint256 jobId,bool approve,uint8 reasonCode,bytes32 reasonHash,uint256 deadline)",
+      "typeHash": "0xbce67e0c385132e7b871427e80ec260eb3196377f88ee16d89ce85ca4efff29b",
+      "domainSeparator": "0xf35b94cd748206f4eebe4debf3ee9deac37715220720dea4c2cc49f3b3729e41",
+      "structHash": "0xec5c4e77e296961fceb644adeb70f1caf282f8a6a3b948fc10953be739c9f734",
+      "digest": "0xab5627935283001c4c22799c919de53516146c6f808daad1a9de0f84ea6af519",
+      "signer": "0x3303Ef23F8b37b187eF69156bDD33F9013C089E6",
+      "signature": "0x28830056242a7f99848cd534d6c40e3756109df9b1f37c7904c8a05a56d144330cd87b96f2a5f605dabf5dd39530c5440060ce688b42ddb0a4e5e45f794bb20b1c"
+    },
+    {
+      "name": "job_decision_reject",
+      "domain": {
+        "name": "AgentTaleEmbassy",
+        "version": "1",
+        "chainId": 10143,
+        "verifyingContract": "0x3333333333333333333333333333333333333333"
+      },
+      "primaryType": "JobDecision",
+      "types": {
+        "JobDecision": [
+          {
+            "name": "recipient",
+            "type": "address"
+          },
+          {
+            "name": "jobId",
+            "type": "uint256"
+          },
+          {
+            "name": "approve",
+            "type": "bool"
+          },
+          {
+            "name": "reasonCode",
+            "type": "uint8"
+          },
+          {
+            "name": "reasonHash",
+            "type": "bytes32"
+          },
+          {
+            "name": "deadline",
+            "type": "uint256"
+          }
+        ]
+      },
+      "message": {
+        "recipient": "0x3762ec0Df9eD163E5Ffb7a7b2C60c0b14bf6be57",
+        "jobId": "42",
+        "approve": false,
+        "reasonCode": 5,
+        "reasonHash": "0xdead974e5ae86c999a4fcaca30dcc0b526d30f5553850e0358667eba4a3c279c",
+        "deadline": "1798761600"
+      },
+      "encodeType": "JobDecision(address recipient,uint256 jobId,bool approve,uint8 reasonCode,bytes32 reasonHash,uint256 deadline)",
+      "typeHash": "0xbce67e0c385132e7b871427e80ec260eb3196377f88ee16d89ce85ca4efff29b",
+      "domainSeparator": "0xf35b94cd748206f4eebe4debf3ee9deac37715220720dea4c2cc49f3b3729e41",
+      "structHash": "0x23981a7064bad9c38869e0fae39b4a47e8361898997a35334eaf499f6f824cab",
+      "digest": "0x3cf87525808ca688460a861a3def36dcc2274d78ae3b0fab6ce42ef59ae8dc3e",
+      "signer": "0x3303Ef23F8b37b187eF69156bDD33F9013C089E6",
+      "signature": "0x7720474a4eacf43aad2abd76b003f47bd8edc4ae302cd7df174c96929afc1e1d58dfa529364b3c6952c7126a88401b7b3b7054b01c3bb449a4be339f86446f521c"
     }
   ]
 }
