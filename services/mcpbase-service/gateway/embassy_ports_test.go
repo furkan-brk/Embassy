@@ -76,9 +76,8 @@ func TestEmbassyApprovalPortListsOnlyPending(t *testing.T) {
 		t.Fatalf("missing report err = %v, want NOT_FOUND", err)
 	}
 
-	// The decision stays on the mock until signed approvals (F-DLV-02) exist.
-	if _, ok := p.Approval.(*embassyApprovalPort).ApprovalPort.(*MockPorts); !ok {
-		t.Fatal("SubmitApprovalDecision must still be served by the mock")
+	if _, err := p.Approval.SubmitApprovalDecision(ctx, "officer", "rep-pending", map[string]any{"decision": "approve"}); catalogCode(err) != ErrCodeServiceUnavailable {
+		t.Fatalf("approval without live signer returned %v", err)
 	}
 }
 
