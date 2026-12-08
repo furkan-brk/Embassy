@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/ecdsa"
+	"errors"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -12,8 +13,10 @@ import (
 	"time"
 
 	"github.com/agenttale/mcpbase-service/embassy"
+	"github.com/agenttale/shared/pkg/canon"
 	chainpkg "github.com/agenttale/shared/pkg/chain"
 	"github.com/agenttale/shared/pkg/embassyfed"
+	"github.com/agenttale/shared/pkg/embassyports"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
 )
@@ -206,6 +209,65 @@ func TestHardhat_FederationAgreementLifecycle(t *testing.T) {
 		return st == "confirmed"
 	})
 	t.Logf("report %s: anchored, delivered, verified, receipt %s", rep.UID, in.ReceiptTx)
+	requester := crypto.PubkeyToAddress(a.officer.PublicKey).Hex()
+	if data, _, err := a.n.fed.DownloadInbound(ctx, requester, rep.UID); err != nil || len(data) == 0 {
+		t.Fatalf("download verified report: %d bytes, %v", len(data), err)
+	}
+
+	// A provider can anchor a hash-valid report that violates the requester's schema.
+	bad := []byte(`{"sku":"SKU-1001","qty":"invalid"}`)
+	badID := rep.UID + "-schema-violation"
+	badHash, err := canon.ReportContentHash("json", bad)
+	if err != nil {
+		t.Fatal(err)
+	}
+	badDigest, expiry, err := b.n.fed.ApprovalDigest(ctx, d.AgreementID, badID, badHash, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider := crypto.PubkeyToAddress(b.officer.PublicKey).Hex()
+	if _, err := b.n.fed.AnchorReport(ctx, provider, d.AgreementID, badID, badHash, expiry,
+		officerSign(t, b.officer, badDigest)); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "schema-invalid report anchor", 40*time.Second, func() bool {
+		state, _, _ := a.n.fed.AnchorState(ctx, d.AgreementID, badID)
+		return state == "anchored"
+	})
+	if ack, err := b.n.fed.DeliverReport(ctx, embassyfed.DeliverRequest{
+		AgreementID: d.AgreementID, UID: badID, ContentHash: badHash, Format: "json", Body: bad,
+	}); err != nil || !ack.Accepted {
+		t.Fatalf("deliver schema-invalid report: %+v, %v", ack, err)
+	}
+	waitFor(t, "schema-invalid report receipt", 40*time.Second, func() bool {
+		state, _, _ := a.n.fed.AnchorState(ctx, d.AgreementID, badID)
+		return state == "confirmed"
+	})
+	if data, _, err := a.n.fed.DownloadInbound(ctx, requester, badID); !errors.Is(err, embassyports.ErrInvalidState) || len(data) != 0 {
+		t.Fatalf("download schema-invalid report: %d bytes, %v", len(data), err)
+	}
+	const reason = "quantity violates schema"
+	challenge, err := a.n.fed.ManualDispute(ctx, requester, badID, reason, 0, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	disputeDeadline := challenge["deadline"].(int64)
+	disputeSig := officerSign(t, a.officer, challenge["digest"].(string))
+	before, err := a.n.fed.Agreement(ctx, d.AgreementID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pending, err := a.n.fed.ManualDispute(ctx, requester, badID, reason, disputeDeadline, disputeSig); err != nil || pending["status"] != "pending" {
+		t.Fatalf("queue manual dispute: %+v, %v", pending, err)
+	}
+	waitFor(t, "manual dispute finality", 40*time.Second, func() bool {
+		got, err := a.n.fed.ManualDispute(ctx, requester, badID, reason, disputeDeadline, disputeSig)
+		return err == nil && got["status"] == "confirmed" && got["txHash"] != ""
+	})
+	after, err := a.n.fed.Agreement(ctx, d.AgreementID)
+	if err != nil || before.RunsConfirmed != after.RunsConfirmed {
+		t.Fatalf("manual dispute changed the receipt count: before %+v, after %+v, err %v", before, after, err)
+	}
 	// The whole story is in both hash-chained audit logs.
 	for name, s := range map[string]side{"A": a, "B": b} {
 		evs := s.n.audit.Events()

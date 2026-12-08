@@ -178,6 +178,10 @@ func (h *Handler) decide(approve bool) gin.HandlerFunc {
 			return
 		}
 		if !allowed {
+			if h.admin(c) {
+				apierr.Coded(c, http.StatusForbidden, "ADMIN_CANNOT_APPROVE", "recipient Officer role required", nil)
+				return
+			}
 			writeErr(c, ErrOfficerRequired)
 			return
 		}

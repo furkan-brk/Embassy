@@ -25,7 +25,7 @@ func (s *Service) DownloadInbound(ctx context.Context, actor, id string) ([]byte
 	if err != nil {
 		return nil, "", err
 	}
-	if report.Status != InboundVerified && report.Status != InboundVerifiedViolations {
+	if report.Status != InboundVerified {
 		return nil, "", embassyports.ErrInvalidState
 	}
 	body, format, err := s.openInboundPayload(report)

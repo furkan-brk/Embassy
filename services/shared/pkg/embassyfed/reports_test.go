@@ -243,6 +243,9 @@ func TestReports_ApproveAnchorDeliverVerify(t *testing.T) {
 	if in3.Status != InboundVerifiedViolations || len(ackBody.Violations) == 0 || ackBody.Violations[0].Path != "$.qty" {
 		t.Fatalf("violations: %+v %+v", in3, ackBody)
 	}
+	if got, _, err := a.svc.DownloadInbound(ctx, "officer", "rep-3"); !errors.Is(err, embassyports.ErrInvalidState) || len(got) != 0 {
+		t.Fatalf("schema-invalid report download returned %d bytes, %v", len(got), err)
+	}
 	if strings.Contains(in3.AckJSON, "many") {
 		t.Fatal("stored violation carries a value")
 	}

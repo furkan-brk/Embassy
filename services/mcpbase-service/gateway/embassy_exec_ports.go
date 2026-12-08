@@ -262,7 +262,7 @@ func (p *embassyDeliveryPort) DownloadInbound(ctx context.Context, actor, report
 	case errors.Is(err, embassyports.ErrHashMismatch):
 		return nil, NewCatalogError(ErrCodeTamperDetected, "inbound report no longer matches its verified content")
 	case errors.Is(err, embassyports.ErrInvalidState):
-		return nil, NewCatalogError(ErrCodeConflict, "report must be verified before download")
+		return nil, NewCatalogError(ErrCodeConflict, "only reports in the verified state can be downloaded")
 	case err != nil:
 		return nil, reportError(err)
 	}

@@ -292,7 +292,9 @@ func TestHTTP_LinksPoliciesAuditAndApprovalCall(t *testing.T) {
 	path := "/api/v1/embassy/jobs/" + itoa(in.ID) + "/reject"
 	const rejected = `{"reason_code":1,"note":"not in contract"}`
 	require.Equal(t, http.StatusForbidden, do(r, "POST", path, alice, rejected).Code)
-	require.Equal(t, http.StatusForbidden, do(r, "POST", path, "0xadmin", rejected).Code)
+	admin := do(r, "POST", path, "0xadmin", rejected)
+	require.Equal(t, http.StatusForbidden, admin.Code)
+	require.Contains(t, admin.Body.String(), `"code":"ADMIN_CANNOT_APPROVE"`)
 	w = do(r, "POST", path, officer.Hex(), rejected)
 	require.Equal(t, http.StatusOK, w.Code)
 	require.Empty(t, sig.calls)
