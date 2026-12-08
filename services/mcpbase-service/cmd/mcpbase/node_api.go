@@ -94,6 +94,7 @@ type nodeAPI struct {
 	gate       *toolgate.Gate
 
 	// Concrete embassyports adapters & role cache invalidation (F-CHN-05/09).
+	chain        *chainSetup
 	registryPort embassyports.IChainRegistry
 	checkpoints  embassyports.IChainCheckpoints
 	eventBus     *chaintq.EventBus
@@ -102,8 +103,9 @@ type nodeAPI struct {
 
 	// hold is why report delivery is paused ("" = deliver); set by the
 	// integrity monitor (F-STO-07).
-	holdMu sync.Mutex
-	hold   string
+	settingsMu sync.Mutex
+	holdMu     sync.Mutex
+	hold       string
 }
 
 // devKeysAllowed: key material may come from the environment only on a
@@ -137,6 +139,7 @@ func (n *nodeAPI) openKeys(ctx context.Context, stateDir string) error {
 	}
 	var registrar *vaultRegistrar
 	if chainCfg != nil {
+		n.chain = chainCfg
 		n.registryPort = chainCfg.RegistryPort()
 		cfg.ChainID = chainCfg.chainID
 		cfg.OwnerNonce = chainCfg.ownerNonce
@@ -213,12 +216,14 @@ func newNodeAPI() (*nodeAPI, error) {
 		return nil, err
 	}
 	audit := gateway.NewMemoryAuditRecorder()
+	push := gateway.NewApprovalPushNotifier(nil, audit)
+	push.SetEnabled(dashboardPushEnabled())
 	return &nodeAPI{
 		audit:   audit,
 		limiter: limiter,
 		// A nil sender reads EMBASSY_FCM_* itself; with no key and no devices a
 		// push is a no-op.
-		push: gateway.NewApprovalPushNotifier(nil, audit),
+		push: push,
 	}, nil
 }
 
@@ -316,6 +321,7 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 		pc.Inbound = n.fed
 	}
 	ports := gateway.NewEmbassyPorts(pc)
+	ports.Node = &dashboardNodePort{node: n, health: health, config: rcfg}
 	if n.fed != nil {
 		fp := newFedPorts(n.fed, &n.jobs)
 		ports.Federation, ports.Agreement = fp, fp

@@ -95,6 +95,9 @@ func main() {
 	} else if len(applied) > 0 {
 		log.Printf("embassy: %d settings from %s", len(applied), os.Getenv("EMBASSY_CONFIG"))
 	}
+	if err := loadDashboardOverrides(); err != nil {
+		log.Fatalf("embassy: dashboard settings: %v", err)
+	}
 	if err := embassy.ValidateEnv(); err != nil {
 		log.Fatalf("embassy: %v", err)
 	}

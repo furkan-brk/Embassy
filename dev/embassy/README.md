@@ -98,3 +98,15 @@ The node API provides report details after the Officer authenticates.
 
 `EMBASSY_FCM_ENDPOINT` and `EMBASSY_FCM_SERVER_KEY` can still configure an
 existing compatible relay. The default Firebase endpoint uses HTTP v1 and OAuth.
+
+
+## Dashboard node settings
+
+Operators can save nonsecret overrides through `PUT /api/v1/settings`.
+The response shows the running values and the saved overrides separately.
+The overrides are stored in `STATE_DIR/dashboard-settings.json` and take
+effect on the next node restart. LLM credentials and cloud opt-in remain
+deployment configuration. If a deployment credential is configured, the
+LLM provider and endpoint must also be configured by the deployment. The default data class is a minimum for future
+automatically classified tools. Changing it does not reclassify all existing
+tools. Officer and freeze writes return a transaction hash while pending.

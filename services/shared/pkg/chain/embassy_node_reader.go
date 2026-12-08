@@ -67,6 +67,15 @@ func (r *EmbassyNodeReader) Node(ctx context.Context, node common.Address) (Emba
 	return r.reg.Node(ctx, node)
 }
 
+// NodeFinalized returns the node record at the finalized head.
+func (r *EmbassyNodeReader) NodeFinalized(ctx context.Context, node common.Address) (EmbassyNode, error) {
+	values, err := r.callFinalized(ctx, "nodes", node)
+	if err != nil {
+		return EmbassyNode{}, err
+	}
+	return decodeEmbassyNode(values)
+}
+
 // Balance is the account's native balance at the latest block, in wei.
 func (r *EmbassyNodeReader) Balance(ctx context.Context, account common.Address) (*big.Int, error) {
 	b, err := r.reg.ec.BalanceAt(ctx, account, nil)

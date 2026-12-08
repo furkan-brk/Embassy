@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"github.com/agenttale/shared/pkg/notify"
 )
@@ -15,8 +16,9 @@ import (
 // It delegates transport to shared/pkg/notify.FCMSender (with B-plan Web Push
 // fallback) and records STATUS_MESSAGE_SENT audit events.
 type ApprovalPushNotifier struct {
-	sender *notify.FCMSender
-	audit  AuditSink
+	sender   *notify.FCMSender
+	audit    AuditSink
+	disabled atomic.Bool
 }
 
 // NewApprovalPushNotifier constructs a node-side approval push notifier. When
@@ -31,6 +33,9 @@ func NewApprovalPushNotifier(sender *notify.FCMSender, audit AuditSink) *Approva
 		audit:  audit,
 	}
 }
+
+// SetEnabled controls outbound delivery without discarding device registrations.
+func (n *ApprovalPushNotifier) SetEnabled(enabled bool) { n.disabled.Store(!enabled) }
 
 // Sender returns the underlying notify.FCMSender.
 func (n *ApprovalPushNotifier) Sender() *notify.FCMSender {
@@ -56,6 +61,9 @@ func (n *ApprovalPushNotifier) ListDevices(wallet string) []notify.DeviceRegistr
 // push to registered Officer devices and writes a STATUS_MESSAGE_SENT audit
 // entry containing only the signal type and count.
 func (n *ApprovalPushNotifier) NotifyApprovalPending(ctx context.Context, wallet string, pendingCount int) (int, error) {
+	if n.disabled.Load() {
+		return 0, nil
+	}
 	delivered, err := n.sender.SendApprovalPending(ctx, wallet, pendingCount)
 	if err != nil {
 		return delivered, err
@@ -79,6 +87,9 @@ func (n *ApprovalPushNotifier) NotifyApprovalPending(ctx context.Context, wallet
 // (F-GW-10): count is the number of open alarms; which component is read
 // from the node.
 func (n *ApprovalPushNotifier) NotifyHealthAlarm(ctx context.Context, openAlarms int) (int, error) {
+	if n.disabled.Load() {
+		return 0, nil
+	}
 	delivered, err := n.sender.SendHealthAlarm(ctx, openAlarms)
 	if err != nil {
 		return delivered, err
@@ -101,6 +112,9 @@ func (n *ApprovalPushNotifier) NotifyHealthAlarm(ctx context.Context, openAlarms
 // MaybeSendReminder checks the F-DLV-01 reminder cadence and sends a zero-data
 // {type:"approval_pending", count} push if due.
 func (n *ApprovalPushNotifier) MaybeSendReminder(ctx context.Context, pendingCount int) (bool, int, error) {
+	if n.disabled.Load() {
+		return false, 0, nil
+	}
 	sent, delivered, err := n.sender.MaybeSendReminder(ctx, pendingCount)
 	if err != nil {
 		return false, delivered, err

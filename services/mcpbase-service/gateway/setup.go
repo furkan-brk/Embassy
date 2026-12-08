@@ -264,6 +264,7 @@ type SetupWizardConfig struct {
 // SetupWizard manages the cold-start node initialization and registration state
 // machine (Plan §3.13 UC-B1, §8 F-GW-08, ADR-K01) on top of the keyring vault.
 type SetupWizard struct {
+	registerMu sync.Mutex
 	mu         sync.Mutex
 	stateDir   string
 	vault      *keyring.Vault
@@ -698,33 +699,44 @@ func (w *SetupWizard) HandleRegister(rw http.ResponseWriter, r *http.Request) {
 		WriteCatalogError(rw, r, ErrCodeBadRequest)
 		return
 	}
+	status, err := w.Register(r.Context(), req, false)
+	if err != nil {
+		WriteCatalogError(rw, r, err.Code)
+		return
+	}
+	writeJSON(rw, http.StatusOK, status)
+}
+
+// Register uses the same onboarding state machine for both node API entry points.
+func (w *SetupWizard) Register(ctx context.Context, req RegisterSetupRequest, requireChain bool) (StatusResponse, *CatalogError) {
+	w.registerMu.Lock()
+	defer w.registerMu.Unlock()
+	if requireChain && w.registrar == nil {
+		return StatusResponse{}, ErrChainWritesDisabled
+	}
 	owner := walletauth.NormalizeWallet(req.Owner)
 	displayName := strings.TrimSpace(req.DisplayName)
 	blobEndpoint := strings.TrimSpace(req.BlobEndpoint)
 	ownerSig := strings.TrimSpace(req.OwnerSig)
 
 	if !walletauth.IsValidWalletAddress(owner) || displayName == "" || blobEndpoint == "" || ownerSig == "" {
-		WriteCatalogError(rw, r, ErrCodeBadRequest)
-		return
+		return StatusResponse{}, NewCatalogError(ErrCodeBadRequest, "")
 	}
 
 	w.mu.Lock()
 	if w.state != SetupStateKeysReady && w.state != SetupStateRegistering {
 		w.mu.Unlock()
-		WriteCatalogError(rw, r, ErrCodeSetupInvalidState)
-		return
+		return StatusResponse{}, NewCatalogError(ErrCodeSetupInvalidState, "")
 	}
 	// ADR-K01 Rule 1: owner != operatorAddr.
 	if strings.EqualFold(owner, w.operatorAddr) {
 		w.mu.Unlock()
-		WriteCatalogError(rw, r, ErrCodeSignatureInvalid)
-		return
+		return StatusResponse{}, NewCatalogError(ErrCodeSignatureInvalid, "")
 	}
 	now := w.nowFunc().UTC()
 	if req.Deadline <= uint64(now.Unix()) {
 		w.mu.Unlock()
-		WriteCatalogError(rw, r, ErrCodeSignatureInvalid)
-		return
+		return StatusResponse{}, NewCatalogError(ErrCodeSignatureInvalid, "")
 	}
 
 	opAddr := common.HexToAddress(w.operatorAddr)
@@ -737,22 +749,19 @@ func (w *SetupWizard) HandleRegister(rw http.ResponseWriter, r *http.Request) {
 	nonceOf := w.nonceOf
 	w.mu.Unlock()
 	if nonceOf != nil {
-		n, err := nonceOf(r.Context(), opAddr)
+		n, err := nonceOf(ctx, opAddr)
 		if err != nil {
 			if code, ok := CatalogCodeForChainError(err); ok {
-				WriteCatalogError(rw, r, code)
-			} else {
-				WriteCatalogError(rw, r, ErrCodeRPCUnreachable)
+				return StatusResponse{}, NewCatalogError(code, "")
 			}
-			return
+			return StatusResponse{}, NewCatalogError(ErrCodeRPCUnreachable, "")
 		}
 		nonce = n
 	}
 
 	ok, err := VerifyRegisterNodeOwnerSignature(dom, opAddr, ownAddr, pubBytes, nonce, req.Deadline, ownerSig)
 	if err != nil || !ok {
-		WriteCatalogError(rw, r, ErrCodeSignatureInvalid)
-		return
+		return StatusResponse{}, NewCatalogError(ErrCodeSignatureInvalid, "")
 	}
 
 	// Transition to registering before submitting the chain transaction.
@@ -767,7 +776,7 @@ func (w *SetupWizard) HandleRegister(rw http.ResponseWriter, r *http.Request) {
 
 	var txRes RegisterNodeTxResult
 	if registrar != nil {
-		txRes, err = registrar.SubmitRegister(r.Context(), RegisterNodeTxInput{
+		txRes, err = registrar.SubmitRegister(ctx, RegisterNodeTxInput{
 			OperatorAddr: strings.ToLower(opAddr.Hex()),
 			OwnerAddr:    owner,
 			EncPubKey:    pubHex,
@@ -780,11 +789,9 @@ func (w *SetupWizard) HandleRegister(rw http.ResponseWriter, r *http.Request) {
 		})
 		if err != nil {
 			if code, ok := CatalogCodeForChainError(err); ok {
-				WriteCatalogError(rw, r, code)
-			} else {
-				WriteCatalogError(rw, r, ErrCodeRPCUnreachable)
+				return StatusResponse{}, NewCatalogError(code, "")
 			}
-			return
+			return StatusResponse{}, NewCatalogError(ErrCodeRPCUnreachable, "")
 		}
 	} else {
 		txRes = RegisterNodeTxResult{
@@ -794,7 +801,7 @@ func (w *SetupWizard) HandleRegister(rw http.ResponseWriter, r *http.Request) {
 	}
 
 	if txRes.Finalized {
-		w.ConfirmFinalizedRegistration(r.Context(), txRes.TxHash)
+		w.ConfirmFinalizedRegistration(ctx, txRes.TxHash)
 	} else {
 		w.mu.Lock()
 		w.txHash = txRes.TxHash
@@ -802,7 +809,7 @@ func (w *SetupWizard) HandleRegister(rw http.ResponseWriter, r *http.Request) {
 		w.mu.Unlock()
 	}
 
-	writeJSON(rw, http.StatusOK, w.Status())
+	return w.Status(), nil
 }
 
 // ConfirmFinalizedRegistration transitions the node from registering ->

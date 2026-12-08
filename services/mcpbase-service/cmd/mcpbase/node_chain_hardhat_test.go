@@ -75,7 +75,64 @@ func testTimeout(d time.Duration) time.Duration {
 }
 
 func TestHardhat_SetupWizardRegistersWithVaultWallet(t *testing.T) {
-	hardhatRegisteredNode(t)
+	n, owner := hardhatRegisteredNodeOwner(t)
+	ctx := context.Background()
+	port := &dashboardNodePort{node: n}
+	self := common.HexToAddress(n.wizard.Status().OperatorAddr)
+	actor := crypto.PubkeyToAddress(owner.PublicKey).Hex()
+	const revisedName = "Hardhat updated node"
+	if sent, err := port.UpdateNode(ctx, self.Hex(), map[string]any{"displayName": revisedName}); err != nil || sent["status"] != "pending" {
+		t.Fatalf("update node: %+v, %v", sent, err)
+	}
+	waitFor(t, "updated node to finalize", 30*time.Second, func() bool {
+		view, err := port.GetNode(ctx)
+		return err == nil && view["registered"] == true && view["displayName"] == revisedName
+	})
+	officerKey, err := crypto.GenerateKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	officer := crypto.PubkeyToAddress(officerKey.PublicKey)
+	change := map[string]any{"officer": officer.Hex(), "active": true}
+	challenge, err := port.UpdateOfficers(ctx, actor, change)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signDashboardOwnerDecision(t, owner, challenge, change)
+	forged := map[string]any{"officer": officer.Hex(), "active": false, "deadline": change["deadline"], "ownerSig": change["ownerSig"]}
+	if sent, err := port.UpdateOfficers(ctx, actor, forged); err == nil {
+		t.Fatalf("altered decision was accepted: %+v", sent)
+	}
+	if sent, err := port.UpdateOfficers(ctx, actor, change); err != nil || sent["status"] != "pending" {
+		t.Fatalf("set Officer: %+v, %v", sent, err)
+	}
+	waitFor(t, "officer grant to finalize", 30*time.Second, func() bool {
+		active, err := n.chain.reader.IsOfficerFinalized(ctx, self, officer)
+		return err == nil && active
+	})
+	if _, err := port.UpdateOfficers(ctx, actor, change); err == nil {
+		t.Fatal("owner signature was replayed")
+	}
+	freeze := map[string]any{}
+	challenge, err = port.FreezeNode(ctx, actor, freeze)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signDashboardOwnerDecision(t, owner, challenge, freeze)
+	if sent, err := port.FreezeNode(ctx, actor, freeze); err != nil || sent["status"] != "pending" {
+		t.Fatalf("freeze node: %+v, %v", sent, err)
+	}
+	waitFor(t, "node freeze to finalize", 30*time.Second, func() bool {
+		view, err := port.GetNode(ctx)
+		return err == nil && view["frozen"] == true && view["registered"] == false
+	})
+}
+
+func signDashboardOwnerDecision(t *testing.T, owner *ecdsa.PrivateKey, challenge, request map[string]any) {
+	t.Helper()
+	typed := challenge["typed_data"].(map[string]any)
+	request["deadline"] = typed["message"].(map[string]any)["deadline"]
+	request["ownerSig"] = officerSign(t, owner, typed["digest"].(string))
 }
 
 // hardhatRegisteredNode runs the full setup on Hardhat and returns the

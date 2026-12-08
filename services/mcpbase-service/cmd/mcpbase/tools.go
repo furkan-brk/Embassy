@@ -116,7 +116,7 @@ func newToolGate(ctx context.Context, upstream, stateDir string, raw []byte, gua
 			audit.RecordAudit(ctx, gateway.AuditEvent{EventType: r.EventType, Actor: r.Actor, PayloadRefs: r.PayloadRefs})
 		}
 	}
-	cat, err := toolgate.OpenCatalog(stateDir, record)
+	cat, err := toolgate.OpenCatalogWithDefault(stateDir, record, toolgate.DataClass(os.Getenv(toolClassEnv)))
 	if err != nil {
 		return nil, fmt.Errorf("tool catalogue: %w", err)
 	}

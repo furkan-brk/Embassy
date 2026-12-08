@@ -106,6 +106,10 @@ func (c *EmbassyRegistryClient) Node(ctx context.Context, node common.Address) (
 	if err != nil {
 		return EmbassyNode{}, err
 	}
+	return decodeEmbassyNode(vals)
+}
+
+func decodeEmbassyNode(vals []interface{}) (EmbassyNode, error) {
 	if len(vals) != 7 {
 		return EmbassyNode{}, fmt.Errorf("chain: nodes: expected 7 outputs, got %d", len(vals))
 	}

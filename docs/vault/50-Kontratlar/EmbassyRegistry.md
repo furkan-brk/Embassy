@@ -45,6 +45,8 @@ Flutter, operatör oturumunda RegisterNode mesajını alır ve MetaMask'i owner 
 
 `services/shared/pkg/chain/embassy_registry.go` + `embassy_registry_v2.go` (ortak imzalayıcı `txSigner`, `EMBASSY_REGISTRY_ADDRESS`). Adres boşsa istemci kurulmaz. EIP-712 özetleri `shared/pkg/eip712` (vektörler `contracts/test/vectors/eip712.json`). Roller gateway'de `RegistryChainRoles` ile kesinleşmiş blokta okunur; olaylar `embassy_chain_node_owners` / `embassy_chain_officers` tablolarına yansıtılır.
 
+Düğüm API’si, zincir kesinleşene kadar node yazımlarını `pending` olarak gösterir. Officer listesi kesinleşmiş olay projeksiyonunu kullanır. Officer düzenleme ve dondurma, Registry’ye ve düğüme bağlı EIP-712 Owner challenge’ı ile imzalanır.
+
 ## Kaynak Dosyalar (repo)
 
 - `contracts/contracts/EmbassyRegistry.sol` · `IEmbassyRegistry.sol` · `contracts/test/EmbassyRegistry.test.js` · `EmbassyRegistry.v2.test.js`

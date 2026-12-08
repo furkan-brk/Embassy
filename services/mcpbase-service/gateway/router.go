@@ -129,10 +129,6 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 	cleanPath := normalizeRoutePath(r.URL.Path)
 	method := r.Method
 	actor := actorFromRequest(r)
-	if dr.livePorts != nil && cleanPath == "/api/v1/node" && method == http.MethodGet && dr.livePorts.Node == nil {
-		dr.setupWizard.HandleStatus(w, r)
-		return
-	}
 	if dr.livePorts != nil && !dr.livePorts.routeAvailable(cleanPath) {
 		WriteCatalogError(w, r, ErrCodeServiceUnavailable)
 		return
