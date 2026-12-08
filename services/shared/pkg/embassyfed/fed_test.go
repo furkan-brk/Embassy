@@ -235,6 +235,10 @@ func TestFederation_PairProposeVerifyAcceptRun(t *testing.T) {
 	if err != nil || !strings.HasPrefix(d.Digest, "0x") {
 		t.Fatalf("draft: %+v %v", d, err)
 	}
+	// The wallet-signable form names the same message (F-UI-03).
+	if d.TypedData["digest"] != d.Digest || d.TypedData["primaryType"] != "ProposeAgreement" {
+		t.Fatalf("draft typed data: %v", d.TypedData)
+	}
 	req.AgreementID, req.Deadline = d.AgreementID, d.Deadline
 	av, err := a.svc.Propose(ctx, "off-a", req, a.signDigestHex(t, d.Digest))
 	if err != nil || av.Status != "proposed" || av.ProposeTx != "0xp" {
@@ -267,6 +271,10 @@ func TestFederation_PairProposeVerifyAcceptRun(t *testing.T) {
 		t.Fatalf("requester accepted: %v", err)
 	}
 	bDig, bDl, err := b.svc.DecisionDigest(ctx, d.AgreementID, "accept", d.Deadline)
+	if td, _, tdErr := b.svc.DecisionTypedData(ctx, d.AgreementID, "accept", d.Deadline); tdErr != nil ||
+		td["digest"] != bDig || td["primaryType"] != "AgreementDecision" {
+		t.Fatalf("decision typed data: %v %v", td, tdErr)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}

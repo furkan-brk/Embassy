@@ -57,6 +57,10 @@ const (
 	FailOutputSchema = "output_schema" // output broke the template after repair (F-EXE-07)
 	FailEgress       = "egress"        // output broke the egress policy after repair (F-EXE-06/07)
 	FailTools        = "tools"         // the tool list could not be read
+	// FailNoToolCall: an agreement run with an allow-list ended without a
+	// single tool call — a local model that cannot use tools answers from
+	// nothing, and that answer must not be delivered (ADR-K15).
+	FailNoToolCall = "no_tool_call"
 )
 
 // MaxRunTurns is the hard cap on tool turns per run (F-EXE-03, plan §8).

@@ -1,0 +1,176 @@
+// Assignments and runs of the node dashboard (F-UI-12): an agent bound to an
+// agreement, its mandatory dry run, and each run's value-free trace.
+
+String _s(Map j, String k) => j[k] is String ? j[k] as String : '';
+int _i(Map j, String k) => (j[k] as num?)?.toInt() ?? 0;
+
+DateTime? _t(Object? v) {
+  if (v is! String || v.isEmpty || v.startsWith('0001-')) return null;
+  return DateTime.tryParse(v);
+}
+
+/// One tool call by digest only (embassy ToolCall): no arguments, no result.
+class NodeToolCall {
+  const NodeToolCall({
+    required this.name,
+    this.seq = 0,
+    this.argsSha256 = '',
+    this.argsBytes = 0,
+    this.resultSha256 = '',
+    this.resultBytes = 0,
+    this.isError = false,
+    this.ms = 0,
+    this.err = '',
+  });
+  final String name;
+  final int seq;
+  final String argsSha256;
+  final int argsBytes;
+  final String resultSha256;
+  final int resultBytes;
+  final bool isError;
+  final int ms;
+  final String err;
+
+  factory NodeToolCall.fromJson(Map j) => NodeToolCall(
+        name: _s(j, 'name'),
+        seq: _i(j, 'seq'),
+        argsSha256: _s(j, 'args_sha256'),
+        argsBytes: _i(j, 'args_bytes'),
+        resultSha256: _s(j, 'result_sha256'),
+        resultBytes: _i(j, 'result_bytes'),
+        isError: j['is_error'] == true,
+        ms: _i(j, 'ms'),
+        err: _s(j, 'err'),
+      );
+}
+
+/// A template/egress finding: where and what kind, never the value.
+class NodeViolation {
+  const NodeViolation(this.path, this.kind);
+  final String path;
+  final String kind;
+}
+
+/// A run (report) — summary fields always, detail fields on `GET /runs/{id}`.
+class NodeRun {
+  const NodeRun({
+    required this.id,
+    required this.state,
+    this.assignmentId = 0,
+    this.agreementId = '',
+    this.status = '',
+    this.provider = '',
+    this.model = '',
+    this.startedAt,
+    this.finishedAt,
+    this.toolCallCount = 0,
+    this.lastError = '',
+    this.failureReason = '',
+    this.dryRun = false,
+    this.rerunCount = 0,
+    this.summary = '',
+    this.toolCalls = const [],
+    this.violations = const [],
+    this.contentHash = '',
+    this.traceDigest = '',
+    this.promptHash = '',
+    this.rerunOf = '',
+    this.anchorTx = '',
+  });
+  final String id;
+
+  /// running · pending_approval · approved · delivering · delivered ·
+  /// rejected · failed · dead · dry_run · anchoring …
+  final String state;
+  final int assignmentId;
+  final String agreementId;
+  final String status;
+  final String provider;
+  final String model;
+  final DateTime? startedAt;
+  final DateTime? finishedAt;
+  final int toolCallCount;
+  final String lastError;
+  final String failureReason;
+  final bool dryRun;
+  final int rerunCount;
+  final String summary;
+  final List<NodeToolCall> toolCalls;
+  final List<NodeViolation> violations;
+  final String contentHash;
+  final String traceDigest;
+  final String promptHash;
+  final String rerunOf;
+  final String anchorTx;
+
+  bool get failed => state == 'failed' || state == 'dead';
+  bool get running => state == 'running';
+
+  factory NodeRun.fromJson(Map<String, dynamic> j) => NodeRun(
+        id: _s(j, 'reportId'),
+        state: _s(j, 'state'),
+        assignmentId: _i(j, 'assignmentId'),
+        agreementId: _s(j, 'agreementId'),
+        status: _s(j, 'status'),
+        provider: _s(j, 'provider'),
+        model: _s(j, 'model'),
+        startedAt: _t(j['startedAt']),
+        finishedAt: _t(j['finishedAt']),
+        toolCallCount: _i(j, 'toolCalls'),
+        lastError: _s(j, 'lastError'),
+        failureReason: _s(j, 'failureReason'),
+        dryRun: j['dryRun'] == true,
+        rerunCount: _i(j, 'rerunCount'),
+        summary: _s(j, 'summary'),
+        toolCalls: [
+          for (final c in (j['toolCallLog'] as List?) ?? const [])
+            if (c is Map) NodeToolCall.fromJson(c),
+        ],
+        violations: [
+          for (final v in (j['violations'] as List?) ?? const [])
+            if (v is Map) NodeViolation(_s(v, 'path'), _s(v, 'kind')),
+        ],
+        contentHash: _s(j, 'contentHash'),
+        traceDigest: _s(j, 'traceDigest'),
+        promptHash: _s(j, 'promptHash'),
+        rerunOf: _s(j, 'rerunOf'),
+        anchorTx: _s(j, 'anchorTx'),
+      );
+}
+
+/// `POST /agreements/{id}/assignments` and a dry-run trigger: the bound
+/// assignment, its dry run, and whether real runs are enabled (only after a
+/// dry run that passed).
+class NodeBindResult {
+  const NodeBindResult({
+    required this.assignmentId,
+    required this.agreementId,
+    required this.allowList,
+    required this.maxTurns,
+    required this.cron,
+    required this.enabled,
+    this.dryRun,
+  });
+  final int assignmentId;
+  final String agreementId;
+  final List<String> allowList;
+  final int maxTurns;
+  final String cron;
+  final bool enabled;
+  final NodeRun? dryRun;
+
+  factory NodeBindResult.fromJson(Map<String, dynamic> j) => NodeBindResult(
+        assignmentId: _i(j, 'assignmentId'),
+        agreementId: _s(j, 'agreementId'),
+        allowList: [
+          for (final t in (j['allowList'] as List?) ?? const []) '$t',
+        ],
+        maxTurns: _i(j, 'maxTurns'),
+        cron: _s(j, 'cron'),
+        enabled: j['enabled'] == true,
+        dryRun: j['dryRun'] is Map<String, dynamic>
+            ? NodeRun.fromJson(j['dryRun'] as Map<String, dynamic>)
+            : null,
+      );
+}

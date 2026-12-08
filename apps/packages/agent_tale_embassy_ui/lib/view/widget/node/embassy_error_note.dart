@@ -1,0 +1,91 @@
+// "What went wrong + what to do" for every node error (F-UI-01): the node's
+// own localized message/next_step, the shared catalogue when the body is
+// empty, client-side copy for failures that never reached the node, and the
+// request id to quote when asking for help.
+import 'package:agent_tale_core/agent_tale_core.dart';
+import 'package:agent_tale_core/embassy/embassy_error_catalogue.dart';
+import 'package:flutter/material.dart';
+
+import '../../../model/node/node_models.dart';
+import '../../../service/node/node_api.dart';
+import '../../../service/node/node_session.dart';
+
+/// Message and next step for [e] in the current locale.
+(String, String) embassyErrorCopy(BuildContext context, NodeError e) {
+  final l = context.l10n;
+  switch (e.code) {
+    case NodeLocalError.walletUnavailable:
+      return (
+        l.embassyNodeErrWalletUnavailable,
+        l.embassyNodeErrWalletUnavailableNext,
+      );
+    case NodeLocalError.signCancelled:
+      return (l.embassyNodeErrSignCancelled, l.embassyNodeErrSignCancelledNext);
+    case NodeLocalError.messageMismatch:
+      return (
+        l.embassyNodeErrMessageMismatch,
+        l.embassyNodeErrMessageMismatchNext,
+      );
+    case NodeLocalError.digestMismatch:
+      return (
+        l.embassyNodeErrDigestMismatch,
+        l.embassyNodeErrDigestMismatchNext,
+      );
+  }
+  if (e.code == NodeApi.badResponse) {
+    return (l.embassyNodeErrBadResponse, l.embassyNodeErrBadResponseNext);
+  }
+  if (e.isTransport) {
+    return (l.embassyNodeErrUnreachable, l.embassyNodeErrUnreachableNext);
+  }
+  if (e.message.isNotEmpty) return (e.message, e.nextStep);
+  final entry = EmbassyErrorCatalogue.entries[e.code.toUpperCase()];
+  if (entry != null) {
+    final locale = Localizations.localeOf(context).languageCode;
+    return (entry.message(locale: locale), entry.nextStep(locale: locale));
+  }
+  if (e.code == NodeLocalError.roleMissing) {
+    return (l.embassyNodeErrNoRole, l.embassyNodeErrNoRoleNext);
+  }
+  return (l.embassyNodeErrUnknown, '');
+}
+
+class EmbassyErrorNote extends StatelessWidget {
+  const EmbassyErrorNote(this.error, {super.key});
+  final NodeError error;
+
+  @override
+  Widget build(BuildContext context) {
+    final (message, next) = embassyErrorCopy(context, error);
+    final meta = [
+      if (error.code.isNotEmpty) error.code,
+      if (error.status > 0) '${error.status}',
+      if (error.requestId.isNotEmpty)
+        context.l10n.embassyNodeRequestId(error.requestId),
+    ].join(' · ');
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InlineNote(message, tone: NoteTone.error),
+          if (next.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(left: AppSpacing.x14),
+              child: Text(next, style: context.type.small),
+            ),
+          if (meta.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(
+                left: AppSpacing.x14,
+                top: AppSpacing.x4,
+              ),
+              child: SelectableText(meta, style: context.type.monoMicro),
+            ),
+        ],
+      ),
+    );
+  }
+}

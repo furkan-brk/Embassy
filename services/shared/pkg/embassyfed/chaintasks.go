@@ -109,7 +109,9 @@ func (s *Service) AnchorTaskStatus(ctx context.Context, taskID string) (embassyp
 // SettlePending (re)queues the receipt or dispute of every verified or
 // disputed inbound report without a recorded tx, and records the tx of those
 // already sent. A failed write is retried by asking for it again (the queue
-// requeues failed tasks). The reconcile loop calls it.
+// requeues failed tasks). A report the chain projection already shows as
+// confirmed or disputed is never queued again: its tx comes from the
+// projection. The reconcile loop calls it.
 func (s *Service) SettlePending(ctx context.Context) error {
 	if s.cfg.Anchor == nil {
 		return nil
@@ -123,9 +125,49 @@ func (s *Service) SettlePending(ctx context.Context) error {
 		return err
 	}
 	for _, r := range rows {
+		if s.settledOnChain(ctx, r) {
+			continue
+		}
 		s.settleQueued(ctx, r.AgreementID, "", r.ReportID, r.Status, r.RecomputedHash)
 	}
 	return nil
+}
+
+// settledOnChain reports whether the finalized projection already holds the
+// receipt or dispute of r, recording its tx when it is the one r wants. A
+// report the chain closed the other way is left alone: the contract would
+// revert a second write.
+func (s *Service) settledOnChain(ctx context.Context, r InboundReport) bool {
+	var row struct {
+		State     string
+		ReceiptTx string `gorm:"column:receipt_tx"`
+		DisputeTx string `gorm:"column:dispute_tx"`
+	}
+	norm := func(v string) string { return strings.TrimPrefix(strings.ToLower(v), "0x") }
+	err := s.cfg.DB.WithContext(ctx).Raw(`SELECT state, receipt_tx, dispute_tx FROM embassy_chain_anchors
+		WHERE agreement_id = ? AND report_id = ?`, norm(r.AgreementID), norm(r.ReportID)).Scan(&row).Error
+	if err != nil || (row.State != "confirmed" && row.State != "disputed") {
+		return false
+	}
+	col, ev, tx := "receipt_tx", EvReceiptConfirmed, row.ReceiptTx
+	if r.Status == InboundDisputed {
+		col, ev, tx = "dispute_tx", EvReportDisputed, row.DisputeTx
+	}
+	want := "confirmed"
+	if r.Status == InboundDisputed {
+		want = "disputed"
+	}
+	if row.State != want {
+		return true
+	}
+	if tx == "" {
+		return false // projected before the tx column existed: the task records it
+	}
+	res := s.cfg.DB.WithContext(ctx).Model(&InboundReport{}).Where("report_id = ? AND "+col+" = ''", norm(r.ReportID)).Update(col, tx)
+	if res.Error == nil && res.RowsAffected == 1 {
+		s.audit(ctx, ev, s.self(), map[string]string{"agreement_id": r.AgreementID, "report_id": r.ReportID, "tx": tx, "source": "projection"})
+	}
+	return true
 }
 
 // settleQueued queues confirmReceipt / disputeReport for one inbound report

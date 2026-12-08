@@ -1,0 +1,379 @@
+// Node setup wizard, dashboard routing and tool import (F-UI-04..06).
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:agent_tale_core/agent_tale_core.dart';
+import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+class _Wallet implements NodeWallet {
+  String? typedSigner;
+  @override
+  Future<String?> connect() async =>
+      '0xEa9bE66dd378317ff0b0a322310E54383Ac8B759';
+  @override
+  Future<String?> personalSign(String m) async => null;
+  @override
+  Future<String?> signTypedData(String json, {String? signer}) async {
+    typedSigner = signer;
+    return '0xownersig';
+  }
+
+  @override
+  Future<int?> chainId() async => kMonadTestnetChainId;
+  @override
+  Future<void> switchToMonad() async {}
+}
+
+Map registerVector() => ((jsonDecode(
+      File('../../contracts/test/vectors/eip712.json').readAsStringSync(),
+    ) as Map)['vectors'] as List)
+        .cast<Map>()
+        .firstWhere((v) => v['name'] == 'register_node');
+
+class _Server {
+  _Server(this.state);
+  String state;
+  bool unlocked = true;
+  final requests = <http.Request>[];
+
+  Map<String, Object?> status() => {
+        'state': state,
+        'vaultUnlocked': unlocked,
+        'registered': state == 'registered',
+        'operatorAddr': '0x3762ec0df9ed163e5ffb7a7b2c60c0b14bf6be57',
+      };
+
+  http.Client client() => MockClient((req) async {
+        requests.add(req);
+        final p = req.url.path;
+        http.Response j(Object o, [int s = 200]) =>
+            http.Response(jsonEncode(o), s);
+        switch (p) {
+          case '/api/v1/setup/status':
+            return j(status());
+          case '/api/v1/setup/init':
+            state = 'locked';
+            return j(status());
+          case '/api/v1/setup/keys':
+            state = 'keys_ready';
+            return j(status());
+          case '/api/v1/setup/owner-typed-data':
+            return j(registerVector());
+          case '/api/v1/setup/register':
+            state = 'registering';
+            return j(status());
+          case '/api/v1/mcp/tools':
+            return j({'tools': [], 'services': [], 'pending_all': {}});
+          case '/api/v1/mcp/services/import':
+            return j({
+              'mode': 'import',
+              'service_id': 'crm',
+              'preview_id': 'pv1',
+              'base_uri': 'https://crm.local',
+              'report': {
+                'skipped': [
+                  {'where': 'webhooks', 'reason': 'not supported'},
+                ],
+              },
+              'operations': [
+                {
+                  'name': 'listOrders',
+                  'method': 'GET',
+                  'path': '/orders',
+                  'suggested_class': 'internal',
+                },
+                {
+                  'name': 'getCustomer',
+                  'method': 'GET',
+                  'path': '/customers/{id}',
+                  'suggested_class': 'confidential',
+                },
+              ],
+            });
+          case '/api/v1/mcp/services/import/confirm':
+            return j({
+              'service_id': 'crm',
+              'applied': ['listOrders'],
+              'tools': 1,
+            });
+        }
+        return j({'code': 'FORBIDDEN_ROUTE'}, 403);
+      });
+}
+
+Future<(NodeSession, _Wallet)> _pumpScreen(
+  WidgetTester t,
+  _Server server,
+  Widget screen,
+) async {
+  t.view.physicalSize = const Size(1400, 3000);
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  final w = _Wallet();
+  final api = NodeApi(baseUrl: 'https://node.test', client: server.client());
+  final session = NodeSession(api: api, wallet: w);
+  final events =
+      NodeEventStream(api: api, opener: (_, __) => const Stream.empty());
+  await t.pumpWidget(
+    MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(
+        body: NodeScope(session: session, events: events, child: screen),
+      ),
+    ),
+  );
+  await t.pumpAndSettle();
+  return (session, w);
+}
+
+void main() {
+  group('setup state → step', () {
+    SetupStatus s(SetupState st, {bool unlocked = true}) =>
+        SetupStatus(state: st, vaultUnlocked: unlocked);
+    test('maps every state', () {
+      expect(nodeSetupStep(s(SetupState.uninitialized)), 0);
+      expect(nodeSetupStep(s(SetupState.locked)), 1);
+      expect(nodeSetupStep(s(SetupState.keysReady)), 2);
+      expect(nodeSetupStep(s(SetupState.registering)), 3);
+      expect(nodeSetupStep(s(SetupState.registered)), 4);
+      expect(
+        nodeSetupNeedsUnlock(s(SetupState.keysReady, unlocked: false)),
+        isTrue,
+      );
+      expect(
+        nodeSetupNeedsUnlock(s(SetupState.uninitialized, unlocked: false)),
+        isFalse,
+      );
+      expect(
+        nodeSetupNeedsUnlock(s(SetupState.registered, unlocked: false)),
+        isFalse,
+      );
+    });
+  });
+
+  group('routing', () {
+    NodeSession signed(Set<NodeRole> r) => NodeSession(
+          api: NodeApi(
+            baseUrl: 'x',
+            client: MockClient((_) async => http.Response('', 500)),
+          )..token = 't',
+          wallet: _Wallet(),
+        )..roles = r;
+    test('setup is open while signed out; tools only for operators', () {
+      final out = NodeSession(
+        api: NodeApi(
+          baseUrl: 'x',
+          client: MockClient((_) async => http.Response('', 500)),
+        ),
+        wallet: _Wallet(),
+      );
+      expect(nodeRedirect(out, '/setup'), isNull);
+      expect(nodeRedirect(out, '/tools'), '/login');
+      expect(nodeRedirect(signed({NodeRole.operator}), '/tools'), isNull);
+      expect(nodeRedirect(signed({NodeRole.owner}), '/tools'), '/dashboard');
+      expect(nodeRedirect(signed({NodeRole.officer}), '/runs'), isNull);
+      expect(nodeRedirect(signed({NodeRole.auditor}), '/dashboard'), '/audit');
+    });
+  });
+
+  group('models', () {
+    test('catalogue with pending diffs and tool entries', () {
+      final c = NodeToolCatalog.fromJson({
+        'tools': [
+          {
+            'id': 'a',
+            'name': 'a',
+            'data_class': 'confidential',
+            'agent_enabled': true,
+          },
+        ],
+        'services': [
+          {'id': 'crm'},
+        ],
+        'pending_all': {
+          'crm': {
+            'id': 'd1',
+            'service': 'crm',
+            'changes': [
+              {'kind': 'added'},
+              {'kind': 'added'},
+              {'kind': 'removed'},
+            ],
+          },
+        },
+      });
+      expect(c.tools.single.confidential, isTrue);
+      expect(c.services, ['crm']);
+      expect((c.pending.single.added, c.pending.single.removed), (2, 1));
+    });
+    test('tool test and args', () {
+      final r = NodeToolTest.fromJson({
+        'ok': true,
+        'status': 200,
+        'masked': ['a', 'b'],
+        'preview': '{}',
+      });
+      expect(r.masked, 2);
+      expect(parseToolArgs(''), isEmpty);
+      expect(parseToolArgs('{"id": 3}'), {'id': 3});
+      expect(parseToolArgs('[1]'), isNull);
+      expect(parseToolArgs('{oops'), isNull);
+    });
+    test('audit page', () {
+      final p = NodeAuditPage.fromJson({
+        'entries': [
+          {
+            'idx': 3,
+            'ts': 1765100000000,
+            'event_type': 'TOOL_TESTED',
+            'actor': '0xab',
+            'payload_refs': {'tool': 'a'},
+          },
+        ],
+        'total': 1,
+        'integrity': 'hash_chained',
+        'next_after': 3,
+      });
+      expect(p.hashChained, isTrue);
+      expect(p.entries.single.refs['tool'], 'a');
+      expect(p.entries.single.ts!.year, greaterThan(2020));
+      expect(p.nextAfter, 3);
+    });
+  });
+
+  test('tool PATCH uses the gateway snake_case fields', () async {
+    late Map body;
+    final api = NodeApi(
+      baseUrl: 'https://n',
+      client: MockClient((req) async {
+        body = jsonDecode(req.body) as Map;
+        expect(req.method, 'PATCH');
+        expect(req.url.path, '/api/v1/mcp/tools/get%20x');
+        return http.Response(jsonEncode({'id': 'get x', 'name': 'get x'}), 200);
+      }),
+    );
+    final r =
+        await api.updateTool('get x', dataClass: 'public', agentEnabled: true);
+    expect(r.ok, isTrue);
+    expect(body, {'data_class': 'public', 'agent_enabled': true});
+  });
+
+  test('a 2xx the client cannot read is not "unreachable"', () async {
+    final api = NodeApi(
+      baseUrl: 'https://n',
+      client: MockClient((_) async => http.Response('{"tools": 5}', 200)),
+    );
+    final r = await api.setupOwnerTypedData('0xab');
+    expect(r.error!.code, NodeApi.badResponse);
+    expect(r.error!.isTransport, isFalse);
+  });
+
+  testWidgets('setup: passphrase rules, then vault and keys', (t) async {
+    final server = _Server('uninitialized');
+    await _pumpScreen(t, server, const NodeSetupScreen());
+    final fields = find.byType(TextField);
+    await t.enterText(fields.at(0), 'short');
+    await t.tap(find.text('Create vault'));
+    await t.pumpAndSettle();
+    expect(find.text('Use at least 12 characters.'), findsOneWidget);
+
+    await t.enterText(fields.at(0), 'correct horse battery');
+    await t.enterText(fields.at(1), 'correct horse batterx');
+    await t.tap(find.text('Create vault'));
+    await t.pumpAndSettle();
+    expect(find.text('The two passphrases differ.'), findsOneWidget);
+
+    await t.enterText(fields.at(1), 'correct horse battery');
+    await t.tap(find.text('Create vault'));
+    await t.pumpAndSettle();
+    final init =
+        server.requests.firstWhere((r) => r.url.path.endsWith('/init'));
+    expect(jsonDecode(init.body), {'passphrase': 'correct horse battery'});
+    expect(find.text('Create keys'), findsOneWidget);
+
+    await t.tap(find.text('Create keys'));
+    await t.pumpAndSettle();
+    expect(find.text('Connect owner wallet'), findsOneWidget);
+  });
+
+  testWidgets('setup: owner signs the reviewed RegisterNode and registers',
+      (t) async {
+    final server = _Server('keys_ready');
+    final (_, wallet) = await _pumpScreen(t, server, const NodeSetupScreen());
+    await t.tap(find.text('Connect owner wallet'));
+    await t.pumpAndSettle();
+    final fields = find.byType(TextField);
+    await t.enterText(fields.at(0), 'Acme node');
+    await t.enterText(fields.at(1), 'https://acme.example:8098');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Review and sign registration'));
+    // The register button spins behind the sheet; pump frames.
+    for (var i = 0; i < 10; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Digest matches the node'), findsOneWidget);
+    await t.tap(find.text('Sign with wallet'));
+    // The registering step animates; pump frames instead of settling.
+    for (var i = 0; i < 5; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+
+    expect(wallet.typedSigner, '0xea9be66dd378317ff0b0a322310e54383ac8b759');
+    final reg =
+        server.requests.firstWhere((r) => r.url.path.endsWith('/register'));
+    expect(jsonDecode(reg.body), {
+      'owner': '0xea9be66dd378317ff0b0a322310e54383ac8b759',
+      'displayName': 'Acme node',
+      'blobEndpoint': 'https://acme.example:8098',
+      'deadline': 1798761600,
+      'ownerSig': '0xownersig',
+    });
+    // Registering polls; stop it before the test ends.
+    server.state = 'registered';
+    await t.pump(const Duration(seconds: 4));
+    for (var i = 0; i < 5; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Go to sign-in'), findsOneWidget);
+  });
+
+  testWidgets('tools: preview, pick operations and classes, confirm',
+      (t) async {
+    final server = _Server('registered');
+    await _pumpScreen(t, server, const NodeToolsScreen());
+    await t.enterText(
+      find.byType(TextField).at(0),
+      'https://crm.local/openapi.json',
+    );
+    await t.enterText(find.byType(TextField).at(2), 'https://crm.local');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Preview import'));
+    await t.pumpAndSettle();
+    expect(find.text('listOrders'), findsOneWidget);
+    expect(find.textContaining('webhooks — not supported'), findsOneWidget);
+
+    // Drop getCustomer, keep listOrders.
+    final toggles = find.descendant(
+      of: find.byType(NodeImportPreview),
+      matching: find.byType(ToggleSwitch),
+    );
+    await t.tap(toggles.at(1));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Import 1 tools'));
+    await t.pumpAndSettle();
+
+    final confirm =
+        server.requests.firstWhere((r) => r.url.path.endsWith('/confirm'));
+    expect(jsonDecode(confirm.body), {
+      'preview_id': 'pv1',
+      'operations': ['listOrders'],
+      'classes': {'listOrders': 'internal'},
+    });
+    expect(find.text('1 tools imported.'), findsOneWidget);
+  });
+}

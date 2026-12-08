@@ -110,6 +110,9 @@ type Draft struct {
 	TermsHash   string      `json:"terms_hash"` // 0x…
 	Deadline    int64       `json:"deadline"`
 	Digest      string      `json:"digest"` // 0x… EIP-712 ProposeAgreement digest
+	// TypedData is the same message as eth_signTypedData_v4 input, for a
+	// browser wallet (a wallet will not sign a bare digest).
+	TypedData map[string]any `json:"typed_data,omitempty"`
 }
 
 func randomID() string {
@@ -187,7 +190,13 @@ func (s *Service) DraftAgreement(ctx context.Context, req DraftRequest) (Draft, 
 	if err != nil {
 		return Draft{}, err
 	}
-	return Draft{AgreementID: t.AgreementID, Terms: t, TermsHash: "0x" + hexNo0x(th), Deadline: req.Deadline, Digest: d.Hex()}, nil
+	td, err := eip712.TypedData(c.Domain(), eip712.ProposeAgreementType, p.AgreementID, p.Requester, p.Provider,
+		p.TemplateHash, p.TermsHash, p.ValidUntil, p.MaxRuns, p.Deadline)
+	if err != nil {
+		return Draft{}, err
+	}
+	return Draft{AgreementID: t.AgreementID, Terms: t, TermsHash: "0x" + hexNo0x(th), Deadline: req.Deadline, Digest: d.Hex(),
+		TypedData: td}, nil
 }
 
 type agreementRow struct {
@@ -505,28 +514,38 @@ func (s *Service) OnAck(ctx context.Context, peer string, env Envelope, ack emba
 // signs for decision (accept | reject | change_request | withdraw |
 // request_cancellation) of agreement id.
 func (s *Service) DecisionDigest(ctx context.Context, id, decision string, deadline int64) (string, int64, error) {
-	r, err := s.getRow(ctx, s.cfg.DB, id)
+	td, deadline, err := s.DecisionTypedData(ctx, id, decision, deadline)
 	if err != nil {
 		return "", 0, err
 	}
+	return td["digest"].(string), deadline, nil
+}
+
+// DecisionTypedData is the AgreementDecision an Officer signs, as
+// eth_signTypedData_v4 input with its digest (two-step decision flow).
+func (s *Service) DecisionTypedData(ctx context.Context, id, decision string, deadline int64) (map[string]any, int64, error) {
+	r, err := s.getRow(ctx, s.cfg.DB, id)
+	if err != nil {
+		return nil, 0, err
+	}
 	d, err := decisionCode(decision)
 	if err != nil {
-		return "", 0, err
+		return nil, 0, err
 	}
 	if deadline == 0 {
 		deadline = s.now().Add(DefaultDecisionTTL).Unix()
 	}
 	c, err := s.chain()
 	if err != nil {
-		return "", 0, err
+		return nil, 0, err
 	}
 	aid, _ := h32(r.AgreementID)
 	th, _ := h32(r.TermsHash)
-	dg, err := eip712.AgreementDecisionDigest(c.Domain(), aid, th, d, big.NewInt(deadline))
+	td, err := eip712.TypedData(c.Domain(), eip712.AgreementDecisionType, aid, th, uint8(d), big.NewInt(deadline))
 	if err != nil {
-		return "", 0, err
+		return nil, 0, err
 	}
-	return dg.Hex(), deadline, nil
+	return td, deadline, nil
 }
 
 func decisionCode(decision string) (eip712.Decision, error) {

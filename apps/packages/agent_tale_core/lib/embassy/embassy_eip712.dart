@@ -134,6 +134,26 @@ const embassyBlobFetchFields = [
   EmbassyTypedField('ts', 'uint64'),
 ];
 
+/// ManualDispute — the requester Officer's manual dispute
+/// (EmbassyAgreements.manuallyDisputeReport, agreements domain).
+const embassyManualDisputeFields = [
+  EmbassyTypedField('agreementId', 'bytes32'),
+  EmbassyTypedField('reportId', 'bytes32'),
+  EmbassyTypedField('reasonHash', 'bytes32'),
+  EmbassyTypedField('deadline', 'uint256'),
+];
+
+/// JobDecision — off-chain: the recipient Officer's approve/reject of an
+/// inbound job, verified by the node in the jobs (blob) domain.
+const embassyJobDecisionFields = [
+  EmbassyTypedField('recipient', 'address'),
+  EmbassyTypedField('jobId', 'uint256'),
+  EmbassyTypedField('approve', 'bool'),
+  EmbassyTypedField('reasonCode', 'uint8'),
+  EmbassyTypedField('reasonHash', 'bytes32'),
+  EmbassyTypedField('deadline', 'uint256'),
+];
+
 /// `Name(type1 name1,…)` — single-struct types only (no nesting).
 String embassyEncodeType(String name, List<EmbassyTypedField> fields) =>
     '$name(${fields.map((f) => '${f.type} ${f.name}').join(',')})';

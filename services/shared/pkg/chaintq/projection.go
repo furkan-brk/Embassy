@@ -230,9 +230,9 @@ func (p *Projector) apply(tx *gorm.DB, ev interface{}, l types.Log) (bool, error
 			VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (agreement_id, report_id) DO NOTHING`,
 			h32(e.AgreementID), h32(e.ReportID), addr(e.Requester), addr(e.Officer), h32(e.ReasonHash), txh)
 	case *chain.ReportDisputedEvent:
-		return false, exec(`UPDATE embassy_chain_anchors SET state = 'disputed', computed_hash = ?, block_number = ?, log_index = ?
+		return false, exec(`UPDATE embassy_chain_anchors SET state = 'disputed', computed_hash = ?, dispute_tx = ?, block_number = ?, log_index = ?
 			WHERE agreement_id = ? AND report_id = ? AND `+guard("embassy_chain_anchors"),
-			h32(e.ComputedHash), blk, idx, h32(e.AgreementID), h32(e.ReportID), blk, blk, idx)
+			h32(e.ComputedHash), txh, blk, idx, h32(e.AgreementID), h32(e.ReportID), blk, blk, idx)
 	case *chain.AuditHeadAnchoredEvent:
 		if p.Self == (common.Address{}) || e.Node != p.Self || e.Index > uint64(1<<62) {
 			return false, nil

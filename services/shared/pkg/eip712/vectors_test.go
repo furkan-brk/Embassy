@@ -69,6 +69,7 @@ var typesByName = map[string]Type{
 	"RegisterNode": RegisterNodeType, "SetOfficer": SetOfficerType, "FreezeNode": FreezeNodeType,
 	"ProposeAgreement": ProposeAgreementType, "AgreementDecision": AgreementDecisionType,
 	"ReportApproval": ReportApprovalType, "BlobFetch": BlobFetchType, "ReportDecision": ReportDecisionType,
+	"ManualDispute": ManualDisputeType, "JobDecision": JobDecisionType,
 }
 
 // messageValues converts the JSON message to Go values in field order.

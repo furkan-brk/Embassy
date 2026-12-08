@@ -1,0 +1,393 @@
+// Node setup wizard (F-UI-04): vault passphrase → node keys → owner wallet
+// signs RegisterNode (reviewed in the sign sheet) → registration on the
+// Registry. Also unlocks the vault after a restart. Public routes: nobody
+// has a role on the node before it is registered.
+import 'dart:async';
+
+import 'package:agent_tale_core/agent_tale_core.dart';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../model/node/node_models.dart';
+import '../../../service/node/node_api_ops.dart';
+import '../../widget/node/embassy_error_note.dart';
+import '../../widget/node/node_scope.dart';
+import '../../widget/node/sign_summary_sheet.dart';
+
+/// Gateway minimum (setup.go MinVaultPassphraseLen).
+const kNodeMinPassphrase = 12;
+
+/// Wizard step for a setup status: 0 passphrase, 1 keys, 2 owner signature,
+/// 3 registration, 4 done. A locked vault (restart) is step 0 with unlock.
+int nodeSetupStep(SetupStatus s) => switch (s.state) {
+      SetupState.uninitialized => 0,
+      SetupState.locked => s.vaultUnlocked ? 1 : 0,
+      SetupState.keysReady => s.vaultUnlocked ? 2 : 0,
+      SetupState.registering => 3,
+      SetupState.registered => 4,
+    };
+
+/// True when the vault exists but must be unlocked with its passphrase.
+bool nodeSetupNeedsUnlock(SetupStatus s) =>
+    s.state != SetupState.uninitialized &&
+    s.state != SetupState.registered &&
+    s.state != SetupState.registering &&
+    !s.vaultUnlocked;
+
+class NodeSetupScreen extends StatefulWidget {
+  const NodeSetupScreen({super.key});
+
+  @override
+  State<NodeSetupScreen> createState() => _NodeSetupScreenState();
+}
+
+class _NodeSetupScreenState extends State<NodeSetupScreen> {
+  final _pass = TextEditingController();
+  final _pass2 = TextEditingController();
+  final _name = TextEditingController();
+  final _blob = TextEditingController();
+  SetupStatus? _status;
+  NodeError? _error;
+  String? _passError;
+  String? _owner;
+  bool _busy = false;
+  Timer? _poll;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_status == null && _error == null) _load();
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    for (final c in [_pass, _pass2, _name, _blob]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final res = await NodeScope.of(context).session.api.setupStatus();
+    if (!mounted) return;
+    _apply(res);
+  }
+
+  void _apply(NodeResult<SetupStatus> res) {
+    setState(() {
+      _busy = false;
+      if (!res.ok) {
+        _error = res.error;
+        return;
+      }
+      _error = null;
+      _status = res.data;
+    });
+    _poll?.cancel();
+    if (res.ok && res.data!.state == SetupState.registering) {
+      _poll = Timer(const Duration(seconds: 3), _load);
+    }
+  }
+
+  Future<void> _run(Future<NodeResult<SetupStatus>> Function() call) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final res = await call();
+    if (mounted) _apply(res);
+  }
+
+  void _submitPassphrase({required bool unlock}) {
+    final l = context.l10n;
+    final p = _pass.text;
+    String? err;
+    if (p.length < kNodeMinPassphrase) {
+      err = l.embassySetupPassTooShort(kNodeMinPassphrase);
+    } else if (!unlock && p != _pass2.text) {
+      err = l.embassySetupPassMismatch;
+    }
+    setState(() => _passError = err);
+    if (err != null) return;
+    final api = NodeScope.of(context).session.api;
+    _run(() => unlock ? api.setupUnlock(p) : api.setupInit(p)).then((_) {
+      _pass.clear();
+      _pass2.clear();
+    });
+  }
+
+  Future<void> _connectOwner() async {
+    final w = await NodeScope.of(context).session.wallet.connect();
+    if (!mounted) return;
+    setState(() => _owner = w?.toLowerCase());
+  }
+
+  Future<void> _register() async {
+    final scope = NodeScope.of(context);
+    final api = scope.session.api;
+    final owner = _owner;
+    if (owner == null) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final td = await api.setupOwnerTypedData(owner);
+    if (!mounted) return;
+    if (!td.ok) {
+      setState(() {
+        _busy = false;
+        _error = td.error;
+      });
+      return;
+    }
+    final l = context.l10n;
+    final sig = await signNodeTypedData(
+      context,
+      data: td.data!,
+      wallet: scope.session.wallet,
+      signer: owner,
+      summary: [
+        (l.embassySetupDisplayName, _name.text.trim()),
+        (l.embassySetupBlobEndpoint, _blob.text.trim()),
+      ],
+    );
+    if (!mounted) return;
+    if (sig == null) {
+      setState(() => _busy = false);
+      return;
+    }
+    final deadline = int.tryParse('${td.data!.message['deadline']}') ?? 0;
+    await _run(
+      () => api.setupRegister(
+        owner: owner,
+        displayName: _name.text.trim(),
+        blobEndpoint: _blob.text.trim(),
+        deadline: deadline,
+        ownerSig: sig,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final s = _status;
+    return ModulePage(
+      maxWidth: AppSizing.ledeMax + 160,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ModulePageHeader(
+            eyebrow: l.embassyNodeAppTitle,
+            title: l.embassySetupTitle,
+            subtitle: l.embassySetupLede,
+          ),
+          if (s != null) ...[
+            const Gap(AppSpacing.x16),
+            StepIndicator(
+              labels: [
+                l.embassySetupStepVault,
+                l.embassySetupStepKeys,
+                l.embassySetupStepOwner,
+                l.embassySetupStepRegister,
+              ],
+              currentIndex: nodeSetupStep(s).clamp(0, 3),
+              completedIndices: {
+                for (var i = 0; i < nodeSetupStep(s); i++) i,
+              },
+            ),
+          ],
+          if (_error != null) EmbassyErrorNote(_error!),
+          if (s == null && _error == null)
+            const ModuleStateView(
+              kind: ModuleStateKind.loading,
+              eyebrow: '',
+              skeletonRows: 3,
+            )
+          else if (s != null)
+            _step(context, s),
+        ],
+      ),
+    );
+  }
+
+  Widget _step(BuildContext context, SetupStatus s) {
+    final l = context.l10n;
+    if (nodeSetupNeedsUnlock(s)) {
+      return FormSection(
+        label: l.embassySetupUnlockTitle,
+        description: l.embassySetupUnlockLede,
+        child: _passFields(context, unlock: true),
+      );
+    }
+    switch (nodeSetupStep(s)) {
+      case 0:
+        return FormSection(
+          label: l.embassySetupStepVault,
+          description: l.embassySetupVaultLede(kNodeMinPassphrase),
+          child: _passFields(context, unlock: false),
+        );
+      case 1:
+        return FormSection(
+          label: l.embassySetupStepKeys,
+          description: l.embassySetupKeysLede,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: PrimaryButton(
+              label: l.embassySetupKeysCta,
+              isLoading: _busy,
+              onPressed: _busy
+                  ? null
+                  : () => _run(NodeScope.of(context).session.api.setupKeys),
+            ),
+          ),
+        );
+      case 2:
+        final ready = _owner != null &&
+            _name.text.trim().isNotEmpty &&
+            _blob.text.trim().startsWith('http');
+        return FormSection(
+          label: l.embassySetupStepOwner,
+          description: l.embassySetupOwnerLede,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              KeyValueList(
+                rows: [
+                  (
+                    l.embassySetupOperator,
+                    SelectableText(
+                      s.operatorAddr,
+                      style: context.type.monoSmall,
+                    ),
+                  ),
+                  (
+                    l.embassySetupOwner,
+                    _owner == null
+                        ? Align(
+                            alignment: Alignment.centerLeft,
+                            child: SecondaryButton(
+                              label: l.embassySetupOwnerConnect,
+                              onPressed: _connectOwner,
+                            ),
+                          )
+                        : SelectableText(
+                            _owner!,
+                            style: context.type.monoSmall,
+                          ),
+                  ),
+                ],
+              ),
+              if (_owner != null && _owner == s.operatorAddr.toLowerCase())
+                InlineNote(l.embassySetupOwnerIsOperator, tone: NoteTone.warn),
+              const Gap(AppSpacing.x12),
+              AppTextField(
+                controller: _name,
+                label: l.embassySetupDisplayName,
+                onChanged: (_) => setState(() {}),
+              ),
+              const Gap(AppSpacing.x12),
+              AppTextField(
+                controller: _blob,
+                label: l.embassySetupBlobEndpoint,
+                hint: 'https://node.example:8098',
+                helper: l.embassySetupBlobHelper,
+                keyboardType: TextInputType.url,
+                onChanged: (_) => setState(() {}),
+              ),
+              const Gap(AppSpacing.x16),
+              PrimaryButton(
+                label: l.embassySetupRegisterCta,
+                isLoading: _busy,
+                onPressed: ready && !_busy ? _register : null,
+              ),
+            ],
+          ),
+        );
+      case 3:
+        return FormSection(
+          label: l.embassySetupStepRegister,
+          description: l.embassySetupRegisteringLede,
+          child: _summary(context, s),
+        );
+      default:
+        return FormSection(
+          label: l.embassySetupDoneTitle,
+          description: l.embassySetupDoneLede,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _summary(context, s),
+              const Gap(AppSpacing.x16),
+              PrimaryButton(
+                label: l.embassySetupGoSignIn,
+                onPressed: () => context.go('/login'),
+              ),
+            ],
+          ),
+        );
+    }
+  }
+
+  Widget _summary(BuildContext context, SetupStatus s) {
+    final l = context.l10n;
+    return KeyValueList(
+      rows: [
+        if (s.displayName.isNotEmpty)
+          (l.embassySetupDisplayName, Text(s.displayName)),
+        (
+          l.embassySetupOperator,
+          SelectableText(s.operatorAddr, style: context.type.monoSmall),
+        ),
+        if (s.ownerAddr.isNotEmpty)
+          (
+            l.embassySetupOwner,
+            SelectableText(s.ownerAddr, style: context.type.monoSmall),
+          ),
+        if (s.keyVersion > 0)
+          (l.embassySetupKeyVersion, Text(s.keyVersion.toString())),
+        if (s.txHash.isNotEmpty)
+          (
+            l.embassySetupTx,
+            SelectableText(s.txHash, style: context.type.monoSmall),
+          ),
+      ],
+    );
+  }
+
+  Widget _passFields(BuildContext context, {required bool unlock}) {
+    final l = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppTextField(
+          controller: _pass,
+          label: l.embassySetupPassphrase,
+          obscureText: true,
+          autocorrect: false,
+          enableSuggestions: false,
+          errorText: unlock ? _passError : null,
+          onSubmitted: unlock ? (_) => _submitPassphrase(unlock: true) : null,
+        ),
+        if (!unlock) ...[
+          const Gap(AppSpacing.x12),
+          AppTextField(
+            controller: _pass2,
+            label: l.embassySetupPassphraseAgain,
+            obscureText: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            errorText: _passError,
+          ),
+        ],
+        const Gap(AppSpacing.x16),
+        PrimaryButton(
+          label: unlock ? l.embassySetupUnlockCta : l.embassySetupVaultCta,
+          isLoading: _busy,
+          onPressed: _busy ? null : () => _submitPassphrase(unlock: unlock),
+        ),
+      ],
+    );
+  }
+}

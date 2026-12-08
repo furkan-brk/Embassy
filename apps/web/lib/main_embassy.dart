@@ -1,12 +1,13 @@
-// Embassy-only entry point (F-FND-01, plan §3.4, ADR-K13).
+// Embassy node dashboard entry point (F-FND-01, F-UI-01..03, ADR-K13).
 //
-//   flutter build web -t lib/main_embassy.dart
+//   flutter build web -t lib/main_embassy.dart \
+//       --dart-define=EMBASSY_NODE_URL=https://node.example:8443
 //
-// Boots the same services as main.dart but mounts only the Embassy console
-// (agent_tale_embassy_ui's EmbassyPanel: node, links, send, inbox, policies,
-// audit) — no marketplace, credits or Agent Tale shell. The session is the
-// one the platform app stored for this origin; until the node dashboard API
-// (:8443) takes over login (F-UI-02/03), sign in through the main app.
+// Talks to the node's own dashboard API (gateway :8443), not to the Agent
+// Tale platform: wallet login on the node (nonce → personal_sign → verify),
+// the node's JWT and roles, its live event stream. Without EMBASSY_NODE_URL
+// the page's own origin is the node (the node serves the dashboard). From
+// another origin the node must list it in EMBASSY_CORS_ORIGINS.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
 import 'package:flutter/material.dart';
@@ -18,39 +19,62 @@ Future<void> main() async {
   usePathUrlStrategy();
 
   try {
-    await Future.wait([
-      ApiService.instance.init(),
-      WalletService.instance.init(),
-    ]);
+    await WalletService.instance.init();
   } catch (e, st) {
     FlutterError.reportError(
       FlutterErrorDetails(exception: e, stack: st, library: 'embassy boot'),
     );
   }
   Get.put(ThemeController(), permanent: true);
-  Get.put(AuthController(), permanent: true);
-  ApiService.onSessionExpired = () => AuthController.to.disconnect();
 
-  runApp(const EmbassyApp());
+  final api = NodeApi(baseUrl: defaultNodeBaseUrl());
+  final session = NodeSession(api: api);
+  final events = NodeEventStream(api: api);
+  bindNodeEvents(session, events);
+
+  runApp(EmbassyNodeApp(session: session, events: events));
 }
 
-class EmbassyApp extends StatelessWidget {
-  const EmbassyApp({super.key});
+class EmbassyNodeApp extends StatefulWidget {
+  const EmbassyNodeApp({
+    super.key,
+    required this.session,
+    required this.events,
+  });
+
+  final NodeSession session;
+  final NodeEventStream events;
+
+  @override
+  State<EmbassyNodeApp> createState() => _EmbassyNodeAppState();
+}
+
+class _EmbassyNodeAppState extends State<EmbassyNodeApp> {
+  late final _router = buildNodeRouter(widget.session);
 
   @override
   Widget build(BuildContext context) {
     final themeCtrl = ThemeController.to;
     return Obx(
-      () => MaterialApp(
-        title: 'Agent Tale Embassy',
+      () => MaterialApp.router(
+        onGenerateTitle: (context) => context.l10n.embassyNodeAppTitle,
         theme: themeCtrl.lightSlotTheme,
         darkTheme: AppTheme.darkTheme,
         themeMode: themeCtrl.materialMode,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: const Scaffold(
-          body: SafeArea(child: EmbassyPanel()),
-        ),
+        routerConfig: _router,
+        builder: (context, child) {
+          // Node error copy follows the UI language (Accept-Language).
+          widget.session.api.language = Localizations.localeOf(
+            context,
+          ).languageCode;
+          return NodeScope(
+            session: widget.session,
+            events: widget.events,
+            child: Scaffold(body: SafeArea(child: child!)),
+          );
+        },
       ),
     );
   }

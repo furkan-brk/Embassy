@@ -38,16 +38,22 @@ func (f *fakeChain) AnchorReport(_ context.Context, aid, rid, ch [32]byte, _ cha
 func (f *fakeChain) ConfirmReceipt(_ context.Context, aid, rid [32]byte) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.fail != nil {
+		return "", f.fail
+	}
 	f.calls = append(f.calls, "confirm")
-	f.mirror(`UPDATE embassy_chain_anchors SET state = 'confirmed' WHERE agreement_id = ? AND report_id = ?`, hexNo0x(aid), hexNo0x(rid))
+	f.mirror(`UPDATE embassy_chain_anchors SET state = 'confirmed', receipt_tx = '0xcr' WHERE agreement_id = ? AND report_id = ?`, hexNo0x(aid), hexNo0x(rid))
 	return "0xcr", nil
 }
 
 func (f *fakeChain) DisputeReport(_ context.Context, aid, rid, h [32]byte) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.fail != nil {
+		return "", f.fail
+	}
 	f.calls = append(f.calls, "dispute")
-	f.mirror(`UPDATE embassy_chain_anchors SET state = 'disputed', computed_hash = ? WHERE agreement_id = ? AND report_id = ?`,
+	f.mirror(`UPDATE embassy_chain_anchors SET state = 'disputed', computed_hash = ?, dispute_tx = '0xdp' WHERE agreement_id = ? AND report_id = ?`,
 		hexNo0x(h), hexNo0x(aid), hexNo0x(rid))
 	return "0xdp", nil
 }

@@ -31,5 +31,7 @@ MAX_TOOL_TURNS: 5
 # Edge limits (F-GW-01).
 EMBASSY_RATE_PER_SEC: 20
 EMBASSY_RATE_BURST: 40
+# Node dashboard app served from another origin (F-UI-01): exact origins, comma list.
+# EMBASSY_CORS_ORIGINS: http://localhost:5173
 
 EMBASSY_LOG_LEVEL: info

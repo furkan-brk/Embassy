@@ -1,0 +1,158 @@
+// Node dashboard (F-UI-05): health of every component, the node's identity
+// and registration, and the latest audit entries — refreshed by the live
+// `health.alert` / `audit.integrity` events and any new activity.
+import 'dart:async';
+
+import 'package:agent_tale_core/agent_tale_core.dart';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../model/node/node_models.dart';
+import '../../../model/node/node_ops_models.dart';
+import '../../../service/node/node_api_ops.dart';
+import '../../widget/node/embassy_error_note.dart';
+import '../../widget/node/node_audit_list.dart';
+import '../../widget/node/node_health_list.dart';
+import '../../widget/node/node_scope.dart';
+
+class NodeDashboardScreen extends StatefulWidget {
+  const NodeDashboardScreen({super.key});
+
+  @override
+  State<NodeDashboardScreen> createState() => _NodeDashboardScreenState();
+}
+
+class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
+  NodeResult<NodeHealth>? _health;
+  NodeResult<SetupStatus>? _setup;
+  NodeResult<NodeAuditPage>? _audit;
+  StreamSubscription<NodeEvent>? _sub;
+  Timer? _debounce;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_sub != null) return;
+    _sub = NodeScope.of(context).events.events.listen((e) {
+      if (e.type == 'health.alert') _loadHealth();
+      // Any activity lands in the audit log; coalesce bursts.
+      _debounce?.cancel();
+      _debounce = Timer(const Duration(seconds: 1), _loadAudit);
+    });
+    _loadHealth();
+    _loadAudit();
+    _loadSetup();
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadHealth() async {
+    final r = await NodeScope.of(context).session.api.health();
+    if (mounted) setState(() => _health = r);
+  }
+
+  Future<void> _loadSetup() async {
+    final r = await NodeScope.of(context).session.api.setupStatus();
+    if (mounted) setState(() => _setup = r);
+  }
+
+  Future<void> _loadAudit() async {
+    final r = await NodeScope.of(context).session.api.audit(limit: 10);
+    if (mounted) setState(() => _audit = r);
+  }
+
+  Widget _state<T>(NodeResult<T>? r, Widget Function(T) ok) {
+    if (r == null) {
+      return const ModuleStateView(
+        kind: ModuleStateKind.loading,
+        eyebrow: '',
+        skeletonRows: 3,
+      );
+    }
+    return r.ok ? ok(r.data as T) : EmbassyErrorNote(r.error!);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final setup = _setup?.data;
+    return ModulePage(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ModulePageHeader(
+            eyebrow: l.embassyNodeAppTitle,
+            title: (setup?.displayName.isNotEmpty ?? false)
+                ? setup!.displayName
+                : l.embassyNodeNavDashboard,
+            subtitle: l.embassyDashLede,
+          ),
+          if (setup != null && setup.state != SetupState.registered)
+            InlineNote(l.embassyDashNotRegistered, tone: NoteTone.warn),
+          ModuleSection(
+            label: l.embassyNodeHealth,
+            child: _state<NodeHealth>(
+              _health,
+              (h) => NodeHealthList(health: h),
+            ),
+          ),
+          ModuleSection(
+            label: l.embassyDashIdentity,
+            child: _state<SetupStatus>(
+              _setup,
+              (s) => KeyValueList(
+                rows: [
+                  (l.embassyDashState, Text(s.state.name)),
+                  (
+                    l.embassySetupOperator,
+                    SelectableText(
+                      s.operatorAddr,
+                      style: context.type.monoSmall,
+                    ),
+                  ),
+                  if (s.ownerAddr.isNotEmpty)
+                    (
+                      l.embassySetupOwner,
+                      SelectableText(
+                        s.ownerAddr,
+                        style: context.type.monoSmall,
+                      ),
+                    ),
+                  if (s.blobEndpoint.isNotEmpty)
+                    (
+                      l.embassySetupBlobEndpoint,
+                      SelectableText(s.blobEndpoint)
+                    ),
+                  if (s.keyVersion > 0)
+                    (l.embassySetupKeyVersion, Text(s.keyVersion.toString())),
+                ],
+              ),
+            ),
+          ),
+          ModuleSection(
+            label: l.embassyDashActivity,
+            trailing: TextLinkButton(
+              label: l.embassyDashAllActivity,
+              onPressed: () => context.go('/audit'),
+            ),
+            child: _state<NodeAuditPage>(
+              _audit,
+              (p) => p.entries.isEmpty
+                  ? ModuleStateView(
+                      kind: ModuleStateKind.empty,
+                      eyebrow: l.embassyDashActivity,
+                      message: l.embassyDashNoActivity,
+                    )
+                  : NodeAuditList(entries: p.entries),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

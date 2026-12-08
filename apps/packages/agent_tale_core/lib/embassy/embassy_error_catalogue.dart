@@ -98,6 +98,23 @@ class EmbassyErrorCatalogue {
   static const String codeInsufficientGas = 'INSUFFICIENT_GAS';
   static const String codeTxAmbiguous = 'TX_AMBIGUOUS';
   static const String codeContractRevert = 'CONTRACT_REVERT';
+  static const String codeLinkNotActive = 'LINK_NOT_ACTIVE';
+  static const String codeLinkState = 'LINK_STATE';
+  static const String codeScopeMismatch = 'SCOPE_MISMATCH';
+  static const String codeJobState = 'JOB_STATE';
+  static const String codeKeyStale = 'KEY_STALE';
+  static const String codeChainWritesDisabled = 'CHAIN_WRITES_DISABLED';
+  static const String codeNoToolCall = 'NO_TOOL_CALL';
+  static const String codeJobRejected = 'JOB_REJECTED';
+  static const String codeJobRejectedPolicyScope = 'JOB_REJECTED_POLICY_SCOPE';
+  static const String codeJobRejectedQuota = 'JOB_REJECTED_QUOTA';
+  static const String codeJobRejectedSize = 'JOB_REJECTED_SIZE';
+  static const String codeJobRejectedLink = 'JOB_REJECTED_LINK';
+  static const String codeJobRejectedOfficer = 'JOB_REJECTED_OFFICER';
+  static const String codeJobRejectedKeyRevoked = 'JOB_REJECTED_KEY_REVOKED';
+  static const String codeJobRejectedBlobFetch = 'JOB_REJECTED_BLOB_FETCH';
+  static const String codeJobRejectedDuplicateBlob =
+      'JOB_REJECTED_DUPLICATE_BLOB';
 
   static const Map<String, EmbassyErrorEntry> entries = {
     codeAdminCannotApprove: EmbassyErrorEntry(
@@ -545,6 +562,139 @@ class EmbassyErrorCatalogue {
       messageTr: 'Akıllı kontrat bu işlemi reddetti.',
       nextStepTr:
           'Düğüm, anlaşma ve imza durumunu kontrol edip tekrar deneyin.',
+    ),
+    codeLinkNotActive: EmbassyErrorEntry(
+      code: codeLinkNotActive,
+      httpStatus: 409,
+      messageEn: 'No active link with this peer.',
+      nextStepEn: 'Propose a link or ask the peer to accept it.',
+      messageTr: 'Bu düğümle etkin bir bağlantı yok.',
+      nextStepTr: 'Bağlantı önerin veya karşı tarafın kabul etmesini isteyin.',
+    ),
+    codeLinkState: EmbassyErrorEntry(
+      code: codeLinkState,
+      httpStatus: 409,
+      messageEn: 'The link is not in a state that allows this.',
+      nextStepEn: 'Refresh the link list and retry the step it shows.',
+      messageTr: 'Bağlantı bu işlem için uygun durumda değil.',
+      nextStepTr:
+          'Bağlantı listesini yenileyip gösterilen adımı tekrar deneyin.',
+    ),
+    codeScopeMismatch: EmbassyErrorEntry(
+      code: codeScopeMismatch,
+      httpStatus: 409,
+      messageEn: 'The tool list changed after you reviewed it.',
+      nextStepEn: 'Review the current tool list and decide again.',
+      messageTr: 'Araç listesi siz inceledikten sonra değişti.',
+      nextStepTr: 'Güncel araç listesini inceleyip yeniden karar verin.',
+    ),
+    codeJobState: EmbassyErrorEntry(
+      code: codeJobState,
+      httpStatus: 409,
+      messageEn: 'The job is no longer open for this action.',
+      nextStepEn: 'Refresh the job; another decision already landed.',
+      messageTr: 'İş bu işlem için artık açık değil.',
+      nextStepTr: 'İşi yenileyin; başka bir karar zincire yazılmış.',
+    ),
+    codeKeyStale: EmbassyErrorEntry(
+      code: codeKeyStale,
+      httpStatus: 409,
+      messageEn: 'The recipient rotated its encryption key.',
+      nextStepEn: 'Refresh the peer and send the job again.',
+      messageTr: 'Alıcı düğüm şifreleme anahtarını yeniledi.',
+      nextStepTr: 'Karşı düğümü yenileyip işi tekrar gönderin.',
+    ),
+    codeChainWritesDisabled: EmbassyErrorEntry(
+      code: codeChainWritesDisabled,
+      httpStatus: 503,
+      messageEn: 'Chain writes are off on this server.',
+      nextStepEn: 'Start the chain worker (USE_TEMPORAL=true) and retry.',
+      messageTr: 'Bu sunucuda zincire yazma kapalı.',
+      nextStepTr:
+          'Zincir işçisini başlatın (USE_TEMPORAL=true) ve tekrar deneyin.',
+    ),
+    codeNoToolCall: EmbassyErrorEntry(
+      code: codeNoToolCall,
+      httpStatus: 422,
+      messageEn: 'The agent finished without calling any allowed tool.',
+      nextStepEn: 'Use a model that supports tool calls, then run again.',
+      messageTr: 'Ajan izin verilen hiçbir aracı çağırmadan bitirdi.',
+      nextStepTr: 'Araç çağırabilen bir model seçip yeniden çalıştırın.',
+    ),
+    codeJobRejected: EmbassyErrorEntry(
+      code: codeJobRejected,
+      httpStatus: 409,
+      messageEn: 'The recipient rejected the job.',
+      nextStepEn: "Contact the recipient's operator.",
+      messageTr: 'Alıcı düğüm işi reddetti.',
+      nextStepTr: 'Alıcı düğümün operatörüyle görüşün.',
+    ),
+    codeJobRejectedPolicyScope: EmbassyErrorEntry(
+      code: codeJobRejectedPolicyScope,
+      httpStatus: 409,
+      messageEn:
+          'Rejected: the tool or arguments are outside the agreed scope.',
+      nextStepEn: 'Ask the recipient to widen the link scope or policy.',
+      messageTr: 'Reddedildi: araç veya argümanlar anlaşılan kapsamın dışında.',
+      nextStepTr:
+          'Alıcıdan bağlantı kapsamını veya politikayı genişletmesini isteyin.',
+    ),
+    codeJobRejectedQuota: EmbassyErrorEntry(
+      code: codeJobRejectedQuota,
+      httpStatus: 409,
+      messageEn: "Rejected: the recipient's quota or rate limit was reached.",
+      nextStepEn: 'Wait and send the job again later.',
+      messageTr: 'Reddedildi: alıcının kotası veya hız sınırı doldu.',
+      nextStepTr: 'Bir süre bekleyip işi yeniden gönderin.',
+    ),
+    codeJobRejectedSize: EmbassyErrorEntry(
+      code: codeJobRejectedSize,
+      httpStatus: 409,
+      messageEn: 'Rejected: the job payload is too large.',
+      nextStepEn: 'Send smaller arguments.',
+      messageTr: 'Reddedildi: iş içeriği çok büyük.',
+      nextStepTr: 'Daha küçük argümanlarla gönderin.',
+    ),
+    codeJobRejectedLink: EmbassyErrorEntry(
+      code: codeJobRejectedLink,
+      httpStatus: 409,
+      messageEn: 'Rejected: the link was not active for this job.',
+      nextStepEn: 'Check the link with this peer and send again.',
+      messageTr: 'Reddedildi: bu iş için bağlantı etkin değildi.',
+      nextStepTr: 'Bu düğümle bağlantıyı kontrol edip yeniden gönderin.',
+    ),
+    codeJobRejectedOfficer: EmbassyErrorEntry(
+      code: codeJobRejectedOfficer,
+      httpStatus: 409,
+      messageEn: "Rejected by the recipient's Officer.",
+      nextStepEn: "Read the Officer's note and contact the recipient.",
+      messageTr: 'Alıcının yetkilisi (Officer) işi reddetti.',
+      nextStepTr: 'Officer notunu okuyup alıcıyla görüşün.',
+    ),
+    codeJobRejectedKeyRevoked: EmbassyErrorEntry(
+      code: codeJobRejectedKeyRevoked,
+      httpStatus: 409,
+      messageEn: 'Rejected: the recipient revoked the key used for this job.',
+      nextStepEn: 'Refresh the peer and send the job again.',
+      messageTr: 'Reddedildi: alıcı bu işte kullanılan anahtarı iptal etti.',
+      nextStepTr: 'Karşı düğümü yenileyip işi tekrar gönderin.',
+    ),
+    codeJobRejectedBlobFetch: EmbassyErrorEntry(
+      code: codeJobRejectedBlobFetch,
+      httpStatus: 409,
+      messageEn:
+          'Rejected: the recipient could not fetch or verify the payload.',
+      nextStepEn: "Check this node's blob endpoint and send again.",
+      messageTr: 'Reddedildi: alıcı iş içeriğini alamadı veya doğrulayamadı.',
+      nextStepTr: 'Bu düğümün blob uç noktasını kontrol edip yeniden gönderin.',
+    ),
+    codeJobRejectedDuplicateBlob: EmbassyErrorEntry(
+      code: codeJobRejectedDuplicateBlob,
+      httpStatus: 409,
+      messageEn: 'Rejected: the same payload was already sent.',
+      nextStepEn: 'Send a new job instead of repeating the old one.',
+      messageTr: 'Reddedildi: aynı içerik daha önce gönderilmiş.',
+      nextStepTr: 'Eski işi tekrarlamak yerine yeni bir iş gönderin.',
     ),
   };
 
