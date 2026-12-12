@@ -513,7 +513,32 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 
 	// 9. APPROVALS (§6.1 + Layer 2 ApprovalServiceGuard from F-GW-03)
 	if cleanPath == "/api/v1/approvals" && method == http.MethodGet {
-		res, err := dr.ports.Approval.ListApprovals(r.Context())
+		q := r.URL.Query()
+		var res map[string]any
+		var err error
+		if pager, ok := dr.ports.Approval.(approvalPager); ok && (q.Get("page") != "" || q.Get("size") != "") {
+			page := 1
+			if raw := strings.TrimSpace(q.Get("page")); raw != "" {
+				v, perr := strconv.Atoi(raw)
+				if perr != nil || v < 1 {
+					WriteCatalogError(w, r, ErrCodeBadRequest)
+					return
+				}
+				page = v
+			}
+			size := 20
+			if raw := strings.TrimSpace(q.Get("size")); raw != "" {
+				v, serr := strconv.Atoi(raw)
+				if serr != nil || v < 1 {
+					WriteCatalogError(w, r, ErrCodeBadRequest)
+					return
+				}
+				size = v
+			}
+			res, err = pager.ListApprovalsPage(r.Context(), page, size)
+		} else {
+			res, err = dr.ports.Approval.ListApprovals(r.Context())
+		}
 		dr.respond(w, r, http.StatusOK, res, err)
 		return
 	}
@@ -863,4 +888,9 @@ func actorFromRequest(r *http.Request) string {
 // auditPager is the optional paging extension of AuditPort (F-STO-09).
 type auditPager interface {
 	QueryEntriesPage(ctx context.Context, eventType, actor, agreement, from, to string, after int64, limit int) (map[string]any, error)
+}
+
+// approvalPager is the optional paging extension of ApprovalPort (F-DLV-01, F-UI-13).
+type approvalPager interface {
+	ListApprovalsPage(ctx context.Context, page, size int) (map[string]any, error)
 }

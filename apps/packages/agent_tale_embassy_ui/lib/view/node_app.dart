@@ -8,6 +8,8 @@ import '../service/node/node_event_stream.dart';
 import '../service/node/node_session.dart';
 import 'screen/node/node_agreement_detail_screen.dart';
 import 'screen/node/node_agreements_screen.dart';
+import 'screen/node/node_approval_detail_screen.dart';
+import 'screen/node/node_approvals_screen.dart';
 import 'screen/node/node_audit_screen.dart';
 import 'screen/node/node_dashboard_screen.dart';
 import 'screen/node/node_login_screen.dart';
@@ -65,6 +67,18 @@ GoRouter buildNodeRouter(NodeSession session) => GoRouter(
             GoRoute(
               path: '/tools',
               builder: (_, __) => const NodeToolsScreen(),
+            ),
+            GoRoute(
+              path: '/approvals',
+              builder: (_, __) => const NodeApprovalsScreen(),
+              routes: [
+                GoRoute(
+                  path: ':id',
+                  builder: (_, state) => NodeApprovalDetailScreen(
+                    id: state.pathParameters['id'] ?? '',
+                  ),
+                ),
+              ],
             ),
             GoRoute(
               path: '/audit',

@@ -22,6 +22,7 @@ class NodePage {
 const kNodePages = [
   NodePage('/dashboard', {NodeRole.owner, NodeRole.operator}),
   NodePage('/tools', {NodeRole.operator}),
+  NodePage('/approvals', {NodeRole.officer}),
   NodePage(
     '/agreements',
     {NodeRole.operator, NodeRole.officer, NodeRole.auditor},
@@ -40,6 +41,7 @@ String nodePageLabel(BuildContext context, String path) {
   return switch (path) {
     '/dashboard' => l.embassyNodeNavDashboard,
     '/tools' => l.embassyNodeNavTools,
+    '/approvals' => l.embassyNodeNavApprovals,
     '/agreements' => l.embassyNodeNavAgreements,
     '/runs' => l.embassyNodeNavRuns,
     '/audit' => l.embassyNodeNavAudit,

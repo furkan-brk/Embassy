@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -96,14 +97,17 @@ func reportSummary(r embassy.Report) map[string]any {
 		"agreementId":   r.AgreementID,
 		"dryRun":        r.DryRun,
 		"rerunCount":    r.RerunCount,
+		"format":        r.Format,
+		"templateHash":  r.TemplateHash,
 	}
 }
 
-// reportDetail is the full view an officer reviews: what the model actually did.
-func reportDetail(r embassy.Report) map[string]any {
+// runDetail is the non-content execution view returned by GET /api/v1/runs/{id}
+// and dry-run verdicts: metadata, violations, digest-only tool trace, and
+// hashes — raw report content is reserved exclusively for Officers on
+// GET /api/v1/approvals/{reportId} (F-UI-13 §4).
+func runDetail(r embassy.Report) map[string]any {
 	d := reportSummary(r)
-	d["summary"] = r.Summary
-	d["outputJson"] = r.OutputJSON
 	d["toolCallLog"] = r.ToolCalls
 	d["attempts"] = r.Attempts
 	d["approvedBy"] = r.ApprovedBy
@@ -120,6 +124,16 @@ func reportDetail(r embassy.Report) map[string]any {
 	d["anchorTx"] = r.AnchorTx
 	d["anchoredAt"] = r.AnchoredAt
 	d["voidReason"] = r.VoidReason
+	return d
+}
+
+// approvalDetail is the full Officer-only view returned by
+// GET /api/v1/approvals/{reportId}: adds raw report content (summary and
+// outputJson) on top of runDetail.
+func approvalDetail(r embassy.Report) map[string]any {
+	d := runDetail(r)
+	d["summary"] = r.Summary
+	d["outputJson"] = r.OutputJSON
 	return d
 }
 
@@ -166,7 +180,7 @@ func (p *embassyExecutionPort) GetRun(_ context.Context, runID string) (map[stri
 	if !ok {
 		return nil, reportNotFound(runID)
 	}
-	return reportDetail(r), nil
+	return runDetail(r), nil
 }
 
 // TriggerAssignment starts a run in the background: a run can take minutes
@@ -224,13 +238,75 @@ type embassyApprovalPort struct {
 }
 
 func (p *embassyApprovalPort) ListApprovals(_ context.Context) (map[string]any, error) {
+	pending, err := p.listPendingOldestFirst()
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"items": summaries(pending), "total": len(pending)}, nil
+}
+
+// ListApprovalsPage returns one oldest-first page of pending approvals
+// (F-DLV-01, F-UI-13: page >= 1, size 1..embassy.MaxPageSize).
+func (p *embassyApprovalPort) ListApprovalsPage(_ context.Context, page, size int) (map[string]any, error) {
+	if size <= 0 {
+		size = 20
+	}
+	if size > embassy.MaxPageSize {
+		size = embassy.MaxPageSize
+	}
+	if page < 1 {
+		page = 1
+	}
+	pending, err := p.listPendingOldestFirst()
+	if err != nil {
+		return nil, err
+	}
+	total := len(pending)
+	from := (page - 1) * size
+	if from >= total {
+		return map[string]any{
+			"items":   []map[string]any{},
+			"total":   total,
+			"page":    page,
+			"size":    size,
+			"hasMore": false,
+		}, nil
+	}
+	to := from + size
+	if to > total {
+		to = total
+	}
+	return map[string]any{
+		"items":   summaries(pending[from:to]),
+		"total":   total,
+		"page":    page,
+		"size":    size,
+		"hasMore": to < total,
+	}, nil
+}
+
+func (p *embassyApprovalPort) listPendingOldestFirst() ([]embassy.Report, error) {
 	pending, err := p.store.ListReports(func(r embassy.Report) bool {
 		return r.State == embassy.StateReportPendingApproval
 	})
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"items": summaries(pending), "total": len(pending)}, nil
+	sort.SliceStable(pending, func(i, j int) bool {
+		ti := pending[i].FinishedAt
+		if ti.IsZero() {
+			ti = pending[i].StartedAt
+		}
+		tj := pending[j].FinishedAt
+		if tj.IsZero() {
+			tj = pending[j].StartedAt
+		}
+		if !ti.Equal(tj) {
+			return ti.Before(tj)
+		}
+		return pending[i].UID < pending[j].UID
+	})
+	return pending, nil
 }
 
 func (p *embassyApprovalPort) GetApproval(_ context.Context, reportID string) (map[string]any, error) {
@@ -241,7 +317,7 @@ func (p *embassyApprovalPort) GetApproval(_ context.Context, reportID string) (m
 	if !ok {
 		return nil, reportNotFound(reportID)
 	}
-	return reportDetail(r), nil
+	return approvalDetail(r), nil
 }
 
 // --- Delivery (outbox) ----------------------------------------------------------

@@ -50,9 +50,26 @@ class NodeViolation {
   const NodeViolation(this.path, this.kind);
   final String path;
   final String kind;
+
+  /// True when this finding came from the egress policy checker (F-EXE-06)
+  /// rather than template schema validation (F-EXE-05).
+  bool get isEgress => isEgressViolationKind(kind);
 }
 
-/// A run (report) — summary fields always, detail fields on `GET /runs/{id}`.
+/// Classifies a violation kind into egress policy vs template schema.
+bool isEgressViolationKind(String kind) {
+  final k = kind.trim().toLowerCase();
+  return k.contains('egress') ||
+      k.contains('pii') ||
+      k.contains('forbidden') ||
+      k.contains('min_group') ||
+      k.contains('max_bytes') ||
+      k.contains('confidential');
+}
+
+/// A run (report) — summary fields always, detail fields on `GET /runs/{id}`
+/// (metadata + trace + hashes) and Officer-only raw content on
+/// `GET /approvals/{reportId}` (`F-UI-12`, `F-UI-13`).
 class NodeRun {
   const NodeRun({
     required this.id,
@@ -69,19 +86,26 @@ class NodeRun {
     this.failureReason = '',
     this.dryRun = false,
     this.rerunCount = 0,
+    this.format = '',
+    this.templateHash = '',
     this.summary = '',
+    this.outputJson = '',
     this.toolCalls = const [],
     this.violations = const [],
     this.contentHash = '',
     this.traceDigest = '',
     this.promptHash = '',
     this.rerunOf = '',
+    this.rerunNote = '',
+    this.approvedHash = '',
+    this.decisionBy = '',
     this.anchorTx = '',
+    this.voidReason = '',
   });
   final String id;
 
   /// running · pending_approval · approved · delivering · delivered ·
-  /// rejected · failed · dead · dry_run · anchoring …
+  /// rejected · failed · dead · dry_run · anchoring · void · tampered …
   final String state;
   final int assignmentId;
   final String agreementId;
@@ -95,17 +119,36 @@ class NodeRun {
   final String failureReason;
   final bool dryRun;
   final int rerunCount;
+  final String format;
+  final String templateHash;
   final String summary;
+  final String outputJson;
   final List<NodeToolCall> toolCalls;
   final List<NodeViolation> violations;
   final String contentHash;
   final String traceDigest;
   final String promptHash;
   final String rerunOf;
+  final String rerunNote;
+  final String approvedHash;
+  final String decisionBy;
   final String anchorTx;
+  final String voidReason;
 
   bool get failed => state == 'failed' || state == 'dead';
   bool get running => state == 'running';
+  bool get pendingApproval => state == 'pending_approval';
+
+  /// Officer-only raw report body: prefers structured [outputJson] when set,
+  /// otherwise [summary] (which holds the canonical report text on agreement
+  /// reports in `embassy.Report`).
+  String get rawContent => outputJson.isNotEmpty ? outputJson : summary;
+
+  bool get schemaPassed =>
+      failureReason != 'output_schema' && !violations.any((v) => !v.isEgress);
+
+  bool get egressPassed =>
+      failureReason != 'egress' && !violations.any((v) => v.isEgress);
 
   factory NodeRun.fromJson(Map<String, dynamic> j) => NodeRun(
         id: _s(j, 'reportId'),
@@ -122,7 +165,10 @@ class NodeRun {
         failureReason: _s(j, 'failureReason'),
         dryRun: j['dryRun'] == true,
         rerunCount: _i(j, 'rerunCount'),
+        format: _s(j, 'format'),
+        templateHash: _s(j, 'templateHash'),
         summary: _s(j, 'summary'),
+        outputJson: _s(j, 'outputJson'),
         toolCalls: [
           for (final c in (j['toolCallLog'] as List?) ?? const [])
             if (c is Map) NodeToolCall.fromJson(c),
@@ -135,7 +181,11 @@ class NodeRun {
         traceDigest: _s(j, 'traceDigest'),
         promptHash: _s(j, 'promptHash'),
         rerunOf: _s(j, 'rerunOf'),
+        rerunNote: _s(j, 'rerunNote'),
+        approvedHash: _s(j, 'approvedHash'),
+        decisionBy: _s(j, 'decisionBy'),
         anchorTx: _s(j, 'anchorTx'),
+        voidReason: _s(j, 'voidReason'),
       );
 }
 

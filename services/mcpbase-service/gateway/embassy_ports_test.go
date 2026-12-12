@@ -206,3 +206,75 @@ func TestRecorderAuditPortFilters(t *testing.T) {
 		t.Fatalf("bad from err = %v, want BAD_REQUEST", err)
 	}
 }
+
+// F-UI-13: paginated pending approval queue (oldest-first) and Officer-only raw
+// report content (GetRun omits summary/outputJson; GetApproval carries them).
+func TestEmbassyApprovalPaginationAndOfficerRawContent(t *testing.T) {
+	store, err := embassy.NewFileStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)
+	for i, uid := range []string{"rep-c", "rep-a", "rep-b"} {
+		_ = store.SaveReport(embassy.Report{
+			UID:          uid,
+			AssignmentID: 7,
+			AgreementID:  "0xagr",
+			Format:       "json",
+			TemplateHash: "0xtpl",
+			Status:       embassy.StatusSuccess,
+			State:        embassy.StateReportPendingApproval,
+			Summary:      `{"sku":"` + uid + `"}`,
+			OutputJSON:   `{"sku":"` + uid + `"}`,
+			StartedAt:    base.Add(time.Duration(i) * time.Minute),
+			FinishedAt:   base.Add(time.Duration(3-i) * time.Minute), // rep-b oldest, rep-a middle, rep-c newest
+		})
+	}
+	p := NewEmbassyPorts(EmbassyPortsConfig{Store: store})
+	ctx := context.Background()
+	pager := p.Approval.(approvalPager)
+
+	p1, err := pager.ListApprovalsPage(ctx, 1, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items1 := p1["items"].([]map[string]any)
+	if p1["total"] != 3 || p1["page"] != 1 || p1["size"] != 2 || p1["hasMore"] != true {
+		t.Fatalf("page 1 meta = %v", p1)
+	}
+	if len(items1) != 2 || items1[0]["reportId"] != "rep-b" || items1[1]["reportId"] != "rep-a" {
+		t.Fatalf("page 1 order = %v, want oldest-first [rep-b, rep-a]", items1)
+	}
+	p2, err := pager.ListApprovalsPage(ctx, 2, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items2 := p2["items"].([]map[string]any)
+	if p2["total"] != 3 || p2["hasMore"] != false || len(items2) != 1 || items2[0]["reportId"] != "rep-c" {
+		t.Fatalf("page 2 = %v", p2)
+	}
+
+	// Non-Officer GET /runs/{id} must not carry raw report content.
+	runView, err := p.Execution.GetRun(ctx, "rep-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, hasSummary := runView["summary"]; hasSummary {
+		t.Fatalf("GetRun leaked raw summary: %v", runView)
+	}
+	if _, hasOutput := runView["outputJson"]; hasOutput {
+		t.Fatalf("GetRun leaked raw outputJson: %v", runView)
+	}
+	if runView["format"] != "json" || runView["templateHash"] != "0xtpl" {
+		t.Fatalf("GetRun metadata = %v", runView)
+	}
+
+	// Officer-only GET /approvals/{id} carries raw report content + format/templateHash.
+	appView, err := p.Approval.GetApproval(ctx, "rep-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if appView["summary"] != `{"sku":"rep-a"}` || appView["outputJson"] != `{"sku":"rep-a"}` || appView["format"] != "json" {
+		t.Fatalf("GetApproval detail = %v", appView)
+	}
+}

@@ -391,3 +391,33 @@ func lastReportMessage(t *testing.T, b *node, agr, uid, ch string, body []byte) 
 }
 
 func encodeB64(b []byte) string { return base64.StdEncoding.EncodeToString(b) }
+
+// F-UI-13 / F-DLV-02: ApprovalTypedData and RejectTypedData match the digest
+// helpers byte-for-byte so browser wallets sign the exact EIP-712 struct.
+func TestReports_TypedDataMatchesDigests(t *testing.T) {
+	ctx := context.Background()
+	_, b, _, _, agr, _ := activeAgreement(t, 2)
+	body := []byte(`{"sku":"SKU-1","qty":5}`)
+	ch, err := canon.ReportContentHash("json", body)
+	require.NoError(t, err)
+
+	adg, adl, err := b.svc.ApprovalDigest(ctx, agr, "rep-td-1", ch, 0)
+	require.NoError(t, err)
+	atd, err := b.svc.ApprovalTypedData(ctx, agr, "rep-td-1", ch, adl)
+	require.NoError(t, err)
+	require.Equal(t, "ReportApproval", atd["primaryType"])
+	require.Equal(t, adg, atd["digest"])
+	amsg := atd["message"].(map[string]any)
+	require.Equal(t, "0x"+hexNo0x(ReportID32("rep-td-1")), amsg["reportId"])
+	require.Equal(t, ch, amsg["contentHash"])
+
+	rdg, rdl, err := b.svc.RejectDigest(ctx, agr, "rep-td-1", ch, true, "bad qty", 0)
+	require.NoError(t, err)
+	rtd, err := b.svc.RejectTypedData(ctx, agr, "rep-td-1", ch, true, "bad qty", rdl)
+	require.NoError(t, err)
+	require.Equal(t, "ReportDecision", rtd["primaryType"])
+	require.Equal(t, rdg, rtd["digest"])
+	rmsg := rtd["message"].(map[string]any)
+	require.Equal(t, "3", rmsg["decision"])
+	require.Equal(t, "0x"+hexNo0x(ReasonHash("bad qty")), rmsg["reasonHash"])
+}

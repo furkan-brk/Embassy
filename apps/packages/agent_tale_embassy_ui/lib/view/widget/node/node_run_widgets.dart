@@ -20,11 +20,14 @@ String nodeRunStateLabel(BuildContext context, String state) {
   return switch (state) {
     'running' => l.embassyRunStateRunning,
     'pending_approval' => l.embassyRunStatePending,
+    'anchoring' => l.embassyRunStateAnchoring,
     'approved' => l.embassyRunStateApproved,
-    'anchoring' || 'delivering' => l.embassyRunStateDelivering,
+    'delivering' => l.embassyRunStateDelivering,
     'delivered' => l.embassyRunStateDelivered,
     'rejected' => l.embassyRunStateRejected,
     'failed' || 'dead' => l.embassyRunStateFailed,
+    'void' => l.embassyRunStateVoid,
+    'tampered' => l.embassyRunStateTampered,
     'dry_run' => l.embassyRunStateDryRun,
     _ => state,
   };
@@ -37,7 +40,8 @@ Color nodeRunStateColor(AppColors c, String state) => switch (state) {
       'anchoring' ||
       'delivering' =>
         c.warning,
-      'failed' || 'dead' || 'rejected' => c.error,
+      'failed' || 'dead' || 'rejected' || 'tampered' => c.error,
+      'void' => c.textM,
       _ => c.textM,
     };
 

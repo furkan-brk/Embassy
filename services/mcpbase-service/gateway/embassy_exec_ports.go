@@ -78,7 +78,7 @@ func bindResultView(res embassy.BindResult) map[string]any {
 		"cron":         a.Schedule,
 		"promptHash":   a.PromptHash,
 		"enabled":      res.Enabled,
-		"dryRun":       reportDetail(res.DryRun),
+		"dryRun":       runDetail(res.DryRun),
 	}
 }
 
@@ -187,6 +187,9 @@ func (p *embassyApprovalPort) decide(ctx context.Context, reportID string, req m
 		decision = embassy.DecisionRejectRerun
 	}
 	sig, _ := req["signature"].(string)
+	if sig == "" {
+		sig, _ = req["officer_sig"].(string)
+	}
 	if sig == "" {
 		sr, err := p.decider.DecisionRequest(ctx, reportID, decision, reason)
 		if err != nil {

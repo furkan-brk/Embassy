@@ -1,0 +1,432 @@
+// Report review & Officer decision (F-UI-13, F-DLV-02/03, NFR-U1, SDD Fig 22):
+// - Officer-only paginated raw report content
+// - Template coverage diff (JSON Schema / CSV columns)
+// - Schema validation, egress policy & local reportHash verification badges
+// - Digest-only tool trace and content/trace/prompt hashes
+// - Approve / Reject / Reject & rerun in <= 3 actions via EIP-712 signing.
+import 'dart:async';
+
+import 'package:agent_tale_core/agent_tale_core.dart';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../model/node/node_approval_models.dart';
+import '../../../model/node/node_fed_models.dart';
+import '../../../model/node/node_models.dart';
+import '../../../model/node/node_run_models.dart';
+import '../../../service/node/node_api_approvals.dart';
+import '../../../service/node/node_api_fed.dart';
+import '../../widget/node/embassy_error_note.dart';
+import '../../widget/node/node_agreement_widgets.dart';
+import '../../widget/node/node_approval_widgets.dart';
+import '../../widget/node/node_role_labels.dart';
+import '../../widget/node/node_run_widgets.dart';
+import '../../widget/node/node_scope.dart';
+import 'node_approvals_screen.dart';
+
+class NodeApprovalDetailScreen extends StatefulWidget {
+  const NodeApprovalDetailScreen({
+    super.key,
+    required this.id,
+    this.contentPageSize = 40,
+  });
+
+  final String id;
+  final int contentPageSize;
+
+  @override
+  State<NodeApprovalDetailScreen> createState() =>
+      _NodeApprovalDetailScreenState();
+}
+
+class _NodeApprovalDetailScreenState extends State<NodeApprovalDetailScreen> {
+  final _reason = TextEditingController();
+  NodeRun? _report;
+  NodeTemplate? _template;
+  NodeError? _error;
+  String _busy = '';
+  String _reasonHint = '';
+  String _doneDecision = '';
+  NodeRun? _rerunReport;
+  StreamSubscription<NodeEvent>? _sub;
+
+  bool _isOfficer(BuildContext context) =>
+      NodeScope.of(context).session.roles.contains(NodeRole.officer);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_sub == null && _isOfficer(context)) {
+      _sub = NodeScope.of(context).events.events.listen((e) {
+        if (!isApprovalEvent(e)) return;
+        final ref = e.refs['report_uid'] ?? e.refs['report_id'] ?? '';
+        if (ref.isEmpty || ref == widget.id) _load();
+      });
+      _load();
+    }
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    _reason.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final api = NodeScope.of(context).session.api;
+    final res = await api.approval(widget.id);
+    if (!mounted) return;
+    if (!res.ok) {
+      setState(() => _error = res.error);
+      return;
+    }
+    final report = res.data!;
+    setState(() {
+      _report = report;
+      _error = null;
+    });
+    if (report.templateHash.isNotEmpty) {
+      await _loadMatchingTemplate(report.templateHash);
+    }
+  }
+
+  Future<void> _loadMatchingTemplate(String templateHash) async {
+    final res = await NodeScope.of(context).session.api.templates();
+    if (!mounted || !res.ok) return;
+    NodeTemplate? matched;
+    for (final t in res.data ?? const <NodeTemplate>[]) {
+      if (sameHex(t.templateHash, templateHash)) {
+        matched = t;
+        break;
+      }
+    }
+    if (matched != null) {
+      setState(() => _template = matched);
+    }
+  }
+
+  Future<void> _decide(String decision, {bool rerun = false}) async {
+    final r = _report;
+    if (r == null) return;
+    final reason = _reason.text.trim();
+    if (decision != 'approve' && reason.isEmpty) {
+      setState(() => _reasonHint = context.l10n.embassyAppReasonRequired);
+      return;
+    }
+    final busyKey = rerun ? 'reject_rerun' : decision;
+    setState(() {
+      _busy = busyKey;
+      _error = null;
+      _reasonHint = '';
+      _doneDecision = '';
+      _rerunReport = null;
+    });
+    final done = await runNodeApprovalDecision(
+      context,
+      report: r,
+      decision: decision,
+      rerun: rerun,
+      reason: reason,
+      onError: (e) => _error = e,
+    );
+    if (!mounted) return;
+    setState(() {
+      _busy = '';
+      if (done != null) {
+        _doneDecision = done.decision.isNotEmpty ? done.decision : busyKey;
+        if (done.report != null) {
+          _report = _mergeUpdatedState(r, done.report!);
+        }
+        _rerunReport = done.rerun;
+      }
+    });
+  }
+
+  /// Preserves Officer detail fields (content, trace, hashes) while updating
+  /// lifecycle state from the decision summary response.
+  NodeRun _mergeUpdatedState(NodeRun current, NodeRun updated) => NodeRun(
+        id: current.id,
+        state: updated.state.isNotEmpty ? updated.state : current.state,
+        assignmentId: current.assignmentId,
+        agreementId: current.agreementId,
+        status: updated.status.isNotEmpty ? updated.status : current.status,
+        provider: current.provider,
+        model: current.model,
+        startedAt: current.startedAt,
+        finishedAt: current.finishedAt,
+        toolCallCount: current.toolCallCount,
+        lastError: updated.lastError.isNotEmpty
+            ? updated.lastError
+            : current.lastError,
+        failureReason: current.failureReason,
+        dryRun: current.dryRun,
+        rerunCount:
+            updated.rerunCount > 0 ? updated.rerunCount : current.rerunCount,
+        format: current.format,
+        templateHash: current.templateHash,
+        summary: current.summary,
+        outputJson: current.outputJson,
+        toolCalls: current.toolCalls,
+        violations: current.violations,
+        contentHash: current.contentHash,
+        traceDigest: current.traceDigest,
+        promptHash: current.promptHash,
+        rerunOf: current.rerunOf,
+        rerunNote: current.rerunNote,
+        approvedHash: updated.approvedHash.isNotEmpty
+            ? updated.approvedHash
+            : current.approvedHash,
+        decisionBy: updated.decisionBy.isNotEmpty
+            ? updated.decisionBy
+            : current.decisionBy,
+        anchorTx:
+            updated.anchorTx.isNotEmpty ? updated.anchorTx : current.anchorTx,
+        voidReason: current.voidReason,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    if (!_isOfficer(context)) {
+      return ModulePage(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ModulePageHeader(
+              eyebrow: l.embassyNodeAppTitle,
+              title: l.embassyNodeNavApprovals,
+            ),
+            InlineNote(l.embassyAppOfficerOnly, tone: NoteTone.error),
+          ],
+        ),
+      );
+    }
+
+    final r = _report;
+    if (r == null) {
+      return ModulePage(
+        child: _error != null
+            ? EmbassyErrorNote(_error!)
+            : const ModuleStateView(
+                kind: ModuleStateKind.loading,
+                eyebrow: '',
+              ),
+      );
+    }
+
+    final hashOk = verifyReportContentHash(r);
+    final tampered = hashOk == false || r.state == 'tampered';
+    final coverage = _template != null && r.rawContent.isNotEmpty
+        ? computeTemplateCoverage(_template!, r.rawContent)
+        : null;
+    final model = [r.provider, r.model].where((s) => s.isNotEmpty).join(' · ');
+    final onchainId = embassyReportId32(r.id);
+
+    return ModulePage(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ModulePageHeader(
+            backLabel: l.embassyAppBackToQueue,
+            onBack: () => context.go('/approvals'),
+            eyebrow: l.embassyNodeNavApprovals,
+            title: shortAddress(r.id),
+            subtitle: r.assignmentId > 0
+                ? l.embassyRunAssignment(r.assignmentId)
+                : null,
+            actions: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: NodeRunStatePill(r),
+              ),
+            ],
+          ),
+          if (_error != null) EmbassyErrorNote(_error!),
+          if (_doneDecision == 'approve')
+            InlineNote(l.embassyAppApprovedNotice, tone: NoteTone.ok),
+          if (_doneDecision == 'reject')
+            InlineNote(l.embassyAppRejectedNotice, tone: NoteTone.warn),
+          if (_doneDecision == 'reject_rerun') ...[
+            InlineNote(l.embassyAppRerunNotice, tone: NoteTone.ok),
+            if (_rerunReport != null && _rerunReport!.id.isNotEmpty)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextLinkButton(
+                  label: l.embassyAppViewRerunCta,
+                  onPressed: () => context.push(
+                    '/runs/${Uri.encodeComponent(_rerunReport!.id)}',
+                  ),
+                ),
+              ),
+          ],
+          if (tampered)
+            InlineNote(l.embassyAppTamperWarning, tone: NoteTone.error),
+          if (r.failureReason.isNotEmpty)
+            InlineNote(
+              nodeFailureLabel(context, r.failureReason),
+              tone: NoteTone.error,
+            ),
+          if (r.voidReason.isNotEmpty)
+            InlineNote(r.voidReason, tone: NoteTone.warn),
+          for (final v in r.violations)
+            InlineNote(
+              l.embassyRunViolation(v.kind, v.path),
+              tone: NoteTone.warn,
+            ),
+          ModuleSection(
+            label: l.embassyAppVerificationSection,
+            child: NodeApprovalBadges(report: r),
+          ),
+          ModuleSection(
+            label: l.embassyAppContentSection,
+            child: NodePaginatedContentViewer(
+              rawContent: r.rawContent,
+              format: effectiveReportFormat(r),
+              pageSize: widget.contentPageSize,
+            ),
+          ),
+          ModuleSection(
+            label: l.embassyAppCoverageSection,
+            child: NodeTemplateCoverageView(diff: coverage),
+          ),
+          if (r.pendingApproval)
+            ModuleSection(
+              label: l.embassyAppDecisionSection,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AppTextField(
+                    controller: _reason,
+                    label: l.embassyAppReasonLabel,
+                    maxLines: 3,
+                    minLines: 1,
+                    enabled: _busy.isEmpty && !tampered,
+                    onChanged: (_) {
+                      if (_reasonHint.isNotEmpty) {
+                        setState(() => _reasonHint = '');
+                      }
+                    },
+                  ),
+                  if (_reasonHint.isNotEmpty) ...[
+                    const Gap(AppSpacing.x8),
+                    InlineNote(_reasonHint, tone: NoteTone.warn),
+                  ],
+                  const Gap(AppSpacing.x12),
+                  Wrap(
+                    spacing: AppSpacing.x12,
+                    runSpacing: AppSpacing.x8,
+                    children: [
+                      PrimaryButton(
+                        label: l.embassyAppApproveCta,
+                        icon: LineIconGlyph.check,
+                        isLoading: _busy == 'approve',
+                        onPressed: _busy.isEmpty && !tampered
+                            ? () => _decide('approve')
+                            : null,
+                      ),
+                      SecondaryButton(
+                        label: l.embassyAppRejectRerunCta,
+                        icon: LineIconGlyph.refresh,
+                        isLoading: _busy == 'reject_rerun',
+                        onPressed: _busy.isEmpty && !tampered
+                            ? () => _decide('reject', rerun: true)
+                            : null,
+                      ),
+                      SecondaryButton(
+                        label: l.embassyAppRejectCta,
+                        icon: LineIconGlyph.close,
+                        isLoading: _busy == 'reject',
+                        onPressed: _busy.isEmpty && !tampered
+                            ? () => _decide('reject')
+                            : null,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ModuleSection(
+            label: l.embassyRunDetails,
+            child: KeyValueList(
+              rows: [
+                if (r.contentHash.isNotEmpty)
+                  (
+                    l.embassyAppReportHashLabel,
+                    SelectableText(
+                      r.contentHash,
+                      style: context.type.monoSmall,
+                    ),
+                  ),
+                (
+                  l.embassyAppOnchainReportId,
+                  SelectableText(onchainId, style: context.type.monoSmall),
+                ),
+                if (r.agreementId.isNotEmpty)
+                  (
+                    l.embassyAgrSignAgreement,
+                    SelectableText(
+                      r.agreementId,
+                      style: context.type.monoSmall,
+                    ),
+                  ),
+                (
+                  l.embassyAppFormatLabel,
+                  Text(effectiveReportFormat(r).toUpperCase()),
+                ),
+                if (r.templateHash.isNotEmpty)
+                  (
+                    l.embassyAppTemplateHashLabel,
+                    SelectableText(
+                      r.templateHash,
+                      style: context.type.monoSmall,
+                    ),
+                  ),
+                if (r.traceDigest.isNotEmpty)
+                  (
+                    l.embassyRunTraceDigest,
+                    SelectableText(
+                      r.traceDigest,
+                      style: context.type.monoSmall,
+                    ),
+                  ),
+                if (r.promptHash.isNotEmpty)
+                  (
+                    l.embassyRunPromptHash,
+                    SelectableText(
+                      r.promptHash,
+                      style: context.type.monoSmall,
+                    ),
+                  ),
+                if (model.isNotEmpty) (l.embassyRunModel, Text(model)),
+                (l.embassyRunStarted, Text(nodeDate(context, r.startedAt))),
+                (l.embassyRunFinished, Text(nodeDate(context, r.finishedAt))),
+                if (r.rerunOf.isNotEmpty)
+                  (l.embassyRunRerunOf, SelectableText(r.rerunOf)),
+                if (r.rerunCount > 0)
+                  (l.embassyAppRerunCountLabel, Text('${r.rerunCount}')),
+                if (r.decisionBy.isNotEmpty)
+                  (
+                    l.embassyAppDecisionByLabel,
+                    SelectableText(
+                      r.decisionBy,
+                      style: context.type.monoSmall,
+                    ),
+                  ),
+                if (r.anchorTx.isNotEmpty)
+                  (
+                    l.embassyAgrTx,
+                    SelectableText(r.anchorTx, style: context.type.monoSmall),
+                  ),
+              ],
+            ),
+          ),
+          ModuleSection(
+            label: l.embassyRunTrace,
+            child: NodeRunTrace(calls: r.toolCalls),
+          ),
+        ],
+      ),
+    );
+  }
+}
