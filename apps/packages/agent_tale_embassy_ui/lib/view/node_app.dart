@@ -12,6 +12,8 @@ import 'screen/node/node_approval_detail_screen.dart';
 import 'screen/node/node_approvals_screen.dart';
 import 'screen/node/node_audit_screen.dart';
 import 'screen/node/node_dashboard_screen.dart';
+import 'screen/node/node_delivery_screen.dart';
+import 'screen/node/node_inbound_detail_screen.dart';
 import 'screen/node/node_login_screen.dart';
 import 'screen/node/node_propose_screen.dart';
 import 'screen/node/node_run_detail_screen.dart';
@@ -23,6 +25,10 @@ import 'widget/node/node_shell.dart';
 /// Which routes a role set may open; the gateway enforces the same matrix.
 bool nodeRouteAllowed(String path, Set<NodeRole> roles) {
   if (path.startsWith('/setup')) return roles.contains(NodeRole.owner);
+  if (path.startsWith('/outbox') || path.startsWith('/inbound')) {
+    return roles.contains(NodeRole.operator) ||
+        roles.contains(NodeRole.officer);
+  }
   for (final p in kNodePages) {
     if (path.startsWith(p.path)) return p.openFor(roles);
   }
@@ -112,6 +118,26 @@ GoRouter buildNodeRouter(NodeSession session) => GoRouter(
                 GoRoute(
                   path: ':id',
                   builder: (_, state) => NodeRunDetailScreen(
+                    id: state.pathParameters['id'] ?? '',
+                  ),
+                ),
+              ],
+            ),
+            GoRoute(
+              path: '/delivery',
+              builder: (_, __) => const NodeDeliveryScreen(),
+            ),
+            GoRoute(
+              path: '/outbox',
+              builder: (_, __) => const NodeDeliveryScreen(),
+            ),
+            GoRoute(
+              path: '/inbound',
+              builder: (_, __) => const NodeDeliveryScreen(initialTab: 1),
+              routes: [
+                GoRoute(
+                  path: ':id',
+                  builder: (_, state) => NodeInboundDetailScreen(
                     id: state.pathParameters['id'] ?? '',
                   ),
                 ),

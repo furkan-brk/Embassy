@@ -341,7 +341,9 @@ func (p *embassyDeliveryPort) ListOutbox(_ context.Context) (map[string]any, err
 		e := reportSummary(r)
 		e["envelopeId"] = r.UID
 		e["attempts"] = r.Attempts
-		e["nextAttemptAt"] = r.NextAttemptAt
+		if !r.NextAttemptAt.IsZero() {
+			e["nextAttemptAt"] = r.NextAttemptAt
+		}
 		envelopes = append(envelopes, e)
 	}
 	return map[string]any{"envelopes": envelopes, "total": len(envelopes)}, nil
