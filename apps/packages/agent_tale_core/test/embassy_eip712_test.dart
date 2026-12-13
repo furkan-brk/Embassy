@@ -1,18 +1,17 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:agent_tale_core/embassy/embassy_eip712.dart';
 import 'package:agent_tale_core/embassy/embassy_keccak.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'fixtures/embassy_eip712_vectors.dart';
+
 // F-DLV-02 / ADR-K02 §2.5: Dart hashes every Embassy EIP-712 message exactly
-// as ethers (contracts/test/vectors/eip712.json) and Go do.
+// as ethers (contracts/test/vectors/eip712.json) and Go do. The vectors are
+// embedded (no dart:io) so this also runs with `--platform chrome`, where
+// the Keccak 32-bit lane code actually matters.
 void main() {
-  final file = jsonDecode(
-    File(
-      '../../../contracts/test/vectors/eip712.json',
-    ).readAsStringSync(),
-  ) as Map<String, dynamic>;
+  final file = jsonDecode(kEmbassyEip712VectorsJson) as Map<String, dynamic>;
 
   test('keccak256 known answers', () {
     expect(

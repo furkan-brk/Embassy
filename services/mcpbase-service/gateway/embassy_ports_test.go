@@ -169,6 +169,36 @@ func TestEmbassyDeliveryPortOutboxAndRetry(t *testing.T) {
 	}
 }
 
+// F-DLV-08: retries are limited per Operator; another Operator is unaffected
+// and the budget refills over time.
+func TestEmbassyDeliveryPortRetryRateLimit(t *testing.T) {
+	store := newTestReportStore(t)
+	p := NewEmbassyPorts(EmbassyPortsConfig{Store: store})
+	port := p.Delivery.(*embassyDeliveryPort)
+	now := time.Unix(1_800_000_000, 0)
+	port.retryLimit.SetClock(func() time.Time { return now })
+	ctx := context.Background()
+
+	for i := 0; i < OutboxRetryBurst; i++ {
+		if _, err := p.Delivery.RetryOutbox(ctx, "0xOp", "nope"); catalogCode(err) != ErrCodeNotFound {
+			t.Fatalf("retry %d err = %v, want NOT_FOUND", i, err)
+		}
+	}
+	if _, err := p.Delivery.RetryOutbox(ctx, "0xop", "rep-dead"); catalogCode(err) != ErrCodeRateLimited {
+		t.Fatalf("retry over the burst err = %v, want RATE_LIMITED (actor case-insensitive)", err)
+	}
+	if r, _, _ := store.LoadReport("rep-dead"); r.State != embassy.StateReportDead {
+		t.Fatalf("limited retry changed the envelope: %+v", r)
+	}
+	if _, err := p.Delivery.RetryOutbox(ctx, "0xother", "rep-dead"); err != nil {
+		t.Fatalf("other operator retry err = %v", err)
+	}
+	now = now.Add(time.Duration(float64(time.Second) / OutboxRetryRatePerSecond))
+	if _, err := p.Delivery.RetryOutbox(ctx, "0xop", "rep-approved"); catalogCode(err) != ErrCodeBadRequest {
+		t.Fatalf("retry after refill err = %v, want BAD_REQUEST (not dead)", err)
+	}
+}
+
 func TestRecorderAuditPortFilters(t *testing.T) {
 	rec := NewMemoryAuditRecorder()
 	ctx := context.Background()
