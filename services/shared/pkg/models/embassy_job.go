@@ -2,7 +2,7 @@ package models
 
 import "time"
 
-// Embassy cross-node jobs (E9 #17, docs/rfc/zincir-federasyonu.md §3.3/§5).
+// Embassy cross-node jobs (E9 #17, docs/mimari/rfc/zincir-federasyonu.md §3.3/§5).
 // Nothing in these tables is ever plaintext tool input or output: the only
 // decrypted content a node keeps (an inbound job's call, an outbound job's
 // result) sits in ContentEnc, sealed under a per-row data key that is itself

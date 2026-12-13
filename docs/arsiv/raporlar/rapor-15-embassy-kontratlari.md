@@ -6,7 +6,7 @@
 | Tarih | 2026-10-11 |
 | Sürüm | v3.98 |
 | Durum | **Kod tamam; Monad testnet deploy ve testnet smoke yapılmadı** (fonlu cüzdan bekleniyor). Görev tamamlandı olarak kapatılmamalı. |
-| Dayanak | `docs/rfc/zincir-federasyonu.md` §3, §3.4, §12.1 |
+| Dayanak | `docs/mimari/rfc/zincir-federasyonu.md` §3, §3.4, §12.1 |
 
 ## Özet
 

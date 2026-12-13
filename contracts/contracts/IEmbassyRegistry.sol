@@ -6,7 +6,7 @@ pragma solidity 0.8.24;
  * @notice The read-only surface of EmbassyRegistry that EmbassyJobs and
  *         EmbassyAgreements query via view calls ("is this node active / which key
  *         version is current / is this wallet one of its officers").
- *         See docs/rfc/zincir-federasyonu.md §3.
+ *         See docs/mimari/rfc/zincir-federasyonu.md §3.
  */
 interface IEmbassyRegistry {
     /// @notice Whether `node` is currently registered and active.

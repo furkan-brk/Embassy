@@ -3,7 +3,7 @@ package models
 import "time"
 
 // Embassy link management, inbound policy, audit and abuse limits
-// (E9 #18/#19, docs/rfc/zincir-federasyonu.md §3.2/§4/§8). None of these
+// (E9 #18/#19, docs/mimari/rfc/zincir-federasyonu.md §3.2/§4/§8). None of these
 // tables ever holds tool arguments or results.
 
 // EmbassyLink mirrors EmbassyJobs.links(from, to) for a link that involves

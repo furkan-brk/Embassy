@@ -1,6 +1,6 @@
 # embassyports — Embassy subsystem contracts (F-FND-02)
 
-The 22 interfaces of **SDD Section 4** (`docs/embassy/kaynak/SDD_Embassy_v3.pdf`,
+The 22 interfaces of **SDD Section 4** (`docs/mimari/embassy/kaynak/SDD_Embassy_v3.pdf`,
 Table 13) with the SDD's interface names, method names and parameters
 (Tables 14–35), plus three subsystem-internal interfaces (`IRepairPrompt`,
 `IFileStore`, `IBlobStore`), which the SDD mentions but does not repeat in

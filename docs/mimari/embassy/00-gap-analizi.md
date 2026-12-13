@@ -1,6 +1,6 @@
 # Embassy — mevcut kod ↔ Nihai Plan gap analizi
 
-**Kaynak:** `docs/embassy/EMBASSY_NIHAI_PLAN.md` v1.1 (3 Kas 2026) + ADR-K01..K03.
+**Kaynak:** `docs/mimari/embassy/EMBASSY_NIHAI_PLAN.md` v1.1 (3 Kas 2026) + ADR-K01..K03.
 
 **Sürümler:**
 - İlk analiz: develop @ `71c3507e`, 6 Kasım 2026. Kod okunarak çıkarıldı, test koşulmadı; ClickUp'taki "Gap analizi" görevinin metni.

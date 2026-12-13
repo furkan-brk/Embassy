@@ -14,7 +14,7 @@ import "./IEmbassyRegistry.sol";
  *         publishes its X25519 encryption public key, its read-only blob endpoint and
  *         a display name. Nodes discover each other with a cheap `eth_call`.
  *
- * Rules (docs/rfc/zincir-federasyonu.md §3.1):
+ * Rules (docs/mimari/rfc/zincir-federasyonu.md §3.1):
  *  - A node only ever changes its own record; the owner has no power over records.
  *  - `keyVersion` increments on every register and every rotation and is NEVER reset,
  *    so a ciphertext bound to an old version can never become valid again.
@@ -24,7 +24,7 @@ import "./IEmbassyRegistry.sol";
  *    cannot smuggle CR/LF or NULs into logs, headers or UIs. Scheme (https) is checked off-chain.
  *  - No proxy / upgrade path: a new version is a new deployment.
  *
- * v2 — identity model (docs/embassy/adr/ADR-K01, ADR-K02):
+ * v2 — identity model (docs/mimari/embassy/adr/ADR-K01, ADR-K02):
  *  - OWNER: the institution's external wallet. Pays no gas, only signs EIP-712 messages
  *    (domain "EmbassyRegistry" / "2"). Bound to the node at the first `register` and never
  *    replaced afterwards: a re-registration must be signed by the same owner, so a stolen

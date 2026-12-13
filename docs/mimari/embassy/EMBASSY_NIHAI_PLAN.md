@@ -59,7 +59,7 @@ Durum        : v1.1 — K-01/K-02/K-03 kapatıldı (ADR); diğer kararlar ekip o
 - "Karar gerekli" işaretli (⚠) maddeler Bölüm 15'te toplanmıştır; **S0 haftası bitmeden** kapatılmalıdır, aksi halde paralel geliştirme kilitlenir.
 - Arayüz isimleri (IAgreement, IChainAnchorService, ...) SDD Bölüm 4 ile birebir aynıdır. Kod bu isimleri kullanmalıdır (tez ↔ kod tutarlılığı jüride sorulur).
 
-> **v1.1 GÜNCELLEMESİ (3 Kas 2026):** K-01, K-02 ve K-03 kapatıldı → `docs/embassy/adr/ADR-K01..K03`.
+> **v1.1 GÜNCELLEMESİ (3 Kas 2026):** K-01, K-02 ve K-03 kapatıldı → `docs/mimari/embassy/adr/ADR-K01..K03`.
 > Repo incelemesinde **Embassy'nin önemli bir kısmının zaten yazılmış olduğu** görüldü:
 > `services/embassy-service` (~25.400 satır Go, `embassyjobs` ~8.300 satır), `contracts/EmbassyRegistry.sol`
 > (yalnız node dizini), `contracts/EmbassyJobs.sol` (link/job), `shared/pkg/chain`, `shared/pkg/embassyblob`.
@@ -67,9 +67,9 @@ Durum        : v1.1 — K-01/K-02/K-03 kapatıldı (ADR); diğer kararlar ekip o
 > (gap analizi: hangi F-kodu zaten var / kısmen var / yok). Gap analizi tamamlanana kadar §3.4 hedef mimari
 > olarak okunmalı, yeni modül açılmamalıdır.
 >
-> **v1.2 GÜNCELLEMESİ (24 Kas 2026):** Gap analizi tamamlandı → `docs/embassy/00-gap-analizi.md`.
+> **v1.2 GÜNCELLEMESİ (24 Kas 2026):** Gap analizi tamamlandı → `docs/mimari/embassy/00-gap-analizi.md`.
 > K-04..K-12 S0 varsayılan kuralıyla plan önerileri doğrultusunda kapatıldı; gap analizinden çıkan
-> K-13 (yerleşim + veritabanı) ve K-14 (onay kimliği geçişi) eklendi → `docs/embassy/adr/ADR-K04..K14`.
+> K-13 (yerleşim + veritabanı) ve K-14 (onay kimliği geçişi) eklendi → `docs/mimari/embassy/adr/ADR-K04..K14`.
 > Uygulanan yerleşim ADR-K13'tür: §3.4 "hedef mimari" olarak kalır, kod mevcut servislerde büyür.
 
 ---
@@ -1040,7 +1040,7 @@ F-FND-07  Sentetik WMS servisi (shipments, stock, consignee[fake PII]) + openapi
           üreteci + 200 sentinel string [PoC-TAM] — MY — S1 — F-FND-01   (NFR-L5, SC-2)
 F-FND-08  docker-compose.two-node.yml (node-a, node-b, ollama, wms-sim, opsiyonel hardhat),
           dev CA ile TLS sertifikaları [PoC-TAM] — FB — S1→S6 (kademeli) — F-FND-07  (NFR-K2)
-F-FND-09  ⚠ Bölüm 15'teki AÇIK KARARLARIN kapatılması (karar kaydı docs/embassy/ADR-*.md) — HERKES — S0
+F-FND-09  ⚠ Bölüm 15'teki AÇIK KARARLARIN kapatılması (karar kaydı docs/mimari/embassy/ADR-*.md) — HERKES — S0
 ```
 
 ### EPIC 1 — DEPOLAMA, AUDIT, KEYRING (AuditAndStorageSubsystem)
@@ -1656,5 +1656,5 @@ Yedek: kayıtlı video (R7), yerel Hardhat profili (R2).
 
 ```
 SON — Bu belge sprint planlamasının tek kaynağıdır. Değişiklikler PR ile yapılır;
-⚠ kararlar docs/embassy/ADR-K01..K12.md olarak kayda geçer.
+⚠ kararlar docs/mimari/embassy/ADR-K01..K12.md olarak kayda geçer.
 ```

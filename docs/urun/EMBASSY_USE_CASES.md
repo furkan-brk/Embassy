@@ -2,7 +2,7 @@
 
 > Bitirme projesinin kapsamına (iki-node PoC, MCP, sözleşme iş akışı, yerel agent çalıştırma, insan onayı, denetim)
 > giren **25 use case**. Kaynaklar: RAD (`RAD_Agent_Tale_Embassy.docx`) ve zincir federasyonu ADR'ı
-> ([`../rfc/zincir-federasyonu.md`](../rfc/zincir-federasyonu.md)). Genel platform senaryoları: [`USE_CASES.md`](USE_CASES.md).
+> ([`../rfc/zincir-federasyonu.md`](../mimari/rfc/zincir-federasyonu.md)). Genel platform senaryoları: [`USE_CASES.md`](USE_CASES.md).
 > Diyagramlar ve kaynakları: [`diagrams/embassy/`](diagrams/embassy/README.md) (RAD'da Figure 2–4, 4a).
 
 **Embassy** = bir kurumun kendi ağına kurduğu on-prem düğüm: iç servisleri MCP tool'una çevirir, agent'ı veriye yakın

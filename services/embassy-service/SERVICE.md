@@ -164,13 +164,13 @@ mutabakat gerektiren bir operasyonel yük olarak kaydedildi.
 `embassy/sandbox`: Docker Engine istemcisi + sertleştirilmiş `Create` (stdiorunner ile ortak). `cmd/foreignrunner`:
 Legend `python` düğümü ve içe aktarılan Langflow bileşenleri için çağrı başına tek seferlik, **ağsız** konteyner;
 runtime tablosu `foreignrunner/runtimes.go`. Langflow runtime'ı `FOREIGN_LANGFLOW_IMAGE` ile açılır
-(`docs/deploy/LFX_RUNNER.md`). Credential'lar: `embassy/foreign_credentials.go`. Komutlar:
+(`docs/rehber/deploy/LFX_RUNNER.md`). Credential'lar: `embassy/foreign_credentials.go`. Komutlar:
 `go test ./embassy/sandbox ./embassy/foreignrunner`; gerçek Docker: `DOCKER_INTEGRATION=1 go test ./embassy/foreignrunner -run Integration`
 (+ `FOREIGN_LANGFLOW_IMAGE=agenttale/lfx-runner:dev` ile `LangflowIntegration`).
 
 ## Embassy işleri — `embassyjobs` + `cmd/embassyjobs` (E9 #17, 2026-10-20)
 
-Kurumlar arası iş akışı (ADR `docs/rfc/zincir-federasyonu.md` §5). Aynı modülde,
+Kurumlar arası iş akışı (ADR `docs/mimari/rfc/zincir-federasyonu.md` §5). Aynı modülde,
 ayrı paket + ayrı binary; `embassy/` paketinin içine dokunmaz, yalnız
 `Executor.Call`'ı `LocalToolRunner` adaptörüyle çağırır (`cmd/embassyjobs/runner.go`).
 Vault: `docs/vault/40-Servisler/Embassy-Isler.md`.

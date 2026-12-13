@@ -7,7 +7,7 @@ etiketler: [servis, backend, federasyon, temporal, e9]
 # Embassy İşleri (`embassy-jobs-tq`, E9 #17)
 
 > [!info] [[Zincir-Federasyonu]]'nda bir düğümün başka bir düğümdeki tool'u çağırması. Kod:
-> `services/embassy-service/embassyjobs/` + `cmd/embassyjobs`. Kurallar: `docs/rfc/zincir-federasyonu.md` §5.
+> `services/embassy-service/embassyjobs/` + `cmd/embassyjobs`. Kurallar: `docs/mimari/rfc/zincir-federasyonu.md` §5.
 > Veri katmanı: [[Elcilik-Sifreleme-ve-Blob]]. Zincir yazımı: [[Temporal-Orkestrasyon]] `chain-tq`.
 
 ## Akış
@@ -120,7 +120,7 @@ ve model `get_remote_job` ile sorar. Link kapsamı, operatör politikası ve kar
 ## Depolama katmanı (dalga 2: F-FND-02, F-STO-01..05)
 
 - **Sözleşmeler:** `shared/pkg/embassyports` — SDD Bölüm 4'ün 22 arayüzü metot adı ve parametresiyle birebir
-  (`docs/embassy/kaynak/SDD_Embassy_v3.pdf`, Tablo 13–35) + 3 iç arayüz (IRepairPrompt, IFileStore, IBlobStore),
+  (`docs/mimari/embassy/kaynak/SDD_Embassy_v3.pdf`, Tablo 13–35) + 3 iç arayüz (IRepairPrompt, IFileStore, IBlobStore),
   DTO + typed hata (SDD tablo sırasıyla). `sdd_test.go` metot kümelerini SDD'ye kilitler; sapmalar README
   "SDD'den sapmalar"da. `mocks/` `go generate` ile üretilir, eskiyse test kırılır. Uygulayanlar: `embassydb.AuditPort`,
   `embassyfed.StatePort`, `chain.RegistryPort`, `chaintq.EventBus`, `keyring.Vault`, `embassy.OutboxPort`,

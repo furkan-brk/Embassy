@@ -12,7 +12,7 @@ import "./IEmbassyRegistry.sol";
  * @title  EmbassyAgreements (v1)
  * @notice Report agreements between two Agent Tale nodes, the anchor of every delivered
  *         report, its receipt / dispute, and each node's audit-log head
- *         (docs/embassy/adr/ADR-K02 §2.2, plan §5). Only hashes touch the chain.
+ *         (docs/mimari/embassy/adr/ADR-K02 §2.2, plan §5). Only hashes touch the chain.
  *
  * Who calls what:
  *  - Every transaction is sent by a node (operator) wallet. Agreement decisions and the

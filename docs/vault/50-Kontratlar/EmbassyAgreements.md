@@ -40,4 +40,4 @@ Kontrol sırası: node aktif → doğru taraf → deadline → `ECDSA.recover` (
 ## Kaynak Dosyalar (repo)
 
 - `contracts/contracts/EmbassyAgreements.sol` · `contracts/test/EmbassyAgreements.test.js` · `contracts/test/EIP712Vectors.test.js`
-- Karar: `docs/embassy/adr/ADR-K02-officer-kaydi-eip712.md`
+- Karar: `docs/mimari/embassy/adr/ADR-K02-officer-kaydi-eip712.md`

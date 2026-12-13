@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// sddMethods is SDD Section 4 (docs/embassy/kaynak/SDD_Embassy_v3.pdf,
+// sddMethods is SDD Section 4 (docs/mimari/embassy/kaynak/SDD_Embassy_v3.pdf,
 // Tables 13–35): every interface and exactly its methods. A change here is
 // a change to the SDD and needs the README "SDD'den sapmalar" table updated
 // in the same PR.

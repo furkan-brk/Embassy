@@ -1,5 +1,5 @@
 // Package embassyblob is the sender-side payload store of the chain federation
-// (docs/rfc/zincir-federasyonu.md K4/K5/§6.2, E9 #16): every node keeps the
+// (docs/mimari/rfc/zincir-federasyonu.md K4/K5/§6.2, E9 #16): every node keeps the
 // encrypted blobs IT sent (A: job inputs, B: job results) in its own object
 // store, serves them read-only to the job counterparty over an EIP-712-signed
 // GET, and deletes them EMBASSY_BLOB_TTL after the job reaches a terminal

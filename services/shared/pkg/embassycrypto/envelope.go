@@ -1,5 +1,5 @@
 // Package embassycrypto is the payload encryption of the chain federation
-// (docs/rfc/zincir-federasyonu.md §6.1, E9 #16): an ECIES envelope over
+// (docs/mimari/rfc/zincir-federasyonu.md §6.1, E9 #16): an ECIES envelope over
 // X25519 + HKDF-SHA256 + XChaCha20-Poly1305 whose additional data is built by
 // the RECIPIENT from on-chain job data, never from the envelope.
 //

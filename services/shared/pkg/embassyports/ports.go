@@ -3,7 +3,7 @@
 // the same interface name, the same method names and the parameters of SDD
 // Tables 14–35, plus the DTOs and typed errors they exchange.
 //
-// Source: docs/embassy/kaynak/SDD_Embassy_v3.pdf, Section 4. The DTO names
+// Source: docs/mimari/embassy/kaynak/SDD_Embassy_v3.pdf, Section 4. The DTO names
 // drop the SDD's "DTO" suffix (AgreementSummaryDTO → AgreementSummary).
 // Every deviation from the SDD is listed in README.md under "SDD'den
 // sapmalar"; there must be none that is not listed there.

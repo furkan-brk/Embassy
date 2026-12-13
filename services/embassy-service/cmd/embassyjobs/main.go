@@ -1,5 +1,5 @@
 // embassyjobs is the embassy-jobs-tq worker of the chain federation (E9 #17,
-// docs/rfc/zincir-federasyonu.md §5): it runs the outbound/inbound job
+// docs/mimari/rfc/zincir-federasyonu.md §5): it runs the outbound/inbound job
 // workflows, the outbox relay that starts them, the jobs HTTP API and this
 // node's signed blob endpoint (GET /v1/blobs/{id}).
 //

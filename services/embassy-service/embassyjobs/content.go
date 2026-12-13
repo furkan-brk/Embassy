@@ -1,5 +1,5 @@
 // Package embassyjobs runs the cross-node Embassy jobs of the chain
-// federation (E9 #17, docs/rfc/zincir-federasyonu.md §5): the embassy-jobs-tq
+// federation (E9 #17, docs/mimari/rfc/zincir-federasyonu.md §5): the embassy-jobs-tq
 // Temporal workflows that send a tool call to another node (outbound, A) and
 // execute one received from another node (inbound, B), plus the jobs HTTP API
 // and the node's signed blob endpoint.

@@ -1,4 +1,4 @@
-// Coverage gate for the Embassy contracts (ClickUp #15, ADR docs/rfc/zincir-federasyonu.md).
+// Coverage gate for the Embassy contracts (ClickUp #15, ADR docs/mimari/rfc/zincir-federasyonu.md).
 // Reads coverage/coverage-summary.json produced by `npx hardhat coverage` (istanbul
 // json-summary reporter, see .solcover.js) and requires 100% lines AND branches for every
 // contracts/Embassy*.sol file. Older contracts are intentionally not gated.

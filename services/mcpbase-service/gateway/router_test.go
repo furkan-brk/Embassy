@@ -135,7 +135,7 @@ func TestRouter_SingleLineRealPortOverride(t *testing.T) {
 }
 
 // TestRouter_OpenAPISpecMatchesRouteMatrix parses
-// docs/embassy/api.yaml and verifies 1-to-1 parity between the OpenAPI spec and
+// docs/mimari/embassy/api.yaml and verifies 1-to-1 parity between the OpenAPI spec and
 // DefaultRouteMatrix (F-GW-04 Step 3).
 func TestRouter_OpenAPISpecMatchesRouteMatrix(t *testing.T) {
 	specPath := filepath.Join("..", "..", "..", "docs", "embassy", "api.yaml")
@@ -149,7 +149,7 @@ func TestRouter_OpenAPISpecMatchesRouteMatrix(t *testing.T) {
 		Paths   map[string]map[string]any `yaml:"paths"`
 	}
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
-		t.Fatalf("parse docs/embassy/api.yaml: %v", err)
+		t.Fatalf("parse docs/mimari/embassy/api.yaml: %v", err)
 	}
 	if !strings.HasPrefix(doc.OpenAPI, "3.0") {
 		t.Fatalf("openapi version = %q, want 3.0.x", doc.OpenAPI)
@@ -171,13 +171,13 @@ func TestRouter_OpenAPISpecMatchesRouteMatrix(t *testing.T) {
 		key := perm.Method + " " + perm.Pattern
 		matrixRoutes[key] = true
 		if !specRoutes[key] {
-			t.Errorf("route %q is in DefaultRouteMatrix but missing from docs/embassy/api.yaml", key)
+			t.Errorf("route %q is in DefaultRouteMatrix but missing from docs/mimari/embassy/api.yaml", key)
 		}
 	}
 
 	for key := range specRoutes {
 		if !matrixRoutes[key] {
-			t.Errorf("route %q is in docs/embassy/api.yaml but missing from DefaultRouteMatrix", key)
+			t.Errorf("route %q is in docs/mimari/embassy/api.yaml but missing from DefaultRouteMatrix", key)
 		}
 	}
 }

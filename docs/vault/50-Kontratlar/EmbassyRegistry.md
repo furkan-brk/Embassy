@@ -50,4 +50,4 @@ Düğüm API’si, zincir kesinleşene kadar node yazımlarını `pending` olara
 ## Kaynak Dosyalar (repo)
 
 - `contracts/contracts/EmbassyRegistry.sol` · `IEmbassyRegistry.sol` · `contracts/test/EmbassyRegistry.test.js` · `EmbassyRegistry.v2.test.js`
-- Arayüz kararı: `docs/rfc/zincir-federasyonu.md` §3.1
+- Arayüz kararı: `docs/mimari/rfc/zincir-federasyonu.md` §3.1

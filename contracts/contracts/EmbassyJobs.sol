@@ -11,7 +11,7 @@ import "./IEmbassyRegistry.sol";
  * @notice Signal/control plane between Agent Tale federation nodes: directional,
  *         bilateral usage agreements ("links") and cross-node jobs. No payload ever
  *         touches the chain — only hashes, blob ids and padded sizes
- *         (docs/rfc/zincir-federasyonu.md §3.2–§3.3).
+ *         (docs/mimari/rfc/zincir-federasyonu.md §3.2–§3.3).
  *
  * Links (`links[from][to]`, from = A = caller of tools, to = B = tool owner):
  *   A proposes → B accepts, counters or rejects; a counter takes effect only when A

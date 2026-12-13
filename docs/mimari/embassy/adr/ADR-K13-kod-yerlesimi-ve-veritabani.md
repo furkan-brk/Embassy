@@ -4,7 +4,7 @@
 Durum      : KABUL EDİLDİ — 24 Kasım 2026 (S0 varsayılan kuralı: S0 sonuna, 8 Kasım'a kadar
              karar çıkmadığı için plan §15 önerisi geçerli sayıldı — F-FND-09 §6)
 Kayıt      : Furkan Berk (kayda geçiren). Ekip itiraz ederse ADR güncellenir, karar yeniden açılır.
-İlgili     : Gap analizi (docs/embassy/00-gap-analizi.md), plan §0 ve §3.4, F-FND-01, F-STO-01..03
+İlgili     : Gap analizi (docs/mimari/embassy/00-gap-analizi.md), plan §0 ve §3.4, F-FND-01, F-STO-01..03
 Etkilenen  : services/embassy-service, services/mcpbase-service, services/shared, apps/web, contracts/, dev/embassy
 ```
 

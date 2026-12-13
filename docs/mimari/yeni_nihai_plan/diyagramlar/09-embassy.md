@@ -180,8 +180,8 @@ Yerel istemci -> kendi Node API'si -> Embassy
 ```
 
 **Durum ayrımı.** Eski E9 şeması zincir ve blob odaklıdır.
-[ADR-K16](../../embassy/adr/ADR-K16-peer-kimligi-ve-dugum-zincir-yazimi.md)
-imzalı eş iletişimini anlatır. [ADR-K19](../../embassy/adr/ADR-K19-peer-api-ve-dugumde-link-is.md)
+[ADR-K16](../../mimari/embassy/adr/ADR-K16-peer-kimligi-ve-dugum-zincir-yazimi.md)
+imzalı eş iletişimini anlatır. [ADR-K19](../../mimari/embassy/adr/ADR-K19-peer-api-ve-dugumde-link-is.md)
 uygulamadaki genişlemeleri anlatan öneridir. Platformdaki Temporal işlerini ve
 bağımsız Embassy sürecinin yerel çalışmasını ayrı izle. Ham rapor zincire
 yazılmaz. Kesinleşmiş olaylar gereken işlemlerde güncel durum doğrulanamazsa
@@ -208,8 +208,8 @@ Sağlayıcı stok ve müşteri listelerini kendi ortamında tutar. Her talep iç
 anlaşma ve gerekli Officer kararları ayrıca kontrol edilir. Teklif önerisi
 satın alma işlemi başlatmaz.
 
-**Dayanaklar** — [Embassy planı](../../embassy/EMBASSY_NIHAI_PLAN.md),
-[platform API](../../mimari/EMBASSY_API.md), [düğüm API](../../embassy/api.yaml),
+**Dayanaklar** — [Embassy planı](../../mimari/embassy/EMBASSY_NIHAI_PLAN.md),
+[platform API](../../mimari/EMBASSY_API.md), [düğüm API](../../mimari/embassy/api.yaml),
 [kullanım senaryoları](../../urun/EMBASSY_USE_CASES.md).
 
 ---

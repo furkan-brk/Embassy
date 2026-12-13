@@ -33,4 +33,4 @@ Zincirde süre yok; zaman aşımı gönderenin Temporal workflow'unda, iptal zin
 
 - `contracts/contracts/EmbassyJobs.sol` · `contracts/test/EmbassyJobs.{links,jobs}.test.js` · `contracts/test/vectors/`
 - `contracts/scripts/{deploy-embassy,smoke-embassy,check-coverage}.js`
-- Arayüz kararı: `docs/rfc/zincir-federasyonu.md` §3.2–3.3
+- Arayüz kararı: `docs/mimari/rfc/zincir-federasyonu.md` §3.2–3.3
