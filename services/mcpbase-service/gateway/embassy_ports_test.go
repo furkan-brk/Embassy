@@ -174,7 +174,7 @@ func TestRecorderAuditPortFilters(t *testing.T) {
 	ctx := context.Background()
 	rec.RecordAudit(ctx, AuditEvent{Timestamp: 1000, EventType: "LOGIN", Actor: "0xA"})
 	rec.RecordAudit(ctx, AuditEvent{Timestamp: 2000, EventType: "LOGIN", Actor: "0xB"})
-	rec.RecordAudit(ctx, AuditEvent{Timestamp: 3000, EventType: "ACCESS_DENIED", Actor: "0xA", PayloadRefs: map[string]string{"agreement": "ag-1"}})
+	rec.RecordAudit(ctx, AuditEvent{Timestamp: 3000, EventType: "ACCESS_DENIED", Actor: "0xA", PayloadRefs: map[string]string{"agreement": "ag-1", "report_id": "rep-42"}})
 	p := NewEmbassyPorts(EmbassyPortsConfig{Audit: rec})
 
 	cases := []struct {
@@ -186,6 +186,7 @@ func TestRecorderAuditPortFilters(t *testing.T) {
 		{"by type", "LOGIN", "", "", "", "", 2},
 		{"by actor, case-insensitive", "", "0xa", "", "", "", 2},
 		{"by agreement", "", "", "ag-1", "", "", 1},
+		{"by object ref report_id", "", "", "REP-42", "", "", 1},
 		{"time window ms", "", "", "", "1500", "2500", 1},
 	}
 	for _, tc := range cases {

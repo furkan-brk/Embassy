@@ -706,6 +706,10 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 		}
 		var res map[string]any
 		var err error
+		objFilter := q.Get("agreement")
+		if objFilter == "" {
+			objFilter = q.Get("object")
+		}
 		if pager, ok := dr.ports.Audit.(auditPager); ok && (q.Get("after") != "" || q.Get("limit") != "") {
 			after, aerr := strconv.ParseInt(strings.TrimSpace("0"+q.Get("after")), 10, 64)
 			limit, lerr := strconv.Atoi(strings.TrimSpace("0" + q.Get("limit")))
@@ -713,9 +717,9 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 				WriteCatalogError(w, r, ErrCodeBadRequest)
 				return
 			}
-			res, err = pager.QueryEntriesPage(r.Context(), q.Get("type"), q.Get("actor"), q.Get("agreement"), q.Get("from"), q.Get("to"), after, limit)
+			res, err = pager.QueryEntriesPage(r.Context(), q.Get("type"), q.Get("actor"), objFilter, q.Get("from"), q.Get("to"), after, limit)
 		} else {
-			res, err = dr.ports.Audit.QueryEntries(r.Context(), q.Get("type"), q.Get("actor"), q.Get("agreement"), q.Get("from"), q.Get("to"))
+			res, err = dr.ports.Audit.QueryEntries(r.Context(), q.Get("type"), q.Get("actor"), objFilter, q.Get("from"), q.Get("to"))
 		}
 		dr.respond(w, r, http.StatusOK, res, err)
 		return

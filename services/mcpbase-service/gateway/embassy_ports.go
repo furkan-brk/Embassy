@@ -401,7 +401,7 @@ func (p *recorderAuditPort) QueryEntries(ctx context.Context, eventType, actor, 
 		if actor != "" && !strings.EqualFold(ev.Actor, actor) {
 			continue
 		}
-		if agreement != "" && ev.PayloadRefs["agreement"] != agreement {
+		if agreement != "" && !matchesAuditObject(ev.PayloadRefs, agreement) {
 			continue
 		}
 		if fromMs != 0 && ev.Timestamp < fromMs {
@@ -450,7 +450,7 @@ func (p *recorderAuditPort) queryBackendPage(ctx context.Context, b AuditBackend
 	}
 	entries := make([]embassyports.AuditEntry, 0, len(rows))
 	for _, e := range rows {
-		if agreement != "" && e.PayloadRefs["agreement"] != agreement {
+		if agreement != "" && !matchesAuditObject(e.PayloadRefs, agreement) {
 			continue
 		}
 		entries = append(entries, e)
@@ -566,8 +566,8 @@ func (p *recorderAuditPort) ExportSigned(ctx context.Context, actor string, req 
 	if format == "" {
 		format = "json"
 	}
-	if format != "json" && format != "csv" {
-		return nil, NewCatalogError(ErrCodeBadRequest, "format must be json or csv")
+	if format != "json" && format != "jsonl" && format != "csv" {
+		return nil, NewCatalogError(ErrCodeBadRequest, "format must be json, jsonl, or csv")
 	}
 	q, err := auditQuery(reqString(req, "type"), reqString(req, "actor"), reqString(req, "from"), reqString(req, "to"))
 	if err != nil {
@@ -580,6 +580,21 @@ func (p *recorderAuditPort) ExportSigned(ctx context.Context, actor string, req 
 	p.rec.RecordAudit(ctx, AuditEvent{EventType: AuditEventExportCreated, Actor: actor,
 		PayloadRefs: map[string]string{"format": format}})
 	return map[string]any{"format": format, "bundle": bundle}, nil
+}
+
+// matchesAuditObject reports whether any payload reference value matches needle
+// (case-insensitively), so callers can filter by agreement, report, envelope,
+// peer, link, or job id (F-UI-15).
+func matchesAuditObject(refs map[string]string, needle string) bool {
+	if needle == "" {
+		return true
+	}
+	for _, v := range refs {
+		if strings.EqualFold(v, needle) {
+			return true
+		}
+	}
+	return false
 }
 
 // parseAuditTime accepts RFC 3339 or unix milliseconds; empty means unbounded.

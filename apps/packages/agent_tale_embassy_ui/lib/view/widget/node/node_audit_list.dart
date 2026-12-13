@@ -1,10 +1,15 @@
+// Audit Trail UI widgets (F-UI-05, F-UI-15, SDD Fig 23):
+// - Compact cursor-paged audit entry list with tamper idx highlighting
+// - Entry detail sheet (all fields, payload refs, and prev_hash -> entry_hash)
+// - Integrity verification result banner (including firstBrokenIdx & chain head)
+// - Signed export summary (manifest range, head_hash, SHA-256, Ed25519 sig).
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../../model/node/node_ops_models.dart';
 import 'node_role_labels.dart';
 
-String _time(DateTime? t) {
+String _formatAuditTime(DateTime? t) {
   if (t == null) return '';
   final l = t.toLocal();
   String two(int n) => n.toString().padLeft(2, '0');
@@ -12,13 +17,25 @@ String _time(DateTime? t) {
       '${two(l.hour)}:${two(l.minute)}:${two(l.second)}';
 }
 
-/// Audit entries as hairline rows: event, actor, time, payload refs.
+/// Audit entries as hairline rows: event, actor, time, payload refs, and idx.
+/// When [onSelect] is provided, tapping any row opens its full hash-chain detail.
+/// When [brokenIdx] matches an entry's idx, it is flagged with a tamper badge.
 class NodeAuditList extends StatelessWidget {
-  const NodeAuditList({super.key, required this.entries});
+  const NodeAuditList({
+    super.key,
+    required this.entries,
+    this.onSelect,
+    this.brokenIdx,
+  });
+
   final List<NodeAuditEntry> entries;
+  final ValueChanged<NodeAuditEntry>? onSelect;
+  final int? brokenIdx;
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
+    final c = context.colors;
     return Column(
       children: [
         for (final e in entries)
@@ -26,12 +43,221 @@ class NodeAuditList extends StatelessWidget {
             dense: true,
             title: e.eventType,
             subtitle: [
-              _time(e.ts),
+              _formatAuditTime(e.ts),
               if (e.actor.isNotEmpty) shortAddress(e.actor),
               for (final r in e.refs.entries) '${r.key}=${r.value}',
             ].join(' · '),
-            trailing: Text(e.idx.toString(), style: context.type.monoMicro),
+            trailing: brokenIdx != null && e.idx == brokenIdx
+                ? FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        StatusPill(
+                          label: l.embassyAuditBrokenBadge,
+                          color: c.error,
+                        ),
+                        const Gap(AppSpacing.x6),
+                        Text('#${e.idx}', style: context.type.monoMicro),
+                      ],
+                    ),
+                  )
+                : Text('#${e.idx}', style: context.type.monoMicro),
+            onTap: onSelect != null ? () => onSelect!(e) : null,
           ),
+      ],
+    );
+  }
+}
+
+/// Opens the modal bottom sheet showing an entry's full fields and hash chain.
+Future<void> showNodeAuditEntrySheet(
+  BuildContext context,
+  NodeAuditEntry entry, {
+  bool isBroken = false,
+}) =>
+    AppSheet.show<void>(
+      context,
+      builder: (ctx) => AppSheet(
+        title: ctx.l10n.embassyAuditDetailTitle(entry.idx),
+        child: NodeAuditEntryDetail(entry: entry, isBroken: isBroken),
+      ),
+    );
+
+/// Full audit entry inspection view: metadata, payload refs, and hash chain.
+class NodeAuditEntryDetail extends StatelessWidget {
+  const NodeAuditEntryDetail({
+    super.key,
+    required this.entry,
+    this.isBroken = false,
+  });
+
+  final NodeAuditEntry entry;
+  final bool isBroken;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final e = entry;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (isBroken) ...[
+          InlineNote(l.embassyAuditDetailBrokenWarning, tone: NoteTone.error),
+          const Gap(AppSpacing.x12),
+        ],
+        KeyValueList(
+          rows: [
+            (l.embassyAuditDetailEvent, Text(e.eventType)),
+            (l.embassyAuditDetailTimestamp, Text(_formatAuditTime(e.ts))),
+            if (e.actor.isNotEmpty)
+              (
+                l.embassyAuditDetailActor,
+                SelectableText(e.actor, style: context.type.monoSmall),
+              ),
+          ],
+        ),
+        ModuleSection(
+          label: l.embassyAuditDetailRefsSection,
+          child: e.refs.isEmpty
+              ? Text(l.embassyAuditDetailNoRefs, style: context.type.small)
+              : KeyValueList(
+                  rows: [
+                    for (final kv in e.refs.entries)
+                      (
+                        kv.key,
+                        SelectableText(kv.value, style: context.type.monoSmall),
+                      ),
+                  ],
+                ),
+        ),
+        ModuleSection(
+          label: l.embassyAuditDetailChainSection,
+          child: KeyValueList(
+            rows: [
+              (
+                l.embassyAuditDetailPrevHash,
+                e.isGenesis
+                    ? Text(l.embassyAuditDetailGenesis)
+                    : SelectableText(
+                        e.prevHash,
+                        style: context.type.monoSmall,
+                      ),
+              ),
+              (
+                l.embassyAuditDetailEntryHash,
+                SelectableText(
+                  e.entryHash.isEmpty ? '—' : e.entryHash,
+                  style: context.type.monoSmall,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Renders the outcome of `POST /api/v1/audit/verify`, including the exact
+/// `firstBrokenIdx` on tampering and any on-chain audit head cross-check.
+class NodeAuditVerifyBanner extends StatelessWidget {
+  const NodeAuditVerifyBanner({super.key, required this.result});
+  final NodeAuditVerifyResult result;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final r = result;
+    final chain = r.chain;
+
+    final primaryText = r.valid
+        ? l.embassyAuditVerifyOk(r.checkedCount)
+        : (r.firstBrokenIdx != null
+            ? l.embassyAuditVerifyBroken(r.firstBrokenIdx!, r.checkedCount)
+            : l.embassyAuditVerifyFailedGeneric(r.checkedCount));
+
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InlineNote(
+            primaryText,
+            tone: r.valid ? NoteTone.ok : NoteTone.error,
+          ),
+          if (chain != null) ...[
+            const Gap(AppSpacing.x8),
+            if (chain.error.isNotEmpty)
+              InlineNote(chain.error, tone: NoteTone.warn)
+            else if (chain.notAnchored)
+              InlineNote(l.embassyAuditChainNotAnchored, tone: NoteTone.info)
+            else if (chain.match)
+              InlineNote(
+                l.embassyAuditChainMatch(
+                  chain.anchorIdx,
+                  shortAddress(chain.chainHead),
+                ),
+                tone: NoteTone.ok,
+              )
+            else
+              InlineNote(
+                l.embassyAuditChainMismatch(
+                  shortAddress(chain.chainHead),
+                  chain.anchorIdx,
+                  shortAddress(chain.anchorHead),
+                ),
+                tone: NoteTone.error,
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Summary of the most recent signed audit export (`POST /api/v1/audit/export`).
+class NodeAuditExportSummary extends StatelessWidget {
+  const NodeAuditExportSummary({super.key, required this.export});
+  final NodeAuditExport export;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final e = export;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InlineNote(
+          l.embassyAuditExportReady(e.suggestedFilename, e.count),
+          tone: NoteTone.ok,
+        ),
+        const Gap(AppSpacing.x8),
+        KeyValueList(
+          rows: [
+            if (e.firstIdx > 0 && e.lastIdx >= e.firstIdx)
+              (
+                l.embassyAuditExportRange(e.firstIdx, e.lastIdx),
+                Text(e.normalizedFormat.toUpperCase()),
+              ),
+            if (e.headHash.isNotEmpty)
+              (
+                l.embassyAuditExportHeadHash,
+                SelectableText(e.headHash, style: context.type.monoSmall),
+              ),
+            if (e.contentSha256.isNotEmpty)
+              (
+                l.embassyAuditExportSha256,
+                SelectableText(e.contentSha256, style: context.type.monoSmall),
+              ),
+            if (e.signature.isNotEmpty)
+              (
+                l.embassyAuditExportSignature,
+                SelectableText(e.signature, style: context.type.monoSmall),
+              ),
+          ],
+        ),
       ],
     );
   }

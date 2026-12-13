@@ -1,0 +1,464 @@
+// Audit Trail tests (F-UI-15, SDD Fig 23, F-STO-06..09, UC-16, UC-17):
+// - Pure-Dart date filter, hash-chain entry, verify result & signed JSONL export
+// - Adım 1: date/type/actor/object filters, cursor paging, entry detail sheet
+//   with prev_hash -> entry_hash
+// - Adım 2: Verify integrity (intact + tamper broken idx #5 highlight) and
+//   Ed25519-signed JSONL export download + RBAC boundary
+// - Responsive zero-overflow checks at 360px TR, 768px TR, and 1440px EN.
+import 'dart:convert';
+
+import 'package:agent_tale_core/agent_tale_core.dart';
+import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+const _auditorWallet = '0x7777777777777777777777777777777777777777';
+const _officerWallet = '0x9999999999999999999999999999999999999999';
+const _hashZero =
+    '0000000000000000000000000000000000000000000000000000000000000000';
+const _hash1 =
+    '1111111111111111111111111111111111111111111111111111111111111111';
+const _hash5 =
+    '5555555555555555555555555555555555555555555555555555555555555555';
+
+Map<String, dynamic> _entryJson(
+  int idx, {
+  String type = 'REPORT_APPROVED',
+  String actor = _officerWallet,
+  String prevHash = _hash1,
+  String entryHash = _hash5,
+  Map<String, String> refs = const {'agreement': '0xag1', 'report_id': 'rep-5'},
+}) =>
+    {
+      'idx': idx,
+      'ts': 1796000000000 + idx * 1000,
+      'event_type': type,
+      'actor': actor,
+      'payload_refs': refs,
+      'prev_hash': prevHash,
+      'entry_hash': entryHash,
+    };
+
+class _FakeWallet implements NodeWallet {
+  @override
+  Future<String?> connect() async => _auditorWallet;
+  @override
+  Future<String?> personalSign(String message) async => null;
+  @override
+  Future<String?> signTypedData(String json, {String? signer}) async => null;
+  @override
+  Future<int?> chainId() async => kMonadTestnetChainId;
+  @override
+  Future<void> switchToMonad() async {}
+}
+
+http.Response _j(Object o, [int status = 200]) =>
+    http.Response(jsonEncode(o), status);
+
+Future<void> _frames(WidgetTester t) async {
+  for (var i = 0; i < 10; i++) {
+    await t.pump(const Duration(milliseconds: 60));
+  }
+}
+
+Future<({List<http.Request> requests, NodeSession session})> _pumpAudit(
+  WidgetTester t,
+  Future<http.Response> Function(http.Request) handler, {
+  Set<NodeRole> roles = const {NodeRole.auditor},
+  Size size = const Size(1440, 1400),
+  Locale locale = const Locale('en'),
+  int pageSize = 50,
+  NodeFileSaver? onSaveFile,
+}) async {
+  t.view.physicalSize = size;
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+
+  final requests = <http.Request>[];
+  final api = NodeApi(
+    baseUrl: 'https://node.test',
+    client: MockClient((r) {
+      requests.add(r);
+      return handler(r);
+    }),
+  )..token = 'tok';
+  final session = NodeSession(api: api, wallet: _FakeWallet())
+    ..roles = roles
+    ..address = _auditorWallet;
+  final events = NodeEventStream(
+    api: api,
+    opener: (_, __) => const Stream.empty(),
+  );
+  addTearDown(events.stop);
+
+  await t.pumpWidget(
+    MaterialApp(
+      locale: locale,
+      theme: AppTheme.midnightTheme,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(
+        body: NodeScope(
+          session: session,
+          events: events,
+          child: NodeAuditScreen(
+            pageSize: pageSize,
+            onSaveFile: onSaveFile,
+          ),
+        ),
+      ),
+    ),
+  );
+  await _frames(t);
+  return (requests: requests, session: session);
+}
+
+void main() {
+  // ── 1. Pure-Dart Unit Tests ───────────────────────────────────────────────
+
+  group('Pure-Dart audit models, date filter & signed JSONL export', () {
+    test('normalizeAuditDateFilter handles YYYY-MM-DD, RFC3339, ms & invalid',
+        () {
+      expect(normalizeAuditDateFilter('', endOfDay: false), '');
+      expect(
+        normalizeAuditDateFilter('2026-12-13', endOfDay: false),
+        '2026-12-13T00:00:00Z',
+      );
+      expect(
+        normalizeAuditDateFilter('2026-12-13', endOfDay: true),
+        '2026-12-13T23:59:59Z',
+      );
+      expect(
+        normalizeAuditDateFilter('1796000000000', endOfDay: false),
+        '1796000000000',
+      );
+      expect(normalizeAuditDateFilter('2026-02-30', endOfDay: false), isNull);
+      expect(normalizeAuditDateFilter('yesterday', endOfDay: false), isNull);
+    });
+
+    test('NodeAuditEntry parses prev_hash, entry_hash and genesis state', () {
+      final genesis = NodeAuditEntry.fromJson(
+        _entryJson(1, prevHash: _hashZero, entryHash: _hash1),
+      );
+      expect(genesis.isGenesis, isTrue);
+      expect(genesis.entryHash, _hash1);
+
+      final linked = NodeAuditEntry.fromJson(_entryJson(5));
+      expect(linked.isGenesis, isFalse);
+      expect(linked.prevHash, _hash1);
+      expect(linked.entryHash, _hash5);
+    });
+
+    test('NodeAuditVerifyResult parses broken idx & chain head check', () {
+      final broken = NodeAuditVerifyResult.fromJson({
+        'valid': false,
+        'checkedCount': 4,
+        'firstBrokenIdx': 5,
+        'chain': {
+          'chain_head': '0x$_hash1',
+          'anchor_idx': 4,
+          'anchor_head': '0x$_hash5',
+          'match': false,
+        },
+      });
+      expect(broken.valid, isFalse);
+      expect(broken.checkedCount, 4);
+      expect(broken.firstBrokenIdx, 5);
+      expect(broken.chain?.match, isFalse);
+      expect(broken.chain?.anchorIdx, 4);
+    });
+
+    test('NodeAuditExport produces valid signed JSONL lines', () {
+      final line1 = jsonEncode(_entryJson(1, prevHash: _hashZero));
+      final line2 = jsonEncode(_entryJson(5));
+      final exp = NodeAuditExport.fromJson({
+        'format': 'jsonl',
+        'bundle': {
+          'manifest': {
+            'format': 'jsonl',
+            'count': 2,
+            'first_idx': 1,
+            'last_idx': 5,
+            'head_hash': _hash5,
+            'content_sha256': 'abcd1234',
+            'exported_at': 1796000005000,
+            'format_version': 1,
+          },
+          'content': '$line1\n$line2',
+          'public_key': 'cHVia2V5',
+          'signature': 'c2lnbmF0dXJl',
+        },
+      });
+      expect(exp.suggestedFilename, 'embassy-audit-signed-1-5.jsonl');
+      expect(exp.mimeType, 'application/x-ndjson;charset=utf-8');
+
+      final lines = exp.downloadText.trim().split('\n');
+      expect(lines, hasLength(3));
+      final header = jsonDecode(lines[0]) as Map<String, dynamic>;
+      expect(header['type'], 'embassy_audit_signed_manifest');
+      expect(header['signature'], 'c2lnbmF0dXJl');
+      expect((jsonDecode(lines[1]) as Map)['idx'], 1);
+      expect((jsonDecode(lines[2]) as Map)['idx'], 5);
+    });
+  });
+
+  // ── 2. Widget & E2E Flow Tests ────────────────────────────────────────────
+
+  group('NodeAuditScreen (F-UI-15, SDD Fig 23)', () {
+    testWidgets(
+        'Adım 1: filters (type, actor, object, date), cursor paging & detail hash chain',
+        (t) async {
+      final res = await _pumpAudit(
+        t,
+        (r) async {
+          if (r.url.path == '/api/v1/audit') {
+            final after = r.url.queryParameters['after'];
+            if (after == '2') {
+              return _j({
+                'entries': [_entryJson(5)],
+                'total': 1,
+                'integrity': 'hash_chained',
+              });
+            }
+            return _j({
+              'entries': [
+                _entryJson(
+                  1,
+                  type: 'LOGIN',
+                  prevHash: _hashZero,
+                  entryHash: _hash1,
+                ),
+                _entryJson(2),
+              ],
+              'total': 2,
+              'integrity': 'hash_chained',
+              'next_after': 2,
+            });
+          }
+          return _j({'code': 'NOT_FOUND'}, 404);
+        },
+        pageSize: 2,
+      );
+
+      expect(find.text('Showing 2 entries (cursor-paged)'), findsOneWidget);
+      expect(find.text('LOGIN'), findsOneWidget);
+
+      // Tap row #2 → detail sheet displays payload refs + prev_hash -> entry_hash
+      await t.tap(find.text('REPORT_APPROVED'));
+      await _frames(t);
+      expect(find.text('Audit entry #2'), findsOneWidget);
+      expect(find.text(_hash1), findsOneWidget);
+      expect(find.text(_hash5), findsOneWidget);
+      expect(find.text('rep-5'), findsOneWidget);
+
+      // Close sheet
+      Navigator.of(t.element(find.text('Audit entry #2'))).pop();
+      await _frames(t);
+
+      // Load more uses cursor `after=2`
+      await t.ensureVisible(find.text('Load more'));
+      await t.tap(find.text('Load more'));
+      await _frames(t);
+      expect(find.text('Showing 3 entries (cursor-paged)'), findsOneWidget);
+      expect(res.requests.last.url.queryParameters['after'], '2');
+
+      // Apply all 4 filters (type, actor, object, from/to date)
+      final fields = find.byType(TextField);
+      await t.enterText(fields.at(0), 'report_approved');
+      await t.enterText(fields.at(1), _officerWallet);
+      await t.enterText(fields.at(2), 'rep-5');
+      await t.enterText(fields.at(3), '2026-12-01');
+      await t.enterText(fields.at(4), '2026-12-13');
+      await t.tap(find.widgetWithText(SecondaryButton, 'Filter'));
+      await _frames(t);
+
+      final q = res.requests.last.url.queryParameters;
+      expect(q['type'], 'REPORT_APPROVED');
+      expect(q['actor'], _officerWallet);
+      expect(q['agreement'], 'rep-5');
+      expect(q['from'], '2026-12-01T00:00:00Z');
+      expect(q['to'], '2026-12-13T23:59:59Z');
+    });
+
+    testWidgets(
+        'Adım 2: Verify integrity flags tampered idx #5 and Export downloads signed JSONL',
+        (t) async {
+      String? savedName;
+      String? savedText;
+      String? savedMime;
+
+      final res = await _pumpAudit(
+        t,
+        (r) async {
+          if (r.url.path == '/api/v1/audit') {
+            return _j({
+              'entries': [
+                _entryJson(4, entryHash: _hash1),
+                _entryJson(5),
+              ],
+              'total': 2,
+              'integrity': 'hash_chained',
+            });
+          }
+          if (r.url.path == '/api/v1/audit/verify' && r.method == 'POST') {
+            return _j({
+              'valid': false,
+              'checkedCount': 4,
+              'firstBrokenIdx': 5,
+              'chain': {
+                'chain_head': '0x$_hash1',
+                'anchor_idx': 4,
+                'anchor_head': '0x$_hash5',
+                'match': false,
+              },
+            });
+          }
+          if (r.url.path == '/api/v1/audit/export' && r.method == 'POST') {
+            return _j({
+              'format': 'jsonl',
+              'bundle': {
+                'manifest': {
+                  'format': 'jsonl',
+                  'count': 2,
+                  'first_idx': 4,
+                  'last_idx': 5,
+                  'head_hash': _hash5,
+                  'content_sha256': 'deadbeef',
+                  'exported_at': 1796000010000,
+                  'format_version': 1,
+                },
+                'content':
+                    '${jsonEncode(_entryJson(4))}\n${jsonEncode(_entryJson(5))}',
+                'public_key': 'cHVia2V5',
+                'signature': 'ZWQyNTUxOXNpZw==',
+              },
+            });
+          }
+          return _j({'code': 'NOT_FOUND'}, 404);
+        },
+        onSaveFile: (name, content, mime) {
+          savedName = name;
+          savedText = content;
+          savedMime = mime;
+        },
+      );
+
+      // Verify integrity → shows broken idx #5 in banner AND Tampered pill on row #5
+      await t.tap(find.widgetWithText(PrimaryButton, 'Verify integrity'));
+      await _frames(t);
+      expect(
+        find.text(
+          'Tamper detected at entry #5 (4 entries checked before failure).',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('TAMPERED'), findsOneWidget);
+      expect(
+        find.textContaining('On-chain audit head disagrees'),
+        findsOneWidget,
+      );
+
+      // Export signed JSONL (default format)
+      await t.tap(find.widgetWithText(SecondaryButton, 'Export signed'));
+      await _frames(t);
+      expect(savedName, 'embassy-audit-signed-4-5.jsonl');
+      expect(savedMime, 'application/x-ndjson;charset=utf-8');
+      expect(savedText, contains('ZWQyNTUxOXNpZw=='));
+      expect(
+        find.text(
+          'Exported embassy-audit-signed-4-5.jsonl (2 entries, Ed25519 signed).',
+        ),
+        findsOneWidget,
+      );
+      final exportReq = res.requests.firstWhere(
+        (r) => r.url.path == '/api/v1/audit/export',
+      );
+      expect((jsonDecode(exportReq.body) as Map)['format'], 'jsonl');
+    });
+
+    testWidgets('Officer-only session cannot trigger Verify or Export',
+        (t) async {
+      await _pumpAudit(
+        t,
+        (r) async => _j({
+          'entries': [_entryJson(1, prevHash: _hashZero)],
+          'total': 1,
+          'integrity': 'hash_chained',
+        }),
+        roles: const {NodeRole.officer},
+      );
+
+      expect(
+        find.textContaining('Owner, Operator, and Auditor roles'),
+        findsOneWidget,
+      );
+      expect(
+        find.widgetWithText(PrimaryButton, 'Verify integrity'),
+        findsNothing,
+      );
+      expect(
+        find.widgetWithText(SecondaryButton, 'Export signed'),
+        findsNothing,
+      );
+    });
+
+    for (final cfg in [
+      (
+        label: '360px TR',
+        size: const Size(360, 820),
+        locale: const Locale('tr'),
+      ),
+      (
+        label: '768px TR',
+        size: const Size(768, 900),
+        locale: const Locale('tr'),
+      ),
+      (
+        label: '1440px EN',
+        size: const Size(1440, 960),
+        locale: const Locale('en'),
+      ),
+    ]) {
+      testWidgets('Zero RenderFlex overflow on ${cfg.label} (Audit Trail)',
+          (t) async {
+        final errors = <FlutterErrorDetails>[];
+        final prev = FlutterError.onError;
+        FlutterError.onError = errors.add;
+        addTearDown(() => FlutterError.onError = prev);
+
+        await _pumpAudit(
+          t,
+          (r) async {
+            if (r.url.path == '/api/v1/audit') {
+              return _j({
+                'entries': [
+                  _entryJson(1, prevHash: _hashZero, entryHash: _hash1),
+                  _entryJson(5),
+                ],
+                'total': 2,
+                'integrity': 'hash_chained',
+              });
+            }
+            if (r.url.path == '/api/v1/audit/verify') {
+              return _j({
+                'valid': false,
+                'checkedCount': 4,
+                'firstBrokenIdx': 5,
+              });
+            }
+            return _j({'code': 'NOT_FOUND'}, 404);
+          },
+          size: cfg.size,
+          locale: cfg.locale,
+        );
+
+        await t.tap(find.byType(PrimaryButton));
+        await _frames(t);
+
+        expect(errors, isEmpty, reason: 'Errors on ${cfg.label}: $errors');
+      });
+    }
+  });
+}
