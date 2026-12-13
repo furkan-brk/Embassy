@@ -413,3 +413,44 @@ func TestQueuedAnchorFollowsChainTask(t *testing.T) {
 		t.Fatalf("after finality: %+v", got)
 	}
 }
+
+type fakeTypedFed struct{ *fakeFed }
+
+func (f fakeTypedFed) ApprovalTypedData(_ context.Context, agr, uid, ch string, dl int64) (map[string]any, error) {
+	return map[string]any{
+		"primaryType": "ReportApproval",
+		"message":     map[string]any{"agreementId": agr, "reportId": "0x" + strings.Repeat("aa", 32), "contentHash": ch, "deadline": fmt.Sprint(dl)},
+		"digest":      "approve|" + agr + "|" + uid + "|" + ch,
+	}, nil
+}
+
+func (f fakeTypedFed) RejectTypedData(_ context.Context, agr, uid, ch string, rerun bool, reason string, dl int64) (map[string]any, error) {
+	return map[string]any{
+		"primaryType": "ReportDecision",
+		"message":     map[string]any{"agreementId": agr, "reportId": "0x" + strings.Repeat("aa", 32), "contentHash": ch, "decision": "3", "deadline": fmt.Sprint(dl)},
+		"digest":      fmt.Sprintf("reject|%v|%s|%s|%s", rerun, uid, ch, reason),
+	}, nil
+}
+
+func TestDecisionRequestPopulatesTypedData(t *testing.T) {
+	ctx := context.Background()
+	store := newTestStore(t)
+	r := NewRunner(&fakeProvider{}, &fakeHandler{}, store, 5, false)
+	fed := fakeTypedFed{newFakeFed()}
+	rep := agreementDraft(t, r, store, `{"sku":"SKU-7","qty":1}`)
+
+	sr, err := r.DecisionRequest(ctx, fed, rep.UID, DecisionApprove, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sr.TypedData == nil || sr.TypedData["primaryType"] != "ReportApproval" || sr.ReportID32 != "0x"+strings.Repeat("aa", 32) {
+		t.Fatalf("approve SigningRequest = %+v", sr)
+	}
+	sr2, err := r.DecisionRequest(ctx, fed, rep.UID, DecisionRejectRerun, "re-check")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sr2.TypedData == nil || sr2.TypedData["primaryType"] != "ReportDecision" {
+		t.Fatalf("reject_rerun SigningRequest = %+v", sr2)
+	}
+}

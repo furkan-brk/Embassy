@@ -310,11 +310,10 @@ func startOptionalNodeEdges(ctx context.Context, node *nodeAPI, adminHandler *em
 		// Auth, RBAC, health, SSE and push are real (node_api.go); subsystem
 		// ports in gateway.Ports stay contract-first MockPorts until EPIC 1..7
 		// land, each then wired with a single line (F-GW-04).
-		dashRouter, err := node.dashboardRouter(ctx, adminHandler, provider, rcfg)
+		dashEdge, err := node.dashboardEdgeHandler(ctx, adminHandler, provider, rcfg)
 		if err != nil {
 			return err
 		}
-		dashEdge := gateway.NewEdgeReverseProxy(dashRouter, node.edgeConfig(gateway.SurfaceDashboard))
 		go func() {
 			log.Printf("embassy: dashboard edge listening on %s", addr)
 			if err := listenAndServeMaybeTLS(addr, dashEdge); err != nil && err != http.ErrServerClosed {

@@ -31,6 +31,7 @@ const (
 	SSEEventLinkStatus      = "link.status"
 	SSEEventJobStatus       = "job.status"
 	SSEEventHealthAlert     = "health.alert"
+	SSEEventNodeGovernance  = "node.governance"
 	SSEEventAuditIntegrity  = "audit.integrity"
 )
 
@@ -73,8 +74,9 @@ var SSEEventRoleMatrix = map[string][]Role{
 	SSEEventLinkStatus: {RoleOperator, RoleOfficer},
 	SSEEventJobStatus:  {RoleOperator, RoleOfficer},
 
-	// Node health alert: visible to all node roles (matching GET /api/v1/node).
-	SSEEventHealthAlert: {RoleOwner, RoleOperator, RoleOfficer, RoleAuditor},
+	// Node health alert & governance (Owner/Officer/Freeze): visible to all node roles.
+	SSEEventHealthAlert:    {RoleOwner, RoleOperator, RoleOfficer, RoleAuditor},
+	SSEEventNodeGovernance: {RoleOwner, RoleOperator, RoleOfficer, RoleAuditor},
 
 	// Audit integrity verification/failure: Owner, Operator, Auditor (matching POST /api/v1/audit/verify).
 	SSEEventAuditIntegrity: {RoleOwner, RoleOperator, RoleAuditor},
@@ -84,50 +86,56 @@ var SSEEventRoleMatrix = map[string][]Role{
 // their Plan §6.2 SSE event type. Audit events that are not part of §6.2
 // (such as LOGIN or AUDIT_VIEWED) return "" and are not broadcast over SSE.
 var auditToSSEType = map[string]string{
-	AuditEventRunStarted:            SSEEventRunStarted,
-	AuditEventRunTurn:               SSEEventRunTurn,
-	AuditEventRunFinished:           SSEEventRunFinished,
-	AuditEventRunFailed:             SSEEventRunFailed,
-	AuditEventRunSkipped:            SSEEventRunFailed,
-	AuditEventReportValidated:       SSEEventReportValidated,
-	AuditEventValidationFailed:      SSEEventRunFailed,
-	AuditEventReportPending:         SSEEventReportPending,
-	AuditEventReportApproved:        SSEEventReportDecided,
-	AuditEventReportRejected:        SSEEventReportDecided,
-	AuditEventReportVoided:          SSEEventReportDecided,
-	AuditEventReportAnchored:        SSEEventReportAnchored,
-	AuditEventDeliveryAttempt:       SSEEventDeliveryAttempt,
-	AuditEventReportDelivered:       SSEEventDeliveryAcked,
-	AuditEventDeliveryBlocked:       SSEEventDeliveryDead,
-	AuditEventDeliveryDead:          SSEEventDeliveryDead,
-	AuditEventReportVerified:        SSEEventInboundVerified,
-	AuditEventReportDisputed:        SSEEventInboundDisputed,
-	AuditEventReportSchemaViolation: SSEEventInboundDisputed,
-	AuditEventAgreementProposed:     SSEEventAgreementStatus,
-	AuditEventAgreementAccepted:     SSEEventAgreementStatus,
-	AuditEventAgreementRejected:     SSEEventAgreementStatus,
-	AuditEventAgreementCancelled:    SSEEventAgreementStatus,
-	AuditEventAgreementExpired:      SSEEventAgreementStatus,
-	AuditEventAgreementActivated:    SSEEventAgreementStatus,
-	AuditEventAgreementStateChanged: SSEEventAgreementStatus,
-	AuditEventAgreementSuspended:    SSEEventAgreementStatus,
-	AuditEventAgreementMismatch:     SSEEventAgreementStatus,
-	AuditEventAgreementChangeReq:    SSEEventAgreementStatus,
-	AuditEventPeerPairExpired:       SSEEventPeerStatus,
-	AuditEventPeerPaired:            SSEEventPeerStatus,
-	AuditEventPeerRejected:          SSEEventPeerStatus,
-	AuditEventPeerRevoked:           SSEEventPeerStatus,
-	AuditEventLinkProposed:          SSEEventLinkStatus,
-	AuditEventLinkActivated:         SSEEventLinkStatus,
-	AuditEventLinkGrantSet:          SSEEventLinkStatus,
-	AuditEventLinkRevoked:           SSEEventLinkStatus,
-	AuditEventJobCreated:            SSEEventJobStatus,
-	AuditEventJobAccepted:           SSEEventJobStatus,
-	AuditEventJobRejected:           SSEEventJobStatus,
-	AuditEventJobCompleted:          SSEEventJobStatus,
-	AuditEventHealthAlert:           SSEEventHealthAlert,
-	AuditEventIntegrityVerified:     SSEEventAuditIntegrity,
-	AuditEventIntegrityFailure:      SSEEventAuditIntegrity,
+	AuditEventRunStarted:               SSEEventRunStarted,
+	AuditEventRunTurn:                  SSEEventRunTurn,
+	AuditEventRunFinished:              SSEEventRunFinished,
+	AuditEventRunFailed:                SSEEventRunFailed,
+	AuditEventRunSkipped:               SSEEventRunFailed,
+	AuditEventReportValidated:          SSEEventReportValidated,
+	AuditEventValidationFailed:         SSEEventRunFailed,
+	AuditEventReportPending:            SSEEventReportPending,
+	AuditEventReportApproved:           SSEEventReportDecided,
+	AuditEventReportRejected:           SSEEventReportDecided,
+	AuditEventReportVoided:             SSEEventReportDecided,
+	AuditEventReportAnchored:           SSEEventReportAnchored,
+	AuditEventDeliveryAttempt:          SSEEventDeliveryAttempt,
+	AuditEventReportDelivered:          SSEEventDeliveryAcked,
+	AuditEventDeliveryBlocked:          SSEEventDeliveryDead,
+	AuditEventDeliveryDead:             SSEEventDeliveryDead,
+	AuditEventReportVerified:           SSEEventInboundVerified,
+	AuditEventReportDisputed:           SSEEventInboundDisputed,
+	AuditEventReportSchemaViolation:    SSEEventInboundDisputed,
+	AuditEventAgreementProposed:        SSEEventAgreementStatus,
+	AuditEventAgreementAccepted:        SSEEventAgreementStatus,
+	AuditEventAgreementRejected:        SSEEventAgreementStatus,
+	AuditEventAgreementCancelled:       SSEEventAgreementStatus,
+	AuditEventAgreementExpired:         SSEEventAgreementStatus,
+	AuditEventAgreementActivated:       SSEEventAgreementStatus,
+	AuditEventAgreementStateChanged:    SSEEventAgreementStatus,
+	AuditEventAgreementSuspended:       SSEEventAgreementStatus,
+	AuditEventAgreementMismatch:        SSEEventAgreementStatus,
+	AuditEventAgreementChangeReq:       SSEEventAgreementStatus,
+	AuditEventPeerPairExpired:          SSEEventPeerStatus,
+	AuditEventPeerPaired:               SSEEventPeerStatus,
+	AuditEventPeerRejected:             SSEEventPeerStatus,
+	AuditEventPeerRevoked:              SSEEventPeerStatus,
+	AuditEventLinkProposed:             SSEEventLinkStatus,
+	AuditEventLinkActivated:            SSEEventLinkStatus,
+	AuditEventLinkGrantSet:             SSEEventLinkStatus,
+	AuditEventLinkRevoked:              SSEEventLinkStatus,
+	AuditEventJobCreated:               SSEEventJobStatus,
+	AuditEventJobAccepted:              SSEEventJobStatus,
+	AuditEventJobRejected:              SSEEventJobStatus,
+	AuditEventJobCompleted:             SSEEventJobStatus,
+	AuditEventHealthAlert:              SSEEventHealthAlert,
+	AuditEventOfficerChangeProposed:    SSEEventNodeGovernance,
+	AuditEventOfficerChangeSubmitted:   SSEEventNodeGovernance,
+	AuditEventOfficerProposalCancelled: SSEEventNodeGovernance,
+	AuditEventOfficerSet:               SSEEventNodeGovernance,
+	AuditEventNodeFreezeSubmitted:      SSEEventNodeGovernance,
+	AuditEventNodeFrozen:               SSEEventNodeGovernance,
+	AuditEventIntegrityVerified:        SSEEventAuditIntegrity,
+	AuditEventIntegrityFailure:         SSEEventAuditIntegrity,
 }
 
 // forbiddenSSEPayloadKeys lists keys that must NEVER appear in an SSE payload
@@ -318,6 +326,11 @@ func (b *SSEEventBroker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Connection", "keep-alive")
 	w.Header().Set("X-Accel-Buffering", "no")
 	w.WriteHeader(http.StatusOK)
+	// Flush an immediate SSE comment so fetch/http stream clients transition
+	// to "open" right away instead of waiting for the first 20s heartbeat (F-UI-18).
+	if _, err := fmt.Fprint(w, ": connected\n\n"); err != nil {
+		return
+	}
 	flusher.Flush()
 
 	// Replay missed events if Last-Event-ID is provided (Step 2).

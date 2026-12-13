@@ -21,6 +21,7 @@ type NodePort interface {
 	FreezeNode(ctx context.Context, actor string, req map[string]any) (map[string]any, error)
 	GetSettings(ctx context.Context) (map[string]any, error)
 	UpdateSettings(ctx context.Context, actor string, req map[string]any) (map[string]any, error)
+	TestLLM(ctx context.Context, actor string, req map[string]any) (map[string]any, error)
 	ListOfficers(ctx context.Context) (map[string]any, error)
 	UpdateOfficers(ctx context.Context, actor string, req map[string]any) (map[string]any, error)
 }
@@ -162,13 +163,18 @@ func NewMockPorts(auditRec *MemoryAuditRecorder) Ports {
 	m := &MockPorts{
 		settings: map[string]any{
 			"llm": map[string]any{
-				"provider": "ollama",
-				"baseUrl":  "http://ollama:11434/v1",
-				"model":    "llama3.1:8b",
+				"provider":         "ollama",
+				"baseUrl":          "http://ollama:11434/v1",
+				"model":            "llama3.1:8b",
+				"cloudEnabled":     false,
+				"credentialLocked": false,
 			},
 			"defaultDataClass": "internal",
-			"notifications":    map[string]any{"pushEnabled": true},
-			"cidrs":            []string{"172.20.0.0/16"},
+			"notifications": map[string]any{
+				"pushEnabled":    true,
+				"emailSupported": false,
+			},
+			"cidrs": []string{"172.20.0.0/16"},
 		},
 		auditRec: auditRec,
 	}
@@ -236,6 +242,32 @@ func (m *MockPorts) UpdateSettings(_ context.Context, _ string, req map[string]a
 		m.settings[k] = v
 	}
 	return m.settings, nil
+}
+
+func (m *MockPorts) TestLLM(_ context.Context, _ string, req map[string]any) (map[string]any, error) {
+	provider, _ := req["provider"].(string)
+	if provider == "" {
+		provider = "ollama"
+	}
+	model, _ := req["model"].(string)
+	if model == "" {
+		model = "llama3.1:8b"
+	}
+	endpoint, _ := req["baseUrl"].(string)
+	if endpoint == "" {
+		endpoint = "http://ollama:11434/v1"
+	}
+	return map[string]any{
+		"ok":         true,
+		"status":     "ok",
+		"httpStatus": 200,
+		"latencyMs":  12,
+		"provider":   provider,
+		"endpoint":   endpoint,
+		"model":      model,
+		"models":     []string{model},
+		"modelFound": true,
+	}, nil
 }
 
 func (m *MockPorts) ListOfficers(_ context.Context) (map[string]any, error) {

@@ -86,14 +86,22 @@ func (r *Runner) PendingDrafts(page, size int) ([]Report, int, error) {
 
 // SigningRequest is what the client asks the Officer's wallet to sign.
 type SigningRequest struct {
-	ReportID    string `json:"report_id"`
-	AgreementID string `json:"agreement_id"`
-	ReportID32  string `json:"onchain_report_id,omitempty"`
-	ContentHash string `json:"content_hash"`
-	Decision    string `json:"decision"`
-	Reason      string `json:"reason,omitempty"`
-	Digest      string `json:"digest"`
-	Deadline    int64  `json:"deadline"`
+	ReportID    string         `json:"report_id"`
+	AgreementID string         `json:"agreement_id"`
+	ReportID32  string         `json:"onchain_report_id,omitempty"`
+	ContentHash string         `json:"content_hash"`
+	Decision    string         `json:"decision"`
+	Reason      string         `json:"reason,omitempty"`
+	Digest      string         `json:"digest"`
+	Deadline    int64          `json:"deadline"`
+	TypedData   map[string]any `json:"typed_data,omitempty"`
+}
+
+// reportTypedDataProvider is the optional eth_signTypedData_v4 payload
+// extension implemented by *embassyfed.Service (F-DLV-02, F-UI-13).
+type reportTypedDataProvider interface {
+	ApprovalTypedData(ctx context.Context, agreementID, uid, contentHash string, deadline int64) (map[string]any, error)
+	RejectTypedData(ctx context.Context, agreementID, uid, contentHash string, rerun bool, reason string, deadline int64) (map[string]any, error)
 }
 
 func (r *Runner) agreementReport(uid string) (Report, error) {
@@ -150,8 +158,28 @@ func (r *Runner) DecisionRequest(ctx context.Context, fed ReportFederation, uid,
 	if err != nil {
 		return SigningRequest{}, err
 	}
-	return SigningRequest{ReportID: uid, AgreementID: rep.AgreementID, ContentHash: rep.ContentHash, Decision: decision,
-		Reason: oneLine(reason, MaxRerunNote), Digest: dg, Deadline: dl}, nil
+	cleanReason := oneLine(reason, MaxRerunNote)
+	sr := SigningRequest{ReportID: uid, AgreementID: rep.AgreementID, ContentHash: rep.ContentHash, Decision: decision,
+		Reason: cleanReason, Digest: dg, Deadline: dl}
+	if tdp, ok := fed.(reportTypedDataProvider); ok {
+		var td map[string]any
+		switch decision {
+		case DecisionApprove:
+			td, err = tdp.ApprovalTypedData(ctx, rep.AgreementID, rep.UID, rep.ContentHash, dl)
+		case DecisionReject, DecisionRejectRerun:
+			td, err = tdp.RejectTypedData(ctx, rep.AgreementID, rep.UID, rep.ContentHash, decision == DecisionRejectRerun, cleanReason, dl)
+		}
+		if err != nil {
+			return SigningRequest{}, err
+		}
+		sr.TypedData = td
+		if msg, ok := td["message"].(map[string]any); ok {
+			if rid, ok := msg["reportId"].(string); ok && rid != "" {
+				sr.ReportID32 = rid
+			}
+		}
+	}
+	return sr, nil
 }
 
 // Decision is the signed Officer decision.

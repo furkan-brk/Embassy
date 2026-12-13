@@ -315,6 +315,42 @@ func TestManualDisputeRequiresFinalReceiptAndRequesterOfficer(t *testing.T) {
 	require.Equal(t, map[string]any{"status": "confirmed", "txHash": "0xdispute"}, finalized)
 }
 
+// F-DLV-09: an Officer can contest a clean (verified) report too, with a
+// reason; a report that is already disputed is refused.
+func TestManualDisputeAcceptsVerifiedAndRefusesDisputed(t *testing.T) {
+	ctx := context.Background()
+	a, b, chain, _, agr, providerOfficer := activeAgreement(t, 1)
+	const id = "manual-dispute-clean"
+	body := []byte(`{"sku":"SKU-1","qty":1}`)
+	hash, err := canon.ReportContentHash("json", body)
+	require.NoError(t, err)
+	digest, deadline, err := b.svc.ApprovalDigest(ctx, agr, id, hash, 0)
+	require.NoError(t, err)
+	_, err = b.svc.AnchorReport(ctx, providerOfficer.addr.Hex(), agr, id, hash, deadline, providerOfficer.signHex(t, digest))
+	require.NoError(t, err)
+	_, err = b.svc.DeliverReport(ctx, DeliverRequest{AgreementID: agr, UID: id, ContentHash: hash, Format: "json", Body: body})
+	require.NoError(t, err)
+	report, err := a.svc.Inbound(ctx, id)
+	require.NoError(t, err)
+	require.Equal(t, InboundVerified, report.Status)
+
+	queue := &manualDisputeQueue{}
+	a.svc.SetAnchor(queue)
+	chain.mirror(`UPDATE embassy_chain_anchors SET state = 'confirmed' WHERE report_id = ?`, report.ReportID)
+	_, err = a.svc.ManualDispute(ctx, a.officer.addr.Hex(), id, "   ", 0, "")
+	require.ErrorIs(t, err, ErrBadInput)
+	challenge, err := a.svc.ManualDispute(ctx, a.officer.addr.Hex(), id, "counts do not match the shelf", 0, "")
+	require.NoError(t, err)
+	signature := a.signDigestHex(t, challenge["digest"].(string))
+	pending, err := a.svc.ManualDispute(ctx, a.officer.addr.Hex(), id, "counts do not match the shelf", challenge["deadline"].(int64), signature)
+	require.NoError(t, err)
+	require.Equal(t, "pending", pending["status"])
+
+	chain.mirror(`UPDATE embassy_inbound_reports SET status = ? WHERE report_id = ?`, InboundDisputed, report.ReportID)
+	_, err = a.svc.ManualDispute(ctx, a.officer.addr.Hex(), id, "again", 0, "")
+	require.ErrorIs(t, err, embassyports.ErrInvalidState)
+}
+
 // F-DLV-07: retry until the anchor is finalized, and the refusals.
 func TestReports_InboundRetryAndRefusals(t *testing.T) {
 	ctx := context.Background()
@@ -391,3 +427,33 @@ func lastReportMessage(t *testing.T, b *node, agr, uid, ch string, body []byte) 
 }
 
 func encodeB64(b []byte) string { return base64.StdEncoding.EncodeToString(b) }
+
+// F-UI-13 / F-DLV-02: ApprovalTypedData and RejectTypedData match the digest
+// helpers byte-for-byte so browser wallets sign the exact EIP-712 struct.
+func TestReports_TypedDataMatchesDigests(t *testing.T) {
+	ctx := context.Background()
+	_, b, _, _, agr, _ := activeAgreement(t, 2)
+	body := []byte(`{"sku":"SKU-1","qty":5}`)
+	ch, err := canon.ReportContentHash("json", body)
+	require.NoError(t, err)
+
+	adg, adl, err := b.svc.ApprovalDigest(ctx, agr, "rep-td-1", ch, 0)
+	require.NoError(t, err)
+	atd, err := b.svc.ApprovalTypedData(ctx, agr, "rep-td-1", ch, adl)
+	require.NoError(t, err)
+	require.Equal(t, "ReportApproval", atd["primaryType"])
+	require.Equal(t, adg, atd["digest"])
+	amsg := atd["message"].(map[string]any)
+	require.Equal(t, "0x"+hexNo0x(ReportID32("rep-td-1")), amsg["reportId"])
+	require.Equal(t, ch, amsg["contentHash"])
+
+	rdg, rdl, err := b.svc.RejectDigest(ctx, agr, "rep-td-1", ch, true, "bad qty", 0)
+	require.NoError(t, err)
+	rtd, err := b.svc.RejectTypedData(ctx, agr, "rep-td-1", ch, true, "bad qty", rdl)
+	require.NoError(t, err)
+	require.Equal(t, "ReportDecision", rtd["primaryType"])
+	require.Equal(t, rdg, rtd["digest"])
+	rmsg := rtd["message"].(map[string]any)
+	require.Equal(t, "3", rmsg["decision"])
+	require.Equal(t, "0x"+hexNo0x(ReasonHash("bad qty")), rmsg["reasonHash"])
+}

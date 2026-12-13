@@ -142,6 +142,28 @@ func (s *Service) ApprovalDigest(ctx context.Context, agreementID, uid, contentH
 	return dg.Hex(), deadline, err
 }
 
+// ApprovalTypedData returns the eth_signTypedData_v4 payload for ReportApproval
+// at the given deadline so a browser wallet can sign and the dashboard can
+// verify the digest locally (F-DLV-02, F-UI-13).
+func (s *Service) ApprovalTypedData(ctx context.Context, agreementID, uid, contentHash string, deadline int64) (map[string]any, error) {
+	if _, err := s.providerRow(ctx, agreementID); err != nil {
+		return nil, err
+	}
+	d, err := s.domain()
+	if err != nil {
+		return nil, err
+	}
+	aid, err := h32(agreementID)
+	if err != nil {
+		return nil, err
+	}
+	ch, err := h32(contentHash)
+	if err != nil {
+		return nil, err
+	}
+	return eip712.TypedData(d, eip712.ReportApprovalType, aid, ReportID32(uid), ch, big.NewInt(s.deadline(deadline)))
+}
+
 // DecisionDigest is what the Officer signs to reject (decision 2) or
 // reject-and-rerun (3) a report.
 func (s *Service) RejectDigest(ctx context.Context, agreementID, uid, contentHash string, rerun bool, reason string, deadline int64) (string, int64, error) {
@@ -167,6 +189,31 @@ func (s *Service) RejectDigest(ctx context.Context, agreementID, uid, contentHas
 	deadline = s.deadline(deadline)
 	dg, err := eip712.ReportDecisionDigest(d, aid, ReportID32(uid), ch, dec, ReasonHash(reason), big.NewInt(deadline))
 	return dg.Hex(), deadline, err
+}
+
+// RejectTypedData returns the eth_signTypedData_v4 payload for ReportDecision
+// (reject or reject_rerun) at the given deadline (F-DLV-02, F-UI-13).
+func (s *Service) RejectTypedData(ctx context.Context, agreementID, uid, contentHash string, rerun bool, reason string, deadline int64) (map[string]any, error) {
+	if _, err := s.providerRow(ctx, agreementID); err != nil {
+		return nil, err
+	}
+	d, err := s.domain()
+	if err != nil {
+		return nil, err
+	}
+	aid, err := h32(agreementID)
+	if err != nil {
+		return nil, err
+	}
+	ch, err := h32(contentHash)
+	if err != nil {
+		return nil, err
+	}
+	dec := eip712.ReportDecisionReject
+	if rerun {
+		dec = eip712.ReportDecisionRejectRerun
+	}
+	return eip712.TypedData(d, eip712.ReportDecisionType, aid, ReportID32(uid), ch, dec, ReasonHash(reason), big.NewInt(s.deadline(deadline)))
 }
 
 type officerFinalizedReader interface {

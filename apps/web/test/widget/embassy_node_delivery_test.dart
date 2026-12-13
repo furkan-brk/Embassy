@@ -1,0 +1,750 @@
+// Outbox & Inbound Reports tests (F-UI-14, F-DLV-06..09, F-EXE-10, UC-15,
+// UC-25):
+// - Pure-Dart normalization, ManualDispute EIP-712 verifier, download helper
+//   and RBAC route checks
+// - Adım 1: Outbox status, attempts, next retry, and Operator retry for dead
+// - Adım 2: Inbound verification badges, verified download, local Lore toggle
+//   ("data stays on this node"), local Lore search, and signed ManualDispute
+// - Responsive zero-overflow checks at 360px TR, 768px TR, and 1440px EN.
+import 'dart:convert';
+
+import 'package:agent_tale_core/agent_tale_core.dart';
+import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+const _officerWallet = '0x9999999999999999999999999999999999999999';
+const _operatorWallet = '0x8888888888888888888888888888888888888888';
+const _providerWallet = '0x2222222222222222222222222222222222222222';
+const _agreementId =
+    '0xab00000000000000000000000000000000000000000000000000000000000001';
+const _reportIdOk =
+    '0xcd00000000000000000000000000000000000000000000000000000000000001';
+const _reportIdBad =
+    '0xcd00000000000000000000000000000000000000000000000000000000000002';
+const _hashOk =
+    '0x4444444444444444444444444444444444444444444444444444444444444444';
+
+const _domain = {
+  'name': 'EmbassyAgreements',
+  'version': '1',
+  'chainId': '10143',
+  'verifyingContract': '0x3333333333333333333333333333333333333333',
+};
+
+const _manualDisputeFields = [
+  {'name': 'agreementId', 'type': 'bytes32'},
+  {'name': 'reportId', 'type': 'bytes32'},
+  {'name': 'reasonHash', 'type': 'bytes32'},
+  {'name': 'deadline', 'type': 'uint256'},
+];
+
+Map<String, dynamic> _disputeChallengeJson({
+  required String agreementId,
+  required String reportId,
+  required String reason,
+  int deadline = 1799000000,
+  String? digestOverride,
+  String? reasonHashOverride,
+}) {
+  final msg = <String, Object>{
+    'agreementId': agreementId,
+    'reportId': reportId,
+    'reasonHash': reasonHashOverride ??
+        embassyReasonHash(normalizeApprovalReason(reason)),
+    'deadline': '$deadline',
+  };
+  final rawTd = <String, dynamic>{
+    'primaryType': 'ManualDispute',
+    'domain': _domain,
+    'types': {'ManualDispute': _manualDisputeFields},
+    'message': msg,
+  };
+  final digest =
+      digestOverride ?? NodeTypedData.fromJson(rawTd)!.localDigest()!;
+  return {
+    'needsSignature': true,
+    'digest': digest,
+    'deadline': deadline,
+    'typedData': rawTd,
+  };
+}
+
+Map<String, dynamic> _inboundJson({
+  String reportId = _reportIdOk,
+  String status = 'verified',
+  bool schemaOk = true,
+  String loreStatus = '',
+  String receiptTx = '0xreceipt1111111111111111111111111111111111',
+  String disputeTx = '',
+  String manualDisputeTx = '',
+  List<Map<String, dynamic>> violations = const [],
+}) =>
+    {
+      'reportId': reportId,
+      'agreementId': _agreementId,
+      'sender': _providerWallet,
+      'status': status,
+      'receivedHash': _hashOk,
+      'recomputedHash': _hashOk,
+      'anchoredHash': _hashOk,
+      'schemaOk': schemaOk,
+      'violations': violations,
+      'format': 'json',
+      'receiptTx': receiptTx,
+      'disputeTx': disputeTx,
+      if (manualDisputeTx.isNotEmpty) 'manualDisputeTx': manualDisputeTx,
+      'loreStatus': loreStatus,
+      'receivedAt': 1796000000000,
+    };
+
+Map<String, dynamic> _agreementJson({required bool loreEnabled}) => {
+      'agreement_id': _agreementId,
+      'local_role': 'requester',
+      'counterparty_wallet': _providerWallet,
+      'requester_wallet': _officerWallet,
+      'provider_wallet': _providerWallet,
+      'status': 'active',
+      'chain_status': 'Active',
+      'lore_enabled': loreEnabled,
+    };
+
+class _FakeWallet implements NodeWallet {
+  final signedPayloads = <String>[];
+
+  @override
+  Future<String?> connect() async => _officerWallet;
+
+  @override
+  Future<String?> personalSign(String message) async => '0xpersonal';
+
+  @override
+  Future<String?> signTypedData(String json, {String? signer}) async {
+    signedPayloads.add(json);
+    return '0xdispute_officer_sig';
+  }
+
+  @override
+  Future<int?> chainId() async => kMonadTestnetChainId;
+
+  @override
+  Future<void> switchToMonad() async {}
+}
+
+http.Response _j(Object o, [int status = 200]) =>
+    http.Response(jsonEncode(o), status);
+
+Future<void> _frames(WidgetTester t) async {
+  for (var i = 0; i < 10; i++) {
+    await t.pump(const Duration(milliseconds: 60));
+  }
+}
+
+Future<({List<http.Request> requests, _FakeWallet wallet, NodeSession session})>
+    _pumpWidget(
+  WidgetTester t,
+  Widget child,
+  Future<http.Response> Function(http.Request) handler, {
+  Set<NodeRole> roles = const {NodeRole.officer},
+  Size size = const Size(1440, 1400),
+  Locale locale = const Locale('en'),
+}) async {
+  t.view.physicalSize = size;
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+
+  final requests = <http.Request>[];
+  final wallet = _FakeWallet();
+  final api = NodeApi(
+    baseUrl: 'https://node.test',
+    client: MockClient((r) {
+      requests.add(r);
+      return handler(r);
+    }),
+  )..token = 'tok';
+  final session = NodeSession(api: api, wallet: wallet)
+    ..roles = roles
+    ..address =
+        roles.contains(NodeRole.officer) ? _officerWallet : _operatorWallet;
+  final events = NodeEventStream(
+    api: api,
+    opener: (_, __) => const Stream.empty(),
+  );
+  addTearDown(events.stop);
+
+  await t.pumpWidget(
+    MaterialApp(
+      locale: locale,
+      theme: AppTheme.midnightTheme,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(
+        body: NodeScope(session: session, events: events, child: child),
+      ),
+    ),
+  );
+  await _frames(t);
+  return (requests: requests, wallet: wallet, session: session);
+}
+
+void main() {
+  // ── 1. Pure-Dart Unit Tests ───────────────────────────────────────────────
+
+  group('Pure-Dart delivery models, ManualDispute verifier & RBAC', () {
+    test('Outbox normalization & zero-time handling', () {
+      expect(normalizeOutboxStatus('approved'), 'pending');
+      expect(normalizeOutboxStatus('inflight'), 'delivering');
+      expect(normalizeOutboxStatus('acked'), 'delivered');
+      expect(normalizeOutboxStatus('dead'), 'dead');
+
+      final env = NodeOutboxEnvelope.fromJson({
+        'envelopeId': 'env-1',
+        'status': 'approved',
+        'attempts': 2,
+        'nextAttemptAt': '0001-01-01T00:00:00Z',
+      });
+      expect(env.isPending, isTrue);
+      expect(env.attempts, 2);
+      expect(env.maxAttempts, 12);
+      expect(env.nextAttemptAt, isNull);
+
+      final envNext = NodeOutboxEnvelope.fromJson({
+        'envelopeId': 'env-2',
+        'status': 'dead',
+        'attempts': 12,
+        'nextAttemptAt': '2026-12-13T10:30:00Z',
+        'lastError': 'peer unreachable',
+      });
+      expect(envNext.isDead, isTrue);
+      expect(envNext.nextAttemptAt?.year, 2026);
+      expect(envNext.lastError, 'peer unreachable');
+    });
+
+    test('Inbound eligibility & download formatting', () {
+      final ok =
+          NodeInboundReport.fromJson(_inboundJson(loreStatus: 'indexed'));
+      expect(ok.isVerified, isTrue);
+      expect(ok.hashesMatch, isTrue);
+      expect(ok.inLore, isTrue);
+      expect(ok.canDownload, isTrue);
+      expect(ok.canToggleLore, isTrue);
+      expect(ok.canManualDispute, isFalse);
+
+      final bad = NodeInboundReport.fromJson(
+        _inboundJson(
+          reportId: _reportIdBad,
+          status: 'verified_with_violations',
+          schemaOk: false,
+        ),
+      );
+      expect(bad.canDownload, isFalse);
+      expect(bad.canToggleLore, isFalse);
+      expect(bad.canManualDispute, isTrue);
+
+      final dl = NodeInboundDownload.fromJson({
+        'reportId': _reportIdOk,
+        'format': 'json',
+        'content': {'sku': 'BEV-12', 'qty': 42},
+      });
+      expect(dl.mimeType, 'application/json;charset=utf-8');
+      expect(dl.suggestedFilename, 'embassy-report-cd00000000000000.json');
+      expect(dl.formattedText, contains('"sku": "BEV-12"'));
+    });
+
+    test('verifyManualDisputeChallenge accepts valid and blocks tampering', () {
+      final rep = NodeInboundReport.fromJson(
+        _inboundJson(
+          reportId: _reportIdBad,
+          status: 'verified_with_violations',
+          schemaOk: false,
+        ),
+      );
+      const reason = 'quantity field broke schema';
+      final valid = NodeDisputeChallenge.fromJson(
+        _disputeChallengeJson(
+          agreementId: _agreementId,
+          reportId: _reportIdBad,
+          reason: reason,
+        ),
+      )!;
+      expect(
+        verifyManualDisputeChallenge(
+          report: rep,
+          challenge: valid,
+          reason: reason,
+        ),
+        isTrue,
+      );
+
+      final tamperedReason = NodeDisputeChallenge.fromJson(
+        _disputeChallengeJson(
+          agreementId: _agreementId,
+          reportId: _reportIdBad,
+          reason: reason,
+          reasonHashOverride: embassyReasonHash('different reason'),
+        ),
+      )!;
+      expect(
+        verifyManualDisputeChallenge(
+          report: rep,
+          challenge: tamperedReason,
+          reason: reason,
+        ),
+        isFalse,
+      );
+
+      final tamperedDigest = NodeDisputeChallenge.fromJson(
+        _disputeChallengeJson(
+          agreementId: _agreementId,
+          reportId: _reportIdBad,
+          reason: reason,
+          digestOverride: '0x${'ff' * 32}',
+        ),
+      )!;
+      expect(
+        verifyManualDisputeChallenge(
+          report: rep,
+          challenge: tamperedDigest,
+          reason: reason,
+        ),
+        isFalse,
+      );
+    });
+
+    test('RBAC allows /delivery, /outbox, /inbound for Operator & Officer only',
+        () {
+      for (final path in ['/delivery', '/outbox', '/inbound', '/inbound/r1']) {
+        expect(nodeRouteAllowed(path, const {NodeRole.operator}), isTrue);
+        expect(nodeRouteAllowed(path, const {NodeRole.officer}), isTrue);
+        expect(nodeRouteAllowed(path, const {NodeRole.owner}), isFalse);
+        expect(nodeRouteAllowed(path, const {NodeRole.auditor}), isFalse);
+      }
+    });
+  });
+
+  // ── 2. Widget & E2E Flow Tests ────────────────────────────────────────────
+
+  group('NodeDeliveryScreen & NodeInboundDetailScreen (F-UI-14)', () {
+    testWidgets(
+        'Adım 1: Outbox displays attempts/next retry and Operator retries dead',
+        (t) async {
+      var retried = false;
+      final res = await _pumpWidget(
+        t,
+        const NodeDeliveryScreen(),
+        (r) async {
+          if (r.url.path == '/api/v1/outbox') {
+            return _j({
+              'envelopes': [
+                {
+                  'envelopeId': 'env-dead-01',
+                  'agreementId': _agreementId,
+                  'status': retried ? 'approved' : 'dead',
+                  'attempts': retried ? 0 : 12,
+                  'nextAttemptAt': retried ? null : '2026-12-13T08:00:00Z',
+                  'lastError': retried ? '' : 'peer dial timeout',
+                },
+                {
+                  'envelopeId': 'env-ok-02',
+                  'agreementId': _agreementId,
+                  'status': 'delivered',
+                  'attempts': 1,
+                },
+              ],
+            });
+          }
+          if (r.url.path == '/api/v1/outbox/env-dead-01/retry' &&
+              r.method == 'POST') {
+            retried = true;
+            return _j({'envelopeId': 'env-dead-01', 'status': 'approved'});
+          }
+          if (r.url.path == '/api/v1/inbound') return _j({'reports': []});
+          return _j({'code': 'NOT_FOUND'}, 404);
+        },
+        roles: const {NodeRole.operator},
+      );
+
+      expect(find.text('1 dead envelope needs operator retry'), findsOneWidget);
+      expect(find.textContaining('Attempts 12/12'), findsOneWidget);
+      expect(find.text('peer dial timeout'), findsOneWidget);
+      expect(find.widgetWithText(SecondaryButton, 'Retry'), findsOneWidget);
+
+      await t.tap(find.widgetWithText(SecondaryButton, 'Retry'));
+      await _frames(t);
+
+      expect(find.text('Envelope re-queued for delivery.'), findsOneWidget);
+      expect(
+        res.requests.any(
+          (r) =>
+              r.method == 'POST' &&
+              r.url.path == '/api/v1/outbox/env-dead-01/retry',
+        ),
+        isTrue,
+      );
+      expect(find.text('Attempts 0/12'), findsNothing);
+      expect(find.textContaining('Attempts 0/12'), findsOneWidget);
+    });
+
+    testWidgets('Officer sees read-only notice on dead Outbox envelope',
+        (t) async {
+      await _pumpWidget(
+        t,
+        const NodeDeliveryScreen(),
+        (r) async {
+          if (r.url.path == '/api/v1/outbox') {
+            return _j({
+              'envelopes': [
+                {
+                  'envelopeId': 'env-dead-99',
+                  'status': 'dead',
+                  'attempts': 12,
+                },
+              ],
+            });
+          }
+          if (r.url.path == '/api/v1/inbound') return _j({'reports': []});
+          return _j({'code': 'NOT_FOUND'}, 404);
+        },
+      );
+
+      expect(
+        find.text('Only an Operator can retry dead deliveries.'),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(SecondaryButton, 'Retry'), findsNothing);
+    });
+
+    testWidgets(
+        'Adım 2: Verified inbound downloads file & toggles local Lore with data-stays note',
+        (t) async {
+      String? savedName;
+      String? savedBody;
+      String? savedMime;
+      var agreementLore = false;
+
+      final res = await _pumpWidget(
+        t,
+        NodeInboundDetailScreen(
+          id: _reportIdOk,
+          onSaveFile: (name, content, mime) {
+            savedName = name;
+            savedBody = content;
+            savedMime = mime;
+          },
+        ),
+        (r) async {
+          if (r.url.path == '/api/v1/inbound/$_reportIdOk') {
+            return _j(_inboundJson());
+          }
+          if (r.url.path == '/api/v1/agreements/$_agreementId' &&
+              r.method == 'GET') {
+            return _j(_agreementJson(loreEnabled: agreementLore));
+          }
+          if (r.url.path == '/api/v1/agreements/$_agreementId/lore' &&
+              r.method == 'PATCH') {
+            agreementLore = true;
+            return _j({'agreementId': _agreementId, 'lore_enabled': true});
+          }
+          if (r.url.path == '/api/v1/inbound/$_reportIdOk/download') {
+            return _j({
+              'reportId': _reportIdOk,
+              'format': 'json',
+              'content': {'sku': 'BEV-12', 'qty': 42},
+            });
+          }
+          if (r.url.path == '/api/v1/inbound/$_reportIdOk/lore' &&
+              r.method == 'POST') {
+            return _j({
+              'reportId': _reportIdOk,
+              'loreStatus': 'InLore',
+              'chunks': 3,
+            });
+          }
+          if (r.url.path == '/api/v1/inbound/$_reportIdOk/lore' &&
+              r.method == 'DELETE') {
+            return _j({'reportId': _reportIdOk, 'loreStatus': 'Confirmed'});
+          }
+          return _j({'code': 'NOT_FOUND'}, 404);
+        },
+      );
+
+      // Verification badges + Risk #6 "Data stays on this node" note visible
+      expect(find.text('ANCHOR HASH VERIFIED'), findsOneWidget);
+      expect(find.text('SCHEMA VALID'), findsOneWidget);
+      expect(find.text('RECEIPT CONFIRMED'), findsOneWidget);
+      expect(find.textContaining('Data stays on this node'), findsOneWidget);
+
+      // Download verified report
+      await t.tap(find.widgetWithText(PrimaryButton, 'Download report'));
+      await _frames(t);
+      expect(savedName, 'embassy-report-cd00000000000000.json');
+      expect(savedMime, 'application/json;charset=utf-8');
+      expect(savedBody, contains('BEV-12'));
+      expect(find.textContaining('Downloaded embassy-report-'), findsOneWidget);
+
+      // Agreement Lore initially off → enable agreement Lore, then toggle report Lore ON & OFF
+      await t.ensureVisible(find.text('Enable local Lore for agreement'));
+      await t.tap(find.text('Enable local Lore for agreement'));
+      await _frames(t);
+      expect(
+        find.textContaining('Local Lore enabled for this agreement'),
+        findsOneWidget,
+      );
+
+      await t.ensureVisible(find.byType(ToggleSwitch));
+      await t.tap(find.byType(ToggleSwitch));
+      await _frames(t);
+      expect(
+        find.textContaining(
+          'Added to local Lore (3 chunks). Data stays on this node.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('IN LOCAL LORE'), findsOneWidget);
+
+      await t.tap(find.byType(ToggleSwitch));
+      await _frames(t);
+      expect(
+        find.textContaining('Removed from local Lore'),
+        findsOneWidget,
+      );
+      expect(
+        res.requests.any(
+          (r) =>
+              r.method == 'DELETE' &&
+              r.url.path == '/api/v1/inbound/$_reportIdOk/lore',
+        ),
+        isTrue,
+      );
+    });
+
+    testWidgets(
+        'Adım 2: Violated inbound blocks download and submits signed ManualDispute',
+        (t) async {
+      final res = await _pumpWidget(
+        t,
+        const NodeInboundDetailScreen(id: _reportIdBad),
+        (r) async {
+          if (r.url.path == '/api/v1/inbound/$_reportIdBad') {
+            return _j(
+              _inboundJson(
+                reportId: _reportIdBad,
+                status: 'verified_with_violations',
+                schemaOk: false,
+                violations: const [
+                  {'kind': 'type', 'path': r'$.qty'},
+                ],
+              ),
+            );
+          }
+          if (r.url.path == '/api/v1/agreements/$_agreementId') {
+            return _j(_agreementJson(loreEnabled: true));
+          }
+          if (r.url.path == '/api/v1/inbound/$_reportIdBad/dispute' &&
+              r.method == 'POST') {
+            final body = jsonDecode(r.body) as Map<String, dynamic>;
+            if ((body['signature'] ?? '').toString().isEmpty) {
+              return _j(
+                _disputeChallengeJson(
+                  agreementId: _agreementId,
+                  reportId: _reportIdBad,
+                  reason: '${body['reason'] ?? ''}',
+                ),
+              );
+            }
+            return _j({'status': 'pending', 'taskId': 'dispute-task-7'});
+          }
+          return _j({'code': 'NOT_FOUND'}, 404);
+        },
+      );
+
+      // Download disabled for non-verified report
+      final dlBtn = t.widget<PrimaryButton>(
+        find.widgetWithText(PrimaryButton, 'Download report'),
+      );
+      expect(dlBtn.onPressed, isNull);
+      expect(find.text('SCHEMA FAILED'), findsOneWidget);
+
+      // Empty reason blocked inline
+      await t.ensureVisible(find.text('Dispute report'));
+      await t.tap(find.text('Dispute report'));
+      await _frames(t);
+      expect(
+        find.text('Enter a short reason before submitting a dispute.'),
+        findsOneWidget,
+      );
+      expect(res.wallet.signedPayloads, isEmpty);
+
+      // Enter reason → SignSummarySheet (ManualDispute) → signed submit
+      await t.enterText(find.byType(TextField), 'qty is not integer');
+      await t.tap(find.text('Dispute report'));
+      await _frames(t);
+      expect(find.text('Digest matches the node'), findsOneWidget);
+      expect(find.text('ManualDispute'), findsOneWidget);
+
+      await t.tap(find.widgetWithText(PrimaryButton, 'Sign with wallet'));
+      await _frames(t);
+
+      expect(res.wallet.signedPayloads, hasLength(1));
+      final signedJson = jsonDecode(res.wallet.signedPayloads.single) as Map;
+      expect(signedJson['primaryType'], 'ManualDispute');
+      expect(find.textContaining('dispute-task-7'), findsOneWidget);
+      final submitBody = jsonDecode(res.requests.last.body) as Map;
+      expect(submitBody['signature'], '0xdispute_officer_sig');
+      expect(submitBody['deadline'], 1799000000);
+    });
+
+    testWidgets(
+        'Operator viewing Inbound detail sees badges but no Officer actions',
+        (t) async {
+      final res = await _pumpWidget(
+        t,
+        const NodeInboundDetailScreen(id: _reportIdOk),
+        (r) async {
+          if (r.url.path == '/api/v1/inbound/$_reportIdOk') {
+            return _j(_inboundJson());
+          }
+          if (r.url.path == '/api/v1/agreements/$_agreementId') {
+            return _j(_agreementJson(loreEnabled: true));
+          }
+          return _j({'code': 'FORBIDDEN_ROUTE'}, 403);
+        },
+        roles: const {NodeRole.operator},
+      );
+
+      expect(find.text('ANCHOR HASH VERIFIED'), findsOneWidget);
+      expect(find.textContaining('Only an Officer'), findsOneWidget);
+      expect(
+        find.widgetWithText(PrimaryButton, 'Download report'),
+        findsNothing,
+      );
+      expect(find.byType(ToggleSwitch), findsNothing);
+      expect(
+        res.requests.any((r) => r.url.path.contains('/download')),
+        isFalse,
+      );
+    });
+
+    testWidgets('Inbound tab Local Lore search shows matched local chunks',
+        (t) async {
+      await _pumpWidget(
+        t,
+        const NodeDeliveryScreen(initialTab: 1),
+        (r) async {
+          if (r.url.path == '/api/v1/outbox') return _j({'envelopes': []});
+          if (r.url.path == '/api/v1/inbound') {
+            return _j({
+              'reports': [_inboundJson(loreStatus: 'indexed')],
+            });
+          }
+          if (r.url.path == '/api/v1/inbound/lore/search') {
+            return _j({
+              'chunks': [
+                {
+                  'report_id': _reportIdOk,
+                  'chunk_no': 0,
+                  'agreement_id': _agreementId,
+                  'content': '{"sku":"BEV-12","qty":42}',
+                },
+              ],
+            });
+          }
+          return _j({'code': 'NOT_FOUND'}, 404);
+        },
+      );
+
+      await t.ensureVisible(find.byType(TextField));
+      await t.enterText(find.byType(TextField), 'BEV-12');
+      await t.tap(find.widgetWithText(SecondaryButton, 'Search'));
+      await _frames(t);
+
+      expect(find.text('{"sku":"BEV-12","qty":42}'), findsOneWidget);
+      expect(find.textContaining('chunk #0'), findsOneWidget);
+    });
+
+    for (final cfg in [
+      (
+        label: '360px TR',
+        size: const Size(360, 820),
+        locale: const Locale('tr')
+      ),
+      (
+        label: '768px TR',
+        size: const Size(768, 900),
+        locale: const Locale('tr')
+      ),
+      (
+        label: '1440px EN',
+        size: const Size(1440, 960),
+        locale: const Locale('en')
+      ),
+    ]) {
+      testWidgets('Zero RenderFlex overflow on ${cfg.label} (Outbox + Inbound)',
+          (t) async {
+        final errors = <FlutterErrorDetails>[];
+        final prev = FlutterError.onError;
+        FlutterError.onError = errors.add;
+        addTearDown(() => FlutterError.onError = prev);
+
+        await _pumpWidget(
+          t,
+          const NodeDeliveryScreen(),
+          (r) async {
+            if (r.url.path == '/api/v1/outbox') {
+              return _j({
+                'envelopes': [
+                  {
+                    'envelopeId': 'env-dead-1',
+                    'agreementId': _agreementId,
+                    'status': 'dead',
+                    'attempts': 12,
+                    'nextAttemptAt': '2026-12-13T08:00:00Z',
+                    'lastError': 'peer endpoint returned 503',
+                  },
+                ],
+              });
+            }
+            if (r.url.path == '/api/v1/inbound') {
+              return _j({
+                'reports': [_inboundJson(loreStatus: 'indexed')],
+              });
+            }
+            return _j({'code': 'NOT_FOUND'}, 404);
+          },
+          roles: const {NodeRole.operator, NodeRole.officer},
+          size: cfg.size,
+          locale: cfg.locale,
+        );
+
+        await _pumpWidget(
+          t,
+          const NodeInboundDetailScreen(id: _reportIdBad),
+          (r) async {
+            if (r.url.path == '/api/v1/inbound/$_reportIdBad') {
+              return _j(
+                _inboundJson(
+                  reportId: _reportIdBad,
+                  status: 'verified_with_violations',
+                  schemaOk: false,
+                  violations: const [
+                    {'kind': 'type', 'path': r'$.qty'},
+                  ],
+                ),
+              );
+            }
+            if (r.url.path == '/api/v1/agreements/$_agreementId') {
+              return _j(_agreementJson(loreEnabled: false));
+            }
+            return _j({'code': 'NOT_FOUND'}, 404);
+          },
+          size: cfg.size,
+          locale: cfg.locale,
+        );
+
+        expect(errors, isEmpty, reason: 'Errors on ${cfg.label}: $errors');
+      });
+    }
+  });
+}

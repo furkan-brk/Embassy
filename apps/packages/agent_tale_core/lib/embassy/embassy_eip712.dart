@@ -6,9 +6,25 @@
 /// uses [embassyEip712Digest] to show and check what is being signed.
 library;
 
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'embassy_keccak.dart';
+
+/// Monad testnet chain id used across EmbassyRegistry v2 and EmbassyAgreements.
+const kEmbassyMonadTestnetChainId = 10143;
+
+final _walletHexRe = RegExp(r'^0x[0-9a-fA-F]{40}$');
+const _zeroAddress = '0x0000000000000000000000000000000000000000';
+
+/// True when [raw] is a 20-byte `0x`-prefixed Ethereum/Monad address.
+/// Rejects the zero address unless [allowZero] is true.
+bool isValidEmbassyWalletAddress(String raw, {bool allowZero = false}) {
+  final trimmed = raw.trim();
+  if (!_walletHexRe.hasMatch(trimmed)) return false;
+  if (!allowZero && trimmed.toLowerCase() == _zeroAddress) return false;
+  return true;
+}
 
 /// One struct field.
 class EmbassyTypedField {
@@ -276,3 +292,333 @@ Map<String, dynamic> embassyTypedData(
           e.key: e.value is BigInt ? e.value.toString() : e.value,
       },
     };
+
+/// Built EIP-712 typed-data payload plus its locally computed hashes
+/// (F-UI-20 Step 1, ADR-K02 §2.5).
+class EmbassyEip712Payload {
+  const EmbassyEip712Payload({
+    required this.domain,
+    required this.primaryType,
+    required this.fields,
+    required this.message,
+    required this.domainSeparatorHex,
+    required this.structHashHex,
+    required this.digestHex,
+  });
+
+  final EmbassyEip712Domain domain;
+  final String primaryType;
+  final List<EmbassyTypedField> fields;
+  final Map<String, Object?> message;
+  final String domainSeparatorHex;
+  final String structHashHex;
+  final String digestHex;
+
+  /// Map payload ready for `eth_signTypedData_v4`.
+  Map<String, dynamic> toTypedData() =>
+      embassyTypedData(domain, primaryType, fields, message);
+
+  /// JSON string ready for `eth_signTypedData_v4`.
+  String toJsonString() => jsonEncode(toTypedData());
+}
+
+/// Canonical EmbassyRegistry v2 EIP-712 domain (Owner operations:
+/// `RegisterNode`, `SetOfficer`, `FreezeNode`).
+EmbassyEip712Domain embassyRegistryDomain({
+  required int chainId,
+  required String verifyingContract,
+}) =>
+    EmbassyEip712Domain(
+      name: kEmbassyRegistryDomainName,
+      version: kEmbassyRegistryDomainVersion,
+      chainId: chainId,
+      verifyingContract: verifyingContract,
+    );
+
+/// Canonical EmbassyAgreements v1 EIP-712 domain (Officer operations:
+/// `ProposeAgreement`, `AgreementDecision`, `ReportApproval`, `ReportDecision`,
+/// `ManualDispute`).
+EmbassyEip712Domain embassyAgreementsDomain({
+  required int chainId,
+  required String verifyingContract,
+}) =>
+    EmbassyEip712Domain(
+      name: kEmbassyAgreementsDomainName,
+      version: kEmbassyAgreementsDomainVersion,
+      chainId: chainId,
+      verifyingContract: verifyingContract,
+    );
+
+/// Canonical AgentTaleEmbassy v1 EIP-712 domain (`BlobFetch`, `JobDecision`).
+EmbassyEip712Domain embassyBlobDomain({
+  required int chainId,
+  required String verifyingContract,
+}) =>
+    EmbassyEip712Domain(
+      name: kEmbassyBlobDomainName,
+      version: kEmbassyBlobDomainVersion,
+      chainId: chainId,
+      verifyingContract: verifyingContract,
+    );
+
+String _decimalUint(Object v) => _bigInt(v).toString();
+
+/// Validates, hashes, and builds an [EmbassyEip712Payload] for any single-struct
+/// Embassy EIP-712 message.
+EmbassyEip712Payload buildEmbassyEip712Payload(
+  EmbassyEip712Domain domain,
+  String primaryType,
+  List<EmbassyTypedField> fields,
+  Map<String, Object?> values,
+) {
+  final normalized = <String, Object?>{
+    for (final e in values.entries)
+      e.key: e.value is BigInt ? e.value.toString() : e.value,
+  };
+  final domainSep = embassyDomainSeparator(domain);
+  final structHash = embassyHashStruct(primaryType, fields, normalized);
+  final digest = embassyEip712Digest(domain, primaryType, fields, normalized);
+  return EmbassyEip712Payload(
+    domain: domain,
+    primaryType: primaryType,
+    fields: fields,
+    message: normalized,
+    domainSeparatorHex: embassyHex(domainSep),
+    structHashHex: embassyHex(structHash),
+    digestHex: embassyHex(digest),
+  );
+}
+
+/// Builds the Owner `RegisterNode` EIP-712 payload (`EmbassyRegistry.register`).
+EmbassyEip712Payload buildRegisterNodeTypedData({
+  required int chainId,
+  required String verifyingContract,
+  required String node,
+  required String owner,
+  required String encPubKey,
+  required Object nonce,
+  required Object deadline,
+}) =>
+    buildEmbassyEip712Payload(
+      embassyRegistryDomain(
+        chainId: chainId,
+        verifyingContract: verifyingContract,
+      ),
+      'RegisterNode',
+      embassyRegisterNodeFields,
+      {
+        'node': node,
+        'owner': owner,
+        'encPubKey': encPubKey,
+        'nonce': _decimalUint(nonce),
+        'deadline': _decimalUint(deadline),
+      },
+    );
+
+/// Builds the Owner `SetOfficer` EIP-712 payload (`EmbassyRegistry.setOfficer`).
+EmbassyEip712Payload buildSetOfficerTypedData({
+  required int chainId,
+  required String verifyingContract,
+  required String node,
+  required String officer,
+  required bool active,
+  required Object nonce,
+  required Object deadline,
+}) =>
+    buildEmbassyEip712Payload(
+      embassyRegistryDomain(
+        chainId: chainId,
+        verifyingContract: verifyingContract,
+      ),
+      'SetOfficer',
+      embassySetOfficerFields,
+      {
+        'node': node,
+        'officer': officer,
+        'active': active,
+        'nonce': _decimalUint(nonce),
+        'deadline': _decimalUint(deadline),
+      },
+    );
+
+/// Builds the Owner `FreezeNode` EIP-712 payload (`EmbassyRegistry.freezeNode`).
+EmbassyEip712Payload buildFreezeNodeTypedData({
+  required int chainId,
+  required String verifyingContract,
+  required String node,
+  required Object nonce,
+  required Object deadline,
+}) =>
+    buildEmbassyEip712Payload(
+      embassyRegistryDomain(
+        chainId: chainId,
+        verifyingContract: verifyingContract,
+      ),
+      'FreezeNode',
+      embassyFreezeNodeFields,
+      {
+        'node': node,
+        'nonce': _decimalUint(nonce),
+        'deadline': _decimalUint(deadline),
+      },
+    );
+
+/// Builds the Officer `ProposeAgreement` EIP-712 payload.
+EmbassyEip712Payload buildProposeAgreementTypedData({
+  required int chainId,
+  required String verifyingContract,
+  required String agreementId,
+  required String requester,
+  required String provider,
+  required String templateHash,
+  required String termsHash,
+  required Object validUntil,
+  required int maxRuns,
+  required Object deadline,
+}) =>
+    buildEmbassyEip712Payload(
+      embassyAgreementsDomain(
+        chainId: chainId,
+        verifyingContract: verifyingContract,
+      ),
+      'ProposeAgreement',
+      embassyProposeAgreementFields,
+      {
+        'agreementId': agreementId,
+        'requester': requester,
+        'provider': provider,
+        'templateHash': templateHash,
+        'termsHash': termsHash,
+        'validUntil': _decimalUint(validUntil),
+        'maxRuns': maxRuns,
+        'deadline': _decimalUint(deadline),
+      },
+    );
+
+/// Builds the Officer `AgreementDecision` EIP-712 payload.
+EmbassyEip712Payload buildAgreementDecisionTypedData({
+  required int chainId,
+  required String verifyingContract,
+  required String agreementId,
+  required String termsHash,
+  required int decision,
+  required Object deadline,
+}) =>
+    buildEmbassyEip712Payload(
+      embassyAgreementsDomain(
+        chainId: chainId,
+        verifyingContract: verifyingContract,
+      ),
+      'AgreementDecision',
+      embassyAgreementDecisionFields,
+      {
+        'agreementId': agreementId,
+        'termsHash': termsHash,
+        'decision': decision,
+        'deadline': _decimalUint(deadline),
+      },
+    );
+
+/// Builds the Officer `ReportApproval` EIP-712 payload (`anchorReport`).
+EmbassyEip712Payload buildReportApprovalTypedData({
+  required int chainId,
+  required String verifyingContract,
+  required String agreementId,
+  required String reportId,
+  required String contentHash,
+  required Object deadline,
+}) =>
+    buildEmbassyEip712Payload(
+      embassyAgreementsDomain(
+        chainId: chainId,
+        verifyingContract: verifyingContract,
+      ),
+      'ReportApproval',
+      embassyReportApprovalFields,
+      {
+        'agreementId': agreementId,
+        'reportId': reportId,
+        'contentHash': contentHash,
+        'deadline': _decimalUint(deadline),
+      },
+    );
+
+/// Builds the Officer off-chain `ReportDecision` EIP-712 payload.
+EmbassyEip712Payload buildReportDecisionTypedData({
+  required int chainId,
+  required String verifyingContract,
+  required String agreementId,
+  required String reportId,
+  required String contentHash,
+  required int decision,
+  required String reasonHash,
+  required Object deadline,
+}) =>
+    buildEmbassyEip712Payload(
+      embassyAgreementsDomain(
+        chainId: chainId,
+        verifyingContract: verifyingContract,
+      ),
+      'ReportDecision',
+      embassyReportDecisionFields,
+      {
+        'agreementId': agreementId,
+        'reportId': reportId,
+        'contentHash': contentHash,
+        'decision': decision,
+        'reasonHash': reasonHash,
+        'deadline': _decimalUint(deadline),
+      },
+    );
+
+/// Builds the Officer `ManualDispute` EIP-712 payload.
+EmbassyEip712Payload buildManualDisputeTypedData({
+  required int chainId,
+  required String verifyingContract,
+  required String agreementId,
+  required String reportId,
+  required String reasonHash,
+  required Object deadline,
+}) =>
+    buildEmbassyEip712Payload(
+      embassyAgreementsDomain(
+        chainId: chainId,
+        verifyingContract: verifyingContract,
+      ),
+      'ManualDispute',
+      embassyManualDisputeFields,
+      {
+        'agreementId': agreementId,
+        'reportId': reportId,
+        'reasonHash': reasonHash,
+        'deadline': _decimalUint(deadline),
+      },
+    );
+
+/// Builds the Officer `JobDecision` EIP-712 payload.
+EmbassyEip712Payload buildJobDecisionTypedData({
+  required int chainId,
+  required String verifyingContract,
+  required String recipient,
+  required Object jobId,
+  required bool approve,
+  required int reasonCode,
+  required String reasonHash,
+  required Object deadline,
+}) =>
+    buildEmbassyEip712Payload(
+      embassyBlobDomain(
+        chainId: chainId,
+        verifyingContract: verifyingContract,
+      ),
+      'JobDecision',
+      embassyJobDecisionFields,
+      {
+        'recipient': recipient,
+        'jobId': _decimalUint(jobId),
+        'approve': approve,
+        'reasonCode': reasonCode,
+        'reasonHash': reasonHash,
+        'deadline': _decimalUint(deadline),
+      },
+    );

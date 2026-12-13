@@ -22,17 +22,21 @@ class NodePage {
 const kNodePages = [
   NodePage('/dashboard', {NodeRole.owner, NodeRole.operator}),
   NodePage('/tools', {NodeRole.operator}),
+  NodePage('/approvals', {NodeRole.officer}),
   NodePage(
     '/agreements',
     {NodeRole.operator, NodeRole.officer, NodeRole.auditor},
   ),
   NodePage('/runs', {NodeRole.operator, NodeRole.officer, NodeRole.auditor}),
+  NodePage('/delivery', {NodeRole.operator, NodeRole.officer}),
+  NodePage('/links-jobs', {NodeRole.operator, NodeRole.officer}),
   NodePage('/audit', {
     NodeRole.owner,
     NodeRole.operator,
     NodeRole.officer,
     NodeRole.auditor,
   }),
+  NodePage('/settings', {NodeRole.owner, NodeRole.operator}),
 ];
 
 String nodePageLabel(BuildContext context, String path) {
@@ -40,9 +44,13 @@ String nodePageLabel(BuildContext context, String path) {
   return switch (path) {
     '/dashboard' => l.embassyNodeNavDashboard,
     '/tools' => l.embassyNodeNavTools,
+    '/approvals' => l.embassyNodeNavApprovals,
     '/agreements' => l.embassyNodeNavAgreements,
     '/runs' => l.embassyNodeNavRuns,
+    '/delivery' => l.embassyNodeNavDelivery,
+    '/links-jobs' => l.embassyNodeNavLinksJobs,
     '/audit' => l.embassyNodeNavAudit,
+    '/settings' => l.embassyNodeNavSettings,
     _ => path,
   };
 }
@@ -60,7 +68,17 @@ class NodeShell extends StatelessWidget {
       for (final p in kNodePages)
         if (p.openFor(s.roles)) p,
     ];
-    final selected = pages.indexWhere((p) => location.startsWith(p.path));
+    final selected = pages.indexWhere(
+      (p) =>
+          location.startsWith(p.path) ||
+          (p.path == '/delivery' &&
+              (location.startsWith('/outbox') ||
+                  location.startsWith('/inbound'))) ||
+          (p.path == '/links-jobs' &&
+              (location.startsWith('/links') ||
+                  location.startsWith('/jobs'))) ||
+          (p.path == '/settings' && location.startsWith('/officers')),
+    );
     final c = context.colors;
     final who = '${shortAddress(s.address ?? '')} · '
         '${nodeRolesLabel(context, s.roles)}';
@@ -98,6 +116,7 @@ class NodeShell extends StatelessWidget {
             ],
           ),
         ),
+        NodeReconnectBanner(stream: scope.events),
         Expanded(child: child),
       ],
     );

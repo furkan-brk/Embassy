@@ -8,12 +8,19 @@ import '../service/node/node_event_stream.dart';
 import '../service/node/node_session.dart';
 import 'screen/node/node_agreement_detail_screen.dart';
 import 'screen/node/node_agreements_screen.dart';
+import 'screen/node/node_approval_detail_screen.dart';
+import 'screen/node/node_approvals_screen.dart';
 import 'screen/node/node_audit_screen.dart';
 import 'screen/node/node_dashboard_screen.dart';
+import 'screen/node/node_delivery_screen.dart';
+import 'screen/node/node_inbound_detail_screen.dart';
+import 'screen/node/node_links_jobs_screen.dart';
 import 'screen/node/node_login_screen.dart';
+import 'screen/node/node_officers_screen.dart';
 import 'screen/node/node_propose_screen.dart';
 import 'screen/node/node_run_detail_screen.dart';
 import 'screen/node/node_runs_screen.dart';
+import 'screen/node/node_settings_screen.dart';
 import 'screen/node/node_setup_screen.dart';
 import 'screen/node/node_tools_screen.dart';
 import 'widget/node/node_shell.dart';
@@ -21,6 +28,16 @@ import 'widget/node/node_shell.dart';
 /// Which routes a role set may open; the gateway enforces the same matrix.
 bool nodeRouteAllowed(String path, Set<NodeRole> roles) {
   if (path.startsWith('/setup')) return roles.contains(NodeRole.owner);
+  if (path.startsWith('/officers')) {
+    return roles.contains(NodeRole.owner) || roles.contains(NodeRole.operator);
+  }
+  if (path.startsWith('/outbox') ||
+      path.startsWith('/inbound') ||
+      path.startsWith('/links') ||
+      path.startsWith('/jobs')) {
+    return roles.contains(NodeRole.operator) ||
+        roles.contains(NodeRole.officer);
+  }
   for (final p in kNodePages) {
     if (path.startsWith(p.path)) return p.openFor(roles);
   }
@@ -67,6 +84,18 @@ GoRouter buildNodeRouter(NodeSession session) => GoRouter(
               builder: (_, __) => const NodeToolsScreen(),
             ),
             GoRoute(
+              path: '/approvals',
+              builder: (_, __) => const NodeApprovalsScreen(),
+              routes: [
+                GoRoute(
+                  path: ':id',
+                  builder: (_, state) => NodeApprovalDetailScreen(
+                    id: state.pathParameters['id'] ?? '',
+                  ),
+                ),
+              ],
+            ),
+            GoRoute(
               path: '/audit',
               builder: (_, __) => const NodeAuditScreen(),
             ),
@@ -103,14 +132,56 @@ GoRouter buildNodeRouter(NodeSession session) => GoRouter(
                 ),
               ],
             ),
+            GoRoute(
+              path: '/delivery',
+              builder: (_, __) => const NodeDeliveryScreen(),
+            ),
+            GoRoute(
+              path: '/outbox',
+              builder: (_, __) => const NodeDeliveryScreen(),
+            ),
+            GoRoute(
+              path: '/inbound',
+              builder: (_, __) => const NodeDeliveryScreen(initialTab: 1),
+              routes: [
+                GoRoute(
+                  path: ':id',
+                  builder: (_, state) => NodeInboundDetailScreen(
+                    id: state.pathParameters['id'] ?? '',
+                  ),
+                ),
+              ],
+            ),
+            GoRoute(
+              path: '/links-jobs',
+              builder: (_, __) => const NodeLinksJobsScreen(),
+            ),
+            GoRoute(
+              path: '/links',
+              builder: (_, __) => const NodeLinksJobsScreen(),
+            ),
+            GoRoute(
+              path: '/jobs',
+              builder: (_, __) => const NodeLinksJobsScreen(initialTab: 1),
+            ),
+            GoRoute(
+              path: '/settings',
+              builder: (_, __) => const NodeSettingsScreen(),
+            ),
+            GoRoute(
+              path: '/officers',
+              builder: (_, __) => const NodeOfficersScreen(),
+            ),
           ],
         ),
       ],
     );
 
-/// Starts the live stream while signed in, stops it on sign-out.
+/// Starts the live stream while signed in, stops it on sign-out (clearing
+/// Last-Event-ID so a subsequent login starts with its own role cursor).
 void bindNodeEvents(NodeSession session, NodeEventStream events) {
-  void sync() => session.signedIn ? events.start() : events.stop();
+  void sync() =>
+      session.signedIn ? events.start() : events.stop(clearCursor: true);
   session.addListener(sync);
   sync();
 }

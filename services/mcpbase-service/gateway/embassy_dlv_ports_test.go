@@ -53,14 +53,49 @@ func TestRequesterCanDownloadWithoutRunner(t *testing.T) {
 func (fakeInbound) InboundReports(context.Context, int) ([]embassyfed.InboundReport, error) {
 	ok := true
 	return []embassyfed.InboundReport{{ReportID: "ab", AgreementID: "cd", Status: embassyfed.InboundVerified, SchemaOK: &ok,
-		AckJSON: `{"status":"verified","format":"json"}`}}, nil
+		LoreStatus: "indexed", AckJSON: `{"status":"verified","format":"json"}`}}, nil
 }
 
 func (fakeInbound) Inbound(_ context.Context, id string) (embassyfed.InboundReport, error) {
 	if id == "missing" {
 		return embassyfed.InboundReport{}, embassyports.ErrNotFound
 	}
-	return embassyfed.InboundReport{ReportID: id, Status: embassyfed.InboundDisputed, AckJSON: `{"status":"disputed"}`}, nil
+	return embassyfed.InboundReport{ReportID: id, Status: embassyfed.InboundDisputed, LoreStatus: "removed", AckJSON: `{"status":"disputed"}`}, nil
+}
+
+type fakeDisputeInbound struct {
+	fakeInbound
+	gotSig string
+}
+
+func (f *fakeDisputeInbound) ManualDispute(_ context.Context, _, _, _ string, _ int64, sig string) (map[string]any, error) {
+	f.gotSig = sig
+	return map[string]any{"status": "pending", "taskId": "task-1"}, nil
+}
+
+func TestDeliveryPort_LoreStatusAndDisputeOfficerSig(t *testing.T) {
+	ctx := context.Background()
+	inb := &fakeDisputeInbound{}
+	ports := NewEmbassyPorts(EmbassyPortsConfig{Inbound: inb})
+
+	list, err := ports.Delivery.ListInbound(ctx)
+	if err != nil {
+		t.Fatalf("ListInbound: %v", err)
+	}
+	rows := list["reports"].([]map[string]any)
+	if len(rows) != 1 || rows[0]["loreStatus"] != "indexed" {
+		t.Fatalf("expected loreStatus=indexed in ListInbound, got %+v", rows)
+	}
+	one, err := ports.Delivery.GetInbound(ctx, "ff")
+	if err != nil || one["loreStatus"] != "removed" {
+		t.Fatalf("expected loreStatus=removed in GetInbound, got %+v %v", one, err)
+	}
+	res, err := ports.Delivery.DisputeInbound(ctx, "0xoff", "ff", map[string]any{
+		"reason": "schema violation", "deadline": float64(1799000000), "officer_sig": "0xsig",
+	})
+	if err != nil || res["status"] != "pending" || inb.gotSig != "0xsig" {
+		t.Fatalf("DisputeInbound officer_sig fallback: %+v %v sig=%q", res, err, inb.gotSig)
+	}
 }
 
 // F-DLV-02/03 on the dashboard: an agreement report decision answers the

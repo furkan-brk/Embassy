@@ -1,18 +1,17 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:agent_tale_core/embassy/embassy_eip712.dart';
 import 'package:agent_tale_core/embassy/embassy_keccak.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'fixtures/embassy_eip712_vectors.dart';
+
 // F-DLV-02 / ADR-K02 §2.5: Dart hashes every Embassy EIP-712 message exactly
-// as ethers (contracts/test/vectors/eip712.json) and Go do.
+// as ethers (contracts/test/vectors/eip712.json) and Go do. The vectors are
+// embedded (no dart:io) so this also runs with `--platform chrome`, where
+// the Keccak 32-bit lane code actually matters.
 void main() {
-  final file = jsonDecode(
-    File(
-      '../../../contracts/test/vectors/eip712.json',
-    ).readAsStringSync(),
-  ) as Map<String, dynamic>;
+  final file = jsonDecode(kEmbassyEip712VectorsJson) as Map<String, dynamic>;
 
   test('keccak256 known answers', () {
     expect(
@@ -179,5 +178,213 @@ void main() {
       }),
       throwsArgumentError,
     );
+  });
+
+  group('F-UI-20 high-level typed-data builders match eip712.json vectors', () {
+    final byName = <String, Map<String, dynamic>>{
+      for (final v in file['vectors'] as List<dynamic>)
+        (v as Map<String, dynamic>)['name'] as String: v,
+    };
+
+    void expectMatchesVector(EmbassyEip712Payload got, String vectorName) {
+      final v = byName[vectorName]!;
+      expect(got.primaryType, v['primaryType'], reason: vectorName);
+      expect(got.domainSeparatorHex, v['domainSeparator'], reason: vectorName);
+      expect(got.structHashHex, v['structHash'], reason: vectorName);
+      expect(got.digestHex, v['digest'], reason: vectorName);
+      final decoded = jsonDecode(got.toJsonString()) as Map<String, dynamic>;
+      expect(decoded['primaryType'], v['primaryType'], reason: vectorName);
+      expect(decoded['domain'], v['domain'], reason: vectorName);
+      expect(decoded['message'], v['message'], reason: vectorName);
+    }
+
+    test('Owner builders: RegisterNode, SetOfficer (add/remove), FreezeNode',
+        () {
+      final reg = byName['register_node']!;
+      final regMsg = reg['message'] as Map<String, dynamic>;
+      final regDom = reg['domain'] as Map<String, dynamic>;
+      expectMatchesVector(
+        buildRegisterNodeTypedData(
+          chainId: regDom['chainId'] as int,
+          verifyingContract: regDom['verifyingContract'] as String,
+          node: regMsg['node'] as String,
+          owner: regMsg['owner'] as String,
+          encPubKey: regMsg['encPubKey'] as String,
+          nonce: BigInt.zero,
+          deadline: BigInt.parse(regMsg['deadline'] as String),
+        ),
+        'register_node',
+      );
+
+      for (final name in ['set_officer_add', 'set_officer_remove']) {
+        final v = byName[name]!;
+        final m = v['message'] as Map<String, dynamic>;
+        final d = v['domain'] as Map<String, dynamic>;
+        expectMatchesVector(
+          buildSetOfficerTypedData(
+            chainId: d['chainId'] as int,
+            verifyingContract: d['verifyingContract'] as String,
+            node: m['node'] as String,
+            officer: m['officer'] as String,
+            active: m['active'] as bool,
+            nonce: int.parse(m['nonce'] as String),
+            deadline: m['deadline'] as String,
+          ),
+          name,
+        );
+      }
+
+      final frz = byName['freeze_node']!;
+      final frzMsg = frz['message'] as Map<String, dynamic>;
+      final frzDom = frz['domain'] as Map<String, dynamic>;
+      expectMatchesVector(
+        buildFreezeNodeTypedData(
+          chainId: frzDom['chainId'] as int,
+          verifyingContract: frzDom['verifyingContract'] as String,
+          node: frzMsg['node'] as String,
+          nonce: int.parse(frzMsg['nonce'] as String),
+          deadline: int.parse(frzMsg['deadline'] as String),
+        ),
+        'freeze_node',
+      );
+    });
+
+    test('Officer builders: Agreement, Report, Dispute, and Job decisions', () {
+      final prop = byName['propose_agreement']!;
+      final pm = prop['message'] as Map<String, dynamic>;
+      final pd = prop['domain'] as Map<String, dynamic>;
+      expectMatchesVector(
+        buildProposeAgreementTypedData(
+          chainId: pd['chainId'] as int,
+          verifyingContract: pd['verifyingContract'] as String,
+          agreementId: pm['agreementId'] as String,
+          requester: pm['requester'] as String,
+          provider: pm['provider'] as String,
+          templateHash: pm['templateHash'] as String,
+          termsHash: pm['termsHash'] as String,
+          validUntil: pm['validUntil'] as String,
+          maxRuns: pm['maxRuns'] as int,
+          deadline: pm['deadline'] as String,
+        ),
+        'propose_agreement',
+      );
+
+      for (final name in [
+        'agreement_decision_accept',
+        'agreement_decision_reject',
+        'agreement_decision_cancel',
+        'agreement_decision_request_cancellation',
+      ]) {
+        final v = byName[name]!;
+        final m = v['message'] as Map<String, dynamic>;
+        final d = v['domain'] as Map<String, dynamic>;
+        expectMatchesVector(
+          buildAgreementDecisionTypedData(
+            chainId: d['chainId'] as int,
+            verifyingContract: d['verifyingContract'] as String,
+            agreementId: m['agreementId'] as String,
+            termsHash: m['termsHash'] as String,
+            decision: m['decision'] as int,
+            deadline: m['deadline'] as String,
+          ),
+          name,
+        );
+      }
+
+      final app = byName['report_approval']!;
+      final am = app['message'] as Map<String, dynamic>;
+      final ad = app['domain'] as Map<String, dynamic>;
+      expectMatchesVector(
+        buildReportApprovalTypedData(
+          chainId: ad['chainId'] as int,
+          verifyingContract: ad['verifyingContract'] as String,
+          agreementId: am['agreementId'] as String,
+          reportId: am['reportId'] as String,
+          contentHash: am['contentHash'] as String,
+          deadline: am['deadline'] as String,
+        ),
+        'report_approval',
+      );
+
+      for (final name in [
+        'report_decision_reject',
+        'report_decision_reject_rerun',
+      ]) {
+        final v = byName[name]!;
+        final m = v['message'] as Map<String, dynamic>;
+        final d = v['domain'] as Map<String, dynamic>;
+        expectMatchesVector(
+          buildReportDecisionTypedData(
+            chainId: d['chainId'] as int,
+            verifyingContract: d['verifyingContract'] as String,
+            agreementId: m['agreementId'] as String,
+            reportId: m['reportId'] as String,
+            contentHash: m['contentHash'] as String,
+            decision: m['decision'] as int,
+            reasonHash: m['reasonHash'] as String,
+            deadline: m['deadline'] as String,
+          ),
+          name,
+        );
+      }
+
+      final disp = byName['manual_dispute']!;
+      final dm = disp['message'] as Map<String, dynamic>;
+      final dd = disp['domain'] as Map<String, dynamic>;
+      expectMatchesVector(
+        buildManualDisputeTypedData(
+          chainId: dd['chainId'] as int,
+          verifyingContract: dd['verifyingContract'] as String,
+          agreementId: dm['agreementId'] as String,
+          reportId: dm['reportId'] as String,
+          reasonHash: dm['reasonHash'] as String,
+          deadline: dm['deadline'] as String,
+        ),
+        'manual_dispute',
+      );
+
+      for (final name in ['job_decision_approve', 'job_decision_reject']) {
+        final v = byName[name]!;
+        final m = v['message'] as Map<String, dynamic>;
+        final d = v['domain'] as Map<String, dynamic>;
+        expectMatchesVector(
+          buildJobDecisionTypedData(
+            chainId: d['chainId'] as int,
+            verifyingContract: d['verifyingContract'] as String,
+            recipient: m['recipient'] as String,
+            jobId: m['jobId'] as String,
+            approve: m['approve'] as bool,
+            reasonCode: m['reasonCode'] as int,
+            reasonHash: m['reasonHash'] as String,
+            deadline: m['deadline'] as String,
+          ),
+          name,
+        );
+      }
+    });
+
+    test('wallet address validator rejects malformed and zero addresses', () {
+      expect(
+        isValidEmbassyWalletAddress(
+          '0x3762ec0Df9eD163E5Ffb7a7b2C60c0b14bf6be57',
+        ),
+        isTrue,
+      );
+      expect(
+        isValidEmbassyWalletAddress(
+          '0x0000000000000000000000000000000000000000',
+        ),
+        isFalse,
+      );
+      expect(
+        isValidEmbassyWalletAddress(
+          '0x0000000000000000000000000000000000000000',
+          allowZero: true,
+        ),
+        isTrue,
+      );
+      expect(isValidEmbassyWalletAddress('0x1234'), isFalse);
+      expect(isValidEmbassyWalletAddress('not-an-address'), isFalse);
+    });
   });
 }

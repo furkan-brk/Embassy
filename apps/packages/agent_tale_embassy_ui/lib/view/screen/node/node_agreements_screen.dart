@@ -1,8 +1,6 @@
-// Agreements page (F-UI-07..09): the agreements this node is party to with
-// a status filter and live refresh, the partner nodes and the report
+// Agreements page (F-UI-07..09, F-UI-18): the agreements this node is party to
+// with a status filter and live SSE refresh, the partner nodes and the report
 // templates. Officers propose from here.
-import 'dart:async';
-
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../../model/node/node_fed_models.dart';
 import '../../../model/node/node_models.dart';
 import '../../../service/node/node_api_fed.dart';
+import '../../../service/node/node_event_stream.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_agreement_widgets.dart';
 import '../../widget/node/node_partner_widgets.dart';
@@ -27,26 +26,24 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
   String _status = '';
   List<NodeAgreement>? _list;
   NodeError? _error;
-  StreamSubscription<NodeEvent>? _sub;
-  Timer? _debounce;
+  NodeLiveRefresher? _live;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_sub == null) {
-      _sub = NodeScope.of(context).events.events.listen((e) {
-        if (!e.type.startsWith('agreement')) return;
-        _debounce?.cancel();
-        _debounce = Timer(const Duration(seconds: 1), _load);
-      });
+    if (_live == null) {
+      _live = NodeLiveRefresher(
+        stream: NodeScope.of(context).events,
+        matches: (e) => e.type.startsWith('agreement'),
+        onRefresh: _load,
+      );
       _load();
     }
   }
 
   @override
   void dispose() {
-    _sub?.cancel();
-    _debounce?.cancel();
+    _live?.cancel();
     super.dispose();
   }
 

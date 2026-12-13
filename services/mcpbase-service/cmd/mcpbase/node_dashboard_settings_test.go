@@ -2,6 +2,9 @@ package main
 
 import (
 	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"testing"
 
@@ -15,12 +18,15 @@ func TestDashboardSettingsLoadAfterRestart(t *testing.T) {
 	t.Setenv("LLM_MODEL", "old")
 	t.Setenv("LLM_PROVIDER", "")
 	t.Setenv("LLM_BASE_URL", "")
+	t.Setenv("LLM_CLOUD_ENABLED", "")
+	t.Setenv("EMBASSY_LLM_CLOUD_ENABLED", "")
 	t.Setenv("ALLOWED_TOOL_CIDRS", "10.0.0.0/8")
 	t.Setenv(toolClassEnv, "")
 	t.Setenv(pushEnabledEnv, "")
 	ctx := context.Background()
+	audit := gateway.NewMemoryAuditRecorder()
 	port := &dashboardNodePort{
-		node:   &nodeAPI{stateDir: dir, audit: gateway.NewMemoryAuditRecorder()},
+		node:   &nodeAPI{stateDir: dir, audit: audit},
 		config: embassy.Config{LLMModel: "old", LLMBaseURL: "https://user:secret@host.example/v1?token=private"},
 	}
 	got, err := port.UpdateSettings(ctx, "operator", map[string]any{
@@ -33,6 +39,17 @@ func TestDashboardSettingsLoadAfterRestart(t *testing.T) {
 	model := got["llm"].(map[string]any)
 	if model["model"] != "old" || model["baseUrl"] != "https://host.example/v1" || !dashboardPushEnabled() {
 		t.Fatalf("running config changed or exposed credentials: %+v", got)
+	}
+	if model["cloudEnabled"] != false || model["credentialLocked"] != false {
+		t.Fatalf("expected cloudEnabled=false and credentialLocked=false, got %+v", model)
+	}
+	notifs := got["notifications"].(map[string]any)
+	if notifs["emailSupported"] != false {
+		t.Fatalf("expected emailSupported=false, got %+v", notifs)
+	}
+	if events := audit.Events(); len(events) != 1 || events[0].EventType != gateway.AuditEventNodeSettingsUpdated ||
+		events[0].PayloadRefs["default_data_class"] != "internal" || events[0].PayloadRefs["push_enabled"] != "false" {
+		t.Fatalf("unexpected audit events: %+v", events)
 	}
 	if _, err := port.UpdateSettings(ctx, "operator", map[string]any{"cidrs": []string{"invalid"}}); err == nil {
 		t.Fatal("invalid CIDR was accepted")
@@ -49,5 +66,170 @@ func TestDashboardSettingsLoadAfterRestart(t *testing.T) {
 	if embassy.ConfigFromEnv().LLMModel != "next" || dashboardPushEnabled() ||
 		os.Getenv("ALLOWED_TOOL_CIDRS") != "192.0.2.0/24" || os.Getenv(toolClassEnv) != "internal" {
 		t.Fatal("saved settings did not take effect on reload")
+	}
+}
+
+func TestDashboardSettingsCloudOptInAndReload(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("STATE_DIR", dir)
+	t.Setenv("LLM_CLOUD_ENABLED", "")
+	t.Setenv("EMBASSY_LLM_CLOUD_ENABLED", "")
+	t.Setenv("LLM_API_KEY", "")
+	t.Setenv("EMBASSY_LLM_API_KEY", "")
+	t.Setenv("CLAUDE_API_KEY", "")
+	t.Setenv("ANTHROPIC_API_KEY", "")
+
+	ctx := context.Background()
+	audit := gateway.NewMemoryAuditRecorder()
+	port := &dashboardNodePort{
+		node:   &nodeAPI{stateDir: dir, audit: audit},
+		config: embassy.Config{LLMProvider: "ollama", LLMBaseURL: "http://ollama:11434/v1", LLMModel: "phi-3.5-mini"},
+	}
+
+	// Cloud provider without explicit opt-in is refused.
+	if _, err := port.UpdateSettings(ctx, "operator", map[string]any{
+		"llm": map[string]any{"provider": "anthropic", "model": "sonnet"},
+	}); err == nil {
+		t.Fatal("cloud provider accepted without cloudEnabled opt-in")
+	}
+
+	// Cloud provider WITH explicit cloudEnabled=true persists and records audit ref.
+	if _, err := port.UpdateSettings(ctx, "operator", map[string]any{
+		"llm": map[string]any{"provider": "anthropic", "model": "sonnet", "cloudEnabled": true},
+	}); err != nil {
+		t.Fatalf("expected cloud opt-in save to succeed, got %v", err)
+	}
+	events := audit.Events()
+	if len(events) == 0 || events[len(events)-1].PayloadRefs["cloud_llm_enabled"] != "true" {
+		t.Fatalf("expected cloud_llm_enabled=true audit ref, got %+v", events)
+	}
+
+	// Disabling cloudEnabled without leaving anthropic is rejected so restart stays valid.
+	if _, err := port.UpdateSettings(ctx, "operator", map[string]any{
+		"llm": map[string]any{"cloudEnabled": false},
+	}); err == nil {
+		t.Fatal("expected disabling cloudEnabled while provider=anthropic to fail")
+	}
+
+	// Reload applies EMBASSY_LLM_CLOUD_ENABLED=true.
+	if err := loadDashboardOverrides(); err != nil {
+		t.Fatalf("loadDashboardOverrides: %v", err)
+	}
+	if !cloudOptIn() {
+		t.Fatal("expected cloudOptIn()=true after reload")
+	}
+
+	// Switching back to local provider + cloudEnabled=false succeeds cleanly.
+	if _, err := port.UpdateSettings(ctx, "operator", map[string]any{
+		"llm": map[string]any{"provider": "ollama", "baseUrl": "http://ollama:11434/v1", "cloudEnabled": false},
+	}); err != nil {
+		t.Fatalf("expected reverting to local ollama to succeed, got %v", err)
+	}
+}
+
+func TestDashboardSettingsTestLLM(t *testing.T) {
+	t.Setenv("LLM_CLOUD_ENABLED", "")
+	t.Setenv("EMBASSY_LLM_CLOUD_ENABLED", "")
+	t.Setenv("LLM_API_KEY", "")
+	t.Setenv("EMBASSY_LLM_API_KEY", "")
+	t.Setenv("CLAUDE_API_KEY", "")
+	t.Setenv("ANTHROPIC_API_KEY", "")
+
+	var status int
+	var payload string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/models" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(payload))
+	}))
+	defer srv.Close()
+
+	ctx := context.Background()
+	port := &dashboardNodePort{
+		node:   &nodeAPI{stateDir: t.TempDir(), audit: gateway.NewMemoryAuditRecorder()},
+		config: embassy.Config{LLMProvider: "ollama", LLMBaseURL: srv.URL + "/v1", LLMModel: "phi-3.5-mini"},
+	}
+
+	// 1. Healthy OpenAI-compatible /models response with matching model.
+	status = http.StatusOK
+	payload = `{"data":[{"id":"phi-3.5-mini"},{"id":"llama3.1:8b"}]}`
+	res, err := port.TestLLM(ctx, "operator", map[string]any{
+		"provider": "ollama",
+		"baseUrl":  srv.URL + "/v1",
+		"model":    "phi-3.5-mini",
+	})
+	if err != nil {
+		t.Fatalf("TestLLM ok: %v", err)
+	}
+	if res["ok"] != true || res["modelFound"] != true {
+		t.Fatalf("expected ok=true, modelFound=true, got %+v", res)
+	}
+
+	// 2. Reachable endpoint, model not listed.
+	res, err = port.TestLLM(ctx, "operator", map[string]any{
+		"provider": "ollama",
+		"baseUrl":  srv.URL + "/v1",
+		"model":    "missing-model",
+	})
+	if err != nil || res["ok"] != true || res["modelFound"] != false {
+		t.Fatalf("expected ok=true modelFound=false, got %+v err=%v", res, err)
+	}
+
+	// 3. Stub mode succeeds locally without network.
+	res, err = port.TestLLM(ctx, "operator", map[string]any{
+		"provider": "stub",
+		"model":    "stub-model",
+	})
+	if err != nil || res["ok"] != true || res["provider"] != "stub" {
+		t.Fatalf("stub TestLLM = %+v, %v", res, err)
+	}
+
+	// 4. 401 returns degraded AUTH_FAILED result.
+	status = http.StatusUnauthorized
+	payload = `{"error":"unauthorized"}`
+	res, err = port.TestLLM(ctx, "operator", map[string]any{
+		"provider": "openai-compat",
+		"baseUrl":  srv.URL + "/v1",
+	})
+	if err != nil || res["ok"] != false || res["code"] != gateway.ErrCodeAuthFailed {
+		t.Fatalf("401 TestLLM = %+v, %v", res, err)
+	}
+
+	// 5. 500 maps to catalogue LLM_UNREACHABLE.
+	status = http.StatusInternalServerError
+	payload = `boom`
+	if _, err := port.TestLLM(ctx, "operator", map[string]any{
+		"provider": "ollama",
+		"baseUrl":  srv.URL + "/v1",
+	}); !errors.Is(err, gateway.ErrLLMUnreachable) {
+		t.Fatalf("500 TestLLM err = %v, want ErrLLMUnreachable", err)
+	}
+
+	// 6. Cloud endpoint refused without opt-in.
+	if _, err := port.TestLLM(ctx, "operator", map[string]any{
+		"provider": "openai",
+		"baseUrl":  "https://api.openai.com/v1",
+	}); err == nil {
+		t.Fatal("expected cloud TestLLM without opt-in to be refused")
+	}
+
+	// 7. Link-local metadata IP blocked as SSRF_BLOCKED.
+	if _, err := port.TestLLM(ctx, "operator", map[string]any{
+		"provider": "openai-compat",
+		"baseUrl":  "http://169.254.169.254/latest",
+	}); !errors.Is(err, gateway.ErrSSRFBlocked) {
+		t.Fatalf("metadata IP TestLLM err = %v, want ErrSSRFBlocked", err)
+	}
+
+	// 8. Deployment credential lock blocks probing a redirected baseUrl.
+	t.Setenv("EMBASSY_LLM_API_KEY", "secret-key")
+	if _, err := port.TestLLM(ctx, "operator", map[string]any{
+		"baseUrl": "http://127.0.0.1:1/v1",
+	}); err == nil {
+		t.Fatal("expected TestLLM to refuse baseUrl redirect when deployment credential is configured")
 	}
 }

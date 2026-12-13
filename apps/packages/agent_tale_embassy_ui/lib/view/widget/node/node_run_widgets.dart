@@ -1,5 +1,7 @@
 // Run pieces of the node app (F-UI-12): state, list rows, the value-free
 // tool trace, the dry-run verdict and the agent binding form.
+import 'dart:async';
+
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -20,11 +22,14 @@ String nodeRunStateLabel(BuildContext context, String state) {
   return switch (state) {
     'running' => l.embassyRunStateRunning,
     'pending_approval' => l.embassyRunStatePending,
+    'anchoring' => l.embassyRunStateAnchoring,
     'approved' => l.embassyRunStateApproved,
-    'anchoring' || 'delivering' => l.embassyRunStateDelivering,
+    'delivering' => l.embassyRunStateDelivering,
     'delivered' => l.embassyRunStateDelivered,
     'rejected' => l.embassyRunStateRejected,
     'failed' || 'dead' => l.embassyRunStateFailed,
+    'void' => l.embassyRunStateVoid,
+    'tampered' => l.embassyRunStateTampered,
     'dry_run' => l.embassyRunStateDryRun,
     _ => state,
   };
@@ -37,7 +42,8 @@ Color nodeRunStateColor(AppColors c, String state) => switch (state) {
       'anchoring' ||
       'delivering' =>
         c.warning,
-      'failed' || 'dead' || 'rejected' => c.error,
+      'failed' || 'dead' || 'rejected' || 'tampered' => c.error,
+      'void' => c.textM,
       _ => c.textM,
     };
 
@@ -89,6 +95,93 @@ class NodeRunRow extends StatelessWidget {
       ].join(' · '),
       trailing: NodeRunStatePill(r),
       onTap: onTap,
+    );
+  }
+}
+
+String nodeRunLiveEventLabel(BuildContext context, NodeEvent e) {
+  final l = context.l10n;
+  return switch (e.type) {
+    'run.started' => l.embassyRunLiveEventStarted,
+    'run.turn' => l.embassyRunLiveEventTurn,
+    'report.validated' => l.embassyRunLiveEventValidated,
+    'run.finished' => l.embassyRunLiveEventFinished,
+    'run.failed' => l.embassyRunLiveEventFailed,
+    'report.pending' => l.embassyRunLiveEventPending,
+    'report.decided' => l.embassyRunLiveEventDecided,
+    'report.anchored' => l.embassyRunLiveEventAnchored,
+    final t when t.startsWith('delivery') => l.embassyRunLiveEventDelivery,
+    _ => e.type,
+  };
+}
+
+/// Content-free live SSE progress timeline for a running or recently updated
+/// agent run (F-UI-18, FR-W4).
+class NodeRunLiveProgress extends StatelessWidget {
+  const NodeRunLiveProgress({
+    super.key,
+    required this.events,
+    this.running = false,
+  });
+
+  final List<NodeEvent> events;
+  final bool running;
+
+  @override
+  Widget build(BuildContext context) {
+    if (events.isEmpty && !running) return const SizedBox.shrink();
+    final l = context.l10n;
+    final c = context.colors;
+    return ModuleSection(
+      label: l.embassyRunLiveTitle,
+      trailing: running
+          ? Semantics(
+              liveRegion: true,
+              child: StatusPill(
+                label: l.embassyRunLiveStreaming,
+                color: c.warning,
+                pulse: true,
+              ),
+            )
+          : null,
+      child: events.isEmpty
+          ? InlineNote(l.embassyBindRunStarted, tone: NoteTone.info)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final e in events)
+                  ListRow(
+                    leading: LineIcon(
+                      e.type == 'run.failed'
+                          ? LineIconGlyph.alertCircle
+                          : e.type == 'run.finished' ||
+                                  e.type == 'report.validated' ||
+                                  e.type == 'report.anchored'
+                              ? LineIconGlyph.checkCircle
+                              : LineIconGlyph.bolt,
+                      size: 16,
+                      color: e.type == 'run.failed'
+                          ? c.error
+                          : e.type == 'run.finished' ||
+                                  e.type == 'report.validated' ||
+                                  e.type == 'report.anchored'
+                              ? c.success
+                              : c.warning,
+                    ),
+                    title: nodeRunLiveEventLabel(context, e),
+                    subtitle: [
+                      if ((e.refs['turn'] ?? e.refs['turns'] ?? '').isNotEmpty)
+                        l.embassyRunLiveTurnNum(
+                          e.refs['turn'] ?? e.refs['turns'] ?? '',
+                        ),
+                      if ((e.refs['tool'] ?? '').isNotEmpty) e.refs['tool']!,
+                      if ((e.refs['status'] ?? '').isNotEmpty)
+                        e.refs['status']!,
+                      if (e.ts != null) nodeDate(context, e.ts),
+                    ].join(' · '),
+                  ),
+              ],
+            ),
     );
   }
 }
@@ -187,15 +280,31 @@ class _NodeBindPanelState extends State<NodeBindPanel> {
   NodeError? _error;
   String _busy = '';
   bool _started = false;
+  final List<NodeEvent> _liveEvents = [];
+  StreamSubscription<NodeEvent>? _liveSub;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_tools == null) _load();
+    _liveSub ??= NodeScope.of(context).events.events.listen((e) {
+      if (!_started) return;
+      if (!e.type.startsWith('run') && !e.type.startsWith('report')) return;
+      final asg = e.refs['assignment_id'] ?? e.refs['assignment'] ?? '';
+      final currentAsg = _result?.assignmentId ?? 0;
+      if (asg.isNotEmpty && currentAsg > 0 && asg != '$currentAsg') return;
+      if (e.id.isNotEmpty && _liveEvents.any((x) => x.id == e.id)) return;
+      if (!mounted) return;
+      setState(() {
+        _liveEvents.add(e);
+        if (_liveEvents.length > 12) _liveEvents.removeAt(0);
+      });
+    });
   }
 
   @override
   void dispose() {
+    _liveSub?.cancel();
     _turns.dispose();
     _cron.dispose();
     _title.dispose();
@@ -245,6 +354,7 @@ class _NodeBindPanelState extends State<NodeBindPanel> {
       _busy = dry ? 'dry' : 'run';
       _error = null;
       _started = false;
+      if (!dry) _liveEvents.clear();
     });
     final r = await NodeScope.of(context)
         .session
@@ -335,7 +445,15 @@ class _NodeBindPanelState extends State<NodeBindPanel> {
         else ...[
           NodeDryRunVerdict(result: res),
           const Gap(AppSpacing.x12),
-          if (_started) InlineNote(l.embassyBindRunStarted, tone: NoteTone.ok),
+          if (_started) ...[
+            InlineNote(l.embassyBindRunStarted, tone: NoteTone.ok),
+            if (_liveEvents.isNotEmpty)
+              NodeRunLiveProgress(
+                events: _liveEvents,
+                running: _liveEvents.last.type != 'run.finished' &&
+                    _liveEvents.last.type != 'run.failed',
+              ),
+          ],
           Wrap(
             spacing: AppSpacing.x12,
             runSpacing: AppSpacing.x8,

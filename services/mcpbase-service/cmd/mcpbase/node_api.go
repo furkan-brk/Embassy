@@ -52,9 +52,16 @@ import (
 //	EMBASSY_RATE_PER_SEC      edge per-IP token rate (default 20)
 //	EMBASSY_RATE_BURST        edge per-IP burst (default 40)
 //	EMBASSY_CORS_ORIGINS      dashboard app origins allowed cross-origin (comma list, exact; empty = none)
+//	EMBASSY_WEB_DIR           directory containing the built Embassy Flutter web UI served at "/" on :8443
+//	                          (default: auto-detect /app/web when index.html is present; "none" disables)
+//	EMBASSY_CSP_CONNECT_SRC   extra exact origins (http/https/ws/wss) appended to CSP connect-src alongside
+//	                          'self' and MONAD_RPC_URL / EMBASSY_RPC_URLS (F-UI-19, NFR-K4)
 //	EMBASSY_FCM_*             push sender, see shared/pkg/notify (F-GW-10)
 
-const minJWTSecretBytes = 32
+const (
+	minJWTSecretBytes     = 32
+	defaultEmbeddedWebDir = "/app/web"
+)
 
 // nodeAPI bundles what the dashboard edge needs; one audit recorder is shared
 // by every edge, guard, the health monitor and the SSE stream.
@@ -104,6 +111,7 @@ type nodeAPI struct {
 	// hold is why report delivery is paused ("" = deliver); set by the
 	// integrity monitor (F-STO-07).
 	settingsMu sync.Mutex
+	proposals  *officerProposalStore
 	holdMu     sync.Mutex
 	hold       string
 }
@@ -127,6 +135,7 @@ func productionEnv() bool {
 // locked unless the dev passphrase is allowed and set.
 func (n *nodeAPI) openKeys(ctx context.Context, stateDir string) error {
 	n.stateDir = stateDir
+	n.proposals.attachDir(stateDir)
 	chainCfg, err := chainSetupFromEnv()
 	if err != nil {
 		return err
@@ -223,7 +232,8 @@ func newNodeAPI() (*nodeAPI, error) {
 		limiter: limiter,
 		// A nil sender reads EMBASSY_FCM_* itself; with no key and no devices a
 		// push is a no-op.
-		push: push,
+		push:      push,
+		proposals: newOfficerProposalStore(),
 	}, nil
 }
 
@@ -343,6 +353,65 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 		AdminMCPHandler:  adminFacade,
 		SetupWizard:      n.wizard,
 	}), nil
+}
+
+// dashboardEdgeHandler wraps DashboardRouter with the optional embedded Web UI
+// handler (F-UI-19, NFR-K4) inside EdgeReverseProxy so route isolation,
+// header stripping, request-ID propagation, and rate limits protect both the
+// static UI and the REST/SSE API surface.
+func (n *nodeAPI) dashboardEdgeHandler(ctx context.Context, admin *embassy.AdminHandler, provider llm.Provider, rcfg embassy.Config) (http.Handler, error) {
+	dashRouter, err := n.dashboardRouter(ctx, admin, provider, rcfg)
+	if err != nil {
+		return nil, err
+	}
+	var inner http.Handler = dashRouter
+	if webDir, enabled := resolveWebUIDir(defaultEmbeddedWebDir); enabled {
+		connectOrigins := webConnectOrigins()
+		webUI, err := gateway.NewWebUIHandler(dashRouter, gateway.WebUIConfig{
+			Dir:            webDir,
+			ConnectOrigins: connectOrigins,
+		})
+		if err != nil {
+			return nil, &embassy.ConfigError{Key: "EMBASSY_WEB_DIR", Msg: err.Error()}
+		}
+		log.Printf("embassy: serving web UI from %s (CSP connect-src: %v)", webDir, connectOrigins)
+		inner = webUI
+	}
+	return gateway.NewEdgeReverseProxy(inner, n.edgeConfig(gateway.SurfaceDashboard)), nil
+}
+
+// resolveWebUIDir determines whether the node serves the embedded Web UI and
+// from which directory. An explicit EMBASSY_WEB_DIR wins ("none"/"off"/"false"
+// disables it); when unset, defaultDir (/app/web) is auto-mounted only if
+// defaultDir/index.html exists.
+func resolveWebUIDir(defaultDir string) (string, bool) {
+	raw := strings.TrimSpace(os.Getenv("EMBASSY_WEB_DIR"))
+	if raw != "" {
+		switch strings.ToLower(raw) {
+		case "none", "off", "false":
+			return "", false
+		default:
+			return raw, true
+		}
+	}
+	if defaultDir == "" {
+		return "", false
+	}
+	info, err := os.Stat(filepath.Join(defaultDir, "index.html"))
+	if err != nil || info.IsDir() {
+		return "", false
+	}
+	return defaultDir, true
+}
+
+// webConnectOrigins collects the exact RPC and operator-configured origins
+// permitted in the Web UI's CSP connect-src directive alongside 'self'.
+func webConnectOrigins() []string {
+	return gateway.NormalizeConnectOrigins(
+		os.Getenv("MONAD_RPC_URL"),
+		os.Getenv("EMBASSY_RPC_URLS"),
+		os.Getenv("EMBASSY_CSP_CONNECT_SRC"),
+	)
 }
 
 // nodeHealthProbes reports the subsystems this binary actually has. Components

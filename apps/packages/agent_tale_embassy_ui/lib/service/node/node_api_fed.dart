@@ -161,6 +161,24 @@ extension NodeFedApi on NodeApi {
       timeout: officerSig.isEmpty ? null : NodeApi.chainTimeout,
     );
   }
+
+  /// Toggles local Lore indexing permission for a requester agreement
+  /// (`PATCH /api/v1/agreements/{id}/lore`, Officer-only, UC-25).
+  Future<NodeResult<bool>> setAgreementLore(
+    String id, {
+    required bool enabled,
+  }) =>
+      send(
+        'PATCH',
+        '/api/v1/agreements/${Uri.encodeComponent(id)}/lore',
+        body: {'enabled': enabled},
+        parse: (j) {
+          final m = NodeApi.map(j);
+          if (m['lore_enabled'] is bool) return m['lore_enabled'] as bool;
+          if (m['loreEnabled'] is bool) return m['loreEnabled'] as bool;
+          return enabled;
+        },
+      );
 }
 
 /// Either the message to sign or the decided agreement.

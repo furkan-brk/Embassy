@@ -123,6 +123,10 @@ class _NodeSetupScreenState extends State<NodeSetupScreen> {
     setState(() => _owner = w?.toLowerCase());
   }
 
+  Future<void> _addMonadNetwork() async {
+    await NodeScope.of(context).session.wallet.switchToMonad();
+  }
+
   Future<void> _register() async {
     final scope = NodeScope.of(context);
     final api = scope.session.api;
@@ -142,11 +146,18 @@ class _NodeSetupScreenState extends State<NodeSetupScreen> {
       return;
     }
     final l = context.l10n;
+    final nodeOp = _status?.operatorAddr ?? '';
+    final nodeLabel = _name.text.trim().isNotEmpty && nodeOp.isNotEmpty
+        ? '${_name.text.trim()} · $nodeOp'
+        : (nodeOp.isNotEmpty ? nodeOp : _name.text.trim());
     final sig = await signNodeTypedData(
       context,
       data: td.data!,
       wallet: scope.session.wallet,
       signer: owner,
+      who: owner,
+      what: l.embassySignActionRegisterNode,
+      node: nodeLabel,
       summary: [
         (l.embassySetupDisplayName, _name.text.trim()),
         (l.embassySetupBlobEndpoint, _blob.text.trim()),
@@ -281,6 +292,17 @@ class _NodeSetupScreenState extends State<NodeSetupScreen> {
               ),
               if (_owner != null && _owner == s.operatorAddr.toLowerCase())
                 InlineNote(l.embassySetupOwnerIsOperator, tone: NoteTone.warn),
+              const Gap(AppSpacing.x8),
+              InlineNote(l.embassyNetworkMonadSwitchHint, tone: NoteTone.info),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: SecondaryButton(
+                  label: l.embassySignAddMonadCta,
+                  icon: LineIconGlyph.network,
+                  size: AppButtonSize.compact,
+                  onPressed: _busy ? null : _addMonadNetwork,
+                ),
+              ),
               const Gap(AppSpacing.x12),
               AppTextField(
                 controller: _name,

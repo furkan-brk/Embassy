@@ -1,13 +1,13 @@
-// One run (F-UI-12): outcome, why it failed, the value-free tool trace and
-// the hashes an auditor matches against the anchored report.
-import 'dart:async';
-
+// One run (F-UI-12, F-UI-18): outcome, why it failed, live SSE turn progress,
+// the value-free tool trace and the hashes an auditor matches against the
+// anchored report.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../../model/node/node_models.dart';
 import '../../../model/node/node_run_models.dart';
 import '../../../service/node/node_api_runs.dart';
+import '../../../service/node/node_event_stream.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_agreement_widgets.dart';
 import '../../widget/node/node_role_labels.dart';
@@ -26,22 +26,34 @@ class NodeRunDetailScreen extends StatefulWidget {
 class _NodeRunDetailScreenState extends State<NodeRunDetailScreen> {
   NodeRun? _run;
   NodeError? _error;
-  StreamSubscription<NodeEvent>? _sub;
+  final List<NodeEvent> _liveEvents = [];
+  NodeLiveRefresher? _live;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_sub == null) {
-      _sub = NodeScope.of(context).events.events.listen((e) {
-        if (isRunEvent(e) && (_run?.running ?? true)) _load();
-      });
+    if (_live == null) {
+      _live = NodeLiveRefresher(
+        stream: NodeScope.of(context).events,
+        matches: (e) => isRunEvent(e) && runEventMatchesId(e, widget.id),
+        debounce: Duration.zero,
+        onEvent: (e) {
+          if (e.id.isNotEmpty && _liveEvents.any((x) => x.id == e.id)) return;
+          if (!mounted) return;
+          setState(() {
+            _liveEvents.add(e);
+            if (_liveEvents.length > 25) _liveEvents.removeAt(0);
+          });
+        },
+        onRefresh: _load,
+      );
       _load();
     }
   }
 
   @override
   void dispose() {
-    _sub?.cancel();
+    _live?.cancel();
     super.dispose();
   }
 
@@ -80,6 +92,7 @@ class _NodeRunDetailScreenState extends State<NodeRunDetailScreen> {
             actions: [NodeRunStatePill(r)],
           ),
           if (_error != null) EmbassyErrorNote(_error!),
+          NodeRunLiveProgress(events: _liveEvents, running: r.running),
           if (r.failureReason.isNotEmpty)
             InlineNote(
               nodeFailureLabel(context, r.failureReason),

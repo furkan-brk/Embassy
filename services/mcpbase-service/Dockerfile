@@ -37,7 +37,11 @@ RUN printf 'Agent Tale source: https://github.com/furkan-brk/Agent-Tale/tree/%s\
 # default (./mcpbase-state under /app) and the compose volume (/data) must be
 # writable by appuser. A fresh named volume copies /data's ownership.
 RUN mkdir -p /app/mcpbase-state /data && chown -R appuser:appgroup /app /data
+# Note: To embed the compiled Embassy Flutter Web UI directly into the image
+# (/app/web, served at "/" on :8443 with strict CSP — F-UI-19), build from the
+# repository root with dev/embassy/Dockerfile.node, or mount a pre-built bundle
+# at /app/web (or EMBASSY_WEB_DIR).
 USER appuser
-EXPOSE 8090
+EXPOSE 8090 8443 9443 8098
 ENV GOMEMLIMIT=64MiB GOGC=50
 CMD ["./service"]
