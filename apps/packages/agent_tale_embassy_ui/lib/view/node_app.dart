@@ -16,13 +16,13 @@ import 'screen/node/node_delivery_screen.dart';
 import 'screen/node/node_inbound_detail_screen.dart';
 import 'screen/node/node_links_jobs_screen.dart';
 import 'screen/node/node_login_screen.dart';
+import 'screen/node/node_officers_screen.dart';
 import 'screen/node/node_propose_screen.dart';
 import 'screen/node/node_run_detail_screen.dart';
 import 'screen/node/node_runs_screen.dart';
 import 'screen/node/node_settings_screen.dart';
 import 'screen/node/node_setup_screen.dart';
 import 'screen/node/node_tools_screen.dart';
-import 'widget/node/node_settings_widgets.dart';
 import 'widget/node/node_shell.dart';
 
 /// Which routes a role set may open; the gateway enforces the same matrix.
@@ -170,7 +170,7 @@ GoRouter buildNodeRouter(NodeSession session) => GoRouter(
             ),
             GoRoute(
               path: '/officers',
-              builder: (_, __) => const NodeOfficersHandoffScreen(),
+              builder: (_, __) => const NodeOfficersScreen(),
             ),
           ],
         ),

@@ -372,3 +372,23 @@ func TestSSE_EmitsImmediateConnectedComment(t *testing.T) {
 		t.Fatalf("first SSE line = %q, want %q", got, ": connected")
 	}
 }
+
+func TestSSE_GovernanceAuditEventsRouteToNodeGovernance(t *testing.T) {
+	for _, ev := range []string{
+		AuditEventOfficerChangeProposed,
+		AuditEventOfficerChangeSubmitted,
+		AuditEventOfficerProposalCancelled,
+		AuditEventOfficerSet,
+		AuditEventNodeFreezeSubmitted,
+		AuditEventNodeFrozen,
+	} {
+		if got := ResolveSSEEventType(ev); got != SSEEventNodeGovernance {
+			t.Errorf("ResolveSSEEventType(%q) = %q, want %q", ev, got, SSEEventNodeGovernance)
+		}
+	}
+	for _, role := range []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor} {
+		if !CanRolesReceiveSSE([]Role{role}, SSEEventNodeGovernance) {
+			t.Errorf("role %s should receive %s", role, SSEEventNodeGovernance)
+		}
+	}
+}

@@ -111,6 +111,7 @@ type nodeAPI struct {
 	// hold is why report delivery is paused ("" = deliver); set by the
 	// integrity monitor (F-STO-07).
 	settingsMu sync.Mutex
+	proposals  *officerProposalStore
 	holdMu     sync.Mutex
 	hold       string
 }
@@ -134,6 +135,7 @@ func productionEnv() bool {
 // locked unless the dev passphrase is allowed and set.
 func (n *nodeAPI) openKeys(ctx context.Context, stateDir string) error {
 	n.stateDir = stateDir
+	n.proposals.attachDir(stateDir)
 	chainCfg, err := chainSetupFromEnv()
 	if err != nil {
 		return err
@@ -230,7 +232,8 @@ func newNodeAPI() (*nodeAPI, error) {
 		limiter: limiter,
 		// A nil sender reads EMBASSY_FCM_* itself; with no key and no devices a
 		// push is a no-op.
-		push: push,
+		push:      push,
+		proposals: newOfficerProposalStore(),
 	}, nil
 }
 

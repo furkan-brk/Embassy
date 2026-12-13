@@ -364,6 +364,8 @@ class NodeIdentitySummary {
     this.registered = false,
     this.frozen = false,
     this.keyVersion = 0,
+    this.registryAddress = '',
+    this.chainId = 0,
   });
 
   final String displayName;
@@ -373,6 +375,8 @@ class NodeIdentitySummary {
   final bool registered;
   final bool frozen;
   final int keyVersion;
+  final String registryAddress;
+  final int chainId;
 
   factory NodeIdentitySummary.fromJson(Map<String, dynamic> j) =>
       NodeIdentitySummary(
@@ -383,5 +387,7 @@ class NodeIdentitySummary {
         registered: j['registered'] == true,
         frozen: j['frozen'] == true,
         keyVersion: (j['keyVersion'] as num?)?.toInt() ?? 0,
+        registryAddress: '${j['registryAddress'] ?? ''}'.trim(),
+        chainId: (j['chainId'] as num?)?.toInt() ?? 0,
       );
 }
