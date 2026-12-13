@@ -29,6 +29,7 @@ const kNodePages = [
   ),
   NodePage('/runs', {NodeRole.operator, NodeRole.officer, NodeRole.auditor}),
   NodePage('/delivery', {NodeRole.operator, NodeRole.officer}),
+  NodePage('/links-jobs', {NodeRole.operator, NodeRole.officer}),
   NodePage('/audit', {
     NodeRole.owner,
     NodeRole.operator,
@@ -46,6 +47,7 @@ String nodePageLabel(BuildContext context, String path) {
     '/agreements' => l.embassyNodeNavAgreements,
     '/runs' => l.embassyNodeNavRuns,
     '/delivery' => l.embassyNodeNavDelivery,
+    '/links-jobs' => l.embassyNodeNavLinksJobs,
     '/audit' => l.embassyNodeNavAudit,
     _ => path,
   };
@@ -69,7 +71,9 @@ class NodeShell extends StatelessWidget {
           location.startsWith(p.path) ||
           (p.path == '/delivery' &&
               (location.startsWith('/outbox') ||
-                  location.startsWith('/inbound'))),
+                  location.startsWith('/inbound'))) ||
+          (p.path == '/links-jobs' &&
+              (location.startsWith('/links') || location.startsWith('/jobs'))),
     );
     final c = context.colors;
     final who = '${shortAddress(s.address ?? '')} · '

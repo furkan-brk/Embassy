@@ -14,6 +14,7 @@ import 'screen/node/node_audit_screen.dart';
 import 'screen/node/node_dashboard_screen.dart';
 import 'screen/node/node_delivery_screen.dart';
 import 'screen/node/node_inbound_detail_screen.dart';
+import 'screen/node/node_links_jobs_screen.dart';
 import 'screen/node/node_login_screen.dart';
 import 'screen/node/node_propose_screen.dart';
 import 'screen/node/node_run_detail_screen.dart';
@@ -25,7 +26,10 @@ import 'widget/node/node_shell.dart';
 /// Which routes a role set may open; the gateway enforces the same matrix.
 bool nodeRouteAllowed(String path, Set<NodeRole> roles) {
   if (path.startsWith('/setup')) return roles.contains(NodeRole.owner);
-  if (path.startsWith('/outbox') || path.startsWith('/inbound')) {
+  if (path.startsWith('/outbox') ||
+      path.startsWith('/inbound') ||
+      path.startsWith('/links') ||
+      path.startsWith('/jobs')) {
     return roles.contains(NodeRole.operator) ||
         roles.contains(NodeRole.officer);
   }
@@ -142,6 +146,18 @@ GoRouter buildNodeRouter(NodeSession session) => GoRouter(
                   ),
                 ),
               ],
+            ),
+            GoRoute(
+              path: '/links-jobs',
+              builder: (_, __) => const NodeLinksJobsScreen(),
+            ),
+            GoRoute(
+              path: '/links',
+              builder: (_, __) => const NodeLinksJobsScreen(),
+            ),
+            GoRoute(
+              path: '/jobs',
+              builder: (_, __) => const NodeLinksJobsScreen(initialTab: 1),
             ),
           ],
         ),
