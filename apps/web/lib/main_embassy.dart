@@ -12,9 +12,13 @@ import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Strict CSP + on-prem privacy (F-UI-19, NFR-K4): never fetch Google Fonts
+  // over the public internet at runtime; rely on bundled/system fonts.
+  GoogleFonts.config.allowRuntimeFetching = false;
   installErrorHandlers();
   usePathUrlStrategy();
 

@@ -33,5 +33,10 @@ EMBASSY_RATE_PER_SEC: 20
 EMBASSY_RATE_BURST: 40
 # Node dashboard app served from another origin (F-UI-01): exact origins, comma list.
 # EMBASSY_CORS_ORIGINS: http://localhost:5173
+# Embedded Web UI bundle served at "/" on :8443 with strict CSP + immutable cache (F-UI-19, NFR-K4).
+# Defaults to /app/web when index.html is present in the container; set "none" to disable.
+# EMBASSY_WEB_DIR: /app/web
+# Extra origins allowed in CSP connect-src alongside 'self' and MONAD_RPC_URL (comma list, exact origins).
+# EMBASSY_CSP_CONNECT_SRC: https://testnet-rpc.monad.xyz
 
 EMBASSY_LOG_LEVEL: info

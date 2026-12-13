@@ -8,6 +8,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -345,5 +347,118 @@ func TestServeMCPTransportErrorsUseCatalogue(t *testing.T) {
 				t.Fatalf("got %d %v, want %d {code: %s, next_step}", rec.Code, body, tc.status, tc.code)
 			}
 		})
+	}
+}
+
+func TestResolveWebUIDir(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte("<html></html>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("EMBASSY_WEB_DIR", "")
+	if got, ok := resolveWebUIDir(dir); !ok || got != dir {
+		t.Fatalf("auto-detect = (%q, %v), want (%q, true)", got, ok, dir)
+	}
+	if got, ok := resolveWebUIDir(filepath.Join(dir, "missing")); ok || got != "" {
+		t.Fatalf("missing default = (%q, %v), want (\"\", false)", got, ok)
+	}
+
+	t.Setenv("EMBASSY_WEB_DIR", "none")
+	if got, ok := resolveWebUIDir(dir); ok || got != "" {
+		t.Fatalf("EMBASSY_WEB_DIR=none = (%q, %v), want (\"\", false)", got, ok)
+	}
+
+	t.Setenv("EMBASSY_WEB_DIR", dir)
+	if got, ok := resolveWebUIDir(""); !ok || got != dir {
+		t.Fatalf("explicit EMBASSY_WEB_DIR = (%q, %v), want (%q, true)", got, ok, dir)
+	}
+}
+
+// When EMBASSY_WEB_DIR points at a built Flutter web directory, the dashboard
+// edge (:8443) serves "/" and SPA routes with strict CSP + cache headers while
+// keeping /api/v1/* RBAC, /setup/* endpoints, and /internal/* edge blocks intact
+// (F-UI-19, NFR-K4).
+func TestDashboardEdgeServesWebUIWithCSPAndPreservesAPI(t *testing.T) {
+	webDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(webDir, "index.html"), []byte("<!DOCTYPE html><html><body>embassy-ui</body></html>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(webDir, "main.deadbeef0123.dart.js"), []byte("console.log('ok');"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(webDir, "canvaskit"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(webDir, "canvaskit", "canvaskit.wasm"), []byte("\x00asm\x01\x00\x00\x00"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("EMBASSY_JWT_SECRET", strings.Repeat("k", minJWTSecretBytes))
+	t.Setenv("EMBASSY_WEB_DIR", webDir)
+	t.Setenv("MONAD_RPC_URL", "https://testnet-rpc.monad.xyz/v2/secret-key")
+	t.Setenv("EMBASSY_CSP_CONNECT_SRC", "wss://rpc-ws.monad.xyz")
+
+	node, err := newNodeAPI()
+	if err != nil {
+		t.Fatalf("newNodeAPI: %v", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	h, err := node.dashboardEdgeHandler(ctx, nil, nil, embassy.Config{})
+	if err != nil {
+		t.Fatalf("dashboardEdgeHandler: %v", err)
+	}
+
+	// 1. "/" serves index.html with strict CSP (RPC origin allowed, API key stripped).
+	rootRec := get(t, h, "/", "")
+	if rootRec.Code != http.StatusOK || !strings.Contains(rootRec.Body.String(), "embassy-ui") {
+		t.Fatalf("GET / = %d %q", rootRec.Code, rootRec.Body.String())
+	}
+	csp := rootRec.Header().Get("Content-Security-Policy")
+	for _, want := range []string{
+		"default-src 'self'",
+		"script-src 'self' 'wasm-unsafe-eval'",
+		"frame-ancestors 'none'",
+		"connect-src 'self' https://testnet-rpc.monad.xyz wss://rpc-ws.monad.xyz",
+	} {
+		if !strings.Contains(csp, want) {
+			t.Errorf("CSP missing %q: %q", want, csp)
+		}
+	}
+	if strings.Contains(csp, "secret-key") {
+		t.Errorf("CSP leaked RPC path secret: %q", csp)
+	}
+	if rootRec.Header().Get("Cache-Control") != gateway.CacheControlNoCache {
+		t.Errorf("GET / Cache-Control = %q, want %q", rootRec.Header().Get("Cache-Control"), gateway.CacheControlNoCache)
+	}
+
+	// 2. Fingerprinted JS & local CanvasKit WASM get 1-year immutable caching and exact MIME.
+	jsRec := get(t, h, "/main.deadbeef0123.dart.js", "")
+	if jsRec.Code != http.StatusOK || jsRec.Header().Get("Cache-Control") != gateway.CacheControlImmutable {
+		t.Fatalf("GET /main.deadbeef0123.dart.js = %d cache=%q", jsRec.Code, jsRec.Header().Get("Cache-Control"))
+	}
+	wasmRec := get(t, h, "/canvaskit/canvaskit.wasm", "")
+	if wasmRec.Code != http.StatusOK || wasmRec.Header().Get("Content-Type") != "application/wasm" || wasmRec.Header().Get("Cache-Control") != gateway.CacheControlImmutable {
+		t.Fatalf("GET /canvaskit/canvaskit.wasm = %d ct=%q cache=%q", wasmRec.Code, wasmRec.Header().Get("Content-Type"), wasmRec.Header().Get("Cache-Control"))
+	}
+
+	// 3. SPA /setup renders HTML while /setup/status still hits the backend SetupWizard API.
+	if rec := get(t, h, "/setup", ""); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "embassy-ui") {
+		t.Fatalf("GET /setup = %d %q, want SPA HTML", rec.Code, rec.Body.String())
+	}
+	if rec := get(t, h, "/setup/status", ""); rec.Code != http.StatusOK || !strings.Contains(rec.Header().Get("Content-Type"), "application/json") {
+		t.Fatalf("GET /setup/status = %d ct=%q, want backend JSON", rec.Code, rec.Header().Get("Content-Type"))
+	}
+
+	// 4. API RBAC & Edge route isolation remain strictly enforced.
+	if rec := get(t, h, "/api/v1/health", ""); rec.Code != http.StatusOK || !strings.Contains(rec.Header().Get("Content-Type"), "application/json") {
+		t.Fatalf("GET /api/v1/health = %d ct=%q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	if rec := get(t, h, "/api/v1/node", ""); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("GET /api/v1/node without JWT = %d, want 401", rec.Code)
+	}
+	if rec := get(t, h, "/internal/secret", ""); rec.Code != http.StatusForbidden {
+		t.Fatalf("GET /internal/secret = %d, want 403", rec.Code)
 	}
 }
