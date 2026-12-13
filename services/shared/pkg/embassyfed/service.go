@@ -30,8 +30,11 @@ type ChainAgreements interface {
 
 // Config wires the federation service of one node.
 type Config struct {
-	DB   *gorm.DB
-	Self common.Address
+	// Network is optional for legacy deployments. Once configured, every new
+	// run names either a signed market listing or a private invitation.
+	Network *NetworkPolicy
+	DB      *gorm.DB
+	Self    common.Address
 	// PublicEndpoint is this node's /peer base URL that peers call back on
 	// (EMBASSY_PEER_PUBLIC_URL), sent in pairing requests.
 	PublicEndpoint string

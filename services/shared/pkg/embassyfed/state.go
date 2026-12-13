@@ -65,6 +65,12 @@ func (s *Service) CheckRunAllowed(ctx context.Context, id string, now time.Time)
 	if err != nil {
 		return err
 	}
+	if err := s.checkRowNetwork(ctx, r, now); err != nil {
+		if errors.Is(err, ErrBadState) || errors.Is(err, ErrPeerUntrusted) {
+			return notActive("network participation is unavailable")
+		}
+		return err
+	}
 	if r.RunsApproved >= r.MaxRuns {
 		return fmt.Errorf("%w: %d of %d runs used", embassyports.ErrRunLimitReached, r.RunsApproved, r.MaxRuns)
 	}

@@ -34,7 +34,7 @@ func fedError(err error) error {
 		code = gateway.ErrCodePeerUntrusted
 	case errors.Is(err, embassyfed.ErrPeerNotFound), errors.Is(err, embassyfed.ErrTemplateNotFound), errors.Is(err, embassyports.ErrNotFound):
 		code = gateway.ErrCodeNotFound
-	case errors.Is(err, embassyfed.ErrNoChain):
+	case errors.Is(err, embassyfed.ErrNoChain), errors.Is(err, embassyfed.ErrDirectoryStale):
 		code = gateway.ErrCodeServiceUnavailable
 	case errors.Is(err, embassyports.ErrRunLimitReached):
 		code = gateway.ErrCodeRunLimitReached
@@ -295,5 +295,9 @@ func (p *fedPorts) ListDirectory(ctx context.Context) (map[string]any, error) {
 	if err != nil {
 		return nil, fedError(err)
 	}
-	return map[string]any{"nodes": d.Nodes, "stale": d.Stale, "age_seconds": d.AgeSeconds}, nil
+	out := map[string]any{"nodes": d.Nodes, "stale": d.Stale, "age_seconds": d.AgeSeconds}
+	if d.Marketplace != nil {
+		out["marketplace"] = d.Marketplace
+	}
+	return out, nil
 }

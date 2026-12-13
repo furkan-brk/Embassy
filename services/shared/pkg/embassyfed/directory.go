@@ -41,9 +41,10 @@ type DirectoryEntry struct {
 
 // Directory is the listing with its freshness.
 type Directory struct {
-	Nodes      []DirectoryEntry `json:"nodes"`
-	Stale      bool             `json:"stale"`
-	AgeSeconds int64            `json:"age_seconds"` // since the listener last advanced; -1 = never
+	Marketplace *DirectoryMarket `json:"marketplace,omitempty"`
+	Nodes       []DirectoryEntry `json:"nodes"`
+	Stale       bool             `json:"stale"`
+	AgeSeconds  int64            `json:"age_seconds"` // since the listener last advanced; -1 = never
 }
 
 type chainNodeRow struct {
@@ -87,6 +88,15 @@ func (s *Service) DirectoryFresh(ctx context.Context) error {
 // ListDirectory returns the active, unfrozen registry nodes with the link
 // and pairing marks, plus the directory's freshness.
 func (s *Service) ListDirectory(ctx context.Context) (Directory, error) {
+	d, err := s.nodeDirectory(ctx)
+	if err == nil && s.cfg.Network != nil {
+		view := s.cfg.Network.index(d, s.self(), s.now()).view
+		d.Marketplace = &view
+	}
+	return d, err
+}
+
+func (s *Service) nodeDirectory(ctx context.Context) (Directory, error) {
 	var rows []chainNodeRow
 	err := s.cfg.DB.WithContext(ctx).Raw(`SELECT n.node_addr, n.enc_pub_key, n.key_version, n.compromised, n.blob_endpoint,
 		n.display_name, COALESCE(o.owner_addr, '') AS owner_addr, COALESCE(o.frozen, FALSE) AS frozen

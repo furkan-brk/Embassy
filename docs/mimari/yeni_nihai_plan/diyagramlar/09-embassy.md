@@ -158,9 +158,50 @@ NETWORK
  +-- Etkinlik      Çalıştırma geçmişi, denetim kayıtları, kullanım istatistikleri
 ```
 
-**Ağa kim katılabilir?** Açık karar. Seçenekler: yalnız doğrulanmış kurumlar,
-herkese açık ağ veya kimlik doğrulama düzeyine göre yetkileri ayrılan katmanlı
-ağ. Konuşmada katmanlı ağ önerildi, karar verilmedi. Bkz. [14.5](14-gecis.md).
+<a id="katilim"></a>
+### Katmanlı katılım
+
+Aktif kayıtlı Node, ilanları inceleyebilir. İlk doğrulayıcı Agent Tale’dir.
+Kurumun kimliğini ve temsil ettiği Node’ları doğrular. Kurumlar hizmet yayımlamak
+veya Marketplace üzerinden yeni iş başlatmak için geçerli doğrulamaya ihtiyaç
+duyar. Bir kurumun farklı sunucuları aynı profilde görünür.
+
+```text
+Kayıtlı Node A                   Aynı kurum profili / Lojistik B
+      |                          +-- Node B1 / W2 / Sevkiyat tahmini
+      +-- Hizmetleri gör ------> +-- Node B2 / W3 / Kapasite raporu
+      |
+      +-- Marketplace  -> iki kurum geçerli mi? -> ilan + B1 + W2 + şablon
+      |                          | hayır                     |
+      |                          v                           v
+      |                       yeni iş yok            imzalı anlaşma
+      |                                                     |
+      +-- Özel davet   -> aktif iki Node -> eşleşme -> ayrı anlaşma
+                                                            |
+                                  Officer ve kapsam denetimi +--> iş
+```
+
+Özel anlaşmada taraflar eşleşmeyi karşılıklı doğrular, davet kimliğini ve
+çalışma alanlarını imzaladıkları şartlara yazar. Bu yol kurum sertifikası
+istemeden ikili iş birliği sağlar. Bir Marketplace işinin doğrulaması
+geçersizleşirse özel yola geçiş yapılmaz. Taraflar yeni bir davet ve yeni
+bir anlaşma hazırlar. Bağlantı tek başına veri paylaşma hakkı vermez.
+
+| Olay | Yeni iş | Önceki iş |
+| --- | --- | --- |
+| Kurum doğrulamasının bitmesi | İlan gizlenir, Marketplace çağrısı durur | Geçerli anlaşmadaki teslim, alındı ve mutabakat kuralları korunur |
+| Dizin güncel değil | İki yolda da yeni uzak iş bekler | Kimlik ve alındı kayıtları saklanır |
+| Node veya eşleşme iptali | Erişim engellenir | Askıya alma ve teslim politikası uygulanır |
+| İnternet kesintisi | Güncel kayıt gerektiren iş bekler | Kurum içi işlemler yerel izinleriyle devam eder |
+
+**İlk uygulama.** [Embassy düğümü](../../../../services/mcpbase-service/cmd/mcpbase/node_fed.go)
+imzalı dosyayı yerelde açar. Her yeni karar, güncel zincir izdüşümü ile
+dosyadaki Node sahibi, yetkili Workspace, hizmet ve rapor şablonu eşlemesini
+yeniden doğrular. [Katılım kodu](../../../../services/shared/pkg/embassyfed/network.go)
+ve [iki düğümlü kabul deneyi](../../../../services/shared/pkg/embassyfed/network_test.go)
+bu sınırı gösterir. Kataloğun dağıtımı ilk aşamada yöneticinin kontrolündedir.
+Dizin yanıtı yalnızca hizmetin yayımladığı takma Workspace kimliğini içerir.
+Marketplace, iç kullanıcıları, şubeleri, Lore kayıtlarını ve özel davetleri listelemez.
 
 ## 9.4 · Taşıma ve güven sınırı
 
@@ -180,8 +221,8 @@ Yerel istemci -> kendi Node API'si -> Embassy
 ```
 
 **Durum ayrımı.** Eski E9 şeması zincir ve blob odaklıdır.
-[ADR-K16](../../mimari/embassy/adr/ADR-K16-peer-kimligi-ve-dugum-zincir-yazimi.md)
-imzalı eş iletişimini anlatır. [ADR-K19](../../mimari/embassy/adr/ADR-K19-peer-api-ve-dugumde-link-is.md)
+[ADR-K16](../../embassy/adr/ADR-K16-peer-kimligi-ve-dugum-zincir-yazimi.md)
+imzalı eş iletişimini anlatır. [ADR-K19](../../embassy/adr/ADR-K19-peer-api-ve-dugumde-link-is.md)
 uygulamadaki genişlemeleri anlatan öneridir. Platformdaki Temporal işlerini ve
 bağımsız Embassy sürecinin yerel çalışmasını ayrı izle. Ham rapor zincire
 yazılmaz. Kesinleşmiş olaylar gereken işlemlerde güncel durum doğrulanamazsa
@@ -208,9 +249,9 @@ Sağlayıcı stok ve müşteri listelerini kendi ortamında tutar. Her talep iç
 anlaşma ve gerekli Officer kararları ayrıca kontrol edilir. Teklif önerisi
 satın alma işlemi başlatmaz.
 
-**Dayanaklar** — [Embassy planı](../../mimari/embassy/EMBASSY_NIHAI_PLAN.md),
-[platform API](../../mimari/EMBASSY_API.md), [düğüm API](../../mimari/embassy/api.yaml),
-[kullanım senaryoları](../../urun/EMBASSY_USE_CASES.md).
+**Dayanaklar** — [Embassy planı](../../embassy/EMBASSY_NIHAI_PLAN.md),
+[platform API](../../EMBASSY_API.md), [düğüm API](../../embassy/api.yaml),
+[kullanım senaryoları](../../../urun/EMBASSY_USE_CASES.md).
 
 ---
 

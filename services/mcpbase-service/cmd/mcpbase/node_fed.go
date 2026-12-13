@@ -113,8 +113,14 @@ func (n *nodeAPI) startFederation(ctx context.Context) error {
 	}
 	client := &embassyfed.Client{Self: self, Sign: n.vaultSign, HTTP: hc}
 	var relay *outbox.Relay
+	policy, err := embassyfed.NewNetworkPolicy(strings.TrimSpace(os.Getenv("EMBASSY_NETWORK_PUBLIC_KEY")), strings.TrimSpace(os.Getenv("EMBASSY_NETWORK_CATALOG")),
+		fmt.Sprintf("%d/%s", cs.chainID, strings.ToLower(cs.registry)), strings.TrimSpace(os.Getenv("EMBASSY_WORKSPACE_REF")))
+	if err != nil {
+		return err
+	}
 	fcfg := embassyfed.Config{
-		DB: n.db, Self: self, PublicEndpoint: strings.TrimRight(strings.TrimSpace(os.Getenv("EMBASSY_PEER_PUBLIC_URL")), "/"),
+		Network: policy,
+		DB:      n.db, Self: self, PublicEndpoint: strings.TrimRight(strings.TrimSpace(os.Getenv("EMBASSY_PEER_PUBLIC_URL")), "/"),
 		Registry: cs.reader,
 		Chain: func() (embassyfed.ChainAgreements, error) {
 			c, _, err := n.agreementsClient()

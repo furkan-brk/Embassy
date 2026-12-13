@@ -48,10 +48,11 @@ const (
 
 // Conditions are the agreement conditions hashed into the terms.
 type Conditions struct {
-	NoPII         bool `json:"noPii"`
-	LocalLLMOnly  bool `json:"localLlmOnly"`
-	HumanApproval bool `json:"humanApproval"`
-	MaxBytes      int  `json:"maxBytes"`
+	Network       *NetworkBinding `json:"network,omitempty"`
+	NoPII         bool            `json:"noPii"`
+	LocalLLMOnly  bool            `json:"localLlmOnly"`
+	HumanApproval bool            `json:"humanApproval"`
+	MaxBytes      int             `json:"maxBytes"`
 	// CloudLLM: the provider may use a cloud model for this agreement; it
 	// still needs the provider Admin's opt-in (F-EXE-01, ADR-K09).
 	CloudLLM bool `json:"cloudLlm"`
@@ -70,6 +71,9 @@ type Conditions struct {
 func (c Conditions) asMap() map[string]any {
 	m := map[string]any{"noPii": c.NoPII, "localLlmOnly": c.LocalLLMOnly, "humanApproval": c.HumanApproval,
 		"maxBytes": c.MaxBytes, "cloudLlm": c.CloudLLM}
+	if c.Network != nil {
+		m["network"] = c.Network
+	}
 	if len(c.ForbiddenFields) > 0 {
 		f := make([]any, len(c.ForbiddenFields))
 		for i, x := range c.ForbiddenFields {
@@ -142,9 +146,13 @@ func (s *Service) buildTerms(ctx context.Context, req DraftRequest) (canon.Terms
 	if err != nil {
 		return canon.Terms{}, Template{}, err
 	}
-	return canon.Terms{AgreementID: strings.ToLower(req.AgreementID), RequesterNode: s.self(), ProviderNode: addr(req.Provider),
+	terms := canon.Terms{AgreementID: strings.ToLower(req.AgreementID), RequesterNode: s.self(), ProviderNode: addr(req.Provider),
 		TemplateHash: "0x" + tpl.TemplateHash, ValidFrom: req.ValidFrom, ValidUntil: req.ValidUntil, MaxRuns: int64(req.MaxRuns),
-		Schedule: req.Schedule, Conditions: req.Conditions.asMap(), Version: 1}, tpl, nil
+		Schedule: req.Schedule, Conditions: req.Conditions.asMap(), Version: 1}
+	if err := s.checkNetwork(ctx, terms, s.now()); err != nil {
+		return canon.Terms{}, Template{}, err
+	}
+	return terms, tpl, nil
 }
 
 func proposal(t canon.Terms, termsHash [32]byte, deadline int64) (eip712.Proposal, error) {
@@ -298,6 +306,7 @@ func (r agreementRow) view() AgreementView {
 		// hashed terms.
 		var c Conditions
 		if raw, err := json.Marshal(t.Conditions); err == nil && json.Unmarshal(raw, &c) == nil {
+			v.Conditions.Network = c.Network
 			v.Conditions.CloudLLM = c.CloudLLM
 			v.Conditions.ForbiddenFields = c.ForbiddenFields
 			v.Conditions.MinGroupSize = c.MinGroupSize
@@ -603,6 +612,11 @@ func (s *Service) Decide(ctx context.Context, actor, id string, req DecisionRequ
 	auth, err := officerAuth(req.Deadline, req.OfficerSig)
 	if err != nil {
 		return AgreementView{}, err
+	}
+	if req.Decision == "accept" {
+		if err := s.checkRowNetwork(ctx, r, s.now()); err != nil {
+			return AgreementView{}, err
+		}
 	}
 	state := r.ChainStatus
 	need := func(role, chainState string) error {
