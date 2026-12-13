@@ -9,17 +9,18 @@ import (
 
 // Audit event type constants from Plan §16.2.
 const (
-	AuditEventNodeRegistered = "NODE_REGISTERED"
-	AuditEventNodeUpdated    = "NODE_UPDATED"
-	AuditEventNodeShutdown   = "NODE_SHUTDOWN"
-	AuditEventVaultUnlocked  = "VAULT_UNLOCKED"
-	AuditEventLogin          = "LOGIN"
-	AuditEventLoginFailed    = "LOGIN_FAILED"
-	AuditEventLoginDenied    = "LOGIN_DENIED"
-	AuditEventAccessDenied   = "ACCESS_DENIED"
-	AuditEventHealthAlert    = "HEALTH_ALERT"
-	AuditEventAuditViewed    = "AUDIT_VIEWED"
-	AuditEventExportCreated  = "EXPORT_CREATED"
+	AuditEventNodeRegistered      = "NODE_REGISTERED"
+	AuditEventNodeUpdated         = "NODE_UPDATED"
+	AuditEventNodeSettingsUpdated = "NODE_SETTINGS_UPDATED"
+	AuditEventNodeShutdown        = "NODE_SHUTDOWN"
+	AuditEventVaultUnlocked       = "VAULT_UNLOCKED"
+	AuditEventLogin               = "LOGIN"
+	AuditEventLoginFailed         = "LOGIN_FAILED"
+	AuditEventLoginDenied         = "LOGIN_DENIED"
+	AuditEventAccessDenied        = "ACCESS_DENIED"
+	AuditEventHealthAlert         = "HEALTH_ALERT"
+	AuditEventAuditViewed         = "AUDIT_VIEWED"
+	AuditEventExportCreated       = "EXPORT_CREATED"
 
 	// Execution & report lifecycle events (§16.2 -> §6.2 SSE)
 	AuditEventRunStarted            = "RUN_STARTED"

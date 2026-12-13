@@ -276,6 +276,7 @@ paths:
                     provider: {type: string}
                     baseUrl: {type: string}
                     model: {type: string}
+                    cloudEnabled: {type: boolean}
                 defaultDataClass: {type: string, enum: [auto, public, internal, confidential]}
                 notifications:
                   type: object
@@ -290,6 +291,29 @@ paths:
           description: Running settings, savedOverrides and restartRequired
         "400":
           description: Invalid setting or deployment policy violation
+  /api/v1/settings/llm/test:
+    post:
+      operationId: settings_test_llm
+      summary: Probe an LLM endpoint and check whether the selected model is listed (Operator only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                provider: {type: string}
+                baseUrl: {type: string}
+                model: {type: string}
+                cloudEnabled: {type: boolean}
+      responses:
+        "200":
+          description: Connection probe outcome (ok, status, latencyMs, models, modelFound)
+        "400":
+          description: Invalid URL, provider, or cloud policy violation
+        "503":
+          description: LLM_UNREACHABLE
   /api/v1/officers:
     get:
       operationId: officers_list

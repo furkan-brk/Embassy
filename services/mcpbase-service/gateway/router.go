@@ -246,6 +246,15 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if cleanPath == "/api/v1/settings/llm/test" && method == http.MethodPost {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.Node.TestLLM(r.Context(), actor, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
 	if cleanPath == "/api/v1/officers" {
 		if method == http.MethodGet {
 			res, err := dr.ports.Node.ListOfficers(r.Context())

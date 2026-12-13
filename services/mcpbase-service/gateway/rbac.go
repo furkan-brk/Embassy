@@ -392,6 +392,7 @@ var DefaultRouteMatrix = []RoutePermission{
 	// SETTINGS & OFFICERS (§6.1, ADR-K01/K02)
 	{Method: http.MethodGet, Pattern: "/api/v1/settings", AllowedRoles: []Role{RoleOwner, RoleOperator}},
 	{Method: http.MethodPut, Pattern: "/api/v1/settings", AllowedRoles: []Role{RoleOperator}},
+	{Method: http.MethodPost, Pattern: "/api/v1/settings/llm/test", AllowedRoles: []Role{RoleOperator}},
 	{Method: http.MethodGet, Pattern: "/api/v1/officers", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
 	{Method: http.MethodPut, Pattern: "/api/v1/officers", AllowedRoles: []Role{RoleOwner, RoleOperator}},
 
