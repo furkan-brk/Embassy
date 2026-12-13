@@ -5,12 +5,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
+	"net"
+	"net/http"
 	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/agenttale/mcpbase-service/embassy"
 	"github.com/agenttale/mcpbase-service/gateway"
@@ -22,11 +26,15 @@ import (
 const settingsFile = "dashboard-settings.json"
 const toolClassEnv = "EMBASSY_DEFAULT_DATA_CLASS"
 const pushEnabledEnv = "EMBASSY_PUSH_ENABLED"
+const llmTestTimeout = 3 * time.Second
+const maxLLMProbeBody = 64 << 10
+const maxLLMProbeModels = 50
 
 type modelSettings struct {
-	Provider *string `json:"provider,omitempty"`
-	BaseURL  *string `json:"baseUrl,omitempty"`
-	Model    *string `json:"model,omitempty"`
+	Provider     *string `json:"provider,omitempty"`
+	BaseURL      *string `json:"baseUrl,omitempty"`
+	Model        *string `json:"model,omitempty"`
+	CloudEnabled *bool   `json:"cloudEnabled,omitempty"`
 }
 
 type dashboardSettings struct {
@@ -36,6 +44,24 @@ type dashboardSettings struct {
 		PushEnabled *bool `json:"pushEnabled,omitempty"`
 	} `json:"notifications"`
 	CIDRs *[]string `json:"cidrs,omitempty"`
+}
+
+func validateLLMProvider(provider string) bool {
+	switch provider {
+	case "openai", "openai-compat", "ollama", "foundry", "foundry-local", "anthropic", "stub":
+		return true
+	default:
+		return false
+	}
+}
+
+func validateLLMEndpoint(raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") ||
+		u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return gateway.NewPublicCatalogError(gateway.ErrCodeBadRequest, "LLM endpoint must be an HTTP(S) URL without credentials, query, or fragment")
+	}
+	return nil
 }
 
 func decodeDashboardSettings(raw []byte, s *dashboardSettings) error {
@@ -49,23 +75,23 @@ func decodeDashboardSettings(raw []byte, s *dashboardSettings) error {
 	if (s.LLM.Provider != nil || s.LLM.BaseURL != nil) && llmCredentialConfigured() {
 		return bad("LLM provider and endpoint are deployment settings when a deployment credential is configured")
 	}
+	allowCloud := cloudOptIn()
+	if s.LLM.CloudEnabled != nil {
+		allowCloud = *s.LLM.CloudEnabled
+	}
 	if v := s.LLM.Provider; v != nil {
-		switch *v {
-		case "openai", "openai-compat", "ollama", "foundry", "foundry-local", "anthropic", "stub":
-		default:
+		if !validateLLMProvider(*v) {
 			return bad("unknown LLM provider")
 		}
-		if *v == "anthropic" && !cloudOptIn() {
+		if *v == "anthropic" && !allowCloud {
 			return bad("cloud LLM is disabled by deployment policy")
 		}
 	}
 	if v := s.LLM.BaseURL; v != nil {
-		u, err := url.Parse(*v)
-		if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") ||
-			u.User != nil || u.RawQuery != "" || u.Fragment != "" {
-			return bad("LLM endpoint must be an HTTP(S) URL without credentials, query, or fragment")
+		if err := validateLLMEndpoint(*v); err != nil {
+			return err
 		}
-		if llm.IsCloudLLMEndpoint(*v) && !cloudOptIn() {
+		if llm.IsCloudLLMEndpoint(*v) && !allowCloud {
 			return bad("cloud LLM is disabled by deployment policy")
 		}
 	}
@@ -116,6 +142,11 @@ func loadDashboardOverrides() error {
 		"LLM_PROVIDER": s.LLM.Provider, "LLM_BASE_URL": s.LLM.BaseURL, "LLM_MODEL": s.LLM.Model,
 		toolClassEnv: s.DefaultDataClass,
 	}
+	if s.LLM.CloudEnabled != nil {
+		value := strconv.FormatBool(*s.LLM.CloudEnabled)
+		overrides["EMBASSY_LLM_CLOUD_ENABLED"] = &value
+		overrides["LLM_CLOUD_ENABLED"] = &value
+	}
 	if s.CIDRs != nil {
 		value := strings.Join(*s.CIDRs, ",")
 		overrides["ALLOWED_TOOL_CIDRS"] = &value
@@ -149,8 +180,17 @@ func (p *dashboardNodePort) settingsView(s dashboardSettings) map[string]any {
 		dataClass = "auto"
 	}
 	return map[string]any{
-		"llm":              map[string]any{"provider": p.config.LLMProvider, "baseUrl": safeEndpoint(p.config.LLMBaseURL), "model": p.config.LLMModel},
-		"notifications":    map[string]any{"pushEnabled": dashboardPushEnabled()},
+		"llm": map[string]any{
+			"provider":         p.config.LLMProvider,
+			"baseUrl":          safeEndpoint(p.config.LLMBaseURL),
+			"model":            p.config.LLMModel,
+			"cloudEnabled":     cloudOptIn(),
+			"credentialLocked": llmCredentialConfigured(),
+		},
+		"notifications": map[string]any{
+			"pushEnabled":    dashboardPushEnabled(),
+			"emailSupported": false,
+		},
 		"defaultDataClass": dataClass, "cidrs": splitList(os.Getenv("ALLOWED_TOOL_CIDRS")),
 		"savedOverrides": s,
 	}
@@ -194,10 +234,248 @@ func (p *dashboardNodePort) UpdateSettings(ctx context.Context, actor string, bo
 	if err := atomicfs.WriteFile(filepath.Join(p.node.stateDir, settingsFile), raw, 0o600); err != nil {
 		return nil, err
 	}
-	p.node.audit.RecordAudit(ctx, gateway.AuditEvent{EventType: "NODE_SETTINGS_UPDATED", Actor: actor})
+	refs := map[string]string{}
+	if s.DefaultDataClass != nil {
+		refs["default_data_class"] = *s.DefaultDataClass
+	}
+	if s.LLM.CloudEnabled != nil {
+		refs["cloud_llm_enabled"] = strconv.FormatBool(*s.LLM.CloudEnabled)
+	}
+	if s.Notifications.PushEnabled != nil {
+		refs["push_enabled"] = strconv.FormatBool(*s.Notifications.PushEnabled)
+	}
+	p.node.audit.RecordAudit(ctx, gateway.AuditEvent{
+		EventType:   gateway.AuditEventNodeSettingsUpdated,
+		Actor:       actor,
+		PayloadRefs: refs,
+	})
 	view := p.settingsView(s)
 	view["restartRequired"] = true
 	return view, nil
+}
+
+// TestLLM probes the candidate (or currently running) LLM endpoint's /models
+// path without persisting settings or forwarding deployment credentials to an
+// untrusted host (F-UI-17).
+func (p *dashboardNodePort) TestLLM(ctx context.Context, _ string, body map[string]any) (map[string]any, error) {
+	bad := func(msg string) error { return gateway.NewPublicCatalogError(gateway.ErrCodeBadRequest, msg) }
+	var req modelSettings
+	if len(body) > 0 {
+		raw, err := json.Marshal(body)
+		if err != nil {
+			return nil, gateway.ErrBadRequest
+		}
+		dec := json.NewDecoder(bytes.NewReader(raw))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&req); err != nil {
+			return nil, bad("invalid LLM test request")
+		}
+	}
+
+	provider := strings.ToLower(strings.TrimSpace(p.config.LLMProvider))
+	if req.Provider != nil {
+		provider = strings.ToLower(strings.TrimSpace(*req.Provider))
+	}
+	baseURL := strings.TrimRight(safeEndpoint(p.config.LLMBaseURL), "/")
+	if req.BaseURL != nil {
+		baseURL = strings.TrimRight(strings.TrimSpace(*req.BaseURL), "/")
+	}
+	model := strings.TrimSpace(p.config.LLMModel)
+	if req.Model != nil {
+		model = strings.TrimSpace(*req.Model)
+	}
+	if len(model) > 200 {
+		return nil, bad("invalid LLM model ID")
+	}
+
+	if llmCredentialConfigured() {
+		runningProvider := strings.ToLower(strings.TrimSpace(p.config.LLMProvider))
+		runningBase := strings.TrimRight(safeEndpoint(p.config.LLMBaseURL), "/")
+		if (req.Provider != nil && provider != runningProvider) || (req.BaseURL != nil && baseURL != runningBase) {
+			return nil, bad("LLM provider and endpoint are deployment settings when a deployment credential is configured")
+		}
+	}
+
+	if provider != "" && !validateLLMProvider(provider) {
+		return nil, bad("unknown LLM provider")
+	}
+	allowCloud := cloudOptIn()
+	if req.CloudEnabled != nil {
+		allowCloud = *req.CloudEnabled
+	}
+	if provider == "stub" {
+		models := []string{}
+		if model != "" {
+			models = []string{model}
+		}
+		return map[string]any{
+			"ok":         true,
+			"status":     "ok",
+			"httpStatus": http.StatusOK,
+			"latencyMs":  int64(0),
+			"provider":   "stub",
+			"endpoint":   "",
+			"model":      model,
+			"models":     models,
+			"modelFound": model == "" || len(models) > 0,
+		}, nil
+	}
+	if provider == "anthropic" {
+		if !allowCloud {
+			return nil, bad("cloud LLM is disabled by deployment policy")
+		}
+		if baseURL == "" {
+			baseURL = "https://api.anthropic.com/v1"
+		}
+	} else if baseURL == "" {
+		if provider == "foundry" || provider == "foundry-local" {
+			baseURL = llm.DefaultFoundryBaseURL
+		} else {
+			baseURL = llm.DefaultOllamaBaseURL
+		}
+	}
+	if err := validateLLMEndpoint(baseURL); err != nil {
+		return nil, err
+	}
+	if llm.IsCloudLLMEndpoint(baseURL) && !allowCloud {
+		return nil, bad("cloud LLM is disabled by deployment policy")
+	}
+
+	probeCtx, cancel := context.WithTimeout(ctx, llmTestTimeout)
+	defer cancel()
+	httpReq, err := http.NewRequestWithContext(probeCtx, http.MethodGet, strings.TrimRight(baseURL, "/")+"/models", nil)
+	if err != nil {
+		return nil, bad("invalid LLM endpoint")
+	}
+	httpReq.Header.Set("Accept", "application/json")
+	client := llmProbeHTTPClient()
+	start := time.Now()
+	resp, err := client.Do(httpReq)
+	latencyMs := time.Since(start).Milliseconds()
+	if err != nil {
+		if errors.Is(err, errProbeBlockedIP) {
+			return nil, gateway.ErrSSRFBlocked
+		}
+		return nil, gateway.ErrLLMUnreachable
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 500 {
+		return nil, gateway.ErrLLMUnreachable
+	}
+	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+		return map[string]any{
+			"ok":         false,
+			"status":     "degraded",
+			"httpStatus": resp.StatusCode,
+			"latencyMs":  latencyMs,
+			"provider":   provider,
+			"endpoint":   safeEndpoint(baseURL),
+			"model":      model,
+			"models":     []string{},
+			"modelFound": false,
+			"code":       gateway.ErrCodeAuthFailed,
+		}, nil
+	}
+	if resp.StatusCode >= 400 {
+		return nil, gateway.ErrLLMUnreachable
+	}
+
+	rawBody, _ := io.ReadAll(io.LimitReader(resp.Body, maxLLMProbeBody))
+	models := extractProbeModelIDs(rawBody)
+	modelFound := model == ""
+	for _, id := range models {
+		if id == model {
+			modelFound = true
+			break
+		}
+	}
+	return map[string]any{
+		"ok":         true,
+		"status":     "ok",
+		"httpStatus": resp.StatusCode,
+		"latencyMs":  latencyMs,
+		"provider":   provider,
+		"endpoint":   safeEndpoint(baseURL),
+		"model":      model,
+		"models":     models,
+		"modelFound": modelFound,
+	}, nil
+}
+
+var errProbeBlockedIP = errors.New("probe target IP is blocked")
+
+func llmProbeHTTPClient() *http.Client {
+	dialer := &net.Dialer{Timeout: llmTestTimeout}
+	transport := &http.Transport{
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			host, port, err := net.SplitHostPort(addr)
+			if err != nil {
+				return nil, err
+			}
+			ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+			if err != nil {
+				return nil, err
+			}
+			for _, ipAddr := range ips {
+				ip, ok := netip.AddrFromSlice(ipAddr.IP)
+				if !ok {
+					continue
+				}
+				ip = ip.Unmap()
+				if ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast() {
+					return nil, errProbeBlockedIP
+				}
+			}
+			return dialer.DialContext(ctx, network, net.JoinHostPort(host, port))
+		},
+	}
+	return &http.Client{
+		Timeout:   llmTestTimeout,
+		Transport: transport,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+}
+
+func extractProbeModelIDs(raw []byte) []string {
+	var payload struct {
+		Data []struct {
+			ID string `json:"id"`
+		} `json:"data"`
+		Models []struct {
+			Name string `json:"name"`
+			ID   string `json:"id"`
+		} `json:"models"`
+	}
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		return []string{}
+	}
+	seen := make(map[string]struct{})
+	out := make([]string, 0)
+	add := func(id string) {
+		id = strings.TrimSpace(id)
+		if id == "" || len(out) >= maxLLMProbeModels {
+			return
+		}
+		if _, dup := seen[id]; dup {
+			return
+		}
+		seen[id] = struct{}{}
+		out = append(out, id)
+	}
+	for _, item := range payload.Data {
+		add(item.ID)
+	}
+	for _, item := range payload.Models {
+		if item.ID != "" {
+			add(item.ID)
+		} else {
+			add(item.Name)
+		}
+	}
+	return out
 }
 
 func dashboardPushEnabled() bool {

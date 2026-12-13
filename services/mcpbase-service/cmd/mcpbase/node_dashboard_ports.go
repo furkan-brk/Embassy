@@ -142,6 +142,24 @@ func (p *dashboardNodePort) FreezeNode(ctx context.Context, actor string, body m
 }
 
 func (p *dashboardNodePort) UpdateOfficers(ctx context.Context, actor string, body map[string]any) (map[string]any, error) {
+	if cancel, _ := body["cancelProposal"].(bool); cancel {
+		wallet, _ := body["officer"].(string)
+		if !common.IsHexAddress(wallet) {
+			return nil, gateway.ErrBadRequest
+		}
+		officer := common.HexToAddress(wallet)
+		if !p.node.proposals.cancel(officer.Hex()) {
+			return nil, gateway.ErrNotFound
+		}
+		p.node.audit.RecordAudit(ctx, gateway.AuditEvent{
+			EventType: gateway.AuditEventOfficerProposalCancelled,
+			Actor:     actor,
+			PayloadRefs: map[string]string{
+				"officer": strings.ToLower(officer.Hex()),
+			},
+		})
+		return map[string]any{"status": "cancelled", "officer": officer.Hex()}, nil
+	}
 	return p.ownerDecision(ctx, actor, body, eip712.SetOfficerType)
 }
 
@@ -195,6 +213,17 @@ func (p *dashboardNodePort) ownerDecision(ctx context.Context, actor string, bod
 		if err != nil {
 			return nil, err
 		}
+		if action.Name == eip712.SetOfficerType.Name {
+			p.node.proposals.recordProposed(officer.Hex(), active, actor)
+			p.node.audit.RecordAudit(ctx, gateway.AuditEvent{
+				EventType: gateway.AuditEventOfficerChangeProposed,
+				Actor:     actor,
+				PayloadRefs: map[string]string{
+					"officer": strings.ToLower(officer.Hex()),
+					"active":  strconv.FormatBool(active),
+				},
+			})
+		}
 		return map[string]any{"needsSignature": true, "owner": owner.Hex(), "typed_data": typed}, nil
 	}
 	digest, err := eip712.Digest(domain, action, fields...)
@@ -216,10 +245,15 @@ func (p *dashboardNodePort) ownerDecision(ctx context.Context, actor string, bod
 	auth := chain.OwnerAuth{Deadline: expires, Signature: sig}
 	if action.Name == eip712.SetOfficerType.Name {
 		hash, err := client.SetOfficer(ctx, officer, active, auth)
-		return p.registryOutcome(ctx, actor, "OFFICER_CHANGE_SUBMITTED", hash, err)
+		out, resErr := p.registryOutcome(ctx, actor, gateway.AuditEventOfficerChangeSubmitted, hash, err)
+		if resErr == nil {
+			txHash, _ := out["txHash"].(string)
+			p.node.proposals.markSubmitted(officer.Hex(), active, actor, txHash)
+		}
+		return out, resErr
 	}
 	hash, err := client.FreezeNode(ctx, self, auth)
-	return p.registryOutcome(ctx, actor, "NODE_FREEZE_SUBMITTED", hash, err)
+	return p.registryOutcome(ctx, actor, gateway.AuditEventNodeFreezeSubmitted, hash, err)
 }
 
 func ownerDeadline(v any) (int64, error) {
@@ -251,7 +285,12 @@ func (p *dashboardNodePort) ListOfficers(ctx context.Context) (map[string]any, e
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"officers": rows}, nil
+	finalized := make(map[string]bool, len(rows))
+	for _, r := range rows {
+		finalized[strings.ToLower(strings.TrimSpace(r.Wallet))] = r.Active
+	}
+	pending := p.node.proposals.reconcileAndList(finalized)
+	return map[string]any{"officers": rows, "pending": pending}, nil
 }
 
 func (p *dashboardNodePort) registryOutcome(ctx context.Context, actor, event, hash string, err error) (map[string]any, error) {

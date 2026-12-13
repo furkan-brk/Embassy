@@ -31,7 +31,7 @@ type ExportSigner interface {
 
 // ExportManifest is what the signature covers (as JCS bytes).
 type ExportManifest struct {
-	Format        string `json:"format"` // json | csv
+	Format        string `json:"format"` // json | jsonl | csv
 	Count         int    `json:"count"`
 	FirstIdx      int64  `json:"first_idx"`
 	LastIdx       int64  `json:"last_idx"`
@@ -44,13 +44,48 @@ type ExportManifest struct {
 // SignedExport is the evidence bundle.
 type SignedExport struct {
 	Manifest  ExportManifest `json:"manifest"`
-	Content   string         `json:"content"`    // JSON array or CSV text
+	Content   string         `json:"content"`    // JSON array, JSONL lines, or CSV text
 	PublicKey string         `json:"public_key"` // Ed25519, base64
 	Signature string         `json:"signature"`  // over JCS(manifest), base64
 }
 
-// ErrExportFormat: format is not json or csv.
-var ErrExportFormat = errors.New("embassydb: export format must be json or csv")
+// ErrExportFormat: format is not json, jsonl, or csv.
+var ErrExportFormat = errors.New("embassydb: export format must be json, jsonl, or csv")
+
+func encodeJSONL(entries []embassyports.AuditEntry) (string, error) {
+	var b bytes.Buffer
+	for i, e := range entries {
+		raw, err := json.Marshal(e)
+		if err != nil {
+			return "", err
+		}
+		if i > 0 {
+			b.WriteByte('\n')
+		}
+		b.Write(raw)
+	}
+	return b.String(), nil
+}
+
+func decodeJSONL(s string) ([]embassyports.AuditEntry, error) {
+	if len(bytes.TrimSpace([]byte(s))) == 0 {
+		return nil, nil
+	}
+	lines := bytes.Split([]byte(s), []byte("\n"))
+	out := make([]embassyports.AuditEntry, 0, len(lines))
+	for _, line := range lines {
+		trimmed := bytes.TrimSpace(line)
+		if len(trimmed) == 0 {
+			continue
+		}
+		var e embassyports.AuditEntry
+		if err := json.Unmarshal(trimmed, &e); err != nil {
+			return nil, fmt.Errorf("embassydb: export JSONL: %w", err)
+		}
+		out = append(out, e)
+	}
+	return out, nil
+}
 
 var csvHeader = []string{"idx", "ts", "event_type", "actor", "payload_refs", "prev_hash", "entry_hash"}
 
@@ -102,7 +137,7 @@ func (l *AuditLog) ExportSigned(ctx context.Context, q embassyports.AuditFilter,
 	if format == "" {
 		format = "json"
 	}
-	if format != "json" && format != "csv" {
+	if format != "json" && format != "jsonl" && format != "csv" {
 		return SignedExport{}, ErrExportFormat
 	}
 	if signer == nil {
@@ -113,14 +148,21 @@ func (l *AuditLog) ExportSigned(ctx context.Context, q embassyports.AuditFilter,
 		return SignedExport{}, err
 	}
 	var content string
-	if format == "json" {
+	switch format {
+	case "json":
 		raw, err := json.Marshal(entries)
 		if err != nil {
 			return SignedExport{}, err
 		}
 		content = string(raw)
-	} else if content, err = encodeCSV(entries); err != nil {
-		return SignedExport{}, err
+	case "jsonl":
+		if content, err = encodeJSONL(entries); err != nil {
+			return SignedExport{}, err
+		}
+	case "csv":
+		if content, err = encodeCSV(entries); err != nil {
+			return SignedExport{}, err
+		}
 	}
 	sum := sha256.Sum256([]byte(content))
 	m := ExportManifest{Format: format, Count: len(entries), ContentSHA256: hex.EncodeToString(sum[:]),
@@ -177,6 +219,10 @@ func VerifySignedExport(b SignedExport, wantPub []byte) error {
 	case "json":
 		if err := json.Unmarshal([]byte(b.Content), &entries); err != nil {
 			return fmt.Errorf("embassydb: export JSON: %w", err)
+		}
+	case "jsonl":
+		if entries, err = decodeJSONL(b.Content); err != nil {
+			return err
 		}
 	case "csv":
 		if entries, err = decodeCSV(b.Content); err != nil {

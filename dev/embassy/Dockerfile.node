@@ -1,0 +1,67 @@
+# Build context: repository root (.)
+#   docker build -f dev/embassy/Dockerfile.node -t agenttale/embassy-node:latest .
+#
+# Full self-contained Embassy node image (F-UI-19, NFR-K4):
+#   1. web-builder — builds the Embassy Flutter web bundle with local CanvasKit
+#      (--no-web-resources-cdn) and content-hashes entry JS files via
+#      dev/embassy/fingerprint-web.py for strict CSP + 1-year immutable cache.
+#   2. go-builder  — compiles the static mcpbase node binary.
+#   3. runtime     — Alpine image serving /app/web under "/" on :8443 alongside
+#      the node REST/SSE/MCP/Peer/Blob surfaces.
+ARG FLUTTER_BUILDER=ghcr.io/furkan-brk/agenttale-flutter-builder:3.32.0
+ARG GO_BUILDER=agenttale/go-builder:latest
+
+FROM ${FLUTTER_BUILDER} AS web-builder
+WORKDIR /work
+COPY --chown=developer:developer apps/packages/ apps/packages/
+COPY --chown=developer:developer apps/web/ apps/web/
+COPY --chown=developer:developer dev/embassy/fingerprint-web.py dev/embassy/fingerprint-web.py
+
+RUN cd apps/web && \
+    rm -rf build && \
+    flutter pub get && \
+    flutter build web --release \
+      -t lib/main_embassy.dart \
+      --no-web-resources-cdn \
+      --base-href / && \
+    python3 /work/dev/embassy/fingerprint-web.py /work/apps/web/build/web && \
+    rm -f /work/apps/web/build/web/.last_build_id
+
+FROM ${GO_BUILDER} AS go-builder
+ENV GOWORK=off
+WORKDIR /src
+COPY services/agent-service/go.mod services/agent-service/go.sum agent-service/
+COPY services/assistant-service/go.mod services/assistant-service/go.sum assistant-service/
+COPY services/auth-service/go.mod services/auth-service/go.sum auth-service/
+COPY services/core-service/go.mod services/core-service/go.sum core-service/
+COPY services/guild-service/go.mod services/guild-service/go.sum guild-service/
+COPY services/lore-service/go.mod services/lore-service/go.sum lore-service/
+COPY services/workspace-service/go.mod services/workspace-service/go.sum workspace-service/
+COPY services/shared/ shared/
+COPY services/aipipeline-service/ aipipeline-service/
+COPY services/embassy-service/ embassy-service/
+COPY services/mcpbase-service/ mcpbase-service/
+
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    cd mcpbase-service && CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/service ./cmd/mcpbase
+
+FROM alpine:3.19
+RUN apk --no-cache add ca-certificates tzdata curl && \
+    addgroup -S appgroup && adduser -S appuser -G appgroup
+WORKDIR /app
+COPY --from=go-builder /out/service ./service
+COPY --from=web-builder /work/apps/web/build/web /app/web
+
+# ADR-K03 L3/L4: third-party notices, LGPL/GPL texts and the exact source.
+ARG SOURCE_COMMIT=unknown
+COPY services/licenses/ /licenses/
+RUN printf 'Agent Tale source: https://github.com/furkan-brk/Agent-Tale/tree/%s\n' "$SOURCE_COMMIT" > /licenses/SOURCE
+
+# The node opens its keyring under STATE_DIR at start (F-STO-05): both the
+# default (./mcpbase-state under /app) and the compose volume (/data) must be
+# writable by appuser. A fresh named volume copies /data's ownership.
+RUN mkdir -p /app/mcpbase-state /data && chown -R appuser:appgroup /app /data
+USER appuser
+EXPOSE 8090 8443 9443 8098
+ENV GOMEMLIMIT=64MiB GOGC=50 EMBASSY_WEB_DIR=/app/web
+CMD ["./service"]

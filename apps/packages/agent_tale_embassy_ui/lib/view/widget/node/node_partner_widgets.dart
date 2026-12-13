@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import '../../../model/node/node_fed_models.dart';
 import '../../../model/node/node_models.dart';
 import '../../../service/node/node_api_fed.dart';
+import '../../../service/node/node_event_stream.dart';
 import 'embassy_error_note.dart';
 import 'node_role_labels.dart';
 import 'node_scope.dart';
@@ -48,15 +49,24 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
   NodeDirectory? _dir;
   NodeError? _error;
   String _busy = '';
+  NodeLiveRefresher? _live;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_peers == null && _error == null) _load();
+    if (_live == null) {
+      _live = NodeLiveRefresher(
+        stream: NodeScope.of(context).events,
+        matches: (e) => e.type.startsWith('peer'),
+        onRefresh: _load,
+      );
+      _load();
+    }
   }
 
   @override
   void dispose() {
+    _live?.cancel();
     _wallet.dispose();
     _endpoint.dispose();
     super.dispose();

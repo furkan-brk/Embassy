@@ -1,0 +1,180 @@
+// Approval queue (F-UI-13, F-UI-18, SDD Fig 22): paginated list of reports
+// waiting for an Officer's EIP-712 signature, live counter, and SSE refresh.
+// Strictly Officer-only (gateway rbac.go:439).
+import 'package:agent_tale_core/agent_tale_core.dart';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../model/node/node_approval_models.dart';
+import '../../../model/node/node_models.dart';
+import '../../../service/node/node_api_approvals.dart';
+import '../../../service/node/node_event_stream.dart';
+import '../../widget/node/embassy_error_note.dart';
+import '../../widget/node/node_approval_widgets.dart';
+import '../../widget/node/node_scope.dart';
+
+/// Events that change the pending approval queue.
+bool isApprovalEvent(NodeEvent e) =>
+    e.type.startsWith('report') || e.type == 'run.finished';
+
+class NodeApprovalsScreen extends StatefulWidget {
+  const NodeApprovalsScreen({super.key, this.pageSize = 20});
+  final int pageSize;
+
+  @override
+  State<NodeApprovalsScreen> createState() => _NodeApprovalsScreenState();
+}
+
+class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
+  NodeApprovalPage? _page;
+  NodeError? _error;
+  bool _loading = false;
+  int _currentPage = 1;
+  NodeLiveRefresher? _live;
+
+  bool _isOfficer(BuildContext context) =>
+      NodeScope.of(context).session.roles.contains(NodeRole.officer);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_live == null && _isOfficer(context)) {
+      _live = NodeLiveRefresher(
+        stream: NodeScope.of(context).events,
+        matches: isApprovalEvent,
+        onRefresh: () => _load(_currentPage),
+      );
+      _load(1);
+    }
+  }
+
+  @override
+  void dispose() {
+    _live?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load(int page) async {
+    setState(() {
+      _loading = true;
+      _error = null;
+      _currentPage = page;
+    });
+    final r = await NodeScope.of(context)
+        .session
+        .api
+        .approvals(page: page, size: widget.pageSize);
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      _error = r.error;
+      if (r.ok) _page = r.data;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final c = context.colors;
+    if (!_isOfficer(context)) {
+      return ModulePage(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ModulePageHeader(
+              eyebrow: l.embassyNodeAppTitle,
+              title: l.embassyNodeNavApprovals,
+            ),
+            InlineNote(l.embassyAppOfficerOnly, tone: NoteTone.error),
+          ],
+        ),
+      );
+    }
+
+    final page = _page;
+    return ModulePage(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ModulePageHeader(
+            eyebrow: l.embassyNodeAppTitle,
+            title: l.embassyNodeNavApprovals,
+            subtitle: l.embassyAppQueueLede,
+            actions: [
+              if (page != null)
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: StatusPill(
+                    label: l.embassyAppQueueCount(page.total),
+                    color: page.total > 0 ? c.warning : c.success,
+                  ),
+                ),
+              SecondaryButton(
+                label: l.embassyAppRefresh,
+                icon: LineIconGlyph.refresh,
+                isLoading: _loading && page != null,
+                onPressed: _loading ? null : () => _load(_currentPage),
+              ),
+            ],
+          ),
+          if (_error != null) EmbassyErrorNote(_error!),
+          if (page == null && _error == null)
+            const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '')
+          else if (page != null && page.items.isEmpty)
+            ModuleStateView(
+              kind: ModuleStateKind.empty,
+              eyebrow: l.embassyNodeNavApprovals,
+              message: l.embassyAppQueueEmpty,
+            )
+          else if (page != null) ...[
+            for (final report in page.items)
+              NodeApprovalRow(
+                report: report,
+                onTap: () => context
+                    .push('/approvals/${Uri.encodeComponent(report.id)}'),
+              ),
+            if (page.totalPages > 1 || page.page > 1 || page.hasMore) ...[
+              const Gap(AppSpacing.x16),
+              Wrap(
+                spacing: AppSpacing.x12,
+                runSpacing: AppSpacing.x8,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    l.embassyAppPageStatus(
+                      page.page,
+                      page.totalPages,
+                      page.total,
+                    ),
+                    style: context.type.small,
+                  ),
+                  Wrap(
+                    spacing: AppSpacing.x8,
+                    runSpacing: AppSpacing.x8,
+                    children: [
+                      SecondaryButton(
+                        label: l.embassyAppPrevPage,
+                        size: AppButtonSize.compact,
+                        onPressed: !_loading && page.page > 1
+                            ? () => _load(page.page - 1)
+                            : null,
+                      ),
+                      SecondaryButton(
+                        label: l.embassyAppNextPage,
+                        size: AppButtonSize.compact,
+                        onPressed: !_loading && page.hasMore
+                            ? () => _load(page.page + 1)
+                            : null,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+}

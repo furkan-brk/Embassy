@@ -229,7 +229,7 @@ func TestAuditLog_SignedExportJSONAndCSV(t *testing.T) {
 		}
 		v := newVault(t)
 		pub, _ := v.PublicKey(embassyports.PurposePeerSigning)
-		for _, f := range []string{"json", "csv"} {
+		for _, f := range []string{"json", "jsonl", "csv"} {
 			b, err := l.ExportSigned(ctx, embassyports.AuditFilter{}, f, v)
 			if err != nil {
 				t.Fatal(err)

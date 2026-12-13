@@ -83,7 +83,7 @@ func (p *fedPorts) ListLinks(ctx context.Context) (map[string]any, error) {
 	if err != nil {
 		return nil, jobsError(err)
 	}
-	return map[string]any{"links": views}, nil
+	return map[string]any{"self": j.links.Self.Hex(), "links": views}, nil
 }
 
 // CreateLink proposes a link to {peer} with {tools} (this node calls the
@@ -243,6 +243,9 @@ func (p *fedPorts) DecideJob(ctx context.Context, actor, id string, req map[stri
 	var decision embassyjobs.OfficerDecisionRequest
 	if err := decode(req, &decision); err != nil {
 		return nil, err
+	}
+	if decision.Signature == "" {
+		decision.Signature = str(req, "officer_sig")
 	}
 	if _, exists := req["reason"]; exists {
 		var legacy struct {

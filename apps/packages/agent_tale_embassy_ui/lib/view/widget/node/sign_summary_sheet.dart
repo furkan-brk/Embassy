@@ -18,6 +18,9 @@ Future<String?> signNodeTypedData(
   required NodeTypedData data,
   required NodeWallet wallet,
   String? signer,
+  String? who,
+  String? what,
+  String? node,
   List<(String, String)> summary = const [],
 }) =>
     AppSheet.show<String>(
@@ -26,6 +29,9 @@ Future<String?> signNodeTypedData(
         data: data,
         wallet: wallet,
         signer: signer,
+        who: who,
+        what: what,
+        node: node,
         summary: summary,
       ),
     );
@@ -36,6 +42,9 @@ class SignSummarySheet extends StatefulWidget {
     required this.data,
     required this.wallet,
     this.signer,
+    this.who,
+    this.what,
+    this.node,
     this.summary = const [],
   });
 
@@ -43,7 +52,13 @@ class SignSummarySheet extends StatefulWidget {
   final NodeWallet wallet;
   final String? signer;
 
-  /// Plain-language rows above the raw fields ("Counterparty", "Runs"…).
+  /// Pre-signature plain-language summary (F-UI-20): who signs, what action is
+  /// authorized, and which node it affects.
+  final String? who;
+  final String? what;
+  final String? node;
+
+  /// Additional plain-language rows above the raw EIP-712 fields.
   final List<(String, String)> summary;
 
   @override
@@ -54,7 +69,17 @@ class _SignSummarySheetState extends State<SignSummarySheet> {
   late final String? _local = widget.data.localDigest();
   late final bool _matches = widget.data.digestMatches;
   bool _busy = false;
+  bool _switchingNetwork = false;
   NodeError? _error;
+
+  Future<void> _addMonadNetwork() async {
+    setState(() => _switchingNetwork = true);
+    try {
+      await widget.wallet.switchToMonad();
+    } finally {
+      if (mounted) setState(() => _switchingNetwork = false);
+    }
+  }
 
   Future<void> _sign() async {
     setState(() {
@@ -109,6 +134,24 @@ class _SignSummarySheetState extends State<SignSummarySheet> {
             KeyValueList(
               keyWidth: 150,
               rows: [
+                if (widget.who != null && widget.who!.trim().isNotEmpty)
+                  (
+                    l.embassySignSummaryWho,
+                    SelectableText(
+                      _value(widget.who),
+                      style: context.type.monoSmall,
+                    ),
+                  ),
+                if (widget.what != null && widget.what!.trim().isNotEmpty)
+                  (l.embassySignSummaryWhat, Text(widget.what!)),
+                if (widget.node != null && widget.node!.trim().isNotEmpty)
+                  (
+                    l.embassySignSummaryNode,
+                    SelectableText(
+                      widget.node!,
+                      style: context.type.monoSmall,
+                    ),
+                  ),
                 for (final (k, v) in widget.summary) (k, Text(v)),
                 (l.embassySignType, SelectableText(d.primaryType)),
                 for (final f in d.fields)
@@ -133,6 +176,8 @@ class _SignSummarySheetState extends State<SignSummarySheet> {
                 ),
               ],
             ),
+            if (d.domain.name == kEmbassyRegistryDomainName)
+              InlineNote(l.embassySignNoGasNote, tone: NoteTone.info),
             if (_matches)
               InlineNote(l.embassySignDigestOk, tone: NoteTone.ok)
             else
@@ -145,7 +190,15 @@ class _SignSummarySheetState extends State<SignSummarySheet> {
               spacing: AppSpacing.x12,
               runSpacing: AppSpacing.x8,
               alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
+                if (d.domain.chainId == kMonadTestnetChainId)
+                  TextLinkButton(
+                    label: l.embassySignAddMonadCta,
+                    icon: LineIconGlyph.network,
+                    onPressed:
+                        _busy || _switchingNetwork ? null : _addMonadNetwork,
+                  ),
                 SecondaryButton(
                   label: l.embassySignCancel,
                   onPressed: _busy ? null : () => Navigator.of(context).pop(),

@@ -323,3 +323,72 @@ func TestSSE_RoleFilterAndConnectionCap(t *testing.T) {
 		t.Fatalf("Auditor frame[1] = %+v, want ID=4 (%s)", frames[1], SSEEventAgreementStatus)
 	}
 }
+
+// TestSSE_EmitsImmediateConnectedComment verifies F-UI-18: even when the
+// heartbeat interval is long and there are no events to replay, the broker
+// flushes an immediate ": connected" SSE comment so the client exits
+// "connecting"/"retrying" promptly.
+func TestSSE_EmitsImmediateConnectedComment(t *testing.T) {
+	audit := NewMemoryAuditRecorder()
+	_, resolver, auth, _ := buildTestRoleFixture(t, false)
+	broker := NewSSEEventBroker(SSEBrokerConfig{
+		Source:            audit,
+		Resolver:          resolver,
+		HeartbeatInterval: 30 * time.Second,
+	})
+	defer broker.Close()
+
+	router := NewDashboardRouter(RouterConfig{
+		Auth:          auth,
+		Resolver:      resolver,
+		Audit:         audit,
+		EventsHandler: broker,
+	})
+
+	now := time.Now().UTC()
+	token, err := auth.mintJWT(testAdminWallet, string(RoleOperator), now, now, now.Add(30*time.Minute))
+	if err != nil {
+		t.Fatalf("mintJWT: %v", err)
+	}
+
+	srv := httptest.NewServer(router)
+	defer srv.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/api/v1/events", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("GET /api/v1/events: %v", err)
+	}
+	defer resp.Body.Close()
+
+	scanner := bufio.NewScanner(resp.Body)
+	if !scanner.Scan() {
+		t.Fatalf("expected immediate SSE comment line, err=%v", scanner.Err())
+	}
+	if got := scanner.Text(); got != ": connected" {
+		t.Fatalf("first SSE line = %q, want %q", got, ": connected")
+	}
+}
+
+func TestSSE_GovernanceAuditEventsRouteToNodeGovernance(t *testing.T) {
+	for _, ev := range []string{
+		AuditEventOfficerChangeProposed,
+		AuditEventOfficerChangeSubmitted,
+		AuditEventOfficerProposalCancelled,
+		AuditEventOfficerSet,
+		AuditEventNodeFreezeSubmitted,
+		AuditEventNodeFrozen,
+	} {
+		if got := ResolveSSEEventType(ev); got != SSEEventNodeGovernance {
+			t.Errorf("ResolveSSEEventType(%q) = %q, want %q", ev, got, SSEEventNodeGovernance)
+		}
+	}
+	for _, role := range []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor} {
+		if !CanRolesReceiveSSE([]Role{role}, SSEEventNodeGovernance) {
+			t.Errorf("role %s should receive %s", role, SSEEventNodeGovernance)
+		}
+	}
+}

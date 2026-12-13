@@ -62,6 +62,9 @@ extension NodeOpsApi on NodeApi {
     int? after,
     String type = '',
     String actor = '',
+    String agreement = '',
+    String from = '',
+    String to = '',
   }) =>
       send(
         'GET',
@@ -71,8 +74,52 @@ extension NodeOpsApi on NodeApi {
           if (after != null) 'after': '$after',
           if (type.isNotEmpty) 'type': type,
           if (actor.isNotEmpty) 'actor': actor,
+          if (agreement.isNotEmpty) 'agreement': agreement,
+          if (from.isNotEmpty) 'from': from,
+          if (to.isNotEmpty) 'to': to,
         },
         parse: (j) => NodeAuditPage.fromJson(NodeApi.map(j)),
+      );
+
+  /// Verifies the hash chain over `[fromIdx, toIdx]` (0 = unbounded) and
+  /// compares the latest anchor against the finalized chain head (`F-STO-07`).
+  Future<NodeResult<NodeAuditVerifyResult>> verifyAudit({
+    int? fromIdx,
+    int? toIdx,
+  }) =>
+      send(
+        'POST',
+        '/api/v1/audit/verify',
+        body: {
+          if (fromIdx != null && fromIdx > 0) 'from': fromIdx,
+          if (toIdx != null && toIdx > 0) 'to': toIdx,
+        },
+        parse: (j) => NodeAuditVerifyResult.fromJson(NodeApi.map(j)),
+        timeout: NodeApi.chainTimeout,
+      );
+
+  /// Exports matching entries signed with the node's Ed25519 key (`F-STO-09`).
+  Future<NodeResult<NodeAuditExport>> exportAudit({
+    String format = 'jsonl',
+    String type = '',
+    String actor = '',
+    String agreement = '',
+    String from = '',
+    String to = '',
+  }) =>
+      send(
+        'POST',
+        '/api/v1/audit/export',
+        body: {
+          'format': format,
+          if (type.isNotEmpty) 'type': type,
+          if (actor.isNotEmpty) 'actor': actor,
+          if (agreement.isNotEmpty) 'agreement': agreement,
+          if (from.isNotEmpty) 'from': from,
+          if (to.isNotEmpty) 'to': to,
+        },
+        parse: (j) => NodeAuditExport.fromJson(NodeApi.map(j)),
+        timeout: NodeApi.chainTimeout,
       );
 
   Future<NodeResult<NodeToolCatalog>> tools() => send(

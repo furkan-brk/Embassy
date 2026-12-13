@@ -1,14 +1,13 @@
-// One agreement (F-UI-09, F-UI-11): the terms with their hash checked on
-// this device, chain state and transactions, what this node cannot do yet
-// (feasibility), and the Officer's signed decisions.
-import 'dart:async';
-
+// One agreement (F-UI-09, F-UI-11, F-UI-18): the terms with their hash checked
+// on this device, chain state and transactions, what this node cannot do yet
+// (feasibility), live SSE updates, and the Officer's signed decisions.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../../model/node/node_fed_models.dart';
 import '../../../model/node/node_models.dart';
 import '../../../service/node/node_api_fed.dart';
+import '../../../service/node/node_event_stream.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_agreement_widgets.dart';
 import '../../widget/node/node_role_labels.dart';
@@ -30,26 +29,35 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
   NodeError? _error;
   String _busy = '';
   bool _done = false;
-  StreamSubscription<NodeEvent>? _sub;
+  NodeLiveRefresher? _live;
+
+  bool _matchesAgreementEvent(NodeEvent e) {
+    final relevant = e.type.startsWith('agreement') ||
+        e.type == 'report.anchored' ||
+        e.type == 'delivery.acked' ||
+        e.type == 'inbound.verified';
+    if (!relevant) return false;
+    final ref = e.refs['agreement_id'] ?? e.refs['agreement'] ?? '';
+    return ref.isEmpty || sameHex(ref, widget.id);
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_sub == null) {
-      _sub = NodeScope.of(context).events.events.listen((e) {
-        final ref = e.refs['agreement_id'] ?? e.refs['agreement'] ?? '';
-        if (e.type.startsWith('agreement') &&
-            (ref.isEmpty || sameHex(ref, widget.id))) {
-          _load();
-        }
-      });
+    if (_live == null) {
+      _live = NodeLiveRefresher(
+        stream: NodeScope.of(context).events,
+        matches: _matchesAgreementEvent,
+        debounce: Duration.zero,
+        onRefresh: _load,
+      );
       _load();
     }
   }
 
   @override
   void dispose() {
-    _sub?.cancel();
+    _live?.cancel();
     _reason.dispose();
     super.dispose();
   }

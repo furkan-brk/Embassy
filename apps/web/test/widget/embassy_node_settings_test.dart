@@ -1,0 +1,479 @@
+// Embassy node Settings tests (F-UI-17, FR-W5):
+// - Pure-Dart cloud LLM host detection, URL/CIDR validation, snapshot overrides
+// - RBAC routing for /settings and /officers (Owner/Operator only)
+// - Save settings + Test connection (ok & LLM_UNREACHABLE)
+// - Risk #6 double-confirmation Cloud LLM dialog (Step 1 toggle + Step 2 "CLOUD")
+// - Owner read-only mode, finalized Officer list, and F-UI-20 link
+// - Deployment credential lock (omits provider/baseUrl on save)
+// - Responsive layout checks at 360px TR, 768px TR, and 1440px EN
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:agent_tale_core/agent_tale_core.dart';
+import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+class _NoopWallet implements NodeWallet {
+  @override
+  Future<String?> connect() async => null;
+
+  @override
+  Future<String?> personalSign(String message) async => null;
+
+  @override
+  Future<String?> signTypedData(String json, {String? signer}) async => null;
+
+  @override
+  Future<int?> chainId() async => kMonadTestnetChainId;
+
+  @override
+  Future<void> switchToMonad() async {}
+}
+
+class _SettingsHarness {
+  _SettingsHarness({
+    required this.roles,
+    this.credentialLocked = false,
+  }) {
+    api = NodeApi(baseUrl: 'https://node.test', client: MockClient(_handle))
+      ..token = 'tok';
+    session = NodeSession(api: api, wallet: _NoopWallet())..roles = roles;
+    events = NodeEventStream(
+      api: api,
+      opener: (_, __) => StreamController<List<int>>().stream,
+      delay: (_) async {},
+    );
+  }
+
+  final Set<NodeRole> roles;
+  final bool credentialLocked;
+  bool cloudEnabled = false;
+  bool testFailsUnreachable = false;
+  bool officersUnavailable = false;
+
+  late final NodeApi api;
+  late final NodeSession session;
+  late final NodeEventStream events;
+
+  Map<String, dynamic>? lastPutBody;
+  Map<String, dynamic>? lastTestBody;
+
+  Map<String, dynamic> _settingsResponse({
+    Map<String, dynamic>? overrides,
+    bool restartRequired = false,
+  }) =>
+      {
+        'llm': {
+          'provider': 'ollama',
+          'baseUrl': 'http://ollama:11434/v1',
+          'model': 'phi-3.5-mini',
+          'cloudEnabled': cloudEnabled,
+          'credentialLocked': credentialLocked,
+        },
+        'defaultDataClass': 'internal',
+        'notifications': {
+          'pushEnabled': true,
+          'emailSupported': false,
+        },
+        'cidrs': ['172.20.0.0/16'],
+        if (overrides != null) 'savedOverrides': overrides,
+        if (restartRequired) 'restartRequired': true,
+      };
+
+  Future<http.Response> _handle(http.Request req) async {
+    final body = req.body.isEmpty
+        ? <String, dynamic>{}
+        : jsonDecode(req.body) as Map<String, dynamic>;
+    switch ('${req.method} ${req.url.path}') {
+      case 'GET /api/v1/settings':
+        return http.Response(jsonEncode(_settingsResponse()), 200);
+      case 'PUT /api/v1/settings':
+        lastPutBody = body;
+        return http.Response(
+          jsonEncode(
+            _settingsResponse(overrides: body, restartRequired: true),
+          ),
+          200,
+        );
+      case 'POST /api/v1/settings/llm/test':
+        lastTestBody = body;
+        if (testFailsUnreachable) {
+          return http.Response(
+            jsonEncode({
+              'code': 'LLM_UNREACHABLE',
+              'message': 'LLM runtime is unreachable.',
+              'next_step': 'Check Ollama at Settings > LLM.',
+              'request_id': 'req-llm-1',
+            }),
+            503,
+          );
+        }
+        return http.Response(
+          jsonEncode({
+            'ok': true,
+            'status': 'ok',
+            'httpStatus': 200,
+            'latencyMs': 18,
+            'provider': body['provider'] ?? 'ollama',
+            'endpoint': body['baseUrl'] ?? 'http://ollama:11434/v1',
+            'model': body['model'] ?? 'phi-3.5-mini',
+            'models': ['phi-3.5-mini', 'llama3.1:8b'],
+            'modelFound': true,
+          }),
+          200,
+        );
+      case 'GET /api/v1/officers':
+        if (officersUnavailable) {
+          return http.Response(
+            jsonEncode({
+              'code': 'SERVICE_UNAVAILABLE',
+              'message': 'Unavailable',
+              'next_step': 'Check DB',
+              'request_id': 'req-off',
+            }),
+            503,
+          );
+        }
+        return http.Response(
+          jsonEncode({
+            'officers': [
+              {
+                'wallet': '0x4444444444444444444444444444444444444444',
+                'active': true,
+                'blockNumber': 10240,
+              },
+              {
+                'wallet': '0x5555555555555555555555555555555555555555',
+                'active': false,
+                'blockNumber': 9900,
+              },
+            ],
+          }),
+          200,
+        );
+      case 'GET /api/v1/node':
+        return http.Response(
+          jsonEncode({
+            'displayName': 'Kuzey Logistics',
+            'operatorAddr': '0x1111111111111111111111111111111111111111',
+            'ownerAddr': '0x2222222222222222222222222222222222222222',
+            'registered': true,
+          }),
+          200,
+        );
+    }
+    return http.Response('', 404);
+  }
+
+  void dispose() {
+    events.dispose();
+    session.dispose();
+  }
+}
+
+Future<void> _pumpScreen(
+  WidgetTester t,
+  _SettingsHarness h, {
+  Locale locale = const Locale('en'),
+  Size size = const Size(1280, 960),
+  VoidCallback? onOpenOfficers,
+}) async {
+  t.view.physicalSize = size;
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  await t.pumpWidget(
+    MaterialApp(
+      locale: locale,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: NodeScope(
+        session: h.session,
+        events: h.events,
+        child: Scaffold(
+          body: NodeSettingsScreen(onOpenOfficerManagement: onOpenOfficers),
+        ),
+      ),
+    ),
+  );
+  await t.pumpAndSettle();
+}
+
+void main() {
+  group('node_settings_models validation & cloud checks', () {
+    test('detects hosted cloud LLM endpoints and anthropic provider', () {
+      expect(isCloudLlmEndpoint('https://api.openai.com/v1'), isTrue);
+      expect(isCloudLlmEndpoint('https://eu.api.openai.com/v1'), isTrue);
+      expect(isCloudLlmEndpoint('https://api.anthropic.com/v1'), isTrue);
+      expect(isCloudLlmEndpoint('http://ollama:11434/v1'), isFalse);
+      expect(isCloudLlmEndpoint('http://127.0.0.1:11434/v1'), isFalse);
+      expect(
+        isCloudLlmConfig(provider: 'anthropic', baseUrl: ''),
+        isTrue,
+      );
+      expect(
+        isCloudLlmConfig(
+          provider: 'ollama',
+          baseUrl: 'http://ollama:11434/v1',
+        ),
+        isFalse,
+      );
+    });
+
+    test('validates LLM base URLs and CIDR prefixes', () {
+      expect(isValidLlmBaseUrl('http://ollama:11434/v1'), isTrue);
+      expect(isValidLlmBaseUrl('https://llm.internal.example/v1'), isTrue);
+      expect(isValidLlmBaseUrl('https://user:pass@host/v1'), isFalse);
+      expect(isValidLlmBaseUrl('https://host/v1?key=1'), isFalse);
+      expect(isValidLlmBaseUrl('ftp://host/v1'), isFalse);
+
+      expect(isValidCidrPrefix('172.20.0.0/16'), isTrue);
+      expect(isValidCidrPrefix('10.0.0.1/32'), isTrue);
+      expect(isValidCidrPrefix('fd00::/8'), isTrue);
+      expect(isValidCidrPrefix('172.20.0.0'), isFalse);
+      expect(isValidCidrPrefix('999.0.0.1/24'), isFalse);
+      expect(parseCidrsInput('10.0.0.0/8, 172.20.0.0/16\n192.168.1.0/24'), [
+        '10.0.0.0/8',
+        '172.20.0.0/16',
+        '192.168.1.0/24',
+      ]);
+    });
+
+    test('merges savedOverrides into effective getters', () {
+      final snap = NodeSettingsSnapshot.fromJson({
+        'llm': {
+          'provider': 'ollama',
+          'baseUrl': 'http://ollama:11434/v1',
+          'model': 'old',
+          'cloudEnabled': false,
+        },
+        'defaultDataClass': 'auto',
+        'notifications': {'pushEnabled': true, 'emailSupported': false},
+        'cidrs': ['10.0.0.0/8'],
+        'savedOverrides': {
+          'llm': {'model': 'llama3.1:8b'},
+          'defaultDataClass': 'confidential',
+          'notifications': {'pushEnabled': false},
+        },
+      });
+      expect(snap.effectiveLlm.model, 'llama3.1:8b');
+      expect(snap.effectiveDefaultDataClass, 'confidential');
+      expect(snap.effectivePushEnabled, isFalse);
+      expect(snap.hasPendingRestart, isTrue);
+    });
+  });
+
+  group('RBAC routing for /settings and /officers', () {
+    test('allows Owner and Operator; blocks Officer and Auditor', () {
+      expect(nodeRouteAllowed('/settings', {NodeRole.operator}), isTrue);
+      expect(nodeRouteAllowed('/settings', {NodeRole.owner}), isTrue);
+      expect(nodeRouteAllowed('/settings', {NodeRole.officer}), isFalse);
+      expect(nodeRouteAllowed('/settings', {NodeRole.auditor}), isFalse);
+
+      expect(nodeRouteAllowed('/officers', {NodeRole.owner}), isTrue);
+      expect(nodeRouteAllowed('/officers', {NodeRole.operator}), isTrue);
+      expect(nodeRouteAllowed('/officers', {NodeRole.officer}), isFalse);
+      expect(nodeRouteAllowed('/officers', {NodeRole.auditor}), isFalse);
+      expect(nodeHomeFor({NodeRole.officer}), '/agreements');
+    });
+  });
+
+  testWidgets('Operator tests LLM connection (ok & 503) and saves settings', (
+    t,
+  ) async {
+    final h = _SettingsHarness(roles: {NodeRole.operator});
+    addTearDown(h.dispose);
+    await _pumpScreen(t, h);
+
+    // Test connection succeeds and renders latency + models count.
+    await t.tap(find.text('Test connection'));
+    await t.pumpAndSettle();
+    expect(h.lastTestBody?['provider'], 'ollama');
+    expect(
+      find.text('Connection succeeded in 18 ms (2 models reported).'),
+      findsOneWidget,
+    );
+
+    // 503 surfaces Error Catalogue LLM_UNREACHABLE.
+    h.testFailsUnreachable = true;
+    await t.tap(find.text('Test connection'));
+    await t.pumpAndSettle();
+    expect(find.text('LLM runtime is unreachable.'), findsOneWidget);
+    expect(find.textContaining('req-llm-1'), findsOneWidget);
+
+    // Edit model ID and toggle Push notifications off, then save.
+    final modelField = find.widgetWithText(AppTextField, 'Model ID');
+    await t.enterText(modelField, 'llama3.1:8b');
+    await t.pump();
+
+    final pushToggle = find.descendant(
+      of: find.widgetWithText(SettingsRow, 'Zero-data push notifications'),
+      matching: find.byType(ToggleSwitch),
+    );
+    await t.ensureVisible(pushToggle);
+    await t.tap(pushToggle);
+    await t.pump();
+
+    final saveBtn = find.text('Save settings');
+    await t.ensureVisible(saveBtn);
+    await t.tap(saveBtn);
+    await t.pumpAndSettle();
+
+    expect(h.lastPutBody?['llm']?['model'], 'llama3.1:8b');
+    expect(h.lastPutBody?['notifications']?['pushEnabled'], isFalse);
+    expect(
+      find.text(
+        'Saved settings are staged on disk and take effect on the next node restart.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Risk #6: Cloud LLM toggle requires double confirmation', (
+    t,
+  ) async {
+    final h = _SettingsHarness(roles: {NodeRole.operator});
+    addTearDown(h.dispose);
+    await _pumpScreen(t, h);
+
+    final cloudSwitch = find.descendant(
+      of: find.widgetWithText(SettingsRow, 'Allow cloud LLM'),
+      matching: find.byType(ToggleSwitch),
+    );
+    await t.ensureVisible(cloudSwitch);
+    await t.tap(cloudSwitch);
+    await t.pumpAndSettle();
+
+    expect(find.text('Enable cloud LLM opt-in?'), findsOneWidget);
+    DestructiveButton confirmButton() => t.widget<DestructiveButton>(
+          find.widgetWithText(DestructiveButton, 'Enable cloud LLM'),
+        );
+
+    // Initially disabled.
+    expect(confirmButton().onPressed, isNull);
+
+    // Only Step 1 checked -> still disabled.
+    await t.tap(
+      find.descendant(
+        of: find.widgetWithText(
+          SettingsRow,
+          'Step 1 — Acknowledge external data transfer',
+        ),
+        matching: find.byType(ToggleSwitch),
+      ),
+    );
+    await t.pump();
+    expect(confirmButton().onPressed, isNull);
+
+    // Wrong keyword -> still disabled.
+    final phraseField =
+        find.widgetWithText(AppTextField, 'Step 2 — Type CLOUD to confirm');
+    await t.enterText(phraseField, 'YES');
+    await t.pump();
+    expect(confirmButton().onPressed, isNull);
+
+    // Exact keyword CLOUD -> confirm button becomes active.
+    await t.enterText(phraseField, 'cloud');
+    await t.pump();
+    expect(confirmButton().onPressed, isNotNull);
+
+    await t.tap(find.widgetWithText(DestructiveButton, 'Enable cloud LLM'));
+    await t.pumpAndSettle();
+
+    // Cloud warning note now visible, and Save sends cloudEnabled: true.
+    expect(
+      find.textContaining('Cloud LLM opt-in is enabled.'),
+      findsOneWidget,
+    );
+    final saveBtn = find.text('Save settings');
+    await t.ensureVisible(saveBtn);
+    await t.tap(saveBtn);
+    await t.pumpAndSettle();
+    expect(h.lastPutBody?['llm']?['cloudEnabled'], isTrue);
+  });
+
+  testWidgets('Owner views read-only settings, Officer list, and F-UI-20 link',
+      (
+    t,
+  ) async {
+    var openedOfficers = 0;
+    final h = _SettingsHarness(roles: {NodeRole.owner});
+    addTearDown(h.dispose);
+    await _pumpScreen(
+      t,
+      h,
+      onOpenOfficers: () => openedOfficers++,
+    );
+
+    expect(
+      find.textContaining('Viewing as Owner (read-only).'),
+      findsOneWidget,
+    );
+    expect(find.text('Save settings'), findsNothing);
+    expect(
+      find.text('0x4444444444444444444444444444444444444444'),
+      findsOneWidget,
+    );
+    expect(find.text('ACTIVE'), findsOneWidget);
+    expect(find.text('REVOKED'), findsOneWidget);
+    expect(find.text('OUT OF SCOPE'), findsOneWidget);
+
+    final link = find.text('Manage officers & owner (F-UI-20)');
+    await t.ensureVisible(link);
+    await t.tap(link);
+    await t.pump();
+    expect(openedOfficers, 1);
+  });
+
+  testWidgets(
+      'Credential lock keeps provider/URL locked and omits them on save', (
+    t,
+  ) async {
+    final h = _SettingsHarness(
+      roles: {NodeRole.operator},
+      credentialLocked: true,
+    );
+    addTearDown(h.dispose);
+    await _pumpScreen(t, h);
+
+    expect(
+      find.textContaining('Provider and endpoint URL are locked'),
+      findsOneWidget,
+    );
+    final modelField = find.widgetWithText(AppTextField, 'Model ID');
+    await t.enterText(modelField, 'llama3.1:70b');
+    await t.pump();
+
+    final saveBtn = find.text('Save settings');
+    await t.ensureVisible(saveBtn);
+    await t.tap(saveBtn);
+    await t.pumpAndSettle();
+
+    final llm = h.lastPutBody?['llm'] as Map<String, dynamic>?;
+    expect(llm?['model'], 'llama3.1:70b');
+    expect(llm?.containsKey('provider'), isFalse);
+    expect(llm?.containsKey('baseUrl'), isFalse);
+  });
+
+  testWidgets(
+      'Responsive layout renders without overflow (360 TR / 768 TR / 1440 EN)',
+      (
+    t,
+  ) async {
+    final cases = [
+      (const Size(360, 840), const Locale('tr')),
+      (const Size(768, 960), const Locale('tr')),
+      (const Size(1440, 960), const Locale('en')),
+    ];
+    for (final (size, locale) in cases) {
+      final h = _SettingsHarness(roles: {NodeRole.operator});
+      addTearDown(h.dispose);
+      await _pumpScreen(t, h, size: size, locale: locale);
+      expect(t.takeException(), isNull, reason: 'overflow at $size $locale');
+    }
+  });
+
+  tearDownAll(() => Timer.run(() {}));
+}

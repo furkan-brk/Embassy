@@ -1,0 +1,429 @@
+// Delivery hub (F-UI-14):
+// - Tab 0 (Outbox): outbound delivery queue, status filter, attempt counter,
+//   next retry time, and Operator retry for dead envelopes.
+// - Tab 1 (Inbound): received reports with verification status filter, detail
+//   navigation, and Officer local Lore search (data stays on this node).
+import 'dart:async';
+
+import 'package:agent_tale_core/agent_tale_core.dart';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../model/node/node_delivery_models.dart';
+import '../../../model/node/node_models.dart';
+import '../../../service/node/node_api_delivery.dart';
+import '../../widget/node/embassy_error_note.dart';
+import '../../widget/node/node_delivery_widgets.dart';
+import '../../widget/node/node_role_labels.dart';
+import '../../widget/node/node_scope.dart';
+
+class NodeDeliveryScreen extends StatefulWidget {
+  const NodeDeliveryScreen({super.key, this.initialTab = 0});
+
+  /// `0` = Outbox, `1` = Inbound reports.
+  final int initialTab;
+
+  @override
+  State<NodeDeliveryScreen> createState() => _NodeDeliveryScreenState();
+}
+
+class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
+  late int _tab = widget.initialTab.clamp(0, 1);
+  String _outboxFilter = '';
+  String _inboundFilter = '';
+
+  List<NodeOutboxEnvelope>? _outbox;
+  NodeError? _outboxError;
+  String _retryingId = '';
+  bool _retriedNotice = false;
+
+  List<NodeInboundReport>? _inbound;
+  NodeError? _inboundError;
+
+  final _loreQuery = TextEditingController();
+  List<NodeLoreChunk>? _loreHits;
+  NodeError? _loreError;
+  bool _searchingLore = false;
+
+  StreamSubscription<NodeEvent>? _sub;
+  StreamSubscription<void>? _reconnectSub;
+  Timer? _debounce;
+  bool _dirtyOutbox = false;
+  bool _dirtyInbound = false;
+
+  @override
+  void didUpdateWidget(covariant NodeDeliveryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialTab != widget.initialTab) {
+      _tab = widget.initialTab.clamp(0, 1);
+    }
+  }
+
+  void _scheduleDeliveryRefresh({bool outbox = false, bool inbound = false}) {
+    _dirtyOutbox = _dirtyOutbox || outbox;
+    _dirtyInbound = _dirtyInbound || inbound;
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(seconds: 1), () {
+      final doOutbox = _dirtyOutbox;
+      final doInbound = _dirtyInbound;
+      _dirtyOutbox = false;
+      _dirtyInbound = false;
+      if (doOutbox) _loadOutbox();
+      if (doInbound) _loadInbound();
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_sub == null) {
+      final stream = NodeScope.of(context).events;
+      _sub = stream.events.listen((e) {
+        final out = isOutboxEvent(e);
+        final inb = isInboundEvent(e);
+        if (!out && !inb) return;
+        _scheduleDeliveryRefresh(outbox: out, inbound: inb);
+      });
+      _reconnectSub = stream.reconnected.listen(
+        (_) => _scheduleDeliveryRefresh(outbox: true, inbound: true),
+      );
+      _loadOutbox();
+      _loadInbound();
+    }
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    _reconnectSub?.cancel();
+    _debounce?.cancel();
+    _loreQuery.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadOutbox() async {
+    final res = await NodeScope.of(context).session.api.outbox();
+    if (!mounted) return;
+    setState(() {
+      _outboxError = res.error;
+      if (res.ok) _outbox = res.data ?? const [];
+    });
+  }
+
+  Future<void> _loadInbound() async {
+    final res = await NodeScope.of(context).session.api.inboundReports();
+    if (!mounted) return;
+    setState(() {
+      _inboundError = res.error;
+      if (res.ok) _inbound = res.data ?? const [];
+    });
+  }
+
+  Future<void> _retryEnvelope(NodeOutboxEnvelope env) async {
+    setState(() {
+      _retryingId = env.envelopeId;
+      _outboxError = null;
+      _retriedNotice = false;
+    });
+    final res =
+        await NodeScope.of(context).session.api.retryOutbox(env.envelopeId);
+    if (!mounted) return;
+    if (!res.ok) {
+      setState(() {
+        _retryingId = '';
+        _outboxError = res.error;
+      });
+      return;
+    }
+    setState(() {
+      _retryingId = '';
+      _retriedNotice = true;
+      _outbox = [
+        for (final item in _outbox ?? const <NodeOutboxEnvelope>[])
+          item.envelopeId == env.envelopeId
+              ? item.copyWith(
+                  status: res.data!.isNotEmpty ? res.data! : 'pending',
+                  attempts: 0,
+                  clearNextAttempt: true,
+                  lastError: '',
+                )
+              : item,
+      ];
+    });
+    await _loadOutbox();
+  }
+
+  Future<void> _searchLore() async {
+    final q = _loreQuery.text.trim();
+    if (q.isEmpty) {
+      setState(() {
+        _loreHits = null;
+        _loreError = null;
+      });
+      return;
+    }
+    setState(() {
+      _searchingLore = true;
+      _loreError = null;
+    });
+    final res = await NodeScope.of(context).session.api.searchInboundLore(q);
+    if (!mounted) return;
+    setState(() {
+      _searchingLore = false;
+      _loreError = res.error;
+      if (res.ok) _loreHits = res.data ?? const [];
+    });
+  }
+
+  Widget _buildOutboxTab(BuildContext context, bool canRetry) {
+    final l = context.l10n;
+    final list = _outbox;
+    final pendingCount = list?.where((e) => e.isPending).length ?? 0;
+    final deliveringCount = list?.where((e) => e.isDelivering).length ?? 0;
+    final deliveredCount = list?.where((e) => e.isDelivered).length ?? 0;
+    final deadCount = list?.where((e) => e.isDead).length ?? 0;
+    final visible = list == null
+        ? null
+        : _outboxFilter.isEmpty
+            ? list
+            : list.where((e) => e.status == _outboxFilter).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Gap(AppSpacing.x16),
+        Wrap(
+          spacing: AppSpacing.x12,
+          runSpacing: AppSpacing.x8,
+          crossAxisAlignment: WrapCrossAlignment.end,
+          children: [
+            SizedBox(
+              width: 240,
+              child: AppDropdown<String>(
+                label: l.embassyOutboxFilterStatus,
+                value: _outboxFilter,
+                items: [
+                  AppDropdownItem('', l.embassyAgrFilterAll),
+                  for (final s in kOutboxStatuses)
+                    AppDropdownItem(s, nodeOutboxStatusLabel(context, s)),
+                ],
+                onChanged: (v) => setState(() => _outboxFilter = v ?? ''),
+              ),
+            ),
+            SecondaryButton(
+              label: l.embassyAppRefresh,
+              icon: LineIconGlyph.refresh,
+              onPressed: _loadOutbox,
+            ),
+          ],
+        ),
+        if (list != null) ...[
+          const Gap(AppSpacing.x12),
+          Text(
+            l.embassyOutboxSummary(
+              pendingCount,
+              deliveringCount,
+              deliveredCount,
+              deadCount,
+            ),
+            style: context.type.small,
+          ),
+        ],
+        if (deadCount > 0) ...[
+          const Gap(AppSpacing.x8),
+          InlineNote(l.embassyOutboxDeadAlert(deadCount), tone: NoteTone.error),
+        ],
+        if (_retriedNotice) ...[
+          const Gap(AppSpacing.x8),
+          InlineNote(l.embassyOutboxRetryQueued, tone: NoteTone.ok),
+        ],
+        if (_outboxError != null) ...[
+          const Gap(AppSpacing.x8),
+          EmbassyErrorNote(_outboxError!),
+        ],
+        const Gap(AppSpacing.x12),
+        if (visible == null && _outboxError == null)
+          const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '')
+        else if (visible != null && visible.isEmpty)
+          ModuleStateView(
+            kind: ModuleStateKind.empty,
+            eyebrow: l.embassyDlvTabOutbox,
+            message: l.embassyOutboxEmpty,
+          )
+        else if (visible != null)
+          for (final e in visible)
+            NodeOutboxRow(
+              envelope: e,
+              canRetry: canRetry,
+              retrying: _retryingId == e.envelopeId,
+              onRetry: () => _retryEnvelope(e),
+            ),
+      ],
+    );
+  }
+
+  Widget _buildInboundTab(BuildContext context, bool isOfficer) {
+    final l = context.l10n;
+    final list = _inbound;
+    final visible = list == null
+        ? null
+        : _inboundFilter.isEmpty
+            ? list
+            : list.where((r) => r.status == _inboundFilter).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Gap(AppSpacing.x16),
+        Wrap(
+          spacing: AppSpacing.x12,
+          runSpacing: AppSpacing.x8,
+          crossAxisAlignment: WrapCrossAlignment.end,
+          children: [
+            SizedBox(
+              width: 240,
+              child: AppDropdown<String>(
+                label: l.embassyInbFilterStatus,
+                value: _inboundFilter,
+                items: [
+                  AppDropdownItem('', l.embassyAgrFilterAll),
+                  for (final s in kInboundStatuses)
+                    AppDropdownItem(s, nodeInboundStatusLabel(context, s)),
+                ],
+                onChanged: (v) => setState(() => _inboundFilter = v ?? ''),
+              ),
+            ),
+            SecondaryButton(
+              label: l.embassyAppRefresh,
+              icon: LineIconGlyph.refresh,
+              onPressed: _loadInbound,
+            ),
+          ],
+        ),
+        if (_inboundError != null) ...[
+          const Gap(AppSpacing.x8),
+          EmbassyErrorNote(_inboundError!),
+        ],
+        const Gap(AppSpacing.x12),
+        if (visible == null && _inboundError == null)
+          const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '')
+        else if (visible != null && visible.isEmpty)
+          ModuleStateView(
+            kind: ModuleStateKind.empty,
+            eyebrow: l.embassyDlvTabInbound,
+            message: l.embassyInbEmpty,
+          )
+        else if (visible != null)
+          for (final r in visible)
+            NodeInboundRow(
+              report: r,
+              onTap: () =>
+                  context.push('/inbound/${Uri.encodeComponent(r.reportId)}'),
+            ),
+        if (isOfficer)
+          ModuleSection(
+            label: l.embassyInbLoreSearchSection,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                InlineNote(l.embassyInbLoreDataStaysNote, tone: NoteTone.info),
+                const Gap(AppSpacing.x12),
+                Wrap(
+                  spacing: AppSpacing.x12,
+                  runSpacing: AppSpacing.x8,
+                  crossAxisAlignment: WrapCrossAlignment.end,
+                  children: [
+                    SizedBox(
+                      width: 300,
+                      child: AppTextField(
+                        controller: _loreQuery,
+                        label: l.embassyInbLoreSearchLabel,
+                        dense: true,
+                        onSubmitted: (_) => _searchLore(),
+                      ),
+                    ),
+                    SecondaryButton(
+                      label: l.embassyInbLoreSearchCta,
+                      isLoading: _searchingLore,
+                      onPressed: _searchingLore ? null : _searchLore,
+                    ),
+                  ],
+                ),
+                if (_loreError != null) ...[
+                  const Gap(AppSpacing.x8),
+                  EmbassyErrorNote(_loreError!),
+                ],
+                if (_loreHits != null && _loreHits!.isEmpty) ...[
+                  const Gap(AppSpacing.x8),
+                  Text(l.embassyInbLoreSearchEmpty, style: context.type.small),
+                ],
+                if (_loreHits != null && _loreHits!.isNotEmpty) ...[
+                  const Gap(AppSpacing.x12),
+                  for (final chunk in _loreHits!)
+                    Container(
+                      padding:
+                          const EdgeInsets.symmetric(vertical: AppSpacing.x8),
+                      decoration: BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(color: context.colors.hairline),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l.embassyInbLoreChunkMeta(
+                              shortAddress(chunk.reportId),
+                              chunk.chunkNo,
+                            ),
+                            style: context.type.eyebrow,
+                          ),
+                          const Gap(AppSpacing.x4),
+                          SelectableText(
+                            chunk.content,
+                            style: context.type.monoSmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final roles = NodeScope.of(context).session.roles;
+    final canRetry = roles.contains(NodeRole.operator);
+    final isOfficer = roles.contains(NodeRole.officer);
+
+    return ModulePage(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ModulePageHeader(
+            eyebrow: l.embassyNodeAppTitle,
+            title: l.embassyNodeNavDelivery,
+            subtitle: l.embassyDlvLede,
+          ),
+          AppTabs(
+            tabs: [
+              AppTab(label: l.embassyDlvTabOutbox),
+              AppTab(label: l.embassyDlvTabInbound),
+            ],
+            selected: _tab,
+            onChanged: (i) => setState(() => _tab = i),
+          ),
+          if (_tab == 0)
+            _buildOutboxTab(context, canRetry)
+          else
+            _buildInboundTab(context, isOfficer),
+        ],
+      ),
+    );
+  }
+}

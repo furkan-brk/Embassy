@@ -78,7 +78,7 @@ func bindResultView(res embassy.BindResult) map[string]any {
 		"cron":         a.Schedule,
 		"promptHash":   a.PromptHash,
 		"enabled":      res.Enabled,
-		"dryRun":       reportDetail(res.DryRun),
+		"dryRun":       runDetail(res.DryRun),
 	}
 }
 
@@ -188,6 +188,9 @@ func (p *embassyApprovalPort) decide(ctx context.Context, reportID string, req m
 	}
 	sig, _ := req["signature"].(string)
 	if sig == "" {
+		sig, _ = req["officer_sig"].(string)
+	}
+	if sig == "" {
 		sr, err := p.decider.DecisionRequest(ctx, reportID, decision, reason)
 		if err != nil {
 			return nil, reportError(err)
@@ -211,7 +214,7 @@ func inboundView(r embassyfed.InboundReport) map[string]any {
 	return map[string]any{"reportId": "0x" + r.ReportID, "agreementId": "0x" + r.AgreementID, "sender": r.SenderNodeID,
 		"status": r.Status, "receivedHash": r.ReceivedHash, "recomputedHash": r.RecomputedHash, "anchoredHash": r.AnchoredHash,
 		"schemaOk": r.SchemaOK, "violations": ack.Violations, "format": ack.Format, "receiptTx": r.ReceiptTx,
-		"disputeTx": r.DisputeTx, "receivedAt": r.ReceivedAt}
+		"disputeTx": r.DisputeTx, "loreStatus": r.LoreStatus, "receivedAt": r.ReceivedAt}
 }
 
 func (p *embassyDeliveryPort) ListInbound(ctx context.Context) (map[string]any, error) {
@@ -321,6 +324,9 @@ func (p *embassyDeliveryPort) DisputeInbound(ctx context.Context, actor, id stri
 	}
 	reason, _ := body["reason"].(string)
 	signature, _ := body["signature"].(string)
+	if signature == "" {
+		signature, _ = body["officer_sig"].(string)
+	}
 	deadline, _ := body["deadline"].(float64)
 	if deadline < 0 || deadline > 1<<53 || float64(int64(deadline)) != deadline {
 		return nil, NewCatalogError(ErrCodeBadRequest, "invalid deadline")
