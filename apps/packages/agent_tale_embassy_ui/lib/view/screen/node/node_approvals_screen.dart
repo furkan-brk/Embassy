@@ -1,8 +1,6 @@
-// Approval queue (F-UI-13, SDD Fig 22): paginated list of reports waiting for
-// an Officer's EIP-712 signature, live counter, and SSE refresh. Strictly
-// Officer-only (gateway rbac.go:439).
-import 'dart:async';
-
+// Approval queue (F-UI-13, F-UI-18, SDD Fig 22): paginated list of reports
+// waiting for an Officer's EIP-712 signature, live counter, and SSE refresh.
+// Strictly Officer-only (gateway rbac.go:439).
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../../model/node/node_approval_models.dart';
 import '../../../model/node/node_models.dart';
 import '../../../service/node/node_api_approvals.dart';
+import '../../../service/node/node_event_stream.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_approval_widgets.dart';
 import '../../widget/node/node_scope.dart';
@@ -31,8 +30,7 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
   NodeError? _error;
   bool _loading = false;
   int _currentPage = 1;
-  StreamSubscription<NodeEvent>? _sub;
-  Timer? _debounce;
+  NodeLiveRefresher? _live;
 
   bool _isOfficer(BuildContext context) =>
       NodeScope.of(context).session.roles.contains(NodeRole.officer);
@@ -40,21 +38,19 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_sub == null && _isOfficer(context)) {
-      _sub = NodeScope.of(context).events.events.listen((e) {
-        if (!isApprovalEvent(e)) return;
-        _debounce?.cancel();
-        _debounce =
-            Timer(const Duration(seconds: 1), () => _load(_currentPage));
-      });
+    if (_live == null && _isOfficer(context)) {
+      _live = NodeLiveRefresher(
+        stream: NodeScope.of(context).events,
+        matches: isApprovalEvent,
+        onRefresh: () => _load(_currentPage),
+      );
       _load(1);
     }
   }
 
   @override
   void dispose() {
-    _sub?.cancel();
-    _debounce?.cancel();
+    _live?.cancel();
     super.dispose();
   }
 

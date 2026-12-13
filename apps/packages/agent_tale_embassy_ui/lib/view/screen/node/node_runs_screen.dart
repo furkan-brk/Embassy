@@ -1,7 +1,6 @@
-// Runs (F-UI-12): every report run on this node, newest first, optionally
-// for one assignment; refreshed by live `run.*` / `report.*` events.
-import 'dart:async';
-
+// Runs (F-UI-12, F-UI-18): every report run on this node, newest first,
+// optionally for one assignment; refreshed by live `run.*` / `report.*` /
+// `delivery.*` SSE events and resynced on reconnect.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -9,12 +8,22 @@ import 'package:go_router/go_router.dart';
 import '../../../model/node/node_models.dart';
 import '../../../model/node/node_run_models.dart';
 import '../../../service/node/node_api_runs.dart';
+import '../../../service/node/node_event_stream.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_run_widgets.dart';
 import '../../widget/node/node_scope.dart';
 
 bool isRunEvent(NodeEvent e) =>
-    e.type.startsWith('run') || e.type.startsWith('report');
+    e.type.startsWith('run') ||
+    e.type.startsWith('report') ||
+    e.type.startsWith('delivery');
+
+/// True when [e] carries no specific run/report identifier or matches [id].
+bool runEventMatchesId(NodeEvent e, String id) {
+  final ref =
+      e.refs['run_id'] ?? e.refs['report_uid'] ?? e.refs['report_id'] ?? '';
+  return ref.isEmpty || ref == id;
+}
 
 class NodeRunsScreen extends StatefulWidget {
   const NodeRunsScreen({super.key, this.assignment = 0});
@@ -27,18 +36,17 @@ class NodeRunsScreen extends StatefulWidget {
 class _NodeRunsScreenState extends State<NodeRunsScreen> {
   List<NodeRun>? _runs;
   NodeError? _error;
-  StreamSubscription<NodeEvent>? _sub;
-  Timer? _debounce;
+  NodeLiveRefresher? _live;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_sub == null) {
-      _sub = NodeScope.of(context).events.events.listen((e) {
-        if (!isRunEvent(e)) return;
-        _debounce?.cancel();
-        _debounce = Timer(const Duration(seconds: 1), _load);
-      });
+    if (_live == null) {
+      _live = NodeLiveRefresher(
+        stream: NodeScope.of(context).events,
+        matches: isRunEvent,
+        onRefresh: _load,
+      );
       _load();
     }
   }
@@ -51,8 +59,7 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
 
   @override
   void dispose() {
-    _sub?.cancel();
-    _debounce?.cancel();
+    _live?.cancel();
     super.dispose();
   }
 

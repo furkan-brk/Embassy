@@ -57,6 +57,7 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
   bool _integritySseAlert = false;
 
   StreamSubscription<NodeEvent>? _sub;
+  StreamSubscription<void>? _reconnectSub;
 
   bool _canVerifyOrExport(BuildContext context) {
     final roles = NodeScope.of(context).session.roles;
@@ -68,17 +69,24 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _sub ??= NodeScope.of(context).events.events.listen((e) {
-      if (e.type == 'audit.integrity' && mounted) {
-        setState(() => _integritySseAlert = true);
-      }
-    });
+    if (_sub == null) {
+      final stream = NodeScope.of(context).events;
+      _sub = stream.events.listen((e) {
+        if (e.type == 'audit.integrity' && mounted) {
+          setState(() => _integritySseAlert = true);
+        }
+      });
+      _reconnectSub = stream.reconnected.listen((_) {
+        if (mounted && !_loading) _load(reset: true);
+      });
+    }
     if (_last == null && !_loading) _load(reset: true);
   }
 
   @override
   void dispose() {
     _sub?.cancel();
+    _reconnectSub?.cancel();
     _type.dispose();
     _actor.dispose();
     _object.dispose();

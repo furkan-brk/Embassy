@@ -27,17 +27,23 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
   NodeResult<SetupStatus>? _setup;
   NodeResult<NodeAuditPage>? _audit;
   StreamSubscription<NodeEvent>? _sub;
+  StreamSubscription<void>? _reconnectSub;
   Timer? _debounce;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_sub != null) return;
-    _sub = NodeScope.of(context).events.events.listen((e) {
+    final stream = NodeScope.of(context).events;
+    _sub = stream.events.listen((e) {
       if (e.type == 'health.alert') _loadHealth();
       // Any activity lands in the audit log; coalesce bursts.
       _debounce?.cancel();
       _debounce = Timer(const Duration(seconds: 1), _loadAudit);
+    });
+    _reconnectSub = stream.reconnected.listen((_) {
+      _loadHealth();
+      _loadAudit();
     });
     _loadHealth();
     _loadAudit();
@@ -47,6 +53,7 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
   @override
   void dispose() {
     _sub?.cancel();
+    _reconnectSub?.cancel();
     _debounce?.cancel();
     super.dispose();
   }

@@ -3,8 +3,6 @@
 // - Officer-only verified report download (+ paginated preview)
 // - Officer-only local Lore toggle with explicit "data stays on this node" note
 // - Officer-only manual dispute with EIP-712 ManualDispute local verification.
-import 'dart:async';
-
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -13,6 +11,7 @@ import '../../../model/node/node_delivery_models.dart';
 import '../../../model/node/node_models.dart';
 import '../../../service/node/node_api_delivery.dart';
 import '../../../service/node/node_api_fed.dart';
+import '../../../service/node/node_event_stream.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_agreement_widgets.dart';
 import '../../widget/node/node_approval_widgets.dart';
@@ -63,7 +62,7 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
   String _reasonHint = '';
   String _disputeNotice = '';
 
-  StreamSubscription<NodeEvent>? _sub;
+  NodeLiveRefresher? _live;
 
   bool _isOfficer(BuildContext context) =>
       NodeScope.of(context).session.roles.contains(NodeRole.officer);
@@ -71,18 +70,24 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_sub == null) {
-      _sub = NodeScope.of(context).events.events.listen((e) {
-        if (!isInboundEvent(e)) return;
-        _load();
-      });
+    if (_live == null) {
+      _live = NodeLiveRefresher(
+        stream: NodeScope.of(context).events,
+        matches: (e) {
+          if (!isInboundEvent(e)) return false;
+          final ref = e.refs['report_id'] ?? e.refs['report_uid'] ?? '';
+          return ref.isEmpty || ref == widget.id;
+        },
+        debounce: Duration.zero,
+        onRefresh: _load,
+      );
       _load();
     }
   }
 
   @override
   void dispose() {
-    _sub?.cancel();
+    _live?.cancel();
     _reason.dispose();
     super.dispose();
   }

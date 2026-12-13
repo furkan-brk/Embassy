@@ -116,6 +116,7 @@ class NodeShell extends StatelessWidget {
             ],
           ),
         ),
+        NodeReconnectBanner(stream: scope.events),
         Expanded(child: child),
       ],
     );

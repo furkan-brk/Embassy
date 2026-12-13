@@ -59,7 +59,10 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
   String _inboxNotice = '';
 
   StreamSubscription<NodeEvent>? _sub;
+  StreamSubscription<void>? _reconnectSub;
   Timer? _debounce;
+  bool _dirtyLinks = false;
+  bool _dirtyJobs = false;
 
   @override
   void didUpdateWidget(covariant NodeLinksJobsScreen oldWidget) {
@@ -69,18 +72,34 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
     }
   }
 
+  void _scheduleRefresh({bool links = false, bool jobs = false}) {
+    _dirtyLinks = _dirtyLinks || links;
+    _dirtyJobs = _dirtyJobs || jobs;
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(seconds: 1), () {
+      final doLinks = _dirtyLinks;
+      final doJobs = _dirtyJobs;
+      _dirtyLinks = false;
+      _dirtyJobs = false;
+      if (doLinks) _loadLinks();
+      if (doJobs) _loadJobs();
+    });
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_sub == null) {
-      _sub = NodeScope.of(context).events.events.listen((e) {
-        if (!isLinkEvent(e) && !isJobEvent(e)) return;
-        _debounce?.cancel();
-        _debounce = Timer(const Duration(seconds: 1), () {
-          if (isLinkEvent(e)) _loadLinks();
-          if (isJobEvent(e)) _loadJobs();
-        });
+      final stream = NodeScope.of(context).events;
+      _sub = stream.events.listen((e) {
+        final links = isLinkEvent(e);
+        final jobs = isJobEvent(e);
+        if (!links && !jobs) return;
+        _scheduleRefresh(links: links, jobs: jobs);
       });
+      _reconnectSub = stream.reconnected.listen(
+        (_) => _scheduleRefresh(links: true, jobs: true),
+      );
       _loadLinks();
       _loadJobs();
     }
@@ -89,6 +108,7 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
   @override
   void dispose() {
     _sub?.cancel();
+    _reconnectSub?.cancel();
     _debounce?.cancel();
     _proposePeer.dispose();
     _proposeTools.dispose();

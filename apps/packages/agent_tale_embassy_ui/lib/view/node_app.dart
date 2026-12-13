@@ -177,9 +177,11 @@ GoRouter buildNodeRouter(NodeSession session) => GoRouter(
       ],
     );
 
-/// Starts the live stream while signed in, stops it on sign-out.
+/// Starts the live stream while signed in, stops it on sign-out (clearing
+/// Last-Event-ID so a subsequent login starts with its own role cursor).
 void bindNodeEvents(NodeSession session, NodeEventStream events) {
-  void sync() => session.signedIn ? events.start() : events.stop();
+  void sync() =>
+      session.signedIn ? events.start() : events.stop(clearCursor: true);
   session.addListener(sync);
   sync();
 }

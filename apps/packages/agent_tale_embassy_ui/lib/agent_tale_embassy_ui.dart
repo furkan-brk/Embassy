@@ -83,6 +83,7 @@ export 'view/widget/node/node_approval_widgets.dart';
 export 'view/widget/node/node_audit_list.dart';
 export 'view/widget/node/node_delivery_widgets.dart';
 export 'view/widget/node/node_links_jobs_widgets.dart';
+export 'view/widget/node/node_live_status.dart';
 export 'view/widget/node/node_partner_widgets.dart';
 export 'view/widget/node/node_run_widgets.dart';
 export 'view/widget/node/node_scope.dart';

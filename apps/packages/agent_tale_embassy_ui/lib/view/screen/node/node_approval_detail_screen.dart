@@ -4,8 +4,6 @@
 // - Schema validation, egress policy & local reportHash verification badges
 // - Digest-only tool trace and content/trace/prompt hashes
 // - Approve / Reject / Reject & rerun in <= 3 actions via EIP-712 signing.
-import 'dart:async';
-
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -16,6 +14,7 @@ import '../../../model/node/node_models.dart';
 import '../../../model/node/node_run_models.dart';
 import '../../../service/node/node_api_approvals.dart';
 import '../../../service/node/node_api_fed.dart';
+import '../../../service/node/node_event_stream.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_agreement_widgets.dart';
 import '../../widget/node/node_approval_widgets.dart';
@@ -48,7 +47,7 @@ class _NodeApprovalDetailScreenState extends State<NodeApprovalDetailScreen> {
   String _reasonHint = '';
   String _doneDecision = '';
   NodeRun? _rerunReport;
-  StreamSubscription<NodeEvent>? _sub;
+  NodeLiveRefresher? _live;
 
   bool _isOfficer(BuildContext context) =>
       NodeScope.of(context).session.roles.contains(NodeRole.officer);
@@ -56,19 +55,24 @@ class _NodeApprovalDetailScreenState extends State<NodeApprovalDetailScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_sub == null && _isOfficer(context)) {
-      _sub = NodeScope.of(context).events.events.listen((e) {
-        if (!isApprovalEvent(e)) return;
-        final ref = e.refs['report_uid'] ?? e.refs['report_id'] ?? '';
-        if (ref.isEmpty || ref == widget.id) _load();
-      });
+    if (_live == null && _isOfficer(context)) {
+      _live = NodeLiveRefresher(
+        stream: NodeScope.of(context).events,
+        matches: (e) {
+          if (!isApprovalEvent(e)) return false;
+          final ref = e.refs['report_uid'] ?? e.refs['report_id'] ?? '';
+          return ref.isEmpty || ref == widget.id;
+        },
+        debounce: Duration.zero,
+        onRefresh: _load,
+      );
       _load();
     }
   }
 
   @override
   void dispose() {
-    _sub?.cancel();
+    _live?.cancel();
     _reason.dispose();
     super.dispose();
   }

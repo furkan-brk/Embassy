@@ -46,7 +46,10 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
   bool _searchingLore = false;
 
   StreamSubscription<NodeEvent>? _sub;
+  StreamSubscription<void>? _reconnectSub;
   Timer? _debounce;
+  bool _dirtyOutbox = false;
+  bool _dirtyInbound = false;
 
   @override
   void didUpdateWidget(covariant NodeDeliveryScreen oldWidget) {
@@ -56,18 +59,34 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
     }
   }
 
+  void _scheduleDeliveryRefresh({bool outbox = false, bool inbound = false}) {
+    _dirtyOutbox = _dirtyOutbox || outbox;
+    _dirtyInbound = _dirtyInbound || inbound;
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(seconds: 1), () {
+      final doOutbox = _dirtyOutbox;
+      final doInbound = _dirtyInbound;
+      _dirtyOutbox = false;
+      _dirtyInbound = false;
+      if (doOutbox) _loadOutbox();
+      if (doInbound) _loadInbound();
+    });
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_sub == null) {
-      _sub = NodeScope.of(context).events.events.listen((e) {
-        if (!isOutboxEvent(e) && !isInboundEvent(e)) return;
-        _debounce?.cancel();
-        _debounce = Timer(const Duration(seconds: 1), () {
-          if (isOutboxEvent(e)) _loadOutbox();
-          if (isInboundEvent(e)) _loadInbound();
-        });
+      final stream = NodeScope.of(context).events;
+      _sub = stream.events.listen((e) {
+        final out = isOutboxEvent(e);
+        final inb = isInboundEvent(e);
+        if (!out && !inb) return;
+        _scheduleDeliveryRefresh(outbox: out, inbound: inb);
       });
+      _reconnectSub = stream.reconnected.listen(
+        (_) => _scheduleDeliveryRefresh(outbox: true, inbound: true),
+      );
       _loadOutbox();
       _loadInbound();
     }
@@ -76,6 +95,7 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
   @override
   void dispose() {
     _sub?.cancel();
+    _reconnectSub?.cancel();
     _debounce?.cancel();
     _loreQuery.dispose();
     super.dispose();

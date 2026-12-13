@@ -318,6 +318,11 @@ func (b *SSEEventBroker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Connection", "keep-alive")
 	w.Header().Set("X-Accel-Buffering", "no")
 	w.WriteHeader(http.StatusOK)
+	// Flush an immediate SSE comment so fetch/http stream clients transition
+	// to "open" right away instead of waiting for the first 20s heartbeat (F-UI-18).
+	if _, err := fmt.Fprint(w, ": connected\n\n"); err != nil {
+		return
+	}
 	flusher.Flush()
 
 	// Replay missed events if Last-Event-ID is provided (Step 2).
