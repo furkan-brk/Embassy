@@ -1,14 +1,16 @@
 # 09 · Embassy ve Network Marketplace
 
-[Ana plan](../README.md) / [Dizin](README.md)
+[Ana plan](../README.md) / [Dizin](README.md) / [Üç kurumun ilk çizimi](../TUM_MIMARI.md#kurum-agi) / [Atlas Logistics ekranı](../TUM_MIMARI.md#atlas)
 
 ## 9.1 · Dağıtık kurum ağı
 
 ```text
-    Kurum A / Üretici                           Kurum B / Tedarikçi
+    Kurum A / Üretici                           Kurum B / Lojistik
  +-------------------------+                +-------------------------+
  | Agent Tale              |                | Agent Tale              |
- | Guild, Party, Lore, ERP |                | Guild, Party, Lore, stok|
+ | Agents, Guild, Legend   |                | Agents, Guild, Legend   |
+ | Party                   |                | Party                   |
+ | Lore, ERP ve CRM        |                | Lore, filo ve depo      |
  |          |              |                |          |              |
  |       Embassy A         |<-------------->|       Embassy B         |
  +----------+--------------+                +----------+--------------+
@@ -18,8 +20,9 @@
                     v                          v
                 +----------------------------------+
                 | Embassy C / Agent Tale           |
-                | Filo, depo, yerel ekip ve Lore   |
-                | Kurum C / Lojistik               |
+                | Agents, Guild, Legend ve Party   |
+                | Lore, stok ve üretim             |
+                | Kurum C / Tedarikçi              |
                 +----------------------------------+
 
  Embassy A -----+             +----------------------------------------+
@@ -58,6 +61,43 @@ görünürlük, onay koşulu, kota ve durumu listelenir. İndeks kesintisi önce
 kurulmuş doğrudan bağlantıyı kesmez. Tarafların ve zincirin erişilebilirliği
 işlem için ayrıca gerekir.
 
+**Katalog nerede durur?** **Karar** hibrit model.
+
+| | Merkezi | Tam dağıtık | Hibrit |
+| --- | --- | --- | --- |
+| Hizmet kataloğu | Agent Tale sunucusu | Düğümler | Düğümler + ortak indeks |
+| Keşif performansı | Yüksek | Ağ koşullarına bağlı | Yüksek |
+| Merkeze bağımlılık | Yüksek | Düşük | Düşük tutulabilir |
+| Arama ve filtreleme | Kolay | Karmaşık | Kolay |
+| Kurum bağımsızlığı | Sınırlı | Yüksek | Yüksek |
+| Uygulama maliyeti | Düşük | Yüksek | Orta |
+
+```text
+             Network Marketplace (arama ve indeks) ---> Monad Registry
+               ^            ^            ^               (düğüm kimlikleri)
+     ilan edilen|  ilan edilen|  ilan edilen|
+               |            |            |
+          Embassy A <---> Embassy B <---> Embassy C
+               ^                              ^
+               +---------- doğrudan ----------+
+```
+
+**Hizmet kaydı örneği** — Hizmetin arkasında bir agent, iş akışı veya birkaç
+araç olabilir. Talep eden kurum yalnızca sözleşmeyi ve izinli sonucu görür.
+Değerler temsilidir.
+
+| Alan | Örnek |
+| --- | --- |
+| Ad / sağlayıcı | Teslim kapasitesi analizi / Atlas Logistics |
+| Kategori / tür | Lojistik / Rapor (diğerleri: Araç, Agent, İş akışı) |
+| Sürüm | 1.2 |
+| Girdi / çıktı | Tarih, lokasyon, ağırlık / Uygunluk, tahmini süre |
+| Görünürlük | Ağ |
+| Onay | Officer gerekli |
+| Kullanım sınırı | Günde 100 |
+| Ücret | İlk sürümde ücretsiz |
+| Durum | Etkin |
+
 ## 9.3 · Görmek, bağlanmak ve çalıştırmak
 
 ```text
@@ -85,6 +125,42 @@ Hizmeti keşfet -> bağlantı talebi -> koşulları görüş -> anlaşmayı onay
 İlk sürümde kurumlar arası hizmet bedeli yoktur. Ağ işlem maliyeti, model
 maliyeti ve ürün lisansı ayrı izlenir. Operatör veya Workspace yöneticisi
 sıfatı Officer imzası yerine geçmez. Proje onayı anlaşma oluşturmaz.
+Hizmetin görünür olması çalıştırma yetkisi vermez.
+
+**İlişkinin yaşam döngüsü**
+
+```text
+Keşif -> Bağlantı -> Görüşme -> Anlaşma -> Çalıştırma -> Doğrulama -> Teslim -> Denetim
+                                             ^                                    |
+                                             +------ anlaşma sürdükçe tekrar -----+
+```
+
+| Aşama | İşlem |
+| --- | --- |
+| Keşif | Kurum veya hizmet bulunur |
+| Bağlantı | İki Embassy arasında bağlantı talebi oluşur |
+| Görüşme | Erişim kapsamı, süre ve limitler belirlenir |
+| Anlaşma | Taraflar ve gerekli Officer’lar onaylar |
+| Çalıştırma | Yetki verilen hizmet sağlayıcıda çalışır |
+| Doğrulama | Sonuç ve paylaşım politikaları denetlenir |
+| Teslim | İzin verilen sonuç şifreli teslim edilir |
+| Denetim | İşlemin kaydı iki tarafta da tutulur |
+
+**Network Marketplace menüsü [Öneri]** — İşlemler ve etkinlik mevcut Embassy
+altyapısını kullanır. Aynı işlev ikinci kez geliştirilmez.
+
+```text
+NETWORK
+ +-- Keşfet        Kurumlar, hizmetler, kategoriler
+ +-- My Network    Bağlı kurumlar, gelen ve giden talepler, anlaşmalar
+ +-- Kurumum       Kurum profili, yayımlanan hizmetler, erişim politikaları, sürümler
+ +-- İşlemler      Gelen ve giden işler, onaylar, teslimler
+ +-- Etkinlik      Çalıştırma geçmişi, denetim kayıtları, kullanım istatistikleri
+```
+
+**Ağa kim katılabilir?** Açık karar. Seçenekler: yalnız doğrulanmış kurumlar,
+herkese açık ağ veya kimlik doğrulama düzeyine göre yetkileri ayrılan katmanlı
+ağ. Konuşmada katmanlı ağ önerildi, karar verilmedi. Bkz. [14.5](14-gecis.md).
 
 ## 9.4 · Taşıma ve güven sınırı
 
@@ -114,7 +190,7 @@ yeni uzak çalışma başlatılmaz.
 ## 9.5 · Örnek — 10.000 parça için tedarik planı
 
 ```text
-Satın alma      Dungeon Master    Embassy A      Tedarikçi B     Lojistik C
+Satın alma      Dungeon Master    Embassy A      Tedarikçi C     Lojistik B
     |                 |               |               |               |
     |-- hedef ------->|               |               |               |
     |                 | yerel katalog ve eski sonuçlar                |
