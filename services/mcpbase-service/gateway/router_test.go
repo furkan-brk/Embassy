@@ -138,7 +138,7 @@ func TestRouter_SingleLineRealPortOverride(t *testing.T) {
 // docs/mimari/embassy/api.yaml and verifies 1-to-1 parity between the OpenAPI spec and
 // DefaultRouteMatrix (F-GW-04 Step 3).
 func TestRouter_OpenAPISpecMatchesRouteMatrix(t *testing.T) {
-	specPath := filepath.Join("..", "..", "..", "docs", "embassy", "api.yaml")
+	specPath := filepath.Join("..", "..", "..", "docs", "mimari", "embassy", "api.yaml")
 	raw, err := os.ReadFile(specPath)
 	if err != nil {
 		t.Fatalf("read %s: %v", specPath, err)
