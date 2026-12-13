@@ -58,6 +58,8 @@ func (c *HTTPLoreClient) Capture(ctx context.Context, wallet, sessionID string, 
 			"session_id": sessionID,
 			"agent_id":   agentID,
 			"surface":    "embassy",
+			// Only approved deliveries are captured (embassy.go).
+			"provenance": embassyProvenance,
 			"turns": []map[string]string{
 				{"sender": "user", "text": userText},
 				{"sender": "assistant", "text": assistantText},
@@ -74,7 +76,7 @@ func (c *HTTPLoreClient) Capture(ctx context.Context, wallet, sessionID string, 
 // auto-creates on first paste. Synchronous by design: the caller decides
 // whether a failure is fatal (it never is for report delivery).
 func (c *HTTPLoreClient) CaptureDocument(ctx context.Context, wallet string, agentID uint, title, text string) error {
-	body, _ := json.Marshal(map[string]any{"title": title, "text": text})
+	body, _ := json.Marshal(map[string]any{"title": title, "text": text, "provenance": embassyProvenance})
 	slug := "mem-" + strconv.FormatUint(uint64(agentID), 10)
 	_, err := c.do(ctx, "/api/v1/lore/bases/"+slug+"/documents/paste", wallet, body)
 	return err
@@ -103,3 +105,7 @@ func (c *HTTPLoreClient) do(ctx context.Context, path, wallet string, body []byt
 	}
 	return raw, nil
 }
+
+// embassyProvenance marks a captured report as an approved Embassy delivery,
+// the only kind lore-service accepts as an Embassy source.
+var embassyProvenance = map[string]any{"source": "embassy", "verified": true, "outcome": "succeeded"}

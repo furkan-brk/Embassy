@@ -265,8 +265,12 @@ func (s *Service) EmbassySubmitReport(ctx context.Context, callerWallet, keyPref
 		return 0, false, err
 	}
 
+	// 06-lore §6.6: only an approved, successful delivery may become a Lore
+	// source. A failed or unapproved run is kept as a report, not as memory.
+	shareable := status == "success" && req.ApprovedAt != nil && strings.TrimSpace(req.ApprovedBy) != ""
+
 	// E8: capture the report into the agent's layered memory (fire-and-forget).
-	if s.memorySink != nil && row.AgentID > 0 {
+	if shareable && s.memorySink != nil && row.AgentID > 0 {
 		summary := strings.TrimSpace(req.Summary)
 		if summary == "" {
 			summary = truncate(req.OutputJSON, 4000)
@@ -281,7 +285,7 @@ func (s *Service) EmbassySubmitReport(ctx context.Context, callerWallet, keyPref
 	// report as a retrievable Lore document too, so an LLM can later read the
 	// actual output and tool calls. Never fails the delivery — the report row
 	// is already durably stored at this point.
-	if s.documentSink != nil && row.AgentID > 0 {
+	if shareable && s.documentSink != nil && row.AgentID > 0 {
 		bg := context.Background()
 		creatorWallet, werr := s.resolveAgentCreatorWallet(bg, row.AgentID, callerWallet)
 		if werr != nil {

@@ -73,6 +73,8 @@ func newReport(baseID uint, uid string) EmbassyReportRequest {
 		FinishedAt: &finished,
 		Provider:   "openai-compat",
 		Model:      "qwen2.5:14b",
+		ApprovedBy: "officer@example.test",
+		ApprovedAt: &finished,
 	}
 }
 

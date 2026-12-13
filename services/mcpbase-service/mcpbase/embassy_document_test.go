@@ -200,3 +200,33 @@ func TestEmbassyReportDocumentFailuresNeverFailDelivery(t *testing.T) {
 		}
 	})
 }
+
+// 06-lore §6.6: a failed or unapproved run never becomes a Lore source.
+func TestEmbassyReportCapturesOnlyApprovedSuccess(t *testing.T) {
+	db := testutil.NewTestDB(t)
+	svc := NewService(db, &fakeAI{out: "{}"}, "test-key")
+	sink := &fakeDocSink{}
+	svc.SetDocumentSink(sink)
+	svc.SetAgentOwnerLookup(fakeOwnerLookup{wallet: creatorWallet})
+	ctx := context.Background()
+	base := seedBase(t, svc, "ERP", "http://erp.example.com/mcp")
+
+	unapproved := reportWithAgent(base.ID, "uid-unapproved", 7)
+	unapproved.ApprovedAt, unapproved.ApprovedBy = nil, ""
+	failed := reportWithAgent(base.ID, "uid-failed", 7)
+	failed.Status = "failed"
+	for _, r := range []EmbassyReportRequest{unapproved, failed} {
+		if _, _, err := svc.EmbassySubmitReport(ctx, testWallet, "agst_aaaaaaaa", r); err != nil {
+			t.Fatalf("submit %s: %v", r.ReportUID, err)
+		}
+	}
+	if sink.count() != 0 {
+		t.Fatalf("unapproved/failed reports captured %d times", sink.count())
+	}
+	if _, _, err := svc.EmbassySubmitReport(ctx, testWallet, "agst_aaaaaaaa", reportWithAgent(base.ID, "uid-ok", 7)); err != nil {
+		t.Fatal(err)
+	}
+	if sink.count() != 1 {
+		t.Fatalf("approved report captured %d times, want 1", sink.count())
+	}
+}
