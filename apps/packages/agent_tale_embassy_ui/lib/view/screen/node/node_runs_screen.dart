@@ -109,7 +109,8 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
             for (final r in runs)
               NodeRunRow(
                 run: r,
-                onTap: () => context.pushNode('/runs/${Uri.encodeComponent(r.id)}'),
+                onTap: () =>
+                    context.pushNode('/runs/${Uri.encodeComponent(r.id)}'),
               ),
         ],
       ),

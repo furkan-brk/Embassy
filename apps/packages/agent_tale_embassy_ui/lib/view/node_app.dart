@@ -71,16 +71,20 @@ Widget buildNodeScreen(NodeDestination destination, GoRouterState state) {
     NodeDestination.dashboard => const NodeDashboardScreen(),
     NodeDestination.tools => const NodeToolsScreen(),
     NodeDestination.approvals => const NodeApprovalsScreen(),
-    NodeDestination.approval => NodeApprovalDetailScreen(key: ValueKey(id), id: id),
+    NodeDestination.approval =>
+      NodeApprovalDetailScreen(key: ValueKey(id), id: id),
     NodeDestination.audit => const NodeAuditScreen(),
     NodeDestination.agreements => const NodeAgreementsScreen(),
     NodeDestination.propose => const NodeProposeScreen(),
-    NodeDestination.agreement => NodeAgreementDetailScreen(key: ValueKey(id), id: id),
-    NodeDestination.runs => NodeRunsScreen(key: ValueKey(assignment), assignment: assignment),
+    NodeDestination.agreement =>
+      NodeAgreementDetailScreen(key: ValueKey(id), id: id),
+    NodeDestination.runs =>
+      NodeRunsScreen(key: ValueKey(assignment), assignment: assignment),
     NodeDestination.run => NodeRunDetailScreen(key: ValueKey(id), id: id),
     NodeDestination.delivery => const NodeDeliveryScreen(),
     NodeDestination.inbound => const NodeDeliveryScreen(initialTab: 1),
-    NodeDestination.report => NodeInboundDetailScreen(key: ValueKey(id), id: id),
+    NodeDestination.report =>
+      NodeInboundDetailScreen(key: ValueKey(id), id: id),
     NodeDestination.linksJobs => const NodeLinksJobsScreen(),
     NodeDestination.jobs => const NodeLinksJobsScreen(initialTab: 1),
     NodeDestination.settings => const NodeSettingsScreen(),

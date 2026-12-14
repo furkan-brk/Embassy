@@ -48,6 +48,47 @@ String loginMessage(String wallet, String nonce, String issued) =>
     '\nNonce: $nonce\nIssued: $issued';
 
 void main() {
+  group('embedded node origin', () {
+    test('accepts only a complete HTTPS origin', () {
+      expect(nodeOrigin(' https://NODE.example:8443/ '),
+          'https://node.example:8443');
+      expect(nodeOrigin('https://localhost:8444'), 'https://localhost:8444');
+      expect(nodeOrigin('https://[::1]:8443'), 'https://[::1]:8443');
+      for (final invalid in [
+        '',
+        '/embassy',
+        '//localhost:8443',
+        'http://localhost:8443',
+        'https://',
+        'https://node:0',
+        'https://node:99999',
+        'https://user:pass@node',
+        'https://node/api/v1',
+        'https://node?auth=something',
+        'https://node/#token',
+        'https://bad host',
+        r'https://node\evil',
+      ]) {
+        expect(nodeOrigin(invalid), isNull, reason: invalid);
+      }
+    });
+
+    test('HTML and unrelated JSON never start the setup wizard', () async {
+      for (final body in [
+        '<html>Agent Tale</html>',
+        '{}',
+        '{"state":"other"}'
+      ]) {
+        final api = NodeApi(
+          baseUrl: 'https://node.test',
+          client: MockClient((_) async => http.Response(body, 200)),
+        );
+        expect((await api.setupStatus()).error?.code, NodeApi.badResponse);
+        api.close();
+      }
+    });
+  });
+
   group('SseParser', () {
     test('frames across arbitrary chunk splits and line endings', () {
       final p = SseParser();
@@ -169,6 +210,67 @@ void main() {
   });
 
   group('NodeSession', () {
+    test('closing the panel cancels a pending signature challenge', () async {
+      final waiting = Completer<http.Response>();
+      final sent = Completer<void>();
+      final w = FakeWallet();
+      final api = NodeApi(
+        baseUrl: 'https://node.test',
+        client: MockClient((_) {
+          sent.complete();
+          return waiting.future;
+        }),
+      );
+      final session = NodeSession(api: api, wallet: w);
+      final pending = session.signIn();
+      await sent.future;
+      session.dispose();
+      waiting.complete(http.Response('{}', 200));
+      expect(await pending, isNull);
+      expect(w.signedMessage, isNull);
+      expect(api.onUnauthorized, isNull);
+      expect(api.token, isNull);
+      api.close();
+    });
+
+    test('a late refresh cannot reopen a signed-out session', () async {
+      final waiting = Completer<http.Response>();
+      final api = NodeApi(
+        baseUrl: 'https://node.test',
+        client: MockClient((_) => waiting.future),
+      )..token = 'old';
+      final session = NodeSession(api: api)..roles = {NodeRole.owner};
+      final pending = session.refresh();
+      session.signOut();
+      waiting.complete(http.Response(
+        jsonEncode({'token': jwtWithRole('owner'), 'expiresAt': 1999000000000}),
+        200,
+      ));
+      expect(await pending, isFalse);
+      expect(session.signedIn, isFalse);
+      expect(api.token, isNull);
+      session.dispose();
+      api.close();
+    });
+
+    test('a late 401 for a previous token leaves the new login intact',
+        () async {
+      final waiting = Completer<http.Response>();
+      final api = NodeApi(
+        baseUrl: 'https://node.test',
+        client: MockClient((_) => waiting.future),
+      )..token = 'old';
+      final session = NodeSession(api: api)..roles = {NodeRole.officer};
+      final pending = api.health();
+      api.token = 'new';
+      waiting.complete(http.Response('{}', 401));
+      expect((await pending).statusCode, 401);
+      expect(api.token, 'new');
+      expect(session.signedIn, isTrue);
+      session.dispose();
+      api.close();
+    });
+
     http.Client nodeServer({
       String? message,
       String role = 'owner,operator',

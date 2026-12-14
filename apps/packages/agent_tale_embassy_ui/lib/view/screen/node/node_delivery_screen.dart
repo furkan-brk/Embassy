@@ -316,8 +316,8 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
           for (final r in visible)
             NodeInboundRow(
               report: r,
-              onTap: () =>
-                  context.pushNode('/inbound/${Uri.encodeComponent(r.reportId)}'),
+              onTap: () => context
+                  .pushNode('/inbound/${Uri.encodeComponent(r.reportId)}'),
             ),
         if (isOfficer)
           ModuleSection(

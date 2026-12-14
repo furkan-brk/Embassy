@@ -199,7 +199,11 @@ class NodeApi {
           // be treated as an uninitialized node requesting a passphrase.
           final data = map(j);
           if (!const {
-            'uninitialized', 'locked', 'keys_ready', 'registering', 'registered',
+            'uninitialized',
+            'locked',
+            'keys_ready',
+            'registering',
+            'registered',
           }.contains(data['state'])) {
             throw const FormatException();
           }
