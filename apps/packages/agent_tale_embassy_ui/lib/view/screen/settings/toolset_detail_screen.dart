@@ -1,4 +1,4 @@
-// Toolset Detail (editorial layout, redesign-2026-10) — design port of docs/urun/tasarim/Agent Tale.dc.html lines
+// Toolset Detail (editorial layout, redesign-2026-10) — design port of docs/urun/tasarim/genel/Agent Tale.dc.html lines
 // 1763-1798 (+ toolsetTools 3141-3147). Reached from the Settings →
 // Developer → MCP Bridge toolset grid (`/settings/toolsets/:slug`).
 //

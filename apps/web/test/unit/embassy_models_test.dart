@@ -1,4 +1,4 @@
-// Embassy wire models: the documented payloads (docs/mimari/EMBASSY_API.md)
+// Embassy wire models: the documented payloads (docs/mimari/genel/EMBASSY_API.md)
 // parse field-for-field, and missing/mistyped fields fall back to safe
 // defaults instead of throwing.
 

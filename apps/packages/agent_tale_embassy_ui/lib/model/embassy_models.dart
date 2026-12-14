@@ -1,5 +1,5 @@
 // lib/model/embassy_models.dart — wire models for the Embassy federation API
-// (docs/mimari/EMBASSY_API.md: node #20, jobs #17/#18, links/policies/audit
+// (docs/mimari/genel/EMBASSY_API.md: node #20, jobs #17/#18, links/policies/audit
 // #18). Every `fromJson` tolerates missing or mistyped fields so a backend that
 // is a version ahead or behind never crashes the screen.
 

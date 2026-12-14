@@ -200,7 +200,7 @@ Vault: `docs/vault/40-Servisler/Embassy-Isler.md`.
 
 ### Link yönetimi, onay/politika, kötüye kullanım sınırları (E9 #18/#19, 2026-10-20)
 
-Sözleşme: `docs/mimari/EMBASSY_API.md` (Links / Inbound tool policy / Audit / Inbound limits).
+Sözleşme: `docs/mimari/genel/EMBASSY_API.md` (Links / Inbound tool policy / Audit / Inbound limits).
 
 - **Linkler (`links.go`):** `GET/POST /api/v1/embassy/links`, `POST …/links/:peer/{accept,counter,accept-counter,reject,revoke,grant,scope}`.
   Yazım `chaintq.LinkWorkflow` (embassy-jobs-tq, anahtarsız) → `chain-tq` link aktiviteleri (`chaintq/links.go`,
@@ -222,7 +222,7 @@ Sözleşme: `docs/mimari/EMBASSY_API.md` (Links / Inbound tool policy / Audit / 
 
 ## Düğüm kaydı — `embassyjobs/node.go` + `node_handler.go` (E9 #20, 2026-10-20)
 
-API sözleşmesi: `docs/mimari/EMBASSY_API.md` "## Node (#20)". Vault: `Embassy-Isler.md` "Düğüm kaydı".
+API sözleşmesi: `docs/mimari/genel/EMBASSY_API.md` "## Node (#20)". Vault: `Embassy-Isler.md` "Düğüm kaydı".
 
 - **HTTP (`:8097`, core-service arkasında):** `GET /api/v1/embassy/node` (oturumlu her cüzdan) ·
   operatör (`ADMIN_WALLETS`): `POST /node/register {displayName, blobEndpoint}`, `PUT /node`,

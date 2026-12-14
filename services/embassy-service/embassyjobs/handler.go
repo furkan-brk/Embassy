@@ -49,7 +49,7 @@ func RegisterRoutes(v1 *gin.RouterGroup, h *Handler, authMW gin.HandlerFunc) {
 	g.POST("/:id/approve", h.decide(true))
 	g.POST("/:id/reject", h.decide(false))
 
-	// E9 #18/#19 (contract: docs/mimari/EMBASSY_API.md). Reads of links are
+	// E9 #18/#19 (contract: docs/mimari/genel/EMBASSY_API.md). Reads of links are
 	// open to any authenticated wallet (remote-node pickers need them);
 	// every write, policies and the audit trail are operator (admin) only.
 	if h.Links != nil {

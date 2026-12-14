@@ -4,7 +4,7 @@
 > bölümünü mimariye göre yeniden tanımlar.
 > **Bağlayıcı kaynaklar (öncelik sırasıyla):**
 > 1. [`docs/mimari/rfc/zincir-federasyonu.md`](../../../mimari/rfc/zincir-federasyonu.md) — ADR, kabul edildi (v3.97). Link, iş, blob ve anahtar kuralları buradan gelir.
-> 2. [`docs/mimari/GENEL_MIMARI.md`](../../../mimari/GENEL_MIMARI.md) Bölüm B ve [`vadededilen_mimariye_geçiş_planı.md`](../../../arsiv/raporlar/vadededilen_mimariye_geçiş_planı.md) (E9 #NN).
+> 2. [`docs/mimari/genel/GENEL_MIMARI.md`](../../../mimari/genel/GENEL_MIMARI.md) Bölüm B ve [`vadededilen_mimariye_geçiş_planı.md`](../../../arsiv/raporlar/vadededilen_mimariye_geçiş_planı.md) (E9 #NN).
 > 3. Bitirme projesi RAD'ı `RAD_Agent_Tale_Embassy.docx` (UC-01..20, SCN-01..11, SC-1..12; repoda değil, ekipte).
 > 4. Bugünkü durum: [`vault/20-Kavramlar/MCP-Base.md`](../../../vault/20-Kavramlar/MCP-Base.md), [`Elcilik-Runner.md`](../../../vault/20-Kavramlar/Elcilik-Runner.md).
 >

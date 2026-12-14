@@ -67,7 +67,7 @@ Durum        : v1.1 — K-01/K-02/K-03 kapatıldı (ADR); diğer kararlar ekip o
 > (gap analizi: hangi F-kodu zaten var / kısmen var / yok). Gap analizi tamamlanana kadar §3.4 hedef mimari
 > olarak okunmalı, yeni modül açılmamalıdır.
 >
-> **v1.2 GÜNCELLEMESİ (24 Kas 2026):** Gap analizi tamamlandı → `docs/mimari/embassy/00-gap-analizi.md`.
+> **v1.2 GÜNCELLEMESİ (24 Kas 2026):** Gap analizi tamamlandı → `docs/mimari/embassy/genel/00-gap-analizi.md`.
 > K-04..K-12 S0 varsayılan kuralıyla plan önerileri doğrultusunda kapatıldı; gap analizinden çıkan
 > K-13 (yerleşim + veritabanı) ve K-14 (onay kimliği geçişi) eklendi → `docs/mimari/embassy/adr/ADR-K04..K14`.
 > Uygulanan yerleşim ADR-K13'tür: §3.4 "hedef mimari" olarak kalır, kod mevcut servislerde büyür.

@@ -1,6 +1,6 @@
 # 09 · Embassy ve Network Marketplace
 
-[Ana plan](../README.md) / [Dizin](README.md) / [Üç kurumun ilk çizimi](../TUM_MIMARI.md#kurum-agi) / [Atlas Logistics ekranı](../TUM_MIMARI.md#atlas)
+[Ana plan](../genel/README.md) / [Dizin](README.md) / [Üç kurumun ilk çizimi](../genel/TUM_MIMARI.md#kurum-agi) / [Atlas Logistics ekranı](../genel/TUM_MIMARI.md#atlas)
 
 ## 9.1 · Dağıtık kurum ağı
 
@@ -249,9 +249,9 @@ Sağlayıcı stok ve müşteri listelerini kendi ortamında tutar. Her talep iç
 anlaşma ve gerekli Officer kararları ayrıca kontrol edilir. Teklif önerisi
 satın alma işlemi başlatmaz.
 
-**Dayanaklar** — [Embassy planı](../../embassy/EMBASSY_NIHAI_PLAN.md),
-[platform API](../../EMBASSY_API.md), [düğüm API](../../embassy/api.yaml),
-[kullanım senaryoları](../../../urun/EMBASSY_USE_CASES.md).
+**Dayanaklar** — [Embassy planı](../../embassy/genel/EMBASSY_NIHAI_PLAN.md),
+[platform API](../../genel/EMBASSY_API.md), [düğüm API](../../embassy/genel/api.yaml),
+[kullanım senaryoları](../../../urun/genel/EMBASSY_USE_CASES.md).
 
 ---
 

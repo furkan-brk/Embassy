@@ -76,7 +76,7 @@ etiketler: [servis, backend, federasyon, temporal, e9]
 ## Düğüm kaydı (E9 #20)
 
 - **Yüzey:** `GET/PUT/DELETE /api/v1/embassy/node`, `POST …/node/register`, `POST …/node/rotate-key`
-  (yazımlar operatör). Sözleşme: `docs/mimari/EMBASSY_API.md`. **Yalnız mikroservis kipinde:** core-service
+  (yazımlar operatör). Sözleşme: `docs/mimari/genel/EMBASSY_API.md`. **Yalnız mikroservis kipinde:** core-service
   `/api/v1/embassy/{jobs,links,policies,audit,node}`'u `EMBASSY_JOBS_SERVICE_URL`'e (`embassyjobs:8097`)
   JWT→`X-Wallet-Address` ile yönlendirir; monolith bu rotaları mount etmez (iş API'si başlığa güvenir, KEK +
   Temporal + iki dinleyici ister). Catalog: `embassyjobs requires core-service` → monolith ile birlikte seçilemez;
