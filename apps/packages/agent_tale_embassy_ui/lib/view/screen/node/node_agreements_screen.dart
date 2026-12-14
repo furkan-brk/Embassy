@@ -3,7 +3,6 @@
 // templates. Officers propose from here.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../model/node/node_fed_models.dart';
 import '../../../model/node/node_models.dart';
@@ -98,7 +97,7 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
             NodeAgreementRow(
               agreement: a,
               onTap: () =>
-                  context.push('/agreements/${Uri.encodeComponent(a.id)}'),
+                  context.pushNode('/agreements/${Uri.encodeComponent(a.id)}'),
             ),
       ],
     );
@@ -120,7 +119,7 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
               if (officer)
                 PrimaryButton(
                   label: l.embassyAgrPropose,
-                  onPressed: () => context.push('/agreements/new'),
+                  onPressed: () => context.pushNode('/agreements/new'),
                 ),
             ],
           ),

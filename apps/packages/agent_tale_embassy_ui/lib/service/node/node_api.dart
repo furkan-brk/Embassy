@@ -10,6 +10,26 @@ import 'package:http/http.dart' as http;
 
 import '../../model/node/node_models.dart';
 
+/// The platform sends wallet challenges and the node's own bearer token to
+/// this origin. Never infer it from the host page, a query or a deep link.
+String? nodeOrigin(String value) {
+  final raw = value.trim();
+  if (RegExp(r'[\s\\@%]').hasMatch(raw)) return null;
+  final uri = Uri.tryParse(raw);
+  if (uri == null ||
+      uri.scheme != 'https' ||
+      uri.host.isEmpty ||
+      uri.userInfo.isNotEmpty ||
+      uri.port < 1 ||
+      uri.port > 65535 ||
+      uri.hasQuery ||
+      uri.hasFragment ||
+      (uri.path.isNotEmpty && uri.path != '/')) {
+    return null;
+  }
+  return uri.origin;
+}
+
 /// The node's base URL: `--dart-define=EMBASSY_NODE_URL=https://node:8443`,
 /// else the page's own origin (the dashboard served by the node itself).
 String defaultNodeBaseUrl() {
@@ -102,7 +122,11 @@ class NodeApi {
           );
         }
       }
-      if (res.statusCode == 401 && token != null) onUnauthorized?.call();
+      if (res.statusCode == 401 &&
+          token != null &&
+          req.headers['Authorization'] == 'Bearer $token') {
+        onUnauthorized?.call();
+      }
       return NodeResult<T>.fail(
         NodeError.fromJson(
           res.statusCode,
@@ -170,7 +194,17 @@ class NodeApi {
   Future<NodeResult<SetupStatus>> setupStatus() => send(
         'GET',
         '/api/v1/setup/status',
-        parse: (j) => SetupStatus.fromJson(map(j)),
+        parse: (j) {
+          // A web server's HTML fallback can also be a 200. It must never
+          // be treated as an uninitialized node requesting a passphrase.
+          final data = map(j);
+          if (!const {
+            'uninitialized', 'locked', 'keys_ready', 'registering', 'registered',
+          }.contains(data['state'])) {
+            throw const FormatException();
+          }
+          return SetupStatus.fromJson(data);
+        },
       );
 
   void close() => _http.close();

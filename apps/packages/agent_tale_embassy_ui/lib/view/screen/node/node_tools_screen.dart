@@ -124,6 +124,7 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
       context,
       builder: (_) => NodeScope(
         session: scope.session,
+        routePrefix: scope.routePrefix,
         events: scope.events,
         child: NodeToolTestSheet(tool: t),
       ),

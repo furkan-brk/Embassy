@@ -4,7 +4,6 @@
 // signature on this node is typed data for that chain.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../model/node/node_models.dart';
 import '../../../service/node/node_wallet.dart';
@@ -23,17 +22,26 @@ class _NodeLoginScreenState extends State<NodeLoginScreen> {
   int? _chainId;
   bool _wrongChain = false;
   SetupStatus? _setup;
+  NodeError? _connectionError;
+  bool _started = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
     _checkChain();
     _loadSetup();
   }
 
   Future<void> _loadSetup() async {
+    if (_connectionError != null) setState(() => _connectionError = null);
     final r = await NodeScope.of(context).session.api.setupStatus();
-    if (mounted && r.ok) setState(() => _setup = r.data);
+    if (!mounted) return;
+    setState(() {
+      _setup = r.data;
+      _connectionError = r.error;
+    });
   }
 
   Future<void> _checkChain() async {
@@ -50,7 +58,7 @@ class _NodeLoginScreenState extends State<NodeLoginScreen> {
 
   Future<void> _switch() async {
     await NodeScope.of(context).session.wallet.switchToMonad();
-    await _checkChain();
+    if (mounted) await _checkChain();
   }
 
   Future<void> _signIn() async {
@@ -88,6 +96,11 @@ class _NodeLoginScreenState extends State<NodeLoginScreen> {
               ),
             ],
           ),
+          if (_connectionError != null) ...[
+            EmbassyErrorNote(_connectionError!),
+            SecondaryButton(label: l.commonRetry, onPressed: _loadSetup),
+          ] else if (_setup == null)
+            const AppSpinner(size: AppSpinnerSize.lg),
           if (_wrongChain) ...[
             InlineNote(l.embassyNodeNetworkWrong, tone: NoteTone.warn),
             SecondaryButton(
@@ -100,7 +113,7 @@ class _NodeLoginScreenState extends State<NodeLoginScreen> {
             InlineNote(l.embassyNodeNotSetUp, tone: NoteTone.warn),
             SecondaryButton(
               label: l.embassyNodeOpenSetup,
-              onPressed: () => context.go('/setup'),
+              onPressed: () => context.goNode('/setup'),
             ),
             const Gap(AppSpacing.x8),
           ],
@@ -111,7 +124,7 @@ class _NodeLoginScreenState extends State<NodeLoginScreen> {
             icon: LineIconGlyph.wallet,
             expand: true,
             isLoading: session.busy,
-            onPressed: session.busy ? null : _signIn,
+            onPressed: session.busy || _setup == null ? null : _signIn,
           ),
           if (!_wrongChain && _chainId != kMonadTestnetChainId) ...[
             const Gap(AppSpacing.x8),

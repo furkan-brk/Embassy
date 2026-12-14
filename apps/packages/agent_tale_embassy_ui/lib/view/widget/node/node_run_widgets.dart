@@ -4,7 +4,6 @@ import 'dart:async';
 
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../model/node/node_fed_models.dart';
 import '../../../model/node/node_models.dart';
@@ -473,7 +472,7 @@ class _NodeBindPanelState extends State<NodeBindPanel> {
               TextLinkButton(
                 label: l.embassyBindSeeRuns,
                 onPressed: () =>
-                    context.push('/runs?assignment=${res.assignmentId}'),
+                    context.pushNode('/runs?assignment=${res.assignmentId}'),
               ),
             ],
           ),

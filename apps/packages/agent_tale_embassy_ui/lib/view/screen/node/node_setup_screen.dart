@@ -6,7 +6,6 @@ import 'dart:async';
 
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../model/node/node_models.dart';
 import '../../../service/node/node_api_ops.dart';
@@ -112,6 +111,7 @@ class _NodeSetupScreenState extends State<NodeSetupScreen> {
     if (err != null) return;
     final api = NodeScope.of(context).session.api;
     _run(() => unlock ? api.setupUnlock(p) : api.setupInit(p)).then((_) {
+      if (!mounted) return;
       _pass.clear();
       _pass2.clear();
     });
@@ -344,7 +344,7 @@ class _NodeSetupScreenState extends State<NodeSetupScreen> {
               const Gap(AppSpacing.x16),
               PrimaryButton(
                 label: l.embassySetupGoSignIn,
-                onPressed: () => context.go('/login'),
+                onPressed: () => context.goNode('/login'),
               ),
             ],
           ),

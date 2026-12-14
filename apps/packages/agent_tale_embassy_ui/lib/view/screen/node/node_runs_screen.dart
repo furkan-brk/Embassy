@@ -3,7 +3,6 @@
 // `delivery.*` SSE events and resynced on reconnect.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../model/node/node_models.dart';
 import '../../../model/node/node_run_models.dart';
@@ -110,7 +109,7 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
             for (final r in runs)
               NodeRunRow(
                 run: r,
-                onTap: () => context.push('/runs/${Uri.encodeComponent(r.id)}'),
+                onTap: () => context.pushNode('/runs/${Uri.encodeComponent(r.id)}'),
               ),
         ],
       ),

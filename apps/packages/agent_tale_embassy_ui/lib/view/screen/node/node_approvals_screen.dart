@@ -3,7 +3,6 @@
 // Strictly Officer-only (gateway rbac.go:439).
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../model/node/node_approval_models.dart';
 import '../../../model/node/node_models.dart';
@@ -131,7 +130,7 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
               NodeApprovalRow(
                 report: report,
                 onTap: () => context
-                    .push('/approvals/${Uri.encodeComponent(report.id)}'),
+                    .pushNode('/approvals/${Uri.encodeComponent(report.id)}'),
               ),
             if (page.totalPages > 1 || page.page > 1 || page.hasMore) ...[
               const Gap(AppSpacing.x16),

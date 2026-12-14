@@ -9,7 +9,6 @@
 // agent_tale_core with zero GetX / ApiService coupling.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../model/node/node_models.dart';
 import '../../../model/node/node_settings_models.dart';
@@ -291,7 +290,7 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
       cb();
       return;
     }
-    context.go(kNodeOfficersRoute);
+    context.goNode(kNodeOfficersRoute);
   }
 
   @override

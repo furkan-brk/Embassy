@@ -3,7 +3,6 @@
 // LLM probe banner, Officer role rows, and F-UI-20 Officer handoff view.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../model/node/node_models.dart';
 import '../../../model/node/node_settings_models.dart';
@@ -342,7 +341,7 @@ class _NodeOfficersHandoffScreenState extends State<NodeOfficersHandoffScreen> {
                 label: l.embassySettingsBackToSettings,
                 icon: LineIconGlyph.arrowL,
                 size: AppButtonSize.compact,
-                onPressed: () => context.go('/settings'),
+                onPressed: () => context.goNode('/settings'),
               ),
             ],
           ),

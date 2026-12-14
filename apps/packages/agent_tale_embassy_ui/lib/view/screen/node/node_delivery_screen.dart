@@ -7,7 +7,6 @@ import 'dart:async';
 
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../model/node/node_delivery_models.dart';
 import '../../../model/node/node_models.dart';
@@ -318,7 +317,7 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
             NodeInboundRow(
               report: r,
               onTap: () =>
-                  context.push('/inbound/${Uri.encodeComponent(r.reportId)}'),
+                  context.pushNode('/inbound/${Uri.encodeComponent(r.reportId)}'),
             ),
         if (isOfficer)
           ModuleSection(

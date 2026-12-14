@@ -81,6 +81,10 @@ class NodeSession extends ChangeNotifier {
   bool busy = false;
 
   Timer? _refreshTimer;
+  // Closing the host or changing accounts can race a wallet prompt, an
+  // in-flight verification, or a refresh. Old results must stay discarded.
+  int _generation = 0;
+  bool _disposed = false;
 
   bool get signedIn => api.token != null && roles.isNotEmpty;
 
@@ -88,11 +92,13 @@ class NodeSession extends ChangeNotifier {
 
   /// Wallet login. Returns null on success, else the error to show.
   Future<NodeError?> signIn() async {
-    if (busy) return null;
+    if (busy || _disposed) return null;
+    final generation = _generation;
     busy = true;
     notifyListeners();
     try {
       final addr = (await wallet.connect())?.trim();
+      if (generation != _generation) return null;
       if (addr == null || addr.isEmpty) {
         return const NodeError(
           status: 0,
@@ -100,6 +106,7 @@ class NodeSession extends ChangeNotifier {
         );
       }
       final nonce = await api.nonce(addr);
+      if (generation != _generation) return null;
       if (!nonce.ok) return nonce.error;
       final n = nonce.data!;
       final node = checkNodeLoginMessage(n.message, wallet: addr, nonce: n);
@@ -107,10 +114,12 @@ class NodeSession extends ChangeNotifier {
         return const NodeError(status: 0, code: NodeLocalError.messageMismatch);
       }
       final sig = await wallet.personalSign(n.message);
+      if (generation != _generation) return null;
       if (sig == null || sig.isEmpty) {
         return const NodeError(status: 0, code: NodeLocalError.signCancelled);
       }
       final verified = await api.verify(wallet: addr, nonce: n, signature: sig);
+      if (generation != _generation) return null;
       if (!verified.ok) return verified.error;
       final t = verified.data!;
       final r = parseNodeRoles(t.role ?? nodeTokenRole(t.token));
@@ -124,12 +133,22 @@ class NodeSession extends ChangeNotifier {
       _setExpiry(t.expiresAt);
       return null;
     } finally {
-      busy = false;
-      notifyListeners();
+      if (generation == _generation) {
+        busy = false;
+        notifyListeners();
+      }
     }
   }
 
   void signOut() {
+    if (_disposed) return;
+    _clear();
+    notifyListeners();
+  }
+
+  void _clear() {
+    _generation++;
+    busy = false;
     _refreshTimer?.cancel();
     _refreshTimer = null;
     api.token = null;
@@ -137,13 +156,14 @@ class NodeSession extends ChangeNotifier {
     nodeAddress = null;
     roles = const {};
     expiresAt = null;
-    notifyListeners();
   }
 
   /// Renews the token now; signs out when the node refuses (8 h cap).
   Future<bool> refresh() async {
-    if (api.token == null) return false;
+    if (_disposed || api.token == null) return false;
+    final generation = _generation;
     final res = await api.refresh();
+    if (generation != _generation) return false;
     if (!res.ok || res.data!.token.isEmpty) {
       if (res.error?.isTransport ?? false) {
         // Offline: try again shortly while the old token still holds.
@@ -177,7 +197,9 @@ class NodeSession extends ChangeNotifier {
 
   @override
   void dispose() {
-    _refreshTimer?.cancel();
+    _disposed = true;
+    api.onUnauthorized = null;
+    _clear();
     super.dispose();
   }
 }

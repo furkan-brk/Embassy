@@ -5,7 +5,6 @@
 // - Officer-only manual dispute with EIP-712 ManualDispute local verification.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../model/node/node_delivery_models.dart';
 import '../../../model/node/node_models.dart';
@@ -264,7 +263,7 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
         children: [
           ModulePageHeader(
             backLabel: l.embassyInbBackToList,
-            onBack: () => context.go('/inbound'),
+            onBack: () => context.goNode('/inbound'),
             eyebrow: l.embassyNodeNavDelivery,
             title: shortAddress(r.reportId),
             subtitle: r.sender.isNotEmpty

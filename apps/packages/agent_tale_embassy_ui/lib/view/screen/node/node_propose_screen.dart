@@ -3,7 +3,6 @@
 // this device) → the Officer signs and the node proposes on-chain.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../model/node/node_fed_models.dart';
 import '../../../model/node/node_models.dart';
@@ -154,7 +153,7 @@ class _NodeProposeScreenState extends State<NodeProposeScreen> {
       setState(() => _error = r.error);
       return;
     }
-    context.go('/agreements/${Uri.encodeComponent(r.data!.id)}');
+    context.goNode('/agreements/${Uri.encodeComponent(r.data!.id)}');
   }
 
   Widget _choose(BuildContext context) {

@@ -2,7 +2,6 @@
 // live-updates state, the wallet and sign-out.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../model/node/node_models.dart';
 import 'node_live_status.dart';
@@ -56,9 +55,15 @@ String nodePageLabel(BuildContext context, String path) {
 }
 
 class NodeShell extends StatelessWidget {
-  const NodeShell({super.key, required this.location, required this.child});
+  const NodeShell({
+    super.key,
+    required this.location,
+    required this.child,
+    this.trailing,
+  });
   final String location;
   final Widget child;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -105,7 +110,7 @@ class NodeShell extends StatelessWidget {
                     AppTab(label: nodePageLabel(context, p.path)),
                 ],
                 selected: selected < 0 ? 0 : selected,
-                onChanged: (i) => context.go(pages[i].path),
+                onChanged: (i) => context.goNode(pages[i].path),
               ),
               NodeLiveStatus(stream: scope.events),
               Text(who, style: context.type.small),
@@ -113,6 +118,7 @@ class NodeShell extends StatelessWidget {
                 label: context.l10n.embassyNodeSignOut,
                 onPressed: s.signOut,
               ),
+              if (trailing != null) trailing!,
             ],
           ),
         ),

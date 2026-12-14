@@ -5,7 +5,6 @@ import 'dart:async';
 
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../model/node/node_models.dart';
 import '../../../model/node/node_ops_models.dart';
@@ -145,7 +144,7 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
             label: l.embassyDashActivity,
             trailing: TextLinkButton(
               label: l.embassyDashAllActivity,
-              onPressed: () => context.go('/audit'),
+              onPressed: () => context.goNode('/audit'),
             ),
             child: _state<NodeAuditPage>(
               _audit,

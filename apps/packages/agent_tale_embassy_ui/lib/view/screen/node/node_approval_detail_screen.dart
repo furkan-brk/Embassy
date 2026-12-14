@@ -6,7 +6,6 @@
 // - Approve / Reject / Reject & rerun in <= 3 actions via EIP-712 signing.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../model/node/node_approval_models.dart';
 import '../../../model/node/node_fed_models.dart';
@@ -233,7 +232,7 @@ class _NodeApprovalDetailScreenState extends State<NodeApprovalDetailScreen> {
         children: [
           ModulePageHeader(
             backLabel: l.embassyAppBackToQueue,
-            onBack: () => context.go('/approvals'),
+            onBack: () => context.goNode('/approvals'),
             eyebrow: l.embassyNodeNavApprovals,
             title: shortAddress(r.id),
             subtitle: r.assignmentId > 0
@@ -258,7 +257,7 @@ class _NodeApprovalDetailScreenState extends State<NodeApprovalDetailScreen> {
                 alignment: Alignment.centerLeft,
                 child: TextLinkButton(
                   label: l.embassyAppViewRerunCta,
-                  onPressed: () => context.push(
+                  onPressed: () => context.pushNode(
                     '/runs/${Uri.encodeComponent(_rerunReport!.id)}',
                   ),
                 ),

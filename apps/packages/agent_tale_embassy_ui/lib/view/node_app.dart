@@ -1,11 +1,13 @@
 // The Embassy node dashboard app (F-UI-01..12): its own session against the
-// node API, one live event stream, and routes guarded by role. Mounted by
-// apps/web/lib/main_embassy.dart.
+// node API, one live event stream, and routes guarded by role. The platform
+// mounts the same screens and navigation under /embassy.
+import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 import '../model/node/node_models.dart';
 import '../service/node/node_event_stream.dart';
 import '../service/node/node_session.dart';
+import 'node_routes.dart';
 import 'screen/node/node_agreement_detail_screen.dart';
 import 'screen/node/node_agreements_screen.dart';
 import 'screen/node/node_approval_detail_screen.dart';
@@ -57,122 +59,47 @@ String? nodeRedirect(NodeSession session, String location) {
   return nodeRouteAllowed(location, session.roles) ? null : home;
 }
 
+Widget buildNodeScreen(NodeDestination destination, GoRouterState state) {
+  final id = state.pathParameters['id'] ?? '';
+  final assignment =
+      int.tryParse(state.uri.queryParameters['assignment'] ?? '') ?? 0;
+  // GoRouter can reuse a page when just its parameters change. Key the
+  // affected screens so their subscriptions and first load follow the URL.
+  return switch (destination) {
+    NodeDestination.login => const NodeLoginScreen(),
+    NodeDestination.setup => const NodeSetupScreen(),
+    NodeDestination.dashboard => const NodeDashboardScreen(),
+    NodeDestination.tools => const NodeToolsScreen(),
+    NodeDestination.approvals => const NodeApprovalsScreen(),
+    NodeDestination.approval => NodeApprovalDetailScreen(key: ValueKey(id), id: id),
+    NodeDestination.audit => const NodeAuditScreen(),
+    NodeDestination.agreements => const NodeAgreementsScreen(),
+    NodeDestination.propose => const NodeProposeScreen(),
+    NodeDestination.agreement => NodeAgreementDetailScreen(key: ValueKey(id), id: id),
+    NodeDestination.runs => NodeRunsScreen(key: ValueKey(assignment), assignment: assignment),
+    NodeDestination.run => NodeRunDetailScreen(key: ValueKey(id), id: id),
+    NodeDestination.delivery => const NodeDeliveryScreen(),
+    NodeDestination.inbound => const NodeDeliveryScreen(initialTab: 1),
+    NodeDestination.report => NodeInboundDetailScreen(key: ValueKey(id), id: id),
+    NodeDestination.linksJobs => const NodeLinksJobsScreen(),
+    NodeDestination.jobs => const NodeLinksJobsScreen(initialTab: 1),
+    NodeDestination.settings => const NodeSettingsScreen(),
+    NodeDestination.officers => const NodeOfficersScreen(),
+  };
+}
+
 GoRouter buildNodeRouter(NodeSession session) => GoRouter(
       initialLocation: '/login',
       refreshListenable: session,
       redirect: (_, state) => nodeRedirect(session, state.matchedLocation),
       routes: [
         GoRoute(path: '/', redirect: (_, __) => '/login'),
-        GoRoute(
-          path: '/login',
-          builder: (_, __) => const NodeLoginScreen(),
-        ),
-        GoRoute(
-          path: '/setup',
-          builder: (_, __) => const NodeSetupScreen(),
-        ),
         ShellRoute(
-          builder: (_, state, child) =>
-              NodeShell(location: state.matchedLocation, child: child),
-          routes: [
-            GoRoute(
-              path: '/dashboard',
-              builder: (_, __) => const NodeDashboardScreen(),
-            ),
-            GoRoute(
-              path: '/tools',
-              builder: (_, __) => const NodeToolsScreen(),
-            ),
-            GoRoute(
-              path: '/approvals',
-              builder: (_, __) => const NodeApprovalsScreen(),
-              routes: [
-                GoRoute(
-                  path: ':id',
-                  builder: (_, state) => NodeApprovalDetailScreen(
-                    id: state.pathParameters['id'] ?? '',
-                  ),
-                ),
-              ],
-            ),
-            GoRoute(
-              path: '/audit',
-              builder: (_, __) => const NodeAuditScreen(),
-            ),
-            GoRoute(
-              path: '/agreements',
-              builder: (_, __) => const NodeAgreementsScreen(),
-              routes: [
-                GoRoute(
-                  path: 'new',
-                  builder: (_, __) => const NodeProposeScreen(),
-                ),
-                GoRoute(
-                  path: ':id',
-                  builder: (_, state) => NodeAgreementDetailScreen(
-                    id: state.pathParameters['id'] ?? '',
-                  ),
-                ),
-              ],
-            ),
-            GoRoute(
-              path: '/runs',
-              builder: (_, state) => NodeRunsScreen(
-                assignment: int.tryParse(
-                      state.uri.queryParameters['assignment'] ?? '',
-                    ) ??
-                    0,
-              ),
-              routes: [
-                GoRoute(
-                  path: ':id',
-                  builder: (_, state) => NodeRunDetailScreen(
-                    id: state.pathParameters['id'] ?? '',
-                  ),
-                ),
-              ],
-            ),
-            GoRoute(
-              path: '/delivery',
-              builder: (_, __) => const NodeDeliveryScreen(),
-            ),
-            GoRoute(
-              path: '/outbox',
-              builder: (_, __) => const NodeDeliveryScreen(),
-            ),
-            GoRoute(
-              path: '/inbound',
-              builder: (_, __) => const NodeDeliveryScreen(initialTab: 1),
-              routes: [
-                GoRoute(
-                  path: ':id',
-                  builder: (_, state) => NodeInboundDetailScreen(
-                    id: state.pathParameters['id'] ?? '',
-                  ),
-                ),
-              ],
-            ),
-            GoRoute(
-              path: '/links-jobs',
-              builder: (_, __) => const NodeLinksJobsScreen(),
-            ),
-            GoRoute(
-              path: '/links',
-              builder: (_, __) => const NodeLinksJobsScreen(),
-            ),
-            GoRoute(
-              path: '/jobs',
-              builder: (_, __) => const NodeLinksJobsScreen(initialTab: 1),
-            ),
-            GoRoute(
-              path: '/settings',
-              builder: (_, __) => const NodeSettingsScreen(),
-            ),
-            GoRoute(
-              path: '/officers',
-              builder: (_, __) => const NodeOfficersScreen(),
-            ),
-          ],
+          builder: (_, state, child) => switch (state.uri.path) {
+            '/login' || '/setup' => child,
+            final path => NodeShell(location: path, child: child),
+          },
+          routes: nodeRoutes(screen: buildNodeScreen),
         ),
       ],
     );

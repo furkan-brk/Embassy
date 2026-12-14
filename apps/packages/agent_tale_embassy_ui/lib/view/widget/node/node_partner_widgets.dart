@@ -306,6 +306,7 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
       context,
       builder: (_) => NodeScope(
         session: scope.session,
+        routePrefix: scope.routePrefix,
         events: scope.events,
         child: NodeTemplateEditor(base: base),
       ),

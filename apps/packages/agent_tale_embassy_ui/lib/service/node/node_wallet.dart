@@ -20,9 +20,11 @@ abstract class NodeWallet {
 }
 
 class BrowserNodeWallet implements NodeWallet {
-  const BrowserNodeWallet();
+  const BrowserNodeWallet() : _session = null;
+  BrowserNodeWallet.isolated() : _session = WalletService.session();
 
-  WalletService get _w => WalletService.instance;
+  final WalletService? _session;
+  WalletService get _w => _session ?? WalletService.instance;
 
   @override
   Future<String?> connect() => _w.connectWallet();

@@ -6,7 +6,6 @@
 // - Live SSE refresh via NodeLiveRefresher on node.governance / health.alert
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../model/node/node_models.dart';
 import '../../../model/node/node_officers_models.dart';
@@ -306,7 +305,7 @@ class _NodeOfficersScreenState extends State<NodeOfficersScreen> {
       cb();
       return;
     }
-    context.go('/settings');
+    context.goNode('/settings');
   }
 
   @override
