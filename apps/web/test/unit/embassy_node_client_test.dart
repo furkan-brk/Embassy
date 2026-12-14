@@ -50,8 +50,10 @@ String loginMessage(String wallet, String nonce, String issued) =>
 void main() {
   group('embedded node origin', () {
     test('accepts only a complete HTTPS origin', () {
-      expect(nodeOrigin(' https://NODE.example:8443/ '),
-          'https://node.example:8443');
+      expect(
+        nodeOrigin(' https://NODE.example:8443/ '),
+        'https://node.example:8443',
+      );
       expect(nodeOrigin('https://localhost:8444'), 'https://localhost:8444');
       expect(nodeOrigin('https://[::1]:8443'), 'https://[::1]:8443');
       for (final invalid in [
@@ -77,7 +79,7 @@ void main() {
       for (final body in [
         '<html>Agent Tale</html>',
         '{}',
-        '{"state":"other"}'
+        '{"state":"other"}',
       ]) {
         final api = NodeApi(
           baseUrl: 'https://node.test',
@@ -242,10 +244,15 @@ void main() {
       final session = NodeSession(api: api)..roles = {NodeRole.owner};
       final pending = session.refresh();
       session.signOut();
-      waiting.complete(http.Response(
-        jsonEncode({'token': jwtWithRole('owner'), 'expiresAt': 1999000000000}),
-        200,
-      ));
+      waiting.complete(
+        http.Response(
+          jsonEncode({
+            'token': jwtWithRole('owner'),
+            'expiresAt': 1999000000000,
+          }),
+          200,
+        ),
+      );
       expect(await pending, isFalse);
       expect(session.signedIn, isFalse);
       expect(api.token, isNull);

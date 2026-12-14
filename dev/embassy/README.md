@@ -45,6 +45,18 @@ Host portları yalnız `127.0.0.1`'e bağlanır:
 | 8443 / 8444 | node-b / node-a dashboard API (`/api/v1/...`) |
 | 8545 | Hardhat (`--profile chain`) |
 
+### Agent Tale içinden bağlanma
+
+1. Tarayıcının demo düğümünün TLS sertifikasına güvendiğini kontrol edin. Düğümün `EMBASSY_CORS_ORIGINS` listesinde web uygulamasının tam adresi olmalıdır. [Demo ayarları](example.env) yerel başlatıcıların kullandığı `http://localhost:3000` adresine izin verir. Portu değiştirirseniz bu listeyi de güncelleyin.
+2. Repo kökünde Windows için `./dev/web-run.ps1`, macOS veya Linux için `./dev/web-run.sh` çalıştırın. Agent Tale'e giriş yapın ve yan menüden **Embassy** bölümünü açın.
+3. `/embassy` ekranına B düğümü için `https://localhost:8443`, A için `https://localhost:8444` girin. Adrese `/api/v1` veya erişim anahtarı eklemeyin. Düğümde yetkili cüzdanla giriş yapın. Düğümün rolleri ve oturumu platformdan ayrıdır.
+
+Adresi sabitlemek için başlatmadan önce `EMBASSY_NODE_URL=https://localhost:8443` değerini ortamda veya repo kökündeki `.env` dosyasında tanımlayın. Ortam değişkeni önceliklidir. Doğrudan Flutter kullanıyorsanız `--dart-define=EMBASSY_NODE_URL=https://localhost:8443` ekleyin. Yayın iş akışı aynı adlı GitHub Actions değişkenini kullanır. Bu değer web derlemesinde okunabilir ve değişiklikten sonra yeniden derleme gerekir.
+
+**Platform işlemleri** bağlantısı eski paneli `/embassy/platform` adresinde açar. **Düğüm paneli** bağlantısıyla geri dönebilirsiniz. Elle girilen adres ve düğüm oturumu yalnızca bu bölüm açıkken bellekte tutulur. `lib/main_embassy.dart` ile bağımsız çalıştırılan panel ise adres belirtilmediğinde kendi sunucusuna bağlanır.
+
+### Düğümün başlangıç ayarları
+
 Dashboard girişi için `EMBASSY_B_NODE_ADDR`, `EMBASSY_B_OWNER_WALLET`, `EMBASSY_B_OFFICER_WALLETS` verilir.
 
 Anahtarlar düğümün keyring kasasında (`/data/state/node/keyring.vault`, F-STO-05):
