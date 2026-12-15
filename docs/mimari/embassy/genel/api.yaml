@@ -687,20 +687,26 @@ paths:
   /api/v1/approvals/{reportId}:
     get:
       operationId: approvals_get
-      summary: Get report draft review detail (Officer only)
+      summary: Get report draft review detail (Officer only; mobile paired JWTs or ?view=summary omit raw report content per F-MOB-03)
       parameters:
         - name: reportId
           in: path
           required: true
           schema:
             type: string
+        - name: view
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [full, summary]
       responses:
         "200":
-          description: ReportReviewDTO
+          description: ReportReviewDTO (raw content stripped on mobile paired device sessions)
   /api/v1/approvals/{reportId}/decision:
     post:
       operationId: approvals_decide
-      summary: Submit Officer approve, reject, or reject_rerun decision (Admin/Operator forbidden)
+      summary: Submit Officer approve, reject, or reject_rerun decision with EIP-712 signature and optional mobile device_id (Admin/Operator forbidden)
       parameters:
         - name: reportId
           in: path
@@ -709,9 +715,9 @@ paths:
             type: string
       responses:
         "200":
-          description: Decision recorded
+          description: Decision challenge or recorded decision (includes device_id when signed from mobile)
         "403":
-          description: ADMIN_CANNOT_APPROVE or OFFICER_PENDING_ONCHAIN
+          description: ADMIN_CANNOT_APPROVE, OFFICER_PENDING_ONCHAIN, or DEVICE_MISMATCH
   /api/v1/outbox:
     get:
       operationId: outbox_list

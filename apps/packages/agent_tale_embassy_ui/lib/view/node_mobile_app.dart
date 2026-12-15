@@ -1,10 +1,11 @@
-// Approval-only Embassy Mobile Approver app & controller (EPIC 9, F-MOB-01..02).
+// Approval-only Embassy Mobile Approver app & controller (EPIC 9, F-MOB-01..03).
 //
 // Shares the same Flutter codebase (`agent_tale_embassy_ui` + `agent_tale_core`)
 // as the web dashboard, but mounts ONLY the mobile pairing & approval flow:
 //   /pair           -> QR pairing + TLS cert SHA-256 pinning
 //   /approvals      -> Officer approval queue (live SSE + zero-data FCM push)
-//   /approvals/:id  -> Compact summary + badges + reportHash (no raw body)
+//   /approvals/:id  -> Compact summary + badges + reportHash + WalletConnect
+//                      EIP-712 Approve & Sign in <= 3 actions (no raw body)
 //
 // Protected on every app launch & background resume by [EmbassyMobileLockGate]
 // (`local_auth` biometrics with automatic device PIN fallback).
@@ -21,10 +22,12 @@ import '../model/node/node_push_models.dart';
 import '../service/node/mobile_biometric_lock.dart';
 import '../service/node/mobile_pairing_storage.dart';
 import '../service/node/mobile_push_service.dart';
+import '../service/node/mobile_walletconnect_wallet.dart';
 import '../service/node/node_api.dart';
 import '../service/node/node_api_devices.dart';
 import '../service/node/node_event_stream.dart';
 import '../service/node/node_session.dart';
+import '../service/node/node_wallet.dart';
 import '../service/node/pinned_http_client.dart';
 import 'node_app.dart';
 import 'screen/node/node_approvals_screen.dart';
@@ -57,15 +60,21 @@ class EmbassyMobileController extends ChangeNotifier {
     MobileSseOpenerFactory? sseOpenerFactory,
     MobilePushClient? pushClient,
     MobileLockController? lockController,
+    NodeWallet? wallet,
   })  : _apiFactory = apiFactory ?? _defaultPinnedApiFactory,
         _sseOpenerFactory = sseOpenerFactory ?? _defaultPinnedSseFactory,
         _pushClient = pushClient,
+        _wallet = wallet ?? createDefaultMobileWallet(),
         lockController = lockController ?? MobileLockController();
 
   final MobilePairingStorage storage;
   final MobileNodeApiFactory _apiFactory;
   final MobileSseOpenerFactory _sseOpenerFactory;
   final MobilePushClient? _pushClient;
+  final NodeWallet _wallet;
+
+  /// WalletConnect v2 / injected [NodeWallet] used for Officer EIP-712 signing.
+  NodeWallet get wallet => _wallet;
 
   /// Biometric / device-PIN lock state guarding this mobile approver instance.
   final MobileLockController lockController;
@@ -262,6 +271,10 @@ class EmbassyMobileController extends ChangeNotifier {
     if (current != null && api != null) {
       await api.revokeDevice(current.deviceId);
     }
+    final w = _wallet;
+    if (w is MobileSigningWallet) {
+      await w.disconnect();
+    }
     await storage.clear();
     _statusBannerCode = null;
     _pushStatus = _pushStatus.copyWith(tokenRegistered: false);
@@ -274,7 +287,7 @@ class EmbassyMobileController extends ChangeNotifier {
     final api = existingApi ?? _apiFactory(binding.nodeUrl, binding.certSha256);
     api.language = _language;
 
-    final session = NodeSession(api: api);
+    final session = NodeSession(api: api, wallet: _wallet);
     session.bindPairedDevice(
       token: binding.token,
       wallet: binding.wallet,
@@ -304,6 +317,10 @@ class EmbassyMobileController extends ChangeNotifier {
     if (!session.signedIn) {
       _statusBannerCode = session.lastSignOutErrorCode;
       _pushStatus = _pushStatus.copyWith(tokenRegistered: false);
+      final w = _wallet;
+      if (w is MobileSigningWallet) {
+        unawaited(w.disconnect());
+      }
       storage.clear();
       _teardownSession(deferSessionDispose: true);
       notifyListeners();
@@ -431,6 +448,8 @@ GoRouter buildMobileApproverRouter(
                       NodeMobileApprovalDetailScreen(
                         key: ValueKey(id),
                         id: id,
+                        onDecisionCompleted: () =>
+                            controller.approvalsRefreshTrigger.value++,
                       ),
                     );
                   },

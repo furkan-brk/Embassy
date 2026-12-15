@@ -337,12 +337,14 @@ Future<NodeApprovalDecisionStep?> runNodeApprovalDecision(
 }) async {
   final scope = NodeScope.of(context);
   final api = scope.session.api;
+  final deviceId = (scope.session.deviceId ?? '').trim();
 
   final step = await api.decideApproval(
     report.id,
     decision,
     rerun: rerun,
     reason: reason,
+    deviceId: deviceId,
   );
   if (!step.ok) {
     onError(step.error!);
@@ -375,6 +377,9 @@ Future<NodeApprovalDecisionStep?> runNodeApprovalDecision(
     data: td,
     wallet: scope.session.wallet,
     signer: scope.session.address,
+    who: scope.session.address,
+    what: nodeApprovalDecisionLabel(context, decision, rerun: rerun),
+    node: scope.session.nodeAddress,
     summary: [
       (
         l.embassyAgrSignDecision,
@@ -385,6 +390,7 @@ Future<NodeApprovalDecisionStep?> runNodeApprovalDecision(
         (l.embassyAgrSignAgreement, shortAddress(report.agreementId)),
       if (report.contentHash.isNotEmpty)
         (l.embassyAppSignReportHash, shortAddress(report.contentHash)),
+      if (deviceId.isNotEmpty) (l.embassyMobDeviceIdLabel, deviceId),
       if (cleanReason.isNotEmpty) (l.embassyAppSignReason, cleanReason),
     ],
   );
@@ -397,6 +403,7 @@ Future<NodeApprovalDecisionStep?> runNodeApprovalDecision(
     reason: cleanReason,
     signature: sig,
     deadline: ch.deadline,
+    deviceId: deviceId,
   );
   if (!done.ok) {
     onError(done.error!);

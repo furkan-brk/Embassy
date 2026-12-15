@@ -64,6 +64,14 @@
     "next_step_tr": "Düğüm, anlaşma ve imza durumunu kontrol edip tekrar deneyin."
   },
   {
+    "code": "DEVICE_MISMATCH",
+    "http_status": 403,
+    "message_en": "Submitted device_id does not match the paired device session.",
+    "next_step_en": "Retry from the paired mobile approver device or re-pair with a new QR code.",
+    "message_tr": "Gönderilen device_id eşleştirilmiş cihaz oturumuyla eşleşmiyor.",
+    "next_step_tr": "Eşleştirilmiş mobil onaylayıcı cihazdan tekrar deneyin veya yeni bir QR kodu ile yeniden eşleştirin."
+  },
+  {
     "code": "DEVICE_REVOKED",
     "http_status": 401,
     "message_en": "This paired device has been revoked.",

@@ -126,6 +126,7 @@ func TestErrCatalog_AllEntriesValidAndLocalized(t *testing.T) {
 		ErrCodePairCodeInvalid,
 		ErrCodeDeviceRevoked,
 		ErrCodePushNotConfigured,
+		ErrCodeDeviceMismatch,
 	}
 
 	entries := CatalogEntries()

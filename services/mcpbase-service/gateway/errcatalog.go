@@ -106,10 +106,11 @@ const (
 	ErrCodeJobRejectedBlobFetch     = "JOB_REJECTED_BLOB_FETCH"
 	ErrCodeJobRejectedDuplicateBlob = "JOB_REJECTED_DUPLICATE_BLOB"
 
-	// Mobile approver pairing, push & device revocation codes (EPIC 9, F-MOB-01..02).
+	// Mobile approver pairing, push & device revocation codes (EPIC 9, F-MOB-01..03).
 	ErrCodePairCodeInvalid   = "PAIR_CODE_INVALID"
 	ErrCodeDeviceRevoked     = "DEVICE_REVOKED"
 	ErrCodePushNotConfigured = "PUSH_NOT_CONFIGURED"
+	ErrCodeDeviceMismatch    = "DEVICE_MISMATCH"
 )
 
 // Typed Err* sentinels corresponding to each catalogue code (Plan §8 F-GW-07).
@@ -175,6 +176,7 @@ var (
 	ErrPairCodeInvalid     = &CatalogError{Code: ErrCodePairCodeInvalid}
 	ErrDeviceRevoked       = &CatalogError{Code: ErrCodeDeviceRevoked}
 	ErrPushNotConfigured   = &CatalogError{Code: ErrCodePushNotConfigured}
+	ErrDeviceMismatch      = &CatalogError{Code: ErrCodeDeviceMismatch}
 )
 
 // ErrorBody is the canonical error payload returned by every gateway surface
@@ -764,6 +766,14 @@ var defaultCatalog = map[string]CatalogEntry{
 		NextStepEN: "Set EMBASSY_FCM_CREDENTIALS_FILE in the node environment and restart.",
 		MessageTR:  "Bu düğümde push bildirimleri yapılandırılmamış.",
 		NextStepTR: "Düğüm ortamında EMBASSY_FCM_CREDENTIALS_FILE değişkenini tanımlayıp yeniden başlatın.",
+	},
+	ErrCodeDeviceMismatch: {
+		Code:       ErrCodeDeviceMismatch,
+		HTTPStatus: http.StatusForbidden,
+		MessageEN:  "Submitted device_id does not match the paired device session.",
+		NextStepEN: "Retry from the paired mobile approver device or re-pair with a new QR code.",
+		MessageTR:  "Gönderilen device_id eşleştirilmiş cihaz oturumuyla eşleşmiyor.",
+		NextStepTR: "Eşleştirilmiş mobil onaylayıcı cihazdan tekrar deneyin veya yeni bir QR kodu ile yeniden eşleştirin.",
 	},
 }
 

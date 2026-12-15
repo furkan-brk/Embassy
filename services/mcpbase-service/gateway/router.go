@@ -568,6 +568,9 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 	}
 	if reportID, ok := extractSingleParam("/api/v1/approvals/{reportId}", cleanPath); ok && method == http.MethodGet {
 		res, err := dr.ports.Approval.GetApproval(r.Context(), reportID)
+		if err == nil && res != nil && shouldOmitRawReportContent(r) {
+			res = stripRawReportContent(res)
+		}
 		dr.respond(w, r, http.StatusOK, res, err)
 		return
 	}
@@ -582,7 +585,59 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			return
 		}
+		claims := AuthClaimsFromContext(r.Context())
+		reqDeviceID, _ := body["device_id"].(string)
+		reqDeviceID = strings.TrimSpace(reqDeviceID)
+		effectiveDeviceID := reqDeviceID
+		if claims != nil && claims.DeviceID != "" {
+			if reqDeviceID != "" && reqDeviceID != claims.DeviceID {
+				WriteCatalogError(w, r, ErrCodeDeviceMismatch)
+				return
+			}
+			effectiveDeviceID = claims.DeviceID
+			body["device_id"] = effectiveDeviceID
+		}
+		if effectiveDeviceID != "" && dr.devicePairing != nil && dr.devicePairing.IsDeviceExplicitlyRevoked(effectiveDeviceID) {
+			WriteCatalogError(w, r, ErrCodeDeviceRevoked)
+			return
+		}
 		res, err := dr.ports.Approval.SubmitApprovalDecision(r.Context(), actor, reportID, body)
+		if err == nil && effectiveDeviceID != "" {
+			if dr.devicePairing != nil {
+				dr.devicePairing.TouchLastSeen(effectiveDeviceID)
+			}
+			needsSig, _ := res["needsSignature"].(bool)
+			sig, _ := body["signature"].(string)
+			if sig == "" {
+				sig, _ = body["officer_sig"].(string)
+			}
+			if !needsSig && strings.TrimSpace(sig) != "" {
+				out := make(map[string]any, len(res)+1)
+				for k, v := range res {
+					out[k] = v
+				}
+				out["device_id"] = effectiveDeviceID
+				res = out
+				if dr.audit != nil {
+					decisionStr, _ := body["decision"].(string)
+					eventType := AuditEventReportApproved
+					if strings.HasPrefix(strings.ToLower(strings.TrimSpace(decisionStr)), "reject") {
+						eventType = AuditEventReportRejected
+					}
+					dr.audit.RecordAudit(r.Context(), AuditEvent{
+						EventType: eventType,
+						Actor:     actor,
+						PayloadRefs: map[string]string{
+							"report_id":  reportID,
+							"decision":   strings.TrimSpace(decisionStr),
+							"device_id":  effectiveDeviceID,
+							"channel":    "mobile",
+							"request_id": RequestIDFromRequest(r),
+						},
+					})
+				}
+			}
+		}
 		dr.respond(w, r, http.StatusOK, res, err)
 		return
 	}
@@ -855,6 +910,35 @@ func (dr *DashboardRouter) handleRegisterDevice(w http.ResponseWriter, r *http.R
 		webPush, _ := body["webpush_endpoint"].(string)
 		dr.devicePairing.RecordPushRegistration(deviceID, wallet, strings.TrimSpace(fcmTok) != "" || strings.TrimSpace(webPush) != "")
 	}
+}
+
+// shouldOmitRawReportContent enforces EPIC 9 §4 / F-MOB-03 privacy: paired
+// mobile approver JWTs (claims.DeviceID != "") and explicit ?view=summary
+// requests receive ONLY summary metadata, validation badges, and reportHash —
+// raw report bodies (summary / outputJson) never leave the node.
+func shouldOmitRawReportContent(r *http.Request) bool {
+	if r == nil {
+		return false
+	}
+	if claims := AuthClaimsFromContext(r.Context()); claims != nil && claims.DeviceID != "" {
+		return true
+	}
+	return strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("view")), "summary")
+}
+
+func stripRawReportContent(src map[string]any) map[string]any {
+	out := make(map[string]any, len(src)+2)
+	for k, v := range src {
+		switch k {
+		case "summary", "outputJson", "rawContent", "raw_content", "body", "body_canonical", "content":
+			continue
+		default:
+			out[k] = v
+		}
+	}
+	out["contentOmitted"] = true
+	out["view"] = "mobile_summary"
+	return out
 }
 
 func (dr *DashboardRouter) respond(w http.ResponseWriter, r *http.Request, status int, payload any, err error) {

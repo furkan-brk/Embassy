@@ -37,6 +37,7 @@ export 'service/api/toolset_api.dart';
 export 'service/node/mobile_biometric_lock.dart';
 export 'service/node/mobile_pairing_storage.dart';
 export 'service/node/mobile_push_service.dart';
+export 'service/node/mobile_walletconnect_wallet.dart';
 export 'service/node/node_api.dart';
 export 'service/node/node_api_approvals.dart';
 export 'service/node/node_api_delivery.dart';

@@ -190,6 +190,21 @@ func (m *DevicePairingManager) IsDeviceExplicitlyRevoked(deviceID string) bool {
 	return ok && rec.Revoked
 }
 
+// TouchLastSeen updates LastSeenAt for an active paired mobile device when it
+// submits a signed Officer decision (EPIC 9, F-MOB-03).
+func (m *DevicePairingManager) TouchLastSeen(deviceID string) {
+	deviceID = strings.TrimSpace(deviceID)
+	if deviceID == "" {
+		return
+	}
+	m.mu.Lock()
+	if rec, ok := m.devices[deviceID]; ok && !rec.Revoked {
+		rec.LastSeenAt = m.nowFunc().UTC().UnixMilli()
+		_ = m.saveLocked()
+	}
+	m.mu.Unlock()
+}
+
 // HandleTestPush serves POST /api/v1/devices/{id}/test-push (EPIC 9 F-MOB-02).
 // Delivers a single zero-data {type:"approval_pending", count:1} push to an
 // active paired device so the Officer can confirm FCM delivery on a test device.

@@ -118,6 +118,7 @@ class EmbassyErrorCatalogue {
   static const String codePairCodeInvalid = 'PAIR_CODE_INVALID';
   static const String codeDeviceRevoked = 'DEVICE_REVOKED';
   static const String codePushNotConfigured = 'PUSH_NOT_CONFIGURED';
+  static const String codeDeviceMismatch = 'DEVICE_MISMATCH';
 
   static const Map<String, EmbassyErrorEntry> entries = {
     codeAdminCannotApprove: EmbassyErrorEntry(
@@ -727,6 +728,18 @@ class EmbassyErrorCatalogue {
       messageTr: 'Bu düğümde push bildirimleri yapılandırılmamış.',
       nextStepTr:
           'Düğüm ortamında EMBASSY_FCM_CREDENTIALS_FILE değişkenini tanımlayıp yeniden başlatın.',
+    ),
+    codeDeviceMismatch: EmbassyErrorEntry(
+      code: codeDeviceMismatch,
+      httpStatus: 403,
+      messageEn:
+          'Submitted device_id does not match the paired device session.',
+      nextStepEn:
+          'Retry from the paired mobile approver device or re-pair with a new QR code.',
+      messageTr:
+          'Gönderilen device_id eşleştirilmiş cihaz oturumuyla eşleşmiyor.',
+      nextStepTr:
+          'Eşleştirilmiş mobil onaylayıcı cihazdan tekrar deneyin veya yeni bir QR kodu ile yeniden eşleştirin.',
     ),
   };
 

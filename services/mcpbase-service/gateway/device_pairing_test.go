@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"bytes"
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -544,5 +545,143 @@ func TestDevicePairing_TestPushAndRevokedRegisterGuard(t *testing.T) {
 	_ = json.NewDecoder(regRevRec.Body).Decode(&revErr)
 	if revErr.Code != ErrCodeDeviceRevoked {
 		t.Fatalf("revoked device register code = %q, want %s", revErr.Code, ErrCodeDeviceRevoked)
+	}
+}
+
+type rawContentApprovalPort struct {
+	ApprovalPort
+}
+
+func (p rawContentApprovalPort) GetApproval(_ context.Context, reportID string) (map[string]any, error) {
+	return map[string]any{
+		"reportId":     reportID,
+		"agreementId":  "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		"templateHash": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+		"contentHash":  "0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+		"state":        "pending_approval",
+		"format":       "json",
+		"summary":      "TOP_SECRET_RAW_REPORT_SUMMARY_MUST_NEVER_REACH_MOBILE",
+		"outputJson":   `{"secret":"TOP_SECRET_RAW_REPORT_JSON_MUST_NEVER_REACH_MOBILE"}`,
+	}, nil
+}
+
+func (p rawContentApprovalPort) SubmitApprovalDecision(_ context.Context, actor, reportID string, req map[string]any) (map[string]any, error) {
+	return map[string]any{
+		"reportId": reportID,
+		"officer":  actor,
+		"decision": req["decision"],
+		"device":   req["device_id"],
+	}, nil
+}
+
+func TestMobileApproval_StripsRawContentAndAuditsDeviceID(t *testing.T) {
+	_, resolver, auth, auditRec := buildTestRoleFixture(t, false)
+	now := time.Date(2026, 12, 15, 15, 0, 0, 0, time.UTC)
+	auth.SetClock(func() time.Time { return now })
+
+	mgr, err := NewDevicePairingManager(DevicePairingConfig{
+		Auth:     auth,
+		Resolver: resolver,
+		Audit:    auditRec,
+		NowFunc:  func() time.Time { return now },
+	})
+	if err != nil {
+		t.Fatalf("NewDevicePairingManager: %v", err)
+	}
+	mock := NewMockPorts(auditRec)
+	mock.Approval = rawContentApprovalPort{ApprovalPort: mock.Approval}
+	router := NewDashboardRouter(RouterConfig{
+		Auth:          auth,
+		Resolver:      resolver,
+		Ports:         mock,
+		Audit:         auditRec,
+		DevicePairing: mgr,
+	})
+
+	webOfficerJWT, _ := auth.mintJWT(testOfficerWallet, string(RoleOfficer), now, now, now.Add(30*time.Minute))
+
+	// Pair a mobile device to obtain a device-bound Officer JWT.
+	cReq := httptest.NewRequest(http.MethodPost, "/api/v1/devices/pair/code", nil)
+	cReq.Header.Set("Authorization", "Bearer "+webOfficerJWT)
+	cRec := httptest.NewRecorder()
+	router.ServeHTTP(cRec, cReq)
+	var cResp struct {
+		Code string `json:"code"`
+	}
+	_ = json.NewDecoder(cRec.Body).Decode(&cResp)
+
+	rReq := httptest.NewRequest(http.MethodPost, "/api/v1/devices/pair/redeem",
+		strings.NewReader(`{"code":"`+cResp.Code+`","device_id":"pixel-sign-01"}`))
+	rRec := httptest.NewRecorder()
+	router.ServeHTTP(rRec, rReq)
+	var rResp struct {
+		Token string `json:"token"`
+	}
+	_ = json.NewDecoder(rRec.Body).Decode(&rResp)
+
+	// 1. Web Officer gets full raw content on GET /api/v1/approvals/rep-secret.
+	webGet := httptest.NewRequest(http.MethodGet, "/api/v1/approvals/rep-secret", nil)
+	webGet.Header.Set("Authorization", "Bearer "+webOfficerJWT)
+	webRec := httptest.NewRecorder()
+	router.ServeHTTP(webRec, webGet)
+	if webRec.Code != http.StatusOK || !strings.Contains(webRec.Body.String(), "TOP_SECRET_RAW_REPORT_JSON") {
+		t.Fatalf("expected web Officer to receive raw content, got %d %s", webRec.Code, webRec.Body.String())
+	}
+
+	// 2. Mobile Officer JWT MUST NEVER receive summary or outputJson over the wire!
+	mobGet := httptest.NewRequest(http.MethodGet, "/api/v1/approvals/rep-secret", nil)
+	mobGet.Header.Set("Authorization", "Bearer "+rResp.Token)
+	mobRec := httptest.NewRecorder()
+	router.ServeHTTP(mobRec, mobGet)
+	if mobRec.Code != http.StatusOK {
+		t.Fatalf("mobile GET /api/v1/approvals/rep-secret status = %d, body=%s", mobRec.Code, mobRec.Body.String())
+	}
+	mobRaw := mobRec.Body.String()
+	if strings.Contains(mobRaw, "TOP_SECRET") || strings.Contains(mobRaw, "outputJson") || strings.Contains(mobRaw, `"summary"`) {
+		t.Fatalf("SECURITY VIOLATION: mobile response leaked raw report content: %s", mobRaw)
+	}
+	var mobBody map[string]any
+	_ = json.Unmarshal([]byte(mobRaw), &mobBody)
+	if mobBody["contentOmitted"] != true || mobBody["view"] != "mobile_summary" || mobBody["contentHash"] == "" {
+		t.Fatalf("unexpected mobile summary response: %+v", mobBody)
+	}
+
+	// 3. Submitting decision with mismatched device_id -> 403 DEVICE_MISMATCH.
+	badDevReq := httptest.NewRequest(http.MethodPost, "/api/v1/approvals/rep-secret/decision",
+		strings.NewReader(`{"decision":"approve","signature":"0x1234","deadline":9999999999,"device_id":"spoofed-dev"}`))
+	badDevReq.Header.Set("Authorization", "Bearer "+rResp.Token)
+	badDevRec := httptest.NewRecorder()
+	router.ServeHTTP(badDevRec, badDevReq)
+	if badDevRec.Code != http.StatusForbidden {
+		t.Fatalf("mismatched device_id status = %d, want 403; body=%s", badDevRec.Code, badDevRec.Body.String())
+	}
+	var mismatchErr ErrorBody
+	_ = json.NewDecoder(badDevRec.Body).Decode(&mismatchErr)
+	if mismatchErr.Code != ErrCodeDeviceMismatch {
+		t.Fatalf("mismatched device_id code = %q, want %s", mismatchErr.Code, ErrCodeDeviceMismatch)
+	}
+
+	// 4. Submitting signed decision with matching device_id succeeds and writes REPORT_APPROVED audit with device_id.
+	okReq := httptest.NewRequest(http.MethodPost, "/api/v1/approvals/rep-secret/decision",
+		strings.NewReader(`{"decision":"approve","signature":"0xdeadbeef","deadline":9999999999,"device_id":"pixel-sign-01"}`))
+	okReq.Header.Set("Authorization", "Bearer "+rResp.Token)
+	okRec := httptest.NewRecorder()
+	router.ServeHTTP(okRec, okReq)
+	if okRec.Code != http.StatusOK {
+		t.Fatalf("mobile signed decision status = %d, body=%s", okRec.Code, okRec.Body.String())
+	}
+	var okBody map[string]any
+	_ = json.NewDecoder(okRec.Body).Decode(&okBody)
+	if okBody["device_id"] != "pixel-sign-01" {
+		t.Fatalf("expected device_id echoed in decision response, got %+v", okBody)
+	}
+	var sawAudit bool
+	for _, ev := range auditRec.Events() {
+		if ev.EventType == AuditEventReportApproved && ev.PayloadRefs["device_id"] == "pixel-sign-01" && ev.PayloadRefs["channel"] == "mobile" {
+			sawAudit = true
+		}
+	}
+	if !sawAudit {
+		t.Fatal("expected REPORT_APPROVED audit entry with device_id=pixel-sign-01 and channel=mobile")
 	}
 }
