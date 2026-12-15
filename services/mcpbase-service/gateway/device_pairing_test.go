@@ -20,6 +20,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/agenttale/shared/pkg/notify"
 )
 
 func generateTestCertPEM(t *testing.T) ([]byte, string) {
@@ -414,5 +416,133 @@ func TestDevicePairing_OfficerScopingAndAdminOversight(t *testing.T) {
 	router.ServeHTTP(nfRec, nfReq)
 	if nfRec.Code != http.StatusNotFound {
 		t.Fatalf("unknown device revoke status = %d, want 404", nfRec.Code)
+	}
+}
+
+func TestDevicePairing_TestPushAndRevokedRegisterGuard(t *testing.T) {
+	var deliveredBodies []string
+	fcmMock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var raw bytes.Buffer
+		_, _ = raw.ReadFrom(r.Body)
+		deliveredBodies = append(deliveredBodies, raw.String())
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer fcmMock.Close()
+
+	_, resolver, auth, auditRec := buildTestRoleFixture(t, false)
+	now := time.Date(2026, 12, 15, 13, 0, 0, 0, time.UTC)
+	auth.SetClock(func() time.Time { return now })
+
+	sender := notify.NewFCMSender(notify.FCMSenderConfig{
+		Endpoint:   fcmMock.URL,
+		ServerKey:  "test-fcm-server-key",
+		HTTPClient: fcmMock.Client(),
+	})
+	push := NewApprovalPushNotifier(sender, auditRec)
+	mgr, err := NewDevicePairingManager(DevicePairingConfig{
+		Auth:     auth,
+		Resolver: resolver,
+		Push:     push,
+		Audit:    auditRec,
+		NowFunc:  func() time.Time { return now },
+	})
+	if err != nil {
+		t.Fatalf("NewDevicePairingManager: %v", err)
+	}
+	router := NewDashboardRouter(RouterConfig{
+		Auth:          auth,
+		Resolver:      resolver,
+		Audit:         auditRec,
+		PushNotifier:  push,
+		DevicePairing: mgr,
+	})
+	officerJWT, _ := auth.mintJWT(testOfficerWallet, string(RoleOfficer), now, now, now.Add(30*time.Minute))
+
+	// 1. Pair device and register FCM token.
+	cReq := httptest.NewRequest(http.MethodPost, "/api/v1/devices/pair/code", nil)
+	cReq.Header.Set("Authorization", "Bearer "+officerJWT)
+	cRec := httptest.NewRecorder()
+	router.ServeHTTP(cRec, cReq)
+	var cResp struct {
+		Code string `json:"code"`
+	}
+	_ = json.NewDecoder(cRec.Body).Decode(&cResp)
+
+	rReq := httptest.NewRequest(http.MethodPost, "/api/v1/devices/pair/redeem",
+		strings.NewReader(`{"code":"`+cResp.Code+`","device_id":"pixel-fcm-01","fcm_token":"fcm-tok-live"}`))
+	rRec := httptest.NewRecorder()
+	router.ServeHTTP(rRec, rReq)
+	if rRec.Code != http.StatusOK {
+		t.Fatalf("redeem status = %d, body = %s", rRec.Code, rRec.Body.String())
+	}
+
+	// 2. Officer sends a zero-data test push to the paired device.
+	tpReq := httptest.NewRequest(http.MethodPost, "/api/v1/devices/pixel-fcm-01/test-push", nil)
+	tpReq.Header.Set("Authorization", "Bearer "+officerJWT)
+	tpRec := httptest.NewRecorder()
+	router.ServeHTTP(tpRec, tpReq)
+	if tpRec.Code != http.StatusOK {
+		t.Fatalf("test-push status = %d, body = %s", tpRec.Code, tpRec.Body.String())
+	}
+	if len(deliveredBodies) != 1 || deliveredBodies[0] != `{"type":"approval_pending","count":1}` {
+		t.Fatalf("unexpected test-push wire body: %v", deliveredBodies)
+	}
+
+	// Verify content-free STATUS_MESSAGE_SENT audit event with test=true.
+	var sawTestAudit bool
+	for _, ev := range auditRec.Events() {
+		if ev.EventType == AuditEventStatusMessageSent && ev.PayloadRefs["test"] == "true" && ev.PayloadRefs["device_id"] == "pixel-fcm-01" {
+			sawTestAudit = true
+		}
+	}
+	if !sawTestAudit {
+		t.Fatal("expected STATUS_MESSAGE_SENT audit entry for test push")
+	}
+
+	// 3. When push is disabled, test-push returns 503 PUSH_NOT_CONFIGURED.
+	push.SetEnabled(false)
+	tpOffReq := httptest.NewRequest(http.MethodPost, "/api/v1/devices/pixel-fcm-01/test-push", nil)
+	tpOffReq.Header.Set("Authorization", "Bearer "+officerJWT)
+	tpOffRec := httptest.NewRecorder()
+	router.ServeHTTP(tpOffRec, tpOffReq)
+	if tpOffRec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("disabled test-push status = %d, want 503", tpOffRec.Code)
+	}
+	var offErr ErrorBody
+	_ = json.NewDecoder(tpOffRec.Body).Decode(&offErr)
+	if offErr.Code != ErrCodePushNotConfigured {
+		t.Fatalf("disabled test-push code = %q, want %s", offErr.Code, ErrCodePushNotConfigured)
+	}
+	push.SetEnabled(true)
+
+	// 4. Revoking the device blocks BOTH subsequent test-push AND POST /devices/register with 401 DEVICE_REVOKED.
+	delReq := httptest.NewRequest(http.MethodDelete, "/api/v1/devices/pixel-fcm-01", nil)
+	delReq.Header.Set("Authorization", "Bearer "+officerJWT)
+	delRec := httptest.NewRecorder()
+	router.ServeHTTP(delRec, delReq)
+	if delRec.Code != http.StatusOK {
+		t.Fatalf("revoke status = %d", delRec.Code)
+	}
+
+	tpRevReq := httptest.NewRequest(http.MethodPost, "/api/v1/devices/pixel-fcm-01/test-push", nil)
+	tpRevReq.Header.Set("Authorization", "Bearer "+officerJWT)
+	tpRevRec := httptest.NewRecorder()
+	router.ServeHTTP(tpRevRec, tpRevReq)
+	if tpRevRec.Code != http.StatusUnauthorized {
+		t.Fatalf("revoked test-push status = %d, want 401", tpRevRec.Code)
+	}
+
+	regRevReq := httptest.NewRequest(http.MethodPost, "/api/v1/devices/register",
+		strings.NewReader(`{"device_id":"pixel-fcm-01","fcm_token":"new-tok"}`))
+	regRevReq.Header.Set("Authorization", "Bearer "+officerJWT)
+	regRevRec := httptest.NewRecorder()
+	router.ServeHTTP(regRevRec, regRevReq)
+	if regRevRec.Code != http.StatusUnauthorized {
+		t.Fatalf("revoked device register status = %d, want 401; body=%s", regRevRec.Code, regRevRec.Body.String())
+	}
+	var revErr ErrorBody
+	_ = json.NewDecoder(regRevRec.Body).Decode(&revErr)
+	if revErr.Code != ErrCodeDeviceRevoked {
+		t.Fatalf("revoked device register code = %q, want %s", revErr.Code, ErrCodeDeviceRevoked)
 	}
 }

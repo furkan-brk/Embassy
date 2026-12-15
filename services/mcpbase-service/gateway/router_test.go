@@ -31,6 +31,7 @@ func TestRouter_AllDashboardEndpointsWorkWithContractFirstMocks(t *testing.T) {
 		if strings.Contains(perm.Pattern, "/auth/") ||
 			(strings.Contains(perm.Pattern, "/setup/") && !strings.HasSuffix(perm.Pattern, "/status")) ||
 			perm.Pattern == "/api/v1/devices/pair/redeem" ||
+			perm.Pattern == "/api/v1/devices/{id}/test-push" ||
 			(perm.Method == http.MethodDelete && perm.Pattern == "/api/v1/devices/{id}") {
 			continue
 		}

@@ -13,6 +13,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../model/node/node_mobile_models.dart';
 import '../../../model/node/node_models.dart';
+import '../../../model/node/node_push_models.dart';
 import '../../../service/node/node_api.dart';
 import '../../../service/node/node_api_devices.dart';
 import 'embassy_error_note.dart';
@@ -90,17 +91,22 @@ class NodeMobileMetaRow extends StatelessWidget {
       );
 }
 
-/// Paired mobile device row with Active/Revoked status pill and Revoke action.
+/// Paired mobile device row with Active/Revoked status pill, optional zero-data
+/// test push trigger (F-MOB-02), and Revoke action (F-MOB-01).
 class NodePairedDeviceRow extends StatelessWidget {
   const NodePairedDeviceRow({
     super.key,
     required this.device,
     this.revoking = false,
+    this.testingPush = false,
+    this.onTestPush,
     this.onRevoke,
   });
 
   final NodePairedDevice device;
   final bool revoking;
+  final bool testingPush;
+  final VoidCallback? onTestPush;
   final VoidCallback? onRevoke;
 
   @override
@@ -133,13 +139,21 @@ class NodePairedDeviceRow extends StatelessWidget {
               showDot: !device.revoked,
             ),
           ),
+          if (!device.revoked && onTestPush != null)
+            SecondaryButton(
+              label: l.embassyDevicesTestPushAction,
+              icon: LineIconGlyph.bell,
+              size: AppButtonSize.compact,
+              isLoading: testingPush,
+              onPressed: testingPush || revoking ? null : onTestPush,
+            ),
           if (!device.revoked && onRevoke != null)
             SecondaryButton(
               label: l.embassyDevicesRevokeAction,
               icon: LineIconGlyph.unlink,
               size: AppButtonSize.compact,
               isLoading: revoking,
-              onPressed: revoking ? null : onRevoke,
+              onPressed: revoking || testingPush ? null : onRevoke,
             ),
         ],
       ),
@@ -169,6 +183,7 @@ class _NodePairedDevicesSectionState extends State<NodePairedDevicesSection> {
   NodeError? _error;
   bool _loading = false;
   String? _revokingId;
+  String? _testingPushId;
   String? _notice;
 
   @override
@@ -199,6 +214,27 @@ class _NodePairedDevicesSectionState extends State<NodePairedDevicesSection> {
       } else {
         _error = res.error;
       }
+    });
+  }
+
+  Future<void> _sendTestPush(NodePairedDevice device) async {
+    setState(() {
+      _testingPushId = device.deviceId;
+      _error = null;
+      _notice = null;
+    });
+    final res = await widget.api.sendTestPush(device.deviceId);
+    if (!mounted) return;
+    if (!res.ok) {
+      setState(() {
+        _testingPushId = null;
+        _error = res.error;
+      });
+      return;
+    }
+    setState(() {
+      _testingPushId = null;
+      _notice = context.l10n.embassyDevicesTestPushSent(1);
     });
   }
 
@@ -301,6 +337,8 @@ class _NodePairedDevicesSectionState extends State<NodePairedDevicesSection> {
             NodePairedDeviceRow(
               device: device,
               revoking: _revokingId == device.deviceId,
+              testingPush: _testingPushId == device.deviceId,
+              onTestPush: () => _sendTestPush(device),
               onRevoke: () => _confirmAndRevoke(device),
             ),
       ],
@@ -602,15 +640,36 @@ class NodeMobileShell extends StatelessWidget {
     required this.binding,
     required this.onRevokeAndUnpair,
     required this.child,
+    this.pushStatus = const MobilePushStatus(
+      state: MobilePushTransportState.unsupportedPlatform,
+    ),
+    this.onLockNow,
   });
 
   final NodeMobileBinding binding;
   final Future<void> Function() onRevokeAndUnpair;
   final Widget child;
+  final MobilePushStatus pushStatus;
+  final VoidCallback? onLockNow;
+
+  String _pushStatusLabel(BuildContext context) {
+    final l = context.l10n;
+    return switch (pushStatus.state) {
+      MobilePushTransportState.activeFcm => l.embassyMobPushActiveFcm,
+      MobilePushTransportState.unavailableNoPlayServices =>
+        l.embassyMobPushNoPlayServices,
+      MobilePushTransportState.permissionDenied =>
+        l.embassyMobPushPermissionDenied,
+      MobilePushTransportState.notConfigured ||
+      MobilePushTransportState.initializing ||
+      MobilePushTransportState.unsupportedPlatform =>
+        l.embassyMobPushNotConfigured,
+    };
+  }
 
   Future<void> _openDeviceInfo(BuildContext context) async {
     final l = context.l10n;
-    final revoke = await showAppDialog<bool>(
+    final action = await showAppDialog<String>(
       context: context,
       builder: (dialogCtx) => AppDialog(
         title: l.embassyMobDeviceInfoTitle,
@@ -640,25 +699,39 @@ class NodeMobileShell extends StatelessWidget {
                 value: formatCertSha256Preview(binding.certSha256),
                 mono: true,
               ),
+            NodeMobileMetaRow(
+              label: l.embassyMobPushStatusLabel,
+              value: _pushStatusLabel(dialogCtx),
+            ),
             const Gap(AppSpacing.x8),
             InlineNote(l.embassyMobApprovalOnlyNote, tone: NoteTone.info),
           ],
         ),
         actions: [
+          if (onLockNow != null)
+            DialogAction(
+              label: l.embassyMobLockNowAction,
+              onPressed: () => Navigator.of(dialogCtx).pop('lock'),
+            ),
           DialogAction(
             label: l.commonClose,
-            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            onPressed: () => Navigator.of(dialogCtx).pop(),
           ),
           DialogAction(
             label: l.embassyMobUnpairAction,
             isPrimary: true,
             isDestructive: true,
-            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            onPressed: () => Navigator.of(dialogCtx).pop('revoke'),
           ),
         ],
       ),
     );
-    if (revoke != true || !context.mounted) return;
+    if (!context.mounted) return;
+    if (action == 'lock') {
+      onLockNow?.call();
+      return;
+    }
+    if (action != 'revoke') return;
 
     final confirmed = await showAppDialog<bool>(
       context: context,
@@ -753,6 +826,16 @@ class NodeMobileShell extends StatelessWidget {
             ],
           ),
         ),
+        if (pushStatus.isGmsFallback)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.x12,
+              AppSpacing.x8,
+              AppSpacing.x12,
+              0,
+            ),
+            child: InlineNote(l.embassyMobPushNoGmsBanner, tone: NoteTone.info),
+          ),
         Expanded(child: child),
       ],
     );

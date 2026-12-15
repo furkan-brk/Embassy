@@ -352,6 +352,14 @@
     "next_step_tr": "Önce karşı düğümle eşleşme (pairing) yapın."
   },
   {
+    "code": "PUSH_NOT_CONFIGURED",
+    "http_status": 503,
+    "message_en": "Push notifications are not configured on this node.",
+    "next_step_en": "Set EMBASSY_FCM_CREDENTIALS_FILE in the node environment and restart.",
+    "message_tr": "Bu düğümde push bildirimleri yapılandırılmamış.",
+    "next_step_tr": "Düğüm ortamında EMBASSY_FCM_CREDENTIALS_FILE değişkenini tanımlayıp yeniden başlatın."
+  },
+  {
     "code": "QUOTA_EXHAUSTED",
     "http_status": 409,
     "message_en": "Maximum number of runs reached.",

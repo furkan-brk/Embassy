@@ -3,6 +3,7 @@ package gateway
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -133,6 +134,41 @@ func (n *ApprovalPushNotifier) MaybeSendReminder(ctx context.Context, pendingCou
 		})
 	}
 	return sent, delivered, nil
+}
+
+// SendTestPush sends a single zero-data {type:"approval_pending", count:1} test
+// notification to one registered device_id (EPIC 9 F-MOB-02 Step 1) and records
+// a content-free STATUS_MESSAGE_SENT audit entry.
+func (n *ApprovalPushNotifier) SendTestPush(ctx context.Context, actor, deviceID string) error {
+	if n.disabled.Load() {
+		return ErrPushNotConfigured
+	}
+	if err := n.sender.SendTestApprovalPending(ctx, deviceID); err != nil {
+		if errors.Is(err, notify.ErrFCMNotConfigured) {
+			return ErrPushNotConfigured
+		}
+		if errors.Is(err, notify.ErrInvalidDeviceID) {
+			return ErrNotFound
+		}
+		return err
+	}
+	if n.audit != nil {
+		if actor == "" {
+			actor = "push-notifier"
+		}
+		n.audit.RecordAudit(ctx, AuditEvent{
+			EventType: AuditEventStatusMessageSent,
+			Actor:     actor,
+			PayloadRefs: map[string]string{
+				"channel":   "fcm",
+				"type":      notify.PushTypeApprovalPending,
+				"count":     "1",
+				"device_id": strings.TrimSpace(deviceID),
+				"test":      "true",
+			},
+		})
+	}
+	return nil
 }
 
 // HandleRegisterDevice handles POST /api/v1/devices/register for Officer mobile

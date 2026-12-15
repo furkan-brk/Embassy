@@ -2,6 +2,7 @@
 // waiting for an Officer's EIP-712 signature, live counter, and SSE refresh.
 // Strictly Officer-only (gateway rbac.go:439).
 import 'package:agent_tale_core/agent_tale_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../model/node/node_approval_models.dart';
@@ -22,12 +23,17 @@ class NodeApprovalsScreen extends StatefulWidget {
     super.key,
     this.pageSize = 20,
     this.showPairDeviceAction = true,
+    this.refreshTrigger,
   });
   final int pageSize;
 
   /// Displays the "Pair mobile device" QR dialog action for Officers on the
   /// Web dashboard. Disabled inside the Android mobile approver shell.
   final bool showPairDeviceAction;
+
+  /// Optional external signal (e.g. zero-data FCM push arrival or notification
+  /// tap in `main_mobile.dart`) that reloads the queue over the Officer's JWT.
+  final ValueListenable<int>? refreshTrigger;
 
   @override
   State<NodeApprovalsScreen> createState() => _NodeApprovalsScreenState();
@@ -44,6 +50,26 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
       NodeScope.of(context).session.roles.contains(NodeRole.officer);
 
   @override
+  void initState() {
+    super.initState();
+    widget.refreshTrigger?.addListener(_onExternalRefresh);
+  }
+
+  @override
+  void didUpdateWidget(covariant NodeApprovalsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshTrigger != widget.refreshTrigger) {
+      oldWidget.refreshTrigger?.removeListener(_onExternalRefresh);
+      widget.refreshTrigger?.addListener(_onExternalRefresh);
+    }
+  }
+
+  void _onExternalRefresh() {
+    if (!mounted || !_isOfficer(context) || _loading) return;
+    _load(_currentPage);
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_live == null && _isOfficer(context)) {
@@ -58,6 +84,7 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
 
   @override
   void dispose() {
+    widget.refreshTrigger?.removeListener(_onExternalRefresh);
     _live?.cancel();
     super.dispose();
   }

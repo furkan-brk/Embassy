@@ -175,6 +175,79 @@ func (m *DevicePairingManager) IsDeviceRevoked(deviceID string) bool {
 	return rec.Revoked
 }
 
+// IsDeviceExplicitlyRevoked returns true ONLY when deviceID is known in the
+// paired device store and has been explicitly revoked. Used by
+// POST /api/v1/devices/register to block token refreshes for revoked devices
+// while keeping direct registration of brand-new devices compatible.
+func (m *DevicePairingManager) IsDeviceExplicitlyRevoked(deviceID string) bool {
+	deviceID = strings.TrimSpace(deviceID)
+	if deviceID == "" {
+		return false
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	rec, ok := m.devices[deviceID]
+	return ok && rec.Revoked
+}
+
+// HandleTestPush serves POST /api/v1/devices/{id}/test-push (EPIC 9 F-MOB-02).
+// Delivers a single zero-data {type:"approval_pending", count:1} push to an
+// active paired device so the Officer can confirm FCM delivery on a test device.
+func (m *DevicePairingManager) HandleTestPush(w http.ResponseWriter, r *http.Request, deviceID string) {
+	if r.Method != http.MethodPost {
+		WriteCatalogError(w, r, ErrCodeMethodNotAllowed)
+		return
+	}
+	claims := AuthClaimsFromContext(r.Context())
+	if claims == nil || claims.Wallet == "" {
+		WriteCatalogError(w, r, ErrCodeAuthFailed)
+		return
+	}
+	deviceID = strings.TrimSpace(deviceID)
+	if deviceID == "" {
+		WriteCatalogError(w, r, ErrCodeBadRequest)
+		return
+	}
+	canAccessAny := m.callerIsNodeAdmin(r.Context(), claims)
+	callerWallet := walletauth.NormalizeWallet(claims.Wallet)
+
+	m.mu.Lock()
+	rec, ok := m.devices[deviceID]
+	if !ok {
+		m.mu.Unlock()
+		WriteCatalogError(w, r, ErrCodeNotFound)
+		return
+	}
+	if !canAccessAny && !strings.EqualFold(rec.Wallet, callerWallet) {
+		m.mu.Unlock()
+		WriteCatalogError(w, r, ErrCodeForbidden)
+		return
+	}
+	revoked := rec.Revoked
+	m.mu.Unlock()
+
+	if revoked {
+		WriteCatalogError(w, r, ErrCodeDeviceRevoked)
+		return
+	}
+	if m.push == nil {
+		WriteCatalogError(w, r, ErrCodePushNotConfigured)
+		return
+	}
+	if err := m.push.SendTestPush(r.Context(), callerWallet, deviceID); err != nil {
+		WriteError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"device_id": deviceID,
+		"status":    "sent",
+		"payload": map[string]any{
+			"type":  notify.PushTypeApprovalPending,
+			"count": 1,
+		},
+	})
+}
+
 // RecordPushRegistration synchronizes an Officer device registered via
 // POST /api/v1/devices/register so it also appears in GET /api/v1/devices and
 // can be revoked via DELETE /api/v1/devices/{id}.

@@ -809,6 +809,10 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 		dr.devicePairing.HandleRevokeDevice(w, r, id)
 		return
 	}
+	if id, ok := extractSingleParam("/api/v1/devices/{id}/test-push", cleanPath); ok && method == http.MethodPost {
+		dr.devicePairing.HandleTestPush(w, r, id)
+		return
+	}
 
 	// 16. ADMIN JSON-RPC (§6.1 /admin/mcp)
 	if cleanPath == "/admin/mcp" && method == http.MethodPost {
@@ -828,6 +832,11 @@ func (dr *DashboardRouter) handleRegisterDevice(w http.ResponseWriter, r *http.R
 	if !ok {
 		return
 	}
+	deviceID, _ := body["device_id"].(string)
+	if dr.devicePairing != nil && dr.devicePairing.IsDeviceExplicitlyRevoked(deviceID) {
+		WriteCatalogError(w, r, ErrCodeDeviceRevoked)
+		return
+	}
 	rawBytes, err := json.Marshal(body)
 	if err != nil {
 		WriteCatalogError(w, r, ErrCodeBadRequest)
@@ -838,7 +847,6 @@ func (dr *DashboardRouter) handleRegisterDevice(w http.ResponseWriter, r *http.R
 	dr.pushNotifier.HandleRegisterDevice(w, r2)
 
 	if dr.devicePairing != nil {
-		deviceID, _ := body["device_id"].(string)
 		wallet, _ := body["wallet"].(string)
 		if claims := AuthClaimsFromContext(r.Context()); claims != nil && claims.Wallet != "" {
 			wallet = claims.Wallet

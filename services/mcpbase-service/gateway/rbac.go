@@ -471,12 +471,13 @@ var DefaultRouteMatrix = []RoutePermission{
 	{Method: http.MethodPost, Pattern: "/api/v1/audit/export", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleAuditor}},
 	{Method: http.MethodGet, Pattern: "/api/v1/events", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
 
-	// PUSH & PAIRED MOBILE DEVICES (F-GW-10, F-MOB-01)
+	// PUSH & PAIRED MOBILE DEVICES (F-GW-10, F-MOB-01..02)
 	{Method: http.MethodPost, Pattern: "/api/v1/devices/register", AllowedRoles: []Role{RoleOfficer}},
 	{Method: http.MethodPost, Pattern: "/api/v1/devices/pair/code", AllowedRoles: []Role{RoleOfficer}},
 	{Method: http.MethodPost, Pattern: "/api/v1/devices/pair/redeem", Public: true},
 	{Method: http.MethodGet, Pattern: "/api/v1/devices", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer}},
 	{Method: http.MethodDelete, Pattern: "/api/v1/devices/{id}", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer}},
+	{Method: http.MethodPost, Pattern: "/api/v1/devices/{id}/test-push", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer}},
 
 	// ADMIN JSON-RPC (§6.1, §8 F-GW-09: Operator surface, but approve_report is blocked!)
 	{Method: http.MethodPost, Pattern: "/admin/mcp", AllowedRoles: []Role{RoleOperator}},

@@ -117,6 +117,7 @@ class EmbassyErrorCatalogue {
       'JOB_REJECTED_DUPLICATE_BLOB';
   static const String codePairCodeInvalid = 'PAIR_CODE_INVALID';
   static const String codeDeviceRevoked = 'DEVICE_REVOKED';
+  static const String codePushNotConfigured = 'PUSH_NOT_CONFIGURED';
 
   static const Map<String, EmbassyErrorEntry> entries = {
     codeAdminCannotApprove: EmbassyErrorEntry(
@@ -716,6 +717,16 @@ class EmbassyErrorCatalogue {
       messageTr: 'Bu eşleştirilmiş cihazın erişimi iptal edildi.',
       nextStepTr:
           'Embassy panelinden yeni bir QR kodu ile cihazı yeniden eşleştirin.',
+    ),
+    codePushNotConfigured: EmbassyErrorEntry(
+      code: codePushNotConfigured,
+      httpStatus: 503,
+      messageEn: 'Push notifications are not configured on this node.',
+      nextStepEn:
+          'Set EMBASSY_FCM_CREDENTIALS_FILE in the node environment and restart.',
+      messageTr: 'Bu düğümde push bildirimleri yapılandırılmamış.',
+      nextStepTr:
+          'Düğüm ortamında EMBASSY_FCM_CREDENTIALS_FILE değişkenini tanımlayıp yeniden başlatın.',
     ),
   };
 

@@ -1,10 +1,15 @@
-// Approval-only Embassy Mobile Approver app & controller (EPIC 9, F-MOB-01).
+// Approval-only Embassy Mobile Approver app & controller (EPIC 9, F-MOB-01..02).
 //
 // Shares the same Flutter codebase (`agent_tale_embassy_ui` + `agent_tale_core`)
 // as the web dashboard, but mounts ONLY the mobile pairing & approval flow:
 //   /pair           -> QR pairing + TLS cert SHA-256 pinning
-//   /approvals      -> Officer approval queue (live SSE over pinned TLS)
+//   /approvals      -> Officer approval queue (live SSE + zero-data FCM push)
 //   /approvals/:id  -> Compact summary + badges + reportHash (no raw body)
+//
+// Protected on every app launch & background resume by [EmbassyMobileLockGate]
+// (`local_auth` biometrics with automatic device PIN fallback).
+import 'dart:async';
+
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -12,7 +17,10 @@ import 'package:go_router/go_router.dart';
 
 import '../model/node/node_mobile_models.dart';
 import '../model/node/node_models.dart';
+import '../model/node/node_push_models.dart';
+import '../service/node/mobile_biometric_lock.dart';
 import '../service/node/mobile_pairing_storage.dart';
+import '../service/node/mobile_push_service.dart';
 import '../service/node/node_api.dart';
 import '../service/node/node_api_devices.dart';
 import '../service/node/node_event_stream.dart';
@@ -23,6 +31,7 @@ import 'screen/node/node_approvals_screen.dart';
 import 'screen/node/node_mobile_approval_detail_screen.dart';
 import 'screen/node/node_mobile_pair_screen.dart';
 import 'widget/node/node_devices_widgets.dart';
+import 'widget/node/node_mobile_lock_gate.dart';
 import 'widget/node/node_scope.dart';
 
 /// Factory for creating a certificate-pinned [NodeApi] (injectable for tests).
@@ -38,33 +47,59 @@ typedef MobileSseOpenerFactory = SseOpener Function(
 );
 
 /// Coordinates persisted mobile device binding, certificate-pinned [NodeApi]
-/// creation, Officer [NodeSession], live approval SSE stream, and automatic
+/// creation, Officer [NodeSession], live approval SSE stream, zero-data FCM
+/// push registration/handling (with GMS-less SSE fallback), and automatic
 /// unpair when the node returns `401 DEVICE_REVOKED`.
 class EmbassyMobileController extends ChangeNotifier {
   EmbassyMobileController({
     required this.storage,
     MobileNodeApiFactory? apiFactory,
     MobileSseOpenerFactory? sseOpenerFactory,
+    MobilePushClient? pushClient,
+    MobileLockController? lockController,
   })  : _apiFactory = apiFactory ?? _defaultPinnedApiFactory,
-        _sseOpenerFactory = sseOpenerFactory ?? _defaultPinnedSseFactory;
+        _sseOpenerFactory = sseOpenerFactory ?? _defaultPinnedSseFactory,
+        _pushClient = pushClient,
+        lockController = lockController ?? MobileLockController();
 
   final MobilePairingStorage storage;
   final MobileNodeApiFactory _apiFactory;
   final MobileSseOpenerFactory _sseOpenerFactory;
+  final MobilePushClient? _pushClient;
+
+  /// Biometric / device-PIN lock state guarding this mobile approver instance.
+  final MobileLockController lockController;
+
+  /// Incremented whenever a zero-data FCM push arrives or is tapped so the
+  /// approval queue immediately fetches fresh summaries using its JWT.
+  final ValueNotifier<int> approvalsRefreshTrigger = ValueNotifier<int>(0);
+
+  /// Emits when the Officer taps a zero-data notification so the router focuses
+  /// `/approvals` and loads fresh reports from the node.
+  final StreamController<MobilePushSignal> _notificationTaps =
+      StreamController<MobilePushSignal>.broadcast();
 
   bool _restored = false;
+  bool _pushInitialized = false;
   bool _disposed = false;
   NodeMobileBinding? _binding;
   NodeSession? _session;
   NodeEventStream? _events;
   String? _statusBannerCode;
+  String? _fcmToken;
   String _language = 'en';
+  MobilePushStatus _pushStatus = const MobilePushStatus(
+    state: MobilePushTransportState.unsupportedPlatform,
+  );
 
   bool get restored => _restored;
   NodeMobileBinding? get binding => _binding;
   NodeSession? get session => _session;
   NodeEventStream? get events => _events;
   String? get statusBannerCode => _statusBannerCode;
+  String? get fcmToken => _fcmToken;
+  MobilePushStatus get pushStatus => _pushStatus;
+  Stream<MobilePushSignal> get notificationTaps => _notificationTaps.stream;
   bool get isPaired =>
       _binding != null && _session != null && _session!.signedIn;
 
@@ -86,7 +121,8 @@ class EmbassyMobileController extends ChangeNotifier {
     _session?.api.language = lang;
   }
 
-  /// Loads any previously persisted device binding from secure storage.
+  /// Loads any previously persisted device binding from secure storage and
+  /// initializes the optional zero-data FCM push receiver.
   Future<void> restore() async {
     if (_restored || _disposed) return;
     final saved = await storage.read();
@@ -96,16 +132,98 @@ class EmbassyMobileController extends ChangeNotifier {
     }
     _restored = true;
     notifyListeners();
+    await initPush();
+  }
+
+  /// Initializes the zero-data FCM push client (gracefully handling devices
+  /// without Google Play Services) and syncs any obtained token to the node.
+  Future<void> initPush() async {
+    final client = _pushClient;
+    if (client == null || _pushInitialized || _disposed) return;
+    _pushInitialized = true;
+    _pushStatus = _pushStatus.copyWith(
+      state: MobilePushTransportState.initializing,
+    );
+    notifyListeners();
+
+    final res = await client.init(
+      onForegroundSignal: _handleForegroundPush,
+      onNotificationTap: _handleNotificationTap,
+      onTokenRefresh: _handleTokenRefresh,
+    );
+    if (_disposed) return;
+
+    _fcmToken = res.fcmToken;
+    _pushStatus = _pushStatus.copyWith(state: res.state);
+    notifyListeners();
+
+    if (res.fcmToken != null && res.fcmToken!.isNotEmpty) {
+      await _syncFcmTokenToNode(res.fcmToken!);
+    }
+    if (res.initialTapSignal != null) {
+      _handleNotificationTap(res.initialTapSignal!);
+    }
+  }
+
+  Future<void> _handleForegroundPush(MobilePushSignal signal) async {
+    if (_disposed) return;
+    _pushStatus = _pushStatus.copyWith(lastSignal: signal);
+    final (title, body) = formatZeroDataBackgroundCopy(
+      signal,
+      languageCode: _language,
+    );
+    await _pushClient?.showLocalZeroDataNotification(
+      title: title,
+      body: body,
+      signal: signal,
+    );
+    approvalsRefreshTrigger.value++;
+    notifyListeners();
+  }
+
+  void _handleNotificationTap(MobilePushSignal signal) {
+    if (_disposed) return;
+    _pushStatus = _pushStatus.copyWith(lastSignal: signal);
+    approvalsRefreshTrigger.value++;
+    if (!_notificationTaps.isClosed) {
+      _notificationTaps.add(signal);
+    }
+    notifyListeners();
+  }
+
+  Future<void> _handleTokenRefresh(String token) async {
+    if (_disposed) return;
+    _fcmToken = token;
+    await _syncFcmTokenToNode(token);
+  }
+
+  Future<void> _syncFcmTokenToNode(String token) async {
+    final current = _binding;
+    final api = _session?.api;
+    if (_disposed || current == null || api == null || token.trim().isEmpty) {
+      return;
+    }
+    final res = await api.registerDevicePush(
+      deviceId: current.deviceId,
+      fcmToken: token,
+    );
+    if (_disposed) return;
+    if (res.ok) {
+      _pushStatus = _pushStatus.copyWith(tokenRegistered: true);
+      notifyListeners();
+    }
   }
 
   /// Redeems a scanned/pasted QR payload over a certificate-pinned HTTP client,
-  /// persists the resulting device binding, and opens the Officer approval flow.
+  /// attaches any active FCM token, persists the resulting device binding, and
+  /// opens the Officer approval flow.
   Future<NodeError?> pairWithPayload(
     EmbassyPairingPayload payload, {
     String? deviceName,
     String? deviceId,
     String? fcmToken,
   }) async {
+    final effectiveFcm = (fcmToken ?? _fcmToken ?? '').trim();
     final api = _apiFactory(payload.nodeUrl, payload.certSha256)
       ..language = _language;
     final res = await api.redeemDevicePairCode(
@@ -114,7 +232,7 @@ class EmbassyMobileController extends ChangeNotifier {
       certSha256: payload.certSha256,
       deviceId: deviceId,
       deviceName: deviceName,
-      fcmToken: fcmToken,
+      fcmToken: effectiveFcm.isEmpty ? null : effectiveFcm,
     );
     if (!res.ok || res.data == null) {
       api.close();
@@ -127,6 +245,9 @@ class EmbassyMobileController extends ChangeNotifier {
       return null;
     }
     _statusBannerCode = null;
+    if (effectiveFcm.isNotEmpty) {
+      _pushStatus = _pushStatus.copyWith(tokenRegistered: true);
+    }
     _activateBinding(binding, existingApi: api);
     _restored = true;
     notifyListeners();
@@ -143,6 +264,7 @@ class EmbassyMobileController extends ChangeNotifier {
     }
     await storage.clear();
     _statusBannerCode = null;
+    _pushStatus = _pushStatus.copyWith(tokenRegistered: false);
     _teardownSession();
     notifyListeners();
   }
@@ -181,6 +303,7 @@ class EmbassyMobileController extends ChangeNotifier {
     if (_disposed || session == null || binding == null) return;
     if (!session.signedIn) {
       _statusBannerCode = session.lastSignOutErrorCode;
+      _pushStatus = _pushStatus.copyWith(tokenRegistered: false);
       storage.clear();
       _teardownSession(deferSessionDispose: true);
       notifyListeners();
@@ -218,6 +341,10 @@ class EmbassyMobileController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _teardownSession();
+    _pushClient?.dispose();
+    approvalsRefreshTrigger.dispose();
+    _notificationTaps.close();
+    lockController.dispose();
     super.dispose();
   }
 }
@@ -238,7 +365,7 @@ String? mobileApproverRedirect(
   return '/approvals';
 }
 
-/// Builds the approval-only [GoRouter] for `main_mobile.dart` (F-MOB-01).
+/// Builds the approval-only [GoRouter] for `main_mobile.dart` (F-MOB-01..02).
 GoRouter buildMobileApproverRouter(
   EmbassyMobileController controller, {
   QrScannerBuilder? scannerBuilder,
@@ -267,13 +394,20 @@ GoRouter buildMobileApproverRouter(
             if (binding == null || session == null || events == null) {
               return child;
             }
-            return NodeScope(
-              session: session,
-              events: events,
-              child: NodeMobileShell(
-                binding: binding,
-                onRevokeAndUnpair: controller.revokeAndUnpair,
-                child: child,
+            return ListenableBuilder(
+              listenable: controller,
+              builder: (_, __) => NodeScope(
+                session: session,
+                events: events,
+                child: NodeMobileShell(
+                  binding: binding,
+                  pushStatus: controller.pushStatus,
+                  onLockNow: controller.lockController.enforceLock
+                      ? () => controller.lockController.lockNow(force: true)
+                      : null,
+                  onRevokeAndUnpair: controller.revokeAndUnpair,
+                  child: child,
+                ),
               ),
             );
           },
@@ -282,7 +416,10 @@ GoRouter buildMobileApproverRouter(
               path: '/approvals',
               pageBuilder: (_, state) => AppTransitions.page(
                 state,
-                const NodeApprovalsScreen(showPairDeviceAction: false),
+                NodeApprovalsScreen(
+                  showPairDeviceAction: false,
+                  refreshTrigger: controller.approvalsRefreshTrigger,
+                ),
               ),
               routes: [
                 GoRoute(
@@ -313,11 +450,13 @@ class EmbassyMobileApp extends StatefulWidget {
     required this.controller,
     this.locale,
     this.scannerBuilder,
+    this.autoPromptLock = true,
   });
 
   final EmbassyMobileController controller;
   final Locale? locale;
   final QrScannerBuilder? scannerBuilder;
+  final bool autoPromptLock;
 
   @override
   State<EmbassyMobileApp> createState() => _EmbassyMobileAppState();
@@ -328,9 +467,21 @@ class _EmbassyMobileAppState extends State<EmbassyMobileApp> {
     widget.controller,
     scannerBuilder: widget.scannerBuilder,
   );
+  StreamSubscription<MobilePushSignal>? _tapSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _tapSub = widget.controller.notificationTaps.listen((_) {
+      if (widget.controller.isPaired) {
+        _router.go('/approvals');
+      }
+    });
+  }
 
   @override
   void dispose() {
+    _tapSub?.cancel();
     _router.dispose();
     super.dispose();
   }
@@ -354,7 +505,15 @@ class _EmbassyMobileAppState extends State<EmbassyMobileApp> {
         builder: (context, child) {
           widget.controller
               .setLanguage(Localizations.localeOf(context).languageCode);
-          return Scaffold(body: SafeArea(child: child!));
+          return Scaffold(
+            body: SafeArea(
+              child: EmbassyMobileLockGate(
+                controller: widget.controller.lockController,
+                autoPromptOnLaunch: widget.autoPromptLock,
+                child: child!,
+              ),
+            ),
+          );
         },
       ),
     );

@@ -75,4 +75,26 @@ extension NodeDevicesApi on NodeApi {
         'DELETE',
         '/api/v1/devices/${Uri.encodeComponent(deviceId)}',
       );
+
+  /// Registers or refreshes the device's FCM registration token on the Embassy
+  /// node (`POST /api/v1/devices/register`, F-GW-10 / F-MOB-02).
+  Future<NodeResult<void>> registerDevicePush({
+    required String deviceId,
+    required String fcmToken,
+  }) =>
+      send(
+        'POST',
+        '/api/v1/devices/register',
+        body: {
+          'device_id': deviceId.trim(),
+          'fcm_token': fcmToken.trim(),
+        },
+      );
+
+  /// Triggers a single zero-data `{type:"approval_pending", count:1}` test push
+  /// to an active paired device (`POST /api/v1/devices/{id}/test-push`, F-MOB-02).
+  Future<NodeResult<void>> sendTestPush(String deviceId) => send(
+        'POST',
+        '/api/v1/devices/${Uri.encodeComponent(deviceId)}/test-push',
+      );
 }

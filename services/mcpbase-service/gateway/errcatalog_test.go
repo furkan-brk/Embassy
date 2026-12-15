@@ -125,6 +125,7 @@ func TestErrCatalog_AllEntriesValidAndLocalized(t *testing.T) {
 		ErrCodeJobRejectedDuplicateBlob,
 		ErrCodePairCodeInvalid,
 		ErrCodeDeviceRevoked,
+		ErrCodePushNotConfigured,
 	}
 
 	entries := CatalogEntries()

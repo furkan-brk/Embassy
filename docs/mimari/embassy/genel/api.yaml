@@ -1015,6 +1015,25 @@ paths:
           description: Device revoked
         "404":
           description: Device not found
+  /api/v1/devices/{id}/test-push:
+    post:
+      operationId: devices_test_push
+      summary: Send a zero-data {type:"approval_pending", count:1} test push to an active paired device (F-MOB-02)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Zero-data test push delivered
+        "401":
+          description: Target device has been revoked (DEVICE_REVOKED)
+        "404":
+          description: Device not found
+        "503":
+          description: Push notifications are not configured on this node (PUSH_NOT_CONFIGURED)
   /admin/mcp:
     post:
       operationId: admin_mcp_rpc
