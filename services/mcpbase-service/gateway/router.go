@@ -21,6 +21,7 @@ type RouterConfig struct {
 	SetupWizard      *SetupWizard          // Optional cold-start SetupWizard (F-GW-08)
 	EventsHandler    http.Handler          // Optional custom SSE handler (F-GW-05)
 	PushNotifier     *ApprovalPushNotifier // Optional zero-data push notifier (F-GW-10)
+	DevicePairing    *DevicePairingManager // Optional mobile QR pairing & device lifecycle manager (F-MOB-01)
 	AdminMCPHandler  http.Handler          // Optional custom /admin/mcp handler (F-GW-09)
 }
 
@@ -38,6 +39,7 @@ type DashboardRouter struct {
 	setupWizard   *SetupWizard
 	eventsHandler http.Handler
 	pushNotifier  *ApprovalPushNotifier
+	devicePairing *DevicePairingManager
 	adminMCP      http.Handler
 	handler       http.Handler
 }
@@ -71,6 +73,18 @@ func NewDashboardRouter(cfg RouterConfig) *DashboardRouter {
 	if pushNotif == nil {
 		pushNotif = NewApprovalPushNotifier(nil, audit)
 	}
+	devicePairing := cfg.DevicePairing
+	if devicePairing == nil {
+		devicePairing, _ = NewDevicePairingManager(DevicePairingConfig{
+			Auth:     cfg.Auth,
+			Resolver: cfg.Resolver,
+			Push:     pushNotif,
+			Audit:    audit,
+		})
+	}
+	if cfg.Auth != nil && devicePairing != nil {
+		cfg.Auth.SetDeviceRevokedCheck(devicePairing.IsDeviceRevoked)
+	}
 	dr := &DashboardRouter{
 		auth:          cfg.Auth,
 		resolver:      cfg.Resolver,
@@ -82,6 +96,7 @@ func NewDashboardRouter(cfg RouterConfig) *DashboardRouter {
 		setupWizard:   setupWiz,
 		eventsHandler: cfg.EventsHandler,
 		pushNotifier:  pushNotif,
+		devicePairing: devicePairing,
 		adminMCP:      cfg.AdminMCPHandler,
 	}
 	if cfg.RequireLivePorts {
@@ -773,9 +788,25 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 15. PUSH DEVICES (F-GW-10, F-MOB-01)
+	// 15. PUSH & PAIRED MOBILE DEVICES (F-GW-10, F-MOB-01)
 	if cleanPath == "/api/v1/devices/register" && method == http.MethodPost {
-		dr.pushNotifier.HandleRegisterDevice(w, r)
+		dr.handleRegisterDevice(w, r)
+		return
+	}
+	if cleanPath == "/api/v1/devices/pair/code" && method == http.MethodPost {
+		dr.devicePairing.HandleCreatePairCode(w, r)
+		return
+	}
+	if cleanPath == "/api/v1/devices/pair/redeem" && method == http.MethodPost {
+		dr.devicePairing.HandleRedeemPairCode(w, r)
+		return
+	}
+	if cleanPath == "/api/v1/devices" && method == http.MethodGet {
+		dr.devicePairing.HandleListDevices(w, r)
+		return
+	}
+	if id, ok := extractSingleParam("/api/v1/devices/{id}", cleanPath); ok && method == http.MethodDelete {
+		dr.devicePairing.HandleRevokeDevice(w, r, id)
 		return
 	}
 
@@ -790,6 +821,32 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	WriteCatalogError(w, r, ErrCodeNotFound)
+}
+
+func (dr *DashboardRouter) handleRegisterDevice(w http.ResponseWriter, r *http.Request) {
+	body, ok := decodeJSONMap(w, r)
+	if !ok {
+		return
+	}
+	rawBytes, err := json.Marshal(body)
+	if err != nil {
+		WriteCatalogError(w, r, ErrCodeBadRequest)
+		return
+	}
+	r2 := r.Clone(r.Context())
+	r2.Body = io.NopCloser(strings.NewReader(string(rawBytes)))
+	dr.pushNotifier.HandleRegisterDevice(w, r2)
+
+	if dr.devicePairing != nil {
+		deviceID, _ := body["device_id"].(string)
+		wallet, _ := body["wallet"].(string)
+		if claims := AuthClaimsFromContext(r.Context()); claims != nil && claims.Wallet != "" {
+			wallet = claims.Wallet
+		}
+		fcmTok, _ := body["fcm_token"].(string)
+		webPush, _ := body["webpush_endpoint"].(string)
+		dr.devicePairing.RecordPushRegistration(deviceID, wallet, strings.TrimSpace(fcmTok) != "" || strings.TrimSpace(webPush) != "")
+	}
 }
 
 func (dr *DashboardRouter) respond(w http.ResponseWriter, r *http.Request, status int, payload any, err error) {

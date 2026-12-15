@@ -105,6 +105,10 @@ const (
 	ErrCodeJobRejectedKeyRevoked    = "JOB_REJECTED_KEY_REVOKED"
 	ErrCodeJobRejectedBlobFetch     = "JOB_REJECTED_BLOB_FETCH"
 	ErrCodeJobRejectedDuplicateBlob = "JOB_REJECTED_DUPLICATE_BLOB"
+
+	// Mobile approver pairing & device revocation codes (EPIC 9, F-MOB-01).
+	ErrCodePairCodeInvalid = "PAIR_CODE_INVALID"
+	ErrCodeDeviceRevoked   = "DEVICE_REVOKED"
 )
 
 // Typed Err* sentinels corresponding to each catalogue code (Plan §8 F-GW-07).
@@ -167,6 +171,8 @@ var (
 	ErrKeyStale            = &CatalogError{Code: ErrCodeKeyStale}
 	ErrChainWritesDisabled = &CatalogError{Code: ErrCodeChainWritesDisabled}
 	ErrNoToolCall          = &CatalogError{Code: ErrCodeNoToolCall}
+	ErrPairCodeInvalid     = &CatalogError{Code: ErrCodePairCodeInvalid}
+	ErrDeviceRevoked       = &CatalogError{Code: ErrCodeDeviceRevoked}
 )
 
 // ErrorBody is the canonical error payload returned by every gateway surface
@@ -732,6 +738,22 @@ var defaultCatalog = map[string]CatalogEntry{
 		NextStepEN: "Send a new job instead of repeating the old one.",
 		MessageTR:  "Reddedildi: aynı içerik daha önce gönderilmiş.",
 		NextStepTR: "Eski işi tekrarlamak yerine yeni bir iş gönderin.",
+	},
+	ErrCodePairCodeInvalid: {
+		Code:       ErrCodePairCodeInvalid,
+		HTTPStatus: http.StatusUnauthorized,
+		MessageEN:  "Pairing code is invalid, expired, or already used.",
+		NextStepEN: "Generate a new QR pairing code from the Embassy dashboard.",
+		MessageTR:  "Eşleştirme kodu geçersiz, süresi dolmuş veya daha önce kullanılmış.",
+		NextStepTR: "Embassy panelinden yeni bir QR eşleştirme kodu oluşturun.",
+	},
+	ErrCodeDeviceRevoked: {
+		Code:       ErrCodeDeviceRevoked,
+		HTTPStatus: http.StatusUnauthorized,
+		MessageEN:  "This paired device has been revoked.",
+		NextStepEN: "Pair the device again from the Embassy dashboard using a new QR code.",
+		MessageTR:  "Bu eşleştirilmiş cihazın erişimi iptal edildi.",
+		NextStepTR: "Embassy panelinden yeni bir QR kodu ile cihazı yeniden eşleştirin.",
 	},
 }
 

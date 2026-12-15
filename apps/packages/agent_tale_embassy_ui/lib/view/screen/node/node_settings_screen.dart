@@ -14,6 +14,7 @@ import '../../../model/node/node_models.dart';
 import '../../../model/node/node_settings_models.dart';
 import '../../../service/node/node_api_settings.dart';
 import '../../widget/node/embassy_error_note.dart';
+import '../../widget/node/node_devices_widgets.dart';
 import '../../widget/node/node_scope.dart';
 import '../../widget/node/node_settings_widgets.dart';
 
@@ -579,6 +580,9 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
                 officers: _officers,
                 identity: _identity,
                 onManageOfficers: _openOfficers,
+              ),
+              NodePairedDevicesSection(
+                api: NodeScope.of(context).session.api,
               ),
               const Gap(AppSpacing.x24),
               if (canEdit)

@@ -64,6 +64,14 @@
     "next_step_tr": "Düğüm, anlaşma ve imza durumunu kontrol edip tekrar deneyin."
   },
   {
+    "code": "DEVICE_REVOKED",
+    "http_status": 401,
+    "message_en": "This paired device has been revoked.",
+    "next_step_en": "Pair the device again from the Embassy dashboard using a new QR code.",
+    "message_tr": "Bu eşleştirilmiş cihazın erişimi iptal edildi.",
+    "next_step_tr": "Embassy panelinden yeni bir QR kodu ile cihazı yeniden eşleştirin."
+  },
+  {
     "code": "DRY_RUN_REQUIRED",
     "http_status": 409,
     "message_en": "The bound agent has not passed its dry run yet.",
@@ -286,6 +294,14 @@
     "next_step_en": "Sign with the wallet address bound as the owner of this node.",
     "message_tr": "Sahip imzası bu düğüme bağlı sahip adresiyle eşleşmiyor.",
     "next_step_tr": "Bu düğümün sahibi olarak tanımlı cüzdan adresiyle imzalayın."
+  },
+  {
+    "code": "PAIR_CODE_INVALID",
+    "http_status": 401,
+    "message_en": "Pairing code is invalid, expired, or already used.",
+    "next_step_en": "Generate a new QR pairing code from the Embassy dashboard.",
+    "message_tr": "Eşleştirme kodu geçersiz, süresi dolmuş veya daha önce kullanılmış.",
+    "next_step_tr": "Embassy panelinden yeni bir QR eşleştirme kodu oluşturun."
   },
   {
     "code": "PASSPHRASE_INCORRECT",

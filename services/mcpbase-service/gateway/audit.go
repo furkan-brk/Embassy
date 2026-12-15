@@ -73,6 +73,12 @@ const (
 	AuditEventIntegrityVerified     = "INTEGRITY_VERIFIED"
 	AuditEventIntegrityFailure      = "INTEGRITY_FAILURE"
 	AuditEventStatusMessageSent     = "STATUS_MESSAGE_SENT"
+
+	// Paired mobile approver device lifecycle events (EPIC 9, F-MOB-01).
+	AuditEventDevicePairCodeCreated = "DEVICE_PAIR_CODE_CREATED"
+	AuditEventDevicePaired          = "DEVICE_PAIRED"
+	AuditEventDeviceRegistered      = "DEVICE_REGISTERED"
+	AuditEventDeviceRevoked         = "DEVICE_REVOKED"
 )
 
 // AuditEvent represents a single security or operational event emitted to the

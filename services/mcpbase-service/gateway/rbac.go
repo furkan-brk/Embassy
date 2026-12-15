@@ -471,8 +471,12 @@ var DefaultRouteMatrix = []RoutePermission{
 	{Method: http.MethodPost, Pattern: "/api/v1/audit/export", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleAuditor}},
 	{Method: http.MethodGet, Pattern: "/api/v1/events", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
 
-	// PUSH DEVICES (F-GW-10, F-MOB-01: Officer registers mobile/web device_id for zero-data push)
+	// PUSH & PAIRED MOBILE DEVICES (F-GW-10, F-MOB-01)
 	{Method: http.MethodPost, Pattern: "/api/v1/devices/register", AllowedRoles: []Role{RoleOfficer}},
+	{Method: http.MethodPost, Pattern: "/api/v1/devices/pair/code", AllowedRoles: []Role{RoleOfficer}},
+	{Method: http.MethodPost, Pattern: "/api/v1/devices/pair/redeem", Public: true},
+	{Method: http.MethodGet, Pattern: "/api/v1/devices", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer}},
+	{Method: http.MethodDelete, Pattern: "/api/v1/devices/{id}", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer}},
 
 	// ADMIN JSON-RPC (§6.1, §8 F-GW-09: Operator surface, but approve_report is blocked!)
 	{Method: http.MethodPost, Pattern: "/admin/mcp", AllowedRoles: []Role{RoleOperator}},
@@ -539,8 +543,12 @@ func (a *RBACAuthorizer) Wrap(next http.Handler) http.Handler {
 			var err error
 			claims, err = a.auth.AuthenticateRequest(r)
 			if err != nil {
-				a.recordDenied(r, ClientIPFromRequest(r), ErrCodeAuthFailed, cleanPath)
-				WriteCatalogError(w, r, ErrCodeAuthFailed)
+				code := ErrCodeAuthFailed
+				if errors.Is(err, ErrDeviceRevoked) {
+					code = ErrCodeDeviceRevoked
+				}
+				a.recordDenied(r, ClientIPFromRequest(r), code, cleanPath)
+				WriteCatalogError(w, r, code)
 				return
 			}
 			r = r.WithContext(WithAuthClaims(r.Context(), claims))

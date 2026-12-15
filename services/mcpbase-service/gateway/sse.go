@@ -134,6 +134,10 @@ var auditToSSEType = map[string]string{
 	AuditEventOfficerSet:               SSEEventNodeGovernance,
 	AuditEventNodeFreezeSubmitted:      SSEEventNodeGovernance,
 	AuditEventNodeFrozen:               SSEEventNodeGovernance,
+	AuditEventDevicePairCodeCreated:    SSEEventNodeGovernance,
+	AuditEventDevicePaired:             SSEEventNodeGovernance,
+	AuditEventDeviceRegistered:         SSEEventNodeGovernance,
+	AuditEventDeviceRevoked:            SSEEventNodeGovernance,
 	AuditEventIntegrityVerified:        SSEEventAuditIntegrity,
 	AuditEventIntegrityFailure:         SSEEventAuditIntegrity,
 }

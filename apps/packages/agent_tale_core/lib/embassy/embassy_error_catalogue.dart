@@ -115,6 +115,8 @@ class EmbassyErrorCatalogue {
   static const String codeJobRejectedBlobFetch = 'JOB_REJECTED_BLOB_FETCH';
   static const String codeJobRejectedDuplicateBlob =
       'JOB_REJECTED_DUPLICATE_BLOB';
+  static const String codePairCodeInvalid = 'PAIR_CODE_INVALID';
+  static const String codeDeviceRevoked = 'DEVICE_REVOKED';
 
   static const Map<String, EmbassyErrorEntry> entries = {
     codeAdminCannotApprove: EmbassyErrorEntry(
@@ -695,6 +697,25 @@ class EmbassyErrorCatalogue {
       nextStepEn: 'Send a new job instead of repeating the old one.',
       messageTr: 'Reddedildi: aynı içerik daha önce gönderilmiş.',
       nextStepTr: 'Eski işi tekrarlamak yerine yeni bir iş gönderin.',
+    ),
+    codePairCodeInvalid: EmbassyErrorEntry(
+      code: codePairCodeInvalid,
+      httpStatus: 401,
+      messageEn: 'Pairing code is invalid, expired, or already used.',
+      nextStepEn: 'Generate a new QR pairing code from the Embassy dashboard.',
+      messageTr:
+          'Eşleştirme kodu geçersiz, süresi dolmuş veya daha önce kullanılmış.',
+      nextStepTr: 'Embassy panelinden yeni bir QR eşleştirme kodu oluşturun.',
+    ),
+    codeDeviceRevoked: EmbassyErrorEntry(
+      code: codeDeviceRevoked,
+      httpStatus: 401,
+      messageEn: 'This paired device has been revoked.',
+      nextStepEn:
+          'Pair the device again from the Embassy dashboard using a new QR code.',
+      messageTr: 'Bu eşleştirilmiş cihazın erişimi iptal edildi.',
+      nextStepTr:
+          'Embassy panelinden yeni bir QR kodu ile cihazı yeniden eşleştirin.',
     ),
   };
 

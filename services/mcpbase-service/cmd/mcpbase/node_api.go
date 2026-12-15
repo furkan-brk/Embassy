@@ -56,6 +56,9 @@ import (
 //	                          (default: auto-detect /app/web when index.html is present; "none" disables)
 //	EMBASSY_CSP_CONNECT_SRC   extra exact origins (http/https/ws/wss) appended to CSP connect-src alongside
 //	                          'self' and MONAD_RPC_URL / EMBASSY_RPC_URLS (F-UI-19, NFR-K4)
+//	EMBASSY_PUBLIC_API_URL    optional external base URL encoded into mobile QR pairing codes (F-MOB-01)
+//	EMBASSY_TLS_PIN_SHA256    optional explicit SHA-256 fingerprint pinned by mobile QR pairing;
+//	                          defaults to the leaf certificate SHA-256 from EMBASSY_TLS_CERT (F-MOB-01)
 //	EMBASSY_FCM_*             push sender, see shared/pkg/notify (F-GW-10)
 
 const (
@@ -341,6 +344,29 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 		adminFacade = gateway.NewAdminMCPFacade(admin, &ports, n.audit, admin.IsProductionMode())
 	}
 
+	pairingStateFile := ""
+	if strings.TrimSpace(n.stateDir) != "" {
+		pairingStateFile = filepath.Join(n.stateDir, "node", "paired_devices.json")
+	}
+	certPin, err := resolveNodeTLSCertPin()
+	if err != nil {
+		return nil, err
+	}
+	devicePairing, err := gateway.NewDevicePairingManager(gateway.DevicePairingConfig{
+		Auth:       auth,
+		Resolver:   resolver,
+		Push:       n.push,
+		Audit:      n.audit,
+		NodeAddr:   nodeAddr,
+		NodeURL:    strings.TrimSpace(os.Getenv("EMBASSY_PUBLIC_API_URL")),
+		CertSHA256: certPin,
+		StateFile:  pairingStateFile,
+	})
+	if err != nil {
+		return nil, err
+	}
+	auth.SetDeviceRevokedCheck(devicePairing.IsDeviceRevoked)
+
 	return gateway.NewDashboardRouter(gateway.RouterConfig{
 		RequireLivePorts: true,
 		Auth:             auth,
@@ -350,9 +376,35 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 		HealthMonitor:    health,
 		EventsHandler:    events,
 		PushNotifier:     n.push,
+		DevicePairing:    devicePairing,
 		AdminMCPHandler:  adminFacade,
 		SetupWizard:      n.wizard,
 	}), nil
+}
+
+// resolveNodeTLSCertPin returns the node's leaf TLS certificate SHA-256
+// fingerprint for mobile QR certificate pinning (F-MOB-01): explicit
+// EMBASSY_TLS_PIN_SHA256 wins (useful behind a corporate TLS proxy), otherwise
+// the fingerprint is computed from EMBASSY_TLS_CERT when configured.
+func resolveNodeTLSCertPin() (string, error) {
+	if raw := strings.TrimSpace(os.Getenv("EMBASSY_TLS_PIN_SHA256")); raw != "" {
+		pin := gateway.NormalizeCertSHA256(raw)
+		if pin == "" {
+			return "", &embassy.ConfigError{
+				Key: "EMBASSY_TLS_PIN_SHA256",
+				Msg: "must be a 64-character SHA-256 hex fingerprint (optional sha256: prefix or colons)",
+			}
+		}
+		return pin, nil
+	}
+	if certFile := strings.TrimSpace(os.Getenv("EMBASSY_TLS_CERT")); certFile != "" {
+		pin, err := gateway.CertSHA256FromFile(certFile)
+		if err != nil {
+			return "", &embassy.ConfigError{Key: "EMBASSY_TLS_CERT", Msg: err.Error()}
+		}
+		return pin, nil
+	}
+	return "", nil
 }
 
 // dashboardEdgeHandler wraps DashboardRouter with the optional embedded Web UI

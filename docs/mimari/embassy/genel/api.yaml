@@ -977,6 +977,44 @@ paths:
       responses:
         "200":
           description: Device registered
+  /api/v1/devices/pair/code:
+    post:
+      operationId: devices_pair_code_create
+      summary: Create a single-use 5-minute QR pairing code with node URL and TLS certificate SHA-256 fingerprint (F-MOB-01)
+      responses:
+        "200":
+          description: Single-use pairing code and embassy://pair QR URI
+  /api/v1/devices/pair/redeem:
+    post:
+      operationId: devices_pair_code_redeem
+      summary: Redeem a single-use QR pairing code from the mobile approver app to register device_id and obtain a device-bound Officer JWT (F-MOB-01)
+      responses:
+        "200":
+          description: Paired device record and device-bound Officer JWT
+        "401":
+          description: Pairing code invalid, expired, or already used (PAIR_CODE_INVALID)
+  /api/v1/devices:
+    get:
+      operationId: devices_list
+      summary: List paired mobile approver devices (Officer sees own wallet; Owner/Operator sees all node devices) (F-MOB-01)
+      responses:
+        "200":
+          description: Paired device list with active/revoked counts
+  /api/v1/devices/{id}:
+    delete:
+      operationId: devices_revoke
+      summary: Revoke a paired mobile approver device_id, immediately invalidating its JWT and push registration (F-MOB-01)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Device revoked
+        "404":
+          description: Device not found
   /admin/mcp:
     post:
       operationId: admin_mcp_rpc

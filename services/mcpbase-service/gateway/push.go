@@ -166,6 +166,17 @@ func (n *ApprovalPushNotifier) HandleRegisterDevice(w http.ResponseWriter, r *ht
 		WriteCatalogError(w, r, ErrCodeBadRequest)
 		return
 	}
+	if n.audit != nil {
+		n.audit.RecordAudit(r.Context(), AuditEvent{
+			EventType: AuditEventDeviceRegistered,
+			Actor:     wallet,
+			PayloadRefs: map[string]string{
+				"device_id":     reg.DeviceID,
+				"wallet":        reg.Wallet,
+				"has_fcm_token": strconv.FormatBool(reg.FCMToken != "" || reg.WebPushEndpoint != ""),
+			},
+		})
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"device_id": reg.DeviceID,
 		"wallet":    reg.Wallet,

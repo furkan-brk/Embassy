@@ -35,6 +35,7 @@ type AuthClaims struct {
 	Wallet       string    `json:"wallet"`
 	Role         string    `json:"role"`
 	NodeAddr     string    `json:"node"`
+	DeviceID     string    `json:"dev,omitempty"`
 	IssuedAt     time.Time `json:"iat"`
 	OrigIssuedAt time.Time `json:"orig_iat"`
 	ExpiresAt    time.Time `json:"exp"`
@@ -85,6 +86,11 @@ type WalletAuthConfig struct {
 	// Audit receives LOGIN, LOGIN_FAILED, LOGIN_DENIED, and ACCESS_DENIED events.
 	Audit AuditSink
 
+	// DeviceRevoked optionally reports whether a paired mobile device_id has been
+	// revoked (EPIC 9, F-MOB-01). When it returns true for a JWT's "dev" claim,
+	// ValidateJWT fails closed with ErrDeviceRevoked (401 DEVICE_REVOKED).
+	DeviceRevoked func(deviceID string) bool
+
 	// Timing overrides (zero values use Plan §3 defaults).
 	NonceTTL            time.Duration
 	IssuedSkewTolerance time.Duration
@@ -122,6 +128,7 @@ type WalletAuthGuard struct {
 	secretProvider SecretProvider
 	roleResolver   RoleResolver
 	audit          AuditSink
+	deviceRevoked  func(deviceID string) bool
 
 	nonceTTL      time.Duration
 	skewTolerance time.Duration
@@ -179,6 +186,7 @@ func NewWalletAuthGuard(cfg WalletAuthConfig) *WalletAuthGuard {
 		secretProvider: cfg.SecretProvider,
 		roleResolver:   cfg.RoleResolver,
 		audit:          cfg.Audit,
+		deviceRevoked:  cfg.DeviceRevoked,
 		nonceTTL:       nonceTTL,
 		skewTolerance:  skew,
 		accessTTL:      accessTTL,
@@ -200,6 +208,44 @@ func (g *WalletAuthGuard) SetClock(now func() time.Time) {
 	if now != nil {
 		g.nowFunc = now
 	}
+}
+
+// SetDeviceRevokedCheck installs or replaces the paired-device revocation check
+// evaluated on every device-bound JWT validation (F-MOB-01).
+func (g *WalletAuthGuard) SetDeviceRevokedCheck(fn func(deviceID string) bool) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.deviceRevoked = fn
+}
+
+// NodeAddr returns the normalized operator wallet address bound into JWTs.
+func (g *WalletAuthGuard) NodeAddr() string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.nodeAddr
+}
+
+// MintDeviceJWT issues a device-bound HS256 JWT for a paired mobile Officer
+// device (F-MOB-01). Its lifetime follows the standard AccessTTL (30m) and can
+// be refreshed up to RefreshWindow (8h) while the device remains active.
+func (g *WalletAuthGuard) MintDeviceJWT(wallet, role, deviceID string) (string, time.Time, error) {
+	normWallet := walletauth.NormalizeWallet(wallet)
+	if !walletauth.IsValidWalletAddress(normWallet) {
+		return "", time.Time{}, errors.New("invalid wallet address")
+	}
+	deviceID = strings.TrimSpace(deviceID)
+	if deviceID == "" {
+		return "", time.Time{}, errors.New("device_id is required")
+	}
+	g.mu.Lock()
+	now := g.nowFunc().UTC()
+	exp := now.Add(g.accessTTL)
+	g.mu.Unlock()
+	token, err := g.mintJWTWithDevice(normWallet, role, deviceID, now, now, exp)
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	return token, exp, nil
 }
 
 // NonceRequest is the JSON request body for POST /api/v1/auth/nonce (§6.1).
@@ -475,6 +521,10 @@ func (g *WalletAuthGuard) HandleRefresh(w http.ResponseWriter, r *http.Request) 
 	}
 	claims, err := g.AuthenticateRequest(r)
 	if err != nil {
+		if errors.Is(err, ErrDeviceRevoked) {
+			WriteCatalogError(w, r, ErrCodeDeviceRevoked)
+			return
+		}
 		WriteCatalogError(w, r, ErrCodeAuthFailed)
 		return
 	}
@@ -497,7 +547,7 @@ func (g *WalletAuthGuard) HandleRefresh(w http.ResponseWriter, r *http.Request) 
 		newExp = maxCeiling
 	}
 
-	tokenStr, err := g.mintJWT(claims.Wallet, claims.Role, now, claims.OrigIssuedAt, newExp)
+	tokenStr, err := g.mintJWTWithDevice(claims.Wallet, claims.Role, claims.DeviceID, now, claims.OrigIssuedAt, newExp)
 	if err != nil {
 		WriteCatalogError(w, r, ErrCodeInternal)
 		return
@@ -515,11 +565,15 @@ func (g *WalletAuthGuard) RequireAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		claims, err := g.AuthenticateRequest(r)
 		if err != nil {
+			code := ErrCodeAuthFailed
+			if errors.Is(err, ErrDeviceRevoked) {
+				code = ErrCodeDeviceRevoked
+			}
 			g.emitAudit(r, ClientIPFromRequest(r), AuditEventAccessDenied, map[string]string{
-				"reason": ErrCodeAuthFailed,
+				"reason": code,
 				"path":   r.URL.Path,
 			})
-			WriteCatalogError(w, r, ErrCodeAuthFailed)
+			WriteCatalogError(w, r, code)
 			return
 		}
 		ctx := WithAuthClaims(r.Context(), claims)
@@ -553,6 +607,7 @@ func (g *WalletAuthGuard) ValidateJWT(rawToken string) (*AuthClaims, error) {
 	g.mu.Lock()
 	now := g.nowFunc().UTC()
 	nodeAddr := g.nodeAddr
+	deviceRevoked := g.deviceRevoked
 	g.mu.Unlock()
 
 	parser := jwt.NewParser(
@@ -595,10 +650,17 @@ func (g *WalletAuthGuard) ValidateJWT(rawToken string) (*AuthClaims, error) {
 		return nil, errors.New("token expired")
 	}
 
+	deviceID, _ := mapClaims["dev"].(string)
+	deviceID = strings.TrimSpace(deviceID)
+	if deviceID != "" && deviceRevoked != nil && deviceRevoked(deviceID) {
+		return nil, ErrDeviceRevoked
+	}
+
 	return &AuthClaims{
 		Wallet:       walletauth.NormalizeWallet(wallet),
 		Role:         role,
 		NodeAddr:     walletauth.NormalizeWallet(tokenNode),
+		DeviceID:     deviceID,
 		IssuedAt:     time.Unix(iatUnix, 0).UTC(),
 		OrigIssuedAt: time.Unix(origIatUnix, 0).UTC(),
 		ExpiresAt:    expTime,
@@ -606,11 +668,15 @@ func (g *WalletAuthGuard) ValidateJWT(rawToken string) (*AuthClaims, error) {
 }
 
 func (g *WalletAuthGuard) mintJWT(wallet, role string, iat, origIat, exp time.Time) (string, error) {
+	return g.mintJWTWithDevice(wallet, role, "", iat, origIat, exp)
+}
+
+func (g *WalletAuthGuard) mintJWTWithDevice(wallet, role, deviceID string, iat, origIat, exp time.Time) (string, error) {
 	secret, err := g.resolveSecret()
 	if err != nil {
 		return "", err
 	}
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+	claims := jwt.MapClaims{
 		"sub":      wallet,
 		"wallet":   wallet,
 		"role":     role,
@@ -618,7 +684,11 @@ func (g *WalletAuthGuard) mintJWT(wallet, role string, iat, origIat, exp time.Ti
 		"iat":      iat.Unix(),
 		"orig_iat": origIat.Unix(),
 		"exp":      exp.Unix(),
-	})
+	}
+	if deviceID != "" {
+		claims["dev"] = deviceID
+	}
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	return token.SignedString(secret)
 }
 

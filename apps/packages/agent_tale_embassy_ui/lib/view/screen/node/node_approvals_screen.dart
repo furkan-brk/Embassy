@@ -10,6 +10,7 @@ import '../../../service/node/node_api_approvals.dart';
 import '../../../service/node/node_event_stream.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_approval_widgets.dart';
+import '../../widget/node/node_devices_widgets.dart';
 import '../../widget/node/node_scope.dart';
 
 /// Events that change the pending approval queue.
@@ -17,8 +18,16 @@ bool isApprovalEvent(NodeEvent e) =>
     e.type.startsWith('report') || e.type == 'run.finished';
 
 class NodeApprovalsScreen extends StatefulWidget {
-  const NodeApprovalsScreen({super.key, this.pageSize = 20});
+  const NodeApprovalsScreen({
+    super.key,
+    this.pageSize = 20,
+    this.showPairDeviceAction = true,
+  });
   final int pageSize;
+
+  /// Displays the "Pair mobile device" QR dialog action for Officers on the
+  /// Web dashboard. Disabled inside the Android mobile approver shell.
+  final bool showPairDeviceAction;
 
   @override
   State<NodeApprovalsScreen> createState() => _NodeApprovalsScreenState();
@@ -116,6 +125,24 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
               ),
             ],
           ),
+          if (widget.showPairDeviceAction) ...[
+            Wrap(
+              spacing: AppSpacing.x8,
+              runSpacing: AppSpacing.x8,
+              children: [
+                SecondaryButton(
+                  label: l.embassyDevicesPairButton,
+                  icon: LineIconGlyph.link,
+                  size: AppButtonSize.compact,
+                  onPressed: () => NodePairDeviceDialog.show(
+                    context,
+                    api: NodeScope.of(context).session.api,
+                  ),
+                ),
+              ],
+            ),
+            const Gap(AppSpacing.x12),
+          ],
           if (_error != null) EmbassyErrorNote(_error!),
           if (page == null && _error == null)
             const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '')

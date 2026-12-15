@@ -25,10 +25,13 @@ func TestRouter_AllDashboardEndpointsWorkWithContractFirstMocks(t *testing.T) {
 	})
 
 	for _, perm := range DefaultRouteMatrix {
-		// Auth and stateful cold-start Setup mutation endpoints have dedicated
-		// payload & state-machine sequences tested in auth_test.go and setup_test.go.
+		// Auth, stateful cold-start Setup mutations, and stateful mobile pairing
+		// redeem/revoke endpoints have dedicated sequences in auth_test.go,
+		// setup_test.go, and device_pairing_test.go.
 		if strings.Contains(perm.Pattern, "/auth/") ||
-			(strings.Contains(perm.Pattern, "/setup/") && !strings.HasSuffix(perm.Pattern, "/status")) {
+			(strings.Contains(perm.Pattern, "/setup/") && !strings.HasSuffix(perm.Pattern, "/status")) ||
+			perm.Pattern == "/api/v1/devices/pair/redeem" ||
+			(perm.Method == http.MethodDelete && perm.Pattern == "/api/v1/devices/{id}") {
 			continue
 		}
 

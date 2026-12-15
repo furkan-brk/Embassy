@@ -123,6 +123,8 @@ func TestErrCatalog_AllEntriesValidAndLocalized(t *testing.T) {
 		ErrCodeJobRejectedKeyRevoked,
 		ErrCodeJobRejectedBlobFetch,
 		ErrCodeJobRejectedDuplicateBlob,
+		ErrCodePairCodeInvalid,
+		ErrCodeDeviceRevoked,
 	}
 
 	entries := CatalogEntries()

@@ -61,6 +61,10 @@ class NodeApi {
   /// Called once per 401 on an authenticated call (session expired).
   void Function()? onUnauthorized;
 
+  /// Optional structured callback invoked with the parsed 401 [NodeError]
+  /// (for example `DEVICE_REVOKED` on paired mobile approver devices).
+  void Function(NodeError error)? onUnauthorizedError;
+
   /// Error code for a 2xx answer this client cannot read (version skew).
   static const badResponse = 'BAD_RESPONSE';
 
@@ -122,18 +126,18 @@ class NodeApi {
           );
         }
       }
+      final err = NodeError.fromJson(
+        res.statusCode,
+        json,
+        requestId: res.headers['x-request-id'] ?? '',
+      );
       if (res.statusCode == 401 &&
           token != null &&
           req.headers['Authorization'] == 'Bearer $token') {
+        onUnauthorizedError?.call(err);
         onUnauthorized?.call();
       }
-      return NodeResult<T>.fail(
-        NodeError.fromJson(
-          res.statusCode,
-          json,
-          requestId: res.headers['x-request-id'] ?? '',
-        ),
-      );
+      return NodeResult<T>.fail(err);
     } on TimeoutException {
       return const NodeResult.fail(
         NodeError(status: 0, code: 'UPSTREAM_TIMEOUT'),
