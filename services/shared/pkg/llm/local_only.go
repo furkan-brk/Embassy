@@ -56,7 +56,13 @@ func (m *LocalText) Model() string    { return m.p.model }
 func (m *LocalText) Endpoint() string { return m.p.baseURL }
 
 func (m *LocalText) Complete(ctx context.Context, system, prompt string) (string, error) {
-	result, _, _, err := m.p.doCall(ctx, m.p.model, []Message{TextMessage("system", system), TextMessage("user", prompt)}, nil, nil)
+	return m.CompleteConversation(ctx, system, []Message{TextMessage("user", prompt)})
+}
+
+// CompleteConversation accepts text turns at the same fixed local endpoint.
+func (m *LocalText) CompleteConversation(ctx context.Context, system string, turns []Message) (string, error) {
+	messages := append([]Message{TextMessage("system", system)}, turns...)
+	result, _, _, err := m.p.doCall(ctx, m.p.model, messages, nil, nil)
 	if err != nil || result == nil || len(result.ToolUses()) != 0 || strings.TrimSpace(result.Text()) == "" {
 		return "", errLocalText
 	}
