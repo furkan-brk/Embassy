@@ -68,3 +68,16 @@ func (m *LocalText) CompleteConversation(ctx context.Context, system string, tur
 	}
 	return result.Text(), nil
 }
+
+// CompleteManaged performs one bounded call at the fixed local endpoint. The
+// caller owns tool authorization and accounts for each invocation.
+func (m *LocalText) CompleteManaged(ctx context.Context, system string, turns []Message, tools []Tool, maxTokens int) (*Response, error) {
+	provider := openAICompatProvider{baseURL: m.p.baseURL, model: m.p.model, apiKey: m.p.apiKey, http: m.p.http, maxTokens: maxTokens}
+	messages := append([]Message{TextMessage("system", system)}, turns...)
+	result, _, _, err := provider.doCall(ctx, provider.model, messages, tools, nil)
+	if err != nil || result == nil || (len(tools) == 0 && len(result.ToolUses()) > 0) ||
+		(len(result.ToolUses()) == 0 && strings.TrimSpace(result.Text()) == "") {
+		return nil, errLocalText
+	}
+	return result, nil
+}
