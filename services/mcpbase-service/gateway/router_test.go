@@ -33,6 +33,9 @@ func TestRouter_AllDashboardEndpointsWorkWithContractFirstMocks(t *testing.T) {
 		}
 
 		reqPath := materializePattern(perm.Pattern)
+		if strings.HasPrefix(perm.Pattern, "/api/v1/jobs/") || strings.HasPrefix(perm.Pattern, "/api/v1/policies/") {
+			reqPath = strings.ReplaceAll(perm.Pattern, "{id}", "1")
+		}
 		role := RoleOfficer
 		wallet := testOfficerWallet
 		if len(perm.AllowedRoles) > 0 {

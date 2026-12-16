@@ -26,46 +26,56 @@ class NodeAuditList extends StatelessWidget {
     required this.entries,
     this.onSelect,
     this.brokenIdx,
+    this.sliver = false,
   });
 
   final List<NodeAuditEntry> entries;
   final ValueChanged<NodeAuditEntry>? onSelect;
   final int? brokenIdx;
 
+  /// The dashboard embeds a short preview. The audit trail can span many pages.
+  final bool sliver;
+
   @override
   Widget build(BuildContext context) {
+    if (sliver) {
+      return SliverList.builder(
+        itemCount: entries.length,
+        itemBuilder: (context, i) => _row(context, entries[i]),
+      );
+    }
+    return Column(children: [for (final e in entries) _row(context, e)]);
+  }
+
+  Widget _row(BuildContext context, NodeAuditEntry e) {
     final l = context.l10n;
     final c = context.colors;
-    return Column(
-      children: [
-        for (final e in entries)
-          ListRow(
-            dense: true,
-            title: e.eventType,
-            subtitle: [
-              _formatAuditTime(e.ts),
-              if (e.actor.isNotEmpty) shortAddress(e.actor),
-              for (final r in e.refs.entries) '${r.key}=${r.value}',
-            ].join(' · '),
-            trailing: brokenIdx != null && e.idx == brokenIdx
-                ? FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        StatusPill(
-                          label: l.embassyAuditBrokenBadge,
-                          color: c.error,
-                        ),
-                        const Gap(AppSpacing.x6),
-                        Text('#${e.idx}', style: context.type.monoMicro),
-                      ],
-                    ),
-                  )
-                : Text('#${e.idx}', style: context.type.monoMicro),
-            onTap: onSelect != null ? () => onSelect!(e) : null,
-          ),
-      ],
+    return ListRow(
+      key: e.idx > 0 ? ValueKey(e.idx) : null,
+      dense: true,
+      title: e.eventType,
+      subtitle: [
+        _formatAuditTime(e.ts),
+        if (e.actor.isNotEmpty) shortAddress(e.actor),
+        for (final r in e.refs.entries) '${r.key}=${r.value}',
+      ].join(' · '),
+      trailing: brokenIdx != null && e.idx == brokenIdx
+          ? FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  StatusPill(
+                    label: l.embassyAuditBrokenBadge,
+                    color: c.error,
+                  ),
+                  const Gap(AppSpacing.x6),
+                  Text('#${e.idx}', style: context.type.monoMicro),
+                ],
+              ),
+            )
+          : Text('#${e.idx}', style: context.type.monoMicro),
+      onTap: onSelect != null ? () => onSelect!(e) : null,
     );
   }
 }

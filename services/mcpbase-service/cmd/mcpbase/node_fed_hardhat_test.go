@@ -3,22 +3,29 @@ package main
 import (
 	"context"
 	"crypto/ecdsa"
+	"encoding/pem"
 	"errors"
+	"fmt"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/agenttale/embassy-service/embassyjobs"
 	"github.com/agenttale/mcpbase-service/embassy"
 	"github.com/agenttale/shared/pkg/canon"
 	chainpkg "github.com/agenttale/shared/pkg/chain"
+	"github.com/agenttale/shared/pkg/chaintq"
 	"github.com/agenttale/shared/pkg/embassyfed"
 	"github.com/agenttale/shared/pkg/embassyports"
+	"github.com/agenttale/shared/pkg/models"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
+	"github.com/stretchr/testify/require"
 )
 
 // setOfficer binds officer to the node with the owner's EIP-712 signature,
@@ -282,6 +289,22 @@ func TestHardhat_FederationAgreementLifecycle(t *testing.T) {
 			}
 		}
 	}
+	if testChainID() == 31337 && strings.HasPrefix(os.Getenv("EMBASSY_HARDHAT_RPC"), "http://127.0.0.1:") {
+		port := &dashboardNodePort{node: a.n}
+		before, _, err := a.n.fed.DownloadInbound(ctx, requester, rep.UID)
+		require.NoError(t, err)
+		for i, emergency := range []bool{false, true} {
+			_, err = port.RotateNodeKey(ctx, aAddr, map[string]any{"compromised": emergency})
+			require.NoError(t, err)
+			waitFor(t, "requester rotation", 25*time.Second, func() bool {
+				rec, err := a.n.chain.reader.NodeFinalized(ctx, common.HexToAddress(aAddr))
+				return err == nil && rec.KeyVersion == uint32(i+2)
+			})
+			got, _, err := a.n.fed.DownloadInbound(ctx, requester, rep.UID)
+			require.NoError(t, err)
+			require.Equal(t, before, got)
+		}
+	}
 	t.Logf("agreement %s active on both nodes (A=%s B=%s)", d.AgreementID, aAddr, bAddr)
 }
 
@@ -289,4 +312,130 @@ func embassyfedWMS() (embassyfed.TemplateDef, []byte) {
 	return embassyfed.TemplateDef{TemplateID: "wms-stock", Name: "Daily stock", Format: "json", MaxBytes: 4096,
 			Schema: []byte(`{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","required":["sku","qty"],"properties":{"sku":{"type":"string"},"qty":{"type":"integer"}}}`)},
 		[]byte(`{"sku":"SKU-1001","qty":42}`)
+}
+
+func TestHardhat_NodeJobsAndRotation(t *testing.T) {
+	if os.Getenv("EMBASSY_JOBS_ADDRESS") == "" || testChainID() != 31337 || !strings.HasPrefix(os.Getenv("EMBASSY_HARDHAT_RPC"), "http://127.0.0.1:") {
+		t.Skip("local Hardhat only")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
+	defer cancel()
+	t.Setenv("EMBASSY_JOB_STEP_EVERY", "250ms")
+	t.Setenv("EMBASSY_BLOB_ALLOW_CIDRS", "127.0.0.1/32")
+	t.Setenv("EMBASSY_KEY_ENCRYPTION_KEY", "local-test-only-embassy-jobs-key")
+	type side struct {
+		node    *nodeAPI
+		address string
+		officer *ecdsa.PrivateKey
+		port    *fedPorts
+	}
+	spec, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "dev", "embassy", "wms-sim", "openapi.json"))
+	require.NoError(t, err)
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("sku") != "S1" {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		_, _ = w.Write([]byte("{\"qty\":7}"))
+	}))
+	t.Cleanup(upstream.Close)
+	start := func() side {
+		node, owner := hardhatRegisteredNodeOwner(t)
+		gate, err := newToolGate(ctx, upstream.URL, t.TempDir(), spec, toolGuard(upstream.URL), node.audit, nil)
+		require.NoError(t, err)
+		node.gate = gate
+		require.NoError(t, node.useAuditDB(ctx, sqliteDB(t)))
+		key, err := crypto.GenerateKey()
+		require.NoError(t, err)
+		setOfficer(t, node, owner, crypto.PubkeyToAddress(key.PublicKey))
+		srv := httptest.NewTLSServer(node.blobHandler())
+		t.Cleanup(srv.Close)
+		ca := filepath.Join(t.TempDir(), "local.pem")
+		require.NoError(t, os.WriteFile(ca, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: srv.Certificate().Raw}), 0600))
+		t.Setenv("EMBASSY_PEER_CA_FILE", ca)
+		port := &dashboardNodePort{node: node}
+		client, err := port.registryClient()
+		require.NoError(t, err)
+		_, err = client.UpdateEndpoint(ctx, srv.URL)
+		require.NoError(t, err)
+		require.NoError(t, node.startFederation(ctx))
+		require.NotNil(t, node.jobs)
+		return side{node, node.wizard.Status().OperatorAddr, key, newFedPorts(node.fed, &node.jobs)}
+	}
+	a, b := start(), start()
+	entry, ok := b.node.gate.Catalog.Get("get_stock")
+	require.True(t, ok)
+	tool := entry.Service + "/get_stock"
+	scope := embassyjobs.LinkRequest{Tools: []string{tool}}
+	_, err = a.node.jobs.links.Do(ctx, a.address, chaintq.LinkOpPropose, b.address, scope)
+	require.NoError(t, err)
+	waitFor(t, "pending link", 30*time.Second, func() bool {
+		rows, _ := b.node.jobs.links.List(ctx)
+		return len(rows) > 0 && rows[0].PendingScopeHash != ""
+	})
+	_, err = b.node.jobs.links.Do(ctx, b.address, chaintq.LinkOpAccept, a.address, scope)
+	require.NoError(t, err)
+	waitFor(t, "active link", 30*time.Second, func() bool { rows, _ := a.node.jobs.links.List(ctx); return len(rows) > 0 && rows[0].State == "active" })
+	send := func() uint {
+		row, err := a.node.jobs.jobs.Submit(ctx, a.address, b.address, tool, map[string]any{"sku": "S1"})
+		require.NoError(t, err)
+		return row.ID
+	}
+	id := send()
+	var incoming models.EmbassyJob
+	waitFor(t, "inbound Officer review", 30*time.Second, func() bool {
+		return b.node.db.Where("direction=? AND state=?", "in", models.EmbassyJobWaitingApproval).Take(&incoming).Error == nil
+	})
+	actor := crypto.PubkeyToAddress(b.officer.PublicKey).Hex()
+	req := map[string]any{"approve": true}
+	challenge, err := b.port.DecideJob(ctx, actor, fmt.Sprint(incoming.ID), req)
+	require.NoError(t, err)
+	req["deadline"] = challenge["deadline"]
+	req["signature"] = officerSign(t, b.officer, challenge["digest"].(string))
+	_, err = b.port.DecideJob(ctx, actor, fmt.Sprint(incoming.ID), req)
+	require.NoError(t, err)
+	waitFor(t, "signed result", 40*time.Second, func() bool {
+		job, err := a.node.jobs.jobs.Get(ctx, a.address, id, false)
+		if err != nil || job.Result == nil {
+			return false
+		}
+		require.True(t, job.Result.OK, job.Result.Error)
+		require.JSONEq(t, "{\"qty\":7}", string(job.Result.Output))
+		return true
+	})
+	_, err = a.port.Job(ctx, b.address, id)
+	require.Error(t, err)
+	view, err := a.port.Job(ctx, a.address, id)
+	require.NoError(t, err)
+	require.NotNil(t, view["job"].(*embassyjobs.JobView).Result)
+	for i, emergency := range []bool{false, true} {
+		port := &dashboardNodePort{node: b.node}
+		_, err = port.RotateNodeKey(ctx, b.address, map[string]any{"compromised": emergency})
+		require.NoError(t, err)
+		waitFor(t, "rotation", 25*time.Second, func() bool {
+			rec, err := b.node.chain.reader.NodeFinalized(ctx, common.HexToAddress(b.address))
+			return err == nil && rec.KeyVersion == uint32(i+2)
+		})
+	}
+	id = send()
+	waitFor(t, "open job", 30*time.Second, func() bool {
+		job, err := a.node.jobs.jobs.Get(ctx, a.address, id, false)
+		return err == nil && job.State == models.EmbassyJobOpen
+	})
+	_, err = a.port.CancelJob(ctx, a.address, id)
+	require.NoError(t, err)
+	waitFor(t, "cancellation", 30*time.Second, func() bool {
+		job, err := a.node.jobs.jobs.Get(ctx, a.address, id, false)
+		return err == nil && job.State == models.EmbassyJobCancelled
+	})
+	// A delayed create event with the compromised version must fail before fetching the blob.
+	acts := b.node.jobs.engine.A
+	require.NoError(t, acts.Keys.Usable(1))
+	require.Error(t, acts.Keys.Usable(2))
+	stale, err := acts.RegisterInboundJob(ctx, embassyjobs.RegisterInput{LinkOK: true, Event: chaintq.JobEvent{
+		From: a.node.jobs.engine.A.Self.Hex(), To: acts.Self.Hex(), JobID: "999999999", PayloadBlobID: strings.Repeat("ab", 32),
+		LinkVersion: incoming.LinkVersion, ToKeyVersion: 2,
+	}})
+	require.NoError(t, err)
+	require.Equal(t, uint8(chainpkg.ReasonKeyRevoked), stale.Reject)
 }

@@ -666,5 +666,5 @@ erDiagram
   embassy_inbound_reports ||--o{ embassy_lore_chunks : "report_id"
 ```
 
-_43 tables · schema version 11 · types as the SQLite test dialect renders them; Postgres types are in the migration files._
+_43 tables · schema version 12 · types as the SQLite test dialect renders them; Postgres types are in the migration files._
 <!-- schema:end -->

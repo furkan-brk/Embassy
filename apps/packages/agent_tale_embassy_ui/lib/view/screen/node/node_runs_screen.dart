@@ -86,6 +86,21 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
     final l = context.l10n;
     final runs = _runs;
     return ModulePage(
+      slivers: [
+        if (runs != null && runs.isNotEmpty)
+          SliverList.builder(
+            itemCount: runs.length,
+            itemBuilder: (_, index) {
+              final r = runs[index];
+              return NodeRunRow(
+                key: ValueKey(r.id),
+                run: r,
+                onTap: () =>
+                    context.pushNode('/runs/${Uri.encodeComponent(r.id)}'),
+              );
+            },
+          ),
+      ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -104,14 +119,7 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
               kind: ModuleStateKind.empty,
               eyebrow: l.embassyNodeNavRuns,
               message: l.embassyRunEmpty,
-            )
-          else
-            for (final r in runs)
-              NodeRunRow(
-                run: r,
-                onTap: () =>
-                    context.pushNode('/runs/${Uri.encodeComponent(r.id)}'),
-              ),
+            ),
         ],
       ),
     );

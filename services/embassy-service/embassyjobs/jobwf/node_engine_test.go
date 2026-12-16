@@ -134,7 +134,7 @@ func newNodeSim(t *testing.T, scope ...string) *nodeSim {
 	mk := func(n *simNode) *embassyjobs.NodeEngine {
 		n.disp.Temporal = nil
 		w := &nodeWriter{c: fc, self: n.addr}
-		return &embassyjobs.NodeEngine{A: n.acts, Chain: newFakeQueue(w), Reads: fakeReads{reg: &fakeRegistry{c: fc}, w: w},
+		return &embassyjobs.NodeEngine{A: n.acts, JobState: func(_ context.Context, id *big.Int) (chain.EmbassyJob, error) { return fc.job(id.String()), nil }, Chain: newFakeQueue(w), Reads: fakeReads{reg: &fakeRegistry{c: fc}, w: w},
 			Signer: embassyblob.NewKeySigner(n.key)}
 	}
 	ns.engA, ns.engB = mk(s.a), mk(s.b)
@@ -345,4 +345,48 @@ func TestNodeLinks_ProposeAcceptGrantWidensScope(t *testing.T) {
 	scope, err := (&embassyjobs.DBScopeProvider{DB: s.b.db}).EffectiveScope(ctx, s.a.addr, s.b.addr, views[0].Version)
 	require.NoError(t, err)
 	require.ElementsMatch(t, []string{"tools/echo", "tools/more"}, scope)
+}
+
+func TestNodeCancelDurableAndScoped(t *testing.T) {
+	for _, rounds := range []int{0, 1, 4} {
+		t.Run(fmt.Sprint(rounds), func(t *testing.T) {
+			s := newNodeSim(t)
+			ctx := t.Context()
+			row, err := s.a.svc.Submit(ctx, "sender", s.b.addr.Hex(), "tools/echo", map[string]any{})
+			require.NoError(t, err)
+			s.pump(t, rounds)
+			_, err = s.engA.Cancel(ctx, "other", row.ID)
+			require.ErrorIs(t, err, embassyjobs.ErrNotFound)
+			for i := 0; i < 2; i++ {
+				_, err = s.engA.Cancel(ctx, "sender", row.ID)
+				require.NoError(t, err)
+			}
+			s.pump(t, 6)
+			result, err := s.a.svc.Get(ctx, "sender", row.ID, false)
+			require.NoError(t, err)
+			require.Equal(t, models.EmbassyJobCancelled, result.State)
+			require.Zero(t, s.b.runner.count())
+		})
+	}
+}
+
+func TestNodeConcurrentDecisionAndAcceptedCancel(t *testing.T) {
+	s := newNodeSim(t)
+	ctx := t.Context()
+	row, err := s.a.svc.Submit(ctx, "sender", s.b.addr.Hex(), "tools/echo", map[string]any{})
+	require.NoError(t, err)
+	require.NoError(t, s.b.db.Create(&models.EmbassyToolPolicy{Peer: "*", Tool: "*", Mode: "auto"}).Error)
+	s.b.acts.Policy = &embassyjobs.DBPolicy{DB: s.b.db}
+	s.pump(t, 4)
+	in := s.rowB(t)
+	require.Equal(t, models.EmbassyJobWaitingApproval, in.State)
+	results := make(chan error, 2)
+	for i := 0; i < 2; i++ {
+		go func() { _, err := s.engB.Decide(ctx, "officer", in.ID, true, 0); results <- err }()
+	}
+	first, second := <-results, <-results
+	require.NotEqual(t, first == nil, second == nil)
+	require.Len(t, s.engB.Chain.(*fakeQueue).ops, 1)
+	_, err = s.engA.Cancel(ctx, "sender", row.ID)
+	require.ErrorIs(t, err, embassyjobs.ErrConflict)
 }

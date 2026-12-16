@@ -94,12 +94,61 @@ extension NodeLinksJobsApi on NodeApi {
         timeout: NodeApi.chainTimeout,
       );
 
-  Future<NodeResult<List<EmbassyJob>>> jobs() => send(
+  Future<NodeResult<EmbassyJobsPage>> jobPage({int? before}) => send(
         'GET',
         '/api/v1/jobs',
+        query: {if (before != null) 'before': '$before', 'limit': '50'},
+        parse: (j) => EmbassyJobsPage.fromJson(NodeApi.map(j)),
+      );
+
+  Future<NodeResult<EmbassyJob>> job(int id) => send(
+        'GET',
+        '/api/v1/jobs/$id',
+        parse: (j) => EmbassyJob.fromJson(NodeApi.map(NodeApi.map(j)['job'])),
+      );
+
+  Future<NodeResult<String>> cancelJob(int id) => send(
+        'POST',
+        '/api/v1/jobs/$id/cancel',
+        body: const {},
+        parse: (j) => NodeApi.map(j)['status'] as String,
+      );
+
+  Future<NodeResult<EmbassyLinkOpResult>> attachScope(
+    EmbassyLink link,
+    String kind,
+    List<String> tools,
+  ) =>
+      send(
+        'POST',
+        '/api/v1/links/${Uri.encodeComponent(link.peer)}/scope',
+        body: {'direction': link.direction, 'kind': kind, 'tools': tools},
+        parse: (j) => EmbassyLinkOpResult.fromJson(
+          NodeApi.map(NodeApi.map(j)['link']),
+        ),
+      );
+
+  Future<NodeResult<List<EmbassyPolicy>>> policies() => send(
+        'GET',
+        '/api/v1/policies',
         parse: (j) => [
-          for (final item in NodeApi.list(j, 'jobs')) EmbassyJob.fromJson(item),
+          for (final item in NodeApi.list(j, 'policies'))
+            EmbassyPolicy.fromJson(item),
         ],
+      );
+
+  Future<NodeResult<bool>> putPolicy(String peer, String tool, String mode) =>
+      send(
+        'PUT',
+        '/api/v1/policies',
+        body: {'peer': peer, 'tool': tool, 'mode': mode},
+        parse: (j) => NodeApi.map(j)['policy'] != null,
+      );
+
+  Future<NodeResult<bool>> deletePolicy(int id) => send(
+        'DELETE',
+        '/api/v1/policies/$id',
+        parse: (j) => NodeApi.map(j)['deleted'] == true,
       );
 
   Future<NodeResult<({String jobId, String status})>> createJob({

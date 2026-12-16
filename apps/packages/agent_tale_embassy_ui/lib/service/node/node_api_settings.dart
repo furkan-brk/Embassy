@@ -5,6 +5,18 @@ import '../../model/node/node_settings_models.dart';
 import 'node_api.dart';
 
 extension NodeSettingsApi on NodeApi {
+  Future<NodeResult<String>> registryWrite(
+    String action,
+    Map<String, dynamic> fields,
+  ) =>
+      send(
+        'POST',
+        '/api/v1/node/$action',
+        body: fields,
+        timeout: NodeApi.chainTimeout,
+        parse: (j) => NodeApi.map(j)['status'] as String,
+      );
+
   Future<NodeResult<NodeSettingsSnapshot>> settings() => send(
         'GET',
         '/api/v1/settings',

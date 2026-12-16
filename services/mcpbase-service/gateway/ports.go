@@ -14,6 +14,8 @@ import (
 
 // NodePort backs NODE and SETTINGS endpoints (§6.1).
 type NodePort interface {
+	DeregisterNode(ctx context.Context, actor string, body map[string]any) (map[string]any, error)
+	RotateNodeKey(ctx context.Context, actor string, body map[string]any) (map[string]any, error)
 	GetHealth(ctx context.Context) (map[string]any, error)
 	GetNode(ctx context.Context) (map[string]any, error)
 	RegisterNode(ctx context.Context, actor string, req map[string]any) (map[string]any, error)
@@ -40,6 +42,12 @@ type MCPAdminPort interface {
 
 // FederationPort backs PEERS, DIRECTORY, LINKS, and JOBS endpoints (§3.3 IFederation, §6.1).
 type FederationPort interface {
+	DeletePolicy(ctx context.Context, actor string, id uint) (map[string]any, error)
+	PutPolicy(ctx context.Context, actor string, body map[string]any) (map[string]any, error)
+	ListPolicies(ctx context.Context) (map[string]any, error)
+	AttachScope(ctx context.Context, actor string, peer string, body map[string]any) (map[string]any, error)
+	CancelJob(ctx context.Context, actor string, id uint) (map[string]any, error)
+	Job(ctx context.Context, actor string, id uint) (map[string]any, error)
 	ListPeers(ctx context.Context) (map[string]any, error)
 	PairPeer(ctx context.Context, actor string, req map[string]any) (map[string]any, error)
 	ConfirmPeer(ctx context.Context, actor, peerWallet string, req map[string]any) (map[string]any, error)
@@ -50,7 +58,7 @@ type FederationPort interface {
 	DecideLink(ctx context.Context, actor, linkID string, req map[string]any) (map[string]any, error)
 	GrantLink(ctx context.Context, actor, linkID string, req map[string]any) (map[string]any, error)
 	RevokeLink(ctx context.Context, actor, linkID string, req map[string]any) (map[string]any, error)
-	ListJobs(ctx context.Context) (map[string]any, error)
+	ListJobs(ctx context.Context, actor, direction string, before uint, limit int) (map[string]any, error)
 	CreateJob(ctx context.Context, actor string, req map[string]any) (map[string]any, error)
 	DecideJob(ctx context.Context, actor, jobID string, req map[string]any) (map[string]any, error)
 }
@@ -466,7 +474,7 @@ func (m *MockPorts) RevokeLink(_ context.Context, _, linkID string, _ map[string
 	return map[string]any{"linkId": linkID, "status": "Revoked"}, nil
 }
 
-func (m *MockPorts) ListJobs(_ context.Context) (map[string]any, error) {
+func (m *MockPorts) ListJobs(_ context.Context, _, _ string, _ uint, _ int) (map[string]any, error) {
 	return map[string]any{"jobs": []any{}}, nil
 }
 
@@ -500,4 +508,29 @@ func (m *MockPorts) ExportSigned(_ context.Context, _ string, req map[string]any
 		format = "json"
 	}
 	return map[string]any{"format": format, "signature": "0xmock-ed25519-sig", "entries": []any{}}, nil
+}
+
+func (m *MockPorts) RotateNodeKey(ctx context.Context, actor string, body map[string]any) (map[string]any, error) {
+	return map[string]any{"ok": true}, nil
+}
+func (m *MockPorts) DeregisterNode(ctx context.Context, actor string, body map[string]any) (map[string]any, error) {
+	return map[string]any{"ok": true}, nil
+}
+func (m *MockPorts) Job(ctx context.Context, actor string, id uint) (map[string]any, error) {
+	return map[string]any{"ok": true}, nil
+}
+func (m *MockPorts) CancelJob(ctx context.Context, actor string, id uint) (map[string]any, error) {
+	return map[string]any{"ok": true}, nil
+}
+func (m *MockPorts) AttachScope(ctx context.Context, actor string, peer string, body map[string]any) (map[string]any, error) {
+	return map[string]any{"ok": true}, nil
+}
+func (m *MockPorts) ListPolicies(ctx context.Context) (map[string]any, error) {
+	return map[string]any{"ok": true}, nil
+}
+func (m *MockPorts) PutPolicy(ctx context.Context, actor string, body map[string]any) (map[string]any, error) {
+	return map[string]any{"ok": true}, nil
+}
+func (m *MockPorts) DeletePolicy(ctx context.Context, actor string, id uint) (map[string]any, error) {
+	return map[string]any{"ok": true}, nil
 }

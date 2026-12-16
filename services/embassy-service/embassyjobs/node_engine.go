@@ -8,6 +8,7 @@ import (
 	"math/big"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/agenttale/shared/pkg/chain"
@@ -33,6 +34,12 @@ import (
 //     repeated: a row found "running" without its completeJob task was
 //     interrupted and fails (F-EXE-11 rule).
 type NodeEngine struct {
+	// Serialize submission with cancellation until the create task is durable.
+	outbound  sync.Mutex
+	Preflight func(context.Context, uint64) error
+	JobState  func(context.Context, *big.Int) (chain.EmbassyJob, error)
+	OnChange  func(context.Context, uint)
+
 	A     *Activities
 	Chain NodeChain
 	Reads NodeReads
@@ -77,7 +84,7 @@ func (e *NodeEngine) fetchWindow() time.Duration {
 
 // pending reads "node-task:<op>:<attempt>:<taskID>" from a row.
 func pending(row *models.EmbassyJob) (op string, attempt int, taskID string) {
-	rest, ok := strings.CutPrefix(row.WorkflowID, nodeTaskPrefix)
+	rest, ok := strings.CutPrefix(strings.TrimPrefix(row.WorkflowID, cancelIntent), nodeTaskPrefix)
 	if !ok {
 		return "", 0, ""
 	}
@@ -124,9 +131,20 @@ func (e *NodeEngine) Step(ctx context.Context) error {
 		row := &rows[i]
 		var err error
 		if row.Direction == models.EmbassyJobOut {
-			err = e.stepOut(ctx, row)
+			e.outbound.Lock()
+			fresh, loadErr := e.A.loadRow(ctx, row.ID, models.EmbassyJobOut)
+			err = loadErr
+			if err == nil {
+				err = e.stepOut(ctx, fresh)
+			}
+			e.outbound.Unlock()
 		} else {
 			err = e.stepIn(ctx, row)
+		}
+		if e.OnChange != nil && err == nil {
+			if fresh, loadErr := e.A.loadRow(ctx, row.ID, row.Direction); loadErr == nil && fresh.State != row.State {
+				e.OnChange(ctx, row.ID)
+			}
 		}
 		if err != nil && ctx.Err() == nil {
 			log.Printf("[embassy-node-jobs] job row %d (%s): %v", row.ID, row.State, err)
@@ -191,6 +209,9 @@ func (e *NodeEngine) resolveCreate(ctx context.Context, row *models.EmbassyJob) 
 		switch typ {
 		case chaintq.ErrTypeEmbassyStaleKey:
 			if attempt == 0 {
+				if strings.HasPrefix(row.WorkflowID, cancelIntent) {
+					return e.setState(ctx, row, StateInput{State: models.EmbassyJobCancelled})
+				}
 				return e.sendCreate(ctx, row, 1) // peer rotated between read and tx: re-seal once
 			}
 			return e.failOut(ctx, row, 0, "peer key version changed twice during send")
@@ -213,8 +234,12 @@ func (e *NodeEngine) resolveCreate(ctx context.Context, row *models.EmbassyJob) 
 		}
 		return err // not finalized yet
 	}
+	wf := chaintq.OutboundJobWorkflowID(jobID)
+	if strings.HasPrefix(row.WorkflowID, cancelIntent) {
+		wf = cancelIntent
+	}
 	return e.A.BindOutboundJob(ctx, BindInput{RowID: row.ID, JobID: jobID, TxHash: t.TxHash,
-		WorkflowID: chaintq.OutboundJobWorkflowID(jobID)})
+		WorkflowID: wf})
 }
 
 // watchOut applies the finalized events of a sent job; on completion it
@@ -251,7 +276,7 @@ func (e *NodeEngine) watchOut(ctx context.Context, row *models.EmbassyJob) error
 		return e.setState(ctx, row, StateInput{State: models.EmbassyJobExpired, Error: "no result within EMBASSY_JOB_TIMEOUT"})
 	}
 	// Still Open after OpenTimeout: try to cancel once (B may win the race).
-	if op, _, _ := pending(row); row.State == models.EmbassyJobOpen && s.OpenTimeout > 0 && age > s.OpenTimeout &&
+	if op, _, _ := pending(row); row.State == models.EmbassyJobOpen && (row.WorkflowID == cancelIntent || s.OpenTimeout > 0 && age > s.OpenTimeout) &&
 		op != chaintq.JobsOpJobCancel {
 		return e.queue(ctx, row, chaintq.JobsWriteInput{Op: chaintq.JobsOpJobCancel, JobID: *row.JobID}, 0, nil)
 	}
@@ -379,8 +404,14 @@ func (e *NodeEngine) stepIn(ctx context.Context, row *models.EmbassyJob) error {
 		}
 		return e.fetchPayload(ctx, row, evs)
 	case models.EmbassyJobWaitingApproval:
+		if row.WorkflowID == acceptIntent {
+			return e.accept(ctx, row, row.DecidedBy)
+		}
+		if row.WorkflowID == rejectIntent {
+			return e.reject(ctx, row, row.ReasonCode, row.DecidedBy)
+		}
 		if s := e.settings(); s.ApprovalTimeout > 0 && e.now().Sub(row.UpdatedAt) > s.ApprovalTimeout && op == "" {
-			return e.reject(ctx, row, uint8(chain.ReasonOperator), "")
+			return e.claimDecision(ctx, row, "", false, uint8(chain.ReasonOperator))
 		}
 		return nil // Decide moves it on
 	case models.EmbassyJobAccepted:
@@ -453,10 +484,8 @@ func (e *NodeEngine) fetchPayload(ctx context.Context, row *models.EmbassyJob, e
 	if chk.Reject != 0 {
 		return e.reject(ctx, row, chk.Reject, "")
 	}
-	if chk.NeedsApproval {
-		return e.setState(ctx, row, StateInput{State: models.EmbassyJobWaitingApproval})
-	}
-	return e.accept(ctx, row, "")
+	// A node always requires an Officer, even with a legacy auto policy.
+	return e.setState(ctx, row, StateInput{State: models.EmbassyJobWaitingApproval})
 }
 
 func (e *NodeEngine) accept(ctx context.Context, row *models.EmbassyJob, operator string) error {
@@ -503,18 +532,14 @@ func (e *NodeEngine) DecideNote(ctx context.Context, operator string, rowID uint
 	if row.State != models.EmbassyJobWaitingApproval {
 		return nil, fmt.Errorf("%w: job is %s", ErrConflict, row.State)
 	}
-	if op, _, _ := pending(row); op != "" {
+	if op, _, _ := pending(row); op != "" || row.WorkflowID == acceptIntent || row.WorkflowID == rejectIntent {
 		return nil, fmt.Errorf("%w: a decision is already being sent", ErrConflict)
 	}
 	operator = strings.ToLower(operator)
-	if approve {
-		err = e.accept(ctx, row, operator)
-	} else {
-		if reason == 0 {
-			reason = uint8(chain.ReasonOperator)
-		}
-		err = e.reject(ctx, row, reason, operator)
+	if operator == "" {
+		return nil, ErrOfficerRequired
 	}
+	err = e.claimDecision(ctx, row, operator, approve, reason)
 	if err != nil {
 		return nil, err
 	}
@@ -525,4 +550,87 @@ func (e *NodeEngine) DecideNote(ctx context.Context, operator string, rowID uint
 	writeAudit(ctx, e.A.DB, models.EmbassyAudit{Actor: operator, Action: action, JobRow: row.ID, JobID: *row.JobID,
 		Peer: row.Peer, Result: "queued", Detail: truncate(strings.TrimSpace(note), 500)})
 	return embassydb.NewJobs(e.A.DB).Get(ctx, rowID, models.EmbassyJobIn)
+}
+
+const (
+	cancelIntent = "node-cancel:"
+	acceptIntent = "node-approve"
+	rejectIntent = "node-reject"
+)
+
+// Reserve the decision before contacting the queue. Step resumes an interrupted
+// enqueue with the same (operation, row, attempt) idempotency key.
+func (e *NodeEngine) claimDecision(ctx context.Context, row *models.EmbassyJob, actor string, approve bool, reason uint8) error {
+	intent := rejectIntent
+	if approve {
+		intent = acceptIntent
+		reason = 0
+	} else if reason == 0 {
+		reason = uint8(chain.ReasonOperator)
+	}
+	err := embassydb.NewJobs(e.A.DB).Update(ctx, row, map[string]any{"workflow_id": intent, "decided_by": actor, "reason_code": reason})
+	if errors.Is(err, embassydb.ErrConflict) {
+		return ErrConflict
+	}
+	if err != nil {
+		return err
+	}
+	if approve {
+		return e.accept(ctx, row, actor)
+	}
+	return e.reject(ctx, row, reason, actor)
+}
+
+func (e *NodeEngine) Cancel(ctx context.Context, actor string, id uint) (*models.EmbassyJob, error) {
+	e.outbound.Lock()
+	defer e.outbound.Unlock()
+	row, err := embassydb.NewJobs(e.A.DB).Get(ctx, id, models.EmbassyJobOut)
+	if err != nil {
+		return nil, err
+	}
+	if actor == "" || !strings.EqualFold(row.RequesterWallet, actor) {
+		return nil, ErrNotFound
+	}
+	op, _, _ := pending(row)
+	switch row.State {
+	case models.EmbassyJobCancelled:
+		return row, nil
+	case models.EmbassyJobSubmitted:
+		err = e.setState(ctx, row, StateInput{State: models.EmbassyJobCancelled})
+	case models.EmbassyJobCreating:
+		if strings.HasPrefix(row.WorkflowID, cancelIntent) {
+			return row, nil
+		}
+		err = embassydb.NewJobs(e.A.DB).Update(ctx, row, map[string]any{"workflow_id": cancelIntent + row.WorkflowID})
+	case models.EmbassyJobOpen:
+		if row.JobID == nil {
+			return nil, ErrConflict
+		}
+		jobID, ok := new(big.Int).SetString(*row.JobID, 10)
+		if !ok || e.JobState == nil {
+			return nil, ErrUnavailable
+		}
+		job, readErr := e.JobState(ctx, jobID)
+		if readErr != nil {
+			return nil, ErrUnavailable
+		}
+		if job.State != chain.JobStateOpen && job.State != chain.JobStateCancelled {
+			return nil, ErrConflict
+		}
+		if op == chaintq.JobsOpJobCancel || job.State == chain.JobStateCancelled {
+			return row, nil
+		}
+		if e.Preflight != nil {
+			if err := e.Preflight(ctx, chain.EmbassyGasLimitCancelJob); err != nil {
+				return nil, err
+			}
+		}
+		err = e.queue(ctx, row, chaintq.JobsWriteInput{Op: chaintq.JobsOpJobCancel, JobID: *row.JobID}, 0, nil)
+	default:
+		return nil, ErrConflict
+	}
+	if err != nil {
+		return nil, err
+	}
+	return e.A.loadRow(ctx, id, models.EmbassyJobOut)
 }

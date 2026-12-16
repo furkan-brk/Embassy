@@ -1,44 +1,4 @@
-// lib/model/embassy_models.dart — wire models for the Embassy federation API
-// (docs/mimari/genel/EMBASSY_API.md: node #20, jobs #17/#18, links/policies/audit
-// #18). Every `fromJson` tolerates missing or mistyped fields so a backend that
-// is a version ahead or behind never crashes the screen.
-
-/// Outcome of one embassy call. [data] is set on a 2xx; [code]/[error] carry
-/// the backend's `{"error", "code"}` envelope on failure.
-class EmbassyResult<T> {
-  final T? data;
-  final int statusCode;
-
-  /// Machine-readable error code (`insufficient_gas`, `scope_mismatch`, …).
-  /// Jobs/policies errors have no code — only [error] text.
-  final String? code;
-  final String? error;
-  final String? txHash;
-
-  const EmbassyResult({
-    this.data,
-    required this.statusCode,
-    this.code,
-    this.error,
-    this.txHash,
-  });
-
-  /// Transport failure (timeout, DNS, CORS): no HTTP status at all.
-  const EmbassyResult.transport()
-      : data = null,
-        statusCode = 0,
-        code = null,
-        error = null,
-        txHash = null;
-
-  bool get ok => statusCode >= 200 && statusCode < 300;
-
-  /// 202 — sent, outcome not seen yet (node writes, link writes, decisions).
-  bool get accepted => statusCode == 202;
-  bool get forbidden => statusCode == 403;
-  bool get notFound => statusCode == 404;
-}
-
+// Node job, link and policy payloads.
 String _s(Object? v) => v is String ? v : (v == null ? '' : '$v');
 int _i(Object? v) =>
     v is int ? v : (v is num ? v.toInt() : int.tryParse('$v') ?? 0);
@@ -285,7 +245,7 @@ class EmbassyLinkOpResult {
 // ── Policies / audit ────────────────────────────────────────────────────────
 
 class EmbassyPolicy {
-  static const modes = ['auto', 'approve', 'deny'];
+  static const modes = ['approve', 'deny'];
 
   final int id;
   final String peer;
@@ -307,63 +267,10 @@ class EmbassyPolicy {
         id: _i(j['id']),
         peer: _s(j['peer']).isEmpty ? '*' : _s(j['peer']),
         tool: _s(j['tool']).isEmpty ? '*' : _s(j['tool']),
-        mode: _s(j['mode']),
+        mode: j['mode'] == 'deny' ? 'deny' : 'approve',
         updatedBy: _s(j['updated_by']),
         updatedAt: _t(j['updated_at']),
       );
-}
-
-class EmbassyAuditEntry {
-  final int id;
-  final DateTime? at;
-  final String actor;
-  final String action;
-  final String jobId;
-  final String peer;
-  final String result;
-  final String detail;
-
-  const EmbassyAuditEntry({
-    required this.id,
-    this.at,
-    this.actor = '',
-    this.action = '',
-    this.jobId = '',
-    this.peer = '',
-    this.result = '',
-    this.detail = '',
-  });
-
-  factory EmbassyAuditEntry.fromJson(Map<String, dynamic> j) =>
-      EmbassyAuditEntry(
-        id: _i(j['id']),
-        at: _t(j['at']),
-        actor: _s(j['actor']),
-        action: _s(j['action']),
-        jobId: _s(j['job_id']),
-        peer: _s(j['peer']),
-        result: _s(j['result']),
-        detail: _s(j['detail']),
-      );
-}
-
-class EmbassyAuditPage {
-  final List<EmbassyAuditEntry> entries;
-
-  /// Absent = last page.
-  final int? nextBefore;
-  const EmbassyAuditPage({this.entries = const [], this.nextBefore});
-
-  factory EmbassyAuditPage.fromJson(Map<String, dynamic> j) {
-    final next = j['next_before'];
-    return EmbassyAuditPage(
-      entries: ((j['entries'] as List?) ?? const [])
-          .whereType<Map>()
-          .map((e) => EmbassyAuditEntry.fromJson(_m(e)))
-          .toList(growable: false),
-      nextBefore: next == null ? null : _i(next),
-    );
-  }
 }
 
 /// One page of `GET /jobs`, newest first.
@@ -381,162 +288,7 @@ class EmbassyJobsPage {
           .whereType<Map<String, dynamic>>()
           .map(EmbassyJob.fromJson)
           .toList(growable: false),
-      nextBefore: next == null ? null : _i(next),
+      nextBefore: _i(next) > 0 ? _i(next) : null,
     );
   }
-}
-
-/// `GET /embassy/me` — what the signed-in wallet may do on this node.
-class EmbassyMe {
-  final bool operator;
-  final bool officer;
-  const EmbassyMe({this.operator = false, this.officer = false});
-
-  factory EmbassyMe.fromJson(Map<String, dynamic> j) =>
-      EmbassyMe(operator: j['operator'] == true, officer: j['officer'] == true);
-}
-
-// ── Node ────────────────────────────────────────────────────────────────────
-
-class EmbassyGas {
-  final String balanceWei;
-  final String gasPriceWei;
-  final String level; // ok | low | critical | unknown
-  final String minRecommendedWei;
-  final String criticalWei;
-  final int estimatedActions;
-  final String message;
-
-  const EmbassyGas({
-    this.balanceWei = '',
-    this.gasPriceWei = '',
-    this.level = 'unknown',
-    this.minRecommendedWei = '',
-    this.criticalWei = '',
-    this.estimatedActions = 0,
-    this.message = '',
-  });
-
-  factory EmbassyGas.fromJson(Map<String, dynamic> j) => EmbassyGas(
-        balanceWei: _s(j['balanceWei']),
-        gasPriceWei: _s(j['gasPriceWei']),
-        level: _s(j['level']).isEmpty ? 'unknown' : _s(j['level']),
-        minRecommendedWei: _s(j['minRecommendedWei']),
-        criticalWei: _s(j['criticalWei']),
-        estimatedActions: _i(j['estimatedActions']),
-        message: _s(j['message']),
-      );
-}
-
-class EmbassyLastOp {
-  final String op;
-  final String status; // ok | pending | converged | failed
-  final String txHash;
-  final String errorType;
-  const EmbassyLastOp({
-    this.op = '',
-    this.status = '',
-    this.txHash = '',
-    this.errorType = '',
-  });
-
-  factory EmbassyLastOp.fromJson(Map<String, dynamic> j) => EmbassyLastOp(
-        op: _s(j['op']),
-        status: _s(j['status']),
-        txHash: _s(j['tx_hash']),
-        errorType: _s(j['error_type']),
-      );
-}
-
-class EmbassyNode {
-  final String address;
-  final bool registered;
-  final String displayName;
-  final String blobEndpoint;
-  final int keyVersion;
-  final int chainKeyVersion;
-  final bool keyMismatch;
-  final String keyMismatchReason;
-  final bool compromised;
-  final bool chainReadable;
-  final String chainError;
-  final DateTime? keyCheckedAt;
-  final EmbassyGas gas;
-  final EmbassyLastOp? lastOp;
-  final List<String> warnings;
-  final String privacyNotice;
-
-  const EmbassyNode({
-    this.address = '',
-    this.registered = false,
-    this.displayName = '',
-    this.blobEndpoint = '',
-    this.keyVersion = 0,
-    this.chainKeyVersion = 0,
-    this.keyMismatch = false,
-    this.keyMismatchReason = '',
-    this.compromised = false,
-    this.chainReadable = true,
-    this.chainError = '',
-    this.keyCheckedAt,
-    this.gas = const EmbassyGas(),
-    this.lastOp,
-    this.warnings = const [],
-    this.privacyNotice = '',
-  });
-
-  factory EmbassyNode.fromJson(Map<String, dynamic> j) {
-    final lastOp = j['lastOp'];
-    return EmbassyNode(
-      address: _s(j['address']),
-      registered: _b(j['registered']),
-      displayName: _s(j['displayName']),
-      blobEndpoint: _s(j['blobEndpoint']),
-      keyVersion: _i(j['keyVersion']),
-      chainKeyVersion: _i(j['chainKeyVersion']),
-      keyMismatch: _b(j['keyMismatch']),
-      keyMismatchReason: _s(j['keyMismatchReason']),
-      compromised: _b(j['compromised']),
-      // Absent → assume readable; only an explicit false raises the banner.
-      chainReadable:
-          j['chainReadable'] is bool ? j['chainReadable'] as bool : true,
-      chainError: _s(j['chainError']),
-      keyCheckedAt: _t(j['keyCheckedAt']),
-      gas: EmbassyGas.fromJson(_m(j['gas'])),
-      lastOp: lastOp is Map ? EmbassyLastOp.fromJson(_m(lastOp)) : null,
-      warnings: _sl(j['warnings']) ?? const [],
-      privacyNotice: _s(j['privacyNotice']),
-    );
-  }
-
-  bool get lastOpPending => lastOp?.status == 'pending';
-}
-
-/// Node write response (`WriteResult`).
-class EmbassyNodeWrite {
-  final String op;
-  final String status; // ok | converged | pending
-  final String txHash;
-  final String note;
-  final EmbassyNode? node;
-  const EmbassyNodeWrite({
-    this.op = '',
-    this.status = '',
-    this.txHash = '',
-    this.note = '',
-    this.node,
-  });
-
-  factory EmbassyNodeWrite.fromJson(Map<String, dynamic> j) {
-    final node = j['node'];
-    return EmbassyNodeWrite(
-      op: _s(j['op']),
-      status: _s(j['status']),
-      txHash: _s(j['txHash']),
-      note: _s(j['note']),
-      node: node is Map ? EmbassyNode.fromJson(_m(node)) : null,
-    );
-  }
-
-  bool get pending => status == 'pending';
 }

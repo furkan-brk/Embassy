@@ -7,6 +7,8 @@
 // Reuses Agent Tale Settings layout primitives (FormSection, SettingsRow,
 // FormActionBar, ToggleSwitch, AppDropdown, AppTextField, AppDialog) from
 // agent_tale_core with zero GetX / ApiService coupling.
+import 'dart:async';
+
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
@@ -14,6 +16,7 @@ import '../../../model/node/node_models.dart';
 import '../../../model/node/node_settings_models.dart';
 import '../../../service/node/node_api_settings.dart';
 import '../../widget/node/embassy_error_note.dart';
+import '../../widget/node/node_registry_settings.dart';
 import '../../widget/node/node_scope.dart';
 import '../../widget/node/node_settings_widgets.dart';
 
@@ -42,6 +45,13 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
   String _defaultDataClass = 'auto';
   bool _pushEnabled = true;
 
+  StreamSubscription<NodeEvent>? _sub;
+  StreamSubscription<void>? _reconnect;
+  Future<void> _reloadIdentity() async {
+    final result = await NodeScope.of(context).session.api.nodeIdentity();
+    if (mounted) setState(() => _identity = result);
+  }
+
   bool _loaded = false;
   bool _saving = false;
   bool _testing = false;
@@ -57,11 +67,18 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
     super.didChangeDependencies();
     if (_loaded) return;
     _loaded = true;
+    final stream = NodeScope.of(context).events;
+    _sub = stream.events
+        .where((e) => e.type == 'node.governance')
+        .listen((_) => _reloadIdentity());
+    _reconnect = stream.reconnected.listen((_) => _reloadIdentity());
     _loadAll();
   }
 
   @override
   void dispose() {
+    _sub?.cancel();
+    _reconnect?.cancel();
     _baseUrl.dispose();
     _model.dispose();
     _cidrs.dispose();
@@ -575,6 +592,11 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
                   ],
                 ),
               ),
+              if (canEdit && _identity?.data != null)
+                NodeRegistrySettings(
+                  identity: _identity!.data!,
+                  onRefresh: _reloadIdentity,
+                ),
               NodeOfficersPreviewSection(
                 officers: _officers,
                 identity: _identity,

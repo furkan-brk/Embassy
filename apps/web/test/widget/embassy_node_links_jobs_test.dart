@@ -307,6 +307,81 @@ void main() {
   // ── 2. Widget & E2E Flow Tests ────────────────────────────────────────────
 
   group('NodeLinksJobsScreen (F-UI-16, K-14)', () {
+    testWidgets('Outbox loads details on demand, pages and cancels', (t) async {
+      final open = {..._outboundCompletedJob(id: 10), 'state': 'open'}
+        ..remove('result');
+      var cancelled = false;
+      final app = await _pumpLinksJobs(
+        t,
+        (r) async {
+          switch (r.url.path) {
+            case '/api/v1/links':
+              return _j({'links': []});
+            case '/api/v1/jobs':
+              if (r.url.queryParameters['before'] == '12') {
+                return _j({
+                  'jobs': [open],
+                });
+              }
+              return _j({
+                'jobs': [_outboundCompletedJob()..remove('result')],
+                'next_before': 12,
+              });
+            case '/api/v1/jobs/12':
+              return _j({'job': _outboundCompletedJob()});
+            case '/api/v1/jobs/10':
+              return _j({'job': open});
+            case '/api/v1/jobs/10/cancel':
+              cancelled = true;
+              return _j({'status': 'open'});
+            default:
+              return _j({}, 404);
+          }
+        },
+        initialTab: 1,
+      );
+      expect(app.requests.where((r) => r.url.path.endsWith('/12')), isEmpty);
+      await t.tap(find.text('wms/stock_read'));
+      await _frames(t);
+      expect(find.textContaining('42'), findsWidgets);
+      await t.tap(find.text('Load more'));
+      await _frames(t);
+      await t.tap(find.text('wms/stock_read').last);
+      await _frames(t);
+      await t.tap(find.text('Cancel job'));
+      await _frames(t);
+      await t.tap(find.text('Cancel job').last);
+      await _frames(t);
+      expect(cancelled, isTrue);
+    });
+
+    testWidgets('Only Operator can save a deny rule and auto is absent',
+        (t) async {
+      final app = await _pumpLinksJobs(t, (r) async {
+        if (r.url.path == '/api/v1/policies') {
+          if (r.method == 'PUT') return _j({'policy': jsonDecode(r.body)});
+          return _j({
+            'policies': [
+              {'id': 1, 'peer': '*', 'tool': 'tools/echo', 'mode': 'deny'},
+            ],
+          });
+        }
+        return _j({'links': [], 'jobs': []});
+      });
+      await t.tap(find.text('Policies'));
+      await _frames(t);
+      expect(find.text('Run automatically'), findsNothing);
+      await t.tap(find.text('tools/echo'));
+      await _frames(t);
+      await t.tap(find.text('Save rule'));
+      await _frames(t);
+      final req = app.requests.singleWhere((r) => r.method == 'PUT');
+      expect(
+        jsonDecode(req.body),
+        {'peer': '*', 'tool': 'tools/echo', 'mode': 'deny'},
+      );
+    });
+
     testWidgets('Adım 1: Operator lists, accepts & proposes tool links + SSE',
         (t) async {
       final sse = StreamController<List<int>>();

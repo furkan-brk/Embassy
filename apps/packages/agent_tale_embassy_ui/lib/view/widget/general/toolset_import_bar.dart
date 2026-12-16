@@ -1225,15 +1225,12 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
                       subtitle: subtitle,
                     );
                   }
-                  return CheckboxListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    controlAffinity: ListTileControlAffinity.leading,
+                  return AppCheckboxRow(
                     value: on,
                     onChanged: _busy
                         ? null
                         : (v) => setState(
-                              () => v == true
+                              () => v
                                   ? _selectedTools.add(tool.name)
                                   : _selectedTools.remove(tool.name),
                             ),

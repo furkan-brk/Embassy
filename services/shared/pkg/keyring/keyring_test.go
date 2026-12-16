@@ -344,9 +344,7 @@ func TestWalletScalarWipedAfterUse(t *testing.T) {
 	}
 }
 
-// RotateKeys (SDD Table 35) is declared but not implemented yet: it must not
-// pretend to rotate.
-func TestVault_RotateKeysNotImplemented(t *testing.T) {
+func TestVault_RotateKeys(t *testing.T) {
 	ctx := context.Background()
 	v := Open(filepath.Join(t.TempDir(), "k.vault"))
 	if _, err := v.RotateKeys(ctx, embassyports.RotationScheduled); !errors.Is(err, embassyports.ErrSealed) {
@@ -355,7 +353,35 @@ func TestVault_RotateKeysNotImplemented(t *testing.T) {
 	if err := v.Create(ctx, []byte("correct horse battery")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := v.RotateKeys(ctx, embassyports.RotationCompromised); !errors.Is(err, embassyports.ErrNotImplemented) {
+	wallet, _ := v.Address()
+	old, _ := v.PublicKey(embassyports.PurposeEnvelope)
+	if err := v.EnsureArchive(); err != nil {
+		t.Fatal(err)
+	}
+	sealed, err := v.Archive([]byte("verified"), []byte("report"), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := v.RotateKeys(ctx, embassyports.RotationScheduled); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := v.Envelope(1, nil); err != nil || string(got) != string(old) {
+		t.Fatal("grace key missing")
+	}
+	if _, err := v.RotateKeys(ctx, embassyports.RotationCompromised); err != nil {
 		t.Fatalf("unsealed: %v", err)
+	}
+	v.Lock()
+	if err := v.UnsealNodeKey(ctx, []byte("correct horse battery")); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := v.Address(); got != wallet {
+		t.Fatal("changed wallet")
+	}
+	if _, err := v.Envelope(2, nil); err == nil {
+		t.Fatal("revoked key survived restart")
+	}
+	if plain, err := v.Archive(sealed, []byte("report"), true); err != nil || string(plain) != "verified" {
+		t.Fatal("archive lost")
 	}
 }

@@ -53,7 +53,39 @@ Host portları yalnız `127.0.0.1`'e bağlanır:
 
 Adresi sabitlemek için başlatmadan önce `EMBASSY_NODE_URL=https://localhost:8443` değerini ortamda veya repo kökündeki `.env` dosyasında tanımlayın. Ortam değişkeni önceliklidir. Doğrudan Flutter kullanıyorsanız `--dart-define=EMBASSY_NODE_URL=https://localhost:8443` ekleyin. Yayın iş akışı aynı adlı GitHub Actions değişkenini kullanır. Bu değer web derlemesinde okunabilir ve değişiklikten sonra yeniden derleme gerekir.
 
-**Platform işlemleri** bağlantısı eski paneli `/embassy/platform` adresinde açar. **Düğüm paneli** bağlantısıyla geri dönebilirsiniz. Elle girilen adres ve düğüm oturumu yalnızca bu bölüm açıkken bellekte tutulur. `lib/main_embassy.dart` ile bağımsız çalıştırılan panel ise adres belirtilmediğinde kendi sunucusuna bağlanır.
+Elle girilen adres ve düğüm oturumu yalnızca bu bölüm açıkken bellekte tutulur. `lib/main_embassy.dart` ile bağımsız çalıştırılan panel ise adres belirtilmediğinde kendi sunucusuna bağlanır.
+
+### Bağlantılar, işler ve ayarlar
+
+Düğümde uzak işleri açmak için federasyon ayarlarına ek olarak `EMBASSY_JOBS_ADDRESS` ve düğüme özel, kalıcı `EMBASSY_KEY_ENCRYPTION_KEY` gerekir. Anahtarı gizli tutun ve tarayıcı derlemesine eklemeyin. Platform iş geçmişi düğüme aktarılmaz.
+
+1. **Bağlantılar ve İşler** içinde Operator olarak eşleşmiş düğüme araç kapsamı önerin. Eksik kapsamı tamamlarken doğru yönü ve kapsam türünü seçin. Düğüm, araç listesinin özetini zincir kaydıyla karşılaştırır ve eşleşmeyen listeyi reddeder.
+2. **Politikalar** sekmesinde eş adresini ve `araç_seti/araç` adını girin. `*` tüm eşleri veya araçları kapsar. Eşleşen herhangi bir ret kuralı önceliklidir. Diğer işler Officer imzasını bekler. Düğüm iş motoru açılırken eski `auto` kayıtları `approve` olur.
+3. Gönderilen işin ayrıntısından sonucu okuyun veya henüz kabul edilmemiş işi iptal edin. Yalnızca kendi cüzdanınızla gönderdiğiniz işler gösterilir. Daha eski işlere liste sonundan erişebilirsiniz. Gelen işi kabul etmek veya reddetmek için alıcı düğümün yetkili Officer cüzdanıyla kararı imzalayın.
+4. **Ayarlar** içinde Operator olarak kayıt durumunu, bakiyeyi ve anahtar sürümünü kontrol edin. Kurum adını veya HTTPS blob adresini güncelleyebilirsiniz. Kaydı sonlandırmak için düğüm adresini doğrulayın. Officer yönetimi ve acil dondurma Owner yetkisindedir. İşlemleri denetim günlüğünden takip edin.
+
+Kasa, veritabanı ve gelen rapor dizinini birlikte yedekleyin. Normal yenileme eski X25519 anahtarını `EMBASSY_KEY_GRACE` (varsayılan 24 saat) ve `EMBASSY_BLOB_TTL` (varsayılan 168 saat) toplamı boyunca saklar. Acil yenileme kullanılan sürümü hemen iptal eder. Cüzdan ve bağlantılar korunur. Doğrulanmış raporlar ayrı arşiv anahtarıyla şifrelenir. Eski raporun saklama süresi ilk gelişinden itibaren hesaplanır. Yeniden başlatma sonrasında kasayı açın ve bekleyen işlemi denetim günlüğünden izleyin.
+
+### İki düğümlü yerel kabul testi
+
+Bağımlılıkları kurulu `contracts` dizininde temiz bir yerel zincir başlatın.
+
+```powershell
+npx hardhat node --hostname 127.0.0.1 --port 18675
+```
+
+İkinci terminalde yine `contracts` dizininden çalıştırın. Betik 31337 numaralı yerel zincire sözleşmeleri kurar. Testler geçici kasalar ve geçici veritabanları kullanır.
+
+```powershell
+$env:HARDHAT_RPC_URL = 'http://127.0.0.1:18675'
+npx hardhat run scripts/deploy-embassy-local.js --network localhost
+Set-Location ../services
+$env:EMBASSY_HARDHAT_RPC = $env:HARDHAT_RPC_URL
+$env:EMBASSY_REGISTRY_ADDRESS = '0x5FbDB2315678afecb367f032d93F642f64180aa3'
+$env:EMBASSY_JOBS_ADDRESS = '0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512'
+$env:EMBASSY_AGREEMENTS_ADDRESS = '0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0'
+go test ./mcpbase-service/cmd/mcpbase -run 'TestHardhat_(NodeJobsAndRotation|FederationAgreementLifecycle)' -count=1 -v
+```
 
 ### Düğümün başlangıç ayarları
 
