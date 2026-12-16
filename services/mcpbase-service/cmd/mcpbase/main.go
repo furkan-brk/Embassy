@@ -78,8 +78,9 @@ import (
 
 // runnerVersion is reported to the platform on every sync (X-Runner-Version)
 // and surfaced back through McpBase.RunnerVersion for the TUI/web "runner
-// connected" indicator.
-const runnerVersion = "mcpbase-embassy/0.1"
+// connected" indicator. Derived from gateway.NodeVersion so the node binary,
+// /health, and the Android Embassy Approver APK stay aligned (F-MOB-04).
+var runnerVersion = "mcpbase-embassy/" + gateway.NodeVersion
 
 const (
 	maxRequestBody  = 2 << 20   // 2 MiB inbound JSON-RPC body

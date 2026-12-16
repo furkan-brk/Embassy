@@ -56,6 +56,7 @@ func (f PushAlertSinkFunc) SendHealthPush(ctx context.Context, component string,
 // GET /api/v1/health (F-GW-06 §3).
 type NodeHealthReport struct {
 	Status       HealthStatus `json:"status"`
+	Version      string       `json:"version,omitempty"`
 	DB           HealthStatus `json:"db"`
 	RPC          HealthStatus `json:"rpc"`
 	LLM          HealthStatus `json:"llm"`
@@ -77,6 +78,9 @@ func (r NodeHealthReport) ToMap() map[string]any {
 		"chain_worker": string(r.ChainWorker),
 		"listener_lag": string(r.ListenerLag),
 		"checked_at":   r.CheckedAt,
+	}
+	if r.Version != "" {
+		m["version"] = r.Version
 	}
 	if len(r.ActiveAlarms) > 0 {
 		m["active_alarms"] = r.ActiveAlarms
@@ -383,6 +387,7 @@ func (hm *HealthMonitor) snapshotLocked() NodeHealthReport {
 
 	return NodeHealthReport{
 		Status:       overall,
+		Version:      NodeVersion,
 		DB:           hm.trackers[ComponentDB].current,
 		RPC:          hm.trackers[ComponentRPC].current,
 		LLM:          hm.trackers[ComponentLLM].current,

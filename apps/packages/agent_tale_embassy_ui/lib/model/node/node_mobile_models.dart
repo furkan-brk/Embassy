@@ -1,7 +1,19 @@
 // Models and QR payload parser for the Embassy Mobile Approver (EPIC 9,
-// F-MOB-01): 5-minute single-use pairing codes, TLS certificate SHA-256
-// pinning metadata, paired device records, and persisted mobile binding.
+// F-MOB-01..04): 5-minute single-use pairing codes, TLS certificate SHA-256
+// pinning metadata, paired device records, persisted mobile binding, and
+// node-aligned app version metadata.
 import 'dart:convert';
+
+/// Canonical Embassy node version mirrored from `services/mcpbase-service/VERSION`
+/// so the mobile APK's `versionName` stays locked to the node release (F-MOB-04).
+const kEmbassyNodeVersion = '0.1.0';
+
+/// Runtime mobile app version injected at release build time via
+/// `--dart-define=EMBASSY_APP_VERSION=...` (defaults to [kEmbassyNodeVersion]).
+const kEmbassyMobileAppVersion = String.fromEnvironment(
+  'EMBASSY_APP_VERSION',
+  defaultValue: kEmbassyNodeVersion,
+);
 
 /// Normalizes a SHA-256 certificate fingerprint (stripping optional `sha256:`
 /// prefix and `:` / `-` / whitespace separators) into a lowercase 64-character
