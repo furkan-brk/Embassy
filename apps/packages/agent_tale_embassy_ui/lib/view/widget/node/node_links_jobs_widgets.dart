@@ -16,6 +16,7 @@ import '../embassy/embassy_shared.dart';
 import 'node_agreement_widgets.dart';
 import 'node_expandable_section.dart';
 import 'node_scope.dart';
+import 'node_link_terms.dart';
 import 'sign_summary_sheet.dart';
 
 /// Maps a [LinkAction] enum value from `embassy_logic.dart` to the node API
@@ -104,7 +105,9 @@ class NodeLinkRow extends StatelessWidget {
                   link.hasPending ? link.pending : link.state,
                 ),
               ),
-              if (link.version > 0)
+              if(link.agreedTerms!=null) LinkTermsSummary(link.agreedTerms!,remaining:link.remaining,nextAt:link.nextAt),
+ if(link.pendingTerms!=null)LinkTermsSummary(link.pendingTerms!),
+ if (link.version > 0)
                 Text('v${link.version}', style: context.type.monoMicro),
             ],
           ),
@@ -182,7 +185,8 @@ class _NodeLinkScopeDialogState extends State<NodeLinkScopeDialog> {
     super.dispose();
   }
 
-  bool get _allowEmpty =>
+  final _editor=GlobalKey<LinkTermsEditorState>();
+ bool get _allowEmpty =>
       widget.action == LinkAction.grant ||
       widget.action == LinkAction.accept ||
       widget.action == LinkAction.acceptCounter;
@@ -194,8 +198,10 @@ class _NodeLinkScopeDialogState extends State<NodeLinkScopeDialog> {
       setState(() => _error = issue);
       return;
     }
-    Navigator.of(context).pop(
+    if(_editor.currentState?.validate()==false)return;
+ Navigator.of(context).pop(
       (
+        terms:widget.action==LinkAction.counter?_editor.currentState?.terms:widget.link.pendingTerms,
         tools: parsed.tools,
         kind: widget.action == LinkAction.attachScope ? _kind : ''
       ),
@@ -216,7 +222,12 @@ class _NodeLinkScopeDialogState extends State<NodeLinkScopeDialog> {
             style: context.type.small,
           ),
           const Gap(AppSpacing.x12),
-          if (widget.action == LinkAction.attachScope) ...[
+          if(widget.link.pendingTerms!=null)...[
+ LinkTermsSummary(widget.link.pendingTerms!),
+ SelectableText(widget.link.pendingScopeHash,style:context.type.monoSmall),
+ if(widget.action==LinkAction.counter)LinkTermsEditor(key:_editor,initial:widget.link.pendingTerms,required:true),
+ ],
+ if (widget.action == LinkAction.attachScope) ...[
             EmbassyDropdown<String>(
               label: l.embassyScopeKindLabel,
               value: _kind,

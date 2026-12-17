@@ -118,7 +118,7 @@ func (p *Ports) routeAvailable(path string) bool {
 		return p.Node != nil
 	case "mcp":
 		return p.MCPAdmin != nil
-	case "peers", "directory", "links", "jobs", "policies":
+	case "peers", "directory", "links", "links-v2", "jobs", "policies":
 		return p.Federation != nil
 	case "templates":
 		return p.Agreement != nil
@@ -786,6 +786,42 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 12. FEDERATION LINKS & JOBS (§6.1)
+	if id, ok := extractSingleParam("/api/v1/links-v2/{id}/capabilities", cleanPath); ok && method == http.MethodGet {
+		port, ok := dr.ports.Federation.(interface {
+			LinkCapabilities(context.Context, string) (map[string]any, error)
+		})
+		if !ok {
+			WriteCatalogError(w, r, ErrCodeServiceUnavailable)
+			return
+		}
+		res, err := port.LinkCapabilities(r.Context(), id)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if method == http.MethodPost && (cleanPath == "/api/v1/links-v2" || strings.HasPrefix(cleanPath, "/api/v1/links-v2/")) {
+		id, decision := extractSingleParam("/api/v1/links-v2/{id}/decision", cleanPath)
+		if !decision && cleanPath != "/api/v1/links-v2" {
+			http.NotFound(w, r)
+			return
+		}
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		if body["terms"] == nil {
+			WriteCatalogError(w, r, ErrCodeBadRequest)
+			return
+		}
+		var res map[string]any
+		var err error
+		if decision {
+			res, err = dr.ports.Federation.DecideLink(r.Context(), actor, id, body)
+		} else {
+			res, err = dr.ports.Federation.CreateLink(r.Context(), actor, body)
+		}
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
 	if cleanPath == "/api/v1/links" {
 		if method == http.MethodGet {
 			res, err := dr.ports.Federation.ListLinks(r.Context())

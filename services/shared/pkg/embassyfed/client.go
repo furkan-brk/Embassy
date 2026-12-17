@@ -269,3 +269,33 @@ func OutboxHandler(c *Client, onAck func(ctx context.Context, peer string, env E
 		return nil
 	}
 }
+
+// LinkCapabilities uses the same signed peer transport and trusted endpoint as scope fetches.
+func (c *Client) LinkCapabilities(ctx context.Context, endpoint string, peer common.Address) ([]string, error) {
+	resp, raw, err := c.do(ctx, http.MethodGet, endpoint, "/peer/v1/link-capabilities", nil)
+	if err != nil {
+		return nil, err
+	}
+	var out struct {
+		Node  string
+		V2    bool `json:"link_scope_v2"`
+		Tools []string
+	}
+	if resp.StatusCode != http.StatusOK || json.Unmarshal(raw, &out) != nil || !out.V2 || !common.IsHexAddress(out.Node) || common.HexToAddress(out.Node) != peer {
+		return nil, errors.New("link_scope_v2 unavailable")
+	}
+	return out.Tools, nil
+}
+
+func (c *Client) FetchTerms(ctx context.Context, endpoint string, from, to common.Address, hash string) (json.RawMessage, error) {
+	path := "/peer/v1/links/" + from.Hex() + "/" + to.Hex() + "/scope"
+	resp, raw, err := c.doQuery(ctx, endpoint, path, "hash="+strings.TrimPrefix(hash, "0x"))
+	if err != nil {
+		return nil, err
+	}
+	var out struct{ Terms json.RawMessage }
+	if resp.StatusCode != http.StatusOK || json.Unmarshal(raw, &out) != nil {
+		return nil, errors.New("invalid scope response")
+	}
+	return out.Terms, nil
+}

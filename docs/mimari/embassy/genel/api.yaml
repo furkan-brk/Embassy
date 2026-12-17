@@ -844,6 +844,81 @@ paths:
       responses:
         "200":
           description: Removed from Lore
+  /api/v1/links-v2/{id}/capabilities:
+    get:
+      operationId: link_capabilities
+      summary: Read the paired node’s shareable tools and v2 support
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: Read the paired node’s shareable tools and v2 support
+  /api/v1/links-v2:
+    post:
+      operationId: link_propose_v2
+      summary: Propose a tool scope with a rolling hourly limit and UTC expiry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tools, terms]
+              properties:
+                peer: {type: string}
+                decision: {type: string, enum: [accept, accept_counter, counter]}
+                tools: {type: array, items: {type: string}}
+                terms:
+                  type: object
+                  required: [v, callsPerHour, validUntil]
+                  properties:
+                    v: {type: integer, enum: [2]}
+                    callsPerHour: {type: integer, minimum: 1}
+                    validUntil: {type: integer, format: int64, description: Exclusive UTC Unix second}
+      responses:
+        "200":
+          description: Propose a tool scope with a rolling hourly limit and UTC expiry
+  /api/v1/links-v2/{id}/decision:
+    post:
+      operationId: link_decision_v2
+      summary: Review or counter the exact versioned scope
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tools, terms]
+              properties:
+                peer: {type: string}
+                decision: {type: string, enum: [accept, accept_counter, counter]}
+                tools: {type: array, items: {type: string}}
+                terms:
+                  type: object
+                  required: [v, callsPerHour, validUntil]
+                  properties:
+                    v: {type: integer, enum: [2]}
+                    callsPerHour: {type: integer, minimum: 1}
+                    validUntil: {type: integer, format: int64, description: Exclusive UTC Unix second}
+      responses:
+        "200":
+          description: Review or counter the exact versioned scope
+  /api/v1/node/overview:
+    get:
+      operationId: node_overview
+      summary: Read operational node counts
+      responses:
+        "200":
+          description: Read operational node counts
+  /api/v1/assignments:
+    get:
+      operationId: assignment_list
+      summary: Read the local assignments and runner settings
+      responses:
+        "200":
+          description: Read the local assignments and runner settings
   /api/v1/links:
     get:
       operationId: links_list

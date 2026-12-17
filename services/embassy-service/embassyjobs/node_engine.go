@@ -404,7 +404,12 @@ func (e *NodeEngine) stepIn(ctx context.Context, row *models.EmbassyJob) error {
 		}
 		return e.fetchPayload(ctx, row, evs)
 	case models.EmbassyJobWaitingApproval:
-		if row.WorkflowID == acceptIntent {
+ if row.QuotaAt==nil && op=="" {
+ t,err:=e.A.jobTerms(ctx,row)
+ if err!=nil{return err}
+ if t!=nil && e.now().Unix()>=t.ValidUntil{return e.reject(ctx,row,uint8(chain.ReasonLink),row.DecidedBy)}
+ }
+ if row.WorkflowID == acceptIntent {
 			return e.accept(ctx, row, row.DecidedBy)
 		}
 		if row.WorkflowID == rejectIntent {
@@ -489,7 +494,10 @@ func (e *NodeEngine) fetchPayload(ctx context.Context, row *models.EmbassyJob, e
 }
 
 func (e *NodeEngine) accept(ctx context.Context, row *models.EmbassyJob, operator string) error {
-	return e.queue(ctx, row, chaintq.JobsWriteInput{Op: chaintq.JobsOpJobAccept, JobID: *row.JobID}, 0,
+	reason,err:=e.A.reserve(ctx,row,e.now)
+ if err!=nil{return err}
+ if reason!=0{return e.reject(ctx,row,reason,operator)}
+ return e.queue(ctx, row, chaintq.JobsWriteInput{Op: chaintq.JobsOpJobAccept, JobID: *row.JobID}, 0,
 		map[string]any{"state": models.EmbassyJobAccepted, "decided_by": operator})
 }
 

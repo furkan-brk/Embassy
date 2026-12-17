@@ -13,14 +13,16 @@ extension NodeLinksJobsApi on NodeApi {
         parse: (j) => EmbassyLinks.fromJson(NodeApi.map(j)),
       );
 
-  Future<NodeResult<EmbassyLinkOpResult>> createLink({
+  Future<NodeResult<Map<String,dynamic>>> linkCapabilities(String peer)=>send('GET','/api/v1/links-v2/${Uri.encodeComponent(peer)}/capabilities',parse:NodeApi.map);
+ Future<NodeResult<EmbassyLinkOpResult>> createLink({
+ LinkTerms? terms,
     required String peer,
     required List<String> tools,
   }) =>
       send(
         'POST',
-        '/api/v1/links',
-        body: {'peer': peer, 'tools': tools},
+        terms==null?'/api/v1/links':'/api/v1/links-v2',
+ body:{'peer':peer,'tools':tools,if(terms!=null)'terms':terms.toJson()},
         parse: (j) {
           final m = NodeApi.map(j);
           final inner = m['link'] is Map<String, dynamic>
@@ -34,15 +36,15 @@ extension NodeLinksJobsApi on NodeApi {
   /// `decision` is one of `accept`, `counter`, `accept_counter`, `reject`.
   Future<NodeResult<EmbassyLinkOpResult>> decideLink({
     required String peer,
-    required String decision,
+    required String decision, LinkTerms? terms,
     List<String> tools = const [],
     String direction = '',
   }) =>
       send(
         'POST',
-        '/api/v1/links/${Uri.encodeComponent(peer)}/decision',
+        '/api/v1/${terms==null?'links':'links-v2'}/${Uri.encodeComponent(peer)}/decision',
         body: {
-          'decision': decision,
+          'decision': decision, if(terms!=null)'terms':terms.toJson(),
           if (tools.isNotEmpty) 'tools': tools,
           if (direction.isNotEmpty) 'direction': direction,
         },

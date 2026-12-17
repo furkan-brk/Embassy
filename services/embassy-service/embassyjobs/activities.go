@@ -305,6 +305,7 @@ func (a *Activities) setJobState(ctx context.Context, in StateInput) error {
 		return nil // first terminal verdict wins (replays, late signals)
 	}
 	fields := map[string]any{"state": in.State}
+ if in.State==models.EmbassyJobRejected || in.State==models.EmbassyJobCancelled || in.Error=="acceptJob failed" { fields["quota_at"]=nil }
 	if in.ChainState != "" {
 		fields["chain_state"] = in.ChainState
 	}

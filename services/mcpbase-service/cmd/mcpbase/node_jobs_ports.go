@@ -2,9 +2,12 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/agenttale/embassy-service/embassyjobs"
 	"github.com/agenttale/mcpbase-service/gateway"
@@ -93,6 +96,24 @@ func (p *fedPorts) ListLinks(ctx context.Context) (map[string]any, error) {
 	if err != nil {
 		return nil, jobsError(err)
 	}
+	if j.node != nil {
+		ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		defer cancel()
+		for i := range views {
+			v := &views[i]
+			if v.PendingScopeHash == "" || v.PendingTools != nil || v.OfferedBy != v.Peer {
+				continue
+			}
+			endpoint, err := j.peer(ctx, v.Peer)
+			if err != nil {
+				continue
+			}
+			doc, err := j.node.peerClient.FetchTerms(ctx, endpoint, common.HexToAddress(v.FromNode), common.HexToAddress(v.ToNode), v.PendingScopeHash)
+			if err == nil && len(doc) > 0 {
+				v.PendingTools, v.PendingTerms, _ = embassyjobs.DecodeScope(string(doc), v.PendingScopeHash)
+			}
+		}
+	}
 	return map[string]any{"self": j.links.Self.Hex(), "links": views}, nil
 }
 
@@ -110,7 +131,12 @@ func (p *fedPorts) CreateLink(ctx context.Context, actor string, req map[string]
 	if pl, err := p.svc.Peer(ctx, peer); err != nil || pl.TrustState != embassyfed.TrustTrusted {
 		return nil, gateway.NewCatalogError(gateway.ErrCodePeerUntrusted, "pair with the node before proposing a link")
 	}
-	res, err := j.links.Do(ctx, actor, chaintq.LinkOpPropose, peer, embassyjobs.LinkRequest{Tools: strList(req, "tools")})
+	tools := strList(req, "tools")
+	terms, err := p.terms(ctx, peer, req, tools, true)
+	if err != nil {
+		return nil, err
+	}
+	res, err := j.links.Do(ctx, actor, chaintq.LinkOpPropose, peer, embassyjobs.LinkRequest{Tools: tools, Terms: terms})
 	if err != nil {
 		return nil, jobsError(err)
 	}
@@ -143,7 +169,11 @@ func (p *fedPorts) DecideLink(ctx context.Context, actor, peer string, req map[s
 			return nil, err
 		}
 	}
-	res, err := j.links.Do(ctx, actor, op, peer, embassyjobs.LinkRequest{Tools: tools, Direction: str(req, "direction")})
+	terms, err := p.terms(ctx, peer, req, tools, op == chaintq.LinkOpAcceptCounter)
+	if err != nil {
+		return nil, err
+	}
+	res, err := j.links.Do(ctx, actor, op, peer, embassyjobs.LinkRequest{Terms: terms, Tools: tools, Direction: str(req, "direction")})
 	if err != nil {
 		return nil, jobsError(err)
 	}
@@ -404,4 +434,50 @@ func (p *fedPorts) DeletePolicy(ctx context.Context, actor string, id uint) (map
 	}
 	err = (&embassyjobs.PolicyService{DB: j.jobs.DB}).Delete(ctx, actor, id)
 	return map[string]any{"deleted": err == nil}, jobsError(err)
+}
+
+func (p *fedPorts) LinkCapabilities(ctx context.Context, peer string) (map[string]any, error) {
+	j, err := p.jobsOn()
+	if err != nil {
+		return nil, err
+	}
+	if j.node == nil || !common.IsHexAddress(peer) {
+		return nil, gateway.ErrBadRequest
+	}
+	record, err := p.svc.Peer(ctx, peer)
+	if err != nil || record.TrustState != embassyfed.TrustTrusted {
+		return nil, gateway.NewCatalogError(gateway.ErrCodePeerUntrusted, "untrusted peer")
+	}
+	tools, err := j.node.peerClient.LinkCapabilities(ctx, record.Endpoint, common.HexToAddress(peer))
+	if err != nil {
+		return map[string]any{"link_scope_v2": false}, nil
+	}
+	return map[string]any{"link_scope_v2": true, "tools": tools, "local": j.node.shareable()}, nil
+}
+func (p *fedPorts) terms(ctx context.Context, peer string, req map[string]any, tools []string, out bool) (*embassyjobs.LinkTerms, error) {
+	if req["terms"] == nil {
+		return nil, nil
+	}
+	raw, err := json.Marshal(req["terms"])
+	var t embassyjobs.LinkTerms
+	if err != nil || json.Unmarshal(raw, &t) != nil || t.V != 2 {
+		return nil, gateway.ErrBadRequest
+	}
+	cap, err := p.LinkCapabilities(ctx, peer)
+	if err != nil {
+		return nil, err
+	}
+	if cap["link_scope_v2"] != true {
+		return nil, gateway.NewCatalogError(gateway.ErrCodeConflict, "link_scope_v2 unavailable")
+	}
+	allowed := cap["tools"].([]string)
+	if !out {
+		allowed = cap["local"].([]string)
+	}
+	for _, tool := range tools {
+		if !slices.Contains(allowed, tool) {
+			return nil, gateway.NewCatalogError(gateway.ErrCodeToolDenied, "not shareable")
+		}
+	}
+	return &t, nil
 }

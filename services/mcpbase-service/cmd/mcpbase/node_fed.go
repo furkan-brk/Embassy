@@ -256,7 +256,7 @@ func (n *nodeAPI) startFederation(ctx context.Context) error {
 	n.fed = svc
 	n.peerClient = client
 	n.peerServer = embassyfed.NewServer(embassyfed.ServerConfig{DB: n.db, Registry: cs.reader, API: svc, Self: self,
-		ScopeList: scopeList(n.db)})
+		LinkCatalog: n.linkCatalog, ScopeDocument: n.scopeDocument, ScopeList: scopeList(n.db)})
 	log.Printf("embassy: federation on — node %s, agreements %s, peer endpoint %q", self.Hex(), agreements.Hex(), svc.PublicEndpoint())
 	return nil
 }

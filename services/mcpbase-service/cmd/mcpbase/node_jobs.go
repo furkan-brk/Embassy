@@ -57,6 +57,7 @@ type nodeJobs struct {
 	blobs     http.Handler
 	wake      chan struct{}
 	peer      func(ctx context.Context, wallet string) (endpoint string, err error)
+	node      *nodeAPI
 	fetch     func(ctx context.Context, endpoint string, from, to common.Address, hash string) ([]string, error)
 }
 
@@ -237,6 +238,7 @@ func (n *nodeAPI) startJobs(ctx context.Context, cs *chainSetup, self common.Add
 		}
 		return p.Endpoint, nil
 	}
+	j.node = n
 	j.fetch = n.peerClient.FetchScope
 	// The outbox event Submit writes is the platform's Temporal start; on the
 	// node it only wakes the engine.
@@ -338,4 +340,36 @@ func scopeList(db *gorm.DB) func(ctx context.Context, from, to, hash string) ([]
 		}
 		return tools, true, nil
 	}
+}
+
+func (n *nodeAPI) linkCatalog(ctx context.Context, caller common.Address) ([]string, bool) {
+	if n.jobs == nil || n.gate == nil || n.gate.Catalog == nil {
+		return nil, false
+	}
+	peer, err := n.fed.Peer(ctx, caller.Hex())
+	if err != nil || peer.TrustState != "trusted" {
+		return nil, false
+	}
+	return n.shareable(), true
+}
+func (n *nodeAPI) shareable() []string {
+	tools := []string{}
+	if n.gate != nil && n.gate.Catalog != nil {
+		for _, e := range n.gate.Catalog.Entries("", nil) {
+			if n.gate.Catalog.AgentAllowed(e.Name) {
+				tools = append(tools, e.Service+"/"+e.Name)
+			}
+		}
+	}
+	return tools
+}
+func (n *nodeAPI) scopeDocument(ctx context.Context, from, to, hash string) json.RawMessage {
+	var r models.EmbassyScopeList
+	if n.db.WithContext(ctx).Where("from_node = ? AND to_node = ? AND scope_hash = ?", from, to, hash).Take(&r).Error != nil {
+		return nil
+	}
+	if _, terms, err := embassyjobs.DecodeScope(r.ToolsJSON, hash); err != nil || terms == nil {
+		return nil
+	}
+	return json.RawMessage(r.ToolsJSON)
 }

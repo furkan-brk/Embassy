@@ -82,6 +82,7 @@ type EmbassyJob struct {
 	// size, limits, duplicate, key) and may fetch its blob. The #19 open-job
 	// caps and byte budget count admitted rows only, so a flood that is
 	// rejected early cannot fill another peer's quota.
+	QuotaAt    *time.Time `json:"-"`
 	AdmittedAt *time.Time `gorm:"index" json:"admitted_at,omitempty"`
 	// ContentEnc holds the decrypted call (in) / the submitted call and later
 	// the result (out), sealed with ContentKeyEnc's data key.

@@ -9,6 +9,7 @@ import (
 	"log"
 	"sort"
 	"strings"
+"time"
 
 	"github.com/agenttale/shared/pkg/chain"
 	"github.com/agenttale/shared/pkg/chaintq"
@@ -68,7 +69,11 @@ type LinkView struct {
 	// OfferedBy is the node whose offer is pending ("" when none).
 	OfferedBy string `json:"offered_by,omitempty"`
 	// *Tools are nil when the list behind the hash is unknown locally.
-	PendingTools   []string `json:"pending_tools"`
+	PendingTerms *LinkTerms `json:"pending_terms,omitempty"`
+ AgreedTerms *LinkTerms `json:"agreed_terms,omitempty"`
+ Remaining *int64 `json:"remaining,omitempty"`
+ NextAt *int64 `json:"next_at,omitempty"`
+ PendingTools   []string `json:"pending_tools"`
 	AgreedTools    []string `json:"agreed_tools"`
 	GrantTools     []string `json:"grant_tools"`
 	EffectiveTools []string `json:"effective_tools"` // embassy_link_scopes at Version (agreed ∪ grant)
@@ -188,8 +193,14 @@ func (s *LinksService) List(ctx context.Context) ([]LinkView, error) {
 		case chain.PendingCountered.String():
 			v.OfferedBy = r.ToNode
 		}
-		v.PendingTools = s.list(ctx, r.FromNode, r.ToNode, r.PendingScopeHash)
-		v.AgreedTools = s.list(ctx, r.FromNode, r.ToNode, r.AgreedScopeHash)
+		v.PendingTools,v.PendingTerms = s.document(ctx,r.FromNode,r.ToNode,r.PendingScopeHash)
+ v.AgreedTools,v.AgreedTerms = s.document(ctx,r.FromNode,r.ToNode,r.AgreedScopeHash)
+ if t:=v.AgreedTerms;t!=nil && v.Direction==LinkIn{
+ var stamps []time.Time
+ if err:=usage(s.DB.WithContext(ctx),r.FromNode,time.Now().UTC()).Order("quota_at").Pluck("quota_at",&stamps).Error;err!=nil{return nil,err}
+ left:=max(int64(0),t.CallsPerHour-int64(len(stamps)));v.Remaining=&left
+ if left==0{next:=stamps[int64(len(stamps))-t.CallsPerHour].Add(time.Hour).Unix();v.NextAt=&next}
+ }
 		v.GrantTools = s.list(ctx, r.FromNode, r.ToNode, r.GrantScopeHash)
 		eff, err := scopes.EffectiveScope(ctx, common.HexToAddress(r.FromNode), common.HexToAddress(r.ToNode), r.Version)
 		if err != nil {
@@ -212,7 +223,8 @@ func (s *LinksService) List(ctx context.Context) ([]LinkView, error) {
 
 // LinkRequest is the body of every link write.
 type LinkRequest struct {
-	Tools     []string `json:"tools"`
+	Terms *LinkTerms `json:"-"`
+ Tools     []string `json:"tools"`
 	Direction string   `json:"direction"` // reject / revoke / scope: "in" | "out" (inferred when unambiguous)
 	Kind      string   `json:"kind"`      // scope attach: agreed | grant | pending
 }
@@ -262,11 +274,22 @@ func (s *LinksService) do(ctx context.Context, op string, p common.Address, req 
 		if op == chaintq.LinkOpPropose || op == chaintq.LinkOpAcceptCounter {
 			from, to = self, p
 		}
-		if err := s.precheck(ctx, op, from, to, h); err != nil {
+		var raw string
+ if req.Terms!=nil {
+ if op==chaintq.LinkOpGrant || req.Terms.ValidUntil<=time.Now().Unix(){return nil,linkErr(400,"invalid_terms","expired or invalid terms")}
+ terms:=*req.Terms
+ terms.Tools=tools
+ raw,h,err=terms.Canonical()
+ if err!=nil{return nil,err}
+ }
+ if err := s.precheck(ctx, op, from, to, h); err != nil {
 			return nil, err
 		}
 		if len(tools) > 0 {
-			if err := s.saveList(ctx, from, to, h, tools); err != nil {
+			if raw!=""{
+ err=s.DB.WithContext(ctx).Clauses(clause.OnConflict{DoNothing:true}).Create(&models.EmbassyScopeList{FromNode:from.Hex(),ToNode:to.Hex(),ScopeHash:chaintq.HashHex(h),ToolsJSON:raw}).Error
+ }else{err=s.saveList(ctx,from,to,h,tools)}
+ if err != nil {
 				return nil, err
 			}
 			in.ScopeHash = chaintq.HashHex(h)

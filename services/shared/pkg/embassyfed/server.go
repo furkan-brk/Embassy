@@ -47,7 +47,9 @@ type ServerConfig struct {
 	// the counterparty fetches the tool list behind an on-chain scope hash
 	// instead of typing it). It returns the list stored under hash for the
 	// link from → to, ok=false when unknown. Nil = route not served.
-	ScopeList func(ctx context.Context, from, to, hash string) ([]string, bool, error)
+	LinkCatalog   func(context.Context, common.Address) ([]string, bool)
+	ScopeDocument func(context.Context, string, string, string) json.RawMessage
+	ScopeList     func(ctx context.Context, from, to, hash string) ([]string, bool, error)
 }
 
 // Server is the node's /peer/v1 handler (F-FED-01). It authenticates every
@@ -248,6 +250,14 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch {
+	case path == "/peer/v1/link-capabilities" && r.Method == http.MethodGet && s.cfg.LinkCatalog != nil:
+		tools, ok := s.cfg.LinkCatalog(r.Context(), v.Node)
+		if !ok {
+			writeErr(w, http.StatusNotFound, CodeNotFound, "not found")
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"node": s.cfg.Self.Hex(), "link_scope_v2": true, "tools": tools})
 	case path == "/peer/v1/ping" && r.Method == http.MethodGet:
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{"node": s.cfg.Self.Hex(), "from": v.Node.Hex(), "ts": now.UnixMilli()})
@@ -304,6 +314,13 @@ func (s *Server) scope(w http.ResponseWriter, r *http.Request, caller common.Add
 	if (caller != from && caller != to) || (s.cfg.Self != from && s.cfg.Self != to) {
 		writeErr(w, http.StatusNotFound, CodeNotFound, "not found")
 		return
+	}
+	if s.cfg.ScopeDocument != nil {
+		if doc := s.cfg.ScopeDocument(r.Context(), from.Hex(), to.Hex(), hash); doc != nil {
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{"from": from.Hex(), "to": to.Hex(), "scope_hash": "0x" + hash, "terms": doc})
+			return
+		}
 	}
 	tools, ok, err := s.cfg.ScopeList(r.Context(), from.Hex(), to.Hex(), hash)
 	if err != nil {

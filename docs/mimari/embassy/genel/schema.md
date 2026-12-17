@@ -521,6 +521,7 @@ erDiagram
     integer version
     datetime created_at "nullable"
     datetime updated_at "nullable"
+    datetime quota_at "nullable"
   }
   embassy_link_scopes {
     integer id PK
@@ -666,5 +667,5 @@ erDiagram
   embassy_inbound_reports ||--o{ embassy_lore_chunks : "report_id"
 ```
 
-_43 tables · schema version 12 · types as the SQLite test dialect renders them; Postgres types are in the migration files._
+_43 tables · schema version 13 · types as the SQLite test dialect renders them; Postgres types are in the migration files._
 <!-- schema:end -->

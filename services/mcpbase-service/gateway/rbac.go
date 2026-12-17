@@ -477,6 +477,9 @@ var DefaultRouteMatrix = []RoutePermission{
 
 	// FEDERATION LINKS & JOBS (§6.1)
 	{Method: http.MethodGet, Pattern: "/api/v1/links", AllowedRoles: []Role{RoleOperator, RoleOfficer}},
+	{Method: http.MethodGet, Pattern: "/api/v1/links-v2/{id}/capabilities", AllowedRoles: []Role{RoleOperator}},
+	{Method: http.MethodPost, Pattern: "/api/v1/links-v2", AllowedRoles: []Role{RoleOperator}},
+	{Method: http.MethodPost, Pattern: "/api/v1/links-v2/{id}/decision", AllowedRoles: []Role{RoleOperator}},
 	{Method: http.MethodPost, Pattern: "/api/v1/links", AllowedRoles: []Role{RoleOperator}},
 	{Method: http.MethodPost, Pattern: "/api/v1/links/{id}/decision", AllowedRoles: []Role{RoleOperator}},
 	{Method: http.MethodPost, Pattern: "/api/v1/links/{id}/grant", AllowedRoles: []Role{RoleOperator}},
