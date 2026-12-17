@@ -45,6 +45,7 @@ export 'service/node/node_api_runs.dart';
 export 'service/node/node_api_settings.dart';
 export 'service/node/node_event_stream.dart';
 export 'service/node/node_session.dart';
+export 'service/node/node_session_storage.dart';
 export 'service/node/node_wallet.dart';
 export 'service/node/pinned_http_client.dart';
 export 'service/node/sse_parser.dart';

@@ -1,15 +1,16 @@
 // Signed-in state of the node dashboard (F-UI-02): wallet login against the
 // node's own `/auth/*` (nonce → personal_sign → verify), the 30-minute JWT
-// refreshed before it lapses, and the wallet's roles for routing. The token
-// lives in memory only — a reload asks for a fresh signature.
+// refreshed before it lapses, and the wallet's roles for routing. When a
+// [NodeSessionStorage] is attached, the session survives page reloads within
+// the browser tab and is revalidated via `/auth/refresh`.
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:agent_tale_core/auth/embassy_login_message.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../model/node/node_models.dart';
 import 'node_api.dart';
+import 'node_session_storage.dart';
 import 'node_wallet.dart';
 
 /// Client-side failure codes (no HTTP round trip); EmbassyErrorNote has copy
@@ -44,25 +45,14 @@ String? checkNodeLoginMessage(
 }
 
 /// The `role` claim of a node JWT, without verifying it (the node does).
-String? nodeTokenRole(String token) {
-  final parts = token.split('.');
-  if (parts.length != 3) return null;
-  try {
-    final claims = jsonDecode(
-      utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
-    );
-    return claims is Map && claims['role'] is String
-        ? claims['role'] as String
-        : null;
-  } catch (_) {
-    return null;
-  }
-}
+String? nodeTokenRole(String token) => jwtClaimString(token, 'role');
 
 class NodeSession extends ChangeNotifier {
   NodeSession({
     required this.api,
     this.wallet = const BrowserNodeWallet(),
+    this.storage,
+    this.storageScope = '',
     DateTime Function()? clock,
   }) : _now = clock ?? DateTime.now {
     api.onUnauthorizedError = (err) {
@@ -75,6 +65,8 @@ class NodeSession extends ChangeNotifier {
 
   final NodeApi api;
   final NodeWallet wallet;
+  final NodeSessionStorage? storage;
+  final String storageScope;
   final DateTime Function() _now;
 
   String? address;
@@ -86,6 +78,7 @@ class NodeSession extends ChangeNotifier {
   bool busy = false;
 
   Timer? _refreshTimer;
+  bool _refreshPaused = false;
   // Closing the host or changing accounts can race a wallet prompt, an
   // in-flight verification, or a refresh. Old results must stay discarded.
   int _generation = 0;
@@ -138,6 +131,7 @@ class NodeSession extends ChangeNotifier {
       lastSignOutErrorCode = null;
       roles = r;
       _setExpiry(t.expiresAt);
+      _persist();
       return null;
     } finally {
       if (generation == _generation) {
@@ -169,9 +163,82 @@ class NodeSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Synchronously hydrates a previously persisted tab session for this node's
+  /// origin, if non-expired. When [verifyWithRefresh] is true, immediately
+  /// runs `/api/v1/auth/refresh` in the background so revoked or restarted
+  /// nodes sign out cleanly while healthy sessions rotate their token.
+  bool restore({bool verifyWithRefresh = true}) {
+    if (_disposed || storage == null) return false;
+    final saved = storage!.readSession(storageScope);
+    if (saved == null) return false;
+    final currentOrigin = nodeOrigin(api.baseUrl);
+    if (currentOrigin == null ||
+        saved.origin != currentOrigin ||
+        !saved.expiresAt.isAfter(_now())) {
+      storage!.clearSession(storageScope);
+      return false;
+    }
+    final claimRole = nodeTokenRole(saved.token);
+    final resolvedRoles =
+        claimRole == null ? saved.roles : parseNodeRoles(claimRole);
+    if (resolvedRoles.isEmpty) {
+      storage!.clearSession(storageScope);
+      return false;
+    }
+    _generation++;
+    busy = false;
+    lastSignOutErrorCode = null;
+    api.token = saved.token;
+    address = saved.address;
+    nodeAddress = saved.nodeAddress;
+    deviceId = null;
+    roles = resolvedRoles;
+    if (verifyWithRefresh) {
+      expiresAt = saved.expiresAt;
+      _refreshTimer?.cancel();
+      _refreshTimer = null;
+      notifyListeners();
+      unawaited(refresh());
+    } else {
+      _setExpiry(saved.expiresAt);
+      notifyListeners();
+    }
+    return true;
+  }
+
+  void _persist() {
+    final s = storage;
+    final tok = api.token;
+    final addr = address;
+    final nodeAddr = nodeAddress;
+    final exp = expiresAt;
+    if (s == null ||
+        tok == null ||
+        tok.isEmpty ||
+        addr == null ||
+        nodeAddr == null ||
+        exp == null ||
+        roles.isEmpty ||
+        deviceId != null) {
+      return;
+    }
+    s.writeSession(
+      storageScope,
+      PersistedNodeSession(
+        origin: api.baseUrl,
+        token: tok,
+        address: addr,
+        nodeAddress: nodeAddr,
+        roles: Set<NodeRole>.unmodifiable(roles),
+        expiresAt: exp,
+      ),
+    );
+  }
+
   void signOut() {
     if (_disposed) return;
     _clear();
+    storage?.clearSession(storageScope);
     notifyListeners();
   }
 
@@ -210,8 +277,38 @@ class NodeSession extends ChangeNotifier {
       if (r.isNotEmpty) roles = r;
     }
     _setExpiry(res.data!.expiresAt);
+    _persist();
     notifyListeners();
     return true;
+  }
+
+  /// Pauses background refresh timers while the Embassy view is inactive
+  /// (for example while the user browses another section of Agent Tale).
+  void pauseRefresh() {
+    _refreshPaused = true;
+    _refreshTimer?.cancel();
+    _refreshTimer = null;
+  }
+
+  /// Resumes refresh scheduling when the Embassy view becomes active again.
+  /// Signs out if the token expired while away; refreshes immediately if the
+  /// renewal window has already started.
+  void resumeRefresh() {
+    if (!_refreshPaused) return;
+    _refreshPaused = false;
+    if (_disposed || !signedIn) return;
+    final exp = expiresAt;
+    if (exp == null) return;
+    if (!exp.isAfter(_now())) {
+      signOut();
+      return;
+    }
+    final lead = exp.difference(_now()) - const Duration(minutes: 2);
+    if (lead.isNegative) {
+      unawaited(refresh());
+    } else {
+      _schedule(lead);
+    }
   }
 
   void _setExpiry(DateTime at) {
@@ -222,6 +319,8 @@ class NodeSession extends ChangeNotifier {
 
   void _schedule(Duration d) {
     _refreshTimer?.cancel();
+    _refreshTimer = null;
+    if (_refreshPaused || _disposed) return;
     _refreshTimer = Timer(d, refresh);
   }
 

@@ -36,8 +36,7 @@ class FakeWallet implements NodeWallet {
 }
 
 String jwtWithRole(String role) {
-  String b(Object o) =>
-      base64Url.encode(utf8.encode(jsonEncode(o))).replaceAll('=', '');
+  String b(Object o) => base64Url.encode(utf8.encode(jsonEncode(o))).replaceAll('=', '');
   return '${b({'alg': 'HS256'})}.${b({'role': role})}.sig';
 }
 
@@ -260,8 +259,7 @@ void main() {
       api.close();
     });
 
-    test('a late 401 for a previous token leaves the new login intact',
-        () async {
+    test('a late 401 for a previous token leaves the new login intact', () async {
       final waiting = Completer<http.Response>();
       final api = NodeApi(
         baseUrl: 'https://node.test',
@@ -291,8 +289,7 @@ void main() {
               return http.Response(
                 jsonEncode({
                   'nonce': 'n1',
-                  'message':
-                      message ?? loginMessage(w, 'n1', '2026-12-07T10:00:00Z'),
+                  'message': message ?? loginMessage(w, 'n1', '2026-12-07T10:00:00Z'),
                   'issuedAt': '2026-12-07T10:00:00Z',
                   'expiresAt': 0,
                 }),
@@ -315,9 +312,7 @@ void main() {
                 jsonEncode({
                   'token': jwtWithRole(role),
                   'role': role,
-                  'expiresAt': DateTime.now()
-                      .add(const Duration(minutes: 30))
-                      .millisecondsSinceEpoch,
+                  'expiresAt': DateTime.now().add(const Duration(minutes: 30)).millisecondsSinceEpoch,
                 }),
                 200,
               );
@@ -384,6 +379,211 @@ void main() {
     });
   });
 
+  group('NodeSession persistence', () {
+    const origin = 'https://node.test:8443';
+    final now = DateTime.utc(2026, 12, 17, 10);
+
+    test('signIn persists, dispose keeps storage, restore hydrates and refreshes', () async {
+      final storage = MemoryNodeSessionStorage();
+      final tok1 = jwtWithRole('owner');
+      final tok2 = jwtWithRole('owner,operator');
+      final wallet = FakeWallet();
+      var refreshes = 0;
+
+      NodeSession makeSession() => NodeSession(
+            api: NodeApi(
+              baseUrl: origin,
+              client: MockClient((req) async {
+                if (req.url.path == '/api/v1/auth/nonce') {
+                  return http.Response(
+                    jsonEncode({
+                      'nonce': 'n1',
+                      'issuedAt': '2026-12-17T10:00:00Z',
+                      'message': loginMessage(
+                        wallet.address!,
+                        'n1',
+                        '2026-12-17T10:00:00Z',
+                      ),
+                    }),
+                    200,
+                  );
+                }
+                if (req.url.path == '/api/v1/auth/verify') {
+                  return http.Response(
+                    jsonEncode({
+                      'token': tok1,
+                      'role': 'owner',
+                      'expiresAt': now.add(const Duration(minutes: 30)).millisecondsSinceEpoch,
+                    }),
+                    200,
+                  );
+                }
+                if (req.url.path == '/api/v1/auth/refresh') {
+                  refreshes++;
+                  expect(req.headers['Authorization'], 'Bearer $tok1');
+                  return http.Response(
+                    jsonEncode({
+                      'token': tok2,
+                      'expiresAt': now.add(const Duration(minutes: 55)).millisecondsSinceEpoch,
+                    }),
+                    200,
+                  );
+                }
+                return http.Response('{}', 404);
+              }),
+            ),
+            wallet: wallet,
+            storage: storage,
+            storageScope: 'scope-a',
+            clock: () => now,
+          );
+
+      final s1 = makeSession();
+      expect(await s1.signIn(), isNull);
+      expect(storage.readSession('scope-a')?.token, tok1);
+      // Disposing (e.g. tab reload / widget teardown) preserves stored session.
+      s1.dispose();
+      expect(storage.readSession('scope-a')?.token, tok1);
+
+      final s2 = makeSession();
+      expect(s2.restore(), isTrue);
+      expect(s2.signedIn, isTrue);
+      expect(s2.api.token, tok1);
+      expect(s2.roles, {NodeRole.owner});
+
+      // Let background refresh complete and rotate the persisted token.
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(refreshes, 1);
+      expect(s2.api.token, tok2);
+      expect(s2.roles, {NodeRole.owner, NodeRole.operator});
+      expect(storage.readSession('scope-a')?.token, tok2);
+
+      // Explicit signOut clears persisted session.
+      s2.signOut();
+      expect(storage.readSession('scope-a'), isNull);
+      s2.dispose();
+    });
+
+    test('expired or mismatched-origin stored sessions are rejected and cleared', () {
+      final storage = MemoryNodeSessionStorage();
+      final tok = jwtWithRole('officer');
+      storage.writeSession(
+        'scope-a',
+        PersistedNodeSession(
+          origin: origin,
+          token: tok,
+          address: '0xabc0000000000000000000000000000000000001',
+          nodeAddress: node,
+          roles: const {NodeRole.officer},
+          expiresAt: now.subtract(const Duration(seconds: 1)),
+        ),
+      );
+      final expired = NodeSession(
+        api: NodeApi(
+          baseUrl: origin,
+          client: MockClient((_) async => http.Response('{}', 200)),
+        ),
+        wallet: FakeWallet(),
+        storage: storage,
+        storageScope: 'scope-a',
+        clock: () => now,
+      );
+      expect(expired.restore(verifyWithRefresh: false), isFalse);
+      expect(expired.signedIn, isFalse);
+      expect(storage.readSession('scope-a'), isNull);
+      expired.dispose();
+
+      storage.writeSession(
+        'scope-a',
+        PersistedNodeSession(
+          origin: 'https://other.test:8443',
+          token: tok,
+          address: '0xabc0000000000000000000000000000000000001',
+          nodeAddress: node,
+          roles: const {NodeRole.officer},
+          expiresAt: now.add(const Duration(minutes: 20)),
+        ),
+      );
+      final wrongOrigin = NodeSession(
+        api: NodeApi(
+          baseUrl: origin,
+          client: MockClient((_) async => http.Response('{}', 200)),
+        ),
+        wallet: FakeWallet(),
+        storage: storage,
+        storageScope: 'scope-a',
+        clock: () => now,
+      );
+      expect(wrongOrigin.restore(verifyWithRefresh: false), isFalse);
+      expect(wrongOrigin.signedIn, isFalse);
+      expect(storage.readSession('scope-a'), isNull);
+      wrongOrigin.dispose();
+    });
+
+    test('401 on background refresh signs out and wipes storage', () async {
+      final storage = MemoryNodeSessionStorage();
+      storage.writeSession(
+        'scope-a',
+        PersistedNodeSession(
+          origin: origin,
+          token: jwtWithRole('owner'),
+          address: '0xabc0000000000000000000000000000000000001',
+          nodeAddress: node,
+          roles: const {NodeRole.owner},
+          expiresAt: now.add(const Duration(minutes: 20)),
+        ),
+      );
+      final s = NodeSession(
+        api: NodeApi(
+          baseUrl: origin,
+          client: MockClient(
+            (_) async => http.Response('{"code":"AUTH_FAILED"}', 401),
+          ),
+        ),
+        wallet: FakeWallet(),
+        storage: storage,
+        storageScope: 'scope-a',
+        clock: () => now,
+      );
+      expect(s.restore(), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(s.signedIn, isFalse);
+      expect(storage.readSession('scope-a'), isNull);
+      s.dispose();
+    });
+
+    test('transport error on background refresh preserves session', () async {
+      final storage = MemoryNodeSessionStorage();
+      final tok = jwtWithRole('owner');
+      storage.writeSession(
+        'scope-a',
+        PersistedNodeSession(
+          origin: origin,
+          token: tok,
+          address: '0xabc0000000000000000000000000000000000001',
+          nodeAddress: node,
+          roles: const {NodeRole.owner},
+          expiresAt: now.add(const Duration(minutes: 20)),
+        ),
+      );
+      final s = NodeSession(
+        api: NodeApi(
+          baseUrl: origin,
+          client: MockClient((_) async => throw const SocketException('down')),
+        ),
+        wallet: FakeWallet(),
+        storage: storage,
+        storageScope: 'scope-a',
+        clock: () => now,
+      );
+      expect(s.restore(), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(s.signedIn, isTrue);
+      expect(storage.readSession('scope-a')?.token, tok);
+      s.dispose();
+    });
+  });
+
   group('routing', () {
     NodeSession withRoles(Set<NodeRole> r) => NodeSession(
           api: NodeApi(
@@ -427,8 +627,7 @@ void main() {
 
     test('a node that changes a field cannot pass the check', () {
       final tampered = jsonDecode(jsonEncode(register)) as Map;
-      (tampered['message'] as Map)['owner'] =
-          '0x0000000000000000000000000000000000000bad';
+      (tampered['message'] as Map)['owner'] = '0x0000000000000000000000000000000000000bad';
       final td = NodeTypedData.fromJson(tampered)!;
       expect(td.digestMatches, isFalse);
     });

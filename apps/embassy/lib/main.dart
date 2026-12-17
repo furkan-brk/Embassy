@@ -33,8 +33,9 @@ Future<void> main() async {
   }
   Get.put(ThemeController(), permanent: true);
 
+  final storage = createBrowserNodeSessionStorage();
   final api = NodeApi(baseUrl: defaultNodeBaseUrl());
-  final session = NodeSession(api: api);
+  final session = NodeSession(api: api, storage: storage)..restore();
   final events = NodeEventStream(api: api);
   bindNodeEvents(session, events);
 
