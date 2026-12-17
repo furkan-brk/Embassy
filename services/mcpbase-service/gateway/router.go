@@ -829,7 +829,7 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 		dr.respond(w, r, http.StatusOK, res, err)
 		return
 	}
-	if cleanPath == "/api/v1/jobs" {
+	if cleanPath == "/api/v1/jobs" || cleanPath == "/api/v1/jobs/approvals/pending" {
 		if method == http.MethodGet {
 			q := r.URL.Query()
 			var before, limit uint64
@@ -844,11 +844,24 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 				WriteCatalogError(w, r, ErrCodeBadRequest)
 				return
 			}
+			if cleanPath == "/api/v1/jobs/approvals/pending" {
+				var summary bool
+				if q.Has("summary") {
+					summary, err = strconv.ParseBool(q.Get("summary"))
+				}
+				if err != nil || (q.Has("limit") && limit == 0) {
+					WriteCatalogError(w, r, ErrCodeBadRequest)
+					return
+				}
+				res, err := dr.ports.Federation.PendingJobs(r.Context(), actor, uint(before), int(limit), summary)
+				dr.respond(w, r, http.StatusOK, res, err)
+				return
+			}
 			res, err := dr.ports.Federation.ListJobs(r.Context(), actor, q.Get("direction"), uint(before), int(limit))
 			dr.respond(w, r, http.StatusOK, res, err)
 			return
 		}
-		if method == http.MethodPost {
+		if method == http.MethodPost && cleanPath == "/api/v1/jobs" {
 			body, ok := decodeJSONMap(w, r)
 			if !ok {
 				return

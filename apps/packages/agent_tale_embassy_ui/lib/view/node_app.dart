@@ -61,7 +61,10 @@ String? nodeRedirect(NodeSession session, String location) {
 
 Widget buildNodeScreen(NodeDestination destination, GoRouterState state) {
   final id = state.pathParameters['id'] ?? '';
-  final tab = state.uri.queryParameters['tab'];
+  final query = state.uri.queryParameters;
+  final tab = query['tab'];
+  final status = query['status'] ?? '';
+  final page = int.tryParse(query['page'] ?? '') ?? 1;
   final assignment =
       int.tryParse(state.uri.queryParameters['assignment'] ?? '') ?? 0;
   // GoRouter can reuse a page when just its parameters change. Key the
@@ -71,11 +74,13 @@ Widget buildNodeScreen(NodeDestination destination, GoRouterState state) {
     NodeDestination.setup => const NodeSetupScreen(),
     NodeDestination.dashboard => const NodeDashboardScreen(),
     NodeDestination.tools => const NodeToolsScreen(),
-    NodeDestination.approvals => const NodeApprovalsScreen(),
+    NodeDestination.approvals =>
+      NodeApprovalsScreen(initialPage: page > 0 ? page : 1),
     NodeDestination.approval =>
       NodeApprovalDetailScreen(key: ValueKey(id), id: id),
     NodeDestination.audit => const NodeAuditScreen(),
     NodeDestination.agreements => NodeAgreementsScreen(
+        initialStatus: status,
         initialTab: switch (tab) { 'partners' => 1, 'templates' => 2, _ => 0 },
       ),
     NodeDestination.propose => const NodeProposeScreen(),
@@ -84,9 +89,18 @@ Widget buildNodeScreen(NodeDestination destination, GoRouterState state) {
     NodeDestination.runs =>
       NodeRunsScreen(key: ValueKey(assignment), assignment: assignment),
     NodeDestination.run => NodeRunDetailScreen(key: ValueKey(id), id: id),
-    NodeDestination.delivery =>
-      NodeDeliveryScreen(initialTab: tab == 'inbound' ? 1 : 0),
-    NodeDestination.inbound => const NodeDeliveryScreen(initialTab: 1),
+    NodeDestination.delivery => NodeDeliveryScreen(
+        initialTab:
+            tab == 'inbound' || state.uri.path.contains('/delivery/inbound/')
+                ? 1
+                : 0,
+        initialStatus: status,
+      ),
+    NodeDestination.inbound => NodeDeliveryScreen(
+        initialTab: 1,
+        initialStatus: status,
+        inboundAlias: true,
+      ),
     NodeDestination.report =>
       NodeInboundDetailScreen(key: ValueKey(id), id: id),
     NodeDestination.linksJobs => NodeLinksJobsScreen(

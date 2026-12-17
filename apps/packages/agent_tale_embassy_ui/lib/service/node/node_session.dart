@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../model/node/node_models.dart';
 import 'node_api.dart';
+import 'node_api_links_jobs.dart';
 import 'node_session_storage.dart';
 import 'node_wallet.dart';
 
@@ -64,6 +65,22 @@ class NodeSession extends ChangeNotifier {
   }
 
   final NodeApi api;
+  final pendingJobCount = ValueNotifier<int?>(null);
+  int _pendingRequest = 0;
+
+  // Summary and list reads share one sequence, including across sign-out.
+  int beginPendingRead() => ++_pendingRequest;
+
+  void finishPendingRead(int request, int? count) {
+    if (!_disposed && request == _pendingRequest) pendingJobCount.value = count;
+  }
+
+  Future<void> refreshPendingCount() async {
+    final request = beginPendingRead();
+    final result = await api.pendingJobs(summary: true);
+    finishPendingRead(request, result.data?.pendingCount);
+  }
+
   final NodeWallet wallet;
   final NodeSessionStorage? storage;
   final String storageScope;
@@ -243,6 +260,8 @@ class NodeSession extends ChangeNotifier {
   }
 
   void _clear() {
+    ++_pendingRequest;
+    if (!_disposed) pendingJobCount.value = null;
     _generation++;
     busy = false;
     _refreshTimer?.cancel();
@@ -330,6 +349,7 @@ class NodeSession extends ChangeNotifier {
     api.onUnauthorized = null;
     api.onUnauthorizedError = null;
     _clear();
+    pendingJobCount.dispose();
     super.dispose();
   }
 }

@@ -10,6 +10,10 @@ etiketler: [servis, backend, federasyon, temporal, e9]
 > `services/embassy-service/embassyjobs/` + `cmd/embassyjobs`. Kurallar: `docs/mimari/rfc/zincir-federasyonu.md` §5.
 > Veri katmanı: [[Elcilik-Sifreleme-ve-Blob]]. Zincir yazımı: [[Temporal-Orkestrasyon]] `chain-tq`.
 
+## Düğümde bekleyen iş onayları
+
+`GET /api/v1/jobs/approvals/pending` gelen araç işlerini sayfalama öncesinde süzer. Karar kaydı veya zincire iletilmek üzere ayrılmış işlem bulunan işler kuyruktan çıkar. `summary=true` yalnız toplamı döndürür. Operator ve Officer bu listeyi okuyabilir. İmzalı karar Officer yetkisi gerektirir. Rapor onayları ayrı kalır.
+
 ## Akış
 
 - **Officer kararı:** Düğüm ve platform REST uçları aynı `JobDecision` EIP-712 mesajını üretir ve isteği oturumdaki cüzdanla eşler. Registry rolü kesinleşmiş blokta okunur. Web ve TUI karar kontrollerini Officer rolüyle açar. Temporal, bekleyen iş için ilk geçerli güncellemeyi kabul eder. Düğüm motoru geçişi veritabanında koşullu uygular. Araç çağrısı `JobAccepted` kesinleşince başlar.

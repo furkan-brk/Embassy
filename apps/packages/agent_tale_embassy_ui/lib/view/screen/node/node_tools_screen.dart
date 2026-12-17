@@ -9,6 +9,7 @@ import '../../../model/node/node_models.dart';
 import '../../../model/node/node_ops_models.dart';
 import '../../../service/node/node_api_ops.dart';
 import '../../widget/node/embassy_error_note.dart';
+import '../../widget/node/node_expandable_section.dart';
 import '../../widget/node/node_scope.dart';
 import '../../widget/node/node_tool_widgets.dart';
 
@@ -20,6 +21,18 @@ class NodeToolsScreen extends StatefulWidget {
 }
 
 class _NodeToolsScreenState extends State<NodeToolsScreen> {
+  final _search = TextEditingController();
+  String _service = '';
+  String _class = '';
+  String _access = '';
+
+  void _resetFilters() => setState(() {
+        _search.clear();
+        _service = '';
+        _class = '';
+        _access = '';
+      });
+
   final _specUrl = TextEditingController();
   final _spec = TextEditingController();
   final _base = TextEditingController();
@@ -40,7 +53,7 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
 
   @override
   void dispose() {
-    for (final c in [_specUrl, _spec, _base, _cidrs]) {
+    for (final c in [_search, _specUrl, _spec, _base, _cidrs]) {
       c.dispose();
     }
     super.dispose();
@@ -48,7 +61,13 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
 
   Future<void> _load() async {
     final r = await NodeScope.of(context).session.api.tools();
-    if (mounted) setState(() => _catalog = r);
+    if (!mounted) return;
+    setState(() {
+      _catalog = r;
+      if (r.ok && !r.data!.tools.any((t) => t.service == _service)) {
+        _service = '';
+      }
+    });
   }
 
   void _fail(NodeError? e) => setState(() {
@@ -135,9 +154,47 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final cat = _catalog;
+    final tools = cat?.data?.tools ?? const <NodeTool>[];
+    final services = tools
+        .map((t) => t.service)
+        .where((s) => s.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+    final query = _search.text.trim();
+    final filtered = tools
+        .where(
+          (t) => t.matchesCatalog(
+            query,
+            service: _service,
+            dataClass: _class,
+            access: _access,
+          ),
+        )
+        .toList(growable: false);
+    final hasFilters = query.isNotEmpty ||
+        _service.isNotEmpty ||
+        _class.isNotEmpty ||
+        _access.isNotEmpty;
     final canImport = !_importing &&
         (_specUrl.text.trim().isNotEmpty || _spec.text.trim().isNotEmpty);
     return ModulePage(
+      slivers: [
+        if (filtered.isNotEmpty)
+          SliverList.builder(
+            itemCount: filtered.length,
+            itemBuilder: (_, index) {
+              final t = filtered[index];
+              return NodeToolRow(
+                key: ValueKey(t.id),
+                tool: t,
+                onClass: (c) => _update(t, cls: c),
+                onAgent: (v) => _update(t, agent: v),
+                onTest: () => _test(t),
+              );
+            },
+          ),
+      ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -148,91 +205,103 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
           ),
           if (_error != null) EmbassyErrorNote(_error!),
           if (_notice != null) InlineNote(_notice!, tone: NoteTone.ok),
-          ModuleSection(
-            label: l.embassyToolImport,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AppTextField(
-                  controller: _specUrl,
-                  label: l.embassyToolSpecUrl,
-                  keyboardType: TextInputType.url,
-                  onChanged: (_) => setState(() {}),
-                ),
-                const Gap(AppSpacing.x12),
-                AppTextField(
-                  controller: _spec,
-                  label: l.embassyToolSpecPaste,
-                  maxLines: 6,
-                  minLines: 2,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  style: context.type.monoSmall,
-                  onChanged: (_) => setState(() {}),
-                ),
-                const Gap(AppSpacing.x12),
-                AppTextField(
-                  controller: _base,
-                  label: l.embassyToolBaseUri,
-                  helper: l.embassyToolBaseHelper,
-                  keyboardType: TextInputType.url,
-                ),
-                const Gap(AppSpacing.x12),
-                PrimaryButton(
-                  label: l.embassyToolPreview,
-                  isLoading: _importing,
-                  onPressed: canImport ? _import : null,
-                ),
-                if (_preview != null) ...[
-                  const Gap(AppSpacing.x16),
-                  NodeImportPreview(
-                    result: _preview!,
-                    onDone: (n) {
-                      setState(() {
-                        _preview = null;
-                        _notice = l.embassyToolImported(n);
-                      });
-                      _load();
-                    },
-                  ),
-                ],
-              ],
-            ),
-          ),
-          ModuleSection(
-            label: l.embassyToolDiscover,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AppTextField(
-                  controller: _cidrs,
-                  label: l.embassyToolCidrs,
-                  helper: l.embassyToolCidrsHelper,
-                ),
-                const Gap(AppSpacing.x12),
-                SecondaryButton(
-                  label: l.embassyToolDiscoverCta,
-                  isLoading: _discovering,
-                  onPressed: _discovering ? null : _discover,
-                ),
-                if (_candidates != null && _candidates!.isEmpty)
-                  InlineNote(l.embassyToolNoCandidates),
-                for (final c in _candidates ?? const <NodeServiceCandidate>[])
-                  ListRow(
-                    adaptiveTrailing: true,
-                    title: c.title.isEmpty ? c.baseUri : c.title,
-                    subtitle: '${c.specUrl} · ${c.source}',
-                    trailing: TextLinkButton(
-                      label: l.embassyToolUseCandidate,
-                      onPressed: () => setState(() {
-                        _specUrl.text = c.specUrl;
-                        _base.text = c.baseUri;
-                      }),
+          if (cat != null)
+            NodeExpandableSection(
+              label: l.embassyToolAdd,
+              initiallyOpen: tools.isEmpty,
+              maintainState: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ModuleSection(
+                    label: l.embassyToolImport,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AppTextField(
+                          controller: _specUrl,
+                          label: l.embassyToolSpecUrl,
+                          keyboardType: TextInputType.url,
+                          onChanged: (_) => setState(() {}),
+                        ),
+                        const Gap(AppSpacing.x12),
+                        AppTextField(
+                          controller: _spec,
+                          label: l.embassyToolSpecPaste,
+                          maxLines: 6,
+                          minLines: 2,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          style: context.type.monoSmall,
+                          onChanged: (_) => setState(() {}),
+                        ),
+                        const Gap(AppSpacing.x12),
+                        AppTextField(
+                          controller: _base,
+                          label: l.embassyToolBaseUri,
+                          helper: l.embassyToolBaseHelper,
+                          keyboardType: TextInputType.url,
+                        ),
+                        const Gap(AppSpacing.x12),
+                        PrimaryButton(
+                          label: l.embassyToolPreview,
+                          isLoading: _importing,
+                          onPressed: canImport ? _import : null,
+                        ),
+                        if (_preview != null) ...[
+                          const Gap(AppSpacing.x16),
+                          NodeImportPreview(
+                            result: _preview!,
+                            onDone: (n) {
+                              setState(() {
+                                _preview = null;
+                                _notice = l.embassyToolImported(n);
+                              });
+                              _load();
+                            },
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-              ],
+                  ModuleSection(
+                    label: l.embassyToolDiscover,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AppTextField(
+                          controller: _cidrs,
+                          label: l.embassyToolCidrs,
+                          helper: l.embassyToolCidrsHelper,
+                        ),
+                        const Gap(AppSpacing.x12),
+                        SecondaryButton(
+                          label: l.embassyToolDiscoverCta,
+                          isLoading: _discovering,
+                          onPressed: _discovering ? null : _discover,
+                        ),
+                        if (_candidates != null && _candidates!.isEmpty)
+                          InlineNote(l.embassyToolNoCandidates),
+                        for (final c
+                            in _candidates ?? const <NodeServiceCandidate>[])
+                          ListRow(
+                            adaptiveTrailing: true,
+                            title: c.title.isEmpty ? c.baseUri : c.title,
+                            subtitle: '${c.specUrl} · ${c.source}',
+                            trailing: TextLinkButton(
+                              label: l.embassyToolUseCandidate,
+                              onPressed: () => setState(() {
+                                _specUrl.text = c.specUrl;
+                                _base.text = c.baseUri;
+                              }),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
           if (cat?.data?.pending.isNotEmpty ?? false)
             ModuleSection(
               label: l.embassyToolPending,
@@ -271,14 +340,83 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
                             message: l.embassyToolEmpty,
                           )
                         : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              for (final t in cat.data!.tools)
-                                NodeToolRow(
-                                  tool: t,
-                                  onClass: (c) => _update(t, cls: c),
-                                  onAgent: (v) => _update(t, agent: v),
-                                  onTest: () => _test(t),
+                              AppTextField(
+                                controller: _search,
+                                label: l.embassyToolSearch,
+                                onChanged: (_) => setState(() {}),
+                              ),
+                              const Gap(AppSpacing.x12),
+                              Wrap(
+                                spacing: AppSpacing.x12,
+                                runSpacing: AppSpacing.x12,
+                                crossAxisAlignment: WrapCrossAlignment.end,
+                                children: [
+                                  for (final (label, value, options, select)
+                                      in [
+                                    (
+                                      l.embassyToolService,
+                                      _service,
+                                      {for (final s in services) s: s},
+                                      (String v) => _service = v
+                                    ),
+                                    (
+                                      l.embassyToolClass,
+                                      _class,
+                                      {
+                                        for (final c in kNodeDataClasses)
+                                          c: nodeDataClassLabel(context, c),
+                                      },
+                                      (String v) => _class = v
+                                    ),
+                                    (
+                                      l.embassyToolAgentAccess,
+                                      _access,
+                                      {
+                                        'enabled': l.embassyToolEnabled,
+                                        'disabled': l.embassyToolDisabled,
+                                      },
+                                      (String v) => _access = v
+                                    ),
+                                  ])
+                                    SizedBox(
+                                      width: 220,
+                                      child: AppDropdown<String>(
+                                        label: label,
+                                        value: value,
+                                        items: [
+                                          AppDropdownItem(
+                                            '',
+                                            l.embassyAgrFilterAll,
+                                          ),
+                                          for (final e in options.entries)
+                                            AppDropdownItem(e.key, e.value),
+                                        ],
+                                        onChanged: (v) =>
+                                            setState(() => select(v ?? '')),
+                                      ),
+                                    ),
+                                  if (hasFilters)
+                                    TextLinkButton(
+                                      label: l.embassyAuditClearFilters,
+                                      onPressed: _resetFilters,
+                                    ),
+                                ],
+                              ),
+                              const Gap(AppSpacing.x12),
+                              Semantics(
+                                liveRegion: true,
+                                child: Text(
+                                  l.embassyToolResults(
+                                    filtered.length,
+                                    tools.length,
+                                  ),
+                                  style: context.type.small,
                                 ),
+                              ),
+                              if (filtered.isEmpty)
+                                InlineNote(l.embassyNodeFilteredEmpty),
                             ],
                           ),
           ),

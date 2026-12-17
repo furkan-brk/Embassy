@@ -94,12 +94,45 @@ extension NodeLinksJobsApi on NodeApi {
         timeout: NodeApi.chainTimeout,
       );
 
-  Future<NodeResult<EmbassyJobsPage>> jobPage({int? before}) => send(
+  Future<NodeResult<EmbassyJobsPage>> jobPage({
+    int? before,
+    String direction = '',
+  }) =>
+      send(
         'GET',
         '/api/v1/jobs',
-        query: {if (before != null) 'before': '$before', 'limit': '50'},
+        query: {
+          if (direction.isNotEmpty) 'direction': direction,
+          if (before != null) 'before': '$before',
+          'limit': '50',
+        },
         parse: (j) => EmbassyJobsPage.fromJson(NodeApi.map(j)),
       );
+
+  Future<NodeResult<EmbassyJobsPage>> pendingJobs({
+    int? before,
+    bool summary = false,
+  }) async {
+    final result = await send<EmbassyJobsPage>(
+      'GET',
+      '/api/v1/jobs/approvals/pending',
+      query: {
+        if (summary) 'summary': 'true' else 'limit': '50',
+        if (before != null) 'before': '$before',
+      },
+      parse: (j) => EmbassyJobsPage.fromJson(NodeApi.map(j)),
+    );
+    // Older gateways may return a generic unregistered-route response.
+    final error = result.error;
+    if (!summary &&
+        (error?.status == 404 ||
+            error?.status == 405 ||
+            error?.code == 'FORBIDDEN_ROUTE' ||
+            (result.ok && result.data?.pendingCount == null))) {
+      return jobPage(before: before, direction: 'in');
+    }
+    return result;
+  }
 
   Future<NodeResult<EmbassyJob>> job(int id) => send(
         'GET',

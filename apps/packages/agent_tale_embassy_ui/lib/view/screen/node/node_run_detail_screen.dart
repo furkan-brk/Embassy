@@ -72,12 +72,24 @@ class _NodeRunDetailScreenState extends State<NodeRunDetailScreen> {
     final r = _run;
     if (r == null) {
       return ModulePage(
-        child: _error != null
-            ? EmbassyErrorNote(_error!, onRetry: _load)
-            : const ModuleStateView(
-                kind: ModuleStateKind.loading,
-                eyebrow: '',
-              ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ModulePageHeader(
+              eyebrow: l.embassyNodeAppTitle,
+              title: l.embassyNodeNavRuns,
+              backLabel: l.embassyNodeNavRuns,
+              onBack: () =>
+                  context.backToNodeList('/runs', const ['assignment']),
+            ),
+            _error != null
+                ? EmbassyErrorNote(_error!, onRetry: _load)
+                : const ModuleStateView(
+                    kind: ModuleStateKind.loading,
+                    eyebrow: '',
+                  ),
+          ],
+        ),
       );
     }
     final model = [r.provider, r.model].where((s) => s.isNotEmpty).join(' · ');
@@ -86,6 +98,8 @@ class _NodeRunDetailScreenState extends State<NodeRunDetailScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ModulePageHeader(
+            backLabel: l.embassyNodeNavRuns,
+            onBack: () => context.backToNodeList('/runs', const ['assignment']),
             eyebrow: l.embassyNodeNavRuns,
             title: shortAddress(r.id),
             subtitle: l.embassyRunAssignment(r.assignmentId),

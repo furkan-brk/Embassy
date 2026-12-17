@@ -299,6 +299,26 @@ class NodeTool {
 
   bool get confidential => dataClass == 'confidential';
 
+  bool matchesCatalog(
+    String query, {
+    String service = '',
+    String dataClass = '',
+    String access = '',
+  }) {
+    if (service.isNotEmpty && service != this.service) return false;
+    if (dataClass.isNotEmpty && dataClass != this.dataClass) return false;
+    if (access.isNotEmpty &&
+        (access == 'enabled') != (agentEnabled && !confidential)) {
+      return false;
+    }
+    if (query.isEmpty) return true;
+    String fold(String text) =>
+        text.replaceAll('İ', 'i').replaceAll('ı', 'i').toLowerCase();
+    final haystack =
+        fold('$id $name ${this.service} $method $path $description');
+    return fold(query).trim().split(RegExp(r'\s+')).every(haystack.contains);
+  }
+
   factory NodeTool.fromJson(Map<String, dynamic> j) => NodeTool(
         id: _s(j, 'id').isNotEmpty ? _s(j, 'id') : _s(j, 'name'),
         name: _s(j, 'name'),

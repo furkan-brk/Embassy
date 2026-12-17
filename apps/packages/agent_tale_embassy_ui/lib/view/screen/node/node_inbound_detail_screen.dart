@@ -247,12 +247,24 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
     final r = _report;
     if (r == null) {
       return ModulePage(
-        child: _error != null
-            ? EmbassyErrorNote(_error!, onRetry: _load)
-            : const ModuleStateView(
-                kind: ModuleStateKind.loading,
-                eyebrow: '',
-              ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ModulePageHeader(
+              eyebrow: l.embassyNodeAppTitle,
+              title: l.embassyInbBackToList,
+              backLabel: l.embassyInbBackToList,
+              onBack: () =>
+                  context.backToNodeList('/inbound', const ['status']),
+            ),
+            _error != null
+                ? EmbassyErrorNote(_error!, onRetry: _load)
+                : const ModuleStateView(
+                    kind: ModuleStateKind.loading,
+                    eyebrow: '',
+                  ),
+          ],
+        ),
       );
     }
 
@@ -263,7 +275,7 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
         children: [
           ModulePageHeader(
             backLabel: l.embassyInbBackToList,
-            onBack: () => context.goNode('/inbound'),
+            onBack: () => context.backToNodeList('/inbound', const ['status']),
             eyebrow: l.embassyNodeNavDelivery,
             title: shortAddress(r.reportId),
             subtitle: r.sender.isNotEmpty

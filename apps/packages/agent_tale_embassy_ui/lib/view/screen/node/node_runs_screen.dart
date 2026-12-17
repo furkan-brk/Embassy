@@ -95,8 +95,12 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
               return NodeRunRow(
                 key: ValueKey(r.id),
                 run: r,
-                onTap: () =>
-                    context.pushNode('/runs/${Uri.encodeComponent(r.id)}'),
+                onTap: () => context.pushNode(
+                  context.nodeListPath('/runs/${Uri.encodeComponent(r.id)}', {
+                    if (widget.assignment > 0)
+                      'assignment': '${widget.assignment}',
+                  }),
+                ),
               );
             },
           ),

@@ -17,7 +17,14 @@ import '../../widget/node/node_role_labels.dart';
 import '../../widget/node/node_scope.dart';
 
 class NodeDeliveryScreen extends StatefulWidget {
-  const NodeDeliveryScreen({super.key, this.initialTab = 0});
+  const NodeDeliveryScreen({
+    super.key,
+    this.initialTab = 0,
+    this.initialStatus = '',
+    this.inboundAlias = false,
+  });
+  final String initialStatus;
+  final bool inboundAlias;
 
   /// `0` = Outbox, `1` = Inbound reports.
   final int initialTab;
@@ -28,8 +35,32 @@ class NodeDeliveryScreen extends StatefulWidget {
 
 class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
   late int _tab = widget.initialTab.clamp(0, 1);
-  String _outboxFilter = '';
-  String _inboundFilter = '';
+  late String _outboxFilter = _tab == 0 ? _validStatus : '';
+  late String _inboundFilter = _tab == 1 ? _validStatus : '';
+
+  String get _validStatus => (_tab == 0 ? kOutboxStatuses : kInboundStatuses)
+          .contains(widget.initialStatus)
+      ? widget.initialStatus
+      : '';
+
+  Map<String, String> get _filters => {
+        if (_tab == 1 && !widget.inboundAlias) 'tab': 'inbound',
+        'status': _tab == 0 ? _outboxFilter : _inboundFilter,
+      };
+
+  void _selectStatus(String? value) {
+    setState(() {
+      if (_tab == 0) {
+        _outboxFilter = value ?? '';
+      } else {
+        _inboundFilter = value ?? '';
+      }
+    });
+    context.selectNodeList(
+      widget.inboundAlias ? '/inbound' : '/delivery',
+      _filters,
+    );
+  }
 
   List<NodeOutboxEnvelope>? _outbox;
   NodeError? _outboxError;
@@ -55,6 +86,14 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialTab != widget.initialTab) {
       _tab = widget.initialTab.clamp(0, 1);
+    }
+    if (oldWidget.initialStatus != widget.initialStatus ||
+        oldWidget.initialTab != widget.initialTab) {
+      if (_tab == 0) {
+        _outboxFilter = _validStatus;
+      } else {
+        _inboundFilter = _validStatus;
+      }
     }
   }
 
@@ -209,7 +248,7 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
                   for (final s in kOutboxStatuses)
                     AppDropdownItem(s, nodeOutboxStatusLabel(context, s)),
                 ],
-                onChanged: (v) => setState(() => _outboxFilter = v ?? ''),
+                onChanged: _selectStatus,
               ),
             ),
             SecondaryButton(
@@ -305,7 +344,7 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
                   for (final s in kInboundStatuses)
                     AppDropdownItem(s, nodeInboundStatusLabel(context, s)),
                 ],
-                onChanged: (v) => setState(() => _inboundFilter = v ?? ''),
+                onChanged: _selectStatus,
               ),
             ),
             SecondaryButton(
@@ -343,8 +382,12 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
             return NodeInboundRow(
               key: ValueKey(r.reportId),
               report: r,
-              onTap: () => context
-                  .pushNode('/inbound/${Uri.encodeComponent(r.reportId)}'),
+              onTap: () => context.pushNode(
+                context.nodeListPath(
+                  '${widget.inboundAlias ? '' : '/delivery'}/inbound/${Uri.encodeComponent(r.reportId)}',
+                  _filters,
+                ),
+              ),
             );
           },
         ),
@@ -459,7 +502,7 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
             selected: _tab,
             onChanged: (i) {
               setState(() => _tab = i);
-              context.selectNodeTab('/delivery', i == 1 ? 'inbound' : '');
+              context.selectNodeList('/delivery', _filters);
             },
           ),
         ],

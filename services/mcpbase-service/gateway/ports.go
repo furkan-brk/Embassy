@@ -42,6 +42,7 @@ type MCPAdminPort interface {
 
 // FederationPort backs PEERS, DIRECTORY, LINKS, and JOBS endpoints (§3.3 IFederation, §6.1).
 type FederationPort interface {
+	PendingJobs(ctx context.Context, actor string, before uint, limit int, summary bool) (map[string]any, error)
 	DeletePolicy(ctx context.Context, actor string, id uint) (map[string]any, error)
 	PutPolicy(ctx context.Context, actor string, body map[string]any) (map[string]any, error)
 	ListPolicies(ctx context.Context) (map[string]any, error)
@@ -472,6 +473,13 @@ func (m *MockPorts) GrantLink(_ context.Context, _, linkID string, _ map[string]
 
 func (m *MockPorts) RevokeLink(_ context.Context, _, linkID string, _ map[string]any) (map[string]any, error) {
 	return map[string]any{"linkId": linkID, "status": "Revoked"}, nil
+}
+
+func (m *MockPorts) PendingJobs(_ context.Context, _ string, _ uint, _ int, summary bool) (map[string]any, error) {
+	if summary {
+		return map[string]any{"pending_count": 0}, nil
+	}
+	return map[string]any{"pending_count": 0, "jobs": []any{}, "next_before": 0}, nil
 }
 
 func (m *MockPorts) ListJobs(_ context.Context, _, _ string, _ uint, _ int) (map[string]any, error) {

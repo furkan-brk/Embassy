@@ -158,6 +158,7 @@ Future<({List<http.Request> requests, _FakeWallet wallet, NodeSession session})>
   WidgetTester t,
   Future<http.Response> Function(http.Request) handler, {
   int initialTab = 0,
+  bool withShell = false,
   Set<NodeRole> roles = const {NodeRole.operator},
   Size size = const Size(1440, 1400),
   Locale locale = const Locale('en'),
@@ -197,7 +198,12 @@ Future<({List<http.Request> requests, _FakeWallet wallet, NodeSession session})>
         body: NodeScope(
           session: session,
           events: events,
-          child: NodeLinksJobsScreen(initialTab: initialTab),
+          child: withShell
+              ? NodeShell(
+                  location: '/links-jobs',
+                  child: NodeLinksJobsScreen(initialTab: initialTab),
+                )
+              : NodeLinksJobsScreen(initialTab: initialTab),
         ),
       ),
     ),
@@ -307,6 +313,88 @@ void main() {
   // ── 2. Widget & E2E Flow Tests ────────────────────────────────────────────
 
   group('NodeLinksJobsScreen (F-UI-16, K-14)', () {
+    testWidgets(
+        'pending totals are shared, capped and independent from report approvals',
+        (t) async {
+      final sse = StreamController<List<int>>();
+      addTearDown(sse.close);
+      var count = 125;
+      final result = await _pumpLinksJobs(
+        t,
+        (r) async {
+          if (r.url.path == '/api/v1/jobs/approvals/pending') {
+            if (r.url.queryParameters['summary'] == 'true') {
+              return _j({'pending_count': count});
+            }
+            final more = r.url.queryParameters['before'] == '11';
+            return _j({
+              'pending_count': count,
+              'jobs': [if (count > 0) _inboundWaitingJob(id: more ? 9 : 11)],
+              'next_before': more || count == 0 ? 0 : 11,
+            });
+          }
+          return _j({'links': []});
+        },
+        withShell: true,
+        initialTab: 2,
+        roles: const {NodeRole.officer},
+        sseOpener: (_, __) => sse.stream,
+      );
+      expect(find.text('99+'), findsNWidgets(2));
+      expect(
+        result.requests.where((r) => r.url.path == '/api/v1/jobs'),
+        isEmpty,
+      );
+      await t.tap(find.text('Load more'));
+      await _frames(t);
+      expect(find.text('erp/sku_lookup'), findsNWidgets(2));
+      expect(find.text('99+'), findsNWidgets(2));
+      count = 0;
+      sse.add(
+        utf8.encode('event: job.status\ndata: {"type":"job.status"}\n\n'),
+      );
+      await t.pump(const Duration(seconds: 2));
+      await _frames(t);
+      expect(find.text('99+'), findsNothing);
+      expect(result.session.pendingJobCount.value, 0);
+      expect(find.text('erp/sku_lookup'), findsNothing);
+      result.session.signOut();
+      expect(result.session.pendingJobCount.value, isNull);
+    });
+
+    testWidgets('legacy mixed pages never advertise a partial total',
+        (t) async {
+      final result = await _pumpLinksJobs(
+        t,
+        (r) async {
+          if (r.url.path == '/api/v1/jobs/approvals/pending') {
+            return _j({'code': 'FORBIDDEN_ROUTE'}, 403);
+          }
+          if (r.url.path == '/api/v1/jobs') {
+            return r.url.queryParameters.containsKey('before')
+                ? _j({
+                    'jobs': [_inboundWaitingJob()],
+                  })
+                : _j({
+                    'jobs': [
+                      _outboundCompletedJob(),
+                      _inboundWaitingJob()..['workflow_id'] = 'node-reject',
+                    ],
+                    'next_before': 12,
+                  });
+          }
+          return _j({'links': []});
+        },
+        initialTab: 2,
+      );
+      expect(find.text('erp/sku_lookup'), findsNothing);
+      await t.tap(find.text('Load more'));
+      await _frames(t);
+      expect(find.text('erp/sku_lookup'), findsOneWidget);
+      expect(result.session.pendingJobCount.value, isNull);
+      expect(result.requests.last.url.queryParameters['direction'], 'in');
+    });
+
     testWidgets('Outbox loads details on demand, pages and cancels', (t) async {
       final open = {..._outboundCompletedJob(id: 10), 'state': 'open'}
         ..remove('result');
@@ -507,8 +595,10 @@ void main() {
           if (r.url.path == '/api/v1/links') {
             return _j({'self': _selfWallet, 'links': []});
           }
-          if (r.url.path == '/api/v1/jobs' && r.method == 'GET') {
+          if (r.url.path == '/api/v1/jobs/approvals/pending' &&
+              r.method == 'GET') {
             return _j({
+              'pending_count': decided ? 0 : 1,
               'jobs': decided ? [] : [_inboundWaitingJob()],
             });
           }
@@ -549,6 +639,7 @@ void main() {
       await t.tap(find.widgetWithText(PrimaryButton, 'Sign with wallet'));
       await _frames(t);
 
+      expect(res.session.pendingJobCount.value, 0);
       expect(res.wallet.signedPayloads, hasLength(1));
       final signed = jsonDecode(res.wallet.signedPayloads.single) as Map;
       expect(signed['primaryType'], 'JobDecision');

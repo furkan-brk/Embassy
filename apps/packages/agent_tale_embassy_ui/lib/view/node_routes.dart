@@ -87,7 +87,9 @@ List<GoRoute> nodeRoutes({
     route('/runs', NodeDestination.runs, [
       route(':id', NodeDestination.run),
     ]),
-    route('/delivery', NodeDestination.delivery),
+    route('/delivery', NodeDestination.delivery, [
+      route('inbound/:id', NodeDestination.report),
+    ]),
     route('/outbox', NodeDestination.delivery),
     route('/inbound', NodeDestination.inbound, [
       route(':id', NodeDestination.report),

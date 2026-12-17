@@ -15,6 +15,7 @@ import '../../../model/node/node_ops_models.dart';
 import '../../../service/node/node_api_ops.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_audit_list.dart';
+import '../../widget/node/node_expandable_section.dart';
 import '../../widget/node/node_scope.dart';
 import 'node_inbound_detail_screen.dart';
 
@@ -262,7 +263,8 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
       ])
         if (value.isNotEmpty) '$label · $value',
     ];
-    final summary = '${l.embassyAuditActive} — ${filters.join(' / ')}';
+    final summary =
+        '${l.embassyAuditActiveCount(filters.length)} · ${filters.join(' / ')}';
     final canVerifyExport = _canVerifyOrExport(context);
     final brokenIdx =
         _verifyResult?.valid == false ? _verifyResult?.firstBrokenIdx : null;
@@ -312,7 +314,9 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
           ),
           if (_integritySseAlert)
             InlineNote(l.embassyAuditAlertSse, tone: NoteTone.warn),
-          ModuleSection(
+          NodeExpandableSection(
+            initiallyOpen: false,
+            compactOnly: true,
             label: l.embassyAuditToolsSection,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -369,7 +373,9 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
               ],
             ),
           ),
-          ModuleSection(
+          NodeExpandableSection(
+            initiallyOpen: false,
+            compactOnly: true,
             label: l.embassyAuditFilters,
             child: NodeAuditGrid(
               children: [
@@ -444,14 +450,29 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
               ),
           ],
           const Gap(AppSpacing.x28),
-          ModuleSectionHeader(
-            label: l.embassyAuditRecords,
-            trailing: _entries.isEmpty
-                ? null
-                : Text(
-                    l.embassyAuditLoadedCount(_entries.length),
-                    style: context.type.small,
+          LayoutBuilder(
+            builder: (context, box) {
+              final stacked = AppBreakpoints.isMobile(
+                box.maxWidth / MediaQuery.textScalerOf(context).scale(1),
+              );
+              final count = Text(
+                l.embassyAuditLoadedCount(_entries.length),
+                style: context.type.small,
+              );
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ModuleSectionHeader(
+                    label: l.embassyAuditRecords,
+                    trailing: stacked || _entries.isEmpty ? null : count,
                   ),
+                  if (stacked && _entries.isNotEmpty) ...[
+                    const Gap(AppSpacing.x8),
+                    count,
+                  ],
+                ],
+              );
+            },
           ),
           if (last == null && _error == null)
             const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '')

@@ -68,6 +68,16 @@ class EmbassyJob {
   final String createTxHash;
   final String error;
   final String decidedBy;
+  final String workflowId;
+
+  bool get needsOfficerDecision =>
+      direction == 'in' &&
+      isWaitingApproval &&
+      jobId.isNotEmpty &&
+      decidedBy.isEmpty &&
+      workflowId != 'node-approve' &&
+      workflowId != 'node-reject' &&
+      !workflowId.startsWith('node-task:');
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final DateTime? terminalAt;
@@ -92,6 +102,7 @@ class EmbassyJob {
     this.createTxHash = '',
     this.error = '',
     this.decidedBy = '',
+    this.workflowId = '',
     this.createdAt,
     this.updatedAt,
     this.terminalAt,
@@ -120,6 +131,7 @@ class EmbassyJob {
       createTxHash: _s(j['create_tx_hash']),
       error: _s(j['error']),
       decidedBy: _s(j['decided_by']),
+      workflowId: _s(j['workflow_id']),
       createdAt: _t(j['created_at']),
       updatedAt: _t(j['updated_at']),
       terminalAt: _t(j['terminal_at']),
@@ -279,11 +291,17 @@ class EmbassyJobsPage {
 
   /// Absent = last page; pass as `before` for the next one.
   final int? nextBefore;
-  const EmbassyJobsPage({this.jobs = const [], this.nextBefore});
+  final int? pendingCount;
+  const EmbassyJobsPage({
+    this.jobs = const [],
+    this.nextBefore,
+    this.pendingCount,
+  });
 
   factory EmbassyJobsPage.fromJson(Map<String, dynamic> j) {
     final next = j['next_before'];
     return EmbassyJobsPage(
+      pendingCount: j['pending_count'] as int?,
       jobs: ((j['jobs'] as List?) ?? const [])
           .whereType<Map<String, dynamic>>()
           .map(EmbassyJob.fromJson)

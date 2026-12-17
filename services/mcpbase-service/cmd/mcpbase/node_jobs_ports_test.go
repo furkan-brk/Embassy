@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -10,6 +11,55 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/stretchr/testify/require"
 )
+
+func TestPendingNodeJobs(t *testing.T) {
+	ctx, db := t.Context(), sqliteDB(t)
+	_, err := embassydb.Migrate(ctx, db)
+	require.NoError(t, err)
+	jobs := &nodeJobs{jobs: &embassyjobs.JobsService{DB: db}}
+	port := newFedPorts(nil, &jobs)
+	for i := 1; i <= 180; i++ {
+		id := strconv.Itoa(i)
+		row := models.EmbassyJob{Direction: models.EmbassyJobIn, JobID: &id, State: models.EmbassyJobWaitingApproval}
+		switch i {
+		case 126:
+			row.WorkflowID = "node-task:reject:0:123"
+		case 127:
+			row.WorkflowID = "node-reject"
+		case 128:
+			row.WorkflowID = "node-approve"
+		case 129:
+			row.State = models.EmbassyJobAccepted
+		case 130:
+			row.DecidedBy = "officer"
+		default:
+			if i > 130 {
+				row.Direction = models.EmbassyJobOut
+				row.State = models.EmbassyJobSubmitted
+			}
+		}
+		require.NoError(t, db.Create(&row).Error)
+	}
+	summary, err := port.PendingJobs(ctx, "actor", 0, 0, true)
+	require.NoError(t, err)
+	require.Equal(t, map[string]any{"pending_count": int64(125)}, summary)
+	var before uint
+	next := uint(125)
+	for _, size := range []int{50, 50, 25} {
+		page, err := port.PendingJobs(ctx, "actor", before, 50, false)
+		require.NoError(t, err)
+		require.Equal(t, int64(125), page["pending_count"])
+		rows := page["jobs"].([]embassyjobs.JobView)
+		require.Len(t, rows, size)
+		for _, row := range rows {
+			require.Equal(t, next, row.ID)
+			next--
+		}
+		before = page["next_before"].(uint)
+	}
+	require.Zero(t, before)
+	require.Zero(t, next)
+}
 
 func TestNodeJobsWalletCursorAndPolicy(t *testing.T) {
 	ctx, db := t.Context(), sqliteDB(t)

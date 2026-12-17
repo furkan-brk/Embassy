@@ -13,6 +13,43 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+func TestPendingJobRoute(t *testing.T) {
+	_, resolver, auth, audit := buildTestRoleFixture(t, false)
+	router := NewDashboardRouter(RouterConfig{Auth: auth, Resolver: resolver, Audit: audit})
+	for _, tc := range []struct {
+		role          Role
+		wallet, query string
+		status        int
+	}{
+		{RoleOfficer, testOfficerWallet, "?summary=true", 200},
+		{RoleOperator, testAdminWallet, "?before=100&limit=50", 200},
+		{RoleAuditor, testAuditorWallet, "?summary=true", 403},
+		{RoleOfficer, testOfficerWallet, "?summary=x", 400},
+		{RoleOfficer, testOfficerWallet, "?limit=0", 400},
+		{RoleOfficer, testOfficerWallet, "?before=-1", 400},
+		{RoleOfficer, testOfficerWallet, "?limit=201", 400},
+	} {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/jobs/approvals/pending"+tc.query, nil)
+		req = req.WithContext(WithAuthClaims(req.Context(), &AuthClaims{
+			Wallet: tc.wallet, Role: string(tc.role), NodeAddr: testNodeOperatorWallet,
+		}))
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != tc.status {
+			t.Fatalf("%s %s: status %d, want %d (%s)", tc.role, tc.query, rec.Code, tc.status, rec.Body)
+		}
+		if tc.status == 200 {
+			var body map[string]any
+			if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || body["pending_count"] != float64(0) {
+				t.Fatalf("unexpected result %s", rec.Body)
+			}
+			if _, ok := body["jobs"]; ok == (tc.query == "?summary=true") {
+				t.Fatalf("wrong page shape for %s: %s", tc.query, rec.Body)
+			}
+		}
+	}
+}
+
 // TestRouter_AllDashboardEndpointsWorkWithContractFirstMocks exercises
 // every single endpoint in DefaultRouteMatrix through DashboardRouter backed by
 // the contract-first MockPorts (Plan §6.1, §8 F-GW-04 Step 1, §9).

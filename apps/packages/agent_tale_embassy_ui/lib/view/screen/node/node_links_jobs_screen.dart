@@ -14,8 +14,10 @@ import '../../../model/node/node_models.dart';
 import '../../../service/node/node_api_links_jobs.dart';
 import '../../widget/embassy/embassy_shared.dart';
 import '../../widget/node/embassy_error_note.dart';
+import '../../widget/node/node_expandable_section.dart';
 import '../../widget/node/node_links_jobs_widgets.dart';
 import '../../widget/node/node_scope.dart';
+import '../../widget/node/node_shell.dart';
 
 class NodeLinksJobsScreen extends StatefulWidget {
   const NodeLinksJobsScreen({super.key, this.initialTab = 0});
@@ -25,6 +27,16 @@ class NodeLinksJobsScreen extends StatefulWidget {
 
   @override
   State<NodeLinksJobsScreen> createState() => _NodeLinksJobsScreenState();
+}
+
+class _JobFeed {
+  List<EmbassyJob>? rows;
+  NodeError? error;
+  int? before;
+  int request = 0;
+  int pages = 0;
+  bool loading = false;
+  bool legacy = false;
 }
 
 class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
@@ -42,8 +54,9 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
   String _linksNotice = '';
 
   // Jobs state
-  List<EmbassyJob>? _jobs;
-  NodeError? _jobsError;
+  final _outbox = _JobFeed();
+  final _inbox = _JobFeed();
+  NodeError? _decisionError;
   String? _selectedPeer;
   String? _selectedTool;
   final _manualTool = TextEditingController();
@@ -70,6 +83,7 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
     if (oldWidget.initialTab != widget.initialTab) {
       final previous = _tab;
       _tab = widget.initialTab.clamp(0, 3);
+      if (_tab != previous) _loadActiveJobs();
       if (_tab == 3 && previous != 3) _loadPolicies();
     }
   }
@@ -87,7 +101,7 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
         _loadLinks();
         if (_tab == 3) _loadPolicies();
       }
-      if (doJobs) _loadJobs();
+      if (doJobs) _loadActiveJobs();
     });
   }
 
@@ -106,7 +120,7 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
         (_) => _scheduleRefresh(links: true, jobs: true),
       );
       _loadLinks();
-      _loadJobs();
+      _loadActiveJobs();
       if (_tab == 3) {
         _loadPolicies();
       }
@@ -136,35 +150,76 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
     });
   }
 
-  int? _before;
-  int _request = 0;
-  bool _loadingMore = false;
   EmbassyJob? _detail;
+
+  void _loadActiveJobs() {
+    if (_tab == 1) _loadJobs();
+    if (_tab == 2 ||
+        (_tab == 3 &&
+            !NodeScope.of(context).session.roles.contains(NodeRole.operator))) {
+      _loadJobs(inbox: true);
+    }
+  }
+
   int? _loadingDetail;
   int? _cancelling;
 
-  Future<void> _loadJobs({bool more = false}) async {
-    final seq = ++_request;
-    final api = NodeScope.of(context).session.api;
-    if (more) setState(() => _loadingMore = true);
-    final res = await api.jobPage(before: more ? _before : null);
-    if (!mounted || seq != _request) return;
-    setState(() {
-      _loadingMore = false;
-      _jobsError = res.error;
-      if (res.ok) {
-        final page = res.data!;
-        _before = page.nextBefore;
-        _jobs = [if (more) ...?_jobs, ...page.jobs];
-        if (!more &&
-            _expandedJobId != null &&
-            !_jobs!.any((j) => j.id == _expandedJobId)) {
-          _expandedJobId = null;
-          _detail = null;
+  Future<void> _loadJobs({bool more = false, bool inbox = false}) async {
+    final feed = inbox ? _inbox : _outbox;
+    if (more && (feed.loading || feed.before == null)) return;
+    final seq = ++feed.request;
+    final session = NodeScope.of(context).session;
+    final read = inbox ? session.beginPendingRead() : null;
+    final api = session.api;
+    setState(() => feed.loading = true);
+    // Rebuild the loaded window on refresh so removed decisions disappear
+    // without throwing the user back to page one.
+    final depth = more || feed.pages == 0 ? 1 : feed.pages;
+    var cursor = more ? feed.before : null;
+    final rows = {
+      if (more)
+        for (final row in feed.rows ?? const <EmbassyJob>[]) row.id: row,
+    };
+    for (var i = 1; i <= depth; i++) {
+      final res = inbox
+          ? await api.pendingJobs(before: cursor)
+          : await api.jobPage(direction: 'out', before: cursor);
+      if (!mounted || seq != feed.request) return;
+      if (read != null && i == 1) {
+        session.finishPendingRead(read, res.data?.pendingCount);
+      }
+      if (!res.ok) {
+        setState(() {
+          feed.loading = false;
+          feed.error = res.error;
+        });
+        return;
+      }
+      final page = res.data!;
+      for (final row in page.jobs) {
+        if (inbox ? row.needsOfficerDecision : row.direction == 'out') {
+          rows[row.id] = row;
         }
       }
-    });
-    if (!more && res.ok && _expandedJobId != null) {
+      final next = page.nextBefore;
+      cursor = next != null && (cursor == null || next < cursor) ? next : null;
+      if (cursor == null || i == depth) {
+        setState(() {
+          feed.loading = false;
+          feed.error = null;
+          feed.legacy = inbox && page.pendingCount == null;
+          feed.before = cursor;
+          feed.pages = more ? feed.pages + 1 : i;
+          feed.rows = rows.values.toList(growable: false);
+          if (!inbox && !rows.containsKey(_expandedJobId)) {
+            _expandedJobId = null;
+            _detail = null;
+          }
+        });
+        break;
+      }
+    }
+    if (!inbox && !more && _expandedJobId != null) {
       await _fetchJob(_expandedJobId!);
     }
   }
@@ -173,14 +228,14 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
     setState(() {
       _loadingDetail = id;
       _detail = null;
-      _jobsError = null;
+      _outbox.error = null;
     });
     final res = await NodeScope.of(context).session.api.job(id);
     if (!mounted || _expandedJobId != id) return;
     setState(() {
       _loadingDetail = null;
       _detail = res.data;
-      _jobsError = res.error;
+      _outbox.error = res.error;
     });
   }
 
@@ -203,7 +258,7 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
     if (!mounted) return;
     setState(() {
       _cancelling = null;
-      _jobsError = result.error;
+      _outbox.error = result.error;
       if (result.ok) {
         _jobsNotice = result.data == 'cancelled'
             ? l.embassyJobCancelled
@@ -213,12 +268,14 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
     if (result.ok) await _loadJobs();
   }
 
-  Widget get _more => SliverToBoxAdapter(
+  Widget _more(_JobFeed feed) => SliverToBoxAdapter(
         child: Align(
           alignment: Alignment.centerLeft,
           child: SecondaryButton(
             label: context.l10n.embassyLoadMore,
-            onPressed: _loadingMore ? null : () => _loadJobs(more: true),
+            onPressed: feed.loading
+                ? null
+                : () => _loadJobs(more: true, inbox: feed == _inbox),
           ),
         ),
       );
@@ -351,7 +408,7 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
         : _manualTool.text.trim();
     final parsed = parseJobArgs(_args.text);
     setState(() {
-      _jobsError = null;
+      _outbox.error = null;
       _jobsNotice = '';
       _jobToolError = isToolRef(tool) ? null : l.embassyToolInvalid;
       _jobArgsError = switch (parsed.issue) {
@@ -370,7 +427,7 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
     if (!mounted) return;
     setState(() {
       _submittingJob = false;
-      _jobsError = res.error;
+      _outbox.error = res.error;
       if (res.ok) {
         _args.clear();
         _jobsNotice = l.embassyJobSubmitted;
@@ -383,6 +440,7 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
     EmbassyJob job, {
     required bool approve,
   }) async {
+    if (_decidingJobId != null) return;
     final choice = await showAppDialog<({int reasonCode, String note})>(
       context: context,
       builder: (_) => NodeJobDecisionDialog(job: job, approve: approve),
@@ -390,7 +448,7 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
     if (choice == null || !mounted) return;
     setState(() {
       _decidingJobId = job.id;
-      _jobsError = null;
+      _decisionError = null;
       _inboxNotice = '';
     });
     final done = await runNodeJobDecision(
@@ -399,7 +457,7 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
       approve: approve,
       reasonCode: choice.reasonCode,
       note: choice.note,
-      onError: (e) => _jobsError = e,
+      onError: (e) => _decisionError = e,
     );
     if (!mounted) return;
     setState(() {
@@ -410,10 +468,18 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
             : (approve
                 ? context.l10n.embassyJobStateAccepted
                 : context.l10n.embassyJobStateRejected);
-        _inboxNotice = context.l10n.embassyLjDecisionApplied(statusLabel);
+        _inboxNotice = done.status == 'waiting_approval'
+            ? context.l10n.embassyPendingOnChain
+            : context.l10n.embassyLjDecisionApplied(statusLabel);
       }
     });
-    if (done != null) await _loadJobs();
+    if (done != null || _decisionError?.status == 409) {
+      setState(
+        () => _inbox.rows =
+            _inbox.rows?.where((row) => row.id != job.id).toList(),
+      );
+      await _loadJobs(inbox: true);
+    }
   }
 
   List<Widget> _buildLinksTab(BuildContext context, bool isOperator) {
@@ -473,7 +539,7 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
 
   Widget _proposeSection(BuildContext context) {
     final l = context.l10n;
-    return NodeJobSection(
+    return NodeExpandableSection(
       label: l.embassyProposeTitle,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -506,8 +572,7 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
 
   List<Widget> _buildJobsTab(BuildContext context, bool isOperator) {
     final l = context.l10n;
-    final jobs =
-        _jobs?.where((job) => job.direction == "out").toList(growable: false);
+    final jobs = _outbox.rows;
     final sendable = sendableLinks(_links?.links ?? const <EmbassyLink>[]);
     EmbassyLink? activeLink;
     for (final item in sendable) {
@@ -527,9 +592,9 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
       children: [
         const Gap(AppSpacing.x12),
         if (_jobsNotice.isNotEmpty) InlineNote(_jobsNotice, tone: NoteTone.ok),
-        if (_jobsError != null) EmbassyErrorNote(_jobsError!),
+        if (_outbox.error != null) EmbassyErrorNote(_outbox.error!),
         if (isOperator)
-          NodeJobSection(
+          NodeExpandableSection(
             label: l.embassySendTitle,
             child: _linksError != null
                 ? EmbassyErrorNote(_linksError!, onRetry: _loadLinks)
@@ -608,12 +673,12 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
             label: l.embassyAppRefresh,
             onPressed: _loadJobs,
           ),
-          child: jobs == null && _jobsError == null
+          child: jobs == null && _outbox.error == null
               ? const ModuleStateView(
                   kind: ModuleStateKind.loading,
                   eyebrow: '',
                 )
-              : (_jobsError == null && jobs != null && jobs.isEmpty)
+              : (_outbox.error == null && jobs != null && jobs.isEmpty)
                   ? ModuleStateView(
                       kind: ModuleStateKind.empty,
                       eyebrow: l.embassyLjTabJobs,
@@ -653,17 +718,13 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
             );
           },
         ),
-      if (_before != null) _more,
+      if (_outbox.before != null) _more(_outbox),
     ];
   }
 
   List<Widget> _buildInboxTab(BuildContext context, bool isOfficer) {
     final l = context.l10n;
-    final jobs = _jobs;
-    final pending = jobs
-        ?.where((j) => j.direction == 'in' && j.isWaitingApproval)
-        .toList(growable: false);
-
+    final pending = _inbox.rows;
     final controls = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -672,19 +733,25 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
           InlineNote(l.embassyLjOfficerOnlyDecide, tone: NoteTone.info),
         if (_inboxNotice.isNotEmpty)
           InlineNote(_inboxNotice, tone: NoteTone.ok),
-        if (_jobsError != null) EmbassyErrorNote(_jobsError!),
+        if (_decisionError != null) EmbassyErrorNote(_decisionError!),
+        if (_inbox.legacy && _inbox.before != null)
+          InlineNote(l.embassyJobsLegacy),
+        if (_inbox.error != null) EmbassyErrorNote(_inbox.error!),
         Align(
           alignment: Alignment.centerLeft,
           child: SecondaryButton(
             label: l.embassyAppRefresh,
             icon: LineIconGlyph.refresh,
-            onPressed: _loadJobs,
+            onPressed: () => _loadJobs(inbox: true),
           ),
         ),
         const Gap(AppSpacing.x12),
-        if (pending == null && _jobsError == null)
+        if (pending == null && _inbox.error == null)
           const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '')
-        else if (_jobsError == null && pending != null && pending.isEmpty)
+        else if (_inbox.error == null &&
+            pending != null &&
+            pending.isEmpty &&
+            _inbox.before == null)
           ModuleStateView(
             kind: ModuleStateKind.empty,
             eyebrow: l.embassyLjTabInbox,
@@ -703,13 +770,13 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
               key: ValueKey('inbox-${job.id}'),
               job: job,
               isOfficer: isOfficer,
-              busy: _decidingJobId == job.id,
+              busy: _decidingJobId != null,
               onApprove: () => _decideInboundJob(job, approve: true),
               onReject: () => _decideInboundJob(job, approve: false),
             );
           },
         ),
-      if (_before != null) _more,
+      if (_inbox.before != null) _more(_inbox),
     ];
   }
 
@@ -860,10 +927,6 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
     final roles = NodeScope.of(context).session.roles;
     final isOperator = roles.contains(NodeRole.operator);
     final isOfficer = roles.contains(NodeRole.officer);
-    final pendingCount = _jobs
-            ?.where((j) => j.direction == 'in' && j.isWaitingApproval)
-            .length ??
-        0;
 
     return ModulePage(
       slivers: switch (_tab) {
@@ -880,26 +943,30 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
             title: l.embassyNodeNavLinksJobs,
             subtitle: l.embassyLjLede,
           ),
-          AppTabs(
-            revealSelected: true,
-            tabs: [
-              AppTab(label: l.embassyLjTabLinks),
-              AppTab(label: l.embassyLjTabJobs),
-              AppTab(
-                label: l.embassyLjTabInbox,
-                count: pendingCount > 0 ? pendingCount : null,
-              ),
-              if (isOperator) AppTab(label: l.embassyTabPolicies),
-            ],
-            selected: _tab == 3 && !isOperator ? 2 : _tab,
-            onChanged: (i) {
-              setState(() => _tab = i);
-              context.selectNodeTab(
-                '/links-jobs',
-                const ['', 'jobs', 'inbox', 'policies'][i],
-              );
-              if (i == 3) _loadPolicies();
-            },
+          ValueListenableBuilder<int?>(
+            valueListenable: NodeScope.of(context).session.pendingJobCount,
+            builder: (context, count, _) => AppTabs(
+              revealSelected: true,
+              tabs: [
+                AppTab(label: l.embassyLjTabLinks),
+                AppTab(label: l.embassyLjTabJobs),
+                AppTab(
+                  label: l.embassyLjTabInbox,
+                  countLabel: pendingJobLabel(count),
+                ),
+                if (isOperator) AppTab(label: l.embassyTabPolicies),
+              ],
+              selected: _tab == 3 && !isOperator ? 2 : _tab,
+              onChanged: (i) {
+                setState(() => _tab = i);
+                _loadActiveJobs();
+                context.selectNodeTab(
+                  '/links-jobs',
+                  const ['', 'jobs', 'inbox', 'policies'][i],
+                );
+                if (i == 3) _loadPolicies();
+              },
+            ),
           ),
         ],
       ),

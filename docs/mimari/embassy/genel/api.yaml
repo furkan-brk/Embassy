@@ -999,6 +999,18 @@ paths:
       responses:
         "200":
           description: Request accepted
+  /api/v1/jobs/approvals/pending:
+    get:
+      operationId: jobs_pending_approvals
+      summary: Count or list inbound tool jobs still awaiting an Officer decision
+      description: Operators and Officers can read this queue. Submitted decisions and report approvals are excluded.
+      parameters:
+        - {name: summary, in: query, schema: {type: boolean, default: false}}
+        - {name: before, in: query, schema: {type: integer, minimum: 0}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        "200":
+          description: Total pending_count across all pages. Unless summary is true, also includes jobs and next_before (zero at end).
   /api/v1/jobs:
     get:
       operationId: jobs_list

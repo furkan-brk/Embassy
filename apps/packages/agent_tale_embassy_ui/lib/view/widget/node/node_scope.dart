@@ -43,6 +43,29 @@ extension NodeNavigation on BuildContext {
     }
   }
 
+  // Only list controls belong in shareable URLs. Never copy search text,
+  // job payloads, or unrelated query parameters into another screen.
+  String nodeListPath(String path, Map<String, String> filters) {
+    final query = Map.of(filters)..removeWhere((_, value) => value.isEmpty);
+    return query.isEmpty ? path : '$path?${Uri(queryParameters: query).query}';
+  }
+
+  void selectNodeList(String path, Map<String, String> filters) {
+    if (GoRouter.maybeOf(this) == null) return;
+    goNode(nodeListPath(path, filters));
+  }
+
+  void backToNodeList(String path, List<String> keys) {
+    if (GoRouter.maybeOf(this) == null) return;
+    final uri = GoRouterState.of(this).uri;
+    final delivery =
+        path == '/inbound' && uri.path.contains('/delivery/inbound/');
+    selectNodeList(delivery ? '/delivery' : path, {
+      if (delivery) 'tab': 'inbound',
+      for (final key in keys) key: uri.queryParameters[key] ?? '',
+    });
+  }
+
   void selectNodeTab(String path, String tab) {
     if (GoRouter.maybeOf(this) == null) return;
     goNode(tab.isEmpty ? path : '$path?tab=$tab');

@@ -14,6 +14,7 @@ import '../../../service/node/node_api_links_jobs.dart';
 import '../../../service/node/node_session.dart';
 import '../embassy/embassy_shared.dart';
 import 'node_agreement_widgets.dart';
+import 'node_expandable_section.dart';
 import 'node_scope.dart';
 import 'sign_summary_sheet.dart';
 
@@ -38,43 +39,6 @@ String nodeLinkActionLabel(BuildContext context, LinkAction action) {
     LinkAction.grant => l.embassyLinkGrant,
     LinkAction.attachScope => l.embassyLinkAttachScope,
   };
-}
-
-/// Keeps long forms out of the way while browsing the job history.
-class NodeJobSection extends StatefulWidget {
-  const NodeJobSection({
-    super.key,
-    required this.label,
-    required this.child,
-    this.initiallyOpen = true,
-  });
-  final String label;
-  final Widget child;
-  final bool initiallyOpen;
-
-  @override
-  State<NodeJobSection> createState() => _NodeJobSectionState();
-}
-
-class _NodeJobSectionState extends State<NodeJobSection> {
-  late bool _open = widget.initiallyOpen;
-  @override
-  Widget build(BuildContext context) {
-    final material = MaterialLocalizations.of(context);
-    return ModuleSection(
-      label: widget.label,
-      trailing: Semantics(
-        expanded: _open,
-        child: AppIconButton(
-          icon: _open ? LineIconGlyph.minus : LineIconGlyph.plus,
-          tooltip:
-              '${_open ? material.expandedIconTapHint : material.collapsedIconTapHint} · ${widget.label}',
-          onPressed: () => setState(() => _open = !_open),
-        ),
-      ),
-      child: _open ? widget.child : const SizedBox.shrink(),
-    );
-  }
 }
 
 /// One tool-link row aligned to the node dashboard's hairline list style.
@@ -419,7 +383,7 @@ class NodeJobRow extends StatelessWidget {
                   ),
                 if (j.result?.output != null) ...[
                   const Gap(AppSpacing.x8),
-                  NodeJobSection(
+                  NodeExpandableSection(
                     label: l.embassyJobResults,
                     initiallyOpen: false,
                     child: SelectableText(

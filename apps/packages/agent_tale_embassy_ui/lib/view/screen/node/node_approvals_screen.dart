@@ -22,10 +22,12 @@ class NodeApprovalsScreen extends StatefulWidget {
   const NodeApprovalsScreen({
     super.key,
     this.pageSize = 20,
+    this.initialPage = 1,
     this.showPairDeviceAction = true,
     this.refreshTrigger,
   });
   final int pageSize;
+  final int initialPage;
 
   /// Displays the "Pair mobile device" QR dialog action for Officers on the
   /// Web dashboard. Disabled inside the Android mobile approver shell.
@@ -43,7 +45,18 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
   NodeApprovalPage? _page;
   NodeError? _error;
   bool _loading = false;
-  int _currentPage = 1;
+  late int _currentPage = widget.initialPage;
+  int _request = 0;
+  Map<String, String> get _filters =>
+      {if (_currentPage > 1) 'page': '$_currentPage'};
+
+  void _selectPage(int page) {
+    _load(page);
+    if (widget.showPairDeviceAction) {
+      context.selectNodeList('/approvals', _filters);
+    }
+  }
+
   NodeLiveRefresher? _live;
 
   bool _isOfficer(BuildContext context) =>
@@ -58,6 +71,11 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
   @override
   void didUpdateWidget(covariant NodeApprovalsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.initialPage != oldWidget.initialPage &&
+        widget.initialPage != _currentPage &&
+        _isOfficer(context)) {
+      _load(widget.initialPage);
+    }
     if (oldWidget.refreshTrigger != widget.refreshTrigger) {
       oldWidget.refreshTrigger?.removeListener(_onExternalRefresh);
       widget.refreshTrigger?.addListener(_onExternalRefresh);
@@ -78,7 +96,7 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
         matches: isApprovalEvent,
         onRefresh: () => _load(_currentPage),
       );
-      _load(1);
+      _load(_currentPage);
     }
   }
 
@@ -90,6 +108,7 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
   }
 
   Future<void> _load(int page) async {
+    final request = ++_request;
     setState(() {
       _loading = true;
       _error = null;
@@ -99,7 +118,20 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
         .session
         .api
         .approvals(page: page, size: widget.pageSize);
-    if (!mounted) return;
+    if (!mounted || request != _request) return;
+    if (r.ok &&
+        page > 1 &&
+        r.data!.items.isEmpty &&
+        page > r.data!.totalPages) {
+      final last = r.data!.totalPages;
+      final target = last > 0 ? last : 1;
+      if (ModalRoute.isCurrentOf(context) == true) {
+        _selectPage(target);
+      } else {
+        await _load(target);
+      }
+      return;
+    }
     setState(() {
       _loading = false;
       _error = r.error;
@@ -183,8 +215,12 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
             for (final report in page.items)
               NodeApprovalRow(
                 report: report,
-                onTap: () => context
-                    .pushNode('/approvals/${Uri.encodeComponent(report.id)}'),
+                onTap: () => context.pushNode(
+                  context.nodeListPath(
+                    '/approvals/${Uri.encodeComponent(report.id)}',
+                    _filters,
+                  ),
+                ),
               ),
             if (page.totalPages > 1 || page.page > 1 || page.hasMore) ...[
               const Gap(AppSpacing.x16),
@@ -210,14 +246,14 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
                         label: l.embassyAppPrevPage,
                         size: AppButtonSize.compact,
                         onPressed: !_loading && page.page > 1
-                            ? () => _load(page.page - 1)
+                            ? () => _selectPage(page.page - 1)
                             : null,
                       ),
                       SecondaryButton(
                         label: l.embassyAppNextPage,
                         size: AppButtonSize.compact,
                         onPressed: !_loading && page.hasMore
-                            ? () => _load(page.page + 1)
+                            ? () => _selectPage(page.page + 1)
                             : null,
                       ),
                     ],

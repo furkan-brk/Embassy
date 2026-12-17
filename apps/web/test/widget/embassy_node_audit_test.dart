@@ -71,6 +71,7 @@ Future<({List<http.Request> requests, NodeSession session})> _pumpAudit(
   Size size = const Size(1440, 1400),
   Locale locale = const Locale('en'),
   double scale = 1,
+  ThemeData? theme,
   bool dashboard = false,
   int pageSize = 50,
   NodeFileSaver? onSaveFile,
@@ -99,7 +100,7 @@ Future<({List<http.Request> requests, NodeSession session})> _pumpAudit(
   await t.pumpWidget(
     MaterialApp(
       locale: locale,
-      theme: AppTheme.midnightTheme,
+      theme: theme ?? AppTheme.midnightTheme,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       builder: (context, child) => MediaQuery(
@@ -217,6 +218,73 @@ void main() {
   // ── 2. Widget & E2E Flow Tests ────────────────────────────────────────────
 
   group('NodeAuditScreen (F-UI-15, SDD Fig 23)', () {
+    testWidgets(
+        'compact audit keeps draft filters and exposes the first record',
+        (t) async {
+      final result = await _pumpAudit(
+        t,
+        (_) async => _j({
+          'integrity': 'hash_chained',
+          'entries': [_entryJson(1, type: 'AUDIT_VIEWED')],
+          'total': 1,
+        }),
+        size: const Size(375, 812),
+      );
+      expect(find.byType(AppTextField), findsNothing);
+      expect(t.getBottomLeft(find.text('#1')).dy, lessThan(812));
+      final filters = find.byType(AppIconButton).at(1);
+      await t.tap(filters);
+      await _frames(t);
+      await t.enterText(find.byType(TextField).first, 'login');
+      await _frames(t);
+      await t.tap(filters);
+      await _frames(t);
+      expect(find.byType(TextField), findsNothing);
+      await t.tap(filters);
+      await _frames(t);
+      expect(find.text('login'), findsOneWidget);
+      expect(result.requests, hasLength(1));
+    });
+
+    for (final width in [375.0, 768.0, 1024.0, 1440.0, 1920.0]) {
+      for (final scale in [1.0, 1.3, 2.0]) {
+        testWidgets(
+            'audit layouts across themes and locales at $width × $scale',
+            (t) async {
+          for (final locale in const [Locale('tr'), Locale('en')]) {
+            for (final theme in [
+              AppTheme.midnightTheme,
+              AppTheme.lightTheme,
+              AppTheme.darkTheme,
+            ]) {
+              await _pumpAudit(
+                t,
+                (_) async => _j({
+                  'integrity': 'hash_chained',
+                  'entries': [_entryJson(1)],
+                  'total': 1,
+                }),
+                size: Size(width, 1800),
+                scale: scale,
+                theme: theme,
+                locale: locale,
+              );
+              expect(find.text('#1'), findsOneWidget);
+              if (width == 375 && scale == 2) {
+                await t.tap(find.byType(AppIconButton).at(1));
+                await _frames(t);
+                expect(find.byType(AppTextField), findsNWidgets(5));
+                await t.tap(find.byType(AppIconButton).first);
+                await _frames(t);
+                expect(find.byType(PrimaryButton), findsOneWidget);
+              }
+              await t.pumpWidget(const SizedBox.shrink());
+            }
+          }
+        });
+      }
+    }
+
     for (final width in [375.0, 768.0, 1024.0, 1600.0]) {
       for (final scale in [1.0, 1.3]) {
         testWidgets('TR filters stay grouped at $width × $scale', (t) async {
@@ -231,6 +299,15 @@ void main() {
             scale: scale,
             size: Size(width, 1800),
           );
+          if (find.byType(AppTextField).evaluate().isEmpty) {
+            final buttons = find.byType(AppIconButton);
+            await t.tap(buttons.first);
+            await t.pumpAndSettle();
+            if (find.byType(AppTextField).evaluate().isEmpty) {
+              await t.tap(find.byType(AppIconButton).last);
+              await t.pumpAndSettle();
+            }
+          }
           expect(find.text('Olay türü'), findsOneWidget);
           expect(find.text('Cüzdan adresi'), findsOneWidget);
           expect(find.text('Denetim günlüğü görüntülendi'), findsOneWidget);
@@ -679,6 +756,10 @@ void main() {
           locale: cfg.locale,
         );
 
+        if (find.byType(PrimaryButton).evaluate().isEmpty) {
+          await t.tap(find.byType(AppIconButton).first);
+          await _frames(t);
+        }
         await t.tap(find.byType(PrimaryButton));
         await _frames(t);
 

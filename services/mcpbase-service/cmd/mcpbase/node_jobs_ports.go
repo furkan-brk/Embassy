@@ -215,6 +215,26 @@ func (p *fedPorts) RevokeLink(ctx context.Context, actor, peer string, req map[s
 	return map[string]any{"link": res}, nil
 }
 
+func (p *fedPorts) PendingJobs(ctx context.Context, actor string, before uint, limit int, summary bool) (map[string]any, error) {
+	if actor == "" {
+		return nil, gateway.ErrBadRequest
+	}
+	j, err := p.jobsOn()
+	if err != nil {
+		return nil, err
+	}
+	page, total, err := j.jobs.PendingNodeApprovals(ctx, before, limit, summary)
+	if err != nil {
+		return nil, jobsError(err)
+	}
+	out := map[string]any{"pending_count": total}
+	if !summary {
+		out["jobs"] = page.Jobs
+		out["next_before"] = page.NextBefore
+	}
+	return out, nil
+}
+
 func (p *fedPorts) ListJobs(ctx context.Context, actor, direction string, before uint, limit int) (map[string]any, error) {
 	j, err := p.jobsOn()
 	if err != nil {

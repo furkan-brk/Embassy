@@ -192,6 +192,10 @@ func (s *JobsService) ListViewsPage(ctx context.Context, wallet, direction, stat
 	if err != nil {
 		return JobsPage{Jobs: []JobView{}}, err
 	}
+	return s.jobViews(ctx, rows, admin, limit), nil
+}
+
+func (s *JobsService) jobViews(ctx context.Context, rows []models.EmbassyJob, admin bool, limit int) JobsPage {
 	page := JobsPage{}
 	if len(rows) > limit {
 		rows = rows[:limit]
@@ -208,7 +212,28 @@ func (s *JobsService) ListViewsPage(ctx context.Context, wallet, direction, stat
 	for i := range page.Jobs {
 		page.Jobs[i].PeerName = names[strings.ToLower(page.Jobs[i].Peer)]
 	}
-	return page, nil
+	return page
+}
+
+// PendingNodeApprovals is for the role-checked node dashboard only. Rejections
+// and timeout decisions can stay in waiting_approval until chain finality.
+// Filter the engine's reserved intents and tasks before counting or paging.
+func (s *JobsService) PendingNodeApprovals(ctx context.Context, before uint, limit int, summary bool) (JobsPage, int64, error) {
+	limit = clampListLimit(limit)
+	f := embassydb.JobFilter{Direction: models.EmbassyJobIn, State: models.EmbassyJobWaitingApproval, Before: before, Limit: limit + 1,
+		Where:     "job_id IS NOT NULL AND job_id <> '' AND COALESCE(decided_by, '') = '' AND COALESCE(workflow_id, '') NOT IN (?, ?) AND COALESCE(workflow_id, '') NOT LIKE ?",
+		WhereArgs: []any{acceptIntent, rejectIntent, nodeTaskPrefix + "%"},
+	}
+	store := embassydb.NewJobs(s.DB)
+	n, err := store.Count(ctx, f)
+	if err != nil || summary {
+		return JobsPage{}, n, err
+	}
+	rows, err := store.List(ctx, f)
+	if err != nil {
+		return JobsPage{}, 0, err
+	}
+	return s.jobViews(ctx, rows, true, limit), n, nil
 }
 
 func clampListLimit(limit int) int {

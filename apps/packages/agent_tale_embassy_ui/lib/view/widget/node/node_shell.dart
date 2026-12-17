@@ -3,7 +3,10 @@
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
+import '../../../model/node/node_links_jobs_models.dart';
 import '../../../model/node/node_models.dart';
+import '../../../service/node/node_event_stream.dart';
+import '../../../service/node/node_session.dart';
 import 'node_live_status.dart';
 import 'node_role_labels.dart';
 import 'node_scope.dart';
@@ -54,7 +57,13 @@ String nodePageLabel(BuildContext context, String path) {
   };
 }
 
-class NodeShell extends StatelessWidget {
+String? pendingJobLabel(int? n) => n == null || n <= 0
+    ? null
+    : n > 99
+        ? '99+'
+        : '$n';
+
+class NodeShell extends StatefulWidget {
   const NodeShell({
     super.key,
     required this.location,
@@ -66,7 +75,55 @@ class NodeShell extends StatelessWidget {
   final Widget? trailing;
 
   @override
+  State<NodeShell> createState() => _NodeShellState();
+}
+
+class _NodeShellState extends State<NodeShell> {
+  NodeLiveRefresher? _live;
+  NodeSession? _session;
+  NodeEventStream? _events;
+  String? _address;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scope = NodeScope.of(context);
+    final session = scope.session;
+    final allowed = kNodePages
+        .firstWhere((p) => p.path == '/links-jobs')
+        .openFor(session.roles);
+    if (_session == session &&
+        _events == scope.events &&
+        _address == session.address &&
+        allowed == (_live != null)) {
+      return;
+    }
+    _live?.cancel();
+    _live = null;
+    _session = session;
+    _address = session.address;
+    _events = scope.events;
+    if (allowed) {
+      _live = NodeLiveRefresher(
+        stream: scope.events,
+        matches: isJobEvent,
+        onRefresh: session.refreshPendingCount,
+      );
+      session.refreshPendingCount();
+    }
+  }
+
+  @override
+  void dispose() {
+    _live?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final location = widget.location;
+    final trailing = widget.trailing;
+    final child = widget.child;
     final scope = NodeScope.of(context);
     final s = scope.session;
     final pages = [
@@ -127,7 +184,7 @@ class NodeShell extends StatelessWidget {
                           NodeLiveStatus(stream: scope.events),
                         const Gap(AppSpacing.x8),
                         if (compact) ...[
-                          if (trailing != null) Flexible(child: trailing!),
+                          if (trailing != null) Flexible(child: trailing),
                           AppIconButton(
                             icon: LineIconGlyph.user,
                             tooltip: l.embassyNodeAccount,
@@ -177,19 +234,27 @@ class NodeShell extends StatelessWidget {
                             label: l.embassyNodeSignOut,
                             onPressed: s.signOut,
                           ),
-                          if (trailing != null) Flexible(child: trailing!),
+                          if (trailing != null) Flexible(child: trailing),
                         ],
                       ],
                     ),
                   ),
-                  AppTabs(
-                    revealSelected: true,
-                    tabs: [
-                      for (final p in pages)
-                        AppTab(label: nodePageLabel(context, p.path)),
-                    ],
-                    selected: selected < 0 ? 0 : selected,
-                    onChanged: (i) => context.goNode(pages[i].path),
+                  ValueListenableBuilder<int?>(
+                    valueListenable: s.pendingJobCount,
+                    builder: (context, count, _) => AppTabs(
+                      revealSelected: true,
+                      tabs: [
+                        for (final p in pages)
+                          AppTab(
+                            label: nodePageLabel(context, p.path),
+                            countLabel: p.path == '/links-jobs'
+                                ? pendingJobLabel(count)
+                                : null,
+                          ),
+                      ],
+                      selected: selected < 0 ? 0 : selected,
+                      onChanged: (i) => context.goNode(pages[i].path),
+                    ),
                   ),
                 ],
               );

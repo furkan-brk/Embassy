@@ -159,12 +159,24 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
     final a = _a;
     if (a == null) {
       return ModulePage(
-        child: _error != null
-            ? EmbassyErrorNote(_error!, onRetry: _load)
-            : const ModuleStateView(
-                kind: ModuleStateKind.loading,
-                eyebrow: '',
-              ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ModulePageHeader(
+              eyebrow: l.embassyNodeAppTitle,
+              title: l.embassyNodeNavAgreements,
+              backLabel: l.embassyNodeNavAgreements,
+              onBack: () =>
+                  context.backToNodeList('/agreements', const ['status']),
+            ),
+            _error != null
+                ? EmbassyErrorNote(_error!, onRetry: _load)
+                : const ModuleStateView(
+                    kind: ModuleStateKind.loading,
+                    eyebrow: '',
+                  ),
+          ],
+        ),
       );
     }
     final change = a.changeRequest;
@@ -180,6 +192,9 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ModulePageHeader(
+            backLabel: l.embassyNodeNavAgreements,
+            onBack: () =>
+                context.backToNodeList('/agreements', const ['status']),
             eyebrow: l.embassyNodeNavAgreements,
             title: shortAddress(a.counterparty),
             subtitle: a.isProvider

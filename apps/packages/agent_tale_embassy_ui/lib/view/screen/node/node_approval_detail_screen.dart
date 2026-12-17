@@ -209,12 +209,24 @@ class _NodeApprovalDetailScreenState extends State<NodeApprovalDetailScreen> {
     final r = _report;
     if (r == null) {
       return ModulePage(
-        child: _error != null
-            ? EmbassyErrorNote(_error!, onRetry: _load)
-            : const ModuleStateView(
-                kind: ModuleStateKind.loading,
-                eyebrow: '',
-              ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ModulePageHeader(
+              eyebrow: l.embassyNodeAppTitle,
+              title: l.embassyAppBackToQueue,
+              backLabel: l.embassyAppBackToQueue,
+              onBack: () =>
+                  context.backToNodeList('/approvals', const ['page']),
+            ),
+            _error != null
+                ? EmbassyErrorNote(_error!, onRetry: _load)
+                : const ModuleStateView(
+                    kind: ModuleStateKind.loading,
+                    eyebrow: '',
+                  ),
+          ],
+        ),
       );
     }
 
@@ -232,7 +244,7 @@ class _NodeApprovalDetailScreenState extends State<NodeApprovalDetailScreen> {
         children: [
           ModulePageHeader(
             backLabel: l.embassyAppBackToQueue,
-            onBack: () => context.goNode('/approvals'),
+            onBack: () => context.backToNodeList('/approvals', const ['page']),
             eyebrow: l.embassyNodeNavApprovals,
             title: shortAddress(r.id),
             subtitle: r.assignmentId > 0

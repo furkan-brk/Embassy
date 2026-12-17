@@ -14,7 +14,12 @@ import '../../widget/node/node_partner_widgets.dart';
 import '../../widget/node/node_scope.dart';
 
 class NodeAgreementsScreen extends StatefulWidget {
-  const NodeAgreementsScreen({super.key, this.initialTab = 0});
+  const NodeAgreementsScreen({
+    super.key,
+    this.initialTab = 0,
+    this.initialStatus = '',
+  });
+  final String initialStatus;
   final int initialTab;
 
   @override
@@ -27,9 +32,18 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
   void didUpdateWidget(NodeAgreementsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.initialTab != oldWidget.initialTab) _tab = widget.initialTab;
+    if (widget.initialStatus != oldWidget.initialStatus &&
+        _status != _validStatus) {
+      _status = _validStatus;
+      _list = null;
+      _load();
+    }
   }
 
-  String _status = '';
+  String get _validStatus => kAgreementStatuses.contains(widget.initialStatus)
+      ? widget.initialStatus
+      : '';
+  late String _status = _validStatus;
   List<NodeAgreement>? _list;
   NodeError? _error;
   NodeLiveRefresher? _live;
@@ -86,6 +100,7 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
                 _status = v ?? '';
                 _list = null;
               });
+              context.selectNodeList('/agreements', {'status': _status});
               _load();
             },
           ),
@@ -122,8 +137,12 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
               return NodeAgreementRow(
                 key: ValueKey(a.id),
                 agreement: a,
-                onTap: () => context
-                    .pushNode('/agreements/${Uri.encodeComponent(a.id)}'),
+                onTap: () => context.pushNode(
+                  context.nodeListPath(
+                    '/agreements/${Uri.encodeComponent(a.id)}',
+                    {'status': _status},
+                  ),
+                ),
               );
             },
           ),
@@ -152,10 +171,10 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
             selected: _tab,
             onChanged: (i) {
               setState(() => _tab = i);
-              context.selectNodeTab(
-                '/agreements',
-                const ['', 'partners', 'templates'][i],
-              );
+              context.selectNodeList('/agreements', {
+                'tab': const ['', 'partners', 'templates'][i],
+                'status': _status,
+              });
             },
           ),
           switch (_tab) {

@@ -481,6 +481,7 @@ var DefaultRouteMatrix = []RoutePermission{
 	{Method: http.MethodPost, Pattern: "/api/v1/links/{id}/decision", AllowedRoles: []Role{RoleOperator}},
 	{Method: http.MethodPost, Pattern: "/api/v1/links/{id}/grant", AllowedRoles: []Role{RoleOperator}},
 	{Method: http.MethodPost, Pattern: "/api/v1/links/{id}/revoke", AllowedRoles: []Role{RoleOperator}},
+	{Method: http.MethodGet, Pattern: "/api/v1/jobs/approvals/pending", AllowedRoles: []Role{RoleOperator, RoleOfficer}},
 	{Method: http.MethodGet, Pattern: "/api/v1/jobs", AllowedRoles: []Role{RoleOperator, RoleOfficer}},
 	{Method: http.MethodPost, Pattern: "/api/v1/jobs", AllowedRoles: []Role{RoleOperator}},
 	// Inbound job approval (F-FED-15 optional officer step): an Officer decides, like a report.

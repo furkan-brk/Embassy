@@ -125,15 +125,8 @@ type JobFilter struct {
 	Limit     int
 }
 
-// List returns jobs newest first.
-func (s Jobs) List(ctx context.Context, f JobFilter) ([]models.EmbassyJob, error) {
-	q := s.db.WithContext(ctx).Model(&models.EmbassyJob{}).Order("id DESC")
-	if f.Limit > 0 {
-		q = q.Limit(f.Limit)
-	}
-	if f.Before > 0 {
-		q = q.Where("id < ?", f.Before)
-	}
+func (s Jobs) filteredJobs(ctx context.Context, f JobFilter) *gorm.DB {
+	q := s.db.WithContext(ctx).Model(&models.EmbassyJob{})
 	if f.Direction != "" {
 		q = q.Where("direction = ?", f.Direction)
 	}
@@ -142,6 +135,25 @@ func (s Jobs) List(ctx context.Context, f JobFilter) ([]models.EmbassyJob, error
 	}
 	if strings.TrimSpace(f.Where) != "" {
 		q = q.Where(f.Where, f.WhereArgs...)
+	}
+	return q
+}
+
+// Count returns the total across pages, ignoring Before and Limit.
+func (s Jobs) Count(ctx context.Context, f JobFilter) (int64, error) {
+	var n int64
+	err := s.filteredJobs(ctx, f).Count(&n).Error
+	return n, err
+}
+
+// List returns jobs newest first.
+func (s Jobs) List(ctx context.Context, f JobFilter) ([]models.EmbassyJob, error) {
+	q := s.filteredJobs(ctx, f).Order("id DESC")
+	if f.Limit > 0 {
+		q = q.Limit(f.Limit)
+	}
+	if f.Before > 0 {
+		q = q.Where("id < ?", f.Before)
 	}
 	var rows []models.EmbassyJob
 	return rows, q.Find(&rows).Error

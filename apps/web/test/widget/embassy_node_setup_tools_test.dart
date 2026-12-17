@@ -38,6 +38,7 @@ class _Server {
   _Server(this.state);
   String state;
   bool unlocked = true;
+  List<Map<String, Object>> tools = [];
   final requests = <http.Request>[];
 
   Map<String, Object?> status() => {
@@ -50,8 +51,13 @@ class _Server {
   http.Client client() => MockClient((req) async {
         requests.add(req);
         final p = req.url.path;
-        http.Response j(Object o, [int s = 200]) =>
-            http.Response(jsonEncode(o), s);
+        http.Response j(Object o, [int s = 200]) => http.Response(
+              jsonEncode(o),
+              s,
+              headers: const {
+                'content-type': 'application/json; charset=utf-8',
+              },
+            );
         switch (p) {
           case '/api/v1/setup/status':
             return j(status());
@@ -67,7 +73,7 @@ class _Server {
             state = 'registering';
             return j(status());
           case '/api/v1/mcp/tools':
-            return j({'tools': [], 'services': [], 'pending_all': {}});
+            return j({'tools': tools, 'services': [], 'pending_all': {}});
           case '/api/v1/mcp/services/import':
             return j({
               'mode': 'import',
@@ -340,6 +346,36 @@ void main() {
       await t.pump(const Duration(milliseconds: 100));
     }
     expect(find.text('Go to sign-in'), findsOneWidget);
+  });
+
+  testWidgets('catalogue searches locally and mounts only visible matches',
+      (t) async {
+    final server = _Server('registered')
+      ..tools = [
+        for (var i = 0; i < 500; i++)
+          {
+            'id': 'crm/$i',
+            'name': 'customer$i',
+            'service': 'crm',
+            'description': i == 499 ? 'İstanbul' : 'Ankara',
+            'method': 'GET',
+            'path': '/orders',
+          },
+      ];
+    await _pumpScreen(t, server, const NodeToolsScreen());
+    expect(find.text('customer499'), findsNothing);
+    expect(find.text('500 / 500 tools'), findsOneWidget);
+    await t.enterText(find.byType(TextField).first, 'istanbul get /orders');
+    await t.pumpAndSettle();
+    expect(find.text('customer499'), findsOneWidget);
+    expect(find.text('1 / 500 tools'), findsOneWidget);
+    await t.enterText(find.byType(TextField).first, 'no result');
+    await t.pumpAndSettle();
+    expect(find.text('0 / 500 tools'), findsOneWidget);
+    await t.tap(find.text('Clear'));
+    await t.pumpAndSettle();
+    expect(find.text('500 / 500 tools'), findsOneWidget);
+    expect(server.requests, hasLength(1));
   });
 
   testWidgets('tools: preview, pick operations and classes, confirm',
