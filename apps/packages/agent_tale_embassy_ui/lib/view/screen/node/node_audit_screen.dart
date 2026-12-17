@@ -216,6 +216,7 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
         _verifyResult?.valid == false ? _verifyResult?.firstBrokenIdx : null;
 
     return ModulePage(
+      maxWidth: AppSizing.pageMaxWide,
       slivers: [
         if (_entries.isNotEmpty)
           NodeAuditList(
@@ -268,7 +269,7 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
                     tone: NoteTone.info,
                   )
                 else
-                  _AuditGrid(
+                  NodeAuditGrid(
                     tools: true,
                     children: [
                       PrimaryButton(
@@ -312,7 +313,7 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
           ),
           ModuleSection(
             label: l.embassyAuditFilters,
-            child: _AuditGrid(
+            child: NodeAuditGrid(
               children: [
                 for (final (controller, label) in [
                   (_type, l.embassyAuditType),
@@ -361,10 +362,12 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
           const Gap(AppSpacing.x28),
           ModuleSectionHeader(
             label: l.embassyAuditRecords,
-            trailing: _entries.isEmpty ? null : Text(
-              l.embassyAuditLoadedCount(_entries.length),
-              style: context.type.small,
-            ),
+            trailing: _entries.isEmpty
+                ? null
+                : Text(
+                    l.embassyAuditLoadedCount(_entries.length),
+                    style: context.type.small,
+                  ),
           ),
           if (last == null && _error == null)
             const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '')
@@ -378,37 +381,4 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
       ),
     );
   }
-}
-
-/// Keep the filter fields in reading order as the shell changes width.
-/// The verification and export controls need a full row or a single column.
-class _AuditGrid extends StatelessWidget {
-  const _AuditGrid({required this.children, this.tools = false});
-
-  final List<Widget> children;
-  final bool tools;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, constraints) {
-          const gap = AppSpacing.x16;
-          final width = constraints.maxWidth;
-          final scaledWidth = width * 14 / MediaQuery.textScalerOf(context).scale(14);
-          final columns = !AppBreakpoints.isMedium(scaledWidth)
-              ? 3
-              : tools || AppBreakpoints.isMobile(scaledWidth)
-                  ? 1
-                  : 2;
-          final cellWidth = (width - gap * (columns - 1)) / columns;
-          return Wrap(
-            spacing: gap,
-            runSpacing: gap,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              for (final child in children)
-                SizedBox(width: cellWidth, child: child),
-            ],
-          );
-        },
-      );
 }

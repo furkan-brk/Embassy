@@ -10,15 +10,19 @@ import 'dart:convert';
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 const _auditorWallet = '0x7777777777777777777777777777777777777777';
 const _officerWallet = '0x9999999999999999999999999999999999999999';
-const _hashZero = '0000000000000000000000000000000000000000000000000000000000000000';
-const _hash1 = '1111111111111111111111111111111111111111111111111111111111111111';
-const _hash5 = '5555555555555555555555555555555555555555555555555555555555555555';
+const _hashZero =
+    '0000000000000000000000000000000000000000000000000000000000000000';
+const _hash1 =
+    '1111111111111111111111111111111111111111111111111111111111111111';
+const _hash5 =
+    '5555555555555555555555555555555555555555555555555555555555555555';
 
 Map<String, dynamic> _entryJson(
   int idx, {
@@ -51,7 +55,8 @@ class _FakeWallet implements NodeWallet {
   Future<void> switchToMonad() async {}
 }
 
-http.Response _j(Object o, [int status = 200]) => http.Response(jsonEncode(o), status);
+http.Response _j(Object o, [int status = 200]) =>
+    http.Response(jsonEncode(o), status);
 
 Future<void> _frames(WidgetTester t) async {
   for (var i = 0; i < 10; i++) {
@@ -98,7 +103,8 @@ Future<({List<http.Request> requests, NodeSession session})> _pumpAudit(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(scale)),
         child: child!,
       ),
       home: Scaffold(
@@ -123,7 +129,8 @@ void main() {
   // ── 1. Pure-Dart Unit Tests ───────────────────────────────────────────────
 
   group('Pure-Dart audit models, date filter & signed JSONL export', () {
-    test('normalizeAuditDateFilter handles YYYY-MM-DD, RFC3339, ms & invalid', () {
+    test('normalizeAuditDateFilter handles YYYY-MM-DD, RFC3339, ms & invalid',
+        () {
       expect(normalizeAuditDateFilter('', endOfDay: false), '');
       expect(
         normalizeAuditDateFilter('2026-12-13', endOfDay: false),
@@ -229,8 +236,13 @@ void main() {
           final fields = find.byType(AppTextField);
           final first = t.getRect(fields.first);
           final verify = t.getRect(find.byType(PrimaryButton));
-          final export = t.getRect(find.widgetWithText(SecondaryButton, 'İmzalı dışa aktar'));
-          expect(first.top - export.bottom, greaterThanOrEqualTo(AppSpacing.x28));
+          final export = t.getRect(
+            find.widgetWithText(SecondaryButton, 'İmzalı dışa aktar'),
+          );
+          expect(
+            first.top - export.bottom,
+            greaterThanOrEqualTo(AppSpacing.x28),
+          );
           expect(
             t.getCenter(find.text('Filtrele')).dy,
             closeTo(t.getCenter(find.text('Temizle')).dy, 1),
@@ -248,13 +260,16 @@ void main() {
             final field = t.widget<AppTextField>(fields.at(index));
             expect(field.hint, 'YYYY-AA-GG');
             expect(field.label, isNot(contains('YYYY')));
+            final label =
+                t.renderObject<RenderParagraph>(find.text(field.label!));
+            expect(label.didExceedMaxLines, isFalse, reason: field.label);
           }
           expect(t.takeException(), isNull);
         });
       }
     }
 
-    for (final width in [375.0, 1600.0]) {
+    for (final width in [375.0, 1024.0, 1600.0]) {
       testWidgets('TR dashboard identity and activity at $width', (t) async {
         await _pumpAudit(
           t,
@@ -288,6 +303,10 @@ void main() {
         } else {
           expect(identity.top, health.top);
           expect(identity.left, greaterThan(health.right));
+          expect(
+            t.getCenter(find.text('Kurulum durumu')).dy,
+            closeTo(t.getCenter(find.text('Kayıtlı')).dy, 1),
+          );
         }
         expect(find.text('Kayıtlı'), findsOneWidget);
         expect(find.text(_auditorWallet), findsOneWidget);
@@ -303,7 +322,8 @@ void main() {
       });
     }
 
-    testWidgets('paging retains the cursor and only mounts nearby audit rows', (t) async {
+    testWidgets('paging retains the cursor and only mounts nearby audit rows',
+        (t) async {
       final res = await _pumpAudit(
         t,
         (r) async {
@@ -348,7 +368,9 @@ void main() {
       expect(find.text('Showing 100 entries'), findsOneWidget);
     });
 
-    testWidgets('Adım 1: filters (type, actor, object, date), cursor paging & detail hash chain', (t) async {
+    testWidgets(
+        'Adım 1: filters (type, actor, object, date), cursor paging & detail hash chain',
+        (t) async {
       final res = await _pumpAudit(
         t,
         (r) async {
@@ -423,13 +445,18 @@ void main() {
       expect(q['to'], '2026-12-13T23:59:59Z');
       await t.tap(find.text('Clear'));
       await _frames(t);
-      expect(res.requests.last.url.queryParameters.keys, unorderedEquals(['limit']));
+      expect(
+        res.requests.last.url.queryParameters.keys,
+        unorderedEquals(['limit']),
+      );
       for (final field in t.widgetList<TextField>(fields)) {
         expect(field.controller!.text, isEmpty);
       }
     });
 
-    testWidgets('Adım 2: Verify integrity flags tampered idx #5 and Export downloads signed JSONL', (t) async {
+    testWidgets(
+        'Adım 2: Verify integrity flags tampered idx #5 and Export downloads signed JSONL',
+        (t) async {
       String? savedName;
       String? savedText;
       String? savedMime;
@@ -474,7 +501,8 @@ void main() {
                   'exported_at': 1796000010000,
                   'format_version': 1,
                 },
-                'content': '${jsonEncode(_entryJson(4))}\n${jsonEncode(_entryJson(5))}',
+                'content':
+                    '${jsonEncode(_entryJson(4))}\n${jsonEncode(_entryJson(5))}',
                 'public_key': 'cHVia2V5',
                 'signature': 'ZWQyNTUxOXNpZw==',
               },
@@ -522,7 +550,8 @@ void main() {
       expect((jsonDecode(exportReq.body) as Map)['format'], 'jsonl');
     });
 
-    testWidgets('Officer-only session cannot trigger Verify or Export', (t) async {
+    testWidgets('Officer-only session cannot trigger Verify or Export',
+        (t) async {
       await _pumpAudit(
         t,
         (r) async => _j({
@@ -564,7 +593,8 @@ void main() {
         locale: const Locale('en'),
       ),
     ]) {
-      testWidgets('Zero RenderFlex overflow on ${cfg.label} (Audit Trail)', (t) async {
+      testWidgets('Zero RenderFlex overflow on ${cfg.label} (Audit Trail)',
+          (t) async {
         final errors = <FlutterErrorDetails>[];
         final prev = FlutterError.onError;
         FlutterError.onError = errors.add;

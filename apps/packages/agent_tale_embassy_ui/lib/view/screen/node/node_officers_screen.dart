@@ -435,7 +435,10 @@ class _NodeOfficersScreenState extends State<NodeOfficersScreen> {
                             ),
                           ),
                         if (id != null && id.chainId > 0)
-                          (l.embassyOfficersChainLabel, Text('${id.chainId}')),
+                          (
+                            l.embassyOfficersChainLabel,
+                            Text(id.chainId.toString())
+                          ),
                       ],
                     ),
                     const Gap(AppSpacing.x12),

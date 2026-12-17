@@ -12,6 +12,7 @@ import '../../../service/node/node_api_ops.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_audit_list.dart';
 import '../../widget/node/node_health_list.dart';
+import '../../widget/node/node_identity_list.dart';
 import '../../widget/node/node_scope.dart';
 
 class NodeDashboardScreen extends StatefulWidget {
@@ -88,6 +89,7 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
     final l = context.l10n;
     final setup = _setup?.data;
     return ModulePage(
+      maxWidth: AppSizing.pageMaxWide,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -104,11 +106,20 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
             builder: (context, constraints) {
               final health = ModuleSection(
                 label: l.embassyNodeHealth,
-                child: _state<NodeHealth>(_health, (h) => NodeHealthList(health: h)),
+                child: _state<NodeHealth>(
+                  _health,
+                  (h) => NodeHealthList(health: h),
+                ),
               );
               final identity = ModuleSection(
                 label: l.embassyDashNodeIdentity,
-                child: _state<SetupStatus>(_setup, (s) => _NodeIdentity(setup: s)),
+                child: _state<SetupStatus>(
+                  _setup,
+                  (s) => NodeIdentityList(
+                    setup: s,
+                    stack: AppBreakpoints.isMobile(constraints.maxWidth),
+                  ),
+                ),
               );
               if (AppBreakpoints.isMedium(constraints.maxWidth)) {
                 return Column(children: [health, identity]);
@@ -139,66 +150,13 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
                     )
                   : NodeAuditList(
                       entries: p.entries,
-                      onSelect: (entry) => showNodeAuditEntrySheet(context, entry),
+                      onSelect: (entry) =>
+                          showNodeAuditEntrySheet(context, entry),
                     ),
             ),
           ),
         ],
       ),
-    );
-  }
-}
-
-class _NodeIdentity extends StatelessWidget {
-  const _NodeIdentity({required this.setup});
-
-  final SetupStatus setup;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    final state = switch (setup.state) {
-      SetupState.uninitialized => l.embassyDashUninitialized,
-      SetupState.locked => l.embassyDashLocked,
-      SetupState.keysReady => l.embassyDashKeysReady,
-      SetupState.registering => l.embassyDashRegistering,
-      SetupState.registered => l.embassyRegistered,
-    };
-    final rows = [
-      (l.embassyDashState, Text(state, style: context.type.body)),
-      (l.embassySetupOperator, SelectableText(setup.operatorAddr, style: context.type.mono)),
-      if (setup.ownerAddr.isNotEmpty)
-        (l.embassySetupOwner, SelectableText(setup.ownerAddr, style: context.type.mono)),
-      if (setup.blobEndpoint.isNotEmpty)
-        (l.embassySetupBlobEndpoint, SelectableText(setup.blobEndpoint, style: context.type.body)),
-      if (setup.keyVersion > 0)
-        (l.embassySetupKeyVersion, Text(setup.keyVersion.toString(), style: context.type.body)),
-    ];
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final stack = AppBreakpoints.isMobile(constraints.maxWidth);
-        return Column(
-          children: [
-            for (final (label, value) in rows)
-              ListRow(
-                leading: stack ? null : SizedBox(
-                  width: constraints.maxWidth * .28,
-                  child: Text(label, style: context.type.body),
-                ),
-                child: stack
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(label, style: context.type.small),
-                          const Gap(AppSpacing.x4),
-                          value,
-                        ],
-                      )
-                    : value,
-              ),
-          ],
-        );
-      },
     );
   }
 }

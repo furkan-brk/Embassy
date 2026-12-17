@@ -65,6 +65,12 @@ class NodeAuditList extends StatelessWidget {
   Widget _row(BuildContext context, NodeAuditEntry e) {
     final l = context.l10n;
     final c = context.colors;
+    final entryNumber = '#${e.idx}';
+    final index = Text(
+      entryNumber,
+      semanticsLabel: l.embassyAuditDetailTitle(e.idx),
+      style: context.type.monoSmall,
+    );
     return ListRow(
       key: e.idx > 0 ? ValueKey(e.idx) : null,
       title: _auditLabel(l, e.eventType),
@@ -83,11 +89,11 @@ class NodeAuditList extends StatelessWidget {
                     color: c.error,
                   ),
                   const Gap(AppSpacing.x6),
-                  Text('#${e.idx}', style: context.type.monoSmall),
+                  index,
                 ],
               ),
             )
-          : Text('#${e.idx}', style: context.type.monoSmall),
+          : index,
       onTap: onSelect != null ? () => onSelect!(e) : null,
     );
   }
@@ -284,4 +290,40 @@ class NodeAuditExportSummary extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Keep the filter fields in reading order as the shell changes width.
+/// The verification and export controls need a full row or a single column.
+class NodeAuditGrid extends StatelessWidget {
+  const NodeAuditGrid({super.key, required this.children, this.tools = false});
+
+  final List<Widget> children;
+  final bool tools;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, constraints) {
+          const gap = AppSpacing.x16;
+          final width = constraints.maxWidth;
+          final fontSize = context.type.body.fontSize!;
+          final scaledWidth = width *
+              fontSize /
+              MediaQuery.textScalerOf(context).scale(fontSize);
+          final columns = !AppBreakpoints.isMedium(scaledWidth)
+              ? 3
+              : tools || AppBreakpoints.isMobile(scaledWidth)
+                  ? 1
+                  : 2;
+          final cellWidth = (width - gap * (columns - 1)) / columns;
+          return Wrap(
+            spacing: gap,
+            runSpacing: gap,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (final child in children)
+                SizedBox(width: cellWidth, child: child),
+            ],
+          );
+        },
+      );
 }
