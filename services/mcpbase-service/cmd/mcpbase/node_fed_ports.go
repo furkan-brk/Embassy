@@ -60,11 +60,6 @@ func str(req map[string]any, k string) string {
 	return ""
 }
 
-func num(req map[string]any, k string) int64 {
-	n, _ := strconv.ParseInt(str(req, k), 10, 64)
-	return n
-}
-
 // decode re-encodes a JSON body map into v.
 func decode(req map[string]any, v any) error {
 	raw, err := json.Marshal(req)
