@@ -17,7 +17,22 @@ String _formatAuditTime(DateTime? t) {
       '${two(l.hour)}:${two(l.minute)}:${two(l.second)}';
 }
 
-/// Audit entries as hairline rows: event, actor, time, payload refs, and idx.
+String _auditLabel(AppLocalizations l, String event) => switch (event) {
+      'LOGIN' => l.embassyAuditLogin,
+      'LOGIN_FAILED' => l.embassyAuditLoginFailed,
+      'LOGIN_DENIED' => l.embassyAuditLoginDenied,
+      'ACCESS_DENIED' => l.embassyAuditAccessDenied,
+      'HEALTH_ALERT' => l.embassyAuditHealthAlert,
+      'AUDIT_VIEWED' => l.embassyAuditViewed,
+      'EXPORT_CREATED' => l.embassyAuditCreated,
+      'REPORT_APPROVED' => l.embassyAuditApproved,
+      'REPORT_REJECTED' => l.embassyAuditRejected,
+      'INTEGRITY_VERIFIED' => l.embassyAuditVerified,
+      'INTEGRITY_FAILURE' => l.embassyAuditFailed,
+      _ => event,
+    };
+
+/// Show a readable summary. The original event and refs stay in the detail sheet.
 /// When [onSelect] is provided, tapping any row opens its full hash-chain detail.
 /// When [brokenIdx] matches an entry's idx, it is flagged with a tamper badge.
 class NodeAuditList extends StatelessWidget {
@@ -52,12 +67,10 @@ class NodeAuditList extends StatelessWidget {
     final c = context.colors;
     return ListRow(
       key: e.idx > 0 ? ValueKey(e.idx) : null,
-      dense: true,
-      title: e.eventType,
+      title: _auditLabel(l, e.eventType),
       subtitle: [
         _formatAuditTime(e.ts),
         if (e.actor.isNotEmpty) shortAddress(e.actor),
-        for (final r in e.refs.entries) '${r.key}=${r.value}',
       ].join(' · '),
       trailing: brokenIdx != null && e.idx == brokenIdx
           ? FittedBox(
@@ -70,11 +83,11 @@ class NodeAuditList extends StatelessWidget {
                     color: c.error,
                   ),
                   const Gap(AppSpacing.x6),
-                  Text('#${e.idx}', style: context.type.monoMicro),
+                  Text('#${e.idx}', style: context.type.monoSmall),
                 ],
               ),
             )
-          : Text('#${e.idx}', style: context.type.monoMicro),
+          : Text('#${e.idx}', style: context.type.monoSmall),
       onTap: onSelect != null ? () => onSelect!(e) : null,
     );
   }

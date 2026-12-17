@@ -18,24 +18,36 @@ class NodeHealthList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final l = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        KeyValueList(
-          rows: [
-            for (final e in health.components.entries)
-              (
-                e.key,
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: StatusPill(
-                    label: e.value.name,
-                    color: nodeHealthColor(c, e.value),
-                  ),
-                ),
-              ),
-          ],
-        ),
+        for (final e in health.components.entries)
+          ListRow(
+            dense: true,
+            child: Text(
+              switch (e.key) {
+                'db' => l.embassyHealthDb,
+                'rpc' => l.embassyHealthRpc,
+                'llm' => l.embassyHealthLlm,
+                'peers' => l.embassyHealthPeers,
+                'chain_worker' => l.embassyHealthWorker,
+                'listener_lag' => l.embassyHealthLag,
+                _ => e.key,
+              },
+              style: context.type.body,
+            ),
+            trailing: StatusPill(
+              label: switch (e.value) {
+                NodeHealthState.ok => l.embassyHealthOk,
+                NodeHealthState.degraded => l.embassyHealthDegraded,
+                NodeHealthState.down => l.embassyHealthDown,
+                NodeHealthState.disabled => l.embassyHealthDisabled,
+                NodeHealthState.unknown => l.embassyHealthUnknown,
+              },
+              color: nodeHealthColor(c, e.value),
+            ),
+          ),
         for (final a in health.alarms) InlineNote(a, tone: NoteTone.warn),
       ],
     );

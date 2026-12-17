@@ -69,6 +69,8 @@ Future<({List<http.Request> requests, NodeSession session})> _pumpAudit(
   Set<NodeRole> roles = const {NodeRole.auditor},
   Size size = const Size(1440, 1400),
   Locale locale = const Locale('en'),
+  double scale = 1,
+  bool dashboard = false,
   int pageSize = 50,
   NodeFileSaver? onSaveFile,
 }) async {
@@ -99,11 +101,15 @@ Future<({List<http.Request> requests, NodeSession session})> _pumpAudit(
       theme: AppTheme.midnightTheme,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+        child: child!,
+      ),
       home: Scaffold(
         body: NodeScope(
           session: session,
           events: events,
-          child: NodeAuditScreen(
+          child: dashboard ? const NodeDashboardScreen() : NodeAuditScreen(
             pageSize: pageSize,
             onSaveFile: onSaveFile,
           ),
@@ -207,6 +213,92 @@ void main() {
   // ── 2. Widget & E2E Flow Tests ────────────────────────────────────────────
 
   group('NodeAuditScreen (F-UI-15, SDD Fig 23)', () {
+    for (final width in [375.0, 768.0, 1024.0, 1600.0]) {
+      for (final scale in [1.0, 1.3]) {
+        testWidgets('TR filters stay grouped at $width × $scale', (t) async {
+          await _pumpAudit(
+            t,
+            (_) async => _j({
+              'entries': [_entryJson(1, type: 'AUDIT_VIEWED')],
+              'total': 1,
+            }),
+            locale: const Locale('tr'),
+            scale: scale,
+            size: Size(width, 1800),
+          );
+          expect(find.text('Olay türü'), findsOneWidget);
+          expect(find.text('Cüzdan adresi'), findsOneWidget);
+          expect(find.text('Denetim günlüğü görüntülendi'), findsOneWidget);
+          final fields = find.byType(AppTextField);
+          final first = t.getRect(fields.first);
+          final verify = t.getRect(find.byType(PrimaryButton));
+          final export = t.getRect(find.widgetWithText(SecondaryButton, 'İmzalı dışa aktar'));
+          expect(first.top - export.bottom, greaterThanOrEqualTo(AppSpacing.x28));
+          expect(t.getCenter(find.text('Filtrele')).dy,
+              closeTo(t.getCenter(find.text('Temizle')).dy, 1));
+          if (width == 375) {
+            expect(first.width, verify.width);
+            expect(first.bottom, lessThan(t.getTopLeft(fields.at(1)).dy));
+          }
+          if (width >= 1024 && scale == 1) {
+            expect(verify.center.dy, closeTo(export.center.dy, 1));
+            expect(first.top, t.getTopLeft(fields.at(2)).dy);
+            expect(t.getTopLeft(fields.at(3)).dy, t.getTopLeft(fields.last).dy);
+          }
+          for (final index in [3, 4]) {
+            final field = t.widget<AppTextField>(fields.at(index));
+            expect(field.hint, 'YYYY-AA-GG');
+            expect(field.label, isNot(contains('YYYY')));
+          }
+          expect(t.takeException(), isNull);
+        });
+      }
+    }
+
+    for (final width in [375.0, 1600.0]) {
+      testWidgets('TR dashboard identity and activity at $width', (t) async {
+        await _pumpAudit(
+          t,
+          (r) async => _j(switch (r.url.path) {
+            '/api/v1/health' => {'db': 'disabled', 'llm': 'ok'},
+            '/api/v1/setup/status' => {
+                'state': 'registered',
+                'displayName': 'Örnek Kurum',
+                'operatorAddr': _officerWallet,
+                'ownerAddr': _auditorWallet,
+                'blobEndpoint': 'https://node.example.test:8098',
+                'keyVersion': 2,
+              },
+            _ => {'entries': [_entryJson(1, type: 'LOGIN')], 'total': 1},
+          }),
+          dashboard: true,
+          roles: const {NodeRole.owner},
+          locale: const Locale('tr'),
+          scale: 1.3,
+          size: Size(width, 1900),
+        );
+        final health = t.getRect(find.text('BİLEŞEN DURUMLARI'));
+        final identity = t.getRect(find.text('DÜĞÜM KİMLİĞİ'));
+        if (width == 375) {
+          expect(identity.top, greaterThan(health.bottom));
+        } else {
+          expect(identity.top, health.top);
+          expect(identity.left, greaterThan(health.right));
+        }
+        expect(find.text('Kayıtlı'), findsOneWidget);
+        expect(find.text(_auditorWallet), findsOneWidget);
+        expect(find.text('Veritabanı'), findsOneWidget);
+        expect(find.text('ÇALIŞIYOR'), findsOneWidget);
+        expect(find.text('DEVRE DIŞI'), findsOneWidget);
+        await t.ensureVisible(find.text('Oturum açıldı'));
+        await t.tap(find.text('Oturum açıldı'));
+        await _frames(t);
+        expect(find.text('LOGIN'), findsOneWidget);
+        expect(find.text('rep-5'), findsOneWidget);
+        expect(t.takeException(), isNull);
+      });
+    }
+
     testWidgets('paging retains the cursor and only mounts nearby audit rows',
         (t) async {
       final res = await _pumpAudit(
@@ -250,7 +342,7 @@ void main() {
       expect(ModulePage.scrollToTop(), isTrue);
       await _frames(t);
       expect(find.text('#1'), findsOneWidget);
-      expect(find.text('Showing 100 entries (cursor-paged)'), findsOneWidget);
+      expect(find.text('Showing 100 entries'), findsOneWidget);
     });
 
     testWidgets(
@@ -288,13 +380,15 @@ void main() {
         pageSize: 2,
       );
 
-      expect(find.text('Showing 2 entries (cursor-paged)'), findsOneWidget);
-      expect(find.text('LOGIN'), findsOneWidget);
+      expect(find.text('Showing 2 entries'), findsOneWidget);
+      expect(find.text('Signed in'), findsOneWidget);
+      expect(find.textContaining('report_id='), findsNothing);
 
       // Tap row #2 → detail sheet displays payload refs + prev_hash -> entry_hash
-      await t.tap(find.text('REPORT_APPROVED'));
+      await t.tap(find.text('Report approved'));
       await _frames(t);
       expect(find.text('Audit entry #2'), findsOneWidget);
+      expect(find.text('REPORT_APPROVED'), findsOneWidget);
       expect(find.text(_hash1), findsOneWidget);
       expect(find.text(_hash5), findsOneWidget);
       expect(find.text('rep-5'), findsOneWidget);
@@ -307,7 +401,7 @@ void main() {
       await t.ensureVisible(find.text('Load more'));
       await t.tap(find.text('Load more'));
       await _frames(t);
-      expect(find.text('Showing 3 entries (cursor-paged)'), findsOneWidget);
+      expect(find.text('Showing 3 entries'), findsOneWidget);
       expect(res.requests.last.url.queryParameters['after'], '2');
 
       // Apply all 4 filters (type, actor, object, from/to date)
@@ -326,6 +420,12 @@ void main() {
       expect(q['agreement'], 'rep-5');
       expect(q['from'], '2026-12-01T00:00:00Z');
       expect(q['to'], '2026-12-13T23:59:59Z');
+      await t.tap(find.text('Clear'));
+      await _frames(t);
+      expect(res.requests.last.url.queryParameters.keys, unorderedEquals(['limit']));
+      for (final field in t.widgetList<TextField>(fields)) {
+        expect(field.controller!.text, isEmpty);
+      }
     });
 
     testWidgets(

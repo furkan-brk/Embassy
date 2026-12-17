@@ -268,35 +268,33 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
                     tone: NoteTone.info,
                   )
                 else
-                  Wrap(
-                    spacing: AppSpacing.x12,
-                    runSpacing: AppSpacing.x8,
-                    crossAxisAlignment: WrapCrossAlignment.end,
+                  _AuditGrid(
+                    tools: true,
                     children: [
                       PrimaryButton(
                         label: l.embassyAuditVerifyCta,
                         icon: LineIconGlyph.shield,
                         isLoading: _verifying,
+                        expand: true,
                         onPressed: _verifying ? null : _verifyIntegrity,
                       ),
-                      SizedBox(
-                        width: 180,
-                        child: AppDropdown<String>(
-                          label: l.embassyAuditExportFormat,
-                          value: _exportFormat,
-                          items: [
-                            for (final f in kAuditExportFormats)
-                              AppDropdownItem(f, _formatLabel(context, f)),
-                          ],
-                          onChanged: (v) {
-                            if (v != null) setState(() => _exportFormat = v);
-                          },
-                        ),
+                      AppDropdown<String>(
+                        label: l.embassyAuditExportFormat,
+                        value: _exportFormat,
+                        dense: false,
+                        items: [
+                          for (final f in kAuditExportFormats)
+                            AppDropdownItem(f, _formatLabel(context, f)),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) setState(() => _exportFormat = v);
+                        },
                       ),
                       SecondaryButton(
                         label: l.embassyAuditExportCta,
                         icon: LineIconGlyph.download,
                         isLoading: _exporting,
+                        expand: true,
                         onPressed: _exporting ? null : _exportSigned,
                       ),
                     ],
@@ -312,65 +310,45 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
               ],
             ),
           ),
-          Wrap(
-            spacing: AppSpacing.x12,
-            runSpacing: AppSpacing.x8,
-            crossAxisAlignment: WrapCrossAlignment.end,
-            children: [
-              SizedBox(
-                width: 200,
-                child: AppTextField(
-                  controller: _type,
-                  label: l.embassyAuditType,
-                  dense: true,
-                  onSubmitted: (_) => _load(reset: true),
+          ModuleSection(
+            label: l.embassyAuditFilters,
+            child: _AuditGrid(
+              children: [
+                for (final (controller, label) in [
+                  (_type, l.embassyAuditType),
+                  (_actor, l.embassyAuditActor),
+                  (_object, l.embassyAuditObject),
+                  (_from, l.embassyAuditFromDate),
+                  (_to, l.embassyAuditToDate),
+                ])
+                  AppTextField(
+                    controller: controller,
+                    label: label,
+                    hint: controller == _from || controller == _to
+                        ? l.embassyAuditDateHint
+                        : null,
+                    onSubmitted: (_) => _load(reset: true),
+                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SecondaryButton(
+                        label: l.embassyAuditApply,
+                        expand: true,
+                        onPressed: _loading ? null : () => _load(reset: true),
+                      ),
+                    ),
+                    const Gap(AppSpacing.x8),
+                    Flexible(
+                      child: TextLinkButton(
+                        label: l.embassyAuditClearFilters,
+                        onPressed: _loading ? null : _clearFilters,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              SizedBox(
-                width: 220,
-                child: AppTextField(
-                  controller: _actor,
-                  label: l.embassyAuditActor,
-                  dense: true,
-                  onSubmitted: (_) => _load(reset: true),
-                ),
-              ),
-              SizedBox(
-                width: 220,
-                child: AppTextField(
-                  controller: _object,
-                  label: l.embassyAuditObject,
-                  dense: true,
-                  onSubmitted: (_) => _load(reset: true),
-                ),
-              ),
-              SizedBox(
-                width: 180,
-                child: AppTextField(
-                  controller: _from,
-                  label: l.embassyAuditFromDate,
-                  dense: true,
-                  onSubmitted: (_) => _load(reset: true),
-                ),
-              ),
-              SizedBox(
-                width: 180,
-                child: AppTextField(
-                  controller: _to,
-                  label: l.embassyAuditToDate,
-                  dense: true,
-                  onSubmitted: (_) => _load(reset: true),
-                ),
-              ),
-              SecondaryButton(
-                label: l.embassyAuditApply,
-                onPressed: _loading ? null : () => _load(reset: true),
-              ),
-              TextLinkButton(
-                label: l.embassyAuditClearFilters,
-                onPressed: _loading ? null : _clearFilters,
-              ),
-            ],
+              ],
+            ),
           ),
           if (_filterError.isNotEmpty) ...[
             const Gap(AppSpacing.x8),
@@ -380,14 +358,14 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
             const Gap(AppSpacing.x8),
             EmbassyErrorNote(_error!),
           ],
-          const Gap(AppSpacing.x12),
-          if (_entries.isNotEmpty) ...[
-            Text(
+          const Gap(AppSpacing.x28),
+          ModuleSectionHeader(
+            label: l.embassyAuditRecords,
+            trailing: _entries.isEmpty ? null : Text(
               l.embassyAuditLoadedCount(_entries.length),
               style: context.type.small,
             ),
-            const Gap(AppSpacing.x8),
-          ],
+          ),
           if (last == null && _error == null)
             const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '')
           else if (_entries.isEmpty && _error == null)
@@ -400,4 +378,37 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
       ),
     );
   }
+}
+
+/// Keep the filter fields in reading order as the shell changes width.
+/// The verification and export controls need a full row or a single column.
+class _AuditGrid extends StatelessWidget {
+  const _AuditGrid({required this.children, this.tools = false});
+
+  final List<Widget> children;
+  final bool tools;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, constraints) {
+          const gap = AppSpacing.x16;
+          final width = constraints.maxWidth;
+          final scaledWidth = width * 14 / MediaQuery.textScalerOf(context).scale(14);
+          final columns = !AppBreakpoints.isMedium(scaledWidth)
+              ? 3
+              : tools || AppBreakpoints.isMobile(scaledWidth)
+                  ? 1
+                  : 2;
+          final cellWidth = (width - gap * (columns - 1)) / columns;
+          return Wrap(
+            spacing: gap,
+            runSpacing: gap,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (final child in children)
+                SizedBox(width: cellWidth, child: child),
+            ],
+          );
+        },
+      );
 }
