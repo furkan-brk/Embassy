@@ -25,7 +25,7 @@ Plan §3.4 yeni `services/embassy-node`, `apps/embassy_app` ve `contracts/embass
 - **Go:** yeni modül açılmaz. Federasyon ve anlaşma `embassy-service`'te, düğüm çalıştırıcısı ve dashboard API'si `mcpbase-service`'te büyür.
 - **Ortak kod:** `services/shared/pkg/` altında: `canon`, `cryptox`, `elog` ve dalga 2'de `embassyports` (F-FND-02 arayüzleri; iki servis de kullanabilsin diye shared'da).
 - **Veritabanı:** Postgres/GORM kalır. Embassy tablolarında AutoMigrate bırakılıp sürümlü SQL migration'a geçilir (F-STO-01). SQLite yalnız "tek düğümlü demo" seçeneği olarak not edilir, PoC'de yazılmaz.
-- **Flutter:** ayrı uygulama yok; `agent_tale_embassy_ui` paketi ve `apps/web/lib/main_embassy.dart` giriş noktası.
+- **Flutter:** ayrı uygulama yok; `agent_tale_embassy_ui` paketi ve `apps/web/lib/main_embassy.dart` giriş noktası. *(17 Aralık 2026'da değişti, bkz. §7.)*
 - **Kontratlar:** `contracts/contracts/` altında kalır.
 - **Demo:** `dev/embassy/` (sertifikalar, wms-sim, örnek yapılandırma); topoloji render kataloğunda (`embassy-two-node` profili).
 
@@ -43,3 +43,10 @@ Dalga 1'de uygulandı: `shared/pkg/{canon,cryptox,elog}`, `main_embassy.dart`, `
 
 - Plan §3.4'e "uygulanan yerleşim: ADR-K13" notu, §15'e K-13 satırı.
 - F-STO-01/02/03 açıklamaları Postgres'e göre.
+
+## 7. Ek — bağımsız panel ayrı uygulamada (17 Aralık 2026)
+
+- **Değişen:** Bağımsız düğüm paneli `apps/web/lib/main_embassy.dart` yerine `apps/embassy/` uygulamasında (`lib/main.dart`). Finter Tail'in `apps/finter` yapısıyla aynı: ekranlar ve rotalar `agent_tale_embassy_ui` paketinde kalır, uygulama yalnız başlatıcıdır. Agent Tale `/embassy` altında aynı paketi açmaya devam eder.
+- **Gerekçe:** Düğüm imajı artık `apps/web`'in kaynağını ve bağımlılıklarını kopyalamıyor; panelin kendi `index.html`'i, başlığı ve manifesti var (Agent Tale SEO etiketleri düğümde sunulmuyor). İçe aktarma yasağı tek bir uygulama girişine bakıyor.
+- **Değişmeyen:** "Yeni Go modülü yok" ve Postgres kararı. Paralel ekran kodu yazılmaz; ekranın tek kaynağı paket.
+- **Etkilenen:** `dev/embassy/Dockerfile.node`, `Taskfile.yml` (`build`), `.github/scripts/check-embassy-import-ban.py` (`DART_ENTRY`), CI `embassy-ui` job'u ve `embassy-changes` yol süzgeci.

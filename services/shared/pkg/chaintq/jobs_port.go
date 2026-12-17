@@ -63,7 +63,12 @@ type JobsWriteInput struct {
 
 // SetJobs sets the EmbassyJobs client after construction (the node learns
 // its jobs contract after the agreement queue exists).
-func (p *AnchorPort) SetJobs(f func() (*chain.EmbassyJobsClient, error)) { p.cfg.Jobs = f }
+func (p *AnchorPort) SetJobs(f func() (*chain.EmbassyJobsClient, error)) {
+	p.sendMu.Lock()
+	defer p.sendMu.Unlock()
+	p.cfg.Jobs = f
+	p.kick()
+}
 
 // JobsTaskKind is the embassy_chain_tasks kind of a queued op.
 func JobsTaskKind(op string) string { return "jobs:" + op }

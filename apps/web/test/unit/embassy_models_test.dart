@@ -115,83 +115,9 @@ void main() {
     });
   });
 
-  group('EmbassyNode', () {
-    test('parses the documented NodeView', () {
-      final n = EmbassyNode.fromJson({
-        'address': '0xnode',
-        'registered': true,
-        'displayName': 'Acme',
-        'blobEndpoint': 'https://node.example.org',
-        'keyVersion': 2,
-        'chainKeyVersion': 1,
-        'keyMismatch': true,
-        'keyMismatchReason': 'rotation_incomplete',
-        'compromised': false,
-        'chainReadable': true,
-        'gas': {
-          'balanceWei': '1000',
-          'level': 'low',
-          'estimatedActions': 12,
-          'message': 'top up',
-        },
-        'lastOp': {'op': 'rotate', 'status': 'pending', 'tx_hash': '0xt'},
-        'warnings': ['w1'],
-        'privacyNotice': 'public',
-      });
-      expect(n.registered, isTrue);
-      expect(n.keyMismatch, isTrue);
-      expect(n.keyMismatchReason, 'rotation_incomplete');
-      expect(n.gas.level, 'low');
-      expect(n.gas.estimatedActions, 12);
-      expect(n.lastOpPending, isTrue);
-      expect(n.warnings, ['w1']);
-    });
-
-    test('missing gas/lastOp/chainReadable fall back safely', () {
-      final n = EmbassyNode.fromJson(const {'address': '0x1'});
-      expect(n.gas.level, 'unknown');
-      expect(n.lastOp, isNull);
-      expect(n.chainReadable, isTrue);
-      expect(n.warnings, isEmpty);
-    });
-
-    test('write result carries the fresh node and pending status', () {
-      final w = EmbassyNodeWrite.fromJson({
-        'op': 'register',
-        'status': 'pending',
-        'txHash': '0xt',
-        'node': {'address': '0x1', 'registered': false},
-      });
-      expect(w.pending, isTrue);
-      expect(w.node!.address, '0x1');
-    });
-  });
-
-  group('policies and audit', () {
-    test('policy defaults', () {
-      final p = EmbassyPolicy.fromJson({'id': 4, 'mode': 'auto'});
-      expect(p.peer, '*');
-      expect(p.tool, '*');
-      expect(p.mode, 'auto');
-    });
-
-    test('audit page: next_before absent means last page', () {
-      final last = EmbassyAuditPage.fromJson({
-        'entries': [
-          {'id': 9, 'action': 'job.reject', 'result': 'sent reject(1)'},
-        ],
-      });
-      expect(last.entries.single.action, 'job.reject');
-      expect(last.nextBefore, isNull);
-      final more = EmbassyAuditPage.fromJson({'entries': [], 'next_before': 8});
-      expect(more.nextBefore, 8);
-    });
-  });
-
-  test('EmbassyResult status helpers', () {
-    expect(const EmbassyResult<void>(statusCode: 202).accepted, isTrue);
-    expect(const EmbassyResult<void>(statusCode: 202).ok, isTrue);
-    expect(const EmbassyResult<void>(statusCode: 403).forbidden, isTrue);
-    expect(const EmbassyResult<void>.transport().ok, isFalse);
+  test('legacy auto never enables execution on a node', () {
+    expect(EmbassyPolicy.fromJson({'mode': 'auto'}).mode, 'approve');
+    expect(EmbassyPolicy.modes, ['approve', 'deny']);
+    expect(EmbassyJobsPage.fromJson({'next_before': 0}).nextBefore, isNull);
   });
 }

@@ -152,3 +152,9 @@ Kurum düğümü (`mcpbase`) link, grant ve uzak işi platforma gerek kalmadan k
 - **Peer API:** `GET /peer/v1/health` (imzasız), `GET /peer/v1/links/{from}/{to}/scope?hash=` (karşı taraf teklif edilen listeyi buradan çeker, hash'i kendisi doğrular).
 
 İlgili: [[Embassy-Servisi]], [[Edge-APISIX]].
+
+## Tek panel (v3.254)
+
+[[MCPBase-Binary]] düğümündeki `NodeEngine` iş durumunu yerel satır ve zincir kuyruğundan sürdürür. Giden işler oturum cüzdanına göre süzülür. `before` önceki sayfanın `next_before` değeridir. İptal, zincirde kabulden önce mümkündür. Gelen işte eşleşen ret önceliklidir. Diğerlerinde alıcı Officer imzası gerekir. Düğüm açılışında eski `auto` kuralları `approve` olur.
+
+Platformdaki Temporal iş akışları, Rust istemcisi ve uzak araç çağrıları için korunur. [Bağımlılık incelemesi](../../mimari/embassy/genel/TEK_PANEL_BAGIMLILIKLARI.md) iki API’nin veri sınırını açıklar.

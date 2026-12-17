@@ -207,6 +207,52 @@ void main() {
   // ── 2. Widget & E2E Flow Tests ────────────────────────────────────────────
 
   group('NodeAuditScreen (F-UI-15, SDD Fig 23)', () {
+    testWidgets('paging retains the cursor and only mounts nearby audit rows',
+        (t) async {
+      final res = await _pumpAudit(
+        t,
+        (r) async {
+          final after = int.parse(r.url.queryParameters['after'] ?? '0');
+          return _j({
+            'entries': [
+              for (var i = 1; i <= 50; i++) _entryJson(after + i),
+            ],
+            'total': 100,
+            'integrity': 'hash_chained',
+            if (after == 0) 'next_after': 50,
+          });
+        },
+        size: const Size(768, 900),
+      );
+      final scroll = find
+          .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      expect(find.text('#1'), findsOneWidget);
+      expect(find.text('#50'), findsNothing);
+      await t.scrollUntilVisible(find.text('#50'), 500, scrollable: scroll);
+      await t.ensureVisible(find.text('Load more'));
+      await _frames(t);
+      await t.tap(find.text('Load more'));
+      await _frames(t);
+      expect(res.requests, hasLength(2));
+      expect(res.requests.last.url.queryParameters['after'], '50');
+      expect(find.text('#50'), findsOneWidget);
+      expect(find.text('#1'), findsNothing);
+      expect(find.text('#100'), findsNothing);
+      await t.scrollUntilVisible(find.text('#100'), 500, scrollable: scroll);
+      await _frames(t);
+      expect(find.text('#100'), findsOneWidget);
+      expect(find.text('Load more'), findsNothing);
+      expect(find.byType(ListRow).evaluate().length, lessThan(50));
+      expect(ModulePage.scrollToTop(), isTrue);
+      await _frames(t);
+      expect(find.text('#1'), findsOneWidget);
+      expect(find.text('Showing 100 entries (cursor-paged)'), findsOneWidget);
+    });
+
     testWidgets(
         'Adım 1: filters (type, actor, object, date), cursor paging & detail hash chain',
         (t) async {

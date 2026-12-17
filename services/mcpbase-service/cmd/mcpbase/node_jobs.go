@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -48,6 +49,7 @@ import (
 const nodeJobsListenerName = "embassy-node-jobs"
 
 type nodeJobs struct {
+	preflight func(context.Context, uint64) error
 	decisions *embassyjobs.OfficerDecisions
 	links     *embassyjobs.LinksService
 	jobs      *embassyjobs.JobsService
@@ -66,8 +68,7 @@ func (j *nodeJobs) kick() {
 }
 
 // vaultJobKeys opens job envelopes with the vault's X25519 key (ECDH only,
-// ADR-K18). The vault holds one envelope key: the version registered on
-// chain for this node.
+// ADR-K18), including unexpired retained versions.
 type vaultJobKeys struct {
 	n    *nodeAPI
 	self common.Address
@@ -81,7 +82,12 @@ func (k vaultJobKeys) Usable(v uint32) error {
 	if err != nil {
 		return err
 	}
-	if v != rec.KeyVersion || rec.KeyCompromised {
+	vault := k.n.wizard.Vault()
+	if vault == nil {
+		return errVaultLocked
+	}
+	pub, err := vault.Envelope(v, nil)
+	if err != nil || v > rec.KeyVersion || v == rec.KeyVersion && !bytes.Equal(rec.EncPubKey[:], pub) {
 		return fmt.Errorf("key version %d is not this node's usable key (current %d)", v, rec.KeyVersion)
 	}
 	return nil
@@ -92,13 +98,13 @@ func (k vaultJobKeys) Open(env []byte, aad embassycrypto.AAD) ([]byte, error) {
 	if v == nil || !v.Unlocked() {
 		return nil, errVaultLocked
 	}
-	b, err := v.PublicKey(embassyports.PurposeEnvelope)
+	b, err := v.Envelope(aad.KeyVersion(), nil)
 	if err != nil || len(b) != 32 {
 		return nil, errors.New("no envelope key in the vault")
 	}
 	var pub embassycrypto.PublicKey
 	copy(pub[:], b)
-	return embassycrypto.OpenECDH(env, func(peer embassycrypto.PublicKey) ([]byte, error) { return v.SharedSecret(peer[:]) }, pub, aad)
+	return embassycrypto.OpenECDH(env, func(peer embassycrypto.PublicKey) ([]byte, error) { return v.Envelope(aad.KeyVersion(), peer[:]) }, pub, aad)
 }
 
 // vaultBlobSigner signs BlobFetch digests with the node wallet.
@@ -188,6 +194,10 @@ func (n *nodeAPI) startJobs(ctx context.Context, cs *chainSetup, self common.Add
 	if err != nil {
 		return fmt.Errorf("blob store: %w", err)
 	}
+	// The platform also uses this schema. Convert legacy rules only on node startup.
+	if err := n.db.WithContext(ctx).Exec("UPDATE embassy_tool_policies SET mode = 'approve' WHERE mode = 'auto'").Error; err != nil {
+		return err
+	}
 	contract := common.HexToAddress(jobsAddr)
 	chainID := big.NewInt(cs.chainID)
 	var cidrs []string
@@ -205,9 +215,13 @@ func (n *nodeAPI) startJobs(ctx context.Context, cs *chainSetup, self common.Add
 		Runner: runner, Keys: vaultJobKeys{n: n, self: self, reg: cs.reader},
 		Settings: embassyjobs.Settings{Self: self.Hex(), OpenTimeout: envDuration("EMBASSY_JOB_OPEN_TIMEOUT", 30*time.Minute),
 			JobTimeout: envDuration("EMBASSY_JOB_TIMEOUT", 2*time.Hour), ApprovalTimeout: envDuration("EMBASSY_JOB_APPROVAL_TIMEOUT", 24*time.Hour)}}
-	j := &nodeJobs{wake: make(chan struct{}, 1), decisions: &embassyjobs.OfficerDecisions{
+	j := &nodeJobs{preflight: func(ctx context.Context, limit uint64) error {
+		return (&dashboardNodePort{node: n}).checkGas(ctx, self, limit)
+	}, wake: make(chan struct{}, 1), decisions: &embassyjobs.OfficerDecisions{
 		Registry: cs.reader, Recipient: self, Domain: eip712.BlobDomain(chainID, contract)}}
-	j.engine = &embassyjobs.NodeEngine{A: acts, Chain: anchor, Reads: nodeReads{reg: cs.reader, jobs: jobsClient},
+	j.engine = &embassyjobs.NodeEngine{A: acts, Preflight: j.preflight, Chain: anchor, JobState: jobsClient.Job, OnChange: func(ctx context.Context, id uint) {
+		n.audit.RecordAudit(ctx, gateway.AuditEvent{EventType: "JOB_STATUS_CHANGED", PayloadRefs: map[string]string{"row_id": fmt.Sprint(id)}})
+	}, Reads: nodeReads{reg: cs.reader, jobs: jobsClient},
 		Signer: vaultBlobSigner{n: n, self: self}}
 	j.links = &embassyjobs.LinksService{DB: n.db, Self: self, Chain: &embassyjobs.NodeLinkChain{Queue: anchor}}
 	j.jobs = &embassyjobs.JobsService{DB: n.db, KEK: kek, Self: self, Notify: j.kick}

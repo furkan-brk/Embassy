@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/agenttale/shared/pkg/canon"
@@ -66,16 +67,23 @@ type Config struct {
 	// report pump owns retries) and signs them with the node wallet; ECDH
 	// and EnvelopePub open received envelopes with the vault's X25519 key;
 	// InboxDir keeps received envelopes (empty = not kept).
-	Peer        *Client
-	ECDH        embassycrypto.ECDHFunc
-	EnvelopePub func() (embassycrypto.PublicKey, error)
-	InboxDir    string
+	Peer         *Client
+	ECDH         embassycrypto.ECDHFunc
+	EnvelopePub  func() (embassycrypto.PublicKey, error)
+	InboxDir     string
+	Archive      func(body, binding []byte, open bool) ([]byte, error)
+	CheckOfficer func(context.Context, string) error
+	InboundTTL   time.Duration
+	EnvelopeKey  func(version uint32, peer []byte) ([]byte, error)
 }
 
 // Service implements pairing, templates, agreements and the peer API
 // (embassyports.IPeerAPI); StatePort exposes its agreement checks as
 // embassyports.IAgreementState.
-type Service struct{ cfg Config }
+type Service struct {
+	cfg     Config
+	inboxMu sync.Mutex
+}
 
 var _ embassyports.IPeerAPI = (*Service)(nil)
 

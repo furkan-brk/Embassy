@@ -187,7 +187,7 @@ paths:
       summary: Node identity, addresses, key_version, contract addresses
       responses:
         "200":
-          description: Node identity info
+          description: Node identity including registered, keyVersion, localKeyVersion, keyHealthy, rotationPending and gas (balanceWei and priceWei as strings, low and insufficient as booleans).
   /api/v1/node/register:
     post:
       operationId: node_register
@@ -890,13 +890,120 @@ paths:
       responses:
         "200":
           description: Link revoked
+  /api/v1/node/rotate-key:
+    post:
+      operationId: post_node_rotate_key
+      summary: Operator queues an X25519 rotation. Emergency mode revokes the previous key immediately.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [compromised]
+              properties:
+                compromised: {type: boolean}
+      responses:
+        "200":
+          description: Request accepted
+  /api/v1/node/deregister:
+    post:
+      operationId: post_node_deregister
+      summary: Operator confirms the full node wallet address to deregister.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm]
+              properties:
+                confirm: {type: string}
+      responses:
+        "200":
+          description: Request accepted
+  /api/v1/links/{id}/scope:
+    post:
+      operationId: post_links_scope
+      summary: Operator supplies the missing list for a peer. A hash mismatch returns 409.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [direction, kind, tools]
+              properties:
+                direction: {type: string, enum: [in, out]}
+                kind: {type: string, enum: [agreed, grant, pending]}
+                tools: {type: array, items: {type: string}}
+      responses:
+        "200":
+          description: Request accepted
+  /api/v1/policies:
+    get:
+      operationId: get_policies
+      summary: Operator lists inbound policies.
+      responses:
+        "200":
+          description: Policy list or saved rule
+    put:
+      operationId: put_policies
+      summary: Operator replaces the rule for peer and tool. Both accept a wildcard. Deny wins and all other jobs require an Officer.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [peer, tool, mode]
+              properties:
+                peer: {type: string}
+                tool: {type: string}
+                mode: {type: string, enum: [approve, deny]}
+      responses:
+        "200":
+          description: Policy list or saved rule
+  /api/v1/policies/{id}:
+    delete:
+      operationId: delete_policies
+      summary: Operator deletes a policy by local row ID.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200":
+          description: Request accepted
+  /api/v1/jobs/{id}:
+    get:
+      operationId: get_jobs
+      summary: Get job by local row ID. Only the submitting wallet can read the outbound job and retained result.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200":
+          description: Job detail in job, with optional result
+  /api/v1/jobs/{id}/cancel:
+    post:
+      operationId: post_jobs_cancel
+      summary: Operator requests cancellation of their submitted, creating or open job. Acceptance wins a chain race.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200":
+          description: Request accepted
   /api/v1/jobs:
     get:
       operationId: jobs_list
-      summary: List remote tool execution jobs
+      summary: List inbound jobs and only the current wallet’s outbound jobs
+      parameters:
+        - {name: direction, in: query, schema: {type: string, enum: [in, out]}}
+        - {name: before, in: query, schema: {type: integer, minimum: 0}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
       responses:
         "200":
-          description: Job list
+          description: Jobs in jobs, with next_before cursor (zero at end)
     post:
       operationId: jobs_create
       summary: Dispatch a remote tool execution job to a linked peer (Operator); refused while the node directory is stale

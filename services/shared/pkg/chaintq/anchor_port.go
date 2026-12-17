@@ -40,9 +40,10 @@ type AnchorPortConfig struct {
 	Direct   func() (*chain.EmbassyAgreementsClient, error)
 	// Jobs, when set, is the vault-signed EmbassyJobs client for link and
 	// job writes queued with SubmitLinkOrJob (on-prem node, no Temporal).
-	Jobs    func() (*chain.EmbassyJobsClient, error)
-	Checker TxChecker
-	Now     func() time.Time
+	Jobs     func() (*chain.EmbassyJobsClient, error)
+	Rotation func() (RotationWriter, error)
+	Checker  TxChecker
+	Now      func() time.Time
 }
 
 // AnchorPort implements embassyports.IChainAnchorService backed by persistent
@@ -77,7 +78,7 @@ func NewAnchorPort(cfg AnchorPortConfig) (*AnchorPort, error) {
 	if cfg.DB == nil {
 		return nil, errors.New("chaintq: AnchorPort requires DB")
 	}
-	if cfg.Reader == nil && cfg.Temporal == nil && cfg.Direct == nil && cfg.Jobs == nil {
+	if cfg.Reader == nil && cfg.Temporal == nil && cfg.Direct == nil && cfg.Jobs == nil && cfg.Rotation == nil {
 		return nil, errors.New("chaintq: AnchorPort requires Reader, Temporal, or Direct")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -153,10 +154,17 @@ func (p *AnchorPort) sendQueued(ctx context.Context, taskID string) bool {
 	if err != nil || task.Status != "queued" {
 		return false
 	}
+	if task.Kind == rotationKind {
+		return p.sendRotation(ctx, task, payload)
+	}
 	var head struct {
 		Op string `json:"op"`
 	}
 	if json.Unmarshal(payload, &head) == nil && isJobsOp(head.Op) {
+		// The node binds its jobs client after starting the dispatcher.
+		if p.cfg.Rotation != nil && p.cfg.Jobs == nil {
+			return false
+		}
 		var jin JobsWriteInput
 		if err := json.Unmarshal(payload, &jin); err == nil {
 			_ = p.executeJobsTask(ctx, task, jin)
@@ -575,6 +583,9 @@ func (p *AnchorPort) RecoverPending(ctx context.Context) error {
 			p.sendQueued(ctx, task.TaskID)
 
 		case "sent":
+			if task.Kind == rotationKind {
+				p.replayRotation(ctx, task, payload)
+			}
 			if task.TxHash != "" && p.cfg.Checker != nil {
 				r, err := p.cfg.Checker.Receipt(ctx, common.HexToHash(task.TxHash))
 				if err == nil && r != nil {

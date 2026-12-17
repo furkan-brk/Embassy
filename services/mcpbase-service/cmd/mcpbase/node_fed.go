@@ -167,9 +167,10 @@ func (n *nodeAPI) startFederation(ctx context.Context) error {
 		return fmt.Errorf("agreements reader: %w", err)
 	}
 	anchorPort, err := chaintq.NewAnchorPort(chaintq.AnchorPortConfig{
-		DB:      n.db,
-		Reader:  agrReader,
-		Checker: src,
+		DB:       n.db,
+		Reader:   agrReader,
+		Checker:  src,
+		Rotation: func() (chaintq.RotationWriter, error) { return (&dashboardNodePort{node: n}).registryClient() },
 		Direct: func() (*chainpkg.EmbassyAgreementsClient, error) {
 			c, _, err := n.agreementsClient()
 			return c, err
@@ -182,11 +183,6 @@ func (n *nodeAPI) startFederation(ctx context.Context) error {
 	// F-CHN-05: report anchors, receipts, disputes and agreement decisions go
 	// through the single-signer task queue instead of the chain client.
 	svc.SetAnchor(anchorPort)
-	go func() {
-		if err := anchorPort.RecoverPending(ctx); err != nil && ctx.Err() == nil {
-			log.Printf("embassy: recover pending chain tasks: %v", err)
-		}
-	}()
 
 	n.fed, n.peerClient = svc, client
 	if err := n.startJobs(ctx, cs, self, anchorPort, src, relayHandlers); err != nil {
@@ -256,6 +252,7 @@ func (n *nodeAPI) startFederation(ctx context.Context) error {
 		}
 	}()
 	go runInboxSweeper(ctx, svc, inboundTTLFromEnv(), time.Hour)
+	go n.recoverRotations(ctx, anchorPort, self)
 	n.fed = svc
 	n.peerClient = client
 	n.peerServer = embassyfed.NewServer(embassyfed.ServerConfig{DB: n.db, Registry: cs.reader, API: svc, Self: self,

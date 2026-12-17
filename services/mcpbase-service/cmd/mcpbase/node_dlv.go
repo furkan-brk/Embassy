@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"github.com/ethereum/go-ethereum/common"
 	"log"
 	"path/filepath"
 	"strings"
@@ -40,6 +41,37 @@ func (n *nodeAPI) reportDeliverer() embassy.ReportDeliverer {
 // envelope signing with the wallet, opening with the vault's X25519 key.
 func (n *nodeAPI) fedReportConfig(cfg *embassyfed.Config, client *embassyfed.Client) {
 	cfg.Peer = client
+	cfg.InboundTTL = inboundTTLFromEnv()
+	cfg.CheckOfficer = func(ctx context.Context, actor string) error {
+		if !common.IsHexAddress(actor) {
+			return embassyports.ErrNotOfficer
+		}
+		ok, err := n.chain.reader.IsOfficerFinalized(ctx, cfg.Self, common.HexToAddress(actor))
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return embassyports.ErrNotOfficer
+		}
+		return nil
+	}
+	cfg.Archive = func(body, binding []byte, open bool) ([]byte, error) {
+		v := n.wizard.Vault()
+		if v == nil {
+			return nil, errVaultLocked
+		}
+		if err := v.EnsureArchive(); err != nil {
+			return nil, err
+		}
+		return v.Archive(body, binding, open)
+	}
+	cfg.EnvelopeKey = func(version uint32, peer []byte) ([]byte, error) {
+		v := n.wizard.Vault()
+		if v == nil {
+			return nil, errVaultLocked
+		}
+		return v.Envelope(version, peer)
+	}
 	cfg.ECDH = func(peer embassycrypto.PublicKey) ([]byte, error) {
 		v := n.wizard.Vault()
 		if v == nil || !v.Unlocked() {

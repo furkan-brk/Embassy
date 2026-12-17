@@ -56,7 +56,7 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
     });
   }
 
-  Widget _agreements(BuildContext context) {
+  Widget _agreementFilters(BuildContext context) {
     final l = context.l10n;
     final list = _list;
     return Column(
@@ -91,14 +91,7 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
             kind: ModuleStateKind.empty,
             eyebrow: l.embassyAgrTabAgreements,
             message: l.embassyAgrEmpty,
-          )
-        else
-          for (final a in list)
-            NodeAgreementRow(
-              agreement: a,
-              onTap: () =>
-                  context.pushNode('/agreements/${Uri.encodeComponent(a.id)}'),
-            ),
+          ),
       ],
     );
   }
@@ -108,7 +101,23 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
     final l = context.l10n;
     final roles = NodeScope.of(context).session.roles;
     final officer = roles.contains(NodeRole.officer);
+    final list = _list;
     return ModulePage(
+      slivers: [
+        if (_tab == 0 && list != null && list.isNotEmpty)
+          SliverList.builder(
+            itemCount: list.length,
+            itemBuilder: (_, index) {
+              final a = list[index];
+              return NodeAgreementRow(
+                key: ValueKey(a.id),
+                agreement: a,
+                onTap: () => context
+                    .pushNode('/agreements/${Uri.encodeComponent(a.id)}'),
+              );
+            },
+          ),
+      ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -137,7 +146,7 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
                 canManage: roles.contains(NodeRole.operator),
               ),
             2 => NodeTemplatesPanel(canEdit: officer),
-            _ => _agreements(context),
+            _ => _agreementFilters(context),
           },
         ],
       ),

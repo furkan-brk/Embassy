@@ -1,0 +1,28 @@
+name: embassy_node_app
+description: Embassy node dashboard — standalone app served by the node itself (:8443). A thin shell over agent_tale_embassy_ui; the same screens also live inside Agent Tale at /embassy.
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: ^0.20.2 # must stay compatible with flutter_localizations' pin
+  get: ^4.6.6 # ThemeController is a GetX controller
+  google_fonts: ^6.2.1 # runtime fetching is switched off (on-prem CSP)
+  agent_tale_core:
+    path: ../packages/agent_tale_core
+  agent_tale_embassy_ui:
+    path: ../packages/agent_tale_embassy_ui
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true

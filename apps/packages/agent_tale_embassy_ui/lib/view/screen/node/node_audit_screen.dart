@@ -216,6 +216,33 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
         _verifyResult?.valid == false ? _verifyResult?.firstBrokenIdx : null;
 
     return ModulePage(
+      slivers: [
+        if (_entries.isNotEmpty)
+          NodeAuditList(
+            sliver: true,
+            entries: _entries,
+            brokenIdx: brokenIdx,
+            onSelect: (entry) => showNodeAuditEntrySheet(
+              context,
+              entry,
+              isBroken: brokenIdx != null && entry.idx == brokenIdx,
+            ),
+          ),
+        if (last?.nextAfter != null)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.x16),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: SecondaryButton(
+                  label: l.embassyAuditMore,
+                  isLoading: _loading,
+                  onPressed: _loading ? null : () => _load(reset: false),
+                ),
+              ),
+            ),
+          ),
+      ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -368,28 +395,6 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
               kind: ModuleStateKind.empty,
               eyebrow: l.embassyNodeNavAudit,
               message: l.embassyDashNoActivity,
-            )
-          else
-            NodeAuditList(
-              entries: _entries,
-              brokenIdx: brokenIdx,
-              onSelect: (entry) => showNodeAuditEntrySheet(
-                context,
-                entry,
-                isBroken: brokenIdx != null && entry.idx == brokenIdx,
-              ),
-            ),
-          if (last?.nextAfter != null)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.x16),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: SecondaryButton(
-                  label: l.embassyAuditMore,
-                  isLoading: _loading,
-                  onPressed: _loading ? null : () => _load(reset: false),
-                ),
-              ),
             ),
         ],
       ),

@@ -1,14 +1,12 @@
 // Shared pieces of the Embassy node Settings screen (F-UI-17):
 // LLM provider labels, Risk #6 double-confirmation Cloud LLM dialog,
-// LLM probe banner, Officer role rows, and F-UI-20 Officer handoff view.
+// LLM probe banner and Officer role preview.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../../model/node/node_models.dart';
 import '../../../model/node/node_settings_models.dart';
-import '../../../service/node/node_api_settings.dart';
 import 'embassy_error_note.dart';
-import 'node_scope.dart';
 import 'node_tool_widgets.dart';
 
 /// Canonical route for F-UI-20 (Owner & Officer management).
@@ -285,125 +283,6 @@ class NodeOfficersPreviewSection extends StatelessWidget {
       children: [
         for (final entry in list) NodeOfficerRow(officer: entry),
       ],
-    );
-  }
-}
-
-/// Target route for the Settings → F-UI-20 link (`/officers`). Surfaces the
-/// finalized Owner/Officer projection cleanly until F-UI-20 mounts the full
-/// Owner EIP-712 SetOfficer/FreezeNode workflow here.
-class NodeOfficersHandoffScreen extends StatefulWidget {
-  const NodeOfficersHandoffScreen({super.key});
-
-  @override
-  State<NodeOfficersHandoffScreen> createState() =>
-      _NodeOfficersHandoffScreenState();
-}
-
-class _NodeOfficersHandoffScreenState extends State<NodeOfficersHandoffScreen> {
-  NodeResult<List<NodeOfficerEntry>>? _officers;
-  NodeResult<NodeIdentitySummary>? _identity;
-  bool _loaded = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_loaded) return;
-    _loaded = true;
-    _load();
-  }
-
-  Future<void> _load() async {
-    final api = NodeScope.of(context).session.api;
-    final results = await Future.wait([api.officers(), api.nodeIdentity()]);
-    if (!mounted) return;
-    setState(() {
-      _officers = results[0] as NodeResult<List<NodeOfficerEntry>>;
-      _identity = results[1] as NodeResult<NodeIdentitySummary>;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    final id = _identity?.data;
-    final list = _officers?.data ?? const <NodeOfficerEntry>[];
-    return ModulePage(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ModulePageHeader(
-            eyebrow: l.embassyNodeNavSettings,
-            title: l.embassySettingsOfficersPageTitle,
-            subtitle: l.embassySettingsOfficersPageLede,
-            actions: [
-              SecondaryButton(
-                label: l.embassySettingsBackToSettings,
-                icon: LineIconGlyph.arrowL,
-                size: AppButtonSize.compact,
-                onPressed: () => context.goNode('/settings'),
-              ),
-            ],
-          ),
-          InlineNote(
-            l.embassySettingsOfficersFui20Note,
-            tone: NoteTone.info,
-          ),
-          if (id != null &&
-              (id.ownerAddr.isNotEmpty || id.operatorAddr.isNotEmpty))
-            ModuleSection(
-              label: l.embassyDashIdentity,
-              child: KeyValueList(
-                rows: [
-                  if (id.ownerAddr.isNotEmpty)
-                    (
-                      l.embassySetupOwner,
-                      SelectableText(
-                        id.ownerAddr,
-                        style: context.type.monoSmall,
-                      ),
-                    ),
-                  if (id.operatorAddr.isNotEmpty)
-                    (
-                      l.embassySetupOperator,
-                      SelectableText(
-                        id.operatorAddr,
-                        style: context.type.monoSmall,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ModuleSection(
-            label: l.embassySettingsSectionOfficers,
-            child: _officers == null
-                ? const ModuleStateView(
-                    kind: ModuleStateKind.loading,
-                    eyebrow: '',
-                    skeletonRows: 2,
-                  )
-                : !_officers!.ok
-                    ? (_officers!.statusCode == 503
-                        ? InlineNote(
-                            l.embassySettingsOfficersUnavailable,
-                            tone: NoteTone.info,
-                          )
-                        : EmbassyErrorNote(_officers!.error!))
-                    : list.isEmpty
-                        ? ModuleStateView(
-                            kind: ModuleStateKind.empty,
-                            eyebrow: l.embassySettingsSectionOfficers,
-                            message: l.embassySettingsOfficersEmpty,
-                          )
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              for (final o in list) NodeOfficerRow(officer: o),
-                            ],
-                          ),
-          ),
-        ],
-      ),
     );
   }
 }

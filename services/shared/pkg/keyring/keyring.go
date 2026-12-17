@@ -15,12 +15,15 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"math/big"
 	"os"
+	"slices"
+	"sort"
 	"sync"
 
 	"github.com/agenttale/shared/pkg/atomicfs"
@@ -60,8 +63,10 @@ type Vault struct {
 	path string
 	rand io.Reader
 
-	mu   sync.RWMutex
-	keys map[embassyports.KeyPurpose][]byte // nil while locked
+	mu       sync.RWMutex
+	keys     map[embassyports.KeyPurpose][]byte // nil while locked
+	wrapping []byte
+	header   cryptox.Sealed
 }
 
 var _ embassyports.IKeyringVault = (*Vault)(nil)
@@ -106,9 +111,8 @@ func (v *Vault) Create(_ context.Context, passphrase []byte) error {
 		wipeAll(keys)
 		return err
 	}
-	wipeAll(v.keys)
-	v.keys = keys
-	return nil
+	wipeAll(keys)
+	return v.unlock(passphrase, sealed)
 }
 
 func (v *Vault) newKey(p embassyports.KeyPurpose) ([]byte, error) {
@@ -132,6 +136,11 @@ func (v *Vault) newKey(p embassyports.KeyPurpose) ([]byte, error) {
 // UnsealNodeKey opens the sealed file (SDD Table 35). A wrong passphrase
 // returns embassyports.ErrPassphraseIncorrect.
 func (v *Vault) UnsealNodeKey(_ context.Context, passphrase []byte) error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	return v.readVault(passphrase)
+}
+func (v *Vault) readVault(passphrase []byte) error {
 	sealed, err := os.ReadFile(v.path)
 	if errors.Is(err, os.ErrNotExist) {
 		return ErrNoVault
@@ -139,7 +148,10 @@ func (v *Vault) UnsealNodeKey(_ context.Context, passphrase []byte) error {
 	if err != nil {
 		return err
 	}
-	plain, err := cryptox.OpenWithPassphrase(passphrase, sealed, aad)
+	return v.unlock(passphrase, sealed)
+}
+func (v *Vault) unlock(passphrase, sealed []byte) error {
+	plain, kek, err := cryptox.UnlockWithPassphrase(passphrase, sealed, aad)
 	if errors.Is(err, cryptox.ErrDecrypt) || errors.Is(err, cryptox.ErrWeakPassphrase) {
 		return embassyports.ErrPassphraseIncorrect
 	}
@@ -149,12 +161,20 @@ func (v *Vault) UnsealNodeKey(_ context.Context, passphrase []byte) error {
 	defer wipe(plain)
 	keys, err := decode(plain)
 	if err != nil {
+		wipe(kek)
 		return err
 	}
-	v.mu.Lock()
+	var header cryptox.Sealed
+	if err := json.Unmarshal(sealed, &header); err != nil {
+		wipe(kek)
+		wipeAll(keys)
+		return err
+	}
+	header.Data = nil
+	wipe(v.wrapping)
+	v.wrapping, v.header = kek, header
 	wipeAll(v.keys)
 	v.keys = keys
-	v.mu.Unlock()
 	return nil
 }
 
@@ -163,6 +183,8 @@ func (v *Vault) Lock() {
 	v.mu.Lock()
 	wipeAll(v.keys)
 	v.keys = nil
+	wipe(v.wrapping)
+	v.wrapping = nil
 	v.mu.Unlock()
 }
 
@@ -178,18 +200,21 @@ func (v *Vault) ChangePassphrase(ctx context.Context, oldPass, newPass []byte) e
 	if len(newPass) < MinPassphraseLen {
 		return ErrPassphraseShort
 	}
-	if err := v.UnsealNodeKey(ctx, oldPass); err != nil {
-		return err
-	}
 	v.mu.Lock()
 	defer v.mu.Unlock()
+	if err := v.readVault(oldPass); err != nil {
+		return err
+	}
 	plain := encode(v.keys)
 	defer wipe(plain)
 	sealed, err := cryptox.SealWithPassphrase(newPass, plain, aad)
 	if err != nil {
 		return err
 	}
-	return atomicfs.WriteFile(v.path, sealed, 0o600)
+	if err := atomicfs.WriteFile(v.path, sealed, 0600); err != nil {
+		return err
+	}
+	return v.unlock(newPass, sealed)
 }
 
 // withKey runs fn with the key for p under the read lock. fn must not keep
@@ -316,20 +341,6 @@ func (v *Vault) SignTransaction(digest [32]byte) ([]byte, error) {
 	return sig, err
 }
 
-// RotateKeys (SDD Table 35) is not implemented yet: re-sealing new keys
-// needs the passphrase, which the vault does not keep, and the new key
-// version must be queued as updateNode through the chain worker. Until then
-// an administrator rotates by re-initialising the node. It returns
-// ErrSealed when sealed and embassyports.ErrNotImplemented otherwise.
-func (v *Vault) RotateKeys(_ context.Context, _ embassyports.RotationReason) (int, error) {
-	if !v.Unlocked() {
-		return 0, embassyports.ErrSealed
-	}
-	return 0, embassyports.ErrNotImplemented
-}
-
-// ─── never print key material
-
 func (v *Vault) String() string   { return "keyring.Vault{redacted}" }
 func (v *Vault) GoString() string { return v.String() }
 
@@ -352,8 +363,15 @@ func (v *Vault) RedactInLogs()        {}
 
 func encode(keys map[embassyports.KeyPurpose][]byte) []byte {
 	var b []byte
-	b = append(b, formatVersion, byte(len(Purposes)))
-	for _, p := range Purposes {
+	names := append([]embassyports.KeyPurpose{}, Purposes...)
+	for p := range keys {
+		if !slices.Contains(Purposes, p) {
+			names = append(names, p)
+		}
+	}
+	sort.Slice(names[len(Purposes):], func(i, j int) bool { return names[len(Purposes)+i] < names[len(Purposes)+j] })
+	b = append(b, formatVersion, byte(len(names)))
+	for _, p := range names {
 		k := keys[p]
 		b = append(b, byte(len(p)))
 		b = append(b, p...)

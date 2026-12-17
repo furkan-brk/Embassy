@@ -132,21 +132,33 @@ func SealWithPassphrase(passphrase, plaintext, aad []byte) ([]byte, error) {
 // OpenWithPassphrase reverses SealWithPassphrase. A wrong passphrase and a
 // tampered blob both return ErrDecrypt.
 func OpenWithPassphrase(passphrase, blob, aad []byte) ([]byte, error) {
+	plain, kek, err := UnlockWithPassphrase(passphrase, blob, aad)
+	wipe(kek)
+	return plain, err
+}
+
+// UnlockWithPassphrase also returns the derived key for an unlocked vault.
+// Callers must wipe it on lock. KDF parameters are validated before use.
+func UnlockWithPassphrase(passphrase, blob, aad []byte) ([]byte, []byte, error) {
 	var s Sealed
 	if err := json.Unmarshal(blob, &s); err != nil || s.V != 1 || s.KDF != "argon2id" || len(s.Salt) != SaltSize {
-		return nil, ErrBadSealed
+		return nil, nil, ErrBadSealed
 	}
 	// Refuse parameters that would let a crafted file force a cheap KDF or
 	// exhaust memory.
 	if s.Time < 1 || s.Time > 10 || s.Memory < 19*1024 || s.Memory > 1024*1024 || s.Threads < 1 || s.Threads > 16 {
-		return nil, ErrBadSealed
+		return nil, nil, ErrBadSealed
 	}
 	if len(passphrase) == 0 {
-		return nil, ErrWeakPassphrase
+		return nil, nil, ErrWeakPassphrase
 	}
 	kek := argon2.IDKey(passphrase, s.Salt, s.Time, s.Memory, s.Threads, KeySize)
-	defer wipe(kek)
-	return OpenWithKey(kek, s.Data, aad)
+	plain, err := OpenWithKey(kek, s.Data, aad)
+	if err != nil {
+		wipe(kek)
+		return nil, nil, err
+	}
+	return plain, kek, nil
 }
 
 // NewEd25519 returns a fresh Ed25519 key pair.

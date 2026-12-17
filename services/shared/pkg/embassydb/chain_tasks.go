@@ -12,6 +12,7 @@ import (
 
 // ChainTaskUpdate describes fields to apply in an optimistic task transition.
 type ChainTaskUpdate struct {
+	Payload  []byte
 	Status   string
 	TxHash   *string
 	Nonce    *int64
@@ -187,6 +188,9 @@ func (s *ChainTaskStore) Transition(ctx context.Context, taskID string, expected
 	}
 	fields := map[string]any{
 		"version": expectedVersion + 1,
+	}
+	if update.Payload != nil {
+		fields["calldata"] = update.Payload
 	}
 	if update.Status != "" {
 		fields["status"] = update.Status

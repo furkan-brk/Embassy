@@ -28,7 +28,7 @@ class NodeLinksJobsScreen extends StatefulWidget {
 }
 
 class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
-  late int _tab = widget.initialTab.clamp(0, 2);
+  late int _tab = widget.initialTab.clamp(0, 3);
 
   // Links state
   EmbassyLinks? _links;
@@ -68,7 +68,7 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
   void didUpdateWidget(covariant NodeLinksJobsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialTab != widget.initialTab) {
-      _tab = widget.initialTab.clamp(0, 2);
+      _tab = widget.initialTab.clamp(0, 3);
     }
   }
 
@@ -81,7 +81,10 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
       final doJobs = _dirtyJobs;
       _dirtyLinks = false;
       _dirtyJobs = false;
-      if (doLinks) _loadLinks();
+      if (doLinks) {
+        _loadLinks();
+        if (_tab == 3) _loadPolicies();
+      }
       if (doJobs) _loadJobs();
     });
   }
@@ -102,6 +105,9 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
       );
       _loadLinks();
       _loadJobs();
+      if (_tab == 3) {
+        _loadPolicies();
+      }
     }
   }
 
@@ -114,6 +120,8 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
     _proposeTools.dispose();
     _manualTool.dispose();
     _args.dispose();
+    _policyPeer.dispose();
+    _policyTool.dispose();
     super.dispose();
   }
 
@@ -126,15 +134,92 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
     });
   }
 
-  Future<void> _loadJobs() async {
-    final res = await NodeScope.of(context).session.api.jobs();
-    if (!mounted) return;
+  int? _before;
+  int _request = 0;
+  bool _loadingMore = false;
+  EmbassyJob? _detail;
+  int? _loadingDetail;
+  int? _cancelling;
+
+  Future<void> _loadJobs({bool more = false}) async {
+    final seq = ++_request;
+    final api = NodeScope.of(context).session.api;
+    if (more) setState(() => _loadingMore = true);
+    final res = await api.jobPage(before: more ? _before : null);
+    if (!mounted || seq != _request) return;
     setState(() {
+      _loadingMore = false;
       _jobsError = res.error;
-      if (res.ok) _jobs = res.data ?? const [];
+      if (res.ok) {
+        final page = res.data!;
+        _before = page.nextBefore;
+        _jobs = [if (more) ...?_jobs, ...page.jobs];
+        if (!more &&
+            _expandedJobId != null &&
+            !_jobs!.any((j) => j.id == _expandedJobId)) {
+          _expandedJobId = null;
+          _detail = null;
+        }
+      }
+    });
+    if (!more && res.ok && _expandedJobId != null) {
+      await _fetchJob(_expandedJobId!);
+    }
+  }
+
+  Future<void> _fetchJob(int id) async {
+    setState(() {
+      _loadingDetail = id;
+      _detail = null;
+      _jobsError = null;
+    });
+    final res = await NodeScope.of(context).session.api.job(id);
+    if (!mounted || _expandedJobId != id) return;
+    setState(() {
+      _loadingDetail = null;
+      _detail = res.data;
+      _jobsError = res.error;
     });
   }
 
+  Future<void> _cancelJob(EmbassyJob job) async {
+    final l = context.l10n;
+    final ok = await ConfirmDialog.show(
+      context,
+      title: l.embassyCancelJob,
+      message: '${job.tool} · ${job.peer}',
+      confirmLabel: l.embassyCancelJob,
+      cancelLabel: l.commonCancel,
+      isDestructive: true,
+    );
+    if (!mounted || !ok) return;
+    setState(() {
+      _cancelling = job.id;
+      _jobsNotice = '';
+    });
+    final result = await NodeScope.of(context).session.api.cancelJob(job.id);
+    if (!mounted) return;
+    setState(() {
+      _cancelling = null;
+      _jobsError = result.error;
+      if (result.ok) {
+        _jobsNotice = result.data == 'cancelled'
+            ? l.embassyJobCancelled
+            : l.embassyPendingOnChain;
+      }
+    });
+    if (result.ok) await _loadJobs();
+  }
+
+  Widget get _more => SliverToBoxAdapter(
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: SecondaryButton(
+            label: context.l10n.embassyLoadMore,
+            onPressed: _loadingMore ? null : () => _loadJobs(more: true),
+          ),
+        ),
+      );
   Future<void> _proposeLink() async {
     final l = context.l10n;
     final peer = _proposePeer.text.trim();
@@ -213,24 +298,27 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
       return;
     }
 
-    final tools = await showAppDialog<List<String>>(
+    final choice = await showAppDialog<({List<String> tools, String kind})>(
       context: context,
       builder: (_) => NodeLinkScopeDialog(link: link, action: action),
     );
-    if (tools == null || !mounted) return;
+    if (choice == null || !mounted) return;
+    final tools = choice.tools;
     setState(() {
       _busyLinkKey = key;
       _linksError = null;
       _linksNotice = '';
     });
-    final res = action == LinkAction.grant
-        ? await api.grantLink(peer: link.peer, tools: tools)
-        : await api.decideLink(
-            peer: link.peer,
-            decision: linkDecisionWire(action),
-            tools: tools,
-            direction: link.direction,
-          );
+    final res = action == LinkAction.attachScope
+        ? await api.attachScope(link, choice.kind, tools)
+        : action == LinkAction.grant
+            ? await api.grantLink(peer: link.peer, tools: tools)
+            : await api.decideLink(
+                peer: link.peer,
+                decision: linkDecisionWire(action),
+                tools: tools,
+                direction: link.direction,
+              );
     if (!mounted) return;
     setState(() {
       _busyLinkKey = '';
@@ -326,13 +414,13 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
     if (done != null) await _loadJobs();
   }
 
-  Widget _buildLinksTab(BuildContext context, bool isOperator) {
+  List<Widget> _buildLinksTab(BuildContext context, bool isOperator) {
     final l = context.l10n;
     final view = _links;
     final list = view?.links;
     final self = view?.self ?? '';
 
-    return Column(
+    final controls = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Gap(AppSpacing.x12),
@@ -357,53 +445,67 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
             kind: ModuleStateKind.empty,
             eyebrow: l.embassyLjTabLinks,
             message: l.embassyLinksEmpty,
-          )
-        else if (list != null)
-          for (final link in list)
-            NodeLinkRow(
-              key: ValueKey('${link.peer}/${link.direction}'),
-              link: link,
-              actions: isOperator ? linkActions(link, self) : const {},
-              busy: _busyLinkKey == '${link.peer}/${link.direction}',
-              onAction: isOperator ? (a) => _actOnLink(link, a) : null,
-            ),
-        if (isOperator)
-          ModuleSection(
-            label: l.embassyProposeTitle,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                EmbassyField(
-                  controller: _proposePeer,
-                  label: l.embassyPeerAddressLabel,
-                  errorText: _peerError,
-                  enabled: !_proposing,
-                ),
-                const Gap(AppSpacing.x12),
-                EmbassyScopeField(
-                  controller: _proposeTools,
-                  errorText: _toolsError,
-                  enabled: !_proposing,
-                ),
-                const Gap(AppSpacing.x12),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: PrimaryButton(
-                    label: l.embassyPropose,
-                    isLoading: _proposing,
-                    onPressed: _proposing ? null : _proposeLink,
-                  ),
-                ),
-              ],
-            ),
           ),
       ],
     );
+    return [
+      SliverToBoxAdapter(child: controls),
+      if (list != null && list.isNotEmpty)
+        SliverList.builder(
+          itemCount: list.length,
+          itemBuilder: (_, index) {
+            final link = list[index];
+            final id = '${link.peer}/${link.direction}';
+            return NodeLinkRow(
+              key: ValueKey(id),
+              link: link,
+              actions: isOperator ? linkActions(link, self) : const {},
+              busy: _busyLinkKey == id,
+              onAction: isOperator ? (a) => _actOnLink(link, a) : null,
+            );
+          },
+        ),
+      if (isOperator) SliverToBoxAdapter(child: _proposeSection(context)),
+    ];
   }
 
-  Widget _buildJobsTab(BuildContext context, bool isOperator) {
+  Widget _proposeSection(BuildContext context) {
     final l = context.l10n;
-    final jobs = _jobs;
+    return ModuleSection(
+      label: l.embassyProposeTitle,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          EmbassyField(
+            controller: _proposePeer,
+            label: l.embassyPeerAddressLabel,
+            errorText: _peerError,
+            enabled: !_proposing,
+          ),
+          const Gap(AppSpacing.x12),
+          EmbassyScopeField(
+            controller: _proposeTools,
+            errorText: _toolsError,
+            enabled: !_proposing,
+          ),
+          const Gap(AppSpacing.x12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: PrimaryButton(
+              label: l.embassyPropose,
+              isLoading: _proposing,
+              onPressed: _proposing ? null : _proposeLink,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildJobsTab(BuildContext context, bool isOperator) {
+    final l = context.l10n;
+    final jobs =
+        _jobs?.where((job) => job.direction == "out").toList(growable: false);
     final sendable = sendableLinks(_links?.links ?? const <EmbassyLink>[]);
     EmbassyLink? activeLink;
     for (final item in sendable) {
@@ -418,7 +520,7 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
         ? _selectedTool
         : (scopedTools.isNotEmpty ? scopedTools.first : null);
 
-    return Column(
+    final controls = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Gap(AppSpacing.x12),
@@ -507,34 +609,52 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
                       eyebrow: l.embassyLjTabJobs,
                       message: l.embassyLjNoJobs,
                     )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (final j in jobs ?? const <EmbassyJob>[])
-                          NodeJobRow(
-                            key: ValueKey('job-${j.id}'),
-                            job: j,
-                            expanded: _expandedJobId == j.id,
-                            onToggle: () => setState(
-                              () => _expandedJobId =
-                                  _expandedJobId == j.id ? null : j.id,
-                            ),
-                          ),
-                      ],
-                    ),
+                  : const SizedBox.shrink(),
         ),
       ],
     );
+    return [
+      SliverToBoxAdapter(child: controls),
+      if (jobs != null && jobs.isNotEmpty)
+        SliverList.builder(
+          itemCount: jobs.length,
+          itemBuilder: (_, index) {
+            final j = jobs[index];
+            return NodeJobRow(
+              key: ValueKey('job-${j.id}'),
+              job: _detail?.id == j.id ? _detail! : j,
+              expanded: _expandedJobId == j.id,
+              loading: _loadingDetail == j.id,
+              detailLoaded: _detail?.id == j.id,
+              onCancel: isOperator &&
+                      _cancelling == null &&
+                      _detail?.id == j.id &&
+                      _detail!.canCancel
+                  ? () => _cancelJob(_detail!)
+                  : null,
+              onToggle: () {
+                setState(() {
+                  _expandedJobId = _expandedJobId == j.id ? null : j.id;
+                  _detail = null;
+                  _loadingDetail = null;
+                });
+                if (_expandedJobId != null) _fetchJob(j.id);
+              },
+            );
+          },
+        ),
+      if (_before != null) _more,
+    ];
   }
 
-  Widget _buildInboxTab(BuildContext context, bool isOfficer) {
+  List<Widget> _buildInboxTab(BuildContext context, bool isOfficer) {
     final l = context.l10n;
     final jobs = _jobs;
     final pending = jobs
         ?.where((j) => j.direction == 'in' && j.isWaitingApproval)
         .toList(growable: false);
 
-    return Column(
+    final controls = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Gap(AppSpacing.x12),
@@ -559,19 +679,168 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
             kind: ModuleStateKind.empty,
             eyebrow: l.embassyLjTabInbox,
             message: l.embassyInboxEmpty,
-          )
-        else if (pending != null)
-          for (final job in pending)
-            NodeJobInboxRow(
+          ),
+      ],
+    );
+    return [
+      SliverToBoxAdapter(child: controls),
+      if (pending != null && pending.isNotEmpty)
+        SliverList.builder(
+          itemCount: pending.length,
+          itemBuilder: (_, index) {
+            final job = pending[index];
+            return NodeJobInboxRow(
               key: ValueKey('inbox-${job.id}'),
               job: job,
               isOfficer: isOfficer,
               busy: _decidingJobId == job.id,
               onApprove: () => _decideInboundJob(job, approve: true),
               onReject: () => _decideInboundJob(job, approve: false),
+            );
+          },
+        ),
+      if (_before != null) _more,
+    ];
+  }
+
+  final _policyPeer = TextEditingController();
+  final _policyTool = TextEditingController();
+  String _mode = 'approve';
+  bool _writing = false;
+  String? _policyNotice;
+  List<EmbassyPolicy>? _policies;
+  NodeError? _policyError;
+  Future<void> _loadPolicies() async {
+    final session = NodeScope.of(context).session;
+    if (!session.roles.contains(NodeRole.operator)) return;
+    final result = await session.api.policies();
+    if (mounted) {
+      setState(() {
+        _policyError = result.error;
+        if (result.ok) _policies = result.data;
+      });
+    }
+  }
+
+  Future<void> _writePolicy([EmbassyPolicy? rule]) async {
+    final peer = _policyPeer.text.trim(), tool = _policyTool.text.trim();
+    final l = context.l10n;
+    if (rule == null && (!isPolicyPeer(peer) || !isPolicyTool(tool))) {
+      setState(
+        () => _policyNotice = !isPolicyPeer(peer)
+            ? l.embassyPolicyPeerInvalid
+            : l.embassyPolicyToolInvalid,
+      );
+      return;
+    }
+    if (rule != null &&
+        !await ConfirmDialog.show(
+          context,
+          title: l.embassyPolicyDeleteTitle,
+          message: l.embassyPolicyDeleteBody(rule.peer, rule.tool),
+          confirmLabel: l.commonDelete,
+          cancelLabel: l.commonCancel,
+          isDestructive: true,
+        )) {
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _writing = true;
+      _policyNotice = null;
+    });
+    final api = NodeScope.of(context).session.api;
+    final result = rule == null
+        ? await api.putPolicy(peer, tool, _mode)
+        : await api.deletePolicy(rule.id);
+    if (!mounted) return;
+    setState(() {
+      _writing = false;
+      _policyError = result.error;
+    });
+    if (result.ok) await _loadPolicies();
+  }
+
+  List<Widget> _policySlivers(BuildContext context) {
+    final l = context.l10n;
+    String label(String mode) =>
+        mode == 'deny' ? l.embassyPolicyModeDeny : l.embassyPolicyModeApprove;
+    return [
+      SliverToBoxAdapter(
+        child: ModuleSection(
+          label: l.embassyPolicyAddTitle,
+          trailing: TextLinkButton(
+            label: l.embassyAppRefresh,
+            onPressed: _loadPolicies,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(l.embassyPoliciesBlurb),
+              const Gap(AppSpacing.x12),
+              EmbassyField(
+                controller: _policyPeer,
+                label: l.embassyPolicyPeerLabel,
+                hint: l.embassyPolicyPeerHint,
+                enabled: !_writing,
+              ),
+              const Gap(AppSpacing.x12),
+              EmbassyField(
+                controller: _policyTool,
+                label: l.embassyPolicyToolLabel,
+                hint: l.embassyPolicyToolHint,
+                enabled: !_writing,
+              ),
+              const Gap(AppSpacing.x12),
+              EmbassyDropdown<String>(
+                label: l.embassyPolicyModeLabel,
+                value: _mode,
+                items: EmbassyPolicy.modes,
+                itemLabel: label,
+                onChanged:
+                    _writing ? null : (v) => setState(() => _mode = v ?? _mode),
+              ),
+              if (_policyError != null) EmbassyErrorNote(_policyError!),
+              if (_policyNotice != null)
+                InlineNote(_policyNotice!, tone: NoteTone.error),
+              const Gap(AppSpacing.x12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: PrimaryButton(
+                  label: l.embassyPolicySave,
+                  isLoading: _writing,
+                  onPressed: _writing ? null : () => _writePolicy(),
+                ),
+              ),
+              if (_policies?.isEmpty == true)
+                InlineNote(l.embassyPoliciesEmpty, tone: NoteTone.info),
+            ],
+          ),
+        ),
+      ),
+      SliverList.builder(
+        itemCount: _policies?.length ?? 0,
+        itemBuilder: (_, i) {
+          final rule = _policies![i];
+          return ListRow(
+            key: ValueKey(rule.id),
+            title: rule.tool,
+            subtitle: '${rule.peer} · ${label(rule.mode)}',
+            onTap: () {
+              setState(() {
+                _policyPeer.text = rule.peer;
+                _policyTool.text = rule.tool;
+                _mode = rule.mode;
+              });
+            },
+            trailing: TextLinkButton(
+              label: l.commonDelete,
+              onPressed: _writing ? null : () => _writePolicy(rule),
             ),
-      ],
-    );
+          );
+        },
+      ),
+    ];
   }
 
   @override
@@ -586,6 +855,12 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
         0;
 
     return ModulePage(
+      slivers: switch (_tab) {
+        0 => _buildLinksTab(context, isOperator),
+        1 => _buildJobsTab(context, isOperator),
+        3 when isOperator => _policySlivers(context),
+        _ => _buildInboxTab(context, isOfficer),
+      },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -602,16 +877,14 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
                 label: l.embassyLjTabInbox,
                 count: pendingCount > 0 ? pendingCount : null,
               ),
+              if (isOperator) AppTab(label: l.embassyTabPolicies),
             ],
-            selected: _tab,
-            onChanged: (i) => setState(() => _tab = i),
+            selected: _tab == 3 && !isOperator ? 2 : _tab,
+            onChanged: (i) {
+              setState(() => _tab = i);
+              if (i == 3) _loadPolicies();
+            },
           ),
-          if (_tab == 0)
-            _buildLinksTab(context, isOperator)
-          else if (_tab == 1)
-            _buildJobsTab(context, isOperator)
-          else
-            _buildInboxTab(context, isOfficer),
         ],
       ),
     );

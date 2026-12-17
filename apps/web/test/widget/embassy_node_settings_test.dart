@@ -53,6 +53,7 @@ class _SettingsHarness {
   bool cloudEnabled = false;
   bool testFailsUnreachable = false;
   bool officersUnavailable = false;
+  bool? rotation;
 
   late final NodeApi api;
   late final NodeSession session;
@@ -154,10 +155,14 @@ class _SettingsHarness {
           }),
           200,
         );
+      case 'POST /api/v1/node/rotate-key':
+        rotation = jsonDecode(req.body)['compromised'] as bool;
+        return http.Response(jsonEncode({'status': 'pending'}), 200);
       case 'GET /api/v1/node':
         return http.Response(
           jsonEncode({
             'displayName': 'Kuzey Logistics',
+            'keyVersion': rotation == null ? 1 : 2,
             'operatorAddr': '0x1111111111111111111111111111111111111111',
             'ownerAddr': '0x2222222222222222222222222222222222222222',
             'registered': true,
@@ -278,6 +283,30 @@ void main() {
       expect(nodeRouteAllowed('/officers', {NodeRole.auditor}), isFalse);
       expect(nodeHomeFor({NodeRole.officer}), '/agreements');
     });
+  });
+
+  testWidgets('Emergency rotation needs confirmation and clears after finality',
+      (
+    t,
+  ) async {
+    final h = _SettingsHarness(roles: {NodeRole.operator});
+    addTearDown(h.dispose);
+    await _pumpScreen(t, h);
+    final rotate = find.text('Rotate key');
+    await t.ensureVisible(rotate);
+    await t.tap(rotate);
+    await t.pumpAndSettle();
+    await t.tap(find.text('The old key is compromised'));
+    await t.pumpAndSettle();
+    await t.tap(rotate.last, warnIfMissed: false);
+    await t.pumpAndSettle();
+    expect(h.rotation, isNull);
+    await t.tap(find.textContaining('I understand that jobs'));
+    await t.pumpAndSettle();
+    await t.tap(rotate.last);
+    await t.pumpAndSettle();
+    expect(h.rotation, isTrue);
+    expect(find.textContaining('pending on chain'), findsNothing);
   });
 
   testWidgets('Operator tests LLM connection (ok & 503) and saves settings', (
