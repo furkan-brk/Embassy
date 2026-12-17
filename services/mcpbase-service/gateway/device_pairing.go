@@ -134,6 +134,18 @@ func NewDevicePairingManager(cfg DevicePairingConfig) (*DevicePairingManager, er
 	return m, nil
 }
 
+// SetNodeAddr updates the node operator wallet address embedded in pairing QR
+// codes and responses when SetupWizard creates the node key after startup.
+func (m *DevicePairingManager) SetNodeAddr(addr string) {
+	norm := walletauth.NormalizeWallet(addr)
+	if !walletauth.IsValidWalletAddress(norm) {
+		return
+	}
+	m.mu.Lock()
+	m.nodeAddr = norm
+	m.mu.Unlock()
+}
+
 // SetClock overrides the time source for deterministic unit testing.
 func (m *DevicePairingManager) SetClock(now func() time.Time) {
 	m.mu.Lock()

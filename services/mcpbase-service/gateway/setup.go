@@ -273,6 +273,7 @@ type SetupWizard struct {
 	projection *InMemoryChainProjection
 	audit      AuditSink
 	onUnlock   func(ctx context.Context)
+	onIdentity func(operatorAddr, ownerAddr string)
 	nonceOf    func(ctx context.Context, node common.Address) (uint64, error)
 	nowFunc    func() time.Time
 
@@ -340,6 +341,33 @@ func (w *SetupWizard) SetClock(now func() time.Time) {
 	if now != nil {
 		w.nowFunc = now
 	}
+}
+
+// SetProjection attaches an in-memory role projection after construction (for
+// example when dashboardRouter wires the gateway after openKeys). If setup
+// already recovered in the registered state from setup.json, the owner binding
+// is applied immediately unless an owner was already seeded.
+func (w *SetupWizard) SetProjection(proj *InMemoryChainProjection) {
+	w.mu.Lock()
+	w.projection = proj
+	registered := w.state == SetupStateRegistered
+	opAddr := w.operatorAddr
+	ownAddr := w.ownerAddr
+	w.mu.Unlock()
+	if proj != nil && registered && opAddr != "" && ownAddr != "" {
+		if existing, _ := proj.OwnerOf(context.Background(), opAddr); existing == "" {
+			_ = proj.SetFinalizedOwner(opAddr, ownAddr)
+		}
+	}
+}
+
+// SetOnIdentity registers a callback invoked (outside the wizard lock)
+// whenever the node's operator address is published (/setup/keys) or
+// registration finalizes.
+func (w *SetupWizard) SetOnIdentity(fn func(operatorAddr, ownerAddr string)) {
+	w.mu.Lock()
+	w.onIdentity = fn
+	w.mu.Unlock()
 }
 
 // JWTSecretProvider returns a SecretProvider backed by the vault's JWT key
@@ -547,27 +575,31 @@ func (w *SetupWizard) HandleKeys(rw http.ResponseWriter, r *http.Request) {
 	}
 
 	w.mu.Lock()
-	defer w.mu.Unlock()
 	if w.state != SetupStateLocked && w.state != SetupStateKeysReady {
+		w.mu.Unlock()
 		WriteCatalogError(rw, r, ErrCodeSetupInvalidState)
 		return
 	}
 	if w.vault == nil || !w.vault.Unlocked() {
+		w.mu.Unlock()
 		WriteCatalogError(rw, r, ErrCodeVaultLocked)
 		return
 	}
 	opAddr, err := w.vault.Address()
 	if err != nil {
+		w.mu.Unlock()
 		writeVaultError(rw, r, err)
 		return
 	}
 	xPub, err := w.vault.PublicKey(embassyports.PurposeEnvelope)
 	if err != nil || len(xPub) != 32 {
+		w.mu.Unlock()
 		writeVaultError(rw, r, err)
 		return
 	}
 	edPub, err := w.vault.PublicKey(embassyports.PurposePeerSigning)
 	if err != nil {
+		w.mu.Unlock()
 		writeVaultError(rw, r, err)
 		return
 	}
@@ -578,10 +610,19 @@ func (w *SetupWizard) HandleKeys(rw http.ResponseWriter, r *http.Request) {
 	w.keyVersion = 1
 	w.state = SetupStateKeysReady
 	if err := w.persistDiskLocked(); err != nil {
+		w.mu.Unlock()
 		WriteCatalogError(rw, r, ErrCodeInternal)
 		return
 	}
-	writeJSON(rw, http.StatusOK, w.statusLocked())
+	status := w.statusLocked()
+	normOp := w.operatorAddr
+	ownAddr := w.ownerAddr
+	onIdentity := w.onIdentity
+	w.mu.Unlock()
+	if onIdentity != nil {
+		onIdentity(normOp, ownAddr)
+	}
+	writeJSON(rw, http.StatusOK, status)
 }
 
 // HandleOwnerTypedData serves GET /setup/owner-typed-data?owner=0x...&deadline=...
@@ -830,11 +871,15 @@ func (w *SetupWizard) ConfirmFinalizedRegistration(ctx context.Context, txHash s
 	_ = w.persistDiskLocked()
 	proj := w.projection
 	aud := w.audit
+	onIdentity := w.onIdentity
 	now := w.nowFunc().UTC()
 	w.mu.Unlock()
 
 	if proj != nil && opAddr != "" && ownAddr != "" {
 		_ = proj.SetFinalizedOwner(opAddr, ownAddr)
+	}
+	if onIdentity != nil && opAddr != "" {
+		onIdentity(opAddr, ownAddr)
 	}
 	if !wasRegistered && aud != nil {
 		if ctx == nil {

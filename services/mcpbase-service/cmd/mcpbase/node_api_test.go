@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/ecdsa"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -18,6 +19,7 @@ import (
 	"github.com/agenttale/mcpbase-service/gateway"
 	"github.com/agenttale/shared/pkg/llm"
 	"github.com/agenttale/shared/pkg/walletauth"
+	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
 )
 
@@ -460,5 +462,199 @@ func TestDashboardEdgeServesWebUIWithCSPAndPreservesAPI(t *testing.T) {
 	}
 	if rec := get(t, h, "/internal/secret", ""); rec.Code != http.StatusForbidden {
 		t.Fatalf("GET /internal/secret = %d, want 403", rec.Code)
+	}
+}
+
+// Completing the SetupWizard on a fresh dev node (no EMBASSY_NODE_ADDR and no
+// EMBASSY_OWNER_WALLET in env) must immediately bind the generated operator
+// address into auth/RBAC and let the registered Owner wallet log in — both
+// right away and after a process restart recovering setup.json. In production
+// without a configured registry, setup.json must not grant roles (fail closed).
+func TestDashboardEdgeSetupWizardEnablesOwnerLoginAndSurvivesRestart(t *testing.T) {
+	clearKeyEnv(t)
+	for _, k := range []string{
+		"EMBASSY_NODE_ADDR",
+		"EMBASSY_OWNER_WALLET",
+		"EMBASSY_OFFICER_WALLETS",
+		"EMBASSY_OPERATOR_WALLETS",
+		"EMBASSY_AUDITOR_WALLETS",
+		"EMBASSY_REGISTRY_ADDRESS",
+		"MONAD_RPC_URL",
+	} {
+		t.Setenv(k, "")
+	}
+
+	ownerPriv, err := crypto.GenerateKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ownerWallet := strings.ToLower(crypto.PubkeyToAddress(ownerPriv.PublicKey).Hex())
+
+	strangerPriv, err := crypto.GenerateKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	strangerWallet := strings.ToLower(crypto.PubkeyToAddress(strangerPriv.PublicKey).Hex())
+
+	stateDir := t.TempDir()
+	const pass = "correct-horse-battery-staple-99"
+
+	newHandler := func() http.Handler {
+		t.Helper()
+		node, err := newNodeAPI()
+		if err != nil {
+			t.Fatalf("newNodeAPI: %v", err)
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		t.Cleanup(cancel)
+		if err := node.openKeys(ctx, stateDir); err != nil {
+			t.Fatalf("openKeys: %v", err)
+		}
+		router, err := node.dashboardRouter(ctx, nil, nil, embassy.Config{})
+		if err != nil {
+			t.Fatalf("dashboardRouter: %v", err)
+		}
+		return gateway.NewEdgeReverseProxy(router, node.edgeConfig(gateway.SurfaceDashboard))
+	}
+
+	login := func(h http.Handler, priv *ecdsa.PrivateKey, wallet, wantNode string) (*httptest.ResponseRecorder, gateway.VerifyResponse) {
+		t.Helper()
+		nRec := postJSON(t, h, "/api/v1/auth/nonce", gateway.NonceRequest{WalletAddress: wallet}, "")
+		if nRec.Code != http.StatusOK {
+			t.Fatalf("nonce = %d: %s", nRec.Code, nRec.Body)
+		}
+		var nr gateway.NonceResponse
+		if err := json.NewDecoder(nRec.Body).Decode(&nr); err != nil {
+			t.Fatal(err)
+		}
+		if wantNode != "" && !strings.Contains(nr.Message, "Node: "+wantNode) {
+			t.Fatalf("nonce message did not bind setup operator address %s: %q", wantNode, nr.Message)
+		}
+		sig, err := walletauth.SignPersonalMessage(priv, nr.Message)
+		if err != nil {
+			t.Fatal(err)
+		}
+		vRec := postJSON(t, h, "/api/v1/auth/verify", gateway.VerifyRequest{
+			Wallet:    wallet,
+			Nonce:     nr.Nonce,
+			Signature: sig,
+			IssuedAt:  nr.IssuedAt,
+		}, "")
+		var vr gateway.VerifyResponse
+		if vRec.Code == http.StatusOK {
+			if err := json.NewDecoder(vRec.Body).Decode(&vr); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return vRec, vr
+	}
+
+	// 1. Fresh cold start: init -> keys -> owner signature -> register.
+	h1 := newHandler()
+	if rec := postJSON(t, h1, "/api/v1/setup/init", map[string]string{"passphrase": pass}, ""); rec.Code != http.StatusOK {
+		t.Fatalf("setup/init = %d: %s", rec.Code, rec.Body)
+	}
+	keysRec := postJSON(t, h1, "/api/v1/setup/keys", map[string]any{}, "")
+	if keysRec.Code != http.StatusOK {
+		t.Fatalf("setup/keys = %d: %s", keysRec.Code, keysRec.Body)
+	}
+	var keysStatus gateway.StatusResponse
+	if err := json.NewDecoder(keysRec.Body).Decode(&keysStatus); err != nil {
+		t.Fatal(err)
+	}
+	if !walletauth.IsValidWalletAddress(keysStatus.OperatorAddr) {
+		t.Fatalf("invalid operatorAddr from setup/keys: %q", keysStatus.OperatorAddr)
+	}
+
+	tdRec := get(t, h1, "/api/v1/setup/owner-typed-data?owner="+ownerWallet, "")
+	if tdRec.Code != http.StatusOK {
+		t.Fatalf("owner-typed-data = %d: %s", tdRec.Code, tdRec.Body)
+	}
+	var td struct {
+		Domain struct {
+			ChainID           int64  `json:"chainId"`
+			VerifyingContract string `json:"verifyingContract"`
+		} `json:"domain"`
+		Message struct {
+			Nonce    uint64 `json:"nonce"`
+			Deadline uint64 `json:"deadline"`
+		} `json:"message"`
+	}
+	if err := json.NewDecoder(tdRec.Body).Decode(&td); err != nil {
+		t.Fatal(err)
+	}
+	pubRaw, err := hex.DecodeString(strings.TrimPrefix(keysStatus.X25519Pub, "0x"))
+	if err != nil || len(pubRaw) != 32 {
+		t.Fatalf("invalid x25519Pub %q: %v", keysStatus.X25519Pub, err)
+	}
+	var encPub [32]byte
+	copy(encPub[:], pubRaw)
+	ownerSig, err := gateway.SignRegisterNodeTypedData(
+		ownerPriv,
+		gateway.RegisterNodeDomain{
+			ChainID:           td.Domain.ChainID,
+			VerifyingContract: common.HexToAddress(td.Domain.VerifyingContract),
+		},
+		common.HexToAddress(keysStatus.OperatorAddr),
+		common.HexToAddress(ownerWallet),
+		encPub,
+		td.Message.Nonce,
+		td.Message.Deadline,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	regRec := postJSON(t, h1, "/api/v1/setup/register", gateway.RegisterSetupRequest{
+		Owner:        ownerWallet,
+		DisplayName:  "Kuzey Logistics",
+		BlobEndpoint: "https://embassy-node-b:8098",
+		Deadline:     td.Message.Deadline,
+		OwnerSig:     ownerSig,
+	}, "")
+	if regRec.Code != http.StatusOK {
+		t.Fatalf("setup/register = %d: %s", regRec.Code, regRec.Body)
+	}
+
+	// Owner can log in immediately and access /api/v1/node.
+	vRec, vr := login(h1, ownerPriv, ownerWallet, keysStatus.OperatorAddr)
+	if vRec.Code != http.StatusOK {
+		t.Fatalf("owner login after setup = %d: %s", vRec.Code, vRec.Body)
+	}
+	if !strings.Contains(vr.Role, string(gateway.RoleOwner)) {
+		t.Fatalf("owner role = %q, want owner", vr.Role)
+	}
+	if rec := get(t, h1, "/api/v1/node", vr.Token); rec.Code != http.StatusOK {
+		t.Fatalf("GET /api/v1/node with owner JWT = %d: %s", rec.Code, rec.Body)
+	}
+
+	// Stranger still gets 403 ROLE_MISSING.
+	sRec, _ := login(h1, strangerPriv, strangerWallet, keysStatus.OperatorAddr)
+	if sRec.Code != http.StatusForbidden {
+		t.Fatalf("stranger login = %d, want 403", sRec.Code)
+	}
+
+	// 2. Restart on the same stateDir (still empty env): owner login keeps working.
+	h2 := newHandler()
+	vRec2, vr2 := login(h2, ownerPriv, ownerWallet, keysStatus.OperatorAddr)
+	if vRec2.Code != http.StatusOK {
+		t.Fatalf("owner login after restart = %d: %s", vRec2.Code, vRec2.Body)
+	}
+	if !strings.Contains(vr2.Role, string(gateway.RoleOwner)) {
+		t.Fatalf("owner role after restart = %q, want owner", vr2.Role)
+	}
+	if rec := get(t, h2, "/api/v1/node", vr2.Token); rec.Code != http.StatusOK {
+		t.Fatalf("GET /api/v1/node after restart = %d: %s", rec.Code, rec.Body)
+	}
+
+	// 3. Production without a registry fails closed: setup.json does not grant roles.
+	t.Setenv("EMBASSY_ENV", "production")
+	h3 := newHandler()
+	if rec := postJSON(t, h3, "/api/v1/setup/unlock", map[string]string{"passphrase": pass}, ""); rec.Code != http.StatusOK {
+		t.Fatalf("setup/unlock in prod = %d: %s", rec.Code, rec.Body)
+	}
+	vRec3, _ := login(h3, ownerPriv, ownerWallet, keysStatus.OperatorAddr)
+	if vRec3.Code != http.StatusForbidden {
+		t.Fatalf("owner login in prod without registry = %d, want 403", vRec3.Code)
 	}
 }

@@ -281,6 +281,18 @@ func NewNodeRoleResolver(cfg RoleResolverConfig) *NodeRoleResolver {
 	return r
 }
 
+// SetNodeAddr updates the node operator wallet address queried against Chain
+// (used when SetupWizard creates the node key after startup).
+func (r *NodeRoleResolver) SetNodeAddr(addr string) {
+	norm := walletauth.NormalizeWallet(addr)
+	if !walletauth.IsValidWalletAddress(norm) {
+		return
+	}
+	r.mu.Lock()
+	r.nodeAddr = norm
+	r.mu.Unlock()
+}
+
 // Resolve inspects finalized chain state (OwnerOf, IsOfficer, IsPendingOfficer)
 // and local operator/auditor lists for wallet.
 func (r *NodeRoleResolver) Resolve(ctx context.Context, wallet string) (RoleResolution, error) {
@@ -290,35 +302,36 @@ func (r *NodeRoleResolver) Resolve(ctx context.Context, wallet string) (RoleReso
 		return res, nil
 	}
 
+	r.mu.RLock()
+	nodeAddr := r.nodeAddr
+	isOp := r.operators[w] || (r.devMode && r.devAdmins[w])
+	isAud := r.auditors[w]
+	r.mu.RUnlock()
+
 	var roles []Role
 	if r.chain != nil {
-		owner, err := r.chain.OwnerOf(ctx, r.nodeAddr)
+		owner, err := r.chain.OwnerOf(ctx, nodeAddr)
 		if err != nil {
 			return res, err
 		}
-		if walletauth.NormalizeWallet(owner) == w && w != r.nodeAddr {
+		if walletauth.NormalizeWallet(owner) == w && w != nodeAddr {
 			roles = append(roles, RoleOwner)
 		}
 
-		isOff, err := r.chain.IsOfficer(ctx, r.nodeAddr, w)
+		isOff, err := r.chain.IsOfficer(ctx, nodeAddr, w)
 		if err != nil {
 			return res, err
 		}
-		if isOff && w != r.nodeAddr {
+		if isOff && w != nodeAddr {
 			roles = append(roles, RoleOfficer)
 		} else {
-			pending, err := r.chain.IsPendingOfficer(ctx, r.nodeAddr, w)
+			pending, err := r.chain.IsPendingOfficer(ctx, nodeAddr, w)
 			if err != nil {
 				return res, err
 			}
 			res.PendingOfficer = pending
 		}
 	}
-
-	r.mu.RLock()
-	isOp := r.operators[w] || (r.devMode && r.devAdmins[w])
-	isAud := r.auditors[w]
-	r.mu.RUnlock()
 
 	if isOp {
 		roles = append(roles, RoleOperator)

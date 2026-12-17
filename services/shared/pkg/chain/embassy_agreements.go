@@ -54,14 +54,14 @@ var embassyAgreementsABI = mustParseABI(embassyAgreementsABIJSON)
 // Fallback gas limits = ceil(measured × 1.25) of contracts/test/vectors/embassy-gas.json,
 // used only when eth_estimateGas is unavailable (see gasLimitFor).
 const (
-	embassyGasProposeAgreement    = 172_133 // 137_706
-	embassyGasAcceptAgreement     = 63_534  // 50_827
+	embassyGasProposeAgreement    = 172_217 // 137_773
+	embassyGasAcceptAgreement     = 63_562  // 50_849
 	embassyGasRejectAgreement     = 59_112  // 47_289
 	embassyGasCancelAgreement     = 60_625  // 48_500
 	embassyGasRequestCancellation = 85_363  // 68_290
 	embassyGasAnchorReport        = 115_044 // 92_035
 	embassyGasConfirmReceipt      = 57_423  // 45_938
-	embassyGasDisputeReport       = 50_513  // 40_410
+	embassyGasDisputeReport       = 50_540  // 40_432
 	embassyGasAnchorAuditHead     = 92_558  // 74_046
 )
 

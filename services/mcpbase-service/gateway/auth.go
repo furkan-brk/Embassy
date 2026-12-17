@@ -225,6 +225,19 @@ func (g *WalletAuthGuard) NodeAddr() string {
 	return g.nodeAddr
 }
 
+// SetNodeAddr updates the node operator wallet address bound into login
+// messages and JWTs (used when SetupWizard generates the node key after the
+// router has started without an explicit EMBASSY_NODE_ADDR).
+func (g *WalletAuthGuard) SetNodeAddr(addr string) {
+	norm := walletauth.NormalizeWallet(addr)
+	if !walletauth.IsValidWalletAddress(norm) {
+		return
+	}
+	g.mu.Lock()
+	g.nodeAddr = norm
+	g.mu.Unlock()
+}
+
 // MintDeviceJWT issues a device-bound HS256 JWT for a paired mobile Officer
 // device (F-MOB-01). Its lifetime follows the standard AccessTTL (30m) and can
 // be refreshed up to RefreshWindow (8h) while the device remains active.
@@ -676,11 +689,12 @@ func (g *WalletAuthGuard) mintJWTWithDevice(wallet, role, deviceID string, iat, 
 	if err != nil {
 		return "", err
 	}
+	nodeAddr := g.NodeAddr()
 	claims := jwt.MapClaims{
 		"sub":      wallet,
 		"wallet":   wallet,
 		"role":     role,
-		"node":     g.nodeAddr,
+		"node":     nodeAddr,
 		"iat":      iat.Unix(),
 		"orig_iat": origIat.Unix(),
 		"exp":      exp.Unix(),

@@ -339,6 +339,8 @@ describe("EmbassyAgreements", function () {
       await agreements.connect(req).confirmReceipt(ID, report2);
       await expect(agreements.connect(prov).manuallyDisputeReport(ID, R1, reasonHash, FAR, sig))
         .to.be.revertedWithCustomError(agreements, "WrongParty");
+      await expect(agreements.connect(req).manuallyDisputeReport(ID, R1, ethers.ZeroHash, FAR, sig))
+        .to.be.revertedWithCustomError(agreements, "ZeroHash");
       await expect(agreements.connect(req).manuallyDisputeReport(ID, report2, reasonHash, FAR, sig))
         .to.be.revertedWithCustomError(agreements, "NotOfficer");
       await expect(agreements.connect(req).manuallyDisputeReport(ID, R1, reasonHash, FAR, sig))

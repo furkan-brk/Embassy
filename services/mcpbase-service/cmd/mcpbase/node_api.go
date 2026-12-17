@@ -273,7 +273,11 @@ func (n *nodeAPI) edgeConfig(surface gateway.Surface) gateway.EdgeConfig {
 // push. Subsystem ports stay contract-first mocks until their EPICs land
 // (F-GW-04 Step 2).
 func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandler, provider llm.Provider, rcfg embassy.Config) (*gateway.DashboardRouter, error) {
-	nodeAddr := strings.TrimSpace(os.Getenv("EMBASSY_NODE_ADDR"))
+	envNodeAddr := strings.TrimSpace(os.Getenv("EMBASSY_NODE_ADDR"))
+	nodeAddr := envNodeAddr
+	if nodeAddr == "" && n.wizard != nil {
+		nodeAddr = strings.TrimSpace(n.wizard.Status().OperatorAddr)
+	}
 
 	secret, jwtProvider, err := n.jwtKeys()
 	if err != nil {
@@ -286,6 +290,9 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 	}
 	if rc, ok := chain.(*gateway.RegistryChainRoles); ok {
 		n.roleCache = rc
+	}
+	if mem, ok := chain.(*gateway.InMemoryChainProjection); ok && n.wizard != nil && !productionEnv() {
+		n.wizard.SetProjection(mem)
 	}
 	resolver := gateway.NewNodeRoleResolver(gateway.RoleResolverConfig{
 		NodeAddr:        nodeAddr,
@@ -368,6 +375,18 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 		return nil, err
 	}
 	auth.SetDeviceRevokedCheck(devicePairing.IsDeviceRevoked)
+	if n.wizard != nil {
+		n.wizard.SetOnIdentity(func(opAddr, _ string) {
+			if envNodeAddr == "" && opAddr != "" {
+				resolver.SetNodeAddr(opAddr)
+				auth.SetNodeAddr(opAddr)
+				devicePairing.SetNodeAddr(opAddr)
+			}
+			if n.roleCache != nil {
+				n.roleCache.Invalidate()
+			}
+		})
+	}
 
 	return gateway.NewDashboardRouter(gateway.RouterConfig{
 		RequireLivePorts: true,
