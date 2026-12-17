@@ -1058,7 +1058,17 @@ paths:
   /api/v1/audit:
     get:
       operationId: audit_query
-      summary: Query hash-chained audit trail entries
+      summary: Query persistent or in-memory audit entries
+      description: Filters apply before pagination. Use next_after as the exclusive cursor in the same order.
+      parameters:
+        - {in: query, name: order, schema: {type: string, enum: [asc, desc], default: asc}}
+        - {in: query, name: after, schema: {type: integer, format: int64}}
+        - {in: query, name: limit, schema: {type: integer}}
+        - {in: query, name: type, schema: {type: string}}
+        - {in: query, name: actor, schema: {type: string}}
+        - {in: query, name: agreement, description: Exact case-insensitive match on any payload reference value, schema: {type: string}}
+        - {in: query, name: from, description: Inclusive RFC 3339 or Unix milliseconds, schema: {type: string}}
+        - {in: query, name: to, description: Inclusive RFC 3339 or Unix milliseconds, schema: {type: string}}
       responses:
         "200":
           description: Audit entry list
@@ -1072,7 +1082,8 @@ paths:
   /api/v1/audit/export:
     post:
       operationId: audit_export
-      summary: Export Ed25519-signed audit entries in JSON or CSV format
+      summary: Export Ed25519-signed audit entries in JSON, JSONL or CSV format
+      description: Requires persistent storage. The type, actor, agreement, from and to fields filter entries before signing in ascending index order.
       responses:
         "200":
           description: Signed audit export

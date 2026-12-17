@@ -43,7 +43,7 @@ func (f *fakeBackend) Query(_ context.Context, q embassyports.AuditFilter) ([]em
 	defer f.mu.Unlock()
 	var out []embassyports.AuditEntry
 	for _, e := range f.entries {
-		if q.EventType == "" || e.EventType == q.EventType {
+		if (q.EventType == "" || e.EventType == q.EventType) && q.MatchesObject(e.PayloadRefs) {
 			out = append(out, e)
 		}
 	}
@@ -51,6 +51,7 @@ func (f *fakeBackend) Query(_ context.Context, q embassyports.AuditFilter) ([]em
 }
 
 type fakeIntegrity struct {
+	query                      *embassyports.AuditFilter
 	valid, chainOK, chainMatch bool
 	broken                     int64
 }
@@ -67,8 +68,33 @@ func (f fakeIntegrity) ChainCheck(context.Context) (any, bool, bool, error) {
 	return map[string]any{"match": f.chainMatch}, f.chainMatch, f.chainOK, nil
 }
 
-func (f fakeIntegrity) ExportSigned(_ context.Context, _ embassyports.AuditFilter, format string) (any, error) {
+func (f fakeIntegrity) ExportSigned(_ context.Context, q embassyports.AuditFilter, format string) (any, error) {
+	if f.query != nil {
+		*f.query = q
+	}
 	return map[string]any{"signature": "s", "format": format}, nil
+}
+
+func TestAuditRecentAndObjectExport(t *testing.T) {
+	ctx := context.Background()
+	rec := NewMemoryAuditRecorder()
+	for i := 0; i < 12; i++ {
+		rec.RecordAudit(ctx, AuditEvent{EventType: "LOGIN", Actor: "owner"})
+	}
+	var filter embassyports.AuditFilter
+	p := recorderAuditPort{rec: rec, integrity: fakeIntegrity{query: &filter}}
+	page, err := p.queryPage(ctx, "", "", "", "", "", 0, 10, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := page["entries"].([]AuditEvent)
+	if len(rows) != 10 || rows[0].Idx != 12 || page["next_after"] != int64(3) {
+		t.Fatalf("recent: %+v", page)
+	}
+	_, err = p.ExportSigned(ctx, "owner", map[string]any{"agreement": "rep-42"})
+	if err != nil || filter.Object != "rep-42" {
+		t.Fatalf("filter: %+v %v", filter, err)
+	}
 }
 
 func TestPersistentRecorderAndAuditPort(t *testing.T) {

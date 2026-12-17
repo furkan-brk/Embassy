@@ -408,6 +408,7 @@ class _NodeOfficersScreenState extends State<NodeOfficersScreen> {
                     ),
                     const Gap(AppSpacing.x12),
                     KeyValueList(
+                      adaptive: true,
                       keyWidth: isNarrow ? 110 : 160,
                       rows: [
                         if (id != null && id.ownerAddr.isNotEmpty)

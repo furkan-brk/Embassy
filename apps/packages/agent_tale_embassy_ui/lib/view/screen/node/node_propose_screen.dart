@@ -268,6 +268,7 @@ class _NodeProposeScreenState extends State<NodeProposeScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         KeyValueList(
+          adaptive: true,
           rows: [
             (l.embassyAgrSignProvider, SelectableText(req.provider)),
             (l.embassyAgrTemplate, SelectableText(req.templateHash)),
@@ -326,12 +327,14 @@ class _NodeProposeScreenState extends State<NodeProposeScreen> {
             currentIndex: _step,
           ),
           const Gap(AppSpacing.x20),
-          if (_error != null) EmbassyErrorNote(_error!),
-          switch (_step) {
-            0 => _choose(context),
-            1 => _terms(context),
-            _ => _review(context),
-          },
+          if (_error != null)
+            EmbassyErrorNote(_error!, onRetry: _step == 0 ? _load : null),
+          if (_step != 0 || _error == null)
+            switch (_step) {
+              0 => _choose(context),
+              1 => _terms(context),
+              _ => _review(context),
+            },
         ],
       ),
     );

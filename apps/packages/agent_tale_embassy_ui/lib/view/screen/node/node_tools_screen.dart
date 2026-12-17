@@ -219,6 +219,7 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
                   InlineNote(l.embassyToolNoCandidates),
                 for (final c in _candidates ?? const <NodeServiceCandidate>[])
                   ListRow(
+                    adaptiveTrailing: true,
                     title: c.title.isEmpty ? c.baseUri : c.title,
                     subtitle: '${c.specUrl} · ${c.source}',
                     trailing: TextLinkButton(
@@ -239,6 +240,7 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
                 children: [
                   for (final d in cat!.data!.pending)
                     ListRow(
+                      adaptiveTrailing: true,
                       title: d.service,
                       subtitle: l.embassyToolPendingCounts(
                         d.added,
@@ -261,7 +263,7 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
                     eyebrow: '',
                   )
                 : !cat.ok
-                    ? EmbassyErrorNote(cat.error!)
+                    ? EmbassyErrorNote(cat.error!, onRetry: _load)
                     : cat.data!.tools.isEmpty
                         ? ModuleStateView(
                             kind: ModuleStateKind.empty,

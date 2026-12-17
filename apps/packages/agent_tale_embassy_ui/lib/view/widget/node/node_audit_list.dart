@@ -136,6 +136,7 @@ class NodeAuditEntryDetail extends StatelessWidget {
           const Gap(AppSpacing.x12),
         ],
         KeyValueList(
+          adaptive: true,
           rows: [
             (l.embassyAuditDetailEvent, Text(e.eventType)),
             (l.embassyAuditDetailTimestamp, Text(_formatAuditTime(e.ts))),
@@ -151,6 +152,7 @@ class NodeAuditEntryDetail extends StatelessWidget {
           child: e.refs.isEmpty
               ? Text(l.embassyAuditDetailNoRefs, style: context.type.small)
               : KeyValueList(
+                  adaptive: true,
                   rows: [
                     for (final kv in e.refs.entries)
                       (
@@ -163,6 +165,7 @@ class NodeAuditEntryDetail extends StatelessWidget {
         ModuleSection(
           label: l.embassyAuditDetailChainSection,
           child: KeyValueList(
+            adaptive: true,
             rows: [
               (
                 l.embassyAuditDetailPrevHash,
@@ -219,7 +222,7 @@ class NodeAuditVerifyBanner extends StatelessWidget {
           if (chain != null) ...[
             const Gap(AppSpacing.x8),
             if (chain.error.isNotEmpty)
-              InlineNote(chain.error, tone: NoteTone.warn)
+              InlineNote(l.embassyChainUnavailable, tone: NoteTone.warn)
             else if (chain.notAnchored)
               InlineNote(l.embassyAuditChainNotAnchored, tone: NoteTone.info)
             else if (chain.match)
@@ -264,6 +267,7 @@ class NodeAuditExportSummary extends StatelessWidget {
         ),
         const Gap(AppSpacing.x8),
         KeyValueList(
+          adaptive: true,
           rows: [
             if (e.firstIdx > 0 && e.lastIdx >= e.firstIdx)
               (

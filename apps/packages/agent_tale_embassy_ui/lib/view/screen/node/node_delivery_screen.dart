@@ -246,11 +246,13 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
         const Gap(AppSpacing.x12),
         if (visible == null && _outboxError == null)
           const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '')
-        else if (visible != null && visible.isEmpty)
+        else if (_outboxError == null && visible != null && visible.isEmpty)
           ModuleStateView(
             kind: ModuleStateKind.empty,
             eyebrow: l.embassyDlvTabOutbox,
-            message: l.embassyOutboxEmpty,
+            message: _outboxFilter.isEmpty
+                ? l.embassyOutboxEmpty
+                : l.embassyNodeFilteredEmpty,
           ),
       ],
     );
@@ -320,11 +322,13 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
         const Gap(AppSpacing.x12),
         if (visible == null && _inboundError == null)
           const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '')
-        else if (visible != null && visible.isEmpty)
+        else if (_inboundError == null && visible != null && visible.isEmpty)
           ModuleStateView(
             kind: ModuleStateKind.empty,
             eyebrow: l.embassyDlvTabInbound,
-            message: l.embassyInbEmpty,
+            message: _inboundFilter.isEmpty
+                ? l.embassyInbEmpty
+                : l.embassyNodeFilteredEmpty,
           ),
       ],
     );
@@ -389,7 +393,9 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
             const Gap(AppSpacing.x8),
             EmbassyErrorNote(_loreError!),
           ],
-          if (_loreHits != null && _loreHits!.isEmpty) ...[
+          if (_loreError == null &&
+              _loreHits != null &&
+              _loreHits!.isEmpty) ...[
             const Gap(AppSpacing.x8),
             Text(l.embassyInbLoreSearchEmpty, style: context.type.small),
           ],
@@ -403,6 +409,7 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
   Widget _loreHit(BuildContext context, NodeLoreChunk chunk) {
     final l = context.l10n;
     return ListRow(
+      adaptiveTrailing: true,
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.x8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -444,12 +451,16 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
             subtitle: l.embassyDlvLede,
           ),
           AppTabs(
+            revealSelected: true,
             tabs: [
               AppTab(label: l.embassyDlvTabOutbox),
               AppTab(label: l.embassyDlvTabInbound),
             ],
             selected: _tab,
-            onChanged: (i) => setState(() => _tab = i),
+            onChanged: (i) {
+              setState(() => _tab = i);
+              context.selectNodeTab('/delivery', i == 1 ? 'inbound' : '');
+            },
           ),
         ],
       ),

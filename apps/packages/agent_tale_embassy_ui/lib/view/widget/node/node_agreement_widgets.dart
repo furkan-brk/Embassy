@@ -68,6 +68,7 @@ class NodeAgreementRow extends StatelessWidget {
     final side =
         a.isProvider ? l.embassyAgrRoleProvider : l.embassyAgrRoleRequester;
     return ListRow(
+      adaptiveTrailing: true,
       title: shortAddress(a.counterparty),
       subtitle: [
         side,
@@ -222,6 +223,7 @@ class NodeDraftChecks extends StatelessWidget {
       children: [
         for (final k in checks)
           ListRow(
+            adaptiveTrailing: true,
             leading: LineIcon(
               k.ok ? LineIconGlyph.check : LineIconGlyph.close,
               color: k.ok ? c.success : c.error,

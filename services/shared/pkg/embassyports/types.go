@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -741,13 +742,29 @@ type AuditEntry struct {
 
 // AuditFilter is AuditFilterDTO.
 type AuditFilter struct {
-	EventType string    `json:"event_type,omitempty"`
-	Actor     string    `json:"actor,omitempty"`
-	From      time.Time `json:"from,omitempty"`
-	To        time.Time `json:"to,omitempty"`
-	Limit     int       `json:"limit,omitempty"`
-	// AfterIdx pages forward: only entries with idx > AfterIdx (0 = start).
+	EventType  string    `json:"event_type,omitempty"`
+	Actor      string    `json:"actor,omitempty"`
+	From       time.Time `json:"from,omitempty"`
+	To         time.Time `json:"to,omitempty"`
+	Limit      int       `json:"limit,omitempty"`
+	Object     string    `json:"object,omitempty"`
+	Descending bool      `json:"descending,omitempty"`
+	// AfterIdx is exclusive in the requested direction (0 = start).
 	AfterIdx int64 `json:"after_idx,omitempty"`
+}
+
+// MatchesObject uses the same exact, case-insensitive reference match for
+// in-memory reads, persistent pages and signed exports.
+func (q AuditFilter) MatchesObject(refs map[string]string) bool {
+	if q.Object == "" {
+		return true
+	}
+	for _, value := range refs {
+		if strings.EqualFold(value, q.Object) {
+			return true
+		}
+	}
+	return false
 }
 
 // AuditRange is RangeDTO, an inclusive index range; 0 means open.

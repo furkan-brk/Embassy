@@ -209,7 +209,8 @@ class _NodeSetupScreenState extends State<NodeSetupScreen> {
               },
             ),
           ],
-          if (_error != null) EmbassyErrorNote(_error!),
+          if (_error != null)
+            EmbassyErrorNote(_error!, onRetry: s == null ? _load : null),
           if (s == null && _error == null)
             const ModuleStateView(
               kind: ModuleStateKind.loading,
@@ -265,6 +266,7 @@ class _NodeSetupScreenState extends State<NodeSetupScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               KeyValueList(
+                adaptive: true,
                 rows: [
                   (
                     l.embassySetupOperator,
@@ -355,6 +357,7 @@ class _NodeSetupScreenState extends State<NodeSetupScreen> {
   Widget _summary(BuildContext context, SetupStatus s) {
     final l = context.l10n;
     return KeyValueList(
+      adaptive: true,
       rows: [
         if (s.displayName.isNotEmpty)
           (l.embassySetupDisplayName, Text(s.displayName)),

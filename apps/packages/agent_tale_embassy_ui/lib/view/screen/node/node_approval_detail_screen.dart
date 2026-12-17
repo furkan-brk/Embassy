@@ -210,7 +210,7 @@ class _NodeApprovalDetailScreenState extends State<NodeApprovalDetailScreen> {
     if (r == null) {
       return ModulePage(
         child: _error != null
-            ? EmbassyErrorNote(_error!)
+            ? EmbassyErrorNote(_error!, onRetry: _load)
             : const ModuleStateView(
                 kind: ModuleStateKind.loading,
                 eyebrow: '',
@@ -352,6 +352,7 @@ class _NodeApprovalDetailScreenState extends State<NodeApprovalDetailScreen> {
           ModuleSection(
             label: l.embassyRunDetails,
             child: KeyValueList(
+              adaptive: true,
               rows: [
                 if (r.contentHash.isNotEmpty)
                   (

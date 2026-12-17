@@ -122,6 +122,7 @@ class NodePairedDeviceRow extends StatelessWidget {
     ].join(' · ');
 
     return ListRow(
+      adaptiveTrailing: true,
       title: title,
       subtitle: meta,
       trailing: Wrap(
@@ -330,7 +331,7 @@ class _NodePairedDevicesSectionState extends State<NodePairedDevicesSection> {
         ],
         if (_loading && page == null)
           const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '')
-        else if (page != null && page.devices.isEmpty)
+        else if (_error == null && page != null && page.devices.isEmpty)
           InlineNote(l.embassyDevicesEmpty, tone: NoteTone.info)
         else if (page != null)
           for (final device in page.devices)

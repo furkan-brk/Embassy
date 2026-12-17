@@ -69,11 +69,18 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
   }
 
   Future<void> _loadAudit() async {
-    final r = await NodeScope.of(context).session.api.audit(limit: 10);
+    final r = await NodeScope.of(context)
+        .session
+        .api
+        .audit(limit: 10, descending: true);
     if (mounted) setState(() => _audit = r);
   }
 
-  Widget _state<T>(NodeResult<T>? r, Widget Function(T) ok) {
+  Widget _state<T>(
+    NodeResult<T>? r,
+    VoidCallback retry,
+    Widget Function(T) ok,
+  ) {
     if (r == null) {
       return const ModuleStateView(
         kind: ModuleStateKind.loading,
@@ -81,7 +88,7 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
         skeletonRows: 3,
       );
     }
-    return r.ok ? ok(r.data as T) : EmbassyErrorNote(r.error!);
+    return r.ok ? ok(r.data as T) : EmbassyErrorNote(r.error!, onRetry: retry);
   }
 
   @override
@@ -108,6 +115,7 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
                 label: l.embassyNodeHealth,
                 child: _state<NodeHealth>(
                   _health,
+                  _loadHealth,
                   (h) => NodeHealthList(health: h),
                 ),
               );
@@ -115,13 +123,18 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
                 label: l.embassyDashNodeIdentity,
                 child: _state<SetupStatus>(
                   _setup,
+                  _loadSetup,
                   (s) => NodeIdentityList(
                     setup: s,
                     stack: AppBreakpoints.isMobile(constraints.maxWidth),
                   ),
                 ),
               );
-              if (AppBreakpoints.isMedium(constraints.maxWidth)) {
+              if (AppBreakpoints.isMedium(constraints.maxWidth) ||
+                  AppBreakpoints.isMobile(
+                    constraints.maxWidth /
+                        MediaQuery.textScalerOf(context).scale(1),
+                  )) {
                 return Column(children: [health, identity]);
               }
               return Row(
@@ -142,6 +155,7 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
             ),
             child: _state<NodeAuditPage>(
               _audit,
+              _loadAudit,
               (p) => p.entries.isEmpty
                   ? ModuleStateView(
                       kind: ModuleStateKind.empty,
@@ -149,7 +163,10 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
                       message: l.embassyDashNoActivity,
                     )
                   : NodeAuditList(
-                      entries: p.entries,
+                      entries: (p.entries.toList()
+                            ..sort((a, b) => b.idx.compareTo(a.idx)))
+                          .take(10)
+                          .toList(),
                       onSelect: (entry) =>
                           showNodeAuditEntrySheet(context, entry),
                     ),

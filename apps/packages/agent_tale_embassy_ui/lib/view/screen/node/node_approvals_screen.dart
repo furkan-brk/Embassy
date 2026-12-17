@@ -173,7 +173,7 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
           if (_error != null) EmbassyErrorNote(_error!),
           if (page == null && _error == null)
             const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '')
-          else if (page != null && page.items.isEmpty)
+          else if (_error == null && page != null && page.items.isEmpty)
             ModuleStateView(
               kind: ModuleStateKind.empty,
               eyebrow: l.embassyNodeNavApprovals,

@@ -248,7 +248,7 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
     if (r == null) {
       return ModulePage(
         child: _error != null
-            ? EmbassyErrorNote(_error!)
+            ? EmbassyErrorNote(_error!, onRetry: _load)
             : const ModuleStateView(
                 kind: ModuleStateKind.loading,
                 eyebrow: '',
@@ -346,6 +346,7 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
           ModuleSection(
             label: l.embassyInbDetailsSection,
             child: KeyValueList(
+              adaptive: true,
               rows: [
                 (
                   l.embassyAppSignReport,

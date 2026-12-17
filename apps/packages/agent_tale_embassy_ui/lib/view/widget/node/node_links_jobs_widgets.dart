@@ -40,6 +40,43 @@ String nodeLinkActionLabel(BuildContext context, LinkAction action) {
   };
 }
 
+/// Keeps long forms out of the way while browsing the job history.
+class NodeJobSection extends StatefulWidget {
+  const NodeJobSection({
+    super.key,
+    required this.label,
+    required this.child,
+    this.initiallyOpen = true,
+  });
+  final String label;
+  final Widget child;
+  final bool initiallyOpen;
+
+  @override
+  State<NodeJobSection> createState() => _NodeJobSectionState();
+}
+
+class _NodeJobSectionState extends State<NodeJobSection> {
+  late bool _open = widget.initiallyOpen;
+  @override
+  Widget build(BuildContext context) {
+    final material = MaterialLocalizations.of(context);
+    return ModuleSection(
+      label: widget.label,
+      trailing: Semantics(
+        expanded: _open,
+        child: AppIconButton(
+          icon: _open ? LineIconGlyph.minus : LineIconGlyph.plus,
+          tooltip:
+              '${_open ? material.expandedIconTapHint : material.collapsedIconTapHint} · ${widget.label}',
+          onPressed: () => setState(() => _open = !_open),
+        ),
+      ),
+      child: _open ? widget.child : const SizedBox.shrink(),
+    );
+  }
+}
+
 /// One tool-link row aligned to the node dashboard's hairline list style.
 class NodeLinkRow extends StatelessWidget {
   const NodeLinkRow({
@@ -65,10 +102,24 @@ class NodeLinkRow extends StatelessWidget {
         link.agreedTools ??
         link.pendingTools ??
         const <String>[];
-    final stateText =
-        link.hasPending ? '${link.state} · ${link.pending}' : link.state;
+    final stateText = [
+      if (link.state != 'none' || !link.hasPending)
+        switch (link.state) {
+          'active' => l.embassyAgrStatusActive,
+          'revoked' => l.embassyPeerTrustRevoked,
+          'none' => l.embassyLinkNone,
+          _ => link.state,
+        },
+      if (link.hasPending)
+        switch (link.pending) {
+          'proposed' => l.embassyAgrStatusProposed,
+          'countered' => l.embassyLinkCounter,
+          _ => link.pending,
+        },
+    ].join(' · ');
 
     return ListRow(
+      adaptiveTrailing: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -287,6 +338,7 @@ class NodeJobRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ListRow(
+          adaptiveTrailing: true,
           title: j.tool.isNotEmpty ? j.tool : '#${j.id}',
           subtitle: meta,
           trailing: FittedBox(
@@ -310,6 +362,7 @@ class NodeJobRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 KeyValueList(
+                  adaptive: true,
                   rows: [
                     if (j.jobId.isNotEmpty) (l.embassyLjSignJob, Text(j.jobId)),
                     if (j.peer.isNotEmpty)
@@ -366,9 +419,13 @@ class NodeJobRow extends StatelessWidget {
                   ),
                 if (j.result?.output != null) ...[
                   const Gap(AppSpacing.x8),
-                  SelectableText(
-                    prettyJson(j.result!.output),
-                    style: context.type.monoSmall,
+                  NodeJobSection(
+                    label: l.embassyJobResults,
+                    initiallyOpen: false,
+                    child: SelectableText(
+                      prettyJson(j.result!.output),
+                      style: context.type.monoSmall,
+                    ),
                   ),
                 ],
               ],
@@ -404,6 +461,7 @@ class NodeJobInboxRow extends StatelessWidget {
     final toolName = (j.call?.tool.isNotEmpty ?? false) ? j.call!.tool : j.tool;
 
     return ListRow(
+      adaptiveTrailing: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

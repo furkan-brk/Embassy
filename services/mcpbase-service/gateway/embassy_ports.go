@@ -398,90 +398,61 @@ type recorderAuditPort struct {
 }
 
 func (p *recorderAuditPort) QueryEntries(ctx context.Context, eventType, actor, agreement, from, to string) (map[string]any, error) {
-	if b := p.rec.Backend(); b != nil {
-		return p.queryBackend(ctx, b, eventType, actor, agreement, from, to)
-	}
-	fromMs, err := parseAuditTime(from)
-	if err != nil {
-		return nil, NewCatalogError(ErrCodeBadRequest, "from: "+err.Error())
-	}
-	toMs, err := parseAuditTime(to)
-	if err != nil {
-		return nil, NewCatalogError(ErrCodeBadRequest, "to: "+err.Error())
-	}
-	entries := make([]AuditEvent, 0)
-	for _, ev := range p.rec.Events() {
-		if eventType != "" && ev.EventType != eventType {
-			continue
-		}
-		if actor != "" && !strings.EqualFold(ev.Actor, actor) {
-			continue
-		}
-		if agreement != "" && !matchesAuditObject(ev.PayloadRefs, agreement) {
-			continue
-		}
-		if fromMs != 0 && ev.Timestamp < fromMs {
-			continue
-		}
-		if toMs != 0 && ev.Timestamp > toMs {
-			continue
-		}
-		entries = append(entries, ev)
-	}
-	return map[string]any{
-		"entries": entries,
-		"total":   len(entries),
-		"filters": map[string]string{"type": eventType, "actor": actor, "agreement": agreement, "from": from, "to": to},
-		// The in-memory recorder is not hash-chained; claiming "ok" would be false.
-		"integrity": "unverified",
-	}, nil
+	return p.queryPage(ctx, eventType, actor, agreement, from, to, 0, -1, false)
 }
 
-func (p *recorderAuditPort) queryBackend(ctx context.Context, b AuditBackend, eventType, actor, agreement, from, to string) (map[string]any, error) {
-	return p.queryBackendPage(ctx, b, eventType, actor, agreement, from, to, 0, 0)
-}
-
-// QueryEntriesPage is QueryEntries with forward paging (after = last idx of
-// the previous page, limit <= 1000); next_after is set while more remain.
 func (p *recorderAuditPort) QueryEntriesPage(ctx context.Context, eventType, actor, agreement, from, to string, after int64, limit int) (map[string]any, error) {
-	b := p.rec.Backend()
-	if b == nil {
-		return p.QueryEntries(ctx, eventType, actor, agreement, from, to)
-	}
-	if limit <= 0 || limit > 1000 {
-		limit = 1000
-	}
-	return p.queryBackendPage(ctx, b, eventType, actor, agreement, from, to, after, limit)
+	return p.queryPage(ctx, eventType, actor, agreement, from, to, after, limit, false)
 }
 
-func (p *recorderAuditPort) queryBackendPage(ctx context.Context, b AuditBackend, eventType, actor, agreement, from, to string, after int64, limit int) (map[string]any, error) {
+func (p *recorderAuditPort) queryPage(ctx context.Context, eventType, actor, agreement, from, to string, after int64, limit int, desc bool) (map[string]any, error) {
 	q, err := auditQuery(eventType, actor, from, to)
 	if err != nil {
 		return nil, err
 	}
-	q.AfterIdx, q.Limit = after, limit
-	rows, err := b.Query(ctx, q)
-	if err != nil {
-		return nil, err
+	q.Object, q.AfterIdx, q.Descending = agreement, after, desc
+	if limit == 0 || limit > 1000 {
+		limit = 1000
 	}
-	entries := make([]embassyports.AuditEntry, 0, len(rows))
-	for _, e := range rows {
-		if agreement != "" && !matchesAuditObject(e.PayloadRefs, agreement) {
+	if limit > 0 {
+		q.Limit = limit + 1
+	}
+	out := map[string]any{"filters": map[string]string{"type": eventType, "actor": actor, "agreement": agreement, "from": from, "to": to}}
+	if b := p.rec.Backend(); b != nil {
+		rows, err := b.Query(ctx, q)
+		if err != nil {
+			return nil, err
+		}
+		if limit > 0 && len(rows) > limit {
+			rows = rows[:limit]
+			out["next_after"] = rows[limit-1].Idx
+		}
+		out["entries"], out["total"], out["integrity"] = rows, len(rows), "hash_chained"
+		return out, nil
+	}
+	events := p.rec.Events()
+	entries := make([]AuditEvent, 0)
+	for i := range events {
+		if desc {
+			i = len(events) - 1 - i
+		}
+		ev := events[i]
+		if after > 0 && ((!desc && ev.Idx <= after) || (desc && ev.Idx >= after)) {
 			continue
 		}
-		entries = append(entries, e)
+		if eventType != "" && ev.EventType != eventType || actor != "" && !strings.EqualFold(ev.Actor, actor) || !q.MatchesObject(ev.PayloadRefs) {
+			continue
+		}
+		if !q.From.IsZero() && ev.Timestamp < q.From.UnixMilli() || !q.To.IsZero() && ev.Timestamp > q.To.UnixMilli() {
+			continue
+		}
+		if limit > 0 && len(entries) == limit {
+			out["next_after"] = entries[limit-1].Idx
+			break
+		}
+		entries = append(entries, ev)
 	}
-	out := map[string]any{
-		"entries": entries,
-		"total":   len(entries),
-		"filters": map[string]string{"type": eventType, "actor": actor, "agreement": agreement, "from": from, "to": to},
-		// Each entry carries prev_hash/entry_hash; the chain is checked by
-		// POST /audit/verify, not on every read.
-		"integrity": "hash_chained",
-	}
-	if limit > 0 && len(rows) == limit {
-		out["next_after"] = rows[len(rows)-1].Idx
-	}
+	out["entries"], out["total"], out["integrity"] = entries, len(entries), "unverified"
 	return out, nil
 }
 
@@ -500,6 +471,9 @@ func auditQuery(eventType, actor, from, to string) (embassyports.AuditFilter, er
 	}
 	if toMs != 0 {
 		q.To = time.UnixMilli(toMs).UTC()
+	}
+	if !q.From.IsZero() && !q.To.IsZero() && q.From.After(q.To) {
+		return q, NewCatalogError(ErrCodeBadRequest, "from must not exceed to")
 	}
 	return q, nil
 }
@@ -589,6 +563,10 @@ func (p *recorderAuditPort) ExportSigned(ctx context.Context, actor string, req 
 	if err != nil {
 		return nil, err
 	}
+	q.Object = reqString(req, "agreement")
+	if q.Object == "" {
+		q.Object = reqString(req, "object")
+	}
 	bundle, err := p.integrity.ExportSigned(ctx, q, format)
 	if err != nil {
 		return nil, err
@@ -596,21 +574,6 @@ func (p *recorderAuditPort) ExportSigned(ctx context.Context, actor string, req 
 	p.rec.RecordAudit(ctx, AuditEvent{EventType: AuditEventExportCreated, Actor: actor,
 		PayloadRefs: map[string]string{"format": format}})
 	return map[string]any{"format": format, "bundle": bundle}, nil
-}
-
-// matchesAuditObject reports whether any payload reference value matches needle
-// (case-insensitively), so callers can filter by agreement, report, envelope,
-// peer, link, or job id (F-UI-15).
-func matchesAuditObject(refs map[string]string, needle string) bool {
-	if needle == "" {
-		return true
-	}
-	for _, v := range refs {
-		if strings.EqualFold(v, needle) {
-			return true
-		}
-	}
-	return false
 }
 
 // parseAuditTime accepts RFC 3339 or unix milliseconds; empty means unbounded.

@@ -1,5 +1,6 @@
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../model/node/node_models.dart';
 
@@ -9,6 +10,19 @@ class NodeIdentityList extends StatelessWidget {
 
   final SetupStatus setup;
   final bool stack;
+
+  Future<void> _copy(BuildContext context, String value) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: value));
+      if (context.mounted) {
+        AppSnackBar.success(context, context.l10n.embassyCopied);
+      }
+    } on Exception {
+      if (context.mounted) {
+        AppSnackBar.error(context, context.l10n.embassyCopyError);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,6 +62,15 @@ class NodeIdentityList extends StatelessWidget {
           children: [
             for (final (label, value) in rows)
               ListRow(
+                trailing:
+                    value is SelectableText && (value.data?.isNotEmpty ?? false)
+                        ? AppIconButton(
+                            icon: LineIconGlyph.copy,
+                            tooltip: l.embassyCopyValue(label),
+                            size: AppIconButtonSize.lg,
+                            onPressed: () => _copy(context, value.data!),
+                          )
+                        : null,
                 leading: stack
                     ? null
                     : SizedBox(

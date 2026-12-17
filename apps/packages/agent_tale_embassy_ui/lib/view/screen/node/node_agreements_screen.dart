@@ -14,14 +14,21 @@ import '../../widget/node/node_partner_widgets.dart';
 import '../../widget/node/node_scope.dart';
 
 class NodeAgreementsScreen extends StatefulWidget {
-  const NodeAgreementsScreen({super.key});
+  const NodeAgreementsScreen({super.key, this.initialTab = 0});
+  final int initialTab;
 
   @override
   State<NodeAgreementsScreen> createState() => _NodeAgreementsScreenState();
 }
 
 class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
-  int _tab = 0;
+  late int _tab = widget.initialTab;
+  @override
+  void didUpdateWidget(NodeAgreementsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialTab != oldWidget.initialTab) _tab = widget.initialTab;
+  }
+
   String _status = '';
   List<NodeAgreement>? _list;
   NodeError? _error;
@@ -47,9 +54,10 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
   }
 
   Future<void> _load() async {
+    final status = _status;
     final r =
         await NodeScope.of(context).session.api.agreements(status: _status);
-    if (!mounted) return;
+    if (!mounted || status != _status) return;
     setState(() {
       _error = r.error;
       _list = r.data ?? _list ?? const [];
@@ -82,15 +90,17 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
             },
           ),
         ),
-        if (_error != null) EmbassyErrorNote(_error!),
+        if (_error != null) EmbassyErrorNote(_error!, onRetry: _load),
         const Gap(AppSpacing.x12),
-        if (list == null)
+        if (list == null && _error == null)
           const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '')
-        else if (list.isEmpty)
+        else if (_error == null && list!.isEmpty)
           ModuleStateView(
             kind: ModuleStateKind.empty,
             eyebrow: l.embassyAgrTabAgreements,
-            message: l.embassyAgrEmpty,
+            message: _status.isEmpty
+                ? l.embassyAgrEmpty
+                : l.embassyNodeFilteredEmpty,
           ),
       ],
     );
@@ -133,13 +143,20 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
             ],
           ),
           AppTabs(
+            revealSelected: true,
             tabs: [
               AppTab(label: l.embassyAgrTabAgreements),
               AppTab(label: l.embassyAgrTabPartners),
               AppTab(label: l.embassyAgrTabTemplates),
             ],
             selected: _tab,
-            onChanged: (i) => setState(() => _tab = i),
+            onChanged: (i) {
+              setState(() => _tab = i);
+              context.selectNodeTab(
+                '/agreements',
+                const ['', 'partners', 'templates'][i],
+              );
+            },
           ),
           switch (_tab) {
             1 => NodePartnersPanel(

@@ -77,7 +77,7 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
         }
       });
       _reconnectSub = stream.reconnected.listen((_) {
-        if (mounted && !_loading) _load(reset: true);
+        if (mounted && !_loading && _draft == _applied) _load(reset: true);
       });
     }
     if (_last == null && !_loading) _load(reset: true);
@@ -95,6 +95,31 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
     super.dispose();
   }
 
+  (String, String, String, String, String) get _draft => (
+        _type.text.trim().toUpperCase(),
+        _actor.text.trim(),
+        _object.text.trim(),
+        _from.text.trim(),
+        _to.text.trim()
+      );
+  var _applied = ('', '', '', '', '');
+
+  Future<void> _pickDate(TextEditingController field) async {
+    final date = DateTime.tryParse(field.text.trim()) ?? DateTime.now().toUtc();
+    final picked = await showDatePicker(
+      context: context,
+      firstDate: DateTime(1),
+      lastDate: DateTime(9999, 12, 31),
+      initialDate: date.year >= 1 && date.year <= 9999 ? date : null,
+      helpText: context.l10n.embassyAuditPickDate,
+    );
+    if (!mounted || picked == null) return;
+    setState(() {
+      field.text = picked.toIso8601String().split('T').first;
+      _filterError = '';
+    });
+  }
+
   (String, String)? _validatedDates() {
     final fromIso = normalizeAuditDateFilter(_from.text, endOfDay: false);
     final toIso = normalizeAuditDateFilter(_to.text, endOfDay: true);
@@ -102,10 +127,20 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
       setState(() => _filterError = context.l10n.embassyAuditInvalidDate);
       return null;
     }
+    int millis(String s) =>
+        int.tryParse(s) ?? DateTime.parse(s).millisecondsSinceEpoch;
+    if (fromIso.isNotEmpty &&
+        toIso.isNotEmpty &&
+        millis(fromIso) > millis(toIso)) {
+      setState(() => _filterError = context.l10n.embassyAuditRange);
+      return null;
+    }
     return (fromIso, toIso);
   }
 
   Future<void> _load({required bool reset}) async {
+    if (_loading || _exporting) return;
+    final draft = _draft;
     final dates = _validatedDates();
     if (dates == null) return;
     final (fromIso, toIso) = dates;
@@ -130,7 +165,12 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
         _error = r.error;
         return;
       }
-      if (reset) _entries.clear();
+      if (reset) {
+        _entries.clear();
+        _exportResult = null;
+        _applied = draft;
+      }
+      if (!r.data!.hashChained) _verifyResult = null;
       _entries.addAll(r.data!.entries);
       _last = r.data;
     });
@@ -211,6 +251,18 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final last = _last;
+    final pending = _draft != _applied;
+    final filters = [
+      for (final (label, value) in [
+        (l.embassyAuditType, _applied.$1),
+        (l.embassyAuditActor, _applied.$2),
+        (l.embassyAuditObject, _applied.$3),
+        (l.embassyAuditFromDate, _applied.$4),
+        (l.embassyAuditToDate, _applied.$5),
+      ])
+        if (value.isNotEmpty) '$label · $value',
+    ];
+    final summary = '${l.embassyAuditActive} — ${filters.join(' / ')}';
     final canVerifyExport = _canVerifyOrExport(context);
     final brokenIdx =
         _verifyResult?.valid == false ? _verifyResult?.firstBrokenIdx : null;
@@ -238,7 +290,9 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
                 child: SecondaryButton(
                   label: l.embassyAuditMore,
                   isLoading: _loading,
-                  onPressed: _loading ? null : () => _load(reset: false),
+                  onPressed: _loading || pending || _exporting
+                      ? null
+                      : () => _load(reset: false),
                 ),
               ),
             ),
@@ -253,8 +307,8 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
             subtitle: last == null
                 ? null
                 : last.hashChained
-                    ? l.embassyAuditChained(last.total)
-                    : l.embassyAuditUnchained(last.total),
+                    ? l.embassyAuditLogChained
+                    : l.embassyAuditLogMemory,
           ),
           if (_integritySseAlert)
             InlineNote(l.embassyAuditAlertSse, tone: NoteTone.warn),
@@ -268,7 +322,9 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
                     l.embassyAuditVerifyExportRoleNote,
                     tone: NoteTone.info,
                   )
-                else
+                else if (last?.hashChained == false)
+                  InlineNote(l.embassyAuditMemory, tone: NoteTone.info)
+                else if (last != null)
                   NodeAuditGrid(
                     tools: true,
                     children: [
@@ -296,7 +352,9 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
                         icon: LineIconGlyph.download,
                         isLoading: _exporting,
                         expand: true,
-                        onPressed: _exporting ? null : _exportSigned,
+                        onPressed: _exporting || pending || _loading
+                            ? null
+                            : _exportSigned,
                       ),
                     ],
                   ),
@@ -328,6 +386,14 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
                     hint: controller == _from || controller == _to
                         ? l.embassyAuditDateHint
                         : null,
+                    suffixIcon: controller == _from || controller == _to
+                        ? AppIconButton(
+                            icon: LineIconGlyph.clock,
+                            tooltip: '$label · ${l.embassyAuditPickDate}',
+                            onPressed: () => _pickDate(controller),
+                          )
+                        : null,
+                    onChanged: (_) => setState(() => _filterError = ''),
                     onSubmitted: (_) => _load(reset: true),
                   ),
                 Row(
@@ -336,14 +402,17 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
                       child: SecondaryButton(
                         label: l.embassyAuditApply,
                         expand: true,
-                        onPressed: _loading ? null : () => _load(reset: true),
+                        onPressed: _loading || _exporting
+                            ? null
+                            : () => _load(reset: true),
                       ),
                     ),
                     const Gap(AppSpacing.x8),
                     Flexible(
                       child: TextLinkButton(
                         label: l.embassyAuditClearFilters,
-                        onPressed: _loading ? null : _clearFilters,
+                        onPressed:
+                            _loading || _exporting ? null : _clearFilters,
                       ),
                     ),
                   ],
@@ -351,6 +420,13 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
               ],
             ),
           ),
+          if (filters.isNotEmpty)
+            Text(
+              summary,
+              style: context.type.small,
+            ),
+          if (pending && _filterError.isEmpty)
+            InlineNote(l.embassyAuditPending, tone: NoteTone.info),
           if (_filterError.isNotEmpty) ...[
             const Gap(AppSpacing.x8),
             InlineNote(_filterError, tone: NoteTone.warn),
@@ -358,6 +434,14 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
           if (_error != null) ...[
             const Gap(AppSpacing.x8),
             EmbassyErrorNote(_error!),
+            if (last == null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextLinkButton(
+                  label: l.embassySettingsRetry,
+                  onPressed: () => _load(reset: true),
+                ),
+              ),
           ],
           const Gap(AppSpacing.x28),
           ModuleSectionHeader(
@@ -375,7 +459,9 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
             ModuleStateView(
               kind: ModuleStateKind.empty,
               eyebrow: l.embassyNodeNavAudit,
-              message: l.embassyDashNoActivity,
+              message: filters.isEmpty
+                  ? l.embassyDashNoActivity
+                  : l.embassyNodeFilteredEmpty,
             ),
         ],
       ),

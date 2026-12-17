@@ -59,7 +59,7 @@ const kAuditExportFormats = ['jsonl', 'json', 'csv'];
 String? normalizeAuditDateFilter(String raw, {required bool endOfDay}) {
   final s = raw.trim();
   if (s.isEmpty) return '';
-  if (RegExp(r'^\d+$').hasMatch(s)) return s;
+  if (RegExp(r'^\d+$').hasMatch(s)) return int.tryParse(s) == null ? null : s;
   final dateOnly = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(s);
   if (dateOnly != null) {
     final y = int.parse(dateOnly.group(1)!);
@@ -67,7 +67,7 @@ String? normalizeAuditDateFilter(String raw, {required bool endOfDay}) {
     final d = int.parse(dateOnly.group(3)!);
     final dt = DateTime.utc(y, m, d);
     if (dt.year != y || dt.month != m || dt.day != d) return null;
-    final suffix = endOfDay ? 'T23:59:59Z' : 'T00:00:00Z';
+    final suffix = endOfDay ? 'T23:59:59.999Z' : 'T00:00:00Z';
     return '$s$suffix';
   }
   final parsed = DateTime.tryParse(s);

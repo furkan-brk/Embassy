@@ -343,7 +343,12 @@ void main() {
       expect(app.requests.where((r) => r.url.path.endsWith('/12')), isEmpty);
       await t.tap(find.text('wms/stock_read'));
       await _frames(t);
+      final output = find.byTooltip('Expand · Job output');
+      await t.ensureVisible(output);
+      await t.tap(output);
+      await _frames(t);
       expect(find.textContaining('42'), findsWidgets);
+      await t.ensureVisible(find.text('Load more'));
       await t.tap(find.text('Load more'));
       await _frames(t);
       await t.tap(find.text('wms/stock_read').last);
@@ -483,6 +488,11 @@ void main() {
       // Expand completed job to inspect result output
       await t.ensureVisible(find.text('wms/stock_read').last);
       await t.tap(find.text('wms/stock_read').last);
+      await _frames(t);
+      expect(find.textContaining('"qty": 42'), findsNothing);
+      final showOutput = find.byTooltip('Expand · Job output');
+      await t.ensureVisible(showOutput);
+      await t.tap(showOutput);
       await _frames(t);
       expect(find.textContaining('"qty": 42'), findsOneWidget);
     });

@@ -44,6 +44,7 @@ class NodeApprovalRow extends StatelessWidget {
     final r = report;
     final stamp = r.finishedAt ?? r.startedAt;
     return ListRow(
+      adaptiveTrailing: true,
       title: shortAddress(r.id),
       subtitle: [
         if (r.agreementId.isNotEmpty) shortAddress(r.agreementId),
@@ -310,6 +311,7 @@ class _CoverageRow extends StatelessWidget {
         ),
     };
     return ListRow(
+      adaptiveTrailing: true,
       leading: LineIcon(glyph, color: color, size: 16),
       title: item.name,
       subtitle: item.typeHint.isNotEmpty ? item.typeHint : null,

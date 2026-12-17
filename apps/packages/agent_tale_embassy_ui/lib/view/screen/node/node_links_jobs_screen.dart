@@ -68,7 +68,9 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
   void didUpdateWidget(covariant NodeLinksJobsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialTab != widget.initialTab) {
+      final previous = _tab;
       _tab = widget.initialTab.clamp(0, 3);
+      if (_tab == 3 && previous != 3) _loadPolicies();
     }
   }
 
@@ -440,7 +442,7 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
         const Gap(AppSpacing.x12),
         if (list == null && _linksError == null)
           const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '')
-        else if (list != null && list.isEmpty)
+        else if (_linksError == null && list != null && list.isEmpty)
           ModuleStateView(
             kind: ModuleStateKind.empty,
             eyebrow: l.embassyLjTabLinks,
@@ -471,7 +473,7 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
 
   Widget _proposeSection(BuildContext context) {
     final l = context.l10n;
-    return ModuleSection(
+    return NodeJobSection(
       label: l.embassyProposeTitle,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -527,68 +529,76 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
         if (_jobsNotice.isNotEmpty) InlineNote(_jobsNotice, tone: NoteTone.ok),
         if (_jobsError != null) EmbassyErrorNote(_jobsError!),
         if (isOperator)
-          ModuleSection(
+          NodeJobSection(
             label: l.embassySendTitle,
-            child: sendable.isEmpty
-                ? InlineNote(l.embassyNoSendablePeers, tone: NoteTone.info)
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      EmbassyDropdown<String>(
-                        label: l.embassyPeerLabel,
-                        value: activeLink?.peer,
-                        items: [for (final s in sendable) s.peer],
-                        itemLabel: (addr) {
-                          final match = sendable.firstWhere(
-                            (e) => e.peer == addr,
-                            orElse: () => EmbassyLink(peer: addr),
-                          );
-                          return peerLabel(match.peerName, match.peer);
-                        },
-                        onChanged: (v) => setState(() {
-                          _selectedPeer = v;
-                          _selectedTool = null;
-                        }),
-                      ),
-                      const Gap(AppSpacing.x12),
-                      if (scopedTools.isNotEmpty)
-                        EmbassyDropdown<String>(
-                          label: l.embassyToolLabel,
-                          value: pickedTool,
-                          items: scopedTools,
-                          itemLabel: (t) => t,
-                          mono: true,
-                          onChanged: (v) => setState(() => _selectedTool = v),
-                        )
-                      else
-                        EmbassyField(
-                          controller: _manualTool,
-                          label: l.embassyToolLabel,
-                          errorText: _jobToolError,
-                          enabled: !_submittingJob,
-                        ),
-                      const Gap(AppSpacing.x12),
-                      EmbassyField(
-                        controller: _args,
-                        label: l.embassyArgsLabel,
-                        errorText: _jobArgsError,
-                        maxLines: 3,
-                        enabled: !_submittingJob,
-                      ),
-                      const Gap(AppSpacing.x12),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: PrimaryButton(
-                          label: l.embassySendAction,
-                          icon: LineIconGlyph.send,
-                          isLoading: _submittingJob,
-                          onPressed: _submittingJob
-                              ? null
-                              : () => _submitJob(sendable),
-                        ),
-                      ),
-                    ],
-                  ),
+            child: _linksError != null
+                ? EmbassyErrorNote(_linksError!, onRetry: _loadLinks)
+                : _links == null
+                    ? const AppSpinner()
+                    : sendable.isEmpty
+                        ? InlineNote(
+                            l.embassyNoSendablePeers,
+                            tone: NoteTone.info,
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              EmbassyDropdown<String>(
+                                label: l.embassyPeerLabel,
+                                value: activeLink?.peer,
+                                items: [for (final s in sendable) s.peer],
+                                itemLabel: (addr) {
+                                  final match = sendable.firstWhere(
+                                    (e) => e.peer == addr,
+                                    orElse: () => EmbassyLink(peer: addr),
+                                  );
+                                  return peerLabel(match.peerName, match.peer);
+                                },
+                                onChanged: (v) => setState(() {
+                                  _selectedPeer = v;
+                                  _selectedTool = null;
+                                }),
+                              ),
+                              const Gap(AppSpacing.x12),
+                              if (scopedTools.isNotEmpty)
+                                EmbassyDropdown<String>(
+                                  label: l.embassyToolLabel,
+                                  value: pickedTool,
+                                  items: scopedTools,
+                                  itemLabel: (t) => t,
+                                  mono: true,
+                                  onChanged: (v) =>
+                                      setState(() => _selectedTool = v),
+                                )
+                              else
+                                EmbassyField(
+                                  controller: _manualTool,
+                                  label: l.embassyToolLabel,
+                                  errorText: _jobToolError,
+                                  enabled: !_submittingJob,
+                                ),
+                              const Gap(AppSpacing.x12),
+                              EmbassyField(
+                                controller: _args,
+                                label: l.embassyArgsLabel,
+                                errorText: _jobArgsError,
+                                maxLines: 3,
+                                enabled: !_submittingJob,
+                              ),
+                              const Gap(AppSpacing.x12),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: PrimaryButton(
+                                  label: l.embassySendAction,
+                                  icon: LineIconGlyph.send,
+                                  isLoading: _submittingJob,
+                                  onPressed: _submittingJob
+                                      ? null
+                                      : () => _submitJob(sendable),
+                                ),
+                              ),
+                            ],
+                          ),
           )
         else
           InlineNote(l.embassyLjOperatorOnlyWrite, tone: NoteTone.info),
@@ -603,7 +613,7 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
                   kind: ModuleStateKind.loading,
                   eyebrow: '',
                 )
-              : (jobs != null && jobs.isEmpty)
+              : (_jobsError == null && jobs != null && jobs.isEmpty)
                   ? ModuleStateView(
                       kind: ModuleStateKind.empty,
                       eyebrow: l.embassyLjTabJobs,
@@ -674,7 +684,7 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
         const Gap(AppSpacing.x12),
         if (pending == null && _jobsError == null)
           const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '')
-        else if (pending != null && pending.isEmpty)
+        else if (_jobsError == null && pending != null && pending.isEmpty)
           ModuleStateView(
             kind: ModuleStateKind.empty,
             eyebrow: l.embassyLjTabInbox,
@@ -812,7 +822,7 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
                   onPressed: _writing ? null : () => _writePolicy(),
                 ),
               ),
-              if (_policies?.isEmpty == true)
+              if (_policyError == null && _policies?.isEmpty == true)
                 InlineNote(l.embassyPoliciesEmpty, tone: NoteTone.info),
             ],
           ),
@@ -823,6 +833,7 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
         itemBuilder: (_, i) {
           final rule = _policies![i];
           return ListRow(
+            adaptiveTrailing: true,
             key: ValueKey(rule.id),
             title: rule.tool,
             subtitle: '${rule.peer} · ${label(rule.mode)}',
@@ -870,6 +881,7 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
             subtitle: l.embassyLjLede,
           ),
           AppTabs(
+            revealSelected: true,
             tabs: [
               AppTab(label: l.embassyLjTabLinks),
               AppTab(label: l.embassyLjTabJobs),
@@ -882,6 +894,10 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
             selected: _tab == 3 && !isOperator ? 2 : _tab,
             onChanged: (i) {
               setState(() => _tab = i);
+              context.selectNodeTab(
+                '/links-jobs',
+                const ['', 'jobs', 'inbox', 'policies'][i],
+              );
               if (i == 3) _loadPolicies();
             },
           ),

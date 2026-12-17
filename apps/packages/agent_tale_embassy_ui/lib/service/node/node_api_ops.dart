@@ -58,6 +58,7 @@ extension NodeSetupApi on NodeApi {
 
 extension NodeOpsApi on NodeApi {
   Future<NodeResult<NodeAuditPage>> audit({
+    bool descending = false,
     int limit = 50,
     int? after,
     String type = '',
@@ -70,6 +71,7 @@ extension NodeOpsApi on NodeApi {
         'GET',
         '/api/v1/audit',
         query: {
+          if (descending) 'order': 'desc',
           'limit': '$limit',
           if (after != null) 'after': '$after',
           if (type.isNotEmpty) 'type': type,

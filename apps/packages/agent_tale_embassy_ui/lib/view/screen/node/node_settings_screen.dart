@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import '../../../model/node/node_models.dart';
 import '../../../model/node/node_settings_models.dart';
 import '../../../service/node/node_api_settings.dart';
+import '../../node_routes.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_devices_widgets.dart';
 import '../../widget/node/node_registry_settings.dart';
@@ -53,6 +54,35 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
     if (mounted) setState(() => _identity = result);
   }
 
+  NodeSettingsGuard? _guard;
+  Future<bool>? _dialog;
+
+  Future<bool> _confirmExit() async {
+    if (!mounted || !NodeScope.of(context).session.signedIn || !_isDirty) {
+      return true;
+    }
+    if (_saving) return false;
+    final l = context.l10n;
+    return _dialog ??= showAppDialog<bool>(
+      context: context,
+      builder: (ctx) => AppDialog(
+        title: l.embassyLeave,
+        content: Text(l.embassySettingsUnsavedHint),
+        actions: [
+          DialogAction(
+            label: l.embassyStay,
+            onPressed: () => Navigator.pop(ctx, false),
+          ),
+          DialogAction(
+            label: l.embassyDiscard,
+            isDestructive: true,
+            onPressed: () => Navigator.pop(ctx, true),
+          ),
+        ],
+      ),
+    ).then((value) => value ?? false).whenComplete(() => _dialog = null);
+  }
+
   bool _loaded = false;
   bool _saving = false;
   bool _testing = false;
@@ -66,6 +96,9 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _guard =
+        context.dependOnInheritedWidgetOfExactType<NodeSettingsScope>()?.guard;
+    _guard?.confirm = _confirmExit;
     if (_loaded) return;
     _loaded = true;
     final stream = NodeScope.of(context).events;
@@ -78,6 +111,7 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
 
   @override
   void dispose() {
+    if (_guard?.confirm == _confirmExit) _guard?.confirm = null;
     _sub?.cancel();
     _reconnect?.cancel();
     _baseUrl.dispose();
@@ -316,6 +350,7 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
     final l = context.l10n;
     final res = _settings;
     return ModulePage(
+      footer: _canEdit && res?.ok == true ? _actions(context) : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -343,6 +378,31 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
           else
             _body(context, res.data!),
         ],
+      ),
+    );
+  }
+
+  Widget _actions(BuildContext context) {
+    final l = context.l10n;
+    final c = context.colors;
+    return FormActionBar(
+      status: _isDirty
+          ? Text(
+              l.embassySettingsUnsavedHint,
+              style: context.type.small.copyWith(color: c.warning),
+            )
+          : null,
+      secondary: _isDirty
+          ? TextLinkButton(
+              label: l.embassySettingsReset,
+              onPressed: _busy ? null : _reset,
+            )
+          : null,
+      primary: PrimaryButton(
+        label: l.embassySettingsSave,
+        icon: LineIconGlyph.save,
+        isLoading: _saving,
+        onPressed: _busy || !_isDirty || _cloudPolicyBlocked ? null : _save,
       ),
     );
   }
@@ -607,29 +667,6 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
                 api: NodeScope.of(context).session.api,
               ),
               const Gap(AppSpacing.x24),
-              if (canEdit)
-                FormActionBar(
-                  status: _isDirty
-                      ? Text(
-                          l.embassySettingsUnsavedHint,
-                          style: context.type.small.copyWith(color: c.warning),
-                        )
-                      : null,
-                  secondary: _isDirty
-                      ? TextLinkButton(
-                          label: l.embassySettingsReset,
-                          onPressed: _busy ? null : _reset,
-                        )
-                      : null,
-                  primary: PrimaryButton(
-                    label: l.embassySettingsSave,
-                    icon: LineIconGlyph.save,
-                    isLoading: _saving,
-                    onPressed: _busy || !_isDirty || _cloudPolicyBlocked
-                        ? null
-                        : _save,
-                  ),
-                ),
             ],
           );
         },

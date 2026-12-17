@@ -106,6 +106,7 @@ class _RegistrySettingsState extends State<NodeRegistrySettings> {
           SelectableText(n.operatorAddr, style: context.type.monoSmall),
           const Gap(AppSpacing.x8),
           KeyValueList(
+            adaptive: true,
             rows: [
               (
                 l.embassyGasTitle,

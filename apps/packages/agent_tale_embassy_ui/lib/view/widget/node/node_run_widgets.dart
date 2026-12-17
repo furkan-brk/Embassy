@@ -83,6 +83,7 @@ class NodeRunRow extends StatelessWidget {
     final l = context.l10n;
     final r = run;
     return ListRow(
+      adaptiveTrailing: true,
       title: shortAddress(r.id),
       subtitle: [
         l.embassyRunAssignment(r.assignmentId),
@@ -150,6 +151,7 @@ class NodeRunLiveProgress extends StatelessWidget {
               children: [
                 for (final e in events)
                   ListRow(
+                    adaptiveTrailing: true,
                     leading: LineIcon(
                       e.type == 'run.failed'
                           ? LineIconGlyph.alertCircle
@@ -200,6 +202,7 @@ class NodeRunTrace extends StatelessWidget {
       children: [
         for (final (i, call) in calls.indexed)
           ListRow(
+            adaptiveTrailing: true,
             leading: Text(
               (call.seq > 0 ? call.seq : i + 1).toString(),
               style: context.type.monoMicro,
@@ -382,6 +385,7 @@ class _NodeBindPanelState extends State<NodeBindPanel> {
         else
           for (final t in tools)
             ListRow(
+              adaptiveTrailing: true,
               title: t.name,
               subtitle: [t.service, t.description]
                   .where((s) => s.isNotEmpty)

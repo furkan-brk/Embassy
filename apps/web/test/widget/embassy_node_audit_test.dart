@@ -138,7 +138,7 @@ void main() {
       );
       expect(
         normalizeAuditDateFilter('2026-12-13', endOfDay: true),
-        '2026-12-13T23:59:59Z',
+        '2026-12-13T23:59:59.999Z',
       );
       expect(
         normalizeAuditDateFilter('1796000000000', endOfDay: false),
@@ -223,6 +223,7 @@ void main() {
           await _pumpAudit(
             t,
             (_) async => _j({
+              'integrity': 'hash_chained',
               'entries': [_entryJson(1, type: 'AUDIT_VIEWED')],
               'total': 1,
             }),
@@ -271,7 +272,7 @@ void main() {
 
     for (final width in [375.0, 1024.0, 1600.0]) {
       testWidgets('TR dashboard identity and activity at $width', (t) async {
-        await _pumpAudit(
+        final dashboard = await _pumpAudit(
           t,
           (r) async => _j(
             switch (r.url.path) {
@@ -295,6 +296,13 @@ void main() {
           locale: const Locale('tr'),
           scale: 1.3,
           size: Size(width, 1900),
+        );
+        expect(
+          dashboard.requests
+              .singleWhere((r) => r.url.path.endsWith('/audit'))
+              .url
+              .queryParameters,
+          containsPair('order', 'desc'),
         );
         final health = t.getRect(find.text('BİLEŞEN DURUMLARI'));
         final identity = t.getRect(find.text('DÜĞÜM KİMLİĞİ'));
@@ -321,6 +329,51 @@ void main() {
         expect(t.takeException(), isNull);
       });
     }
+
+    testWidgets('in-memory audit explains why signing is unavailable',
+        (t) async {
+      await _pumpAudit(
+        t,
+        (_) async => _j({'entries': [], 'integrity': 'unverified'}),
+      );
+      expect(find.textContaining('persistent audit log'), findsOneWidget);
+      expect(find.text('Verify integrity'), findsNothing);
+      expect(find.text('Export signed'), findsNothing);
+    });
+
+    testWidgets('pending dates block export and reversed ranges stay local',
+        (t) async {
+      final res = await _pumpAudit(
+        t,
+        (_) async => _j({
+          'entries': [_entryJson(1)],
+          'integrity': 'hash_chained',
+          'next_after': 1,
+        }),
+      );
+      final fields = find.byType(AppTextField);
+      await t.enterText(fields.at(3), '2026-12-17');
+      await t.enterText(fields.at(4), '2026-12-16');
+      await _frames(t);
+      expect(
+        t
+            .widget<SecondaryButton>(
+              find.widgetWithText(SecondaryButton, 'Export signed'),
+            )
+            .onPressed,
+        isNull,
+      );
+      await t.tap(find.widgetWithText(SecondaryButton, 'Filter'));
+      await _frames(t);
+      expect(
+        find.text('The end must be on or after the start.'),
+        findsOneWidget,
+      );
+      expect(res.requests, hasLength(1));
+      await t.tap(find.byTooltip('Start date · Choose date (UTC)'));
+      await _frames(t);
+      expect(find.byType(DatePickerDialog), findsOneWidget);
+    });
 
     testWidgets('paging retains the cursor and only mounts nearby audit rows',
         (t) async {
@@ -442,7 +495,7 @@ void main() {
       expect(q['actor'], _officerWallet);
       expect(q['agreement'], 'rep-5');
       expect(q['from'], '2026-12-01T00:00:00Z');
-      expect(q['to'], '2026-12-13T23:59:59Z');
+      expect(q['to'], '2026-12-13T23:59:59.999Z');
       await t.tap(find.text('Clear'));
       await _frames(t);
       expect(

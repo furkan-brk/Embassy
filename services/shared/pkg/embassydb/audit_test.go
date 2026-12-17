@@ -85,6 +85,14 @@ func TestAuditLog_ChainAppendQueryVerify(t *testing.T) {
 		if after, _ := l.After(ctx, 3, 10); len(after) != 2 || after[0].Idx != 4 {
 			t.Fatalf("after: %+v", after)
 		}
+		page, err := l.Query(ctx, embassyports.AuditFilter{Object: "R-1", Limit: 1, Descending: true})
+		if err != nil || len(page) != 1 || page[0].Idx != 5 {
+			t.Fatalf("object page: %+v %v", page, err)
+		}
+		page, err = l.Query(ctx, embassyports.AuditFilter{Object: "R-1", Limit: 1, Descending: true, AfterIdx: 5})
+		if err != nil || len(page) != 1 || page[0].Idx != 2 {
+			t.Fatalf("object cursor: %+v %v", page, err)
+		}
 		if raw, err := l.Export(ctx, embassyports.AuditFilter{}); err != nil || !strings.Contains(string(raw), `"entry_hash"`) {
 			t.Fatalf("export: %v", err)
 		}
@@ -230,6 +238,10 @@ func TestAuditLog_SignedExportJSONAndCSV(t *testing.T) {
 		v := newVault(t)
 		pub, _ := v.PublicKey(embassyports.PurposePeerSigning)
 		for _, f := range []string{"json", "jsonl", "csv"} {
+			filtered, err := l.ExportSigned(ctx, embassyports.AuditFilter{Object: `comma, "quote"4`}, f, v)
+			if err != nil || filtered.Manifest.Count != 1 || filtered.Manifest.FirstIdx != 5 || VerifySignedExport(filtered, pub) != nil {
+				t.Fatalf("filtered %s: %+v %v", f, filtered.Manifest, err)
+			}
 			b, err := l.ExportSigned(ctx, embassyports.AuditFilter{}, f, v)
 			if err != nil {
 				t.Fatal(err)

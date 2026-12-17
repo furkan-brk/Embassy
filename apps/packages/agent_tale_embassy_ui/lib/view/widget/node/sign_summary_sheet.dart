@@ -132,6 +132,7 @@ class _SignSummarySheetState extends State<SignSummarySheet> {
             Text(l.embassySignLede, style: context.type.small),
             const Gap(AppSpacing.x16),
             KeyValueList(
+              adaptive: true,
               keyWidth: 150,
               rows: [
                 if (widget.who != null && widget.who!.trim().isNotEmpty)

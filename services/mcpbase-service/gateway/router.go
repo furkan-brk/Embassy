@@ -891,14 +891,23 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 		if objFilter == "" {
 			objFilter = q.Get("object")
 		}
-		if pager, ok := dr.ports.Audit.(auditPager); ok && (q.Get("after") != "" || q.Get("limit") != "") {
+		order := q.Get("order")
+		if order != "" && order != "asc" && order != "desc" {
+			WriteCatalogError(w, r, ErrCodeBadRequest)
+			return
+		}
+		if pager, ok := dr.ports.Audit.(auditPager); ok && (order == "desc" || q.Get("after") != "" || q.Get("limit") != "") {
 			after, aerr := strconv.ParseInt(strings.TrimSpace("0"+q.Get("after")), 10, 64)
 			limit, lerr := strconv.Atoi(strings.TrimSpace("0" + q.Get("limit")))
 			if aerr != nil || lerr != nil || after < 0 || limit < 0 {
 				WriteCatalogError(w, r, ErrCodeBadRequest)
 				return
 			}
-			res, err = pager.QueryEntriesPage(r.Context(), q.Get("type"), q.Get("actor"), objFilter, q.Get("from"), q.Get("to"), after, limit)
+			if descending, ok := pager.(orderedAuditPager); ok && order == "desc" {
+				res, err = descending.queryPage(r.Context(), q.Get("type"), q.Get("actor"), objFilter, q.Get("from"), q.Get("to"), after, limit, true)
+			} else {
+				res, err = pager.QueryEntriesPage(r.Context(), q.Get("type"), q.Get("actor"), objFilter, q.Get("from"), q.Get("to"), after, limit)
+			}
 		} else {
 			res, err = dr.ports.Audit.QueryEntries(r.Context(), q.Get("type"), q.Get("actor"), objFilter, q.Get("from"), q.Get("to"))
 		}
@@ -1152,6 +1161,10 @@ func actorFromRequest(r *http.Request) string {
 // auditPager is the optional paging extension of AuditPort (F-STO-09).
 type auditPager interface {
 	QueryEntriesPage(ctx context.Context, eventType, actor, agreement, from, to string, after int64, limit int) (map[string]any, error)
+}
+
+type orderedAuditPager interface {
+	queryPage(ctx context.Context, eventType, actor, agreement, from, to string, after int64, limit int, desc bool) (map[string]any, error)
 }
 
 // approvalPager is the optional paging extension of ApprovalPort (F-DLV-01, F-UI-13).

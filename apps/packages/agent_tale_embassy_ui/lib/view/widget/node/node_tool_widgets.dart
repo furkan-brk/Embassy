@@ -67,6 +67,7 @@ class NodeToolRow extends StatelessWidget {
       if (tool.description.isNotEmpty) tool.description,
     ].join(' · ');
     return ListRow(
+      adaptiveTrailing: true,
       title: tool.name,
       subtitle: sub,
       trailing: Wrap(
@@ -151,6 +152,7 @@ class _NodeImportPreviewState extends State<NodeImportPreview> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         KeyValueList(
+          adaptive: true,
           rows: [
             (l.embassyToolService, SelectableText(res.serviceId)),
             (l.embassyToolBaseUri, SelectableText(res.baseUri)),
@@ -163,6 +165,7 @@ class _NodeImportPreviewState extends State<NodeImportPreview> {
           ),
         for (final o in res.operations)
           ListRow(
+            adaptiveTrailing: true,
             title: o.name,
             subtitle: '${o.method} ${o.path}'
                 '${o.description.isEmpty ? '' : ' · ${o.description}'}',
@@ -306,6 +309,7 @@ class _NodeToolTestSheetState extends State<NodeToolTestSheet> {
             if (r != null && r.ok) ...[
               const Gap(AppSpacing.x12),
               KeyValueList(
+                adaptive: true,
                 rows: [
                   (
                     l.embassyToolResult,

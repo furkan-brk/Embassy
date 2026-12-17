@@ -94,6 +94,7 @@ class NodeOutboxRow extends StatelessWidget {
     ].join(' · ');
 
     return ListRow(
+      adaptiveTrailing: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -173,6 +174,7 @@ class NodeInboundRow extends StatelessWidget {
       if (r.receivedAt != null) nodeDate(context, r.receivedAt),
     ];
     return ListRow(
+      adaptiveTrailing: true,
       title: shortAddress(r.reportId),
       subtitle: parts.join(' · '),
       trailing: FittedBox(

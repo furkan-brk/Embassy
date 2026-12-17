@@ -85,6 +85,7 @@ class _NodeLoginScreenState extends State<NodeLoginScreen> {
           Text(l.embassyNodeLoginLede, style: context.type.lede),
           const Gap(AppSpacing.x20),
           KeyValueList(
+            adaptive: true,
             keyWidth: 110,
             rows: [
               (
@@ -124,7 +125,8 @@ class _NodeLoginScreenState extends State<NodeLoginScreen> {
             icon: LineIconGlyph.wallet,
             expand: true,
             isLoading: session.busy,
-            onPressed: session.busy || _setup == null ? null : _signIn,
+            onPressed:
+                session.busy || _wrongChain || _setup == null ? null : _signIn,
           ),
           if (!_wrongChain && _chainId != kMonadTestnetChainId) ...[
             const Gap(AppSpacing.x8),

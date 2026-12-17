@@ -51,8 +51,9 @@ import '../../../service/node/node_session.dart';
 }
 
 class EmbassyErrorNote extends StatelessWidget {
-  const EmbassyErrorNote(this.error, {super.key});
+  const EmbassyErrorNote(this.error, {super.key, this.onRetry});
   final NodeError error;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -83,6 +84,11 @@ class EmbassyErrorNote extends StatelessWidget {
                 top: AppSpacing.x4,
               ),
               child: SelectableText(meta, style: context.type.monoMicro),
+            ),
+          if (onRetry != null)
+            TextLinkButton(
+              label: context.l10n.embassySettingsRetry,
+              onPressed: onRetry,
             ),
         ],
       ),

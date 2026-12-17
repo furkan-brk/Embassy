@@ -160,7 +160,7 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
     if (a == null) {
       return ModulePage(
         child: _error != null
-            ? EmbassyErrorNote(_error!)
+            ? EmbassyErrorNote(_error!, onRetry: _load)
             : const ModuleStateView(
                 kind: ModuleStateKind.loading,
                 eyebrow: '',
@@ -216,6 +216,7 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
           ModuleSection(
             label: l.embassyAgrDetailTitle,
             child: KeyValueList(
+              adaptive: true,
               rows: [
                 (l.embassyAgrCounterparty, SelectableText(a.counterparty)),
                 (l.embassyAgrTemplate, SelectableText(a.templateHash)),
@@ -242,7 +243,10 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
           ),
           ModuleSection(
             label: l.embassyAgrConditions,
-            child: KeyValueList(rows: nodeConditionRows(context, a.conditions)),
+            child: KeyValueList(
+              adaptive: true,
+              rows: nodeConditionRows(context, a.conditions),
+            ),
           ),
           if (a.isProvider)
             ModuleSection(

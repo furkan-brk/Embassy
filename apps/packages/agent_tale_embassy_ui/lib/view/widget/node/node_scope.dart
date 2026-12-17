@@ -42,4 +42,9 @@ extension NodeNavigation on BuildContext {
       go('$prefix$path');
     }
   }
+
+  void selectNodeTab(String path, String tab) {
+    if (GoRouter.maybeOf(this) == null) return;
+    goNode(tab.isEmpty ? path : '$path?tab=$tab');
+  }
 }

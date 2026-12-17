@@ -95,31 +95,105 @@ class NodeShell extends StatelessWidget {
             border: Border(bottom: BorderSide(color: c.hairline)),
           ),
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.x16),
-          child: Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppSpacing.x16,
-            runSpacing: AppSpacing.x4,
-            children: [
-              Text(
-                context.l10n.embassyNodeAppTitle,
-                style: context.type.eyebrow,
-              ),
-              AppTabs(
-                tabs: [
-                  for (final p in pages)
-                    AppTab(label: nodePageLabel(context, p.path)),
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final compact = AppBreakpoints.isMedium(
+                box.maxWidth / MediaQuery.textScalerOf(context).scale(1),
+              );
+              final l = context.l10n;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding:
+                        const EdgeInsets.symmetric(vertical: AppSpacing.x4),
+                    child: Row(
+                      children: [
+                        if (!compact) ...[
+                          Text(
+                            l.embassyNodeAppTitle,
+                            style: context.type.eyebrow,
+                          ),
+                          const Gap(AppSpacing.x16),
+                        ],
+                        if (compact)
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: NodeLiveStatus(stream: scope.events),
+                            ),
+                          )
+                        else
+                          NodeLiveStatus(stream: scope.events),
+                        const Gap(AppSpacing.x8),
+                        if (compact) ...[
+                          if (trailing != null) Flexible(child: trailing!),
+                          AppIconButton(
+                            icon: LineIconGlyph.user,
+                            tooltip: l.embassyNodeAccount,
+                            size: AppIconButtonSize.lg,
+                            onPressed: () => AppSheet.show<void>(
+                              context,
+                              builder: (ctx) => AppSheet(
+                                title: l.embassyNodeAccount,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    SelectableText(
+                                      s.address ?? '',
+                                      style: context.type.mono,
+                                    ),
+                                    Text(
+                                      nodeRolesLabel(
+                                        context,
+                                        s.roles,
+                                      ),
+                                      style: context.type.body,
+                                    ),
+                                    const Gap(AppSpacing.x16),
+                                    TextLinkButton(
+                                      label: l.embassyNodeSignOut,
+                                      onPressed: () {
+                                        Navigator.pop(ctx);
+                                        s.signOut();
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ] else ...[
+                          Expanded(
+                            flex: 2,
+                            child: Text(
+                              who,
+                              textAlign: TextAlign.end,
+                              style: context.type.small,
+                            ),
+                          ),
+                          const Gap(AppSpacing.x12),
+                          TextLinkButton(
+                            label: l.embassyNodeSignOut,
+                            onPressed: s.signOut,
+                          ),
+                          if (trailing != null) Flexible(child: trailing!),
+                        ],
+                      ],
+                    ),
+                  ),
+                  AppTabs(
+                    revealSelected: true,
+                    tabs: [
+                      for (final p in pages)
+                        AppTab(label: nodePageLabel(context, p.path)),
+                    ],
+                    selected: selected < 0 ? 0 : selected,
+                    onChanged: (i) => context.goNode(pages[i].path),
+                  ),
                 ],
-                selected: selected < 0 ? 0 : selected,
-                onChanged: (i) => context.goNode(pages[i].path),
-              ),
-              NodeLiveStatus(stream: scope.events),
-              Text(who, style: context.type.small),
-              TextLinkButton(
-                label: context.l10n.embassyNodeSignOut,
-                onPressed: s.signOut,
-              ),
-              if (trailing != null) trailing!,
-            ],
+              );
+            },
           ),
         ),
         NodeReconnectBanner(stream: scope.events),

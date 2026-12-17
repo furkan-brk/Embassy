@@ -61,6 +61,7 @@ String? nodeRedirect(NodeSession session, String location) {
 
 Widget buildNodeScreen(NodeDestination destination, GoRouterState state) {
   final id = state.pathParameters['id'] ?? '';
+  final tab = state.uri.queryParameters['tab'];
   final assignment =
       int.tryParse(state.uri.queryParameters['assignment'] ?? '') ?? 0;
   // GoRouter can reuse a page when just its parameters change. Key the
@@ -74,18 +75,28 @@ Widget buildNodeScreen(NodeDestination destination, GoRouterState state) {
     NodeDestination.approval =>
       NodeApprovalDetailScreen(key: ValueKey(id), id: id),
     NodeDestination.audit => const NodeAuditScreen(),
-    NodeDestination.agreements => const NodeAgreementsScreen(),
+    NodeDestination.agreements => NodeAgreementsScreen(
+        initialTab: switch (tab) { 'partners' => 1, 'templates' => 2, _ => 0 },
+      ),
     NodeDestination.propose => const NodeProposeScreen(),
     NodeDestination.agreement =>
       NodeAgreementDetailScreen(key: ValueKey(id), id: id),
     NodeDestination.runs =>
       NodeRunsScreen(key: ValueKey(assignment), assignment: assignment),
     NodeDestination.run => NodeRunDetailScreen(key: ValueKey(id), id: id),
-    NodeDestination.delivery => const NodeDeliveryScreen(),
+    NodeDestination.delivery =>
+      NodeDeliveryScreen(initialTab: tab == 'inbound' ? 1 : 0),
     NodeDestination.inbound => const NodeDeliveryScreen(initialTab: 1),
     NodeDestination.report =>
       NodeInboundDetailScreen(key: ValueKey(id), id: id),
-    NodeDestination.linksJobs => const NodeLinksJobsScreen(),
+    NodeDestination.linksJobs => NodeLinksJobsScreen(
+        initialTab: switch (tab) {
+          'jobs' => 1,
+          'inbox' => 2,
+          'policies' => 3,
+          _ => 0
+        },
+      ),
     NodeDestination.jobs => const NodeLinksJobsScreen(initialTab: 1),
     NodeDestination.settings => const NodeSettingsScreen(),
     NodeDestination.officers => const NodeOfficersScreen(),

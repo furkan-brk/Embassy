@@ -115,7 +115,7 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_error != null) EmbassyErrorNote(_error!),
+        if (_error != null) EmbassyErrorNote(_error!, onRetry: _load),
         if (widget.canManage)
           ModuleSection(
             label: l.embassyPeerPair,
@@ -162,12 +162,15 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
                   eyebrow: '',
                 )
               : peers.isEmpty
-                  ? InlineNote(l.embassyPeerEmpty)
+                  ? _error == null
+                      ? InlineNote(l.embassyPeerEmpty)
+                      : const SizedBox.shrink()
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         for (final p in peers)
                           ListRow(
+                            adaptiveTrailing: true,
                             title: p.label,
                             subtitle: [
                               shortAddress(p.wallet),
@@ -238,6 +241,7 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
                   ),
                 for (final n in dir.nodes)
                   ListRow(
+                    adaptiveTrailing: true,
                     title: n.label,
                     subtitle: [
                       shortAddress(n.node),
@@ -321,7 +325,7 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_error != null) EmbassyErrorNote(_error!),
+        if (_error != null) EmbassyErrorNote(_error!, onRetry: _load),
         ModuleSection(
           label: l.embassyAgrTabTemplates,
           topGap: AppSpacing.x16,
@@ -334,12 +338,15 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
                   eyebrow: '',
                 )
               : list.isEmpty
-                  ? InlineNote(l.embassyTplEmpty)
+                  ? _error == null
+                      ? InlineNote(l.embassyTplEmpty)
+                      : const SizedBox.shrink()
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         for (final t in list)
                           ListRow(
+                            adaptiveTrailing: true,
                             title: t.name,
                             subtitle: [
                               t.templateId,

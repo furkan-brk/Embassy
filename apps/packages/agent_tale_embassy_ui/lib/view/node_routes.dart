@@ -26,10 +26,29 @@ enum NodeDestination {
   officers,
 }
 
+/// Each router owns its settings guard, including when the screen is deferred.
+class NodeSettingsGuard {
+  Future<bool> Function()? confirm;
+}
+
+class NodeSettingsScope extends InheritedWidget {
+  const NodeSettingsScope({
+    super.key,
+    required this.guard,
+    required super.child,
+  });
+  final NodeSettingsGuard guard;
+
+  @override
+  bool updateShouldNotify(NodeSettingsScope oldWidget) =>
+      guard != oldWidget.guard;
+}
+
 List<GoRoute> nodeRoutes({
   String prefix = '',
   required Widget Function(NodeDestination, GoRouterState) screen,
 }) {
+  final settings = NodeSettingsGuard();
   GoRoute route(
     String path,
     NodeDestination destination, [
@@ -37,9 +56,17 @@ List<GoRoute> nodeRoutes({
   ]) =>
       GoRoute(
         path: path.startsWith('/') ? '$prefix$path' : path,
+        onExit: destination == NodeDestination.settings
+            ? (_, __) => settings.confirm?.call() ?? true
+            : null,
         pageBuilder: (_, state) => AppTransitions.page(
           state,
-          screen(destination, state),
+          destination == NodeDestination.settings
+              ? NodeSettingsScope(
+                  guard: settings,
+                  child: screen(destination, state),
+                )
+              : screen(destination, state),
         ),
         routes: children,
       );

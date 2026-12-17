@@ -110,15 +110,24 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
             subtitle: widget.assignment > 0
                 ? l.embassyRunAssignment(widget.assignment)
                 : null,
+            actions: [
+              if (widget.assignment > 0)
+                TextLinkButton(
+                  label: l.embassyAuditClearFilters,
+                  onPressed: () => context.goNode('/runs'),
+                ),
+            ],
           ),
-          if (_error != null) EmbassyErrorNote(_error!),
+          if (_error != null) EmbassyErrorNote(_error!, onRetry: _load),
           if (runs == null)
             const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '')
-          else if (runs.isEmpty)
+          else if (runs.isEmpty && _error == null)
             ModuleStateView(
               kind: ModuleStateKind.empty,
               eyebrow: l.embassyNodeNavRuns,
-              message: l.embassyRunEmpty,
+              message: widget.assignment > 0
+                  ? l.embassyNodeFilteredEmpty
+                  : l.embassyRunEmpty,
             ),
         ],
       ),

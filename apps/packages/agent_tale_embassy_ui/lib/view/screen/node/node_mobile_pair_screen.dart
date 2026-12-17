@@ -151,6 +151,8 @@ class _NodeMobilePairScreenState extends State<NodeMobilePairScreen> {
               pairing: _pairing,
               onConfirm: _confirmPair,
               onClear: () => setState(() {
+                _manualController.clear();
+                _deviceNameController.clear();
                 _preview = null;
                 _apiError = null;
                 _parseError = null;

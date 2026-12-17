@@ -169,6 +169,7 @@ class NodeOfficerRow extends StatelessWidget {
     final l = context.l10n;
     final c = context.colors;
     return ListRow(
+      adaptiveTrailing: true,
       leading: LineIcon(
         LineIconGlyph.shield,
         size: 16,
@@ -226,6 +227,7 @@ class NodeOfficersPreviewSection extends StatelessWidget {
         children: [
           if (ownerAddr.isNotEmpty) ...[
             KeyValueList(
+              adaptive: true,
               rows: [
                 (
                   l.embassySetupOwner,

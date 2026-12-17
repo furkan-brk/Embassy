@@ -143,6 +143,7 @@ func (l *AuditLog) ExportSigned(ctx context.Context, q embassyports.AuditFilter,
 	if signer == nil {
 		return SignedExport{}, errors.New("embassydb: export needs a signer (keyring vault)")
 	}
+	q.Descending = false // Signed manifests always follow chain order.
 	entries, err := l.Query(ctx, q)
 	if err != nil {
 		return SignedExport{}, err

@@ -226,7 +226,9 @@ func (l *AuditLog) filtered(ctx context.Context, q embassyports.AuditFilter) *go
 	if !q.To.IsZero() {
 		db = db.Where("ts <= ?", q.To.UTC().UnixMilli())
 	}
-	if q.AfterIdx > 0 {
+	if q.AfterIdx > 0 && q.Descending {
+		db = db.Where("idx < ?", q.AfterIdx)
+	} else if q.AfterIdx > 0 {
 		db = db.Where("idx > ?", q.AfterIdx)
 	}
 	return db
@@ -244,14 +246,46 @@ func rowsToEntries(rows []auditEntryRow) ([]embassyports.AuditEntry, error) {
 	return out, nil
 }
 
-// Query returns matching entries oldest first (limit default and max 10 000).
+// Query defaults to oldest first (limit default and max 10 000).
 func (l *AuditLog) Query(ctx context.Context, q embassyports.AuditFilter) ([]embassyports.AuditEntry, error) {
 	limit := q.Limit
 	if limit <= 0 || limit > auditMaxQuery {
 		limit = auditMaxQuery
 	}
+	order := "idx"
+	if q.Descending {
+		order = "idx DESC"
+	}
+	db := l.filtered(ctx, q).Order(order)
+	if q.Object != "" {
+		// Stream candidates so sparse object matches are counted before the
+		// result limit, without database-specific JSON operators.
+		cursor, err := db.Rows()
+		if err != nil {
+			return nil, err
+		}
+		defer cursor.Close()
+		out := make([]embassyports.AuditEntry, 0)
+		for cursor.Next() {
+			var row auditEntryRow
+			if err := db.ScanRows(cursor, &row); err != nil {
+				return nil, err
+			}
+			entry, err := row.entry()
+			if err != nil {
+				return nil, err
+			}
+			if q.MatchesObject(entry.PayloadRefs) {
+				out = append(out, entry)
+				if len(out) == limit {
+					break
+				}
+			}
+		}
+		return out, cursor.Err()
+	}
 	var rows []auditEntryRow
-	if err := l.filtered(ctx, q).Order("idx").Limit(limit).Find(&rows).Error; err != nil {
+	if err := db.Limit(limit).Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	return rowsToEntries(rows)
