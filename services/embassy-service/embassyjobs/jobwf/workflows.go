@@ -510,12 +510,16 @@ func InboundJobWorkflow(ctx workflow.Context, ev chaintq.JobEvent) (embassyjobs.
 		ib.decidedBy = decision.Operator
 	}
 
-	if workflow.GetVersion(ctx,"embassy-link-quota",workflow.DefaultVersion,1)>=1 {
- var reason uint8
- if err:=workflow.ExecuteActivity(localCtx(ctx),a.ReserveAcceptance,ib.row).Get(ctx,&reason);err!=nil{return out,err}
- if reason!=0{return ib.reject(ctx,reason,ib.decidedBy)}
- }
- // 5. acceptJob. Loses to a cancel that landed first → never run.
+	if workflow.GetVersion(ctx, "embassy-link-quota", workflow.DefaultVersion, 1) >= 1 {
+		var reason uint8
+		if err := workflow.ExecuteActivity(localCtx(ctx), a.ReserveAcceptance, ib.row).Get(ctx, &reason); err != nil {
+			return out, err
+		}
+		if reason != 0 {
+			return ib.reject(ctx, reason, ib.decidedBy)
+		}
+	}
+	// 5. acceptJob. Loses to a cancel that landed first → never run.
 	var acc chaintq.TxResult
 	err = workflow.ExecuteActivity(chaintq.EmbassyWriteCtx(ctx, s.ChainQueue), ca.AcceptJob,
 		chaintq.JobInput{JobID: ev.JobID, ChainQueue: s.ChainQueue}).Get(ctx, &acc)

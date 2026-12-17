@@ -200,6 +200,9 @@ func (s *Service) CreateTemplate(ctx context.Context, actor string, def Template
 		if err := tx.Create(&row).Error; err != nil {
 			return err
 		}
+		if err := tx.Exec("DELETE FROM embassy_template_workspace WHERE template_id = ?", def.TemplateID).Error; err != nil {
+			return err
+		}
 		out, err = row.template()
 		return err
 	})
@@ -239,7 +242,8 @@ func storeTemplate(ctx context.Context, tx *gorm.DB, def TemplateDef, now int64)
 func (s *Service) Templates(ctx context.Context) ([]Template, error) {
 	var rows []templateRow
 	err := s.cfg.DB.WithContext(ctx).Raw(`SELECT t.* FROM embassy_report_templates t
-		WHERE t.version = (SELECT MAX(version) FROM embassy_report_templates WHERE template_id = t.template_id)
+		WHERE NOT EXISTS (SELECT 1 FROM embassy_template_workspace w WHERE w.template_id=t.template_id AND w.state='archived')
+ AND t.version = (SELECT MAX(version) FROM embassy_report_templates WHERE template_id = t.template_id)
 		ORDER BY t.template_id`).Scan(&rows).Error
 	return toTemplates(rows, err)
 }
@@ -277,4 +281,68 @@ func toTemplates(rows []templateRow, err error) ([]Template, error) {
 		out = append(out, t)
 	}
 	return out, nil
+}
+
+// TemplateWorkspace stores only typed template definitions, never sample
+// report content. Published rows and agreements are immutable.
+func (s *Service) TemplateWorkspace(ctx context.Context, actor, op string, def TemplateDef, example []byte) (map[string]any, error) {
+	db := s.cfg.DB.WithContext(ctx)
+	if op == "" {
+		var rows []struct {
+			State      string
+			Definition string
+		}
+		if err := db.Raw("SELECT state,definition FROM embassy_template_workspace ORDER BY template_id").Scan(&rows).Error; err != nil {
+			return nil, err
+		}
+		items := make([]map[string]any, 0, len(rows))
+		for _, r := range rows {
+			items = append(items, map[string]any{"state": r.State, "definition": json.RawMessage(r.Definition)})
+		}
+		return map[string]any{"items": items}, nil
+	}
+	if strings.TrimSpace(def.TemplateID) == "" {
+		return nil, ErrTemplateInvalid
+	}
+	var body []byte
+	var err error
+	switch op {
+	case "preview":
+		var last int
+		if err := db.Raw("SELECT COALESCE(MAX(version),0) FROM embassy_report_templates WHERE template_id=?", def.TemplateID).Scan(&last).Error; err != nil {
+			return nil, err
+		}
+		def.Version = last + 1
+		if err := ValidateTemplate(def, example); err != nil {
+			return nil, err
+		}
+		h, err := HashTemplate(def)
+		return map[string]any{"version": def.Version, "templateHash": h}, err
+	case "restore":
+		err = db.Exec("DELETE FROM embassy_template_workspace WHERE template_id=? AND state='archived'", def.TemplateID).Error
+	case "draft":
+		body, err = json.Marshal(def)
+	case "archived":
+		versions, e := s.TemplateVersions(ctx, def.TemplateID)
+		if e != nil {
+			return nil, e
+		}
+		if len(versions) == 0 || versions[len(versions)-1].Version != def.Version {
+			return nil, ErrTemplateInvalid
+		}
+		body, err = json.Marshal(versions[len(versions)-1])
+	default:
+		return nil, ErrTemplateInvalid
+	}
+	if err != nil {
+		return nil, err
+	}
+	if body != nil {
+		err = db.Exec("INSERT INTO embassy_template_workspace (template_id,state,definition) VALUES (?,?,?) ON CONFLICT(template_id,state) DO UPDATE SET definition=excluded.definition", def.TemplateID, op, string(body)).Error
+	}
+	if err != nil {
+		return nil, err
+	}
+	s.audit(ctx, "TEMPLATE_WORKSPACE", actor, map[string]string{"template": def.TemplateID, "operation": op})
+	return map[string]any{"ok": true}, nil
 }

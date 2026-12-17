@@ -480,6 +480,26 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 6. TEMPLATES (§6.1)
+	if cleanPath == "/api/v1/templates/workspace" && (method == http.MethodGet || method == http.MethodPost) {
+		port, ok := dr.ports.Agreement.(interface {
+			TemplateWorkspace(context.Context, string, map[string]any) (map[string]any, error)
+		})
+		if !ok {
+			WriteCatalogError(w, r, ErrCodeServiceUnavailable)
+			return
+		}
+		var req map[string]any
+		if method == http.MethodPost {
+			req, ok = decodeJSONMap(w, r)
+			if !ok || req == nil {
+				WriteCatalogError(w, r, ErrCodeBadRequest)
+				return
+			}
+		}
+		res, err := port.TemplateWorkspace(r.Context(), actor, req)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
 	if cleanPath == "/api/v1/templates" {
 		if method == http.MethodGet {
 			res, err := dr.ports.Agreement.ListTemplates(r.Context())
@@ -622,11 +642,35 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 9. APPROVALS (§6.1 + Layer 2 ApprovalServiceGuard from F-GW-03)
+	if cleanPath == "/api/v1/node/overview" && method == http.MethodGet {
+		port, ok := dr.ports.Node.(interface {
+			Overview(context.Context) (map[string]any, error)
+		})
+		if !ok {
+			WriteCatalogError(w, r, ErrCodeServiceUnavailable)
+			return
+		}
+		res, err := port.Overview(r.Context())
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if cleanPath == "/api/v1/assignments" && method == http.MethodGet {
+		port, ok := dr.ports.Execution.(interface {
+			ListAssignments(context.Context) (map[string]any, error)
+		})
+		if !ok {
+			WriteCatalogError(w, r, ErrCodeServiceUnavailable)
+			return
+		}
+		res, err := port.ListAssignments(r.Context())
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
 	if cleanPath == "/api/v1/approvals" && method == http.MethodGet {
 		q := r.URL.Query()
 		var res map[string]any
 		var err error
-		if pager, ok := dr.ports.Approval.(approvalPager); ok && (q.Get("page") != "" || q.Get("size") != "") {
+		if pager, ok := dr.ports.Approval.(approvalPager); ok && (q.Get("page") != "" || q.Get("size") != "" || q.Get("status") != "") {
 			page := 1
 			if raw := strings.TrimSpace(q.Get("page")); raw != "" {
 				v, perr := strconv.Atoi(raw)
@@ -645,7 +689,15 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 				}
 				size = v
 			}
-			res, err = pager.ListApprovalsPage(r.Context(), page, size)
+			status := q.Get("status")
+			if status == "" || status == "pending" {
+				res, err = pager.ListApprovalsPage(r.Context(), page, size)
+			} else if port, ok := pager.(*embassyApprovalPort); ok && (status == "approved" || status == "rejected") {
+				res, err = port.approvalHistory(page, size, status)
+			} else {
+				WriteCatalogError(w, r, ErrCodeBadRequest)
+				return
+			}
 		} else {
 			res, err = dr.ports.Approval.ListApprovals(r.Context())
 		}

@@ -6,9 +6,11 @@ import 'package:flutter/material.dart';
 
 import '../../../model/node/node_models.dart';
 import '../../../model/node/node_run_models.dart';
+import '../../../service/node/node_api.dart';
 import '../../../service/node/node_api_runs.dart';
 import '../../../service/node/node_event_stream.dart';
 import '../../widget/node/embassy_error_note.dart';
+import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_run_widgets.dart';
 import '../../widget/node/node_scope.dart';
 
@@ -62,7 +64,25 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  List<Map<String,dynamic>> _items=[];
+ bool _running=false;
+ Future<void> _trigger(Map<String,dynamic> a,bool dry)async{
+ final label=dry?embassyText(context,'Deneme çalıştırması','Dry run'):embassyText(context,'Şimdi çalıştır','Run now');
+ final ok=await ConfirmDialog.show(context,title:label,message:'${a['agent_title']} · #${a['id']}',confirmLabel:label);
+ if(!mounted||ok!=true)return;
+ setState(()=>_running=true);
+ final r=await NodeScope.of(context).session.api.triggerAssignment(a['id'] as int,dryRun:dry);
+ if(!mounted)return;
+ setState((){_running=false;_error=r.error;});
+ if(r.ok){await _load();}
+ }
+ Future<void> _load() async {
+ final session=NodeScope.of(context).session;
+ if(session.roles.contains(NodeRole.operator)){
+ session.api.send<List<Map<String,dynamic>>>('GET','/api/v1/assignments',parse:(j)=>NodeApi.list(j,'assignments')).then((r){
+ if(mounted&&r.data!=null)setState(()=>_items=r.data!);
+ });
+ }
     final r = await NodeScope.of(context)
         .session
         .api
@@ -122,7 +142,18 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
                 ),
             ],
           ),
-          if (_error != null) EmbassyErrorNote(_error!, onRetry: _load),
+          for(final a in _items)if(widget.assignment==0 || widget.assignment==a['id'])
+ ExpansionTile(title:Text('${a['agent_title']} · #${a['id']}'),subtitle:Text('${a['schedule']??''} · v${a['prompt_version']}'),children:[
+ SelectableText('${a['prompt']??''}'),
+ SelectableText('${a['prompt_hash']??''}',style:context.type.monoSmall),
+ Text('${a['allow_list']??[]} · ${embassyText(context,'Tur sınırı','Turn limit')} ${a['max_turns']}'),
+ Wrap(spacing:AppSpacing.x8,children:[
+ TextLinkButton(label:embassyText(context,'Geçmiş','History'),onPressed:()=>context.goNode('/runs?assignment=${a['id']}')),
+ if(a['local']==true)TextLinkButton(label:embassyText(context,'Deneme','Dry run'),onPressed:_running?null:()=>_trigger(a,true)),
+ PrimaryButton(label:embassyText(context,'Şimdi çalıştır','Run now'),onPressed:_running||a['enabled']!=true?null:()=>_trigger(a,false)),
+ ],),
+ ],),
+ if (_error != null) EmbassyErrorNote(_error!, onRetry: _load),
           if (runs == null)
             const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '')
           else if (runs.isEmpty && _error == null)

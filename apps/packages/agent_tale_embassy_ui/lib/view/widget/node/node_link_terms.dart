@@ -18,7 +18,7 @@ class LinkTermsSummary extends StatelessWidget{
  if(nextAt!=null && !terms.expired)'${t("Sonraki hak","Next slot")} ${DateTime.fromMillisecondsSinceEpoch(nextAt!*1000)}',
  terms.expired?t("Süresi doldu","Expired"):t("Bitiş","Expires"),
  '${until.toLocal()} (${until.toIso8601String()})',
- ].join(' · '),style:context.type.small.copyWith(color:terms.expired?context.colors.error:null));
+ ].join(' · '),style:context.type.small.copyWith(color:terms.expired?context.colors.error:null),);
  }
 }
 
@@ -55,6 +55,6 @@ class LinkTermsEditorState extends State<LinkTermsEditor>{
  TextButton.icon(icon:const Icon(Icons.calendar_today_outlined),label:Text(expiry==null?t('Bitiş tarihini ve saatini seçin','Choose expiry date and time'):'$expiry · ${expiry!.toUtc().toIso8601String()}'),onPressed:pick),
  if(invalid)InlineNote(t('Pozitif bir kota ve ileri bir tarih girin.','Enter a positive quota and a future date.'),tone:NoteTone.warn),
  ],
- ]);
+ ],);
  }
 }

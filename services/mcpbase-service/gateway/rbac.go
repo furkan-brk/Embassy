@@ -434,6 +434,10 @@ var DefaultRouteMatrix = []RoutePermission{
 	{Method: http.MethodPost, Pattern: "/api/v1/peers/{wallet}/revoke", AllowedRoles: []Role{RoleOperator}},
 	{Method: http.MethodGet, Pattern: "/api/v1/directory", AllowedRoles: []Role{RoleOperator, RoleOfficer}},
 
+	{Method: http.MethodGet, Pattern: "/api/v1/node/overview", AllowedRoles: []Role{RoleOwner, RoleOperator}},
+	{Method: http.MethodGet, Pattern: "/api/v1/assignments", AllowedRoles: []Role{RoleOperator}},
+	{Method: http.MethodGet, Pattern: "/api/v1/templates/workspace", AllowedRoles: []Role{RoleOfficer}},
+	{Method: http.MethodPost, Pattern: "/api/v1/templates/workspace", AllowedRoles: []Role{RoleOfficer}},
 	// TEMPLATES (§6.1: Officer writes; Operator/Officer/Auditor reads)
 	{Method: http.MethodGet, Pattern: "/api/v1/templates", AllowedRoles: []Role{RoleOperator, RoleOfficer, RoleAuditor}},
 	{Method: http.MethodPost, Pattern: "/api/v1/templates", AllowedRoles: []Role{RoleOfficer}},

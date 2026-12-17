@@ -94,7 +94,11 @@ func TestRouter_AllDashboardEndpointsWorkWithContractFirstMocks(t *testing.T) {
 		}
 
 		t.Run(perm.Method+"_"+perm.Pattern, func(t *testing.T) {
-			req := httptest.NewRequest(perm.Method, reqPath, strings.NewReader(`{"name":"demo","decision":"accept","device_id":"demo-dev-01"}`))
+			payload := `{"name":"demo","decision":"accept","device_id":"demo-dev-01"}`
+			if strings.HasPrefix(perm.Pattern, "/api/v1/links-v2") {
+				payload = `{"tools":["erp/find"],"decision":"accept","terms":{"v":2,"callsPerHour":60,"validUntil":2000000000}}`
+			}
+			req := httptest.NewRequest(perm.Method, reqPath, strings.NewReader(payload))
 			req = req.WithContext(WithAuthClaims(req.Context(), &AuthClaims{
 				Wallet:   wallet,
 				Role:     string(role),

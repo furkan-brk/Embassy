@@ -217,7 +217,7 @@ class _NodeApprovalDetailScreenState extends State<NodeApprovalDetailScreen> {
               title: l.embassyAppBackToQueue,
               backLabel: l.embassyAppBackToQueue,
               onBack: () =>
-                  context.backToNodeList('/approvals', const ['page']),
+                  context.backToNodeList('/approvals', const ['page','status']),
             ),
             _error != null
                 ? EmbassyErrorNote(_error!, onRetry: _load)
@@ -244,7 +244,7 @@ class _NodeApprovalDetailScreenState extends State<NodeApprovalDetailScreen> {
         children: [
           ModulePageHeader(
             backLabel: l.embassyAppBackToQueue,
-            onBack: () => context.backToNodeList('/approvals', const ['page']),
+            onBack: () => context.backToNodeList('/approvals', const ['page','status']),
             eyebrow: l.embassyNodeNavApprovals,
             title: shortAddress(r.id),
             subtitle: r.assignmentId > 0

@@ -18,13 +18,16 @@ import 'screen/node/node_delivery_screen.dart';
 import 'screen/node/node_inbound_detail_screen.dart';
 import 'screen/node/node_links_jobs_screen.dart';
 import 'screen/node/node_login_screen.dart';
+import 'screen/node/node_lore_screen.dart';
 import 'screen/node/node_officers_screen.dart';
 import 'screen/node/node_propose_screen.dart';
 import 'screen/node/node_run_detail_screen.dart';
 import 'screen/node/node_runs_screen.dart';
 import 'screen/node/node_settings_screen.dart';
 import 'screen/node/node_setup_screen.dart';
+import 'screen/node/node_terminal_screen.dart';
 import 'screen/node/node_tools_screen.dart';
+import 'widget/node/node_design.dart';
 import 'widget/node/node_shell.dart';
 
 /// Which routes a role set may open; the gateway enforces the same matrix.
@@ -72,10 +75,10 @@ Widget buildNodeScreen(NodeDestination destination, GoRouterState state) {
   return switch (destination) {
     NodeDestination.login => const NodeLoginScreen(),
     NodeDestination.setup => const NodeSetupScreen(),
-    NodeDestination.dashboard => const NodeDashboardScreen(),
+    NodeDestination.terminal=>const NodeTerminalScreen(),NodeDestination.lore=>const NodeLoreScreen(),NodeDestination.dashboard => const NodeDashboardScreen(),
     NodeDestination.tools => const NodeToolsScreen(),
     NodeDestination.approvals =>
-      NodeApprovalsScreen(initialPage: page > 0 ? page : 1),
+      NodeApprovalsScreen(initialStatus:status,initialPage: page > 0 ? page : 1),
     NodeDestination.approval =>
       NodeApprovalDetailScreen(key: ValueKey(id), id: id),
     NodeDestination.audit => const NodeAuditScreen(),
@@ -125,7 +128,7 @@ GoRouter buildNodeRouter(NodeSession session) => GoRouter(
         GoRoute(path: '/', redirect: (_, __) => '/login'),
         ShellRoute(
           builder: (_, state, child) => switch (state.uri.path) {
-            '/login' || '/setup' => child,
+            '/login' || '/setup' => NodeDesign(child:child),
             final path => NodeShell(location: path, child: child),
           },
           routes: nodeRoutes(screen: buildNodeScreen),

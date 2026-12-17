@@ -382,7 +382,7 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
                 for (final (controller, label) in [
                   (_type, l.embassyAuditType),
                   (_actor, l.embassyAuditActor),
-                  (_object, l.embassyAuditObject),
+                  (_object, '${l.embassyAuditObject} · Hash / Tx'),
                   (_from, l.embassyAuditFromDate),
                   (_to, l.embassyAuditToDate),
                 ])

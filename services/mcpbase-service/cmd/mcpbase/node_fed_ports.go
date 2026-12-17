@@ -296,3 +296,22 @@ func (p *fedPorts) ListDirectory(ctx context.Context) (map[string]any, error) {
 	}
 	return out, nil
 }
+
+func (p *fedPorts) TemplateWorkspace(ctx context.Context, actor string, req map[string]any) (map[string]any, error) {
+	var r templateReq
+	op := ""
+	if req != nil {
+		if err := decode(req, &r); err != nil {
+			return nil, err
+		}
+		op = str(req, "operation")
+		if op == "" {
+			return nil, gateway.ErrBadRequest
+		}
+	}
+	result, err := p.svc.TemplateWorkspace(ctx, actor, op, r.TemplateDef, exampleBytes(r.Example))
+	if err != nil {
+		return nil, fedError(err)
+	}
+	return result, nil
+}

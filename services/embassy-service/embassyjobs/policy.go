@@ -96,8 +96,8 @@ func (p *DBScopeProvider) EffectiveScope(ctx context.Context, from, to common.Ad
 	seen := map[string]bool{}
 	var out []string
 	for _, r := range rows {
-		tools,_,err:=DecodeScope(r.ToolsJSON,r.ScopeHash)
- if err != nil {
+		tools, _, err := DecodeScope(r.ToolsJSON, r.ScopeHash)
+		if err != nil {
 			return nil, fmt.Errorf("embassyjobs: scope row %d: %w", r.ID, err)
 		}
 		for _, t := range tools {

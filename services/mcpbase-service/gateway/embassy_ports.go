@@ -249,6 +249,10 @@ func (p *embassyApprovalPort) ListApprovals(_ context.Context) (map[string]any, 
 // ListApprovalsPage returns one oldest-first page of pending approvals
 // (F-DLV-01, F-UI-13: page >= 1, size 1..embassy.MaxPageSize).
 func (p *embassyApprovalPort) ListApprovalsPage(_ context.Context, page, size int) (map[string]any, error) {
+	return p.approvalHistory(page, size, "pending")
+}
+
+func (p *embassyApprovalPort) approvalHistory(page, size int, status string) (map[string]any, error) {
 	if size <= 0 {
 		size = 20
 	}
@@ -258,12 +262,28 @@ func (p *embassyApprovalPort) ListApprovalsPage(_ context.Context, page, size in
 	if page < 1 {
 		page = 1
 	}
-	pending, err := p.listPendingOldestFirst()
+	var pending []embassy.Report
+	var err error
+	if status == "pending" {
+		pending, err = p.listPendingOldestFirst()
+	} else {
+		pending, err = p.store.ListReports(func(r embassy.Report) bool {
+			if status == "rejected" {
+				return r.State == embassy.StateReportRejected
+			}
+			switch r.State {
+			case embassy.StateReportApproved, embassy.StateReportAnchoring, embassy.StateReportDelivering, embassy.StateReportDelivered, embassy.StateReportDead, embassy.StateReportTampered:
+				return true
+			}
+			return false
+		})
+		sort.SliceStable(pending, func(i, j int) bool { return pending[i].FinishedAt.After(pending[j].FinishedAt) })
+	}
 	if err != nil {
 		return nil, err
 	}
 	total := len(pending)
-	from := (page - 1) * size
+	from := min(page-1, total+1) * size
 	if from >= total {
 		return map[string]any{
 			"items":   []map[string]any{},
@@ -590,4 +610,12 @@ func parseAuditTime(v string) (int64, error) {
 		return 0, fmt.Errorf("want RFC 3339 or unix milliseconds")
 	}
 	return t.UTC().UnixMilli(), nil
+}
+
+func (p *embassyExecutionPort) ListAssignments(context.Context) (map[string]any, error) {
+	if p.store == nil {
+		return nil, NewCatalogError(ErrCodeServiceUnavailable, "no runner")
+	}
+	rows, err := p.store.LoadAssignments()
+	return map[string]any{"assignments": rows}, err
 }

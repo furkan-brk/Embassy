@@ -15,8 +15,8 @@ import '../../../service/node/node_session.dart';
 import '../embassy/embassy_shared.dart';
 import 'node_agreement_widgets.dart';
 import 'node_expandable_section.dart';
-import 'node_scope.dart';
 import 'node_link_terms.dart';
+import 'node_scope.dart';
 import 'sign_summary_sheet.dart';
 
 /// Maps a [LinkAction] enum value from `embassy_logic.dart` to the node API

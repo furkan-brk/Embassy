@@ -664,8 +664,13 @@ erDiagram
     text reason_hash
     text tx_hash
   }
+  embassy_template_workspace {
+    text template_id PK
+    text state PK
+    text definition
+  }
   embassy_inbound_reports ||--o{ embassy_lore_chunks : "report_id"
 ```
 
-_43 tables · schema version 13 · types as the SQLite test dialect renders them; Postgres types are in the migration files._
+_44 tables · schema version 14 · types as the SQLite test dialect renders them; Postgres types are in the migration files._
 <!-- schema:end -->

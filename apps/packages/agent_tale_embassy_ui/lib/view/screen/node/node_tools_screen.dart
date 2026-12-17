@@ -137,7 +137,10 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
     _load();
   }
 
-  void _test(NodeTool t) {
+  NodeTool? _selected;
+ bool _wide=false;
+ void _test(NodeTool t) {
+ if(_wide){setState(()=>_selected=t);return;}
     final scope = NodeScope.of(context);
     AppSheet.show<void>(
       context,
@@ -178,7 +181,7 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
         _access.isNotEmpty;
     final canImport = !_importing &&
         (_specUrl.text.trim().isNotEmpty || _spec.text.trim().isNotEmpty);
-    return ModulePage(
+    final page=ModulePage(
       slivers: [
         if (filtered.isNotEmpty)
           SliverList.builder(
@@ -423,5 +426,17 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
         ],
       ),
     );
+ return LayoutBuilder(builder:(context,b){
+ _wide=AppBreakpoints.isDesktop(b.maxWidth/MediaQuery.textScalerOf(context).scale(1));
+ final selected=filtered.where((t)=>t.id==_selected?.id).firstOrNull;
+ if(!_wide||selected==null)return page;
+ return Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+ Expanded(child:page),
+ Container(width:340,decoration:BoxDecoration(color:context.colors.card,border:Border(left:BorderSide(color:context.colors.hairline))),child:Column(children:[
+ Align(alignment:Alignment.centerRight,child:CloseButton(onPressed:()=>setState(()=>_selected=null))),
+ Expanded(child:NodeToolTestSheet(key:ValueKey(selected.id),tool:selected)),
+ ],),),
+ ],);
+ },);
   }
 }

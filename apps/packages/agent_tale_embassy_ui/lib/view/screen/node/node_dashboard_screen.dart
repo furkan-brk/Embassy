@@ -8,11 +8,14 @@ import 'package:flutter/material.dart';
 
 import '../../../model/node/node_models.dart';
 import '../../../model/node/node_ops_models.dart';
+import '../../../service/node/node_api.dart';
 import '../../../service/node/node_api_ops.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_audit_list.dart';
+import '../../widget/node/node_design.dart';
 import '../../widget/node/node_health_list.dart';
 import '../../widget/node/node_identity_list.dart';
+import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_scope.dart';
 
 class NodeDashboardScreen extends StatefulWidget {
@@ -28,7 +31,7 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
   NodeResult<NodeAuditPage>? _audit;
   StreamSubscription<NodeEvent>? _sub;
   StreamSubscription<void>? _reconnectSub;
-  Timer? _debounce;
+  Map<String,dynamic> _stats={};Timer? _debounce;
 
   @override
   void didChangeDependencies() {
@@ -69,10 +72,9 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
   }
 
   Future<void> _loadAudit() async {
-    final r = await NodeScope.of(context)
-        .session
-        .api
-        .audit(limit: 10, descending: true);
+    final api=NodeScope.of(context).session.api;
+ unawaited(api.send<Map<String,dynamic>>('GET','/api/v1/node/overview',parse:NodeApi.map).then((result){if(mounted)setState(()=>_stats=result.data??{});}));
+ final r = await api.audit(limit: 10, descending: true);
     if (mounted) setState(() => _audit = r);
   }
 
@@ -107,7 +109,13 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
                 : l.embassyNodeNavDashboard,
             subtitle: l.embassyDashLede,
           ),
-          if (setup != null && setup.state != SetupState.registered)
+          if(_stats.isNotEmpty)NodeMetrics({
+ embassyText(context,'Aktif anlaşmalar','Active agreements'):_stats['agreements'],
+ l.embassyNodeNavTools:_stats['tools'],
+ embassyText(context,'Teslim edilen','Delivered'):_stats['delivered'],
+ embassyText(context,'Alınan','Received'):_stats['received'],
+ }),
+ if (setup != null && setup.state != SetupState.registered)
             InlineNote(l.embassyDashNotRegistered, tone: NoteTone.warn),
           LayoutBuilder(
             builder: (context, constraints) {
@@ -135,14 +143,14 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
                     constraints.maxWidth /
                         MediaQuery.textScalerOf(context).scale(1),
                   )) {
-                return Column(children: [health, identity]);
+                return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children: [NodePanel(child:health),const Gap(AppSpacing.x16),NodePanel(child:identity)]);
               }
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(flex: 2, child: health),
+                  Expanded(flex: 3, child: NodePanel(child:health)),
                   const Gap(AppSpacing.x32),
-                  Expanded(flex: 3, child: identity),
+                  Expanded(flex: 2, child: NodePanel(child:identity)),
                 ],
               );
             },

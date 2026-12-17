@@ -12,6 +12,7 @@ import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_agreement_widgets.dart';
 import '../../widget/node/node_partner_widgets.dart';
 import '../../widget/node/node_scope.dart';
+import 'node_agreement_detail_screen.dart';
 
 class NodeAgreementsScreen extends StatefulWidget {
   const NodeAgreementsScreen({
@@ -127,7 +128,7 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
     final roles = NodeScope.of(context).session.roles;
     final officer = roles.contains(NodeRole.officer);
     final list = _list;
-    return ModulePage(
+    final page=ModulePage(
       slivers: [
         if (_tab == 0 && list != null && list.isNotEmpty)
           SliverList.builder(
@@ -137,7 +138,7 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
               return NodeAgreementRow(
                 key: ValueKey(a.id),
                 agreement: a,
-                onTap: () => context.pushNode(
+                onTap: () => _wide?setState(()=>_selected=a.id):context.pushNode(
                   context.nodeListPath(
                     '/agreements/${Uri.encodeComponent(a.id)}',
                     {'status': _status},
@@ -187,5 +188,12 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
         ],
       ),
     );
-  }
+return LayoutBuilder(builder:(context,box){
+ _wide=AppBreakpoints.isDesktop(box.maxWidth/MediaQuery.textScalerOf(context).scale(1));
+ if(!_wide||_tab!=0||_selected==null||!(list?.any((a)=>a.id==_selected)??false))return page;
+ return Row(children:[Expanded(child:page),VerticalDivider(color:context.colors.hairline,width:1),Expanded(child:NodeAgreementDetailScreen(key:ValueKey(_selected),id:_selected!,onClose:()=>setState(()=>_selected=null)))]);
+ },);
+ }
+ bool _wide=false;
+ String? _selected;
 }

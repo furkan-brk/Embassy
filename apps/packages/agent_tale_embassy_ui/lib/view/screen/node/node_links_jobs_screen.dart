@@ -15,9 +15,9 @@ import '../../../service/node/node_api_links_jobs.dart';
 import '../../widget/embassy/embassy_shared.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_expandable_section.dart';
+import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_links_jobs_widgets.dart';
 import '../../widget/node/node_scope.dart';
-import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_shell.dart';
 
 class NodeLinksJobsScreen extends StatefulWidget {
@@ -577,11 +577,11 @@ ValueListenableBuilder<TextEditingValue>(valueListenable:_proposePeer,builder:(c
  ActionChip(label:Text(tool),onPressed:(){
  final list=parseScopeList(_proposeTools.text).tools;
  _proposeTools.text={...list,tool}.join('\n');
- })]),
+ },),],),
  LinkTermsEditor(key:_termsKey),
  ]else if(checked) InlineNote(embassyText(context,'Koşullu bağlantı desteği doğrulanamadı. Yalnızca araç listesi gönderilebilir.','Could not verify support for conditions. Only a tool list can be sent.')),
- ]);
- }),
+ ],);
+ },),
  EmbassyScopeField(
             controller: _proposeTools,
             errorText: _toolsError,

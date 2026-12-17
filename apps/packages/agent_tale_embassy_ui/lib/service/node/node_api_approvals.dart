@@ -9,13 +9,13 @@ extension NodeApprovalsApi on NodeApi {
   /// Paginated pending approvals (`GET /api/v1/approvals?page=&size=`,
   /// Officer only).
   Future<NodeResult<NodeApprovalPage>> approvals({
-    int page = 1,
+    String status='pending',int page = 1,
     int size = 20,
   }) =>
       send(
         'GET',
         '/api/v1/approvals',
-        query: {'page': '$page', 'size': '$size'},
+        query: {if(status!='pending')'status':status,'page': '$page', 'size': '$size'},
         parse: (j) => NodeApprovalPage.fromJson(
           NodeApi.map(j),
           fallbackPage: page,

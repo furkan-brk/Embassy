@@ -542,3 +542,14 @@ func (m *MockPorts) PutPolicy(ctx context.Context, actor string, body map[string
 func (m *MockPorts) DeletePolicy(ctx context.Context, actor string, id uint) (map[string]any, error) {
 	return map[string]any{"ok": true}, nil
 }
+
+func (m *MockPorts) Overview(context.Context) (map[string]any, error) { return map[string]any{}, nil }
+func (m *MockPorts) ListAssignments(context.Context) (map[string]any, error) {
+	return map[string]any{"assignments": []any{}}, nil
+}
+func (m *MockPorts) LinkCapabilities(context.Context, string) (map[string]any, error) {
+	return map[string]any{"link_scope_v2": false}, nil
+}
+func (m *MockPorts) TemplateWorkspace(context.Context, string, map[string]any) (map[string]any, error) {
+	return map[string]any{"items": []any{}}, nil
+}

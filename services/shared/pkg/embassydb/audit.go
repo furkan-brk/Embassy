@@ -275,7 +275,7 @@ func (l *AuditLog) Query(ctx context.Context, q embassyports.AuditFilter) ([]emb
 			if err != nil {
 				return nil, err
 			}
-			if q.MatchesObject(entry.PayloadRefs) {
+			if q.MatchesObject(entry.PayloadRefs) || strings.EqualFold(q.Object, entry.EntryHash) || strings.EqualFold(q.Object, entry.PrevHash) {
 				out = append(out, entry)
 				if len(out) == limit {
 					break

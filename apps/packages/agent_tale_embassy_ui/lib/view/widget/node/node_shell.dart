@@ -7,6 +7,8 @@ import '../../../model/node/node_links_jobs_models.dart';
 import '../../../model/node/node_models.dart';
 import '../../../service/node/node_event_stream.dart';
 import '../../../service/node/node_session.dart';
+import 'node_design.dart';
+import 'node_link_terms.dart';
 import 'node_live_status.dart';
 import 'node_role_labels.dart';
 import 'node_scope.dart';
@@ -32,7 +34,9 @@ const kNodePages = [
   NodePage('/runs', {NodeRole.operator, NodeRole.officer, NodeRole.auditor}),
   NodePage('/delivery', {NodeRole.operator, NodeRole.officer}),
   NodePage('/links-jobs', {NodeRole.operator, NodeRole.officer}),
-  NodePage('/audit', {
+  NodePage('/lore',{NodeRole.officer}),
+ NodePage('/terminal',{NodeRole.owner,NodeRole.operator}),
+ NodePage('/audit', {
     NodeRole.owner,
     NodeRole.operator,
     NodeRole.officer,
@@ -51,7 +55,7 @@ String nodePageLabel(BuildContext context, String path) {
     '/runs' => l.embassyNodeNavRuns,
     '/delivery' => l.embassyNodeNavDelivery,
     '/links-jobs' => l.embassyNodeNavLinksJobs,
-    '/audit' => l.embassyNodeNavAudit,
+    '/lore'=>'Lore','/terminal'=>embassyText(context,'Çoklu düğüm','Multi-node'),'/audit' => l.embassyNodeNavAudit,
     '/settings' => l.embassyNodeNavSettings,
     _ => path,
   };
@@ -121,7 +125,11 @@ class _NodeShellState extends State<NodeShell> {
 
   @override
   Widget build(BuildContext context) {
-    final location = widget.location;
+    return NodeDesign(child:Builder(builder:(context)=>LayoutBuilder(builder:(context,b)=>_layout(context, b.maxWidth/MediaQuery.textScalerOf(context).scale(1)))));
+ }
+
+ Widget _layout(BuildContext context,double available){
+ final location = widget.location;
     final trailing = widget.trailing;
     final child = widget.child;
     final scope = NodeScope.of(context);
@@ -144,7 +152,8 @@ class _NodeShellState extends State<NodeShell> {
     final c = context.colors;
     final who = '${shortAddress(s.address ?? '')} · '
         '${nodeRolesLabel(context, s.roles)}';
-    return Column(
+    final side=scope.routePrefix.isEmpty&&AppBreakpoints.isDesktop(available);
+ final body=Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
@@ -166,7 +175,10 @@ class _NodeShellState extends State<NodeShell> {
                         const EdgeInsets.symmetric(vertical: AppSpacing.x4),
                     child: Row(
                       children: [
-                        if (!compact) ...[
+                        if(side) ...[
+ Text(nodePageLabel(context,selected<0?'/dashboard':pages[selected].path),style:context.type.label),
+ const Gap(AppSpacing.x16),
+ ]else if (!compact) ...[
                           Text(
                             l.embassyNodeAppTitle,
                             style: context.type.eyebrow,
@@ -239,7 +251,7 @@ class _NodeShellState extends State<NodeShell> {
                       ],
                     ),
                   ),
-                  ValueListenableBuilder<int?>(
+                  if(!side) ValueListenableBuilder<int?>(
                     valueListenable: s.pendingJobCount,
                     builder: (context, count, _) => AppTabs(
                       revealSelected: true,
@@ -265,5 +277,39 @@ class _NodeShellState extends State<NodeShell> {
         Expanded(child: child),
       ],
     );
+ if(!side)return body;
+ final groups=[
+ ('',{'/dashboard':Icons.space_dashboard_outlined}),
+ (embassyText(context,'Sözleşmeler','Contracts'),{'/agreements':Icons.description_outlined,'/approvals':Icons.fact_check_outlined,'/delivery':Icons.outbox_outlined}),
+ (embassyText(context,'Yerel çalışma','Local work'),{'/tools':Icons.build_outlined,'/runs':Icons.play_circle_outline,'/lore':Icons.auto_stories_outlined}),
+ (embassyText(context,'Federasyon ve denetim','Federation & audit'),{'/links-jobs':Icons.hub_outlined,'/audit':Icons.history,'/terminal':Icons.terminal}),
+ (embassyText(context,'Düğüm','Node'),{'/settings':Icons.settings_outlined}),
+ ];
+ return Row(children:[
+ Container(width:236,decoration:BoxDecoration(color:c.surface,border:Border(right:BorderSide(color:c.hairline))),child:Column(children:[
+ Padding(padding:const EdgeInsets.all(AppSpacing.x20),child:Row(children:[
+ Icon(Icons.account_balance_outlined,color:c.primary),const Gap(AppSpacing.x12),Text('Embassy',style:context.type.h3),
+ ],),),
+ Padding(padding:const EdgeInsets.symmetric(horizontal:AppSpacing.x12),child:NodePanel(padding:AppSpacing.x12,child:Row(children:[
+ Icon(Icons.dns_outlined,color:c.textM,size:18),const Gap(AppSpacing.x8),
+ Expanded(child:Text(s.nodeAddress==null?s.api.baseUrl:shortAddress(s.nodeAddress!),overflow:TextOverflow.ellipsis,style:context.type.monoSmall.copyWith(fontFamily:'packages/agent_tale_embassy_ui/JetBrains'))),
+ ],),),),
+ Expanded(child:ValueListenableBuilder<int?>(valueListenable:s.pendingJobCount,builder:(context,count,_)=>ListView(padding:const EdgeInsets.all(AppSpacing.x12),children:[
+ for(final (name,items) in groups)if(pages.any((p)=>items.containsKey(p.path)))...[
+ if(name.isNotEmpty)Padding(padding:const EdgeInsets.fromLTRB(12,22,4,8),child:Text(name.toUpperCase(),style:context.type.micro)),
+ for(final item in items.entries)if(pages.any((p)=>p.path==item.key))
+ ListTile(shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(9)),contentPadding:const EdgeInsets.symmetric(horizontal:AppSpacing.x12),
+ selected:selected>=0 && pages[selected].path==item.key,selectedColor:c.primaryText,selectedTileColor:c.primary.withValues(alpha:0.09),
+ leading:Icon(item.value,size:19),minLeadingWidth:18,horizontalTitleGap:10,
+ title:Text(nodePageLabel(context,item.key),style:context.type.small.copyWith(fontWeight:FontWeight.w600,color:selected>=0&&pages[selected].path==item.key?c.primaryText:c.textB)),
+ trailing:item.key=='/links-jobs'&&pendingJobLabel(count)!=null?Text(pendingJobLabel(count)!):null,
+ onTap:()=>context.goNode(item.key),),
+ ],
+ ],),),),
+ Padding(padding:const EdgeInsets.all(AppSpacing.x16),child:Text(who,style:context.type.small)),
+ ],),),
+ Expanded(child:body),
+ ],);
+
   }
 }

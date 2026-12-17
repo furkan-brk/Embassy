@@ -11,6 +11,8 @@ import '../../../model/node/node_models.dart';
 import '../../../service/node/node_api_fed.dart';
 import '../../../service/node/node_event_stream.dart';
 import 'embassy_error_note.dart';
+import 'node_design.dart';
+import 'node_link_terms.dart';
 import 'node_role_labels.dart';
 import 'node_scope.dart';
 
@@ -287,6 +289,22 @@ class NodeTemplatesPanel extends StatefulWidget {
 
 class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
   List<NodeTemplate>? _list;
+ int _state=0;
+ final _drafts=<NodeTemplate>[],_archived=<NodeTemplate>[];
+ Future<void> _archive(NodeTemplate item)async{
+ final op=_state==2?'restore':'archived';
+ final result=await NodeScope.of(context).session.api.templateWorkspace({'operation':op,'templateId':item.templateId,'version':item.version});
+ if(!mounted)return;
+ if(result.ok){await _load();}else{setState(()=>_error=result.error);}
+ }
+ Future<void> _versions(NodeTemplate item)async{
+ final result=await NodeScope.of(context).session.api.templateVersions(item.templateId);
+ if(!mounted)return;
+ if(!result.ok){setState(()=>_error=result.error);return;}
+ await AppSheet.show<void>(context,builder:(ctx)=>AppSheet(title:item.name,child:Column(mainAxisSize:MainAxisSize.min,children:[
+ for(final version in result.data??<NodeTemplate>[])ListRow(title:'v${version.version} · ${version.name}',subtitle:version.templateHash),
+ ],),),);
+ }
   NodeError? _error;
 
   @override
@@ -296,7 +314,17 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
   }
 
   Future<void> _load() async {
-    final r = await NodeScope.of(context).session.api.templates();
+    final api=NodeScope.of(context).session.api;
+ final r=await api.templates();
+ final workspace=widget.canEdit?await api.templateWorkspace():null;
+ if(mounted&&workspace?.ok==true){
+ _drafts.clear();_archived.clear();
+ for(final entry in (workspace?.data?['items'] as List? ?? const [])){
+ if(entry is Map && entry['definition'] is Map<String,dynamic>){
+ (entry['state']=='draft'?_drafts:_archived).add(NodeTemplate.fromJson(entry['definition'] as Map<String,dynamic>));
+ }
+ }
+ }
     if (!mounted) return;
     setState(() {
       _error = r.error;
@@ -315,17 +343,22 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
         child: NodeTemplateEditor(base: base),
       ),
     );
-    if (saved != null && mounted) await _load();
+    if (saved != null && mounted){_state=saved.version==0?1:0;await _load();}
   }
 
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final list = _list;
+    final list=switch(_state){1=>_drafts,2=>_archived,_=>_list};
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_error != null) EmbassyErrorNote(_error!, onRetry: _load),
+        if(widget.canEdit)AppTabs(tabs:[
+        AppTab(label:embassyText(context,'Yayında','Published')),
+        AppTab(label:embassyText(context,'Taslaklar','Drafts')),
+        AppTab(label:embassyText(context,'Arşiv','Archive')),
+        ],selected:_state,onChanged:(i)=>setState(()=>_state=i),),
         ModuleSection(
           label: l.embassyAgrTabTemplates,
           topGap: AppSpacing.x16,
@@ -345,12 +378,12 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         for (final t in list)
-                          ListRow(
+ Padding(padding:const EdgeInsets.only(bottom:AppSpacing.x12),child:NodePanel(child:ListRow(
                             adaptiveTrailing: true,
                             title: t.name,
                             subtitle: [
                               t.templateId,
-                              l.embassyTplVersion(t.version),
+                              if(_state!=1) l.embassyTplVersion(t.version),
                               t.format.toUpperCase(),
                               shortAddress(t.templateHash),
                             ].join(' · '),
@@ -358,7 +391,9 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
                               spacing: AppSpacing.x8,
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                StatusPill(
+                                if(_state!=1)TextLinkButton(label:embassyText(context,'Sürümler','Versions'),onPressed:()=>_versions(t)),
+ if(widget.canEdit&&_state!=1)TextLinkButton(label:_state==2?embassyText(context,'Geri yükle','Restore'):embassyText(context,'Arşivle','Archive'),onPressed:()=>_archive(t)),
+ if(_state!=1)StatusPill(
                                   label: t.hashVerified
                                       ? l.embassyTplHashOk
                                       : l.embassyTplHashBad,
@@ -368,12 +403,12 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
                                 ),
                                 if (widget.canEdit)
                                   TextLinkButton(
-                                    label: l.embassyTplNewVersion,
+                                    label:_state==1?embassyText(context,'Düzenle','Edit'): l.embassyTplNewVersion,
                                     onPressed: () => _edit(t),
                                   ),
                               ],
                             ),
-                          ),
+                          ),),),
                       ],
                     ),
         ),
@@ -465,7 +500,8 @@ class _NodeTemplateEditorState extends State<NodeTemplateEditor> {
     }
   }
 
-  Future<void> _save() async {
+  String? _preview;
+ Future<void> _save([String op='publish']) async {
     _badJson = false;
     final schema = _format == 'json' ? _json(_schema.text) : null;
     final example = _format == 'json' ? _json(_example.text) : null;
@@ -486,7 +522,13 @@ class _NodeTemplateEditorState extends State<NodeTemplateEditor> {
       _saving = true;
       _error = null;
     });
-    final r = await NodeScope.of(context).session.api.saveTemplate(
+    if(op!='publish'){
+ final res=await NodeScope.of(context).session.api.templateWorkspace({...def,'operation':op,if(op=='preview')'example':_format=='csv'?_example.text:example});
+ if(!mounted)return;
+ if(res.ok&&op=='draft'){Navigator.of(context).pop(NodeTemplate.fromJson(def));return;}
+ setState((){_error=res.error;_saving=false;_preview=res.data?['templateHash'] as String?;});return;
+ }
+ final r = await NodeScope.of(context).session.api.saveTemplate(
           def,
           example: _format == 'csv' && _example.text.trim().isNotEmpty
               ? _example.text
@@ -564,7 +606,12 @@ class _NodeTemplateEditorState extends State<NodeTemplateEditor> {
             maxLines: 8,
             minLines: 3,
           ),
-          if (_badJson) InlineNote(l.embassyTplBadJson, tone: NoteTone.error),
+          if(_preview!=null)SelectableText(_preview!,style:context.type.monoSmall),
+ Wrap(spacing:AppSpacing.x12,children:[
+ TextLinkButton(label:embassyText(context,'Taslak kaydet','Save draft'),onPressed:_saving?null:()=>_save('draft')),
+ TextLinkButton(label:embassyText(context,'Örneği doğrula ve özeti göster','Validate example and preview hash'),onPressed:_saving?null:()=>_save('preview')),
+ ],),
+ if (_badJson) InlineNote(l.embassyTplBadJson, tone: NoteTone.error),
           if (_error != null) EmbassyErrorNote(_error!),
           const Gap(AppSpacing.x16),
           PrimaryButton(
