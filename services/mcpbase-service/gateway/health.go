@@ -134,6 +134,7 @@ type HealthMonitor struct {
 	recoveryHysteresis int
 	audit              AuditSink
 	push               PushAlertSink
+	latency            map[string]int64
 	trackers           map[string]*componentTracker
 	lastCheckedAt      time.Time
 	nowFunc            func() time.Time
@@ -235,13 +236,22 @@ func (hm *HealthMonitor) ProbeOnce(ctx context.Context) NodeHealthReport {
 		ctx = context.Background()
 	}
 
+	latency := map[string]int64{}
+	probe := func(ctx context.Context, key string, fn ComponentProbeFunc) HealthStatus {
+		start := time.Now()
+		status := hm.runProbe(ctx, key, fn)
+		if fn != nil && status != HealthStatusDisabled {
+			latency[key] = time.Since(start).Milliseconds()
+		}
+		return status
+	}
 	results := map[string]HealthStatus{
-		ComponentDB:          hm.runProbe(ctx, ComponentDB, hm.probes.DB),
-		ComponentRPC:         hm.runProbe(ctx, ComponentRPC, hm.probes.RPC),
-		ComponentLLM:         hm.runProbe(ctx, ComponentLLM, hm.probes.LLM),
-		ComponentPeers:       hm.runProbe(ctx, ComponentPeers, hm.probes.Peers),
-		ComponentChainWorker: hm.runProbe(ctx, ComponentChainWorker, hm.probes.ChainWorker),
-		ComponentListenerLag: hm.runProbe(ctx, ComponentListenerLag, hm.probes.ListenerLag),
+		ComponentDB:          probe(ctx, ComponentDB, hm.probes.DB),
+		ComponentRPC:         probe(ctx, ComponentRPC, hm.probes.RPC),
+		ComponentLLM:         probe(ctx, ComponentLLM, hm.probes.LLM),
+		ComponentPeers:       probe(ctx, ComponentPeers, hm.probes.Peers),
+		ComponentChainWorker: probe(ctx, ComponentChainWorker, hm.probes.ChainWorker),
+		ComponentListenerLag: probe(ctx, ComponentListenerLag, hm.probes.ListenerLag),
 	}
 
 	type transition struct {
@@ -255,6 +265,7 @@ func (hm *HealthMonitor) ProbeOnce(ctx context.Context) NodeHealthReport {
 	hm.mu.Lock()
 	now := hm.nowFunc().UTC()
 	hm.lastCheckedAt = now
+	hm.latency = latency
 
 	for _, comp := range monitoredComponentOrder {
 		st := results[comp]
@@ -406,4 +417,15 @@ func (hm *HealthMonitor) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, hm.Snapshot())
+}
+
+// Latencies is included only in the authenticated node overview.
+func (hm *HealthMonitor) Latencies() map[string]int64 {
+	hm.mu.Lock()
+	defer hm.mu.Unlock()
+	out := make(map[string]int64, len(hm.latency))
+	for k, v := range hm.latency {
+		out[k] = v
+	}
+	return out
 }

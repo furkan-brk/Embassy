@@ -75,10 +75,12 @@ Widget buildNodeScreen(NodeDestination destination, GoRouterState state) {
   return switch (destination) {
     NodeDestination.login => const NodeLoginScreen(),
     NodeDestination.setup => const NodeSetupScreen(),
-    NodeDestination.terminal=>const NodeTerminalScreen(),NodeDestination.lore=>const NodeLoreScreen(),NodeDestination.dashboard => const NodeDashboardScreen(),
+    NodeDestination.terminal => const NodeTerminalScreen(),
+    NodeDestination.lore => const NodeLoreScreen(),
+    NodeDestination.dashboard => const NodeDashboardScreen(),
     NodeDestination.tools => const NodeToolsScreen(),
-    NodeDestination.approvals =>
-      NodeApprovalsScreen(initialStatus:status,initialPage: page > 0 ? page : 1),
+    NodeDestination.approvals => NodeApprovalsScreen(
+        initialStatus: status, initialPage: page > 0 ? page : 1),
     NodeDestination.approval =>
       NodeApprovalDetailScreen(key: ValueKey(id), id: id),
     NodeDestination.audit => const NodeAuditScreen(),
@@ -128,7 +130,7 @@ GoRouter buildNodeRouter(NodeSession session) => GoRouter(
         GoRoute(path: '/', redirect: (_, __) => '/login'),
         ShellRoute(
           builder: (_, state, child) => switch (state.uri.path) {
-            '/login' || '/setup' => NodeDesign(child:child),
+            '/login' || '/setup' => NodeDesign(child: child),
             final path => NodeShell(location: path, child: child),
           },
           routes: nodeRoutes(screen: buildNodeScreen),

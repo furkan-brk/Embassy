@@ -149,20 +149,27 @@ class EmbassyJob {
 // ── Links ───────────────────────────────────────────────────────────────────
 
 class LinkTerms {
- const LinkTerms(this.callsPerHour,this.validUntil);
- final int callsPerHour;
- final DateTime validUntil;
- bool get expired=>!DateTime.now().isBefore(validUntil);
- Map<String,dynamic> toJson()=>{'v':2,'callsPerHour':callsPerHour,'validUntil':validUntil.millisecondsSinceEpoch~/1000};
- static LinkTerms? parse(dynamic j){
- if(j is! Map || j['v']!=2)return null;
- return LinkTerms(_i(j['callsPerHour']),DateTime.fromMillisecondsSinceEpoch(_i(j['validUntil'])*1000,isUtc:true));
- }
+  const LinkTerms(this.callsPerHour, this.validUntil);
+  final int callsPerHour;
+  final DateTime validUntil;
+  bool get expired => !DateTime.now().isBefore(validUntil);
+  Map<String, dynamic> toJson() => {
+        'v': 2,
+        'callsPerHour': callsPerHour,
+        'validUntil': validUntil.millisecondsSinceEpoch ~/ 1000
+      };
+  static LinkTerms? parse(dynamic j) {
+    if (j is! Map || j['v'] != 2) return null;
+    return LinkTerms(
+        _i(j['callsPerHour']),
+        DateTime.fromMillisecondsSinceEpoch(_i(j['validUntil']) * 1000,
+            isUtc: true));
+  }
 }
 
 class EmbassyLink {
- final LinkTerms? pendingTerms,agreedTerms;
- final int? remaining,nextAt;
+  final LinkTerms? pendingTerms, agreedTerms;
+  final int? remaining, nextAt;
   final int id;
   final String from;
   final String to;
@@ -186,7 +193,11 @@ class EmbassyLink {
   final List<String>? effectiveTools;
   final DateTime? updatedAt;
 
-  const EmbassyLink({this.pendingTerms,this.agreedTerms,this.remaining,this.nextAt,
+  const EmbassyLink({
+    this.pendingTerms,
+    this.agreedTerms,
+    this.remaining,
+    this.nextAt,
     this.id = 0,
     this.from = '',
     this.to = '',
@@ -221,7 +232,11 @@ class EmbassyLink {
         pendingScopeHash: _s(j['pending_scope_hash']),
         agreedScopeHash: _s(j['agreed_scope_hash']),
         grantScopeHash: _s(j['grant_scope_hash']),
-        pendingTerms:LinkTerms.parse(j["pending_terms"]),agreedTerms:LinkTerms.parse(j["agreed_terms"]),remaining:j["remaining"] as int?,nextAt:j["next_at"] as int?,pendingTools: _sl(j['pending_tools']),
+        pendingTerms: LinkTerms.parse(j["pending_terms"]),
+        agreedTerms: LinkTerms.parse(j["agreed_terms"]),
+        remaining: j["remaining"] as int?,
+        nextAt: j["next_at"] as int?,
+        pendingTools: _sl(j['pending_tools']),
         agreedTools: _sl(j['agreed_tools']),
         grantTools: _sl(j['grant_tools']),
         effectiveTools: _sl(j['effective_tools']),

@@ -22,13 +22,14 @@ bool isApprovalEvent(NodeEvent e) =>
 class NodeApprovalsScreen extends StatefulWidget {
   const NodeApprovalsScreen({
     super.key,
-    this.pageSize = 20,this.initialStatus='',
+    this.pageSize = 20,
+    this.initialStatus = '',
     this.initialPage = 1,
     this.showPairDeviceAction = true,
     this.refreshTrigger,
   });
   final String initialStatus;
- final int pageSize;
+  final int pageSize;
   final int initialPage;
 
   /// Displays the "Pair mobile device" QR dialog action for Officers on the
@@ -49,10 +50,14 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
   bool _loading = false;
   late int _currentPage = widget.initialPage;
   int _request = 0;
- static const statuses=['pending','approved','rejected'];
- late String _status=statuses.contains(widget.initialStatus)?widget.initialStatus:'pending';
-  Map<String, String> get _filters =>
-      {if(_status!='pending')'status':_status,if (_currentPage > 1) 'page': '$_currentPage'};
+  static const statuses = ['pending', 'approved', 'rejected'];
+  late String _status = statuses.contains(widget.initialStatus)
+      ? widget.initialStatus
+      : 'pending';
+  Map<String, String> get _filters => {
+        if (_status != 'pending') 'status': _status,
+        if (_currentPage > 1) 'page': '$_currentPage'
+      };
 
   void _selectPage(int page) {
     _load(page);
@@ -75,9 +80,15 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
   @override
   void didUpdateWidget(covariant NodeApprovalsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if(widget.initialStatus!=oldWidget.initialStatus && (widget.initialStatus.isEmpty?'pending':widget.initialStatus)!=_status){
- _status=statuses.contains(widget.initialStatus)?widget.initialStatus:'pending';_page=null;_load(widget.initialPage);
- }else if (widget.initialPage != oldWidget.initialPage &&
+    if (widget.initialStatus != oldWidget.initialStatus &&
+        (widget.initialStatus.isEmpty ? 'pending' : widget.initialStatus) !=
+            _status) {
+      _status = statuses.contains(widget.initialStatus)
+          ? widget.initialStatus
+          : 'pending';
+      _page = null;
+      _load(widget.initialPage);
+    } else if (widget.initialPage != oldWidget.initialPage &&
         widget.initialPage != _currentPage &&
         _isOfficer(context)) {
       _load(widget.initialPage);
@@ -123,7 +134,7 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
     final r = await NodeScope.of(context)
         .session
         .api
-        .approvals(status:_status,page: page, size: widget.pageSize);
+        .approvals(status: _status, page: page, size: widget.pageSize);
     if (!mounted || request != _request) return;
     if (r.ok &&
         page > 1 &&
@@ -190,10 +201,21 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
               ),
             ],
           ),
-          if(widget.showPairDeviceAction) AppTabs(tabs:[
- AppTab(label:embassyText(context,'Bekleyen','Pending')),AppTab(label:embassyText(context,'Onaylanan','Approved')),AppTab(label:embassyText(context,'Reddedilen','Rejected')),
- ],selected:statuses.indexOf(_status),onChanged:(i){_status=statuses[i];_page=null;_selectPage(1);},),
- if (widget.showPairDeviceAction) ...[
+          if (widget.showPairDeviceAction)
+            AppTabs(
+              tabs: [
+                AppTab(label: embassyText(context, 'Bekleyen', 'Pending')),
+                AppTab(label: embassyText(context, 'Onaylanan', 'Approved')),
+                AppTab(label: embassyText(context, 'Reddedilen', 'Rejected')),
+              ],
+              selected: statuses.indexOf(_status),
+              onChanged: (i) {
+                _status = statuses[i];
+                _page = null;
+                _selectPage(1);
+              },
+            ),
+          if (widget.showPairDeviceAction) ...[
             Wrap(
               spacing: AppSpacing.x8,
               runSpacing: AppSpacing.x8,
@@ -218,7 +240,9 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
             ModuleStateView(
               kind: ModuleStateKind.empty,
               eyebrow: l.embassyNodeNavApprovals,
-              message: _status=='pending'?l.embassyAppQueueEmpty:l.embassyNodeFilteredEmpty,
+              message: _status == 'pending'
+                  ? l.embassyAppQueueEmpty
+                  : l.embassyNodeFilteredEmpty,
             )
           else if (page != null) ...[
             for (final report in page.items)

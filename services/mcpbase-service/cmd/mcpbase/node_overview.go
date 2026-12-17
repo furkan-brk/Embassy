@@ -11,6 +11,9 @@ func (p *dashboardNodePort) Overview(ctx context.Context) (map[string]any, error
 	start := time.Now()
 	n := p.node
 	out := map[string]any{}
+	if p.health != nil {
+		out["latency_ms"] = p.health.Latencies()
+	}
 	if n.db != nil && n.fed != nil {
 		var active, received, disputes int64
 		db := n.db.WithContext(ctx)

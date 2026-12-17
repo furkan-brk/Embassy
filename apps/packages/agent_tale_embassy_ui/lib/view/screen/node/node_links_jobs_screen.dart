@@ -46,18 +46,31 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
   // Links state
   EmbassyLinks? _links;
   NodeError? _linksError;
-  final _termsKey=GlobalKey<LinkTermsEditorState>();
- String _checkedPeer='';
- Map<String,dynamic>? _capabilities;
- bool _checking=false;
- Future<void> _checkPeer()async{
- final peer=_proposePeer.text.trim();
- if(!isPeerAddress(peer)){setState(()=>_peerError=context.l10n.embassyAddressInvalid);return;}
- setState((){_checking=true;_peerError=null;});
- final result=await NodeScope.of(context).session.api.linkCapabilities(peer);
- if(mounted)setState((){_checking=false;_checkedPeer=peer;_capabilities=result.data;});
- }
- final _proposePeer = TextEditingController();
+  final _termsKey = GlobalKey<LinkTermsEditorState>();
+  String _checkedPeer = '';
+  Map<String, dynamic>? _capabilities;
+  bool _checking = false;
+  Future<void> _checkPeer() async {
+    final peer = _proposePeer.text.trim();
+    if (!isPeerAddress(peer)) {
+      setState(() => _peerError = context.l10n.embassyAddressInvalid);
+      return;
+    }
+    setState(() {
+      _checking = true;
+      _peerError = null;
+    });
+    final result =
+        await NodeScope.of(context).session.api.linkCapabilities(peer);
+    if (mounted)
+      setState(() {
+        _checking = false;
+        _checkedPeer = peer;
+        _capabilities = result.data;
+      });
+  }
+
+  final _proposePeer = TextEditingController();
   final _proposeTools = TextEditingController();
   String? _peerError;
   String? _toolsError;
@@ -302,21 +315,23 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
       _linksNotice = '';
     });
     if (_peerError != null || _toolsError != null) return;
-    final editor=_termsKey.currentState;
- if(editor!=null && !editor.validate())return;
- final terms=editor?.terms;
- if(terms!=null && peer!=_checkedPeer)return;
- setState(() => _proposing = true);
+    final editor = _termsKey.currentState;
+    if (editor != null && !editor.validate()) return;
+    final terms = editor?.terms;
+    if (terms != null && peer != _checkedPeer) return;
+    setState(() => _proposing = true);
     final res = await NodeScope.of(context)
         .session
         .api
-        .createLink(peer: peer, tools: scope.tools,terms:terms);
+        .createLink(peer: peer, tools: scope.tools, terms: terms);
     if (!mounted) return;
     setState(() {
       _proposing = false;
       _linksError = res.error;
       if (res.ok) {
-        _checkedPeer='';_capabilities=null;_proposePeer.clear();
+        _checkedPeer = '';
+        _capabilities = null;
+        _proposePeer.clear();
         _proposeTools.clear();
         _linksNotice = (res.data?.pending ?? false)
             ? l.embassyPendingOnChain
@@ -373,7 +388,8 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
       return;
     }
 
-    final choice = await showAppDialog<({List<String> tools, String kind, LinkTerms? terms})>(
+    final choice = await showAppDialog<
+        ({List<String> tools, String kind, LinkTerms? terms})>(
       context: context,
       builder: (_) => NodeLinkScopeDialog(link: link, action: action),
     );
@@ -389,7 +405,8 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
         : action == LinkAction.grant
             ? await api.grantLink(peer: link.peer, tools: tools)
             : await api.decideLink(
-                peer: link.peer,terms:choice.terms,
+                peer: link.peer,
+                terms: choice.terms,
                 decision: linkDecisionWire(action),
                 tools: tools,
                 direction: link.direction,
@@ -567,22 +584,48 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
             enabled: !_proposing,
           ),
           const Gap(AppSpacing.x12),
-ValueListenableBuilder<TextEditingValue>(valueListenable:_proposePeer,builder:(context,value,_){
- final peer=value.text.trim();
- final checked=peer.isNotEmpty && peer==_checkedPeer;
- return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
- TextLinkButton(label:embassyText(context,'Paylaşılabilir araçları ve kota desteğini kontrol et','Check available tools and quota support'),onPressed:_checking||_proposing?null:_checkPeer),
- if(checked && _capabilities?['link_scope_v2']==true)...[
- Wrap(spacing:AppSpacing.x8,children:[for(final tool in (_capabilities?['tools'] as List? ?? []).whereType<String>())
- ActionChip(label:Text(tool),onPressed:(){
- final list=parseScopeList(_proposeTools.text).tools;
- _proposeTools.text={...list,tool}.join('\n');
- },),],),
- LinkTermsEditor(key:_termsKey),
- ]else if(checked) InlineNote(embassyText(context,'Koşullu bağlantı desteği doğrulanamadı. Yalnızca araç listesi gönderilebilir.','Could not verify support for conditions. Only a tool list can be sent.')),
- ],);
- },),
- EmbassyScopeField(
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _proposePeer,
+            builder: (context, value, _) {
+              final peer = value.text.trim();
+              final checked = peer.isNotEmpty && peer == _checkedPeer;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextLinkButton(
+                      label: embassyText(
+                          context,
+                          'Paylaşılabilir araçları ve kota desteğini kontrol et',
+                          'Check available tools and quota support'),
+                      onPressed: _checking || _proposing ? null : _checkPeer),
+                  if (checked && _capabilities?['link_scope_v2'] == true) ...[
+                    Wrap(
+                      spacing: AppSpacing.x8,
+                      children: [
+                        for (final tool
+                            in (_capabilities?['tools'] as List? ?? [])
+                                .whereType<String>())
+                          ActionChip(
+                            label: Text(tool),
+                            onPressed: () {
+                              final list =
+                                  parseScopeList(_proposeTools.text).tools;
+                              _proposeTools.text = {...list, tool}.join('\n');
+                            },
+                          ),
+                      ],
+                    ),
+                    LinkTermsEditor(key: _termsKey),
+                  ] else if (checked)
+                    InlineNote(embassyText(
+                        context,
+                        'Koşullu bağlantı desteği doğrulanamadı. Yalnızca araç listesi gönderilebilir.',
+                        'Could not verify support for conditions. Only a tool list can be sent.')),
+                ],
+              );
+            },
+          ),
+          EmbassyScopeField(
             controller: _proposeTools,
             errorText: _toolsError,
             enabled: !_proposing,

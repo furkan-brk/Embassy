@@ -212,7 +212,7 @@ func (n *nodeAPI) startJobs(ctx context.Context, cs *chainSetup, self common.Add
 	var runner embassyjobs.LocalToolRunner = gateRunner{gate: n.gate}
 	acts := &embassyjobs.Activities{DB: n.db, Blobs: store, KEK: kek, Self: self, ChainID: chainID, JobsContract: contract,
 		Guard: netguard.New(cidrs), HTTPClient: hc, InboundTTL: ttl,
-		Scopes: &embassyjobs.DBScopeProvider{DB: n.db}, Policy: &embassyjobs.DBPolicy{DB: n.db}, Limiter: embassyjobs.AllowAll{},
+		Scopes: &embassyjobs.DBScopeProvider{DB: n.db}, Policy: &embassyjobs.DBPolicy{DB: n.db}, Limiter: &embassyjobs.DBLimiter{DB: n.db, RPM: jobLimit("EMBASSY_LINK_RPM", 30), MaxOpenPerPeer: jobLimit("EMBASSY_MAX_OPEN_PER_PEER", 8), MaxOpenTotal: jobLimit("EMBASSY_MAX_OPEN_INBOUND", 64), BytesPerHour: int64(jobLimit("EMBASSY_PEER_BYTES_PER_HOUR", 256<<20))},
 		Runner: runner, Keys: vaultJobKeys{n: n, self: self, reg: cs.reader},
 		Settings: embassyjobs.Settings{Self: self.Hex(), OpenTimeout: envDuration("EMBASSY_JOB_OPEN_TIMEOUT", 30*time.Minute),
 			JobTimeout: envDuration("EMBASSY_JOB_TIMEOUT", 2*time.Hour), ApprovalTimeout: envDuration("EMBASSY_JOB_APPROVAL_TIMEOUT", 24*time.Hour)}}
@@ -343,7 +343,7 @@ func scopeList(db *gorm.DB) func(ctx context.Context, from, to, hash string) ([]
 }
 
 func (n *nodeAPI) linkCatalog(ctx context.Context, caller common.Address) ([]string, bool) {
-	if n.jobs == nil || n.gate == nil || n.gate.Catalog == nil {
+	if n.jobs == nil {
 		return nil, false
 	}
 	peer, err := n.fed.Peer(ctx, caller.Hex())
@@ -372,4 +372,12 @@ func (n *nodeAPI) scopeDocument(ctx context.Context, from, to, hash string) json
 		return nil
 	}
 	return json.RawMessage(r.ToolsJSON)
+}
+
+func jobLimit(name string, fallback int) int {
+	n, err := strconv.Atoi(os.Getenv(name))
+	if err != nil || n < 0 {
+		return fallback
+	}
+	return n
 }

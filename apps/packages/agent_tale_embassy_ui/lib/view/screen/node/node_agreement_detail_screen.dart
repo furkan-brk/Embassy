@@ -15,7 +15,8 @@ import '../../widget/node/node_run_widgets.dart';
 import '../../widget/node/node_scope.dart';
 
 class NodeAgreementDetailScreen extends StatefulWidget {
-  final VoidCallback? onClose;const NodeAgreementDetailScreen({super.key,required this.id,this.onClose});
+  final VoidCallback? onClose;
+  const NodeAgreementDetailScreen({super.key, required this.id, this.onClose});
   final String id;
 
   @override
@@ -166,8 +167,8 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
               eyebrow: l.embassyNodeAppTitle,
               title: l.embassyNodeNavAgreements,
               backLabel: l.embassyNodeNavAgreements,
-              onBack: widget.onClose?? () =>
-                  context.backToNodeList('/agreements', const ['status']),
+              onBack: widget.onClose ??
+                  () => context.backToNodeList('/agreements', const ['status']),
             ),
             _error != null
                 ? EmbassyErrorNote(_error!, onRetry: _load)
@@ -193,8 +194,8 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
         children: [
           ModulePageHeader(
             backLabel: l.embassyNodeNavAgreements,
-            onBack: widget.onClose?? () =>
-                context.backToNodeList('/agreements', const ['status']),
+            onBack: widget.onClose ??
+                () => context.backToNodeList('/agreements', const ['status']),
             eyebrow: l.embassyNodeNavAgreements,
             title: shortAddress(a.counterparty),
             subtitle: a.isProvider

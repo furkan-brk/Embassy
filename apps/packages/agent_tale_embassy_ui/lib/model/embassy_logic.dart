@@ -116,8 +116,9 @@ const defaultRejectReason = 5;
 // ── Links ───────────────────────────────────────────────────────────────────
 
 /// Remote nodes a job can be sent to: our outbound links that are Active.
-List<EmbassyLink> sendableLinks(Iterable<EmbassyLink> links) =>
-    links.where((l) => l.isOut && l.isActive).toList(growable: false);
+List<EmbassyLink> sendableLinks(Iterable<EmbassyLink> links) => links
+    .where((l) => l.isOut && l.isActive && l.agreedTerms?.expired != true)
+    .toList(growable: false);
 
 enum LinkAction {
   accept,

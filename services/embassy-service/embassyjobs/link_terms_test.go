@@ -68,3 +68,43 @@ func TestRollingAcceptance(t *testing.T) {
 	now = expiry
 	check(job("5", 2), chain.ReasonLink)
 }
+
+func TestTwoNodesNegotiateTerms(t *testing.T) {
+	ctx := context.Background()
+	a, b := &LinksService{DB: testutil.NewTestDB(t), Self: selfA, Chain: &recChain{}}, &LinksService{DB: testutil.NewTestDB(t), Self: peerB, Chain: &recChain{}}
+	req := LinkRequest{Tools: []string{"erp/read"}, Terms: &LinkTerms{V: 2, CallsPerHour: 60, ValidUntil: time.Now().Add(time.Hour).Unix()}}
+	proposed, err := a.Do(ctx, "operator", chaintq.LinkOpPropose, peerB.Hex(), req)
+	require.NoError(t, err)
+	req.Terms.Tools = req.Tools
+	_, h, err := req.Terms.Canonical()
+	require.NoError(t, err)
+	require.Equal(t, chaintq.HashHex(h), proposed.ScopeHash)
+	data, _ := hashArgs.Pack(h)
+	for _, node := range []*LinksService{a, b} {
+		require.NoError(t, chaintq.RecordLinkEvents(node.DB, node.Self)(ctx, linkLog(chain.TopicLinkProposed, selfA, peerB, 1, data)))
+	}
+	_, err = b.Do(ctx, "operator", chaintq.LinkOpAccept, selfA.Hex(), LinkRequest{Tools: req.Tools})
+	require.Error(t, err, "v1 acceptance cannot drop the agreed conditions")
+	req.Terms.CallsPerHour = 12
+	_, err = b.Do(ctx, "operator", chaintq.LinkOpAccept, selfA.Hex(), req)
+	require.Error(t, err)
+	_, err = b.Do(ctx, "operator", chaintq.LinkOpCounter, selfA.Hex(), req)
+	require.NoError(t, err)
+	_, h, err = req.Terms.Canonical()
+	require.NoError(t, err)
+	data, _ = hashArgs.Pack(h)
+	for _, node := range []*LinksService{a, b} {
+		require.NoError(t, chaintq.RecordLinkEvents(node.DB, node.Self)(ctx, linkLog(chain.TopicLinkCountered, selfA, peerB, 2, data)))
+	}
+	_, err = a.Do(ctx, "operator", chaintq.LinkOpAcceptCounter, peerB.Hex(), req)
+	require.NoError(t, err)
+	data, _ = activatedArgs.Pack(h, uint32(1))
+	for _, node := range []*LinksService{a, b} {
+		require.NoError(t, chaintq.RecordLinkEvents(node.DB, node.Self)(ctx, linkLog(chain.TopicLinkActivated, selfA, peerB, 3, data)))
+		views, err := node.List(ctx)
+		require.NoError(t, err)
+		require.Len(t, views, 1)
+		require.Equal(t, req.Terms, views[0].AgreedTerms)
+		require.Equal(t, req.Tools, views[0].EffectiveTools)
+	}
+}

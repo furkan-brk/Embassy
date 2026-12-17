@@ -495,18 +495,30 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
             title: l.embassyNodeNavDelivery,
             subtitle: l.embassyDlvLede,
           ),
-if(_tab==0 && _outbox?.isNotEmpty==true)NodeMetrics({
- embassyText(context,'Teslim edilen','Delivered'):_outbox!.where((r)=>r.status=='delivered').length,
- embassyText(context,'Bekleyen','Pending'):_outbox!.where((r)=>r.status=='pending'||r.status=='delivering').length,
- embassyText(context,'Tekrar deneme','Retries'):_outbox!.fold<int>(0,(n,r)=>n+(r.attempts>1?r.attempts-1:0)),
- embassyText(context,'Başarısız','Failed'):_outbox!.where((r)=>r.status=='dead').length,
- }),
- if(_tab==1 && _inbound?.isNotEmpty==true)NodeMetrics({
- embassyText(context,'Alınan','Received'):_inbound!.length,
- embassyText(context,'Doğrulanan','Verified'):_inbound!.where((r)=>r.isVerified).length,
- embassyText(context,'İtiraz','Disputes'):_inbound!.where((r)=>r.isDisputed||r.hasManualDispute).length,
- 'Lore':_inbound!.where((r)=>r.inLore).length,
- }),
+          if (_tab == 0 && _outbox?.isNotEmpty == true)
+            NodeMetrics({
+              embassyText(context, 'Teslim edilen', 'Delivered'):
+                  _outbox!.where((r) => r.status == 'delivered').length,
+              embassyText(context, 'Bekleyen', 'Pending'): _outbox!
+                  .where(
+                      (r) => r.status == 'pending' || r.status == 'delivering')
+                  .length,
+              embassyText(context, 'Tekrar deneme', 'Retries'): _outbox!
+                  .fold<int>(
+                      0, (n, r) => n + (r.attempts > 1 ? r.attempts - 1 : 0)),
+              embassyText(context, 'Başarısız', 'Failed'):
+                  _outbox!.where((r) => r.status == 'dead').length,
+            }),
+          if (_tab == 1 && _inbound?.isNotEmpty == true)
+            NodeMetrics({
+              embassyText(context, 'Alınan', 'Received'): _inbound!.length,
+              embassyText(context, 'Doğrulanan', 'Verified'):
+                  _inbound!.where((r) => r.isVerified).length,
+              embassyText(context, 'İtiraz', 'Disputes'): _inbound!
+                  .where((r) => r.isDisputed || r.hasManualDispute)
+                  .length,
+              'Lore': _inbound!.where((r) => r.inLore).length,
+            }),
           AppTabs(
             revealSelected: true,
             tabs: [

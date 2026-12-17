@@ -76,7 +76,9 @@ List<GoRoute> nodeRoutes({
   return [
     route('/login', NodeDestination.login),
     route('/setup', NodeDestination.setup),
-    route('/dashboard', NodeDestination.dashboard),route('/terminal',NodeDestination.terminal),route('/lore',NodeDestination.lore),
+    route('/dashboard', NodeDestination.dashboard),
+    route('/terminal', NodeDestination.terminal),
+    route('/lore', NodeDestination.lore),
     route('/tools', NodeDestination.tools),
     route('/approvals', NodeDestination.approvals, [
       route(':id', NodeDestination.approval),

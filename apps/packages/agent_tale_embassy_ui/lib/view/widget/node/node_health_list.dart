@@ -12,7 +12,9 @@ Color nodeHealthColor(AppColors c, NodeHealthState s) => switch (s) {
 
 /// One row per `/health` component with its state.
 class NodeHealthList extends StatelessWidget {
-  const NodeHealthList({super.key, required this.health});
+  const NodeHealthList(
+      {super.key, required this.health, this.latency = const {}});
+  final Map<String, dynamic> latency;
   final NodeHealth health;
 
   @override
@@ -25,16 +27,23 @@ class NodeHealthList extends StatelessWidget {
         for (final e in health.components.entries)
           ListRow(
             dense: true,
-            trailing: StatusPill(
-              label: switch (e.value) {
-                NodeHealthState.ok => l.embassyHealthOk,
-                NodeHealthState.degraded => l.embassyHealthDegraded,
-                NodeHealthState.down => l.embassyHealthDown,
-                NodeHealthState.disabled => l.embassyHealthDisabled,
-                NodeHealthState.unknown => l.embassyHealthUnknown,
-              },
-              color: nodeHealthColor(c, e.value),
-            ),
+            trailing: Wrap(
+                spacing: AppSpacing.x8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (latency[e.key] != null)
+                    Text("${latency[e.key]} ms", style: context.type.monoSmall),
+                  StatusPill(
+                    label: switch (e.value) {
+                      NodeHealthState.ok => l.embassyHealthOk,
+                      NodeHealthState.degraded => l.embassyHealthDegraded,
+                      NodeHealthState.down => l.embassyHealthDown,
+                      NodeHealthState.disabled => l.embassyHealthDisabled,
+                      NodeHealthState.unknown => l.embassyHealthUnknown,
+                    },
+                    color: nodeHealthColor(c, e.value),
+                  ),
+                ]),
             child: Text(
               switch (e.key) {
                 'db' => l.embassyHealthDb,
