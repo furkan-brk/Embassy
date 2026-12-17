@@ -25,6 +25,16 @@ class NodeHealthList extends StatelessWidget {
         for (final e in health.components.entries)
           ListRow(
             dense: true,
+            trailing: StatusPill(
+              label: switch (e.value) {
+                NodeHealthState.ok => l.embassyHealthOk,
+                NodeHealthState.degraded => l.embassyHealthDegraded,
+                NodeHealthState.down => l.embassyHealthDown,
+                NodeHealthState.disabled => l.embassyHealthDisabled,
+                NodeHealthState.unknown => l.embassyHealthUnknown,
+              },
+              color: nodeHealthColor(c, e.value),
+            ),
             child: Text(
               switch (e.key) {
                 'db' => l.embassyHealthDb,
@@ -36,16 +46,6 @@ class NodeHealthList extends StatelessWidget {
                 _ => e.key,
               },
               style: context.type.body,
-            ),
-            trailing: StatusPill(
-              label: switch (e.value) {
-                NodeHealthState.ok => l.embassyHealthOk,
-                NodeHealthState.degraded => l.embassyHealthDegraded,
-                NodeHealthState.down => l.embassyHealthDown,
-                NodeHealthState.disabled => l.embassyHealthDisabled,
-                NodeHealthState.unknown => l.embassyHealthUnknown,
-              },
-              color: nodeHealthColor(c, e.value),
             ),
           ),
         for (final a in health.alarms) InlineNote(a, tone: NoteTone.warn),

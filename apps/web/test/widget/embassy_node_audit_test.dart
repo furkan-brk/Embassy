@@ -16,12 +16,9 @@ import 'package:http/testing.dart';
 
 const _auditorWallet = '0x7777777777777777777777777777777777777777';
 const _officerWallet = '0x9999999999999999999999999999999999999999';
-const _hashZero =
-    '0000000000000000000000000000000000000000000000000000000000000000';
-const _hash1 =
-    '1111111111111111111111111111111111111111111111111111111111111111';
-const _hash5 =
-    '5555555555555555555555555555555555555555555555555555555555555555';
+const _hashZero = '0000000000000000000000000000000000000000000000000000000000000000';
+const _hash1 = '1111111111111111111111111111111111111111111111111111111111111111';
+const _hash5 = '5555555555555555555555555555555555555555555555555555555555555555';
 
 Map<String, dynamic> _entryJson(
   int idx, {
@@ -54,8 +51,7 @@ class _FakeWallet implements NodeWallet {
   Future<void> switchToMonad() async {}
 }
 
-http.Response _j(Object o, [int status = 200]) =>
-    http.Response(jsonEncode(o), status);
+http.Response _j(Object o, [int status = 200]) => http.Response(jsonEncode(o), status);
 
 Future<void> _frames(WidgetTester t) async {
   for (var i = 0; i < 10; i++) {
@@ -109,10 +105,12 @@ Future<({List<http.Request> requests, NodeSession session})> _pumpAudit(
         body: NodeScope(
           session: session,
           events: events,
-          child: dashboard ? const NodeDashboardScreen() : NodeAuditScreen(
-            pageSize: pageSize,
-            onSaveFile: onSaveFile,
-          ),
+          child: dashboard
+              ? const NodeDashboardScreen()
+              : NodeAuditScreen(
+                  pageSize: pageSize,
+                  onSaveFile: onSaveFile,
+                ),
         ),
       ),
     ),
@@ -125,8 +123,7 @@ void main() {
   // ── 1. Pure-Dart Unit Tests ───────────────────────────────────────────────
 
   group('Pure-Dart audit models, date filter & signed JSONL export', () {
-    test('normalizeAuditDateFilter handles YYYY-MM-DD, RFC3339, ms & invalid',
-        () {
+    test('normalizeAuditDateFilter handles YYYY-MM-DD, RFC3339, ms & invalid', () {
       expect(normalizeAuditDateFilter('', endOfDay: false), '');
       expect(
         normalizeAuditDateFilter('2026-12-13', endOfDay: false),
@@ -234,8 +231,10 @@ void main() {
           final verify = t.getRect(find.byType(PrimaryButton));
           final export = t.getRect(find.widgetWithText(SecondaryButton, 'İmzalı dışa aktar'));
           expect(first.top - export.bottom, greaterThanOrEqualTo(AppSpacing.x28));
-          expect(t.getCenter(find.text('Filtrele')).dy,
-              closeTo(t.getCenter(find.text('Temizle')).dy, 1));
+          expect(
+            t.getCenter(find.text('Filtrele')).dy,
+            closeTo(t.getCenter(find.text('Temizle')).dy, 1),
+          );
           if (width == 375) {
             expect(first.width, verify.width);
             expect(first.bottom, lessThan(t.getTopLeft(fields.at(1)).dy));
@@ -259,18 +258,23 @@ void main() {
       testWidgets('TR dashboard identity and activity at $width', (t) async {
         await _pumpAudit(
           t,
-          (r) async => _j(switch (r.url.path) {
-            '/api/v1/health' => {'db': 'disabled', 'llm': 'ok'},
-            '/api/v1/setup/status' => {
-                'state': 'registered',
-                'displayName': 'Örnek Kurum',
-                'operatorAddr': _officerWallet,
-                'ownerAddr': _auditorWallet,
-                'blobEndpoint': 'https://node.example.test:8098',
-                'keyVersion': 2,
-              },
-            _ => {'entries': [_entryJson(1, type: 'LOGIN')], 'total': 1},
-          }),
+          (r) async => _j(
+            switch (r.url.path) {
+              '/api/v1/health' => {'db': 'disabled', 'llm': 'ok'},
+              '/api/v1/setup/status' => {
+                  'state': 'registered',
+                  'displayName': 'Örnek Kurum',
+                  'operatorAddr': _officerWallet,
+                  'ownerAddr': _auditorWallet,
+                  'blobEndpoint': 'https://node.example.test:8098',
+                  'keyVersion': 2,
+                },
+              _ => {
+                  'entries': [_entryJson(1, type: 'LOGIN')],
+                  'total': 1,
+                },
+            },
+          ),
           dashboard: true,
           roles: const {NodeRole.owner},
           locale: const Locale('tr'),
@@ -299,8 +303,7 @@ void main() {
       });
     }
 
-    testWidgets('paging retains the cursor and only mounts nearby audit rows',
-        (t) async {
+    testWidgets('paging retains the cursor and only mounts nearby audit rows', (t) async {
       final res = await _pumpAudit(
         t,
         (r) async {
@@ -345,9 +348,7 @@ void main() {
       expect(find.text('Showing 100 entries'), findsOneWidget);
     });
 
-    testWidgets(
-        'Adım 1: filters (type, actor, object, date), cursor paging & detail hash chain',
-        (t) async {
+    testWidgets('Adım 1: filters (type, actor, object, date), cursor paging & detail hash chain', (t) async {
       final res = await _pumpAudit(
         t,
         (r) async {
@@ -428,9 +429,7 @@ void main() {
       }
     });
 
-    testWidgets(
-        'Adım 2: Verify integrity flags tampered idx #5 and Export downloads signed JSONL',
-        (t) async {
+    testWidgets('Adım 2: Verify integrity flags tampered idx #5 and Export downloads signed JSONL', (t) async {
       String? savedName;
       String? savedText;
       String? savedMime;
@@ -475,8 +474,7 @@ void main() {
                   'exported_at': 1796000010000,
                   'format_version': 1,
                 },
-                'content':
-                    '${jsonEncode(_entryJson(4))}\n${jsonEncode(_entryJson(5))}',
+                'content': '${jsonEncode(_entryJson(4))}\n${jsonEncode(_entryJson(5))}',
                 'public_key': 'cHVia2V5',
                 'signature': 'ZWQyNTUxOXNpZw==',
               },
@@ -524,8 +522,7 @@ void main() {
       expect((jsonDecode(exportReq.body) as Map)['format'], 'jsonl');
     });
 
-    testWidgets('Officer-only session cannot trigger Verify or Export',
-        (t) async {
+    testWidgets('Officer-only session cannot trigger Verify or Export', (t) async {
       await _pumpAudit(
         t,
         (r) async => _j({
@@ -567,8 +564,7 @@ void main() {
         locale: const Locale('en'),
       ),
     ]) {
-      testWidgets('Zero RenderFlex overflow on ${cfg.label} (Audit Trail)',
-          (t) async {
+      testWidgets('Zero RenderFlex overflow on ${cfg.label} (Audit Trail)', (t) async {
         final errors = <FlutterErrorDetails>[];
         final prev = FlutterError.onError;
         FlutterError.onError = errors.add;
