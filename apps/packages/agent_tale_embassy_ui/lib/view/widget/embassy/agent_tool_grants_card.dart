@@ -167,13 +167,10 @@ class _AgentToolGrantsCardState extends State<AgentToolGrantsCard> {
                     shrinkWrap: true,
                     children: [
                       for (final tool in detail.tools)
-                        CheckboxListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          controlAffinity: ListTileControlAffinity.leading,
+                        AppCheckboxRow(
                           value: selected.contains(tool.name),
                           onChanged: (v) => setDialogState(
-                            () => v == true
+                            () => v
                                 ? selected.add(tool.name)
                                 : selected.remove(tool.name),
                           ),

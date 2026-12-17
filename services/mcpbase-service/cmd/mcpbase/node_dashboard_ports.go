@@ -1,18 +1,23 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"math/big"
+	"os"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/agenttale/embassy-service/embassyjobs"
 	"github.com/agenttale/mcpbase-service/embassy"
 	"github.com/agenttale/mcpbase-service/gateway"
 	"github.com/agenttale/shared/pkg/chain"
 	"github.com/agenttale/shared/pkg/eip712"
+	"github.com/agenttale/shared/pkg/embassyports"
+	"github.com/agenttale/shared/pkg/netguard"
 	"github.com/ethereum/go-ethereum/common"
 )
 
@@ -62,6 +67,16 @@ func (p *dashboardNodePort) GetNode(ctx context.Context) (map[string]any, error)
 	}
 	if owner != (common.Address{}) {
 		view["ownerAddr"] = owner.Hex()
+	}
+	view["gas"] = p.gas(ctx, self, chain.EmbassyGasLimitDeregister)
+	if p.node.wizard != nil {
+		if v := p.node.wizard.Vault(); v != nil && v.Unlocked() {
+			version, _ := v.Version()
+			pub, _ := v.PublicKey(embassyports.PurposeEnvelope)
+			view["localKeyVersion"] = version
+			view["keyHealthy"] = bytes.Equal(pub, record.EncPubKey[:])
+			view["rotationPending"] = version > record.KeyVersion && record.Active
+		}
 	}
 	view["registered"] = record.Active
 	view["frozen"] = frozen
@@ -127,6 +142,19 @@ func (p *dashboardNodePort) UpdateNode(ctx context.Context, actor string, body m
 	}
 	client, err := p.registryClient()
 	if err != nil {
+		return nil, err
+	}
+	var limit uint64 = chain.EmbassyGasLimitUpdateDisplayName
+	if hasName {
+		name, err = embassyjobs.ValidateDisplayName(name)
+	} else {
+		limit = chain.EmbassyGasLimitUpdateEndpoint
+		endpoint, err = embassyjobs.ValidateBlobEndpoint(netguard.New(splitList(os.Getenv("EMBASSY_BLOB_ALLOW_CIDRS"))), endpoint)
+	}
+	if err != nil {
+		return nil, gateway.ErrBadRequest
+	}
+	if err := p.checkGas(ctx, client.From(), limit); err != nil {
 		return nil, err
 	}
 	if hasName {

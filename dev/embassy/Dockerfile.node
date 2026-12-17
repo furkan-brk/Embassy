@@ -2,7 +2,7 @@
 #   docker build -f dev/embassy/Dockerfile.node -t agenttale/embassy-node:latest .
 #
 # Full self-contained Embassy node image (F-UI-19, NFR-K4):
-#   1. web-builder — builds the Embassy Flutter web bundle with local CanvasKit
+#   1. web-builder — builds the standalone Embassy panel (apps/embassy) with local CanvasKit
 #      (--no-web-resources-cdn) and content-hashes entry JS files via
 #      dev/embassy/fingerprint-web.py for strict CSP + 1-year immutable cache.
 #   2. go-builder  — compiles the static mcpbase node binary.
@@ -14,18 +14,17 @@ ARG GO_BUILDER=agenttale/go-builder:latest
 FROM ${FLUTTER_BUILDER} AS web-builder
 WORKDIR /work
 COPY --chown=developer:developer apps/packages/ apps/packages/
-COPY --chown=developer:developer apps/web/ apps/web/
+COPY --chown=developer:developer apps/embassy/ apps/embassy/
 COPY --chown=developer:developer dev/embassy/fingerprint-web.py dev/embassy/fingerprint-web.py
 
-RUN cd apps/web && \
+RUN cd apps/embassy && \
     rm -rf build && \
     flutter pub get && \
     flutter build web --release \
-      -t lib/main_embassy.dart \
       --no-web-resources-cdn \
       --base-href / && \
-    python3 /work/dev/embassy/fingerprint-web.py /work/apps/web/build/web && \
-    rm -f /work/apps/web/build/web/.last_build_id
+    python3 /work/dev/embassy/fingerprint-web.py /work/apps/embassy/build/web && \
+    rm -f /work/apps/embassy/build/web/.last_build_id
 
 FROM ${GO_BUILDER} AS go-builder
 ENV GOWORK=off
@@ -50,7 +49,7 @@ RUN apk --no-cache add ca-certificates tzdata curl && \
     addgroup -S appgroup && adduser -S appuser -G appgroup
 WORKDIR /app
 COPY --from=go-builder /out/service ./service
-COPY --from=web-builder /work/apps/web/build/web /app/web
+COPY --from=web-builder /work/apps/embassy/build/web /app/web
 
 # ADR-K03 L3/L4: third-party notices, LGPL/GPL texts and the exact source.
 ARG SOURCE_COMMIT=unknown

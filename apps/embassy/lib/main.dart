@@ -1,6 +1,8 @@
-// Embassy node dashboard entry point (F-FND-01, F-UI-01..03, ADR-K13).
+// Embassy node dashboard — standalone app (F-FND-01, F-UI-01..03, ADR-K13
+// amendment 2026-12-17). A thin shell over agent_tale_embassy_ui; Agent Tale
+// mounts the same screens at /embassy. The node image serves this build.
 //
-//   flutter build web -t lib/main_embassy.dart \
+//   cd apps/embassy && flutter build web \
 //       --dart-define=EMBASSY_NODE_URL=https://node.example:8443
 //
 // Talks to the node's own dashboard API (gateway :8443), not to the Agent

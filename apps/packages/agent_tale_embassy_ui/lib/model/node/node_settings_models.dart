@@ -364,6 +364,12 @@ class NodeIdentitySummary {
     this.registered = false,
     this.frozen = false,
     this.keyVersion = 0,
+    this.localKeyVersion = 0,
+    this.keyHealthy,
+    this.rotationPending = false,
+    this.balanceWei = '',
+    this.lowGas = false,
+    this.insufficientGas = false,
     this.registryAddress = '',
     this.chainId = 0,
   });
@@ -374,7 +380,10 @@ class NodeIdentitySummary {
   final String blobEndpoint;
   final bool registered;
   final bool frozen;
-  final int keyVersion;
+  final int keyVersion, localKeyVersion;
+  final bool? keyHealthy;
+  final bool rotationPending, lowGas, insufficientGas;
+  final String balanceWei;
   final String registryAddress;
   final int chainId;
 
@@ -387,6 +396,12 @@ class NodeIdentitySummary {
         registered: j['registered'] == true,
         frozen: j['frozen'] == true,
         keyVersion: (j['keyVersion'] as num?)?.toInt() ?? 0,
+        localKeyVersion: (j['localKeyVersion'] as num?)?.toInt() ?? 0,
+        keyHealthy: j['keyHealthy'] as bool?,
+        rotationPending: j['rotationPending'] == true,
+        balanceWei: j['gas']?['balanceWei']?.toString() ?? '',
+        lowGas: j['gas']?['low'] == true,
+        insufficientGas: j['gas']?['insufficient'] == true,
         registryAddress: '${j['registryAddress'] ?? ''}'.trim(),
         chainId: (j['chainId'] as num?)?.toInt() ?? 0,
       );

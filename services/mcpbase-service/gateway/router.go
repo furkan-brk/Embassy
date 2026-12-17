@@ -118,7 +118,7 @@ func (p *Ports) routeAvailable(path string) bool {
 		return p.Node != nil
 	case "mcp":
 		return p.MCPAdmin != nil
-	case "peers", "directory", "links", "jobs":
+	case "peers", "directory", "links", "jobs", "policies":
 		return p.Federation != nil
 	case "templates":
 		return p.Agreement != nil
@@ -222,6 +222,92 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		res, err := dr.ports.Node.RegisterNode(r.Context(), actor, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if cleanPath == "/api/v1/node/rotate-key" && method == http.MethodPost {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.Node.RotateNodeKey(r.Context(), actor, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if cleanPath == "/api/v1/node/deregister" && method == http.MethodPost {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.Node.DeregisterNode(r.Context(), actor, body)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if peer, ok := extractSingleParam("/api/v1/jobs/{id}", cleanPath); ok && method == http.MethodGet {
+		num, parseErr := strconv.ParseUint(peer, 10, 32)
+		if parseErr != nil || num == 0 {
+			WriteCatalogError(w, r, ErrCodeBadRequest)
+			return
+		}
+		id := uint(num)
+		res, err := dr.ports.Federation.Job(r.Context(), actor, id)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if peer, ok := extractSingleParam("/api/v1/jobs/{id}/cancel", cleanPath); ok && method == http.MethodPost {
+		num, parseErr := strconv.ParseUint(peer, 10, 32)
+		if parseErr != nil || num == 0 {
+			WriteCatalogError(w, r, ErrCodeBadRequest)
+			return
+		}
+		id := uint(num)
+		res, err := dr.ports.Federation.CancelJob(r.Context(), actor, id)
+		if err == nil && dr.audit != nil {
+			dr.audit.RecordAudit(r.Context(), AuditEvent{EventType: "JOB_CANCEL_REQUESTED", Actor: actor, PayloadRefs: map[string]string{"path": cleanPath}})
+		}
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if peer, ok := extractSingleParam("/api/v1/links/{id}/scope", cleanPath); ok && method == http.MethodPost {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.Federation.AttachScope(r.Context(), actor, peer, body)
+		if err == nil && dr.audit != nil {
+			dr.audit.RecordAudit(r.Context(), AuditEvent{EventType: "LINK_SCOPE_ATTACHED", Actor: actor, PayloadRefs: map[string]string{"path": cleanPath}})
+		}
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if cleanPath == "/api/v1/policies" && method == http.MethodGet {
+		res, err := dr.ports.Federation.ListPolicies(r.Context())
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if cleanPath == "/api/v1/policies" && method == http.MethodPut {
+		body, ok := decodeJSONMap(w, r)
+		if !ok {
+			return
+		}
+		res, err := dr.ports.Federation.PutPolicy(r.Context(), actor, body)
+		if err == nil && dr.audit != nil {
+			dr.audit.RecordAudit(r.Context(), AuditEvent{EventType: "POLICY_UPDATED", Actor: actor, PayloadRefs: map[string]string{"path": cleanPath}})
+		}
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if peer, ok := extractSingleParam("/api/v1/policies/{id}", cleanPath); ok && method == http.MethodDelete {
+		num, parseErr := strconv.ParseUint(peer, 10, 32)
+		if parseErr != nil || num == 0 {
+			WriteCatalogError(w, r, ErrCodeBadRequest)
+			return
+		}
+		id := uint(num)
+		res, err := dr.ports.Federation.DeletePolicy(r.Context(), actor, id)
+		if err == nil && dr.audit != nil {
+			dr.audit.RecordAudit(r.Context(), AuditEvent{EventType: "POLICY_DELETED", Actor: actor, PayloadRefs: map[string]string{"path": cleanPath}})
+		}
 		dr.respond(w, r, http.StatusOK, res, err)
 		return
 	}
@@ -745,7 +831,20 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 	}
 	if cleanPath == "/api/v1/jobs" {
 		if method == http.MethodGet {
-			res, err := dr.ports.Federation.ListJobs(r.Context())
+			q := r.URL.Query()
+			var before, limit uint64
+			var err error
+			if q.Has("before") {
+				before, err = strconv.ParseUint(q.Get("before"), 10, 32)
+			}
+			if err == nil && q.Has("limit") {
+				limit, err = strconv.ParseUint(q.Get("limit"), 10, 16)
+			}
+			if err != nil || limit > 200 {
+				WriteCatalogError(w, r, ErrCodeBadRequest)
+				return
+			}
+			res, err := dr.ports.Federation.ListJobs(r.Context(), actor, q.Get("direction"), uint(before), int(limit))
 			dr.respond(w, r, http.StatusOK, res, err)
 			return
 		}
@@ -766,6 +865,9 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		res, err := dr.ports.Federation.DecideJob(r.Context(), actor, id, body)
+		if err == nil && res["status"] != nil && dr.audit != nil {
+			dr.audit.RecordAudit(r.Context(), AuditEvent{EventType: "JOB_STATUS_CHANGED", Actor: actor, PayloadRefs: map[string]string{"row_id": id}})
+		}
 		dr.respond(w, r, http.StatusOK, res, err)
 		return
 	}

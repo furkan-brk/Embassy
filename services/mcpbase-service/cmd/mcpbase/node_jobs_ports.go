@@ -8,6 +8,7 @@ import (
 
 	"github.com/agenttale/embassy-service/embassyjobs"
 	"github.com/agenttale/mcpbase-service/gateway"
+	"github.com/agenttale/shared/pkg/chain"
 	"github.com/agenttale/shared/pkg/chaintq"
 	"github.com/agenttale/shared/pkg/embassydb"
 	"github.com/agenttale/shared/pkg/embassyfed"
@@ -27,6 +28,8 @@ func jobsError(err error) error {
 	switch {
 	case err == nil:
 		return nil
+	case errors.Is(err, gateway.ErrInsufficientGas), errors.Is(err, gateway.ErrRPCUnreachable):
+		return err
 	case errors.Is(err, embassyjobs.ErrOfficerRequired):
 		return gateway.NewCatalogError(gateway.ErrCodeNotOfficer, "recipient Officer signature required")
 	case errors.As(err, &le):
@@ -67,6 +70,13 @@ func strList(req map[string]any, k string) []string {
 	return out
 }
 
+func (j *nodeJobs) checkGas(ctx context.Context, limit uint64) error {
+	if j.preflight == nil {
+		return nil
+	}
+	return j.preflight(ctx, limit)
+}
+
 func (p *fedPorts) jobsOn() (*nodeJobs, error) {
 	if p.jobs == nil || *p.jobs == nil {
 		return nil, errJobsOff
@@ -91,6 +101,9 @@ func (p *fedPorts) ListLinks(ctx context.Context) (map[string]any, error) {
 func (p *fedPorts) CreateLink(ctx context.Context, actor string, req map[string]any) (map[string]any, error) {
 	j, err := p.jobsOn()
 	if err != nil {
+		return nil, err
+	}
+	if err := j.checkGas(ctx, chain.EmbassyGasLimitProposeLink); err != nil {
 		return nil, err
 	}
 	peer := str(req, "peer")
@@ -118,6 +131,11 @@ func (p *fedPorts) DecideLink(ctx context.Context, actor, peer string, req map[s
 	op, ok := ops[str(req, "decision")]
 	if !ok {
 		return nil, gateway.NewCatalogError(gateway.ErrCodeBadRequest, "decision must be accept, counter, accept_counter or reject")
+	}
+	limits := map[string]uint64{chaintq.LinkOpAccept: chain.EmbassyGasLimitAcceptLink, chaintq.LinkOpCounter: chain.EmbassyGasLimitCounterLink,
+		chaintq.LinkOpAcceptCounter: chain.EmbassyGasLimitAcceptCounter, chaintq.LinkOpReject: chain.EmbassyGasLimitRejectLink}
+	if err := j.checkGas(ctx, limits[op]); err != nil {
+		return nil, err
 	}
 	tools := strList(req, "tools")
 	if len(tools) == 0 && (op == chaintq.LinkOpAccept || op == chaintq.LinkOpAcceptCounter) {
@@ -172,6 +190,9 @@ func (p *fedPorts) GrantLink(ctx context.Context, actor, peer string, req map[st
 	if err != nil {
 		return nil, err
 	}
+	if err := j.checkGas(ctx, chain.EmbassyGasLimitSetGrant); err != nil {
+		return nil, err
+	}
 	res, err := j.links.Do(ctx, actor, chaintq.LinkOpGrant, peer, embassyjobs.LinkRequest{Tools: strList(req, "tools")})
 	if err != nil {
 		return nil, jobsError(err)
@@ -184,6 +205,9 @@ func (p *fedPorts) RevokeLink(ctx context.Context, actor, peer string, req map[s
 	if err != nil {
 		return nil, err
 	}
+	if err := j.checkGas(ctx, chain.EmbassyGasLimitRevokeLink); err != nil {
+		return nil, err
+	}
 	res, err := j.links.Do(ctx, actor, chaintq.LinkOpRevoke, peer, embassyjobs.LinkRequest{Direction: str(req, "direction")})
 	if err != nil {
 		return nil, jobsError(err)
@@ -191,16 +215,19 @@ func (p *fedPorts) RevokeLink(ctx context.Context, actor, peer string, req map[s
 	return map[string]any{"link": res}, nil
 }
 
-func (p *fedPorts) ListJobs(ctx context.Context) (map[string]any, error) {
+func (p *fedPorts) ListJobs(ctx context.Context, actor, direction string, before uint, limit int) (map[string]any, error) {
 	j, err := p.jobsOn()
 	if err != nil {
 		return nil, err
 	}
-	views, err := j.jobs.ListViews(ctx, "", "", "", true, 200)
+	if actor == "" || (direction != "" && direction != "in" && direction != "out") {
+		return nil, gateway.ErrBadRequest
+	}
+	page, err := j.jobs.ListViewsPage(ctx, actor, direction, "", true, before, limit)
 	if err != nil {
 		return nil, jobsError(err)
 	}
-	return map[string]any{"jobs": views}, nil
+	return map[string]any{"jobs": page.Jobs, "next_before": page.NextBefore}, nil
 }
 
 // CreateJob dispatches {tool} with {args} to {peer} (UC-21). Refused while
@@ -208,6 +235,9 @@ func (p *fedPorts) ListJobs(ctx context.Context) (map[string]any, error) {
 func (p *fedPorts) CreateJob(ctx context.Context, actor string, req map[string]any) (map[string]any, error) {
 	j, err := p.jobsOn()
 	if err != nil {
+		return nil, err
+	}
+	if err := j.checkGas(ctx, chain.EmbassyGasLimitCreateJob); err != nil {
 		return nil, err
 	}
 	if err := p.svc.DirectoryFresh(ctx); err != nil {
@@ -221,7 +251,7 @@ func (p *fedPorts) CreateJob(ctx context.Context, actor string, req map[string]a
 	return map[string]any{"jobId": strconv.FormatUint(uint64(row.ID), 10), "status": row.State}, nil
 }
 
-// DecideJob is the operator's approve / reject of an inbound job waiting
+// DecideJob is the Officer's approve / reject of an inbound job waiting
 // for approval: {approve: bool, reason?: 1..8}.
 func (p *fedPorts) DecideJob(ctx context.Context, actor, id string, req map[string]any) (map[string]any, error) {
 	j, err := p.jobsOn()
@@ -263,10 +293,95 @@ func (p *fedPorts) DecideJob(ctx context.Context, actor, id string, req map[stri
 	if challenge != nil {
 		return toMap(challenge), nil
 	}
+	limit := uint64(chain.EmbassyGasLimitRejectJob)
+	if approve {
+		limit = chain.EmbassyGasLimitAcceptJob + chain.EmbassyGasLimitCompleteJob
+	}
+	if err := j.checkGas(ctx, limit); err != nil {
+		return nil, err
+	}
 	row, err := j.engine.DecideNote(ctx, actor, uint(rowID), approve, decision.ReasonCode, decision.Note)
 	if err != nil {
 		return nil, jobsError(err)
 	}
 	j.kick()
 	return map[string]any{"jobId": id, "status": row.State}, nil
+}
+
+func (p *fedPorts) Job(ctx context.Context, actor string, id uint) (map[string]any, error) {
+	j, err := p.jobsOn()
+	if err != nil {
+		return nil, err
+	}
+	if actor == "" {
+		return nil, gateway.ErrBadRequest
+	}
+	view, err := j.jobs.Get(ctx, actor, id, true)
+	if err != nil {
+		return nil, jobsError(err)
+	}
+	return map[string]any{"job": view}, nil
+}
+
+func (p *fedPorts) CancelJob(ctx context.Context, actor string, id uint) (map[string]any, error) {
+	j, err := p.jobsOn()
+	if err != nil {
+		return nil, err
+	}
+	row, err := j.engine.Cancel(ctx, actor, id)
+	if err != nil {
+		return nil, jobsError(err)
+	}
+	j.kick()
+	return map[string]any{"status": row.State}, nil
+}
+
+func (p *fedPorts) AttachScope(ctx context.Context, actor, peer string, body map[string]any) (map[string]any, error) {
+	j, err := p.jobsOn()
+	if err != nil {
+		return nil, err
+	}
+	var req embassyjobs.LinkRequest
+	if err := decode(body, &req); err != nil {
+		return nil, err
+	}
+	view, err := j.links.AttachScope(ctx, actor, peer, req)
+	if err != nil {
+		return nil, jobsError(err)
+	}
+	return map[string]any{"link": view}, nil
+}
+
+func (p *fedPorts) ListPolicies(ctx context.Context) (map[string]any, error) {
+	j, err := p.jobsOn()
+	if err != nil {
+		return nil, err
+	}
+	rows, err := (&embassyjobs.PolicyService{DB: j.jobs.DB}).List(ctx)
+	return map[string]any{"policies": rows}, jobsError(err)
+}
+
+func (p *fedPorts) PutPolicy(ctx context.Context, actor string, body map[string]any) (map[string]any, error) {
+	j, err := p.jobsOn()
+	if err != nil {
+		return nil, err
+	}
+	var req embassyjobs.PolicyInputRule
+	if err := decode(body, &req); err != nil {
+		return nil, err
+	}
+	if req.Mode != "approve" && req.Mode != "deny" {
+		return nil, gateway.ErrBadRequest
+	}
+	rule, err := (&embassyjobs.PolicyService{DB: j.jobs.DB}).Put(ctx, actor, req)
+	return map[string]any{"policy": rule}, jobsError(err)
+}
+
+func (p *fedPorts) DeletePolicy(ctx context.Context, actor string, id uint) (map[string]any, error) {
+	j, err := p.jobsOn()
+	if err != nil {
+		return nil, err
+	}
+	err = (&embassyjobs.PolicyService{DB: j.jobs.DB}).Delete(ctx, actor, id)
+	return map[string]any{"deleted": err == nil}, jobsError(err)
 }

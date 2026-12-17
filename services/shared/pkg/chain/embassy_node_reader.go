@@ -23,6 +23,15 @@ const (
 	EmbassyGasLimitUpdateEndpoint    = embassyGasUpdateEndpoint
 	EmbassyGasLimitUpdateDisplayName = embassyGasUpdateDisplayName
 	EmbassyGasLimitDeregister        = embassyGasDeregister
+	EmbassyGasLimitProposeLink       = embassyGasProposeLink
+	EmbassyGasLimitAcceptLink        = embassyGasAcceptLink
+	EmbassyGasLimitCounterLink       = embassyGasCounterLink
+	EmbassyGasLimitAcceptCounter     = embassyGasAcceptCounter
+	EmbassyGasLimitRejectLink        = embassyGasRejectLink
+	EmbassyGasLimitRevokeLink        = embassyGasRevokeLink
+	EmbassyGasLimitSetGrant          = embassyGasSetGrant
+	EmbassyGasLimitRejectJob         = embassyGasRejectJob
+	EmbassyGasLimitCancelJob         = embassyGasCancelJob
 	EmbassyGasLimitCreateJob         = embassyGasCreateJob
 	EmbassyGasLimitAcceptJob         = embassyGasAcceptJob
 	EmbassyGasLimitCompleteJob       = embassyGasCompleteJob

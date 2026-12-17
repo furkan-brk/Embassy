@@ -58,10 +58,7 @@ class NodeLinkRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final c = context.colors;
-    final visibleActions = actions
-        .where((a) => a != LinkAction.attachScope)
-        .toList(growable: false);
+    final visibleActions = actions.toList(growable: false);
     final dirLabel =
         link.isOut ? l.embassyLjDirectionOut : l.embassyLjDirectionIn;
     final tools = link.effectiveTools ??
@@ -71,11 +68,7 @@ class NodeLinkRow extends StatelessWidget {
     final stateText =
         link.hasPending ? '${link.state} · ${link.pending}' : link.state;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.x12),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: c.hairline)),
-      ),
+    return ListRow(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -88,7 +81,7 @@ class NodeLinkRow extends StatelessWidget {
                 peerLabel(link.peerName, link.peer),
                 style: context.type.body.copyWith(fontWeight: FontWeight.w600),
               ),
-              StatusPill(label: dirLabel, color: c.textM),
+              StatusPill(label: dirLabel, color: context.colors.textM),
               StatusPill(
                 label: stateText,
                 color: embassyStateColor(
@@ -166,6 +159,7 @@ class _NodeLinkScopeDialogState extends State<NodeLinkScopeDialog> {
         .join('\n'),
   );
   String? _error;
+  late String _kind = missingScopeKinds(widget.link).first;
 
   @override
   void dispose() {
@@ -185,7 +179,12 @@ class _NodeLinkScopeDialogState extends State<NodeLinkScopeDialog> {
       setState(() => _error = issue);
       return;
     }
-    Navigator.of(context).pop(parsed.tools);
+    Navigator.of(context).pop(
+      (
+        tools: parsed.tools,
+        kind: widget.action == LinkAction.attachScope ? _kind : ''
+      ),
+    );
   }
 
   @override
@@ -202,6 +201,35 @@ class _NodeLinkScopeDialogState extends State<NodeLinkScopeDialog> {
             style: context.type.small,
           ),
           const Gap(AppSpacing.x12),
+          if (widget.action == LinkAction.attachScope) ...[
+            EmbassyDropdown<String>(
+              label: l.embassyScopeKindLabel,
+              value: _kind,
+              items: missingScopeKinds(widget.link),
+              itemLabel: (k) => switch (k) {
+                'agreed' => l.embassyScopeKindAgreed,
+                'grant' => l.embassyScopeKindGrant,
+                _ => l.embassyScopeKindPending
+              },
+              onChanged: (v) {
+                if (v != null) {
+                  setState(() {
+                    _kind = v;
+                    _tools.clear();
+                  });
+                }
+              },
+            ),
+            SelectableText(
+              switch (_kind) {
+                'agreed' => widget.link.agreedScopeHash,
+                'grant' => widget.link.grantScopeHash,
+                _ => widget.link.pendingScopeHash
+              },
+              style: context.type.monoSmall,
+            ),
+            InlineNote(l.embassyScopeExactHint, tone: NoteTone.info),
+          ],
           EmbassyScopeField(
             controller: _tools,
             errorText: _error,
@@ -230,11 +258,16 @@ class NodeJobRow extends StatelessWidget {
     required this.job,
     required this.expanded,
     required this.onToggle,
+    this.onCancel,
+    this.loading = false,
+    this.detailLoaded = false,
   });
 
   final EmbassyJob job;
   final bool expanded;
   final VoidCallback onToggle;
+  final VoidCallback? onCancel;
+  final bool loading, detailLoaded;
 
   @override
   Widget build(BuildContext context) {
@@ -311,6 +344,26 @@ class NodeJobRow extends StatelessWidget {
                   const Gap(AppSpacing.x8),
                   InlineNote(j.error, tone: NoteTone.error),
                 ],
+                if (loading)
+                  Text(l.embassyResultLoading)
+                else if (detailLoaded &&
+                    j.direction == 'out' &&
+                    j.state == 'completed')
+                  Text(
+                    j.result == null
+                        ? l.embassyResultShredded
+                        : j.result!.ok
+                            ? l.embassyResultOk
+                            : l.embassyResultFailed(j.result!.error),
+                  ),
+                if (onCancel != null)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: DestructiveButton(
+                      label: l.embassyCancelJob,
+                      onPressed: onCancel,
+                    ),
+                  ),
                 if (j.result?.output != null) ...[
                   const Gap(AppSpacing.x8),
                   SelectableText(
@@ -350,11 +403,7 @@ class NodeJobInboxRow extends StatelessWidget {
     final j = job;
     final toolName = (j.call?.tool.isNotEmpty ?? false) ? j.call!.tool : j.tool;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.x12),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: c.hairline)),
-      ),
+    return ListRow(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

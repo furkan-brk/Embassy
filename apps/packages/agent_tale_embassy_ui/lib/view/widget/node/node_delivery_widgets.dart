@@ -93,11 +93,7 @@ class NodeOutboxRow extends StatelessWidget {
       if (nextText.isNotEmpty) nextText,
     ].join(' · ');
 
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.x12),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: c.hairline)),
-      ),
+    return ListRow(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

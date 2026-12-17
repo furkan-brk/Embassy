@@ -5,7 +5,9 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"github.com/agenttale/shared/pkg/keyring"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -196,7 +198,30 @@ func TestReports_ApproveAnchorDeliverVerify(t *testing.T) {
 	if chunks, err := a.svc.SearchLore(ctx, "SKU-1001", 5); err != nil || len(chunks) != 0 {
 		t.Fatalf("removed report returned from Lore: %+v, %v", chunks, err)
 	}
+	// Upgrade a readable legacy envelope without resetting its receipt time.
+	vault := keyring.Open(filepath.Join(t.TempDir(), "node.vault"))
+	require.NoError(t, vault.Create(ctx, []byte("test-only passphrase")))
+	require.NoError(t, vault.EnsureArchive())
+	a.svc.cfg.Archive = vault.Archive
+	a.svc.cfg.CheckOfficer = func(_ context.Context, user string) error {
+		if user != "officer" {
+			return embassyports.ErrNotOfficer
+		}
+		return nil
+	}
+	require.NoError(t, a.svc.ArchiveInbox(ctx))
+	require.NoError(t, a.svc.ArchiveInbox(ctx))
+	for _, reason := range []embassyports.RotationReason{embassyports.RotationScheduled, embassyports.RotationCompromised} {
+		_, err = vault.RotateKeys(ctx, reason)
+		require.NoError(t, err)
+		got, _, err = a.svc.DownloadInbound(ctx, "officer", "rep-1")
+		require.NoError(t, err)
+		require.Equal(t, body, got)
+		_, _, err = a.svc.DownloadInbound(ctx, "other", "rep-1")
+		require.ErrorIs(t, err, embassyports.ErrNotOfficer)
+	}
 	sealed, err := os.ReadFile(in.BlobPath)
+	require.True(t, strings.HasPrefix(string(sealed), string(archivePrefix)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,6 +232,11 @@ func TestReports_ApproveAnchorDeliverVerify(t *testing.T) {
 	if got, _, err := a.svc.DownloadInbound(ctx, "officer", "rep-1"); !errors.Is(err, embassyports.ErrHashMismatch) || len(got) != 0 {
 		t.Fatalf("tampered envelope download: %q, %v", got, err)
 	}
+	removed, err := a.svc.SweepInbox(ctx, time.UnixMilli(in.ReceivedAt).Add(DefaultInboundTTL+time.Second), DefaultInboundTTL)
+	require.NoError(t, err)
+	require.Equal(t, 1, removed)
+	_, err = os.Stat(in.BlobPath)
+	require.ErrorIs(t, err, os.ErrNotExist)
 	// Duplicate: the earlier outcome stands, nothing new on chain.
 	calls := len(fc.calls)
 	if ack, err := b.svc.DeliverReport(ctx, DeliverRequest{AgreementID: agr, UID: "rep-1", ContentHash: ch, Format: "json", Body: body}); err != nil || !ack.Accepted {

@@ -29,6 +29,8 @@ const inboxSweepBatch = 500
 // returns how many it removed. A file that is already gone still clears its
 // row; any other delete error leaves the row for the next pass.
 func (s *Service) SweepInbox(ctx context.Context, now time.Time, ttl time.Duration) (int, error) {
+	s.inboxMu.Lock()
+	defer s.inboxMu.Unlock()
 	if ttl <= 0 {
 		ttl = DefaultInboundTTL
 	}

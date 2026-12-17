@@ -113,10 +113,12 @@ type nodeAPI struct {
 
 	// hold is why report delivery is paused ("" = deliver); set by the
 	// integrity monitor (F-STO-07).
-	settingsMu sync.Mutex
-	proposals  *officerProposalStore
-	holdMu     sync.Mutex
-	hold       string
+	pendingRotation uint32
+	rotationMu      sync.Mutex
+	settingsMu      sync.Mutex
+	proposals       *officerProposalStore
+	holdMu          sync.Mutex
+	hold            string
 }
 
 // devKeysAllowed: key material may come from the environment only on a

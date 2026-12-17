@@ -174,20 +174,23 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
     });
   }
 
-  Widget _buildOutboxTab(BuildContext context, bool canRetry) {
+  List<Widget> _buildOutboxTab(BuildContext context, bool canRetry) {
     final l = context.l10n;
     final list = _outbox;
-    final pendingCount = list?.where((e) => e.isPending).length ?? 0;
-    final deliveringCount = list?.where((e) => e.isDelivering).length ?? 0;
-    final deliveredCount = list?.where((e) => e.isDelivered).length ?? 0;
-    final deadCount = list?.where((e) => e.isDead).length ?? 0;
-    final visible = list == null
-        ? null
-        : _outboxFilter.isEmpty
-            ? list
-            : list.where((e) => e.status == _outboxFilter).toList();
-
-    return Column(
+    var pendingCount = 0;
+    var deliveringCount = 0;
+    var deliveredCount = 0;
+    var deadCount = 0;
+    final filtered = _outboxFilter.isEmpty ? null : <NodeOutboxEnvelope>[];
+    for (final item in list ?? const <NodeOutboxEnvelope>[]) {
+      if (item.isPending) pendingCount++;
+      if (item.isDelivering) deliveringCount++;
+      if (item.isDelivered) deliveredCount++;
+      if (item.isDead) deadCount++;
+      if (item.status == _outboxFilter) filtered?.add(item);
+    }
+    final visible = list == null ? null : filtered ?? list;
+    final controls = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Gap(AppSpacing.x16),
@@ -248,29 +251,40 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
             kind: ModuleStateKind.empty,
             eyebrow: l.embassyDlvTabOutbox,
             message: l.embassyOutboxEmpty,
-          )
-        else if (visible != null)
-          for (final e in visible)
-            NodeOutboxRow(
+          ),
+      ],
+    );
+    return [
+      SliverToBoxAdapter(child: controls),
+      if (visible != null && visible.isNotEmpty)
+        SliverList.builder(
+          itemCount: visible.length,
+          itemBuilder: (_, index) {
+            final e = visible[index];
+            return NodeOutboxRow(
+              key: ValueKey(e.envelopeId),
               envelope: e,
               canRetry: canRetry,
               retrying: _retryingId == e.envelopeId,
               onRetry: () => _retryEnvelope(e),
-            ),
-      ],
-    );
+            );
+          },
+        ),
+    ];
   }
 
-  Widget _buildInboundTab(BuildContext context, bool isOfficer) {
+  List<Widget> _buildInboundTab(BuildContext context, bool isOfficer) {
     final l = context.l10n;
     final list = _inbound;
     final visible = list == null
         ? null
         : _inboundFilter.isEmpty
             ? list
-            : list.where((r) => r.status == _inboundFilter).toList();
+            : list
+                .where((r) => r.status == _inboundFilter)
+                .toList(growable: false);
 
-    return Column(
+    final controls = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Gap(AppSpacing.x16),
@@ -311,85 +325,102 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
             kind: ModuleStateKind.empty,
             eyebrow: l.embassyDlvTabInbound,
             message: l.embassyInbEmpty,
-          )
-        else if (visible != null)
-          for (final r in visible)
-            NodeInboundRow(
+          ),
+      ],
+    );
+    final hits = _loreHits;
+    return [
+      SliverToBoxAdapter(child: controls),
+      if (visible != null && visible.isNotEmpty)
+        SliverList.builder(
+          itemCount: visible.length,
+          itemBuilder: (_, index) {
+            final r = visible[index];
+            return NodeInboundRow(
+              key: ValueKey(r.reportId),
               report: r,
               onTap: () => context
                   .pushNode('/inbound/${Uri.encodeComponent(r.reportId)}'),
-            ),
-        if (isOfficer)
-          ModuleSection(
-            label: l.embassyInbLoreSearchSection,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                InlineNote(l.embassyInbLoreDataStaysNote, tone: NoteTone.info),
-                const Gap(AppSpacing.x12),
-                Wrap(
-                  spacing: AppSpacing.x12,
-                  runSpacing: AppSpacing.x8,
-                  crossAxisAlignment: WrapCrossAlignment.end,
-                  children: [
-                    SizedBox(
-                      width: 300,
-                      child: AppTextField(
-                        controller: _loreQuery,
-                        label: l.embassyInbLoreSearchLabel,
-                        dense: true,
-                        onSubmitted: (_) => _searchLore(),
-                      ),
-                    ),
-                    SecondaryButton(
-                      label: l.embassyInbLoreSearchCta,
-                      isLoading: _searchingLore,
-                      onPressed: _searchingLore ? null : _searchLore,
-                    ),
-                  ],
-                ),
-                if (_loreError != null) ...[
-                  const Gap(AppSpacing.x8),
-                  EmbassyErrorNote(_loreError!),
-                ],
-                if (_loreHits != null && _loreHits!.isEmpty) ...[
-                  const Gap(AppSpacing.x8),
-                  Text(l.embassyInbLoreSearchEmpty, style: context.type.small),
-                ],
-                if (_loreHits != null && _loreHits!.isNotEmpty) ...[
-                  const Gap(AppSpacing.x12),
-                  for (final chunk in _loreHits!)
-                    Container(
-                      padding:
-                          const EdgeInsets.symmetric(vertical: AppSpacing.x8),
-                      decoration: BoxDecoration(
-                        border: Border(
-                          bottom: BorderSide(color: context.colors.hairline),
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l.embassyInbLoreChunkMeta(
-                              shortAddress(chunk.reportId),
-                              chunk.chunkNo,
-                            ),
-                            style: context.type.eyebrow,
-                          ),
-                          const Gap(AppSpacing.x4),
-                          SelectableText(
-                            chunk.content,
-                            style: context.type.monoSmall,
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ],
-            ),
+            );
+          },
+        ),
+      if (isOfficer) ...[
+        SliverToBoxAdapter(child: _loreSearch(context)),
+        if (hits != null && hits.isNotEmpty)
+          SliverList.builder(
+            itemCount: hits.length,
+            itemBuilder: (_, index) => _loreHit(context, hits[index]),
           ),
       ],
+    ];
+  }
+
+  Widget _loreSearch(BuildContext context) {
+    final l = context.l10n;
+    return ModuleSection(
+      label: l.embassyInbLoreSearchSection,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InlineNote(l.embassyInbLoreDataStaysNote, tone: NoteTone.info),
+          const Gap(AppSpacing.x12),
+          Wrap(
+            spacing: AppSpacing.x12,
+            runSpacing: AppSpacing.x8,
+            crossAxisAlignment: WrapCrossAlignment.end,
+            children: [
+              SizedBox(
+                width: 300,
+                child: AppTextField(
+                  controller: _loreQuery,
+                  label: l.embassyInbLoreSearchLabel,
+                  dense: true,
+                  onSubmitted: (_) => _searchLore(),
+                ),
+              ),
+              SecondaryButton(
+                label: l.embassyInbLoreSearchCta,
+                isLoading: _searchingLore,
+                onPressed: _searchingLore ? null : _searchLore,
+              ),
+            ],
+          ),
+          if (_loreError != null) ...[
+            const Gap(AppSpacing.x8),
+            EmbassyErrorNote(_loreError!),
+          ],
+          if (_loreHits != null && _loreHits!.isEmpty) ...[
+            const Gap(AppSpacing.x8),
+            Text(l.embassyInbLoreSearchEmpty, style: context.type.small),
+          ],
+          if (_loreHits != null && _loreHits!.isNotEmpty)
+            const Gap(AppSpacing.x12),
+        ],
+      ),
+    );
+  }
+
+  Widget _loreHit(BuildContext context, NodeLoreChunk chunk) {
+    final l = context.l10n;
+    return ListRow(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.x8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l.embassyInbLoreChunkMeta(
+              shortAddress(chunk.reportId),
+              chunk.chunkNo,
+            ),
+            style: context.type.eyebrow,
+          ),
+          const Gap(AppSpacing.x4),
+          SelectableText(
+            chunk.content,
+            style: context.type.monoSmall,
+          ),
+        ],
+      ),
     );
   }
 
@@ -401,6 +432,9 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
     final isOfficer = roles.contains(NodeRole.officer);
 
     return ModulePage(
+      slivers: _tab == 0
+          ? _buildOutboxTab(context, canRetry)
+          : _buildInboundTab(context, isOfficer),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -417,10 +451,6 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
             selected: _tab,
             onChanged: (i) => setState(() => _tab = i),
           ),
-          if (_tab == 0)
-            _buildOutboxTab(context, canRetry)
-          else
-            _buildInboundTab(context, isOfficer),
         ],
       ),
     );

@@ -3,6 +3,7 @@ package embassyfed
 import (
 	"context"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -489,7 +490,11 @@ func (s *Service) onReportDeliver(ctx context.Context, m embassyports.PeerMessag
 	if s.cfg.ECDH == nil || s.cfg.EnvelopePub == nil {
 		return "", ErrNoChain
 	}
-	ownPub, err := s.cfg.EnvelopePub()
+	if len(raw) < embassycrypto.HeaderSizeV2 {
+		return "malformed envelope", nil
+	}
+	version := binary.BigEndian.Uint32(raw[1:5])
+	ownPub, ecdh, err := s.envelopeKey(version)
 	if err != nil {
 		return "", err
 	}
@@ -497,11 +502,14 @@ func (s *Service) onReportDeliver(ctx context.Context, m embassyports.PeerMessag
 	if err != nil {
 		return "", err
 	}
-	aad, err := s.reportAAD(b.AgreementID, b.ReportUID, b.ContentHash, self.KeyVersion)
+	if version > self.KeyVersion || s.cfg.EnvelopeKey == nil && version != self.KeyVersion {
+		return "invalid version", nil
+	}
+	aad, err := s.reportAAD(b.AgreementID, b.ReportUID, b.ContentHash, version)
 	if err != nil {
 		return "malformed report hash", nil
 	}
-	plain, err := embassycrypto.OpenSigned(raw, s.cfg.ECDH, ownPub, aad, common.HexToAddress(m.FromNode))
+	plain, err := embassycrypto.OpenSigned(raw, ecdh, ownPub, aad, common.HexToAddress(m.FromNode))
 	if err != nil {
 		return "envelope rejected: " + err.Error(), nil
 	}
@@ -545,15 +553,21 @@ func (s *Service) onReportDeliver(ctx context.Context, m embassyports.PeerMessag
 	case !res.OK:
 		status = InboundVerifiedViolations
 	}
-	path, err := s.storeInbound(rid, raw)
-	if err != nil {
-		return "", err
-	}
 	ack, _ := json.Marshal(InboundAck{Status: status, Violations: res.Violations, Format: format})
 	ok := res.OK
 	row := InboundReport{ReportID: rid, AgreementID: r.AgreementID, SenderNodeID: addr(m.FromNode), IdempotencyKey: m.MessageID,
-		BlobPath: path, ReceivedHash: b.ContentHash, RecomputedHash: recomputed, AnchoredHash: anchored, SchemaOK: &ok,
+		ReceivedHash: b.ContentHash, RecomputedHash: recomputed, AnchoredHash: anchored, SchemaOK: &ok,
 		Status: status, AckJSON: string(ack), ReceivedAt: s.now().UnixMilli()}
+	if status == InboundVerified && s.cfg.Archive != nil {
+		raw, err = s.sealReport(row, plain)
+		if err != nil {
+			return "", err
+		}
+	}
+	row.BlobPath, err = s.storeInbound(rid, raw)
+	if err != nil {
+		return "", err
+	}
 	if err := s.cfg.DB.WithContext(ctx).Create(&row).Error; err != nil {
 		return "", err
 	}

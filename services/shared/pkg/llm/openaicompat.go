@@ -25,10 +25,11 @@ const (
 // endpoint (Ollama, vLLM, LM Studio, OpenAI itself). stdlib only, by design:
 // the repo forbids bare `go mod tidy`, so no new dependency may be introduced.
 type openAICompatProvider struct {
-	baseURL string
-	model   string
-	apiKey  string
-	http    *http.Client
+	maxTokens int
+	baseURL   string
+	model     string
+	apiKey    string
+	http      *http.Client
 }
 
 // ErrNoBaseURL is returned when an OpenAI-compatible provider is requested
@@ -188,6 +189,9 @@ func (p *openAICompatProvider) doCall(ctx context.Context, model string, msgs []
 	body := map[string]any{
 		"model":    model,
 		"messages": toOpenAIMessages(msgs),
+	}
+	if p.maxTokens > 0 {
+		body["max_tokens"] = p.maxTokens
 	}
 	if len(tools) > 0 {
 		body["tools"] = toOpenAITools(tools)

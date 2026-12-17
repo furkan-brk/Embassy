@@ -1,5 +1,4 @@
-// Client for the Embassy NODE dashboard API (gateway :8443, F-UI-01). It is a
-// different server from the platform's `/api/v1/embassy/*` (embassy_api.dart):
+// The Embassy node dashboard API (gateway :8443, F-UI-01) has
 // its own wallet login, JWT, roles and `{code, message, next_step,
 // request_id}` error body. Screens read [NodeError.message] and
 // [NodeError.nextStep] through EmbassyErrorNote.
