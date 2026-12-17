@@ -8,7 +8,8 @@ import 'package:crypto/crypto.dart';
 
 import '../../model/node/node_models.dart';
 import 'node_api.dart';
-import 'node_session_storage_stub.dart' if (dart.library.js_interop) 'node_session_storage_web.dart' as impl;
+import 'node_session_storage_stub.dart'
+    if (dart.library.js_interop) 'node_session_storage_web.dart' as impl;
 
 const kNodeSessionStoragePrefix = 'embassy.node.v1.';
 
@@ -22,7 +23,9 @@ String? jwtClaimString(String token, String claim) {
     final claims = jsonDecode(
       utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
     );
-    return claims is Map && claims[claim] is String ? claims[claim] as String : null;
+    return claims is Map && claims[claim] is String
+        ? claims[claim] as String
+        : null;
   } catch (_) {
     return null;
   }
@@ -74,10 +77,12 @@ class PersistedNodeSession {
       final nodeAddress = '${j['nodeAddress'] ?? ''}'.trim().toLowerCase();
       final expMs = (j['expiresAtMs'] as num?)?.toInt();
       if (origin == null || token.isEmpty || expMs == null) return null;
-      if (!_kHexAddress.hasMatch(address) || !_kHexAddress.hasMatch(nodeAddress)) {
+      if (!_kHexAddress.hasMatch(address) ||
+          !_kHexAddress.hasMatch(nodeAddress)) {
         return null;
       }
-      final rawRoles = (j['roles'] as List?)?.whereType<String>().join(',') ?? '';
+      final rawRoles =
+          (j['roles'] as List?)?.whereType<String>().join(',') ?? '';
       final roles = parseNodeRoles(rawRoles);
       if (roles.isEmpty) return null;
       return PersistedNodeSession(
@@ -120,11 +125,14 @@ class KvNodeSessionStorage implements NodeSessionStorage {
 
   final RawSessionKvBackend _kv;
 
-  String _scopePart(String scope) => scope.trim().isEmpty ? 'standalone' : scope.trim();
+  String _scopePart(String scope) =>
+      scope.trim().isEmpty ? 'standalone' : scope.trim();
 
-  String _originKey(String scope) => '$kNodeSessionStoragePrefix${_scopePart(scope)}.origin';
+  String _originKey(String scope) =>
+      '$kNodeSessionStoragePrefix${_scopePart(scope)}.origin';
 
-  String _sessionKey(String scope) => '$kNodeSessionStoragePrefix${_scopePart(scope)}.session';
+  String _sessionKey(String scope) =>
+      '$kNodeSessionStoragePrefix${_scopePart(scope)}.session';
 
   @override
   String? readOrigin(String scope) {
@@ -218,4 +226,5 @@ class MemoryNodeSessionStorage extends KvNodeSessionStorage {
 }
 
 /// Returns browser `sessionStorage` on web, or an in-memory map on VM/mobile.
-NodeSessionStorage createBrowserNodeSessionStorage() => impl.createBrowserNodeSessionStorage();
+NodeSessionStorage createBrowserNodeSessionStorage() =>
+    impl.createBrowserNodeSessionStorage();

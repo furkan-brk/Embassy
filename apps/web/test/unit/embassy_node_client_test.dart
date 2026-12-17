@@ -36,7 +36,8 @@ class FakeWallet implements NodeWallet {
 }
 
 String jwtWithRole(String role) {
-  String b(Object o) => base64Url.encode(utf8.encode(jsonEncode(o))).replaceAll('=', '');
+  String b(Object o) =>
+      base64Url.encode(utf8.encode(jsonEncode(o))).replaceAll('=', '');
   return '${b({'alg': 'HS256'})}.${b({'role': role})}.sig';
 }
 
@@ -259,7 +260,8 @@ void main() {
       api.close();
     });
 
-    test('a late 401 for a previous token leaves the new login intact', () async {
+    test('a late 401 for a previous token leaves the new login intact',
+        () async {
       final waiting = Completer<http.Response>();
       final api = NodeApi(
         baseUrl: 'https://node.test',
@@ -289,7 +291,8 @@ void main() {
               return http.Response(
                 jsonEncode({
                   'nonce': 'n1',
-                  'message': message ?? loginMessage(w, 'n1', '2026-12-07T10:00:00Z'),
+                  'message':
+                      message ?? loginMessage(w, 'n1', '2026-12-07T10:00:00Z'),
                   'issuedAt': '2026-12-07T10:00:00Z',
                   'expiresAt': 0,
                 }),
@@ -312,7 +315,9 @@ void main() {
                 jsonEncode({
                   'token': jwtWithRole(role),
                   'role': role,
-                  'expiresAt': DateTime.now().add(const Duration(minutes: 30)).millisecondsSinceEpoch,
+                  'expiresAt': DateTime.now()
+                      .add(const Duration(minutes: 30))
+                      .millisecondsSinceEpoch,
                 }),
                 200,
               );
@@ -383,7 +388,9 @@ void main() {
     const origin = 'https://node.test:8443';
     final now = DateTime.utc(2026, 12, 17, 10);
 
-    test('signIn persists, dispose keeps storage, restore hydrates and refreshes', () async {
+    test(
+        'signIn persists, dispose keeps storage, restore hydrates and refreshes',
+        () async {
       final storage = MemoryNodeSessionStorage();
       final tok1 = jwtWithRole('owner');
       final tok2 = jwtWithRole('owner,operator');
@@ -413,7 +420,9 @@ void main() {
                     jsonEncode({
                       'token': tok1,
                       'role': 'owner',
-                      'expiresAt': now.add(const Duration(minutes: 30)).millisecondsSinceEpoch,
+                      'expiresAt': now
+                          .add(const Duration(minutes: 30))
+                          .millisecondsSinceEpoch,
                     }),
                     200,
                   );
@@ -424,7 +433,9 @@ void main() {
                   return http.Response(
                     jsonEncode({
                       'token': tok2,
-                      'expiresAt': now.add(const Duration(minutes: 55)).millisecondsSinceEpoch,
+                      'expiresAt': now
+                          .add(const Duration(minutes: 55))
+                          .millisecondsSinceEpoch,
                     }),
                     200,
                   );
@@ -464,7 +475,9 @@ void main() {
       s2.dispose();
     });
 
-    test('expired or mismatched-origin stored sessions are rejected and cleared', () {
+    test(
+        'expired or mismatched-origin stored sessions are rejected and cleared',
+        () {
       final storage = MemoryNodeSessionStorage();
       final tok = jwtWithRole('officer');
       storage.writeSession(
@@ -627,7 +640,8 @@ void main() {
 
     test('a node that changes a field cannot pass the check', () {
       final tampered = jsonDecode(jsonEncode(register)) as Map;
-      (tampered['message'] as Map)['owner'] = '0x0000000000000000000000000000000000000bad';
+      (tampered['message'] as Map)['owner'] =
+          '0x0000000000000000000000000000000000000bad';
       final td = NodeTypedData.fromJson(tampered)!;
       expect(td.digestMatches, isFalse);
     });
