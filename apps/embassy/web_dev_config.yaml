@@ -1,0 +1,8 @@
+# `flutter run -d chrome` dev server for the standalone Embassy node panel
+# (Flutter 3.38+). 3002 so it can run next to Agent Tale (apps/web, :3000)
+# and Finter Tail (apps/finter, :3001). From this origin the node must list
+# http://localhost:3002 in EMBASSY_CORS_ORIGINS, and EMBASSY_NODE_URL must
+# name the node (the page's own origin is not a node in development).
+server:
+  host: "localhost"
+  port: 3002

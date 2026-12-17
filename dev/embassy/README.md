@@ -53,7 +53,7 @@ Host portları yalnız `127.0.0.1`'e bağlanır:
 
 Adresi sabitlemek için başlatmadan önce `EMBASSY_NODE_URL=https://localhost:8443` değerini ortamda veya repo kökündeki `.env` dosyasında tanımlayın. Ortam değişkeni önceliklidir. Doğrudan Flutter kullanıyorsanız `--dart-define=EMBASSY_NODE_URL=https://localhost:8443` ekleyin. Yayın iş akışı aynı adlı GitHub Actions değişkenini kullanır. Bu değer web derlemesinde okunabilir ve değişiklikten sonra yeniden derleme gerekir.
 
-Elle girilen adres ve düğüm oturumu yalnızca bu bölüm açıkken bellekte tutulur. `lib/main_embassy.dart` ile bağımsız çalıştırılan panel ise adres belirtilmediğinde kendi sunucusuna bağlanır.
+Elle girilen adres ve düğüm oturumu yalnızca bu bölüm açıkken bellekte tutulur. Bağımsız panel (`apps/embassy`) düğüm imajıyla birlikte `:8443`'te sunulur ve adres belirtilmediğinde kendi sunucusuna bağlanır. Geliştirmede `cd apps/embassy && flutter run -d chrome --dart-define=EMBASSY_NODE_URL=https://localhost:8443` ile `http://localhost:3002`'de açılır; bu adres düğümün `EMBASSY_CORS_ORIGINS` listesinde olmalıdır.
 
 ### Bağlantılar, işler ve ayarlar
 

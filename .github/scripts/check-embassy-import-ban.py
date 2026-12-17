@@ -4,7 +4,7 @@
 Go: `go list -deps ./cmd/mcpbase` (the node binary) may not contain any
 package from the platform service modules or the credit/marketplace shared
 packages below. Dart: the transitive import graph of
-apps/web/lib/main_embassy.dart may not reach a credit / marketplace file.
+apps/embassy/lib/main.dart may not reach a credit / marketplace file.
 
 Exit 1 with the offending import chain on a violation.
 """
@@ -39,12 +39,12 @@ GO_BANNED_PREFIXES = [
     "github.com/agenttale/shared/pkg/circle",
 ]
 
-DART_ENTRY = "apps/web/lib/main_embassy.dart"
+DART_ENTRY = "apps/embassy/lib/main.dart"
 # Every workspace package resolves (so the walk sees the whole graph); the
 # platform feature packages are banned outright, and inside allowed packages
 # any marketplace path is banned. Shared core widgets (credit chip, models)
 # are not marketplace logic and stay allowed.
-DART_PACKAGES = {"agent_tale_web": "apps/web/lib"}
+DART_PACKAGES = {"embassy_node_app": "apps/embassy/lib"}
 for _name in os.listdir(os.path.join(ROOT, "apps/packages")):
     if os.path.isdir(os.path.join(ROOT, "apps/packages", _name, "lib")):
         DART_PACKAGES[_name] = f"apps/packages/{_name}/lib"
