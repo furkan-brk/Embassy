@@ -26,6 +26,10 @@ etiketler: [servis, backend, mcp]
 
 Endpoint prefix: `/api/v1/toolsets/*` + `/mcp/:slug` + `/api/v1/agents/:id/toolsets` (v3.67). Güvenlik katmanları: [[Guvenlik]].
 
+Düğüm rapor modeli, platform vaka çalıştırması ve şema çıkarımı ortak
+katalogdan yerel sağlayıcı seçer. Düğümün model sağlık sorgusu aynı yerel
+taşıma yolunu kullanır.
+
 ## Agent ↔ ToolSet Yetkisi (v3.67)
 
 Bir agent'ın çağırabileceği toolset kümesi artık cüzdan-geneli kuralla

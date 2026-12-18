@@ -1,8 +1,10 @@
 package llm
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"net/netip"
@@ -20,8 +22,50 @@ var errLocalText = errors.New("local text model unavailable")
 // LocalTextFromEnv uses an operator-configured endpoint. No user URL or
 // personal provider key is involved. DNS and HTTP redirects are disabled.
 func LocalTextFromEnv() (*LocalText, error) {
-	base := strings.TrimRight(firstEnv("PARTY_LLM_BASE_URL", "LLM_BASE_URL"), "/")
-	model := firstEnv("PARTY_LLM_MODEL", "LLM_MODEL")
+	return NewLocalText(
+		firstEnv("PARTY_LLM_BASE_URL", "LLM_BASE_URL"),
+		firstEnv("PARTY_LLM_MODEL", "LLM_MODEL"),
+		firstEnv("PARTY_LLM_API_KEY"),
+	)
+}
+
+// NewLocalText binds the same local-only transport to a catalog entry.
+func NewLocalText(endpoint, model, apiKey string) (*LocalText, error) {
+	return newLocalText(endpoint, model, apiKey, false)
+}
+
+// NodeLocalTextFromEnv preserves the node's local runtime defaults. Only the
+// documented Docker aliases may resolve by name, and dialing stays private.
+func NodeLocalTextFromEnv() (*LocalText, error) {
+	mode := strings.ToLower(firstEnv("LLM_PROVIDER", "EMBASSY_LLM_PROVIDER"))
+	endpoint := firstEnv("LLM_BASE_URL", "EMBASSY_LLM_BASE_URL")
+	model := firstEnv("LLM_MODEL", "EMBASSY_LLM_MODEL")
+	switch mode {
+	case "", "openai", "openai-compat", "openai_compat", "openai_compatible", "ollama":
+		if endpoint == "" {
+			endpoint = DefaultOllamaBaseURL
+		}
+	case "foundry", "foundry-local", "foundry_local":
+		if endpoint == "" {
+			endpoint = DefaultFoundryBaseURL
+		}
+	default:
+		return nil, errLocalText
+	}
+	if model == "" {
+		model = DefaultLocalModel
+	}
+	return NewNodeLocalText(endpoint, model, firstEnv("LLM_API_KEY", "EMBASSY_LLM_API_KEY"))
+}
+
+// NewNodeLocalText also permits the Embassy Docker model aliases.
+func NewNodeLocalText(endpoint, model, apiKey string) (*LocalText, error) {
+	return newLocalText(endpoint, model, apiKey, true)
+}
+
+func newLocalText(endpoint, model, apiKey string, dockerAliases bool) (*LocalText, error) {
+	base := strings.TrimRight(strings.TrimSpace(endpoint), "/")
+	model = strings.TrimSpace(model)
 	u, err := url.Parse(base)
 	if err != nil || model == "" || len(model) > 160 || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.Opaque != "" || (u.Scheme != "http" && u.Scheme != "https") {
 		return nil, errLocalText
@@ -30,8 +74,9 @@ func LocalTextFromEnv() (*LocalText, error) {
 	if strings.EqualFold(host, "localhost") {
 		host = "127.0.0.1"
 	}
-	ip, err := netip.ParseAddr(host)
-	if err != nil || ip.Zone() != "" || !(ip.Unmap().IsPrivate() || ip.Unmap().IsLoopback()) {
+	ip, ipErr := netip.ParseAddr(host)
+	alias := dockerAliases && (host == "ollama" || host == "host.docker.internal")
+	if !alias && (ipErr != nil || !localModelIP(ip)) {
 		return nil, errLocalText
 	}
 	port := u.Port()
@@ -41,15 +86,53 @@ func LocalTextFromEnv() (*LocalText, error) {
 			port = "443"
 		}
 	}
-	target := net.JoinHostPort(ip.String(), port)
 	tr := &http.Transport{
 		DisableKeepAlives: true,
 		DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
-			return (&net.Dialer{Timeout: 10 * time.Second}).DialContext(ctx, network, target)
+			target := ip
+			if alias {
+				addrs, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+				if err != nil || len(addrs) == 0 {
+					return nil, errLocalText
+				}
+				for _, addr := range addrs {
+					if !localModelIP(addr) {
+						return nil, errLocalText
+					}
+				}
+				target = addrs[0]
+			}
+			return (&net.Dialer{Timeout: 10 * time.Second}).DialContext(ctx, network, net.JoinHostPort(target.String(), port))
 		},
 	}
 	client := &http.Client{Timeout: openAITimeout, Transport: tr, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	return &LocalText{p: &openAICompatProvider{baseURL: base, model: model, apiKey: firstEnv("PARTY_LLM_API_KEY"), http: client}}, nil
+	return &LocalText{p: &openAICompatProvider{baseURL: base, model: model, apiKey: strings.TrimSpace(apiKey), http: client}}, nil
+}
+
+func localModelIP(ip netip.Addr) bool {
+	return ip.Zone() == "" && (ip.Unmap().IsPrivate() || ip.Unmap().IsLoopback())
+}
+
+// ToolProvider is for callers that already authorize the tools they supply.
+// It keeps the local transport, including for structured completions.
+func (m *LocalText) ToolProvider() Provider { return localToolProvider{m.p} }
+
+type localToolProvider struct{ *openAICompatProvider }
+
+func (p localToolProvider) ProbeLocal(ctx context.Context) (int, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.baseURL+"/models", nil)
+	if err != nil {
+		return 0, err
+	}
+	if p.apiKey != "" {
+		req.Header.Set("Authorization", "Bearer "+p.apiKey)
+	}
+	resp, err := p.http.Do(req)
+	if err != nil {
+		return 0, err
+	}
+	resp.Body.Close()
+	return resp.StatusCode, nil
 }
 
 func (m *LocalText) Model() string    { return m.p.model }
@@ -80,4 +163,35 @@ func (m *LocalText) CompleteManaged(ctx context.Context, system string, turns []
 		return nil, errLocalText
 	}
 	return result, nil
+}
+
+// PostModelJSON runs a typed adapter on the same guarded transport as chat.
+func (m *LocalText) PostModelJSON(ctx context.Context, route string, body []byte) ([]byte, error) {
+	switch route {
+	case "/embeddings", "/rerank", "/predict", "/images/generations", "/chat/completions":
+	default:
+		return nil, errLocalText
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, m.p.baseURL+route, bytes.NewReader(body))
+	if err != nil {
+		return nil, errLocalText
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if m.p.apiKey != "" {
+		req.Header.Set("Authorization", "Bearer "+m.p.apiKey)
+	}
+	resp, err := m.p.http.Do(req)
+	if err != nil {
+		return nil, errLocalText
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return nil, errLocalText
+	}
+	const limit = 16 << 20
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	if err != nil || len(raw) > limit {
+		return nil, errLocalText
+	}
+	return raw, nil
 }

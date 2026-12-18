@@ -41,7 +41,7 @@
 //	STATE_DIR           report/assignment store (default ./mcpbase-state)
 //	SYNC_INTERVAL       assignment poll cadence (default 5m)
 //	SCHEDULE_TICK       how often the schedule loop checks for due assignments (default 30s)
-//	LLM_PROVIDER/LLM_BASE_URL/LLM_MODEL/LLM_API_KEY  see shared/pkg/llm.FromNodeEnv
+//	LLM_PROVIDER/LLM_BASE_URL/LLM_MODEL/LLM_API_KEY  see shared/pkg/llm.NodeLocalTextFromEnv
 //	MAX_TOOL_TURNS      tool-use turns per run (default 5)
 //	MCP_ADMIN_TOKEN     bearer token for the local approval surface at
 //	                    POST /admin/mcp; empty means that route is not mounted
@@ -69,6 +69,7 @@ import (
 	"github.com/agenttale/mcpbase-service/gateway"
 	"github.com/agenttale/mcpbase-service/pathfinder"
 	"github.com/agenttale/mcpbase-service/toolgate"
+	"github.com/agenttale/shared/pkg/aiconfig"
 	"github.com/agenttale/shared/pkg/embassyports"
 	"github.com/agenttale/shared/pkg/httpserver"
 	"github.com/agenttale/shared/pkg/llm"
@@ -172,16 +173,15 @@ func main() {
 		provider     llm.Provider
 		adminHandler *embassy.AdminHandler
 	)
-	if rcfg.AIEnabled() {
+	if rcfg.AIEnabled() || os.Getenv("MANAGED_MODEL_CATALOG_JSON") != "" {
 		var err error
-		// Node rules (F-EXE-01): cloud only with EMBASSY_LLM_CLOUD_ENABLED=true,
-		// local Ollama is the default.
-		provider, err = llm.FromNodeEnv()
+		provider, err = nodeLocalModel(rcfg)
 		if err != nil {
-			log.Fatalf("embassy: %v", err)
+			log.Printf("embassy: local AI unavailable: %v", err)
+		} else {
+			log.Printf("embassy: structured AI endpoint enabled at POST /ai/structured (provider=%s model=%s)",
+				provider.Name(), provider.Model())
 		}
-		log.Printf("embassy: structured AI endpoint enabled at POST /ai/structured (provider=%s model=%s)",
-			provider.Name(), provider.Model())
 	}
 	if err := applyChainEnv(); err != nil {
 		log.Fatalf("embassy: %v", err)
@@ -211,14 +211,14 @@ func main() {
 	// An agreement-only node (no platform) runs the runner with
 	// EMBASSY_AGREEMENT_RUNNER=true and an LLM configured (EPIC 6/7).
 	agreementRunner := envTrue("EMBASSY_AGREEMENT_RUNNER") && provider != nil
-	if rcfg.Enabled() || agreementRunner {
+	if provider != nil && (rcfg.Enabled() || agreementRunner) {
 		var err error
 		runnerStore, err = embassy.NewFileStore(rcfg.StateDir)
 		if err != nil {
 			log.Fatalf("embassy: state store: %v", err)
 		}
 		runner := embassy.NewRunner(provider, h, runnerStore, rcfg.MaxToolTurns, rcfg.RunnerAutoApprove)
-		node.wireRunner(runnerStore, runner, cloudProvider(provider, rcfg.LLMBaseURL))
+		node.wireRunner(runnerStore, runner, false)
 		if err := runner.RecoverInterrupted(context.Background()); err != nil {
 			log.Fatalf("embassy: recover interrupted runs: %v", err)
 		}
@@ -305,6 +305,26 @@ func listenAndServeMaybeTLS(addr string, handler http.Handler) error {
 // startOptionalNodeEdges starts the dedicated dashboard (:8443), peer (:9443),
 // and blob (:8098) TLS/HTTP edge listeners when configured via EMBASSY_LISTEN_*
 // environment variables (Plan §3.5, §8 F-GW-01/F-GW-04/F-GW-09, §16.3).
+func nodeLocalModel(cfg embassy.Config) (llm.Provider, error) {
+	if os.Getenv("MANAGED_MODEL_CATALOG_JSON") == "" &&
+		(strings.EqualFold(cfg.LLMProvider, "stub") || strings.EqualFold(os.Getenv("LLM_MODE"), "stub") ||
+			strings.EqualFold(os.Getenv("EMBASSY_LLM_MODE"), "stub")) {
+		return llm.NewStub(cfg.LLMModel), nil
+	}
+	workspace := strings.TrimSpace(os.Getenv("PLATFORM_NODE_ID"))
+	if workspace == "" {
+		workspace = "embassy-node"
+	}
+	_, local, _, err := aiconfig.OpenNodeLocalModel(aiconfig.ModelRequest{
+		Caller: "service:embassy-node", Workspace: workspace, Product: "embassy", Purpose: "node-run",
+		DataClass: aiconfig.ModelDataLocal, Capability: aiconfig.CapabilityTools,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return local.ToolProvider(), nil
+}
+
 func startOptionalNodeEdges(ctx context.Context, node *nodeAPI, adminHandler *embassy.AdminHandler, provider llm.Provider, rcfg embassy.Config) error {
 	if apiAddr := strings.TrimSpace(os.Getenv("EMBASSY_LISTEN_API")); apiAddr != "" {
 		addr := normalizeListenAddr(apiAddr, gateway.DefaultListenAPI)
