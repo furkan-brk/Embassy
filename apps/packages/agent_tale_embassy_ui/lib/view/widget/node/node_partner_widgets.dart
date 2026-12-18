@@ -28,11 +28,11 @@ String nodeTrustLabel(BuildContext context, PeerTrust t) {
 }
 
 Color nodeTrustColor(AppColors c, PeerTrust t) => switch (t) {
-  PeerTrust.trusted => c.success,
-  PeerTrust.pending => c.warning,
-  PeerTrust.revoked || PeerTrust.rejected => c.error,
-  PeerTrust.unknown => c.textM,
-};
+      PeerTrust.trusted => c.success,
+      PeerTrust.pending => c.warning,
+      PeerTrust.revoked || PeerTrust.rejected => c.error,
+      PeerTrust.unknown => c.textM,
+    };
 
 /// Peers and the Registry directory. Operators pair, confirm and revoke;
 /// Officers read.
@@ -47,6 +47,9 @@ class NodePartnersPanel extends StatefulWidget {
 class _NodePartnersPanelState extends State<NodePartnersPanel> {
   final _wallet = TextEditingController();
   final _endpoint = TextEditingController();
+  // Peer endpoint inside the pair dialog; owned here (not by _review) so the
+  // dialog's closing animation never sees a disposed controller.
+  final _dialogEndpoint = TextEditingController();
   List<NodePeer>? _peers;
   NodeDirectory? _dir;
   NodeError? _error;
@@ -71,6 +74,7 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
     _live?.cancel();
     _wallet.dispose();
     _endpoint.dispose();
+    _dialogEndpoint.dispose();
     super.dispose();
   }
 
@@ -116,7 +120,7 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
     var compared = false;
     // The Registry only carries the blob endpoint: an outbound pair needs the
     // peer's own federation endpoint (the node answers 400 without it).
-    final endpointCtrl = TextEditingController(text: endpoint);
+    final endpointCtrl = _dialogEndpoint..text = endpoint;
     bool endpointOk() {
       final u = Uri.tryParse(endpointCtrl.text.trim());
       return u != null &&
@@ -205,8 +209,7 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
               DialogAction(
                 label: incoming ? l.embassyPeerConfirm : l.embassyPeerPairThis,
                 isPrimary: true,
-                onPressed:
-                    blocked ||
+                onPressed: blocked ||
                         (fingerprint != null && !compared) ||
                         (!incoming && !endpointOk())
                     ? null
@@ -218,7 +221,6 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
       ),
     );
     final peerEndpoint = endpointCtrl.text.trim();
-    endpointCtrl.dispose();
     if (!mounted || confirm != true || _busy.isNotEmpty) return;
     await _act(
       incoming ? 'c:$wallet' : 'pair:$wallet',
@@ -286,69 +288,70 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
                   eyebrow: '',
                 )
               : peers.isEmpty
-              ? _error == null
-                    ? InlineNote(l.embassyPeerEmpty)
-                    : const SizedBox.shrink()
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final p in peers)
-                      ListRow(
-                        adaptiveTrailing: true,
-                        title: p.label,
-                        subtitle: [
-                          shortAddress(p.wallet),
-                          if (p.endpoint.isNotEmpty) p.endpoint,
-                          if (p.awaitingUs) l.embassyPeerAwaiting,
-                        ].join(' · '),
-                        trailing: Wrap(
-                          spacing: AppSpacing.x8,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            StatusPill(
-                              label: nodeTrustLabel(context, p.trust),
-                              color: nodeTrustColor(context.colors, p.trust),
+                  ? _error == null
+                      ? InlineNote(l.embassyPeerEmpty)
+                      : const SizedBox.shrink()
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final p in peers)
+                          ListRow(
+                            adaptiveTrailing: true,
+                            title: p.label,
+                            subtitle: [
+                              shortAddress(p.wallet),
+                              if (p.endpoint.isNotEmpty) p.endpoint,
+                              if (p.awaitingUs) l.embassyPeerAwaiting,
+                            ].join(' · '),
+                            trailing: Wrap(
+                              spacing: AppSpacing.x8,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                StatusPill(
+                                  label: nodeTrustLabel(context, p.trust),
+                                  color:
+                                      nodeTrustColor(context.colors, p.trust),
+                                ),
+                                if (widget.canManage && p.awaitingUs) ...[
+                                  TextLinkButton(
+                                    label: l.embassyPeerConfirm,
+                                    onPressed: _busy.isNotEmpty
+                                        ? null
+                                        : () => _review(
+                                              p.wallet,
+                                              endpoint: p.endpoint,
+                                              incoming: true,
+                                            ),
+                                  ),
+                                  TextLinkButton(
+                                    label: l.embassyPeerDecline,
+                                    onPressed: _busy.isNotEmpty
+                                        ? null
+                                        : () => _act(
+                                              'd:${p.wallet}',
+                                              () => api.confirmPeer(
+                                                p.wallet,
+                                                accept: false,
+                                              ),
+                                            ),
+                                  ),
+                                ],
+                                if (widget.canManage &&
+                                    p.trust == PeerTrust.trusted)
+                                  TextLinkButton(
+                                    label: l.embassyPeerRevoke,
+                                    onPressed: _busy.isNotEmpty
+                                        ? null
+                                        : () => _act(
+                                              'r:${p.wallet}',
+                                              () => api.revokePeer(p.wallet),
+                                            ),
+                                  ),
+                              ],
                             ),
-                            if (widget.canManage && p.awaitingUs) ...[
-                              TextLinkButton(
-                                label: l.embassyPeerConfirm,
-                                onPressed: _busy.isNotEmpty
-                                    ? null
-                                    : () => _review(
-                                        p.wallet,
-                                        endpoint: p.endpoint,
-                                        incoming: true,
-                                      ),
-                              ),
-                              TextLinkButton(
-                                label: l.embassyPeerDecline,
-                                onPressed: _busy.isNotEmpty
-                                    ? null
-                                    : () => _act(
-                                        'd:${p.wallet}',
-                                        () => api.confirmPeer(
-                                          p.wallet,
-                                          accept: false,
-                                        ),
-                                      ),
-                              ),
-                            ],
-                            if (widget.canManage &&
-                                p.trust == PeerTrust.trusted)
-                              TextLinkButton(
-                                label: l.embassyPeerRevoke,
-                                onPressed: _busy.isNotEmpty
-                                    ? null
-                                    : () => _act(
-                                        'r:${p.wallet}',
-                                        () => api.revokePeer(p.wallet),
-                                      ),
-                              ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
+                          ),
+                      ],
+                    ),
         ),
         if (dir != null)
           ModuleSection(
@@ -377,17 +380,17 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
                             color: nodeTrustColor(context.colors, n.trust!),
                           )
                         : (widget.canManage &&
-                              !n.self &&
-                              !n.frozen &&
-                              !n.compromised &&
-                              !dir.stale)
-                        ? TextLinkButton(
-                            label: l.embassyPeerPairThis,
-                            onPressed: _busy.isNotEmpty
-                                ? null
-                                : () => _review(n.node),
-                          )
-                        : null,
+                                !n.self &&
+                                !n.frozen &&
+                                !n.compromised &&
+                                !dir.stale)
+                            ? TextLinkButton(
+                                label: l.embassyPeerPairThis,
+                                onPressed: _busy.isNotEmpty
+                                    ? null
+                                    : () => _review(n.node),
+                              )
+                            : null,
                   ),
               ],
             ),
@@ -545,80 +548,82 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
                   eyebrow: '',
                 )
               : list.isEmpty
-              ? _error == null
-                    ? InlineNote(l.embassyTplEmpty)
-                    : const SizedBox.shrink()
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final t in list)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: AppSpacing.x12),
-                        child: NodePanel(
-                          child: ListRow(
-                            adaptiveTrailing: true,
-                            title: t.name,
-                            subtitle: [
-                              t.templateId,
-                              if (_state != 1) l.embassyTplVersion(t.version),
-                              t.format.toUpperCase(),
-                              shortAddress(t.templateHash),
-                            ].join(' · '),
-                            trailing: Wrap(
-                              spacing: AppSpacing.x8,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                if (_state != 1)
-                                  TextLinkButton(
-                                    label: embassyText(
-                                      context,
-                                      'Sürümler',
-                                      'Versions',
-                                    ),
-                                    onPressed: () => _versions(t),
-                                  ),
-                                if (widget.canEdit && _state != 1)
-                                  TextLinkButton(
-                                    label: _state == 2
-                                        ? embassyText(
-                                            context,
-                                            'Geri yükle',
-                                            'Restore',
-                                          )
-                                        : embassyText(
-                                            context,
-                                            'Arşivle',
-                                            'Archive',
-                                          ),
-                                    onPressed: () => _archive(t),
-                                  ),
-                                if (_state != 1)
-                                  StatusPill(
-                                    label: t.hashVerified
-                                        ? l.embassyTplHashOk
-                                        : l.embassyTplHashBad,
-                                    color: t.hashVerified
-                                        ? context.colors.success
-                                        : context.colors.error,
-                                  ),
-                                if (widget.canEdit)
-                                  TextLinkButton(
-                                    label: _state == 1
-                                        ? embassyText(
-                                            context,
-                                            'Düzenle',
-                                            'Edit',
-                                          )
-                                        : l.embassyTplNewVersion,
-                                    onPressed: () => _edit(t),
-                                  ),
-                              ],
+                  ? _error == null
+                      ? InlineNote(l.embassyTplEmpty)
+                      : const SizedBox.shrink()
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final t in list)
+                          Padding(
+                            padding:
+                                const EdgeInsets.only(bottom: AppSpacing.x12),
+                            child: NodePanel(
+                              child: ListRow(
+                                adaptiveTrailing: true,
+                                title: t.name,
+                                subtitle: [
+                                  t.templateId,
+                                  if (_state != 1)
+                                    l.embassyTplVersion(t.version),
+                                  t.format.toUpperCase(),
+                                  shortAddress(t.templateHash),
+                                ].join(' · '),
+                                trailing: Wrap(
+                                  spacing: AppSpacing.x8,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    if (_state != 1)
+                                      TextLinkButton(
+                                        label: embassyText(
+                                          context,
+                                          'Sürümler',
+                                          'Versions',
+                                        ),
+                                        onPressed: () => _versions(t),
+                                      ),
+                                    if (widget.canEdit && _state != 1)
+                                      TextLinkButton(
+                                        label: _state == 2
+                                            ? embassyText(
+                                                context,
+                                                'Geri yükle',
+                                                'Restore',
+                                              )
+                                            : embassyText(
+                                                context,
+                                                'Arşivle',
+                                                'Archive',
+                                              ),
+                                        onPressed: () => _archive(t),
+                                      ),
+                                    if (_state != 1)
+                                      StatusPill(
+                                        label: t.hashVerified
+                                            ? l.embassyTplHashOk
+                                            : l.embassyTplHashBad,
+                                        color: t.hashVerified
+                                            ? context.colors.success
+                                            : context.colors.error,
+                                      ),
+                                    if (widget.canEdit)
+                                      TextLinkButton(
+                                        label: _state == 1
+                                            ? embassyText(
+                                                context,
+                                                'Düzenle',
+                                                'Edit',
+                                              )
+                                            : l.embassyTplNewVersion,
+                                        onPressed: () => _edit(t),
+                                      ),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
-                        ),
-                      ),
-                  ],
-                ),
+                      ],
+                    ),
         ),
       ],
     );
@@ -627,20 +632,20 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
 
 /// `name:type` per line, `*` after the type marks a required column.
 List<Map<String, dynamic>> parseCsvColumns(String text) => [
-  for (final line in const LineSplitter().convert(text))
-    if (line.trim().isNotEmpty)
-      () {
-        final parts = line.split(':');
-        var type = parts.length > 1 ? parts[1].trim() : '';
-        final req = type.endsWith('*');
-        if (req) type = type.substring(0, type.length - 1).trim();
-        return {
-          'name': parts[0].trim(),
-          'type': type.isEmpty ? 'string' : type,
-          'required': req,
-        };
-      }(),
-];
+      for (final line in const LineSplitter().convert(text))
+        if (line.trim().isNotEmpty)
+          () {
+            final parts = line.split(':');
+            var type = parts.length > 1 ? parts[1].trim() : '';
+            final req = type.endsWith('*');
+            if (req) type = type.substring(0, type.length - 1).trim();
+            return {
+              'name': parts[0].trim(),
+              'type': type.isEmpty ? 'string' : type,
+              'required': req,
+            };
+          }(),
+    ];
 
 String formatCsvColumns(Object? csv) {
   final cols = (csv is Map ? csv['columns'] : null) as List? ?? const [];
@@ -741,9 +746,8 @@ class _NodeTemplateEditorState extends State<NodeTemplateEditor> {
   Future<void> _save([String op = 'publish']) async {
     _badJson = false;
     final schema = _format == 'json' ? _json(_schema.text) : null;
-    final example = op != 'draft' && _format == 'json'
-        ? _json(_example.text)
-        : null;
+    final example =
+        op != 'draft' && _format == 'json' ? _json(_example.text) : null;
     if (_badJson) {
       setState(() {});
       return;
@@ -781,11 +785,11 @@ class _NodeTemplateEditorState extends State<NodeTemplateEditor> {
       return;
     }
     final r = await NodeScope.of(context).session.api.saveTemplate(
-      def,
-      example: _format == 'csv' && _example.text.trim().isNotEmpty
-          ? _example.text
-          : example,
-    );
+          def,
+          example: _format == 'csv' && _example.text.trim().isNotEmpty
+              ? _example.text
+              : example,
+        );
     if (!mounted) return;
     if (r.ok) {
       Navigator.of(context).pop(r.data);

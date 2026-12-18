@@ -206,6 +206,23 @@ void main() {
             );
             await t.tap(find.byType(CheckboxListTile));
             await t.pumpAndSettle();
+            // Fingerprint checked but no peer endpoint yet: still disabled.
+            expect(
+              t
+                  .widget<AppDialog>(find.byType(AppDialog))
+                  .actions
+                  .last
+                  .onPressed,
+              isNull,
+            );
+            await t.enterText(
+              find.descendant(
+                of: find.byType(AppDialog),
+                matching: find.byType(TextField),
+              ),
+              'https://peer.example:9443',
+            );
+            await t.pumpAndSettle();
             expect(
               t
                   .widget<AppDialog>(find.byType(AppDialog))
