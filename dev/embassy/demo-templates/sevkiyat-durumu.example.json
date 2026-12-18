@@ -1,0 +1,9 @@
+{
+  "bolge": "Marmara",
+  "toplam_sevkiyat": 42,
+  "zamaninda_oran": 0.88,
+  "gecikenler": [
+    "SHP-0007",
+    "SHP-0019"
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "bolge",
+    "toplam_sevkiyat",
+    "zamaninda_oran",
+    "gecikenler"
+  ],
+  "properties": {
+    "bolge": {
+      "type": "string"
+    },
+    "toplam_sevkiyat": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "zamaninda_oran": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "gecikenler": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}
