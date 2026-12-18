@@ -12,4 +12,7 @@ ingress:
   # the TLS handshake runs end to end to node B.
   - hostname: peer-b.agenttale.com.tr
     service: tcp://embassy-node-b:9443
+  # The name embassy-peer-proxy-a dials (EMBASSY_B_PEER_EDGE_HOST).
+  - hostname: peer-b-edge.agenttale.com.tr
+    service: tcp://embassy-node-b:9443
   - service: http_status:404
