@@ -63,6 +63,7 @@ export 'view/screen/node/node_delivery_screen.dart';
 export 'view/screen/node/node_inbound_detail_screen.dart';
 export 'view/screen/node/node_links_jobs_screen.dart';
 export 'view/screen/node/node_login_screen.dart';
+export 'view/screen/node/node_lore_screen.dart';
 export 'view/screen/node/node_mobile_approval_detail_screen.dart';
 export 'view/screen/node/node_mobile_pair_screen.dart';
 export 'view/screen/node/node_officers_screen.dart';
@@ -71,6 +72,7 @@ export 'view/screen/node/node_run_detail_screen.dart';
 export 'view/screen/node/node_runs_screen.dart';
 export 'view/screen/node/node_settings_screen.dart';
 export 'view/screen/node/node_setup_screen.dart';
+export 'view/screen/node/node_terminal_screen.dart';
 export 'view/screen/node/node_tools_screen.dart';
 // Screens
 export 'view/screen/reflexes/reflexes_screen.dart';

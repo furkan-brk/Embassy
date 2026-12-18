@@ -195,7 +195,10 @@ func (p *embassyExecutionPort) TriggerAssignment(ctx context.Context, actor, ass
 	if err != nil {
 		return nil, err
 	}
-	if mode, _ := req["mode"].(string); mode == "dry_run" && p.binder != nil {
+	if mode, _ := req["mode"].(string); mode == "dry_run" {
+		if p.binder == nil {
+			return nil, NewCatalogError(ErrCodeServiceUnavailable, "dry run unavailable")
+		}
 		// The dry run is synchronous: binding waits for its verdict.
 		return p.dryRun(ctx, id)
 	}

@@ -66,14 +66,17 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
 
   List<Map<String, dynamic>> _items = [];
   bool _running = false;
+  NodeBindResult? _verdict;
   Future<void> _trigger(Map<String, dynamic> a, bool dry) async {
     final label = dry
         ? embassyText(context, 'Deneme çalıştırması', 'Dry run')
         : embassyText(context, 'Şimdi çalıştır', 'Run now');
-    final ok = await ConfirmDialog.show(context,
-        title: label,
-        message: '${a['agent_title']} · #${a['id']}',
-        confirmLabel: label);
+    final ok = await ConfirmDialog.show(
+      context,
+      title: label,
+      message: '${a['agent_title']} · #${a['id']}',
+      confirmLabel: label,
+    );
     if (!mounted || ok != true) return;
     setState(() => _running = true);
     final r = await NodeScope.of(context)
@@ -83,6 +86,7 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
     if (!mounted) return;
     setState(() {
       _running = false;
+      _verdict = dry ? r.data : null;
       _error = r.error;
     });
     if (r.ok) {
@@ -94,8 +98,11 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
     final session = NodeScope.of(context).session;
     if (session.roles.contains(NodeRole.operator)) {
       session.api
-          .send<List<Map<String, dynamic>>>('GET', '/api/v1/assignments',
-              parse: (j) => NodeApi.list(j, 'assignments'))
+          .send<List<Map<String, dynamic>>>(
+        'GET',
+        '/api/v1/assignments',
+        parse: (j) => NodeApi.list(j, 'assignments'),
+      )
           .then((r) {
         if (mounted && r.data != null) setState(() => _items = r.data!);
       });
@@ -162,33 +169,44 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
           for (final a in _items)
             if (widget.assignment == 0 || widget.assignment == a['id'])
               ExpansionTile(
-                title: Text('${a['agent_title']} · #${a['id']}'),
-                subtitle:
-                    Text('${a['schedule'] ?? ''} · v${a['prompt_version']}'),
+                title: Text([a['agent_title'], '#${a['id']}'].join(' · ')),
+                subtitle: Text(
+                  [a['schedule'] ?? '', 'v${a['prompt_version']}'].join(' · '),
+                ),
                 children: [
-                  SelectableText('${a['prompt'] ?? ''}'),
-                  SelectableText('${a['prompt_hash'] ?? ''}',
-                      style: context.type.monoSmall),
+                  SelectableText(a['prompt']?.toString() ?? ''),
+                  SelectableText(
+                    a['prompt_hash']?.toString() ?? '',
+                    style: context.type.monoSmall,
+                  ),
                   Text(
-                      '${a['allow_list'] ?? []} · ${embassyText(context, 'Tur sınırı', 'Turn limit')} ${a['max_turns']}'),
+                    [
+                      a['allow_list'] ?? [],
+                      '${embassyText(context, 'Tur sınırı', 'Turn limit')} ${a['max_turns']}',
+                    ].join(' · '),
+                  ),
+                  if (_verdict?.assignmentId == a['id'] && _verdict != null)
+                    NodeDryRunVerdict(result: _verdict!),
                   Wrap(
                     spacing: AppSpacing.x8,
                     children: [
                       TextLinkButton(
-                          label: embassyText(context, 'Geçmiş', 'History'),
-                          onPressed: () =>
-                              context.goNode('/runs?assignment=${a['id']}')),
+                        label: embassyText(context, 'Geçmiş', 'History'),
+                        onPressed: () =>
+                            context.goNode('/runs?assignment=${a['id']}'),
+                      ),
                       if (a['local'] == true)
                         TextLinkButton(
-                            label: embassyText(context, 'Deneme', 'Dry run'),
-                            onPressed:
-                                _running ? null : () => _trigger(a, true)),
+                          label: embassyText(context, 'Deneme', 'Dry run'),
+                          onPressed: _running ? null : () => _trigger(a, true),
+                        ),
                       PrimaryButton(
-                          label:
-                              embassyText(context, 'Şimdi çalıştır', 'Run now'),
-                          onPressed: _running || a['enabled'] != true
-                              ? null
-                              : () => _trigger(a, false)),
+                        label:
+                            embassyText(context, 'Şimdi çalıştır', 'Run now'),
+                        onPressed: _running || a['enabled'] != true
+                            ? null
+                            : () => _trigger(a, false),
+                      ),
                     ],
                   ),
                 ],

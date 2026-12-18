@@ -19,6 +19,7 @@ class NodeLoginScreen extends StatefulWidget {
 
 class _NodeLoginScreenState extends State<NodeLoginScreen> {
   NodeError? _error;
+  String? _message;
   int? _chainId;
   bool _wrongChain = false;
   SetupStatus? _setup;
@@ -63,9 +64,16 @@ class _NodeLoginScreenState extends State<NodeLoginScreen> {
 
   Future<void> _signIn() async {
     setState(() => _error = null);
-    final err = await NodeScope.of(context).session.signIn();
+    final err = await NodeScope.of(context).session.signIn(
+      onMessage: (message) {
+        if (mounted) setState(() => _message = message);
+      },
+    );
     if (!mounted) return;
-    setState(() => _error = err);
+    setState(() {
+      _message = null;
+      _error = err;
+    });
   }
 
   @override
@@ -117,6 +125,10 @@ class _NodeLoginScreenState extends State<NodeLoginScreen> {
               onPressed: () => context.goNode('/setup'),
             ),
             const Gap(AppSpacing.x8),
+          ],
+          if (_message != null) ...[
+            SelectableText(_message!, style: context.type.monoSmall),
+            const Gap(AppSpacing.x12),
           ],
           if (_error != null) EmbassyErrorNote(_error!),
           const Gap(AppSpacing.x16),

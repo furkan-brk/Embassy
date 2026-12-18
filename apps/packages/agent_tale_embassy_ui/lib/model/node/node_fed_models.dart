@@ -70,6 +70,7 @@ class NodeDirectoryEntry {
     required this.node,
     this.displayName = '',
     this.blobEndpoint = '',
+    this.encPubKey = '',
     this.frozen = false,
     this.self = false,
     this.paired = false,
@@ -81,6 +82,20 @@ class NodeDirectoryEntry {
   final String node;
   final String displayName;
   final String blobEndpoint;
+  final String encPubKey;
+
+  /// SHA-256 of the 32 public encryption-key bytes projected from the registry.
+  String? get fingerprint {
+    final hex = encPubKey.toLowerCase().replaceFirst(RegExp(r'^0x'), '');
+    if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(hex) || hex == '0' * 64) {
+      return null;
+    }
+    return sha256.convert([
+      for (var i = 0; i < 64; i += 2)
+        int.parse(hex.substring(i, i + 2), radix: 16),
+    ]).toString();
+  }
+
   final bool frozen;
   final bool self;
   final bool paired;
@@ -97,6 +112,7 @@ class NodeDirectoryEntry {
       node: _s(rec, 'node').toLowerCase(),
       displayName: _s(rec, 'display_name'),
       blobEndpoint: _s(rec, 'blob_endpoint'),
+      encPubKey: _s(rec, 'enc_pub_key'),
       frozen: rec['frozen'] == true,
       self: j['self'] == true,
       paired: j['paired'] == true,

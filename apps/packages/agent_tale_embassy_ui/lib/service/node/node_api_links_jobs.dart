@@ -14,8 +14,11 @@ extension NodeLinksJobsApi on NodeApi {
       );
 
   Future<NodeResult<Map<String, dynamic>>> linkCapabilities(String peer) =>
-      send('GET', '/api/v1/links-v2/${Uri.encodeComponent(peer)}/capabilities',
-          parse: NodeApi.map);
+      send(
+        'GET',
+        '/api/v1/links-v2/${Uri.encodeComponent(peer)}/capabilities',
+        parse: NodeApi.map,
+      );
   Future<NodeResult<EmbassyLinkOpResult>> createLink({
     LinkTerms? terms,
     required String peer,
@@ -27,7 +30,7 @@ extension NodeLinksJobsApi on NodeApi {
         body: {
           'peer': peer,
           'tools': tools,
-          if (terms != null) 'terms': terms.toJson()
+          if (terms != null) 'terms': terms.toJson(),
         },
         parse: (j) {
           final m = NodeApi.map(j);

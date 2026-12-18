@@ -106,8 +106,11 @@ class NodeLinkRow extends StatelessWidget {
                 ),
               ),
               if (link.agreedTerms != null)
-                LinkTermsSummary(link.agreedTerms!,
-                    remaining: link.remaining, nextAt: link.nextAt),
+                LinkTermsSummary(
+                  link.agreedTerms!,
+                  remaining: link.remaining,
+                  nextAt: link.nextAt,
+                ),
               if (link.pendingTerms != null)
                 LinkTermsSummary(link.pendingTerms!),
               if (link.version > 0)
@@ -229,13 +232,16 @@ class _NodeLinkScopeDialogState extends State<NodeLinkScopeDialog> {
           const Gap(AppSpacing.x12),
           if (widget.link.pendingTerms != null) ...[
             LinkTermsSummary(widget.link.pendingTerms!),
-            SelectableText(widget.link.pendingScopeHash,
-                style: context.type.monoSmall),
+            SelectableText(
+              widget.link.pendingScopeHash,
+              style: context.type.monoSmall,
+            ),
             if (widget.action == LinkAction.counter)
               LinkTermsEditor(
-                  key: _editor,
-                  initial: widget.link.pendingTerms,
-                  required: true),
+                key: _editor,
+                initial: widget.link.pendingTerms,
+                required: true,
+              ),
           ],
           if (widget.action == LinkAction.attachScope) ...[
             EmbassyDropdown<String>(

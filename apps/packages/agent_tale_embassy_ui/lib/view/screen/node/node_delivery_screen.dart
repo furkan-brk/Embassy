@@ -501,11 +501,14 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
                   _outbox!.where((r) => r.status == 'delivered').length,
               embassyText(context, 'Bekleyen', 'Pending'): _outbox!
                   .where(
-                      (r) => r.status == 'pending' || r.status == 'delivering')
+                    (r) => r.status == 'pending' || r.status == 'delivering',
+                  )
                   .length,
-              embassyText(context, 'Tekrar deneme', 'Retries'): _outbox!
-                  .fold<int>(
-                      0, (n, r) => n + (r.attempts > 1 ? r.attempts - 1 : 0)),
+              embassyText(context, 'Tekrar deneme', 'Retries'):
+                  _outbox!.fold<int>(
+                0,
+                (n, r) => n + (r.attempts > 1 ? r.attempts - 1 : 0),
+              ),
               embassyText(context, 'Başarısız', 'Failed'):
                   _outbox!.where((r) => r.status == 'dead').length,
             }),

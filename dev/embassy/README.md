@@ -154,3 +154,42 @@ deployment configuration. If a deployment credential is configured, the
 LLM provider and endpoint must also be configured by the deployment. The default data class is a minimum for future
 automatically classified tools. Changing it does not reclassify all existing
 tools. Officer and freeze writes return a transaction hash while pending.
+
+## Embassy ekranlarına erişim
+
+Agent Tale içinde aşağıdaki adreslerin başına `/embassy` ekleyin. Bağımsız panelde adresleri olduğu gibi kullanın. Bazı işlemler, aynı ekranda açılan bir adım veya iletişim kutusudur. Menü ve işlemler cüzdanın düğümdeki rollerine göre görünür.
+
+| Referans | Ekran | Adres veya işlem |
+| --- | --- | --- |
+| 01 | Cüzdanla giriş | `/login` |
+| 02 | Düğüm kurulumu | `/setup` |
+| 03 | Genel bakış ve sağlık | `/dashboard` |
+| 04 | Düğüm eşleştirme | `/agreements?tab=partners` üzerinden eş seçimi |
+| 05 | Rapor şablonları | `/agreements?tab=templates` |
+| 06 | Şablon oluşturma | Şablonlar içindeki yeni şablon veya sürüm işlemi |
+| 07 | Anlaşmalar | `/agreements` |
+| 08 | Teklif ve koşullar | `/agreements/new` |
+| 09 | Gelen anlaşma incelemesi | `/agreements/{id}` |
+| 10 | MCP araçları | `/tools` |
+| 11 | Ajan çalıştırma | `/runs` |
+| 12 | Rapor onayları | `/approvals` |
+| 13 | Mobil onay | `/approvals/{id}` ve eşlenmiş cihazdaki onay ayrıntısı |
+| 14 | Teslimat ve gelen raporlar | `/delivery` ve `/delivery?tab=inbound` |
+| 15 | Eşler ve uzak işler | `/links-jobs` |
+| 16 | Araç bağlantısı teklifi | Bağlantı ve İşler içinde eş adresi, araçlar ve koşul seçimi |
+| 17 | Denetim | `/audit` |
+| 18 | Yerel bilgi tabanı | `/lore` |
+| 19 | Çoklu düğüm terminali | `/terminal` |
+
+## Çoklu düğüm terminali
+
+Agent Tale veya bağımsız panel için ek HTTPS adreslerini Flutter derlemesinde virgülle ayırarak verin.
+
+```sh
+flutter build web --dart-define=EMBASSY_NODE_ORIGINS=https://a.example:8443,https://b.example:9443
+```
+
+- Mevcut düğüm her zaman listelenir. Ek adreslerde yol, sorgu, kullanıcı bilgisi ve parça tanımlayıcısı kabul edilmez. Yalnızca operatörün yönettiği sunucuları ekleyin. Bu adresler derlenmiş uygulamada görünür.
+- Her hedefte `EMBASSY_CORS_ORIGINS` panelin tam adresini içermelidir. Paneli sunan düğümün `EMBASSY_CSP_CONNECT_SRC` listesine de hedef adreslerini ekleyin. Ters vekil veya platform CSP kullanıyorsa aynı adreslere `connect-src` izni verin.
+- Her ek düğüm için cüzdanla ayrı giriş yapın. Terminalden ayrılınca ek oturumlar ve olay abonelikleri kapatılır. Ana oturum korunur. Atama çalıştırma, teslimatı yeniden deneme ve denetim doğrulama seçilen düğümdeki yetkilere göre açılır. İşlemi onaylamadan önce gösterilen adresi kontrol edin.
+- Koşullu bağlantılar için her iki düğümü güncelleyin. Başlangıçta `0013_link_quota` ve `0014_template_workspace` geçişlerinin uygulandığını doğrulayın. V1 bağlantılar çalışmaya devam eder.

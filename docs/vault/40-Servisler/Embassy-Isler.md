@@ -10,6 +10,12 @@ etiketler: [servis, backend, federasyon, temporal, e9]
 > `services/embassy-service/embassyjobs/` + `cmd/embassyjobs`. Kurallar: `docs/mimari/rfc/zincir-federasyonu.md` §5.
 > Veri katmanı: [[Elcilik-Sifreleme-ve-Blob]]. Zincir yazımı: [[Temporal-Orkestrasyon]] `chain-tq`.
 
+## Koşullu araç bağlantıları
+
+`link_terms.go` v1 listelerini ve v2 belgelerini kapsam özetiyle doğrular. Güvenilir eşlerin desteklediği v2 teklifte araçlar, saatlik kota ve UTC bitiş anı birlikte onaylanır. Düğüm ve Temporal iş akışında sağlayıcının kabul ettiği benzersiz gelen işler yön başına kayan 60 dakikada sayılır. Ret, kabul öncesi iptal ve başarısız kabul sayılmaz. Ayrıntılar [federasyon kararında](../../mimari/rfc/zincir-federasyonu.md) ve [düğüm API tanımında](../../mimari/embassy/genel/api.yaml).
+
+Ortak Flutter ekranları `apps/packages/agent_tale_embassy_ui` paketindedir. Agent Tale kendi menüsünü korur. Bağımsız sürüm masaüstünde bölümleri solda gösterir. Terminalde her ek düğüm kendi cüzdan oturumunu ve olay akışını kullanır. [Çalıştırma ayarları](../../../dev/embassy/README.md).
+
 ## Düğümde bekleyen iş onayları
 
 `GET /api/v1/jobs/approvals/pending` gelen araç işlerini sayfalama öncesinde süzer. Karar kaydı veya zincire iletilmek üzere ayrılmış işlem bulunan işler kuyruktan çıkar. `summary=true` yalnız toplamı döndürür. Operator ve Officer bu listeyi okuyabilir. İmzalı karar Officer yetkisi gerektirir. Rapor onayları ayrı kalır.

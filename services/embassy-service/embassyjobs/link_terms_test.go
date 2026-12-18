@@ -108,3 +108,37 @@ func TestTwoNodesNegotiateTerms(t *testing.T) {
 		require.Equal(t, req.Tools, views[0].EffectiveTools)
 	}
 }
+
+func TestRollingAcceptanceLastSlot(t *testing.T) {
+	db := testutil.NewTestDB(t)
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Second)
+	raw, h, err := (LinkTerms{2, []string{"erp/read"}, 1, now.Add(time.Hour).Unix()}).Canonical()
+	require.NoError(t, err)
+	require.NoError(t, db.Create(&models.EmbassyLinkScope{FromNode: peerB.Hex(), ToNode: selfA.Hex(), Kind: models.EmbassyScopeAgreed, LinkVersion: 1, ScopeHash: chaintq.HashHex(h), ToolsJSON: raw}).Error)
+	a := Activities{DB: db, Self: selfA, Scopes: &DBScopeProvider{DB: db}}
+	type result struct {
+		reason uint8
+		err    error
+	}
+	start := make(chan struct{})
+	results := make(chan result, 2)
+	for _, id := range []string{"first", "second"} {
+		job := &models.EmbassyJob{JobID: &id, Peer: peerB.Hex(), Direction: models.EmbassyJobIn, State: models.EmbassyJobWaitingApproval, LinkVersion: 1}
+		require.NoError(t, db.Create(job).Error)
+		go func() {
+			<-start
+			reason, err := a.reserve(ctx, job, func() time.Time { return now })
+			results <- result{reason, err}
+		}()
+	}
+	close(start)
+	first, second := <-results, <-results
+	require.NoError(t, first.err)
+	require.NoError(t, second.err)
+	require.ElementsMatch(t, []uint8{0, uint8(chain.ReasonQuota)}, []uint8{first.reason, second.reason})
+	var stamps []time.Time
+	require.NoError(t, usage(db, peerB.Hex(), now).Order("quota_at").Pluck("quota_at", &stamps).Error)
+	require.Len(t, stamps, 1)
+	require.True(t, stamps[0].Equal(now))
+}

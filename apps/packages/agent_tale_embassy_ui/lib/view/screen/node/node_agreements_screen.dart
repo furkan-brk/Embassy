@@ -128,85 +128,92 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
     final roles = NodeScope.of(context).session.roles;
     final officer = roles.contains(NodeRole.officer);
     final list = _list;
-    final page = ModulePage(
-      slivers: [
-        if (_tab == 0 && list != null && list.isNotEmpty)
-          SliverList.builder(
-            itemCount: list.length,
-            itemBuilder: (_, index) {
-              final a = list[index];
-              return NodeAgreementRow(
-                key: ValueKey(a.id),
-                agreement: a,
-                onTap: () => _wide
-                    ? setState(() => _selected = a.id)
-                    : context.pushNode(
-                        context.nodeListPath(
-                          '/agreements/${Uri.encodeComponent(a.id)}',
-                          {'status': _status},
-                        ),
-                      ),
-              );
-            },
-          ),
-      ],
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ModulePageHeader(
-            eyebrow: l.embassyNodeAppTitle,
-            title: l.embassyNodeNavAgreements,
-            actions: [
-              if (officer)
-                PrimaryButton(
-                  label: l.embassyAgrPropose,
-                  onPressed: () => context.pushNode('/agreements/new'),
-                ),
-            ],
-          ),
-          AppTabs(
-            revealSelected: true,
-            tabs: [
-              AppTab(label: l.embassyAgrTabAgreements),
-              AppTab(label: l.embassyAgrTabPartners),
-              AppTab(label: l.embassyAgrTabTemplates),
-            ],
-            selected: _tab,
-            onChanged: (i) {
-              setState(() => _tab = i);
-              context.selectNodeList('/agreements', {
-                'tab': const ['', 'partners', 'templates'][i],
-                'status': _status,
-              });
-            },
-          ),
-          switch (_tab) {
-            1 => NodePartnersPanel(
-                canManage: roles.contains(NodeRole.operator),
+    Widget page() => ModulePage(
+          slivers: [
+            if (_tab == 0 && list != null && list.isNotEmpty)
+              SliverList.builder(
+                itemCount: list.length,
+                itemBuilder: (_, index) {
+                  final a = list[index];
+                  return NodeAgreementRow(
+                    key: ValueKey(a.id),
+                    agreement: a,
+                    onTap: () => _wide
+                        ? setState(() => _selected = a.id)
+                        : context.pushNode(
+                            context.nodeListPath(
+                              '/agreements/${Uri.encodeComponent(a.id)}',
+                              {'status': _status},
+                            ),
+                          ),
+                  );
+                },
               ),
-            2 => NodeTemplatesPanel(canEdit: officer),
-            _ => _agreementFilters(context),
-          },
-        ],
-      ),
-    );
+          ],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ModulePageHeader(
+                eyebrow: l.embassyNodeAppTitle,
+                title: l.embassyNodeNavAgreements,
+                actions: [
+                  if (officer)
+                    PrimaryButton(
+                      label: l.embassyAgrPropose,
+                      onPressed: () => context.pushNode('/agreements/new'),
+                    ),
+                ],
+              ),
+              AppTabs(
+                revealSelected: true,
+                tabs: [
+                  AppTab(label: l.embassyAgrTabAgreements),
+                  AppTab(label: l.embassyAgrTabPartners),
+                  AppTab(label: l.embassyAgrTabTemplates),
+                ],
+                selected: _tab,
+                onChanged: (i) {
+                  setState(() => _tab = i);
+                  context.selectNodeList('/agreements', {
+                    'tab': const ['', 'partners', 'templates'][i],
+                    'status': _status,
+                  });
+                },
+              ),
+              switch (_tab) {
+                1 => NodePartnersPanel(
+                    canManage: roles.contains(NodeRole.operator),
+                  ),
+                2 => NodeTemplatesPanel(canEdit: officer),
+                _ => _agreementFilters(context),
+              },
+            ],
+          ),
+        );
     return LayoutBuilder(
       builder: (context, box) {
         _wide = AppBreakpoints.isDesktop(
-            box.maxWidth / MediaQuery.textScalerOf(context).scale(1));
+          box.maxWidth / MediaQuery.textScalerOf(context).scale(1),
+        );
         if (!_wide ||
             _tab != 0 ||
             _selected == null ||
-            !(list?.any((a) => a.id == _selected) ?? false)) return page;
-        return Row(children: [
-          Expanded(child: page),
-          VerticalDivider(color: context.colors.hairline, width: 1),
-          Expanded(
+            !(list?.any((a) => a.id == _selected) ?? false)) {
+          return page();
+        }
+        return Row(
+          children: [
+            Expanded(child: page()),
+            VerticalDivider(color: context.colors.hairline, width: 1),
+            Expanded(
               child: NodeAgreementDetailScreen(
-                  key: ValueKey(_selected),
-                  id: _selected!,
-                  onClose: () => setState(() => _selected = null)))
-        ]);
+                key: ValueKey(_selected),
+                id: _selected!,
+                onClose: () => setState(() => _selected = null),
+              ),
+            ),
+          ],
+        );
       },
     );
   }

@@ -41,7 +41,8 @@ class LinkTermsEditor extends StatefulWidget {
 class LinkTermsEditorState extends State<LinkTermsEditor> {
   late bool enabled = widget.required;
   late final limit = TextEditingController(
-      text: (widget.initial?.callsPerHour ?? 60).toString());
+    text: (widget.initial?.callsPerHour ?? 60).toString(),
+  );
   late DateTime? expiry = widget.initial?.validUntil.toLocal();
   bool invalid = false;
   @override
@@ -70,18 +71,24 @@ class LinkTermsEditorState extends State<LinkTermsEditor> {
   Future<void> pick() async {
     final now = DateTime.now();
     final date = await showDatePicker(
-        context: context,
-        firstDate: now,
-        lastDate: DateTime(9999),
-        initialDate: expiry?.isAfter(now) == true
-            ? expiry
-            : now.add(const Duration(days: 30)));
+      context: context,
+      firstDate: now,
+      lastDate: DateTime(9999),
+      initialDate: expiry?.isAfter(now) == true
+          ? expiry
+          : now.add(const Duration(days: 30)),
+    );
     if (date == null || !mounted) return;
     final time = await showTimePicker(
-        context: context, initialTime: TimeOfDay.fromDateTime(expiry ?? now));
-    if (time != null && mounted)
-      setState(() => expiry =
-          DateTime(date.year, date.month, date.day, time.hour, time.minute));
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(expiry ?? now),
+    );
+    if (time != null && mounted) {
+      setState(
+        () => expiry =
+            DateTime(date.year, date.month, date.day, time.hour, time.minute),
+      );
+    }
   }
 
   @override
@@ -92,27 +99,39 @@ class LinkTermsEditorState extends State<LinkTermsEditor> {
       children: [
         if (!widget.required)
           SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(t('Kota ve bitiş tarihi', 'Quota and expiry')),
-              value: enabled,
-              onChanged: (v) => setState(() => enabled = v)),
+            contentPadding: EdgeInsets.zero,
+            title: Text(t('Kota ve bitiş tarihi', 'Quota and expiry')),
+            value: enabled,
+            onChanged: (v) => setState(() => enabled = v),
+          ),
         if (enabled) ...[
           EmbassyField(
-              controller: limit,
-              label: t('Son 60 dakikada kabul edilebilecek iş sayısı',
-                  'Maximum accepted jobs in a rolling hour')),
+            controller: limit,
+            label: t(
+              'Son 60 dakikada kabul edilebilecek iş sayısı',
+              'Maximum accepted jobs in a rolling hour',
+            ),
+          ),
           TextButton.icon(
-              icon: const Icon(Icons.calendar_today_outlined),
-              label: Text(expiry == null
-                  ? t('Bitiş tarihini ve saatini seçin',
-                      'Choose expiry date and time')
-                  : '$expiry · ${expiry!.toUtc().toIso8601String()}'),
-              onPressed: pick),
+            icon: const LineIcon(LineIconGlyph.clock),
+            label: Text(
+              expiry == null
+                  ? t(
+                      'Bitiş tarihini ve saatini seçin',
+                      'Choose expiry date and time',
+                    )
+                  : '$expiry · ${expiry!.toUtc().toIso8601String()}',
+            ),
+            onPressed: pick,
+          ),
           if (invalid)
             InlineNote(
-                t('Pozitif bir kota ve ileri bir tarih girin.',
-                    'Enter a positive quota and a future date.'),
-                tone: NoteTone.warn),
+              t(
+                'Pozitif bir kota ve ileri bir tarih girin.',
+                'Enter a positive quota and a future date.',
+              ),
+              tone: NoteTone.warn,
+            ),
         ],
       ],
     );
