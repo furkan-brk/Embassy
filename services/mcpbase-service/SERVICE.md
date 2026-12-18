@@ -92,7 +92,9 @@ davranır. Kavramsal anlatım: `docs/vault/20-Kavramlar/Elcilik-Runner.md`.
 
 | Env | Varsayılan | Amaç |
 |---|---|---|
-| `PLATFORM_BASE_URL` | — | Platform API kökü; üçü birden dolu değilse runner kapalı |
+| `EMBASSY_AGREEMENT_RUNNER` | B profillerinde `true`, diğerlerinde kapalı | Yerel modelle platformdan bağımsız anlaşma çalıştırma ve rapor teslimi |
+| `EMBASSY_REQUESTER_ONLY` | A profillerinde `true`, diğerlerinde kapalı | Yerel çalıştırıcı kullanmaz. Yetkili atama ve çalıştırma listelerinde `executionEnabled=false` döner. Platform veya anlaşma çalıştırıcısıyla birlikte etkinleştirilemez. |
+| `PLATFORM_BASE_URL` | — | Platform API kökü. Senkron için üç platform değeri birlikte gerekir. |
 | `PLATFORM_API_KEY` | — | `read:assignments` + `submit:report` scope'lu `agst_` key |
 | `PLATFORM_BASE_ID` | — | Bu elçiliğin platformdaki McpBase id'si |
 | `STATE_DIR` | `./mcpbase-state` | Assignment/rapor dosya deposu |
@@ -100,7 +102,7 @@ davranır. Kavramsal anlatım: `docs/vault/20-Kavramlar/Elcilik-Runner.md`.
 | `SCHEDULE_TICK` | `30s` | Vakti gelen assignment taraması (cron dakika çözünürlüklü olduğu için dakika-altı) |
 | `LLM_PROVIDER` / `LLM_BASE_URL` / `LLM_MODEL` / `LLM_API_KEY` | — | Yerel model; `shared/pkg/llm.FromEnv` |
 | `MAX_TOOL_TURNS` | `5` | Koşu başına tool-use turu |
-| `MCP_ADMIN_TOKEN` | — | `/admin/mcp` bearer'ı; **boşsa route hiç mount edilmez** → raporlar sonsuza dek `pending_approval` kalır |
+| `MCP_ADMIN_TOKEN` | — | Boşsa `/admin/mcp` kapalıdır. Paneldeki Officer onayı bağımsızdır. |
 | `RUNNER_AUTO_APPROVE` | `false` | `"true"` yerel onayı atlar — tehlikeli, bilerek kapalı |
 | `RUNNER_MAX_CONCURRENT` | `1` | İleride eşzamanlı koşular için ayrılmış |
 

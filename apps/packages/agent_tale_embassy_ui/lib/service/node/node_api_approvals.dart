@@ -19,7 +19,7 @@ extension NodeApprovalsApi on NodeApi {
         query: {
           if (status != 'pending') 'status': status,
           'page': '$page',
-          'size': '$size'
+          'size': '$size',
         },
         parse: (j) => NodeApprovalPage.fromJson(
           NodeApi.map(j),

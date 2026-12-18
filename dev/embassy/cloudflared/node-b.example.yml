@@ -1,0 +1,25 @@
+# config.yml for the embassy-node-b tunnel container (host B = home PC).
+# Copy to $EMBASSY_B_TUNNEL_DIR/config.yml next to <tunnel-id>.json.
+tunnel: <tunnel-id>
+credentials-file: /etc/cloudflared/<tunnel-id>.json
+ingress:
+  # Node B dashboard API + standalone panel (TLS from the dev CA).
+  - hostname: node-b.agenttale.com.tr
+    service: https://embassy-node-b:8443
+    originRequest:
+      noTLSVerify: true
+  # Peer port as raw TCP: node A's embassy-peer-proxy-a dials this name and
+  # the TLS handshake runs end to end to node B.
+  - hostname: peer-b.agenttale.com.tr
+    service: tcp://embassy-node-b:9443
+  # The name embassy-peer-proxy-a dials (EMBASSY_B_PEER_EDGE_HOST).
+  - hostname: peer-b-edge.agenttale.com.tr
+    service: tcp://embassy-node-b:9443
+  # Blob endpoint (registered as https://blob-b.agenttale.com.tr): peers fetch
+  # sealed job content from /v1/blobs/*; Cloudflare's public certificate is fine,
+  # the peer HTTP client trusts the system roots plus the dev CA.
+  - hostname: blob-b.agenttale.com.tr
+    service: https://embassy-node-b:8098
+    originRequest:
+      noTLSVerify: true
+  - service: http_status:404

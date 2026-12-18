@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import '../../../model/node/node_models.dart';
 import '../../../service/node/node_api_ops.dart';
 import '../../widget/node/embassy_error_note.dart';
+import '../../widget/node/node_health_list.dart';
 import '../../widget/node/node_scope.dart';
 import '../../widget/node/sign_summary_sheet.dart';
 
@@ -51,6 +52,18 @@ class _NodeSetupScreenState extends State<NodeSetupScreen> {
   String? _owner;
   bool _busy = false;
   Timer? _poll;
+  NodeResult<NodeHealth>? _health;
+  bool _checking = false;
+
+  Future<void> _checkHealth() async {
+    setState(() => _checking = true);
+    final health = await NodeScope.of(context).session.api.health();
+    if (!mounted) return;
+    setState(() {
+      _checking = false;
+      _health = health;
+    });
+  }
 
   @override
   void didChangeDependencies() {
@@ -219,6 +232,17 @@ class _NodeSetupScreenState extends State<NodeSetupScreen> {
             )
           else if (s != null)
             _step(context, s),
+          if (s != null && nodeSetupStep(s) < 3) ...[
+            const Gap(AppSpacing.x20),
+            SecondaryButton(
+              label: l.embassyNodeHealth,
+              isLoading: _checking,
+              onPressed: _checking ? null : _checkHealth,
+            ),
+            if (_health?.data case final health?)
+              NodeHealthList(health: health),
+            if (_health?.error case final error?) EmbassyErrorNote(error),
+          ],
         ],
       ),
     );

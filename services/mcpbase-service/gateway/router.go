@@ -18,6 +18,7 @@ import (
 type RouterConfig struct {
 	License          *nodelicense.Guard
 	RequireLivePorts bool // Refuse unwired subsystem routes in the node process.
+	RequesterOnly    bool // Local execution is intentionally disabled.
 	Auth             *WalletAuthGuard
 	Resolver         *NodeRoleResolver
 	Ports            Ports
@@ -35,6 +36,7 @@ type RouterConfig struct {
 type DashboardRouter struct {
 	license       *nodelicense.Guard
 	livePorts     *Ports
+	requesterOnly bool
 	auth          *WalletAuthGuard
 	resolver      *NodeRoleResolver
 	rbac          *RBACAuthorizer
@@ -108,6 +110,7 @@ func NewDashboardRouter(cfg RouterConfig) *DashboardRouter {
 	}
 	if cfg.RequireLivePorts {
 		dr.livePorts = &cfg.Ports
+		dr.requesterOnly = cfg.RequesterOnly && cfg.Ports.Execution == nil
 	}
 	dr.handler = RecoverAndCatalogMiddleware(rbac.Wrap(http.HandlerFunc(dr.dispatch)))
 	return dr
@@ -170,6 +173,25 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if dr.livePorts != nil && !dr.livePorts.routeAvailable(cleanPath) {
+		// RBAC has already checked the caller. Only these two reads have
+		// an empty requester view. Never fall through to the mock ports.
+		if dr.requesterOnly && method == http.MethodGet {
+			switch cleanPath {
+			case "/api/v1/runs":
+				assignment := r.URL.Query().Get("assignment")
+				if _, err := parseRunFilter(assignment); err != nil {
+					dr.respond(w, r, http.StatusOK, nil, err)
+					return
+				}
+				writeJSON(w, http.StatusOK, map[string]any{
+					"runs": []any{}, "total": 0, "assignment": assignment, "executionEnabled": false,
+				})
+				return
+			case "/api/v1/assignments":
+				writeJSON(w, http.StatusOK, map[string]any{"assignments": []any{}, "executionEnabled": false})
+				return
+			}
+		}
 		WriteCatalogError(w, r, ErrCodeServiceUnavailable)
 		return
 	}
@@ -998,19 +1020,9 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 13. AUDIT (§6.1 + §16.2 AUDIT_VIEWED / EXPORT_CREATED events)
+	// 13. AUDIT (§6.1 + §16.2 EXPORT_CREATED event; GET is read-only so refresh/polling does not mutate the audit trail)
 	if cleanPath == "/api/v1/audit" && method == http.MethodGet {
 		q := r.URL.Query()
-		if dr.audit != nil {
-			dr.audit.RecordAudit(r.Context(), AuditEvent{
-				EventType: AuditEventAuditViewed,
-				Actor:     actor,
-				PayloadRefs: map[string]string{
-					"type":       q.Get("type"),
-					"request_id": RequestIDFromRequest(r),
-				},
-			})
-		}
 		var res map[string]any
 		var err error
 		objFilter := q.Get("agreement")

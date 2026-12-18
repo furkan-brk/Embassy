@@ -80,7 +80,9 @@ Widget buildNodeScreen(NodeDestination destination, GoRouterState state) {
     NodeDestination.dashboard => const NodeDashboardScreen(),
     NodeDestination.tools => const NodeToolsScreen(),
     NodeDestination.approvals => NodeApprovalsScreen(
-        initialStatus: status, initialPage: page > 0 ? page : 1),
+        initialStatus: status,
+        initialPage: page > 0 ? page : 1,
+      ),
     NodeDestination.approval =>
       NodeApprovalDetailScreen(key: ValueKey(id), id: id),
     NodeDestination.audit => const NodeAuditScreen(),
@@ -131,7 +133,12 @@ GoRouter buildNodeRouter(NodeSession session) => GoRouter(
         ShellRoute(
           builder: (_, state, child) => switch (state.uri.path) {
             '/login' || '/setup' => NodeDesign(child: child),
-            final path => NodeShell(location: path, child: child),
+            final path => NodeShell(
+                location: path,
+                templatesSelected: path == '/agreements' &&
+                    state.uri.queryParameters['tab'] == 'templates',
+                child: child,
+              ),
           },
           routes: nodeRoutes(screen: buildNodeScreen),
         ),

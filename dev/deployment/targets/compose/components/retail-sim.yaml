@@ -1,0 +1,17 @@
+# Synthetic NovaRetail store data for node A in the prod demo (tools: store
+# stock, daily sales, replenishment orders). Go stdlib binary, no volume.
+service:
+  build:
+    context: ${EMBASSY_DEV_DIR:-../../../dev/embassy}/retail-sim
+    dockerfile: Dockerfile
+  container_name: embassy_retail_sim
+  environment:
+  - PORT=8080
+  - RETAIL_SEED=${RETAIL_SEED:-20261218}
+  expose:
+  - "8080"
+  networks:
+    net-a:
+      aliases:
+      - retail-sim
+  restart: unless-stopped

@@ -1,16 +1,22 @@
 # Embassy node A — NovaRetail, a pure requester with no local LLM (K-12).
 service:
+  # Prod demo: EMBASSY_NODE_BUILD_CONTEXT=../../.. + EMBASSY_NODE_DOCKERFILE=
+  # dev/embassy/Dockerfile.node bakes in the standalone panel (apps/embassy) at /.
   build:
-    context: ${SERVICES_DIR:-../../../services}
-    dockerfile: mcpbase-service/Dockerfile
+    context: ${EMBASSY_NODE_BUILD_CONTEXT:-${SERVICES_DIR:-../../../services}}
+    dockerfile: ${EMBASSY_NODE_DOCKERFILE:-mcpbase-service/Dockerfile}
   container_name: embassy_node_a
   hostname: embassy-node-a
   environment:
   - PROJECT_NAME=${EMBASSY_A_NAME:-NovaRetail}
+  - EMBASSY_REQUESTER_ONLY=true
   # The scan range must lie inside ALLOWED_TOOL_CIDRS (F-MCP-08, NFR-X7).
   - ALLOWED_TOOL_CIDRS=${EMBASSY_A_ALLOWED_TOOL_CIDRS:-127.0.0.1/32}
   - PATHFINDER_SCAN_CIDRS=127.0.0.1/32
   - PORT=8090
+  # Prod demo: NovaRetail's store data (retail-sim). Empty = no tool upstream.
+  - UPSTREAM_BASE_URL=${EMBASSY_A_UPSTREAM_BASE_URL:-}
+  - SPEC_URL=${EMBASSY_A_SPEC_URL:-}
   - MCP_TOKEN=${EMBASSY_A_MCP_TOKEN:-dev-mcp-token-a}
   - STATE_DIR=/data/state
   - EMBASSY_TLS_CERT=/certs/node-a.pem
@@ -25,7 +31,15 @@ service:
   - EMBASSY_AGREEMENTS_ADDRESS=${EMBASSY_AGREEMENTS_ADDRESS:-}
   - EMBASSY_LISTEN_PEER=:9443
   - EMBASSY_LISTEN_BLOB=:8098
-  - EMBASSY_PEER_PUBLIC_URL=https://embassy-node-a:9443
+  - EMBASSY_PEER_PUBLIC_URL=${EMBASSY_A_PEER_PUBLIC_URL:-https://embassy-node-a:9443}
+  # Two-machine prod demo: the public API URL, the jobs contract and the KEK
+  # come from the node's own env file; EMBASSY_ENV=production turns the dev
+  # keys and the env passphrase off (unlock with POST /setup/unlock).
+  - EMBASSY_PUBLIC_API_URL=${EMBASSY_A_PUBLIC_API_URL:-}
+  - EMBASSY_JOBS_ADDRESS=${EMBASSY_JOBS_ADDRESS:-}
+  - EMBASSY_KEY_ENCRYPTION_KEY=${EMBASSY_A_KEY_ENCRYPTION_KEY:-}
+  - EMBASSY_RPC_URLS=${EMBASSY_RPC_URLS:-}
+  - EMBASSY_ENV=${EMBASSY_ENV:-}
   - EMBASSY_PEER_CA_FILE=/certs/ca.pem
   - EMBASSY_LISTENER_START_BLOCK=${EMBASSY_LISTENER_START_BLOCK:-0}
   - EMBASSY_REGISTRY_ADDRESS=${EMBASSY_REGISTRY_ADDRESS:-}
@@ -41,7 +55,7 @@ service:
   - EMBASSY_OPERATOR_WALLETS=${EMBASSY_A_OPERATOR_WALLETS:-}
   - EMBASSY_LOG_LEVEL=${EMBASSY_LOG_LEVEL:-info}
   ports:
-  - 127.0.0.1:${EMBASSY_A_PEER_PORT:-9444}:9443
+  - ${EMBASSY_A_PEER_BIND:-127.0.0.1}:${EMBASSY_A_PEER_PORT:-9444}:9443
   - 127.0.0.1:${EMBASSY_A_BLOB_PORT:-8099}:8098
   - 127.0.0.1:${EMBASSY_A_PORT:-8091}:8090
   - 127.0.0.1:${EMBASSY_A_API_PORT:-8444}:8443
@@ -49,6 +63,10 @@ service:
   - embassy_node_a_data:/data
   - embassy_chain_contracts:/deployments:ro
   - ${EMBASSY_DEV_DIR:-../../../dev/embassy}/certs:/certs:ro
+  # Only in embassy-node-a-prod; the renderer drops it elsewhere.
+  depends_on:
+    embassy-db-a:
+      condition: service_healthy
   networks:
     net-a: {}
     peer-net:

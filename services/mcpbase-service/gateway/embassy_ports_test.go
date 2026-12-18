@@ -114,6 +114,9 @@ func TestEmbassyExecutionPortTriggerRunsInBackground(t *testing.T) {
 	p := NewEmbassyPorts(EmbassyPortsConfig{Store: newTestReportStore(t), Runner: runner})
 	ctx := context.Background()
 
+	if _, err := p.Execution.TriggerAssignment(ctx, "0xofficer", "7", map[string]any{"mode": "dry_run"}); catalogCode(err) != ErrCodeServiceUnavailable {
+		t.Fatalf("a missing binder must never start a real run: %v", err)
+	}
 	res, err := p.Execution.TriggerAssignment(ctx, "0xofficer", "7", map[string]any{"mode": "manual"})
 	if err != nil || res["status"] != "started" {
 		t.Fatalf("TriggerAssignment = %v, %v", res, err)

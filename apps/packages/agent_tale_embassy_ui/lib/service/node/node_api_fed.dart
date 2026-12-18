@@ -44,10 +44,15 @@ extension NodeFedApi on NodeApi {
 
   // ── Templates ────────────────────────────────────────────────────────────
 
-  Future<NodeResult<Map<String, dynamic>>> templateWorkspace(
-          [Map<String, dynamic>? body]) =>
-      send(body == null ? 'GET' : 'POST', '/api/v1/templates/workspace',
-          body: body, parse: NodeApi.map);
+  Future<NodeResult<Map<String, dynamic>>> templateWorkspace([
+    Map<String, dynamic>? body,
+  ]) =>
+      send(
+        body == null ? 'GET' : 'POST',
+        '/api/v1/templates/workspace',
+        body: body,
+        parse: NodeApi.map,
+      );
   Future<NodeResult<List<NodeTemplate>>> templates() => send(
         'GET',
         '/api/v1/templates',

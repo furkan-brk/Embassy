@@ -1,0 +1,22 @@
+# Node B's own Postgres (two-machine prod demo). The node refuses to start in
+# production without EMBASSY_DB_DSN (hash-chained audit log, federation state).
+# Internal network only, no host port; separate from the platform's agent_tale_db.
+service:
+  image: postgres:16-alpine
+  container_name: embassy_db_b
+  environment:
+  - POSTGRES_DB=embassy
+  - POSTGRES_USER=embassy
+  - POSTGRES_PASSWORD=${EMBASSY_B_DB_PASSWORD:?set EMBASSY_B_DB_PASSWORD}
+  volumes:
+  - embassy_db_b_data:/var/lib/postgresql/data
+  networks:
+    net-b:
+      aliases:
+      - embassy-db-b
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U embassy -d embassy"]
+    interval: 10s
+    timeout: 5s
+    retries: 5
+  restart: unless-stopped

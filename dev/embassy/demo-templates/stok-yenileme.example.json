@@ -1,0 +1,13 @@
+{
+  "rapor_tarihi": "2026-12-18",
+  "kalemler": [
+    {
+      "sku": "SKU-101",
+      "depo": "TUZLA-01",
+      "depo_stogu": 420,
+      "onerilen_sevkiyat": 60,
+      "tahmini_teslim": "2026-12-20"
+    }
+  ],
+  "ozet": "Süt için Kadıköy ve Çankaya'ya sevkiyat önerilir."
+}

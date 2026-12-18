@@ -2,8 +2,9 @@ package main
 
 import (
 	"context"
-	"github.com/agenttale/mcpbase-service/embassy"
 	"time"
+
+	"github.com/agenttale/mcpbase-service/embassy"
 )
 
 // Omit disabled subsystems, so a missing source is never reported as a zero.

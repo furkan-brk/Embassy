@@ -243,8 +243,13 @@ type SetupWizardConfig struct {
 	RegistryContract string
 
 	// Registrar submits the register(...) transaction. If nil, a default mock
-	// registrar that immediately finalizes is used.
+	// registrar that immediately finalizes is used — unless RequireChain is set.
 	Registrar ChainRegistrar
+
+	// RequireChain refuses /setup/register without a Registrar instead of
+	// recording the mock registration (production nodes: a node must never
+	// report "registered" without a NodeRegistered event on the chain).
+	RequireChain bool
 
 	// Projection receives SetFinalizedOwner once registration finalizes so
 	// RBACAuthorizer immediately recognizes the Owner wallet.
@@ -270,12 +275,14 @@ type SetupWizard struct {
 	vault      *keyring.Vault
 	domain     RegisterNodeDomain
 	registrar  ChainRegistrar
-	projection *InMemoryChainProjection
-	audit      AuditSink
-	onUnlock   func(ctx context.Context)
-	onIdentity func(operatorAddr, ownerAddr string)
-	nonceOf    func(ctx context.Context, node common.Address) (uint64, error)
-	nowFunc    func() time.Time
+	// requireChain: SetupWizardConfig.RequireChain.
+	requireChain bool
+	projection   *InMemoryChainProjection
+	audit        AuditSink
+	onUnlock     func(ctx context.Context)
+	onIdentity   func(operatorAddr, ownerAddr string)
+	nonceOf      func(ctx context.Context, node common.Address) (uint64, error)
+	nowFunc      func() time.Time
 
 	state          SetupState
 	operatorAddr   string
@@ -304,16 +311,17 @@ func NewSetupWizard(cfg SetupWizardConfig) (*SetupWizard, error) {
 	}
 
 	w := &SetupWizard{
-		stateDir:   strings.TrimSpace(cfg.StateDir),
-		vault:      cfg.Vault,
-		domain:     RegisterNodeDomain{ChainID: chainID, VerifyingContract: regAddr},
-		registrar:  cfg.Registrar,
-		projection: cfg.Projection,
-		audit:      cfg.Audit,
-		onUnlock:   cfg.OnUnlock,
-		nonceOf:    cfg.OwnerNonce,
-		nowFunc:    func() time.Time { return time.Now().UTC() },
-		state:      SetupStateUninitialized,
+		stateDir:     strings.TrimSpace(cfg.StateDir),
+		vault:        cfg.Vault,
+		domain:       RegisterNodeDomain{ChainID: chainID, VerifyingContract: regAddr},
+		registrar:    cfg.Registrar,
+		projection:   cfg.Projection,
+		audit:        cfg.Audit,
+		onUnlock:     cfg.OnUnlock,
+		nonceOf:      cfg.OwnerNonce,
+		requireChain: cfg.RequireChain,
+		nowFunc:      func() time.Time { return time.Now().UTC() },
+		state:        SetupStateUninitialized,
 	}
 
 	if w.stateDir != "" {
@@ -740,7 +748,7 @@ func (w *SetupWizard) HandleRegister(rw http.ResponseWriter, r *http.Request) {
 		WriteCatalogError(rw, r, ErrCodeBadRequest)
 		return
 	}
-	status, err := w.Register(r.Context(), req, false)
+	status, err := w.Register(r.Context(), req, w.requireChain)
 	if err != nil {
 		WriteCatalogError(rw, r, err.Code)
 		return
@@ -829,6 +837,15 @@ func (w *SetupWizard) Register(ctx context.Context, req RegisterSetupRequest, re
 			OwnerSig:     ownerSig,
 		})
 		if err != nil {
+			// Nothing reached the chain: step back so the owner can sign again
+			// (a "registering" state without a tx would block the panel).
+			w.mu.Lock()
+			if w.state == SetupStateRegistering && w.txHash == "" {
+				w.state = SetupStateKeysReady
+				_ = w.persistDiskLocked()
+			}
+			w.mu.Unlock()
+			log.Printf("embassy: registration transaction not sent: %v", err)
 			if code, ok := CatalogCodeForChainError(err); ok {
 				return StatusResponse{}, NewCatalogError(code, "")
 			}
@@ -973,5 +990,10 @@ func (w *SetupWizard) recoverFromDiskLocked() error {
 	w.displayName = rec.DisplayName
 	w.blobEndpoint = rec.BlobEndpoint
 	w.txHash = rec.TxHash
+	// A registration interrupted before its transaction was sent has nothing
+	// to wait for: resume at keys_ready so the owner can sign again.
+	if w.state == SetupStateRegistering && w.txHash == "" {
+		w.state = SetupStateKeysReady
+	}
 	return nil
 }

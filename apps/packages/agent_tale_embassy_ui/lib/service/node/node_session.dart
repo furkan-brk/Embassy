@@ -106,7 +106,7 @@ class NodeSession extends ChangeNotifier {
   bool has(NodeRole r) => roles.contains(r);
 
   /// Wallet login. Returns null on success, else the error to show.
-  Future<NodeError?> signIn() async {
+  Future<NodeError?> signIn({ValueChanged<String>? onMessage}) async {
     if (busy || _disposed) return null;
     final generation = _generation;
     busy = true;
@@ -128,6 +128,7 @@ class NodeSession extends ChangeNotifier {
       if (node == null) {
         return const NodeError(status: 0, code: NodeLocalError.messageMismatch);
       }
+      onMessage?.call(n.message);
       final sig = await wallet.personalSign(n.message);
       if (generation != _generation) return null;
       if (sig == null || sig.isEmpty) {

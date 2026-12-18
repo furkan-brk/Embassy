@@ -2,9 +2,11 @@
 # (F-FND-08). TLS from the dev CA (dev/embassy/certs/gen.sh); host ports are
 # bound to 127.0.0.1 only.
 service:
+  # Prod demo: EMBASSY_NODE_BUILD_CONTEXT=../../.. + EMBASSY_NODE_DOCKERFILE=
+  # dev/embassy/Dockerfile.node bakes in the standalone panel (apps/embassy) at /.
   build:
-    context: ${SERVICES_DIR:-../../../services}
-    dockerfile: mcpbase-service/Dockerfile
+    context: ${EMBASSY_NODE_BUILD_CONTEXT:-${SERVICES_DIR:-../../../services}}
+    dockerfile: ${EMBASSY_NODE_DOCKERFILE:-mcpbase-service/Dockerfile}
   container_name: embassy_node_b
   hostname: embassy-node-b
   environment:
@@ -13,7 +15,8 @@ service:
   - SPEC_URL=http://wms-sim:8080/openapi.json
   - PORT=8090
   - MCP_TOKEN=${EMBASSY_B_MCP_TOKEN:-dev-mcp-token-b}
-  - MCP_ADMIN_TOKEN=${EMBASSY_B_ADMIN_TOKEN:-dev-admin-token-b}
+  - MCP_ADMIN_TOKEN=${EMBASSY_B_ADMIN_TOKEN:-}
+  - EMBASSY_AGREEMENT_RUNNER=${EMBASSY_AGREEMENT_RUNNER:-true}
   - STATE_DIR=/data/state
   - EMBASSY_TLS_CERT=/certs/node-b.pem
   - EMBASSY_TLS_KEY=/certs/node-b-key.pem
@@ -27,7 +30,15 @@ service:
   - EMBASSY_AGREEMENTS_ADDRESS=${EMBASSY_AGREEMENTS_ADDRESS:-}
   - EMBASSY_LISTEN_PEER=:9443
   - EMBASSY_LISTEN_BLOB=:8098
-  - EMBASSY_PEER_PUBLIC_URL=https://embassy-node-b:9443
+  - EMBASSY_PEER_PUBLIC_URL=${EMBASSY_B_PEER_PUBLIC_URL:-https://embassy-node-b:9443}
+  # Two-machine prod demo: the public API URL, the jobs contract and the KEK
+  # come from the node's own env file; EMBASSY_ENV=production turns the dev
+  # keys and the env passphrase off (unlock with POST /setup/unlock).
+  - EMBASSY_PUBLIC_API_URL=${EMBASSY_B_PUBLIC_API_URL:-}
+  - EMBASSY_JOBS_ADDRESS=${EMBASSY_JOBS_ADDRESS:-}
+  - EMBASSY_KEY_ENCRYPTION_KEY=${EMBASSY_B_KEY_ENCRYPTION_KEY:-}
+  - EMBASSY_RPC_URLS=${EMBASSY_RPC_URLS:-}
+  - EMBASSY_ENV=${EMBASSY_ENV:-}
   - EMBASSY_PEER_CA_FILE=/certs/ca.pem
   - EMBASSY_LISTENER_START_BLOCK=${EMBASSY_LISTENER_START_BLOCK:-0}
   - EMBASSY_REGISTRY_ADDRESS=${EMBASSY_REGISTRY_ADDRESS:-}
@@ -49,7 +60,7 @@ service:
   - MAX_TOOL_TURNS=${EMBASSY_MAX_TURNS:-5}
   - EMBASSY_LOG_LEVEL=${EMBASSY_LOG_LEVEL:-info}
   ports:
-  - 127.0.0.1:${EMBASSY_B_PEER_PORT:-9443}:9443
+  - ${EMBASSY_B_PEER_BIND:-127.0.0.1}:${EMBASSY_B_PEER_PORT:-9443}:9443
   - 127.0.0.1:${EMBASSY_B_BLOB_PORT:-8098}:8098
   - 127.0.0.1:${EMBASSY_B_PORT:-8090}:8090
   - 127.0.0.1:${EMBASSY_B_API_PORT:-8443}:8443
@@ -61,6 +72,9 @@ service:
     ollama:
       condition: service_healthy
     wms-sim:
+      condition: service_healthy
+    # Only in embassy-node-b-prod; the renderer drops it elsewhere.
+    embassy-db-b:
       condition: service_healthy
   networks:
     net-b: {}

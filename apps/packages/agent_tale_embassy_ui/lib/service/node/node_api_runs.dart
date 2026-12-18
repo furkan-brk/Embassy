@@ -3,6 +3,9 @@ import '../../model/node/node_models.dart';
 import '../../model/node/node_run_models.dart';
 import 'node_api.dart';
 
+/// Older nodes omit executionEnabled and still serve their normal lists.
+typedef NodeExecutionList<T> = ({bool executionEnabled, List<T> items});
+
 extension NodeRunsApi on NodeApi {
   /// Binds an agent to an agreement; the node runs the mandatory dry run
   /// before answering, so this waits like a chain write.
@@ -40,13 +43,27 @@ extension NodeRunsApi on NodeApi {
         timeout: dryRun ? NodeApi.chainTimeout : null,
       );
 
-  Future<NodeResult<List<NodeRun>>> runs({int assignment = 0}) => send(
+  Future<NodeResult<NodeExecutionList<Map<String, dynamic>>>> assignments() =>
+      send(
+        'GET',
+        '/api/v1/assignments',
+        parse: (j) => (
+          executionEnabled: NodeApi.map(j)['executionEnabled'] != false,
+          items: NodeApi.list(j, 'assignments'),
+        ),
+      );
+
+  Future<NodeResult<NodeExecutionList<NodeRun>>> runs({int assignment = 0}) =>
+      send(
         'GET',
         '/api/v1/runs',
         query: {if (assignment > 0) 'assignment': '$assignment'},
-        parse: (j) => [
-          for (final r in NodeApi.list(j, 'runs')) NodeRun.fromJson(r),
-        ],
+        parse: (j) => (
+          executionEnabled: NodeApi.map(j)['executionEnabled'] != false,
+          items: [
+            for (final r in NodeApi.list(j, 'runs')) NodeRun.fromJson(r),
+          ],
+        ),
       );
 
   Future<NodeResult<NodeRun>> run(String id) => send(

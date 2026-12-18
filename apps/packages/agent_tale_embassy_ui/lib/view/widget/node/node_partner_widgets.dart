@@ -47,6 +47,9 @@ class NodePartnersPanel extends StatefulWidget {
 class _NodePartnersPanelState extends State<NodePartnersPanel> {
   final _wallet = TextEditingController();
   final _endpoint = TextEditingController();
+  // Peer endpoint inside the pair dialog; owned here (not by _review) so the
+  // dialog's closing animation never sees a disposed controller.
+  final _dialogEndpoint = TextEditingController();
   List<NodePeer>? _peers;
   NodeDirectory? _dir;
   NodeError? _error;
@@ -71,6 +74,7 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
     _live?.cancel();
     _wallet.dispose();
     _endpoint.dispose();
+    _dialogEndpoint.dispose();
     super.dispose();
   }
 
@@ -100,13 +104,131 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
     if (r.ok) await _load();
   }
 
-  Future<void> _pair(String wallet, [String endpoint = '']) => _act(
-        'pair:$wallet',
-        () => NodeScope.of(context)
-            .session
-            .api
-            .pairPeer(wallet, endpoint: endpoint),
-      );
+  Future<void> _review(
+    String wallet, {
+    String endpoint = '',
+    bool incoming = false,
+  }) async {
+    final l = context.l10n;
+    String t(String tr, String en) => embassyText(context, tr, en);
+    final entry = _dir?.nodes.where((n) => sameHex(n.node, wallet)).firstOrNull;
+    final fingerprint = entry?.fingerprint;
+    final blocked =
+        entry != null && (entry.self || entry.frozen || entry.compromised);
+    final api = NodeScope.of(context).session.api;
+    final keyLabel = 'SHA-256 · v${entry?.keyVersion}\n$fingerprint';
+    var compared = false;
+    // The Registry only carries the blob endpoint: an outbound pair needs the
+    // peer's own federation endpoint (the node answers 400 without it).
+    final endpointCtrl = _dialogEndpoint..text = endpoint;
+    bool endpointOk() {
+      final u = Uri.tryParse(endpointCtrl.text.trim());
+      return u != null &&
+          (u.scheme == 'https' || u.scheme == 'http') &&
+          u.host.isNotEmpty;
+    }
+
+    final confirm = await showAppDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, update) {
+          return AppDialog(
+            title: incoming ? l.embassyPeerConfirm : l.embassyPeerPair,
+            maxWidth: 540,
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (entry != null) Text(entry.label, style: context.type.h3),
+                SelectableText(wallet, style: context.type.monoSmall),
+                if (incoming && endpoint.isNotEmpty) SelectableText(endpoint),
+                if (!incoming && !blocked) ...[
+                  const Gap(AppSpacing.x12),
+                  AppTextField(
+                    controller: endpointCtrl,
+                    label: l.embassyPeerEndpoint,
+                    helper: t(
+                      'Karşı düğümün eş (federasyon) adresi; ondan alın.',
+                      "The peer's federation endpoint; ask the peer for it.",
+                    ),
+                    dense: true,
+                    keyboardType: TextInputType.url,
+                    onChanged: (_) => update(() {}),
+                  ),
+                ],
+                const Gap(AppSpacing.x12),
+                if (blocked)
+                  InlineNote(
+                    t(
+                      'Bu düğümle eşleşme yapılamıyor.',
+                      'This node is unavailable for pairing.',
+                    ),
+                    tone: NoteTone.error,
+                  )
+                else if (fingerprint != null) ...[
+                  Text(
+                    t(
+                      'Monad dizinindeki şifreleme anahtarı',
+                      'Encryption key from the Monad directory',
+                    ),
+                    style: context.type.label,
+                  ),
+                  SelectableText(keyLabel, style: context.type.monoSmall),
+                  if (_dir!.stale)
+                    InlineNote(
+                      l.embassyPeerDirectoryStale(_dir!.ageSeconds),
+                      tone: NoteTone.warn,
+                    ),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: compared,
+                    onChanged: (value) =>
+                        update(() => compared = value == true),
+                    title: Text(
+                      t(
+                        'Anahtar parmak izini karşı tarafla başka bir kanaldan doğruladım.',
+                        'I verified the key fingerprint with the peer over a separate channel.',
+                      ),
+                    ),
+                  ),
+                ] else
+                  InlineNote(
+                    t(
+                      'Dizinden anahtar okunamadı. Cüzdan adresini karşı tarafla doğrulayın.',
+                      'Directory key unavailable. Verify the wallet address with the peer.',
+                    ),
+                    tone: NoteTone.warn,
+                  ),
+              ],
+            ),
+            actions: [
+              DialogAction(
+                label: l.commonCancel,
+                onPressed: () => Navigator.pop(ctx),
+              ),
+              DialogAction(
+                label: incoming ? l.embassyPeerConfirm : l.embassyPeerPairThis,
+                isPrimary: true,
+                onPressed: blocked ||
+                        (fingerprint != null && !compared) ||
+                        (!incoming && !endpointOk())
+                    ? null
+                    : () => Navigator.pop(ctx, true),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    final peerEndpoint = endpointCtrl.text.trim();
+    if (!mounted || confirm != true || _busy.isNotEmpty) return;
+    await _act(
+      incoming ? 'c:$wallet' : 'pair:$wallet',
+      () => incoming
+          ? api.confirmPeer(wallet)
+          : api.pairPeer(wallet, endpoint: peerEndpoint),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -150,7 +272,9 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
                       ? null
                       : () {
                           final w = _wallet.text.trim();
-                          if (w.isNotEmpty) _pair(w, _endpoint.text.trim());
+                          if (w.isNotEmpty) {
+                            _review(w, endpoint: _endpoint.text.trim());
+                          }
                         },
                 ),
               ],
@@ -185,19 +309,18 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
                               children: [
                                 StatusPill(
                                   label: nodeTrustLabel(context, p.trust),
-                                  color: nodeTrustColor(
-                                    context.colors,
-                                    p.trust,
-                                  ),
+                                  color:
+                                      nodeTrustColor(context.colors, p.trust),
                                 ),
                                 if (widget.canManage && p.awaitingUs) ...[
                                   TextLinkButton(
                                     label: l.embassyPeerConfirm,
                                     onPressed: _busy.isNotEmpty
                                         ? null
-                                        : () => _act(
-                                              'c:${p.wallet}',
-                                              () => api.confirmPeer(p.wallet),
+                                        : () => _review(
+                                              p.wallet,
+                                              endpoint: p.endpoint,
+                                              incoming: true,
                                             ),
                                   ),
                                   TextLinkButton(
@@ -265,7 +388,7 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
                                 label: l.embassyPeerPairThis,
                                 onPressed: _busy.isNotEmpty
                                     ? null
-                                    : () => _pair(n.node),
+                                    : () => _review(n.node),
                               )
                             : null,
                   ),
@@ -296,7 +419,7 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
     final result = await NodeScope.of(context).session.api.templateWorkspace({
       'operation': op,
       'templateId': item.templateId,
-      'version': item.version
+      'version': item.version,
     });
     if (!mounted) return;
     if (result.ok) {
@@ -307,10 +430,9 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
   }
 
   Future<void> _versions(NodeTemplate item) async {
-    final result = await NodeScope.of(context)
-        .session
-        .api
-        .templateVersions(item.templateId);
+    final result = await NodeScope.of(
+      context,
+    ).session.api.templateVersions(item.templateId);
     if (!mounted) return;
     if (!result.ok) {
       setState(() => _error = result.error);
@@ -325,8 +447,9 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
           children: [
             for (final version in result.data ?? <NodeTemplate>[])
               ListRow(
-                  title: 'v${version.version} · ${version.name}',
-                  subtitle: version.templateHash),
+                title: 'v${version.version} · ${version.name}',
+                subtitle: version.templateHash,
+              ),
           ],
         ),
       ),
@@ -351,8 +474,8 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
       for (final entry in (workspace?.data?['items'] as List? ?? const [])) {
         if (entry is Map && entry['definition'] is Map<String, dynamic>) {
           (entry['state'] == 'draft' ? _drafts : _archived).add(
-              NodeTemplate.fromJson(
-                  entry['definition'] as Map<String, dynamic>));
+            NodeTemplate.fromJson(entry['definition'] as Map<String, dynamic>),
+          );
         }
       }
     }
@@ -365,15 +488,24 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
 
   Future<void> _edit([NodeTemplate? base]) async {
     final scope = NodeScope.of(context);
-    final saved = await AppSheet.show<NodeTemplate>(
-      context,
-      builder: (_) => NodeScope(
-        session: scope.session,
-        routePrefix: scope.routePrefix,
-        events: scope.events,
-        child: NodeTemplateEditor(base: base),
-      ),
+    final editor = NodeScope(
+      session: scope.session,
+      routePrefix: scope.routePrefix,
+      events: scope.events,
+      child: NodeTemplateEditor(base: base),
     );
+    final wide = !AppBreakpoints.isMedium(MediaQuery.sizeOf(context).width);
+    final saved = await (wide
+        ? showAppDialog<NodeTemplate>(
+            context: context,
+            builder: (ctx) => Dialog(
+              child: SizedBox(
+                width: AppBreakpoints.dialogWidth(ctx, max: 1040),
+                child: editor,
+              ),
+            ),
+          )
+        : AppSheet.show<NodeTemplate>(context, builder: (_) => editor));
     if (saved != null && mounted) {
       _state = saved.version == 0 ? 1 : 0;
       await _load();
@@ -383,7 +515,11 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final list = switch (_state) { 1 => _drafts, 2 => _archived, _ => _list };
+    final list = switch (_state) {
+      1 => _drafts,
+      2 => _archived,
+      _ => _list,
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -398,12 +534,14 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
             selected: _state,
             onChanged: (i) => setState(() => _state = i),
           ),
+        if (widget.canEdit)
+          Align(
+            alignment: Alignment.centerRight,
+            child: SecondaryButton(label: l.embassyTplNew, onPressed: _edit),
+          ),
         ModuleSection(
           label: l.embassyAgrTabTemplates,
           topGap: AppSpacing.x16,
-          trailing: widget.canEdit
-              ? SecondaryButton(label: l.embassyTplNew, onPressed: _edit)
-              : null,
           child: list == null
               ? const ModuleStateView(
                   kind: ModuleStateKind.loading,
@@ -437,17 +575,28 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
                                   children: [
                                     if (_state != 1)
                                       TextLinkButton(
-                                          label: embassyText(
-                                              context, 'Sürümler', 'Versions'),
-                                          onPressed: () => _versions(t)),
+                                        label: embassyText(
+                                          context,
+                                          'Sürümler',
+                                          'Versions',
+                                        ),
+                                        onPressed: () => _versions(t),
+                                      ),
                                     if (widget.canEdit && _state != 1)
                                       TextLinkButton(
-                                          label: _state == 2
-                                              ? embassyText(context,
-                                                  'Geri yükle', 'Restore')
-                                              : embassyText(context, 'Arşivle',
-                                                  'Archive'),
-                                          onPressed: () => _archive(t)),
+                                        label: _state == 2
+                                            ? embassyText(
+                                                context,
+                                                'Geri yükle',
+                                                'Restore',
+                                              )
+                                            : embassyText(
+                                                context,
+                                                'Arşivle',
+                                                'Archive',
+                                              ),
+                                        onPressed: () => _archive(t),
+                                      ),
                                     if (_state != 1)
                                       StatusPill(
                                         label: t.hashVerified
@@ -461,7 +610,10 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
                                       TextLinkButton(
                                         label: _state == 1
                                             ? embassyText(
-                                                context, 'Düzenle', 'Edit')
+                                                context,
+                                                'Düzenle',
+                                                'Edit',
+                                              )
                                             : l.embassyTplNewVersion,
                                         onPressed: () => _edit(t),
                                       ),
@@ -518,13 +670,15 @@ class _NodeTemplateEditorState extends State<NodeTemplateEditor> {
   late final _id = TextEditingController(text: widget.base?.templateId ?? '');
   late final _name = TextEditingController(text: widget.base?.name ?? '');
   late final _purpose = TextEditingController(text: widget.base?.purpose ?? '');
-  late final _maxBytes =
-      TextEditingController(text: '${widget.base?.maxBytes ?? 65536}');
+  late final _maxBytes = TextEditingController(
+    text: '${widget.base?.maxBytes ?? 65536}',
+  );
   late final _schema = TextEditingController(
     text: widget.base?.definition['schema'] == null
         ? ''
-        : const JsonEncoder.withIndent('  ')
-            .convert(widget.base!.definition['schema']),
+        : const JsonEncoder.withIndent(
+            '  ',
+          ).convert(widget.base!.definition['schema']),
   );
   late final _csv = TextEditingController(
     text: formatCsvColumns(widget.base?.definition['csv']),
@@ -562,10 +716,38 @@ class _NodeTemplateEditorState extends State<NodeTemplateEditor> {
   }
 
   String? _preview;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final c in [
+      _id,
+      _name,
+      _purpose,
+      _maxBytes,
+      _schema,
+      _csv,
+      _example,
+    ]) {
+      c.addListener(_clearValidation);
+    }
+  }
+
+  void _clearValidation() {
+    if (_preview != null || _badJson || _error != null) {
+      setState(() {
+        _preview = null;
+        _badJson = false;
+        _error = null;
+      });
+    }
+  }
+
   Future<void> _save([String op = 'publish']) async {
     _badJson = false;
     final schema = _format == 'json' ? _json(_schema.text) : null;
-    final example = _format == 'json' ? _json(_example.text) : null;
+    final example =
+        op != 'draft' && _format == 'json' ? _json(_example.text) : null;
     if (_badJson) {
       setState(() {});
       return;
@@ -588,7 +770,7 @@ class _NodeTemplateEditorState extends State<NodeTemplateEditor> {
         ...def,
         'operation': op,
         if (op == 'preview')
-          'example': _format == 'csv' ? _example.text : example
+          'example': _format == 'csv' ? _example.text : example,
       });
       if (!mounted) return;
       if (res.ok && op == 'draft') {
@@ -623,86 +805,122 @@ class _NodeTemplateEditorState extends State<NodeTemplateEditor> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final editing = widget.base != null;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.x20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            editing ? l.embassyTplNewVersion : l.embassyTplNew,
-            style: context.type.h3,
-          ),
-          const Gap(AppSpacing.x16),
+    final definition = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppTextField(controller: _id, label: l.embassyTplId, enabled: !editing),
+        const Gap(AppSpacing.x12),
+        AppTextField(controller: _name, label: l.embassyTplName),
+        const Gap(AppSpacing.x12),
+        AppTextField(controller: _purpose, label: l.embassyTplPurpose),
+        const Gap(AppSpacing.x12),
+        AppDropdown<String>(
+          label: l.embassyTplFormat,
+          value: _format,
+          items: const [
+            AppDropdownItem('json', 'JSON'),
+            AppDropdownItem('csv', 'CSV'),
+          ],
+          onChanged: (v) {
+            _clearValidation();
+            setState(() => _format = v ?? 'json');
+          },
+        ),
+        const Gap(AppSpacing.x12),
+        AppTextField(
+          controller: _maxBytes,
+          label: l.embassyTplMaxBytes,
+          keyboardType: TextInputType.number,
+        ),
+        const Gap(AppSpacing.x12),
+        if (_format == 'json')
           AppTextField(
-            controller: _id,
-            label: l.embassyTplId,
-            enabled: !editing,
-          ),
-          const Gap(AppSpacing.x12),
-          AppTextField(controller: _name, label: l.embassyTplName),
-          const Gap(AppSpacing.x12),
-          AppTextField(controller: _purpose, label: l.embassyTplPurpose),
-          const Gap(AppSpacing.x12),
-          AppDropdown<String>(
-            label: l.embassyTplFormat,
-            value: _format,
-            items: const [
-              AppDropdownItem('json', 'JSON'),
-              AppDropdownItem('csv', 'CSV'),
-            ],
-            onChanged: (v) => setState(() => _format = v ?? 'json'),
-          ),
-          const Gap(AppSpacing.x12),
+            controller: _schema,
+            label: l.embassyTplSchema,
+            maxLines: 10,
+            minLines: 5,
+          )
+        else
           AppTextField(
-            controller: _maxBytes,
-            label: l.embassyTplMaxBytes,
-            keyboardType: TextInputType.number,
-          ),
-          const Gap(AppSpacing.x12),
-          if (_format == 'json')
-            AppTextField(
-              controller: _schema,
-              label: l.embassyTplSchema,
-              maxLines: 10,
-              minLines: 5,
-            )
-          else
-            AppTextField(
-              controller: _csv,
-              label: l.embassyTplCsvColumns,
-              maxLines: 8,
-              minLines: 4,
-            ),
-          const Gap(AppSpacing.x12),
-          AppTextField(
-            controller: _example,
-            label: l.embassyTplExample,
+            controller: _csv,
+            label: l.embassyTplCsvColumns,
             maxLines: 8,
-            minLines: 3,
+            minLines: 4,
           ),
-          if (_preview != null)
-            SelectableText(_preview!, style: context.type.monoSmall),
-          Wrap(
-            spacing: AppSpacing.x12,
-            children: [
-              TextLinkButton(
-                  label: embassyText(context, 'Taslak kaydet', 'Save draft'),
-                  onPressed: _saving ? null : () => _save('draft')),
-              TextLinkButton(
-                  label: embassyText(context, 'Örneği doğrula ve özeti göster',
-                      'Validate example and preview hash'),
-                  onPressed: _saving ? null : () => _save('preview')),
-            ],
-          ),
-          if (_badJson) InlineNote(l.embassyTplBadJson, tone: NoteTone.error),
-          if (_error != null) EmbassyErrorNote(_error!),
-          const Gap(AppSpacing.x16),
-          PrimaryButton(
-            label: l.embassyTplSave,
-            isLoading: _saving,
-            onPressed: _saving ? null : _save,
-          ),
-        ],
+      ],
+    );
+    final example = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppTextField(
+          controller: _example,
+          label: l.embassyTplExample,
+          maxLines: 8,
+          minLines: 3,
+        ),
+        if (_preview != null)
+          SelectableText(_preview!, style: context.type.monoSmall),
+        Wrap(
+          spacing: AppSpacing.x12,
+          children: [
+            TextLinkButton(
+              label: embassyText(context, 'Taslak kaydet', 'Save draft'),
+              onPressed: _saving ? null : () => _save('draft'),
+            ),
+            TextLinkButton(
+              label: embassyText(
+                context,
+                'Örneği doğrula ve özeti göster',
+                'Validate example and preview hash',
+              ),
+              onPressed: _saving ? null : () => _save('preview'),
+            ),
+          ],
+        ),
+        if (_badJson) InlineNote(l.embassyTplBadJson, tone: NoteTone.error),
+        if (_error != null) EmbassyErrorNote(_error!),
+        const Gap(AppSpacing.x16),
+        PrimaryButton(
+          label: l.embassyTplSave,
+          isLoading: _saving,
+          onPressed: _saving ? null : _save,
+        ),
+      ],
+    );
+    return AbsorbPointer(
+      absorbing: _saving,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpacing.x20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              editing ? l.embassyTplNewVersion : l.embassyTplNew,
+              style: context.type.h3,
+            ),
+            const Gap(AppSpacing.x16),
+            LayoutBuilder(
+              builder: (context, box) {
+                if (AppBreakpoints.isMedium(
+                  box.maxWidth / MediaQuery.textScalerOf(context).scale(1),
+                )) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [definition, const Gap(AppSpacing.x16), example],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: definition),
+                    const Gap(AppSpacing.x32),
+                    Expanded(child: example),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -1,0 +1,18 @@
+# Cloudflare tunnel connector for node A (two-machine prod demo). Publishes the
+# node's dashboard API from the
+# docker network, so no host port has to be opened. The directory holds the
+# locally-managed tunnel's config.yml and credentials JSON (never committed):
+#   cloudflared tunnel create embassy-node-a
+#   dev/embassy/cloudflared/node-a.example.yml -> $EMBASSY_A_TUNNEL_DIR/config.yml
+service:
+  image: cloudflare/cloudflared:${CLOUDFLARED_VERSION:-2026.12.2}
+  container_name: embassy_tunnel_a
+  command: ["tunnel", "--no-autoupdate", "--config", "/etc/cloudflared/config.yml", "run"]
+  volumes:
+  - ${EMBASSY_A_TUNNEL_DIR:?set EMBASSY_A_TUNNEL_DIR}:/etc/cloudflared:ro
+  depends_on:
+    embassy-node-a:
+      condition: service_healthy
+  networks:
+    peer-net: {}
+  restart: unless-stopped

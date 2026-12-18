@@ -1,0 +1,16 @@
+# Node A's way to node B (two-machine prod demo): node B sits behind a home
+# router, its peer port is published only through node B's Cloudflare tunnel
+# as raw TCP. This sidecar opens that TCP stream and answers on peer-net under
+# node B's public peer name, so node A dials https://<that name>:9443 and the
+# TLS handshake (dev CA, name in the certificate) runs end to end to node B.
+# The sidecar itself dials a second name (EMBASSY_B_PEER_EDGE_HOST, routed to
+# the same tunnel): inside this container the alias would resolve to itself.
+service:
+  image: cloudflare/cloudflared:${CLOUDFLARED_VERSION:-2026.12.2}
+  container_name: embassy_peer_proxy_a
+  command: ["access", "tcp", "--hostname", "${EMBASSY_B_PEER_EDGE_HOST:?set EMBASSY_B_PEER_EDGE_HOST}", "--url", "0.0.0.0:9443"]
+  networks:
+    peer-net:
+      aliases:
+      - ${EMBASSY_B_PEER_TUNNEL_HOST:?set EMBASSY_B_PEER_TUNNEL_HOST}
+  restart: unless-stopped

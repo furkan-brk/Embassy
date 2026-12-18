@@ -10,10 +10,23 @@ Color nodeHealthColor(AppColors c, NodeHealthState s) => switch (s) {
       NodeHealthState.disabled || NodeHealthState.unknown => c.textM,
     };
 
+String nodeHealthLabel(AppLocalizations l, NodeHealthState? state) =>
+    switch (state) {
+      NodeHealthState.ok => l.embassyHealthOk,
+      NodeHealthState.degraded => l.embassyHealthDegraded,
+      NodeHealthState.down => l.embassyHealthDown,
+      NodeHealthState.disabled => l.embassyHealthDisabled,
+      null => "…",
+      NodeHealthState.unknown => l.embassyHealthUnknown,
+    };
+
 /// One row per `/health` component with its state.
 class NodeHealthList extends StatelessWidget {
-  const NodeHealthList(
-      {super.key, required this.health, this.latency = const {}});
+  const NodeHealthList({
+    super.key,
+    required this.health,
+    this.latency = const {},
+  });
   final Map<String, dynamic> latency;
   final NodeHealth health;
 
@@ -27,23 +40,22 @@ class NodeHealthList extends StatelessWidget {
         for (final e in health.components.entries)
           ListRow(
             dense: true,
+            adaptiveTrailing: true,
             trailing: Wrap(
-                spacing: AppSpacing.x8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  if (latency[e.key] != null)
-                    Text("${latency[e.key]} ms", style: context.type.monoSmall),
-                  StatusPill(
-                    label: switch (e.value) {
-                      NodeHealthState.ok => l.embassyHealthOk,
-                      NodeHealthState.degraded => l.embassyHealthDegraded,
-                      NodeHealthState.down => l.embassyHealthDown,
-                      NodeHealthState.disabled => l.embassyHealthDisabled,
-                      NodeHealthState.unknown => l.embassyHealthUnknown,
-                    },
+              spacing: AppSpacing.x8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (latency[e.key] != null)
+                  Text("${latency[e.key]} ms", style: context.type.monoSmall),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: StatusPill(
+                    label: nodeHealthLabel(l, e.value),
                     color: nodeHealthColor(c, e.value),
                   ),
-                ]),
+                ),
+              ],
+            ),
             child: Text(
               switch (e.key) {
                 'db' => l.embassyHealthDb,
