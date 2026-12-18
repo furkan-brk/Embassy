@@ -1,0 +1,8 @@
+{
+  "rapor_tarihi": "2026-12-18",
+  "magazalar": [
+    {"magaza": "Kadıköy", "kritik_sku_sayisi": 2, "kritik_skular": ["SKU-101", "SKU-204"], "haftalik_satis": 1340},
+    {"magaza": "Çankaya", "kritik_sku_sayisi": 2, "kritik_skular": ["SKU-101", "SKU-204"], "haftalik_satis": 1185}
+  ],
+  "ozet": "Süt ve ayçiçek yağı Kadıköy ve Çankaya'da yeniden sipariş seviyesinin altında."
+}

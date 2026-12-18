@@ -995,19 +995,9 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 13. AUDIT (§6.1 + §16.2 AUDIT_VIEWED / EXPORT_CREATED events)
+	// 13. AUDIT (§6.1 + §16.2 EXPORT_CREATED event; GET is read-only so refresh/polling does not mutate the audit trail)
 	if cleanPath == "/api/v1/audit" && method == http.MethodGet {
 		q := r.URL.Query()
-		if dr.audit != nil {
-			dr.audit.RecordAudit(r.Context(), AuditEvent{
-				EventType: AuditEventAuditViewed,
-				Actor:     actor,
-				PayloadRefs: map[string]string{
-					"type":       q.Get("type"),
-					"request_id": RequestIDFromRequest(r),
-				},
-			})
-		}
 		var res map[string]any
 		var err error
 		objFilter := q.Get("agreement")
