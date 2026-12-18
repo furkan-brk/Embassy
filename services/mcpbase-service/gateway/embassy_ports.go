@@ -53,8 +53,8 @@ type EmbassyPortsConfig struct {
 	BindSource embassy.BindSource
 	// Decider / Inbound back Officer decisions on agreement reports and the
 	// received-report list (EPIC 7).
-	Decider ReportDecider
-	Inbound InboundReader
+	Decider    ReportDecider
+	Inbound    InboundReader
 	PeerOutbox PeerOutbox
 }
 
@@ -411,10 +411,13 @@ func (p *embassyDeliveryPort) ListOutbox(ctx context.Context) (map[string]any, e
 		}
 		for _, row := range rows {
 			e := map[string]any{
-				"envelopeId": peerEnvelopePrefix + strconv.FormatUint(uint64(row.ID), 10),
-				"peerWallet": row.AggregateID, "status": row.State,
-				"attempts": row.Attempts, "maxAttempts": embassyfed.OutboxOptions.MaxAttempts,
-				"startedAt": row.CreatedAt, "finishedAt": row.DeliveredAt,
+				"envelopeId":  peerEnvelopePrefix + strconv.FormatUint(uint64(row.ID), 10),
+				"peerWallet":  row.AggregateID,
+				"status":      row.State,
+				"attempts":    row.Attempts,
+				"maxAttempts": embassyfed.OutboxOptions.MaxAttempts,
+				"startedAt":   row.CreatedAt,
+				"finishedAt":  row.DeliveredAt,
 			}
 			if row.State == models.OutboxStatePending {
 				e["nextAttemptAt"] = row.NextAttemptAt
@@ -425,8 +428,7 @@ func (p *embassyDeliveryPort) ListOutbox(ctx context.Context) (map[string]any, e
 	return map[string]any{"envelopes": envelopes, "total": len(envelopes)}, nil
 }
 
-// RetryOutbox requeues a dead delivery, the same transition as the admin
-// retry_report tool.
+// RetryOutbox shares rate limiting and audit across both delivery stores.
 func (p *embassyDeliveryPort) RetryOutbox(ctx context.Context, actor, envelopeID string) (map[string]any, error) {
 	if p.outbox.Store == nil && p.peers == nil {
 		return nil, ErrServiceUnavailable
@@ -451,7 +453,7 @@ func (p *embassyDeliveryPort) RetryOutbox(ctx context.Context, actor, envelopeID
 		return nil, ErrNotFound
 	}
 	if errors.Is(err, embassyports.ErrNotFound) {
-		return nil, reportNotFound(envelopeID)
+		return nil, ErrNotFound
 	}
 	if errors.Is(err, embassyports.ErrInvalidState) {
 		return nil, NewCatalogError(ErrCodeBadRequest, err.Error())

@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -257,7 +258,7 @@ func TestDashboardExecutionModes(t *testing.T) {
 			t.Setenv("EMBASSY_NODE_ADDR", testNodeAddr)
 			t.Setenv("EMBASSY_JWT_SECRET", strings.Repeat("k", minJWTSecretBytes))
 			t.Setenv("EMBASSY_OPERATOR_WALLETS", wallet)
-			t.Setenv("EMBASSY_REQUESTER_ONLY", map[bool]string{true: "true"}[mode == "requester"])
+			t.Setenv("EMBASSY_REQUESTER_ONLY", strconv.FormatBool(mode == "requester"))
 			node, err := newNodeAPI()
 			if err != nil {
 				t.Fatal(err)

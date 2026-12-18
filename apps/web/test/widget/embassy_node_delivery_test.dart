@@ -440,8 +440,10 @@ void main() {
         (r) async {
           if (r.url.path == '/api/v1/inbound') return _j({'reports': []});
           if (r.method == 'POST') {
-            expect(r.url.pathSegments,
-                ['api', 'v1', 'outbox', 'peer:42', 'retry']);
+            expect(
+              r.url.pathSegments,
+              ['api', 'v1', 'outbox', 'peer:42', 'retry'],
+            );
             retries++;
             return _j({'envelopeId': 'peer:42', 'status': 'pending'});
           }
@@ -455,7 +457,7 @@ void main() {
               {
                 'envelopeId': 'rep-ok',
                 'status': 'success',
-                'state': 'delivered'
+                'state': 'delivered',
               },
             ],
           });
