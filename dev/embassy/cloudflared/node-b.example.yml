@@ -15,4 +15,11 @@ ingress:
   # The name embassy-peer-proxy-a dials (EMBASSY_B_PEER_EDGE_HOST).
   - hostname: peer-b-edge.agenttale.com.tr
     service: tcp://embassy-node-b:9443
+  # Blob endpoint (registered as https://blob-b.agenttale.com.tr): peers fetch
+  # sealed job content from /v1/blobs/*; Cloudflare's public certificate is fine,
+  # the peer HTTP client trusts the system roots plus the dev CA.
+  - hostname: blob-b.agenttale.com.tr
+    service: https://embassy-node-b:8098
+    originRequest:
+      noTLSVerify: true
   - service: http_status:404

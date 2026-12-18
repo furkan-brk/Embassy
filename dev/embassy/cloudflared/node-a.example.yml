@@ -8,4 +8,11 @@ ingress:
     service: https://embassy-node-a:8443
     originRequest:
       noTLSVerify: true
+  # Blob endpoint (registered as https://blob-a.agenttale.com.tr): peers fetch
+  # sealed job content from /v1/blobs/*; Cloudflare's public certificate is fine,
+  # the peer HTTP client trusts the system roots plus the dev CA.
+  - hostname: blob-a.agenttale.com.tr
+    service: https://embassy-node-a:8098
+    originRequest:
+      noTLSVerify: true
   - service: http_status:404
