@@ -57,6 +57,10 @@ service:
   - embassy_node_a_data:/data
   - embassy_chain_contracts:/deployments:ro
   - ${EMBASSY_DEV_DIR:-../../../dev/embassy}/certs:/certs:ro
+  # Only in embassy-node-a-prod; the renderer drops it elsewhere.
+  depends_on:
+    embassy-db-a:
+      condition: service_healthy
   networks:
     net-a: {}
     peer-net:

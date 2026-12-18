@@ -70,6 +70,9 @@ service:
       condition: service_healthy
     wms-sim:
       condition: service_healthy
+    # Only in embassy-node-b-prod; the renderer drops it elsewhere.
+    embassy-db-b:
+      condition: service_healthy
   networks:
     net-b: {}
     peer-net:
