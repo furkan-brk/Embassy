@@ -28,3 +28,57 @@ func TestHandleRegisterRequireChainWithoutRegistrar(t *testing.T) {
 		t.Fatal("wizard reports registered without a chain")
 	}
 }
+
+// A node that stopped in "registering" before its transaction was sent (no
+// tx hash on disk) resumes at keys_ready, so the owner can sign again instead
+// of the panel waiting forever for a registration that never left.
+func TestSetupRecoveryRegisteringWithoutTxResumesAtKeysReady(t *testing.T) {
+	dir := t.TempDir()
+	w, err := NewSetupWizard(SetupWizardConfig{StateDir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/setup/init", w.HandleInit)
+	mux.HandleFunc("/setup/keys", w.HandleKeys)
+	for _, step := range []struct{ path, body string }{
+		{"/setup/init", `{"passphrase":"correct-horse-battery-staple-2026"}`},
+		{"/setup/keys", `{}`},
+	} {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, step.path, strings.NewReader(step.body)))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: %d %s", step.path, rec.Code, rec.Body.String())
+		}
+	}
+	w.mu.Lock()
+	w.state = SetupStateRegistering
+	w.txHash = ""
+	if err := w.persistDiskLocked(); err != nil {
+		w.mu.Unlock()
+		t.Fatal(err)
+	}
+	w.mu.Unlock()
+
+	again, err := NewSetupWizard(SetupWizardConfig{StateDir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st := again.Status(); st.State != SetupStateKeysReady {
+		t.Fatalf("recovered state = %q, want %q", st.State, SetupStateKeysReady)
+	}
+
+	// With a tx on disk the wait is real and the state is kept.
+	again.mu.Lock()
+	again.state = SetupStateRegistering
+	again.txHash = "0x" + strings.Repeat("b", 64)
+	_ = again.persistDiskLocked()
+	again.mu.Unlock()
+	third, err := NewSetupWizard(SetupWizardConfig{StateDir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st := third.Status(); st.State != SetupStateRegistering {
+		t.Fatalf("with a tx hash, recovered state = %q, want registering", st.State)
+	}
+}

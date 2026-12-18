@@ -837,6 +837,15 @@ func (w *SetupWizard) Register(ctx context.Context, req RegisterSetupRequest, re
 			OwnerSig:     ownerSig,
 		})
 		if err != nil {
+			// Nothing reached the chain: step back so the owner can sign again
+			// (a "registering" state without a tx would block the panel).
+			w.mu.Lock()
+			if w.state == SetupStateRegistering && w.txHash == "" {
+				w.state = SetupStateKeysReady
+				_ = w.persistDiskLocked()
+			}
+			w.mu.Unlock()
+			log.Printf("embassy: registration transaction not sent: %v", err)
 			if code, ok := CatalogCodeForChainError(err); ok {
 				return StatusResponse{}, NewCatalogError(code, "")
 			}
@@ -981,5 +990,10 @@ func (w *SetupWizard) recoverFromDiskLocked() error {
 	w.displayName = rec.DisplayName
 	w.blobEndpoint = rec.BlobEndpoint
 	w.txHash = rec.TxHash
+	// A registration interrupted before its transaction was sent has nothing
+	// to wait for: resume at keys_ready so the owner can sign again.
+	if w.state == SetupStateRegistering && w.txHash == "" {
+		w.state = SetupStateKeysReady
+	}
 	return nil
 }
