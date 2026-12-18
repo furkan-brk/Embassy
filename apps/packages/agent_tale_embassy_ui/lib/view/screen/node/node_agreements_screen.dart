@@ -1,18 +1,24 @@
-// Agreements page (F-UI-07..09, F-UI-18): the agreements this node is party to
-// with a status filter and live SSE refresh, the partner nodes and the report
-// templates. Officers propose from here.
+// Agreements page (F-UI-07..11, F-UI-18, Fig 20): cross-company report
+// agreements table, lifecycle bar, right detail inspector with Monad explorer
+// links & report timeline, Fig 21 propose modal, incoming review modal, plus
+// partner nodes and report templates tabs.
+import 'dart:async';
+
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
+import '../../../model/node/node_delivery_models.dart';
 import '../../../model/node/node_fed_models.dart';
 import '../../../model/node/node_models.dart';
+import '../../../service/node/node_api_delivery.dart';
 import '../../../service/node/node_api_fed.dart';
 import '../../../service/node/node_event_stream.dart';
 import '../../widget/node/embassy_error_note.dart';
+import '../../widget/node/node_agreement_dialogs.dart';
 import '../../widget/node/node_agreement_widgets.dart';
+import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_partner_widgets.dart';
 import '../../widget/node/node_scope.dart';
-import 'node_agreement_detail_screen.dart';
 
 class NodeAgreementsScreen extends StatefulWidget {
   const NodeAgreementsScreen({
@@ -29,6 +35,28 @@ class NodeAgreementsScreen extends StatefulWidget {
 
 class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
   late int _tab = widget.initialTab;
+
+  String get _validStatus => kAgreementStatuses.contains(widget.initialStatus)
+      ? widget.initialStatus
+      : '';
+  late String _status = _validStatus;
+
+  List<NodeAgreement>? _list;
+  NodeError? _error;
+  NodeError? _actionError;
+  String _busyAction = '';
+  String? _selected;
+
+  Map<String, NodePeer> _peersByWallet = const {};
+  Map<String, NodeDirectoryEntry> _directoryByWallet = const {};
+  Map<String, NodeTemplate> _templatesByHash = const {};
+  List<NodeInboundReport> _reports = const [];
+  String _localNodeLabel = '';
+  bool _metaLoaded = false;
+  final ValueNotifier<int> _newTemplateTrigger = ValueNotifier<int>(0);
+
+  NodeLiveRefresher? _live;
+
   @override
   void didUpdateWidget(NodeAgreementsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -37,17 +65,9 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
         _status != _validStatus) {
       _status = _validStatus;
       _list = null;
-      _load();
+      _loadAgreements();
     }
   }
-
-  String get _validStatus => kAgreementStatuses.contains(widget.initialStatus)
-      ? widget.initialStatus
-      : '';
-  late String _status = _validStatus;
-  List<NodeAgreement>? _list;
-  NodeError? _error;
-  NodeLiveRefresher? _live;
 
   @override
   void didChangeDependencies() {
@@ -55,20 +75,35 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
     if (_live == null) {
       _live = NodeLiveRefresher(
         stream: NodeScope.of(context).events,
-        matches: (e) => e.type.startsWith('agreement'),
-        onRefresh: _load,
+        matches: (e) =>
+            e.type.startsWith('agreement') ||
+            e.type.startsWith('inbound.') ||
+            e.type == 'delivery.acked',
+        onRefresh: _refreshAll,
       );
-      _load();
+      _refreshAll();
     }
   }
 
   @override
   void dispose() {
     _live?.cancel();
+    _newTemplateTrigger.dispose();
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _refreshAll() async {
+    await _loadAgreements();
+    if (!mounted) return;
+    if (!_metaLoaded) {
+      _metaLoaded = true;
+      unawaited(_loadMeta());
+    } else {
+      unawaited(_loadReports());
+    }
+  }
+
+  Future<void> _loadAgreements() async {
     final status = _status;
     final r =
         await NodeScope.of(context).session.api.agreements(status: _status);
@@ -79,45 +114,202 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
     });
   }
 
-  Widget _agreementFilters(BuildContext context) {
-    final l = context.l10n;
+  Future<void> _loadMeta() async {
+    final api = NodeScope.of(context).session.api;
+    final results = await Future.wait([
+      api.peers(),
+      api.directory(),
+      api.templates(),
+      api.inboundReports(),
+    ]);
+    if (!mounted) return;
+    final peersRes = results[0] as NodeResult<List<NodePeer>>;
+    final dirRes = results[1] as NodeResult<NodeDirectory>;
+    final tplRes = results[2] as NodeResult<List<NodeTemplate>>;
+    final repRes = results[3] as NodeResult<List<NodeInboundReport>>;
+
+    final peersMap = <String, NodePeer>{
+      for (final p in peersRes.data ?? const <NodePeer>[])
+        if (p.wallet.isNotEmpty) p.wallet.toLowerCase(): p,
+    };
+    final dirMap = <String, NodeDirectoryEntry>{};
+    var selfLabel = '';
+    for (final entry in dirRes.data?.nodes ?? const <NodeDirectoryEntry>[]) {
+      if (entry.node.isNotEmpty) dirMap[entry.node.toLowerCase()] = entry;
+      if (entry.self && entry.displayName.isNotEmpty) {
+        selfLabel = entry.displayName;
+      }
+    }
+    final tplMap = <String, NodeTemplate>{};
+    for (final t in tplRes.data ?? const <NodeTemplate>[]) {
+      final h = t.templateHash.trim().toLowerCase();
+      if (h.isNotEmpty) {
+        tplMap[h] = t;
+        if (h.startsWith('0x')) tplMap[h.substring(2)] = t;
+      }
+    }
+    setState(() {
+      if (peersMap.isNotEmpty) _peersByWallet = peersMap;
+      if (dirMap.isNotEmpty) _directoryByWallet = dirMap;
+      if (tplMap.isNotEmpty) _templatesByHash = tplMap;
+      if (repRes.data != null) _reports = repRes.data!;
+      if (selfLabel.isNotEmpty) _localNodeLabel = selfLabel;
+    });
+  }
+
+  Future<void> _loadReports() async {
+    final repRes = await NodeScope.of(context).session.api.inboundReports();
+    if (!mounted || repRes.data == null) return;
+    setState(() => _reports = repRes.data!);
+  }
+
+  Future<void> _openProposeModal({String? initialTemplateHash}) async {
+    final created = await showNodeProposeAgreementDialog(
+      context,
+      initialTemplateHash: initialTemplateHash,
+    );
+    if (!mounted || created == null) return;
+    setState(() {
+      _tab = 0;
+      _selected = created.id;
+      _actionError = null;
+    });
+    context.selectNodeList('/agreements', {'status': _status});
+    await _loadAgreements();
+  }
+
+  Future<void> _openReviewIncoming(NodeAgreement agreement) async {
+    final updated = await showNodeReviewIncomingDialog(
+      context,
+      agreement: agreement,
+      peersByWallet: _peersByWallet,
+      directoryByWallet: _directoryByWallet,
+      templatesByHash: _templatesByHash,
+    );
+    if (!mounted || updated == null) return;
+    setState(() {
+      _selected = updated.id;
+      _actionError = null;
+    });
+    await _loadAgreements();
+  }
+
+  Future<void> _runQuickDecision(
+    NodeAgreement agreement,
+    String decision,
+  ) async {
+    setState(() {
+      _busyAction = decision;
+      _actionError = null;
+    });
+    final updated = await runNodeDecision(
+      context,
+      agreement: agreement,
+      decision: decision,
+      onError: (e) => _actionError = e,
+    );
+    if (!mounted) return;
+    setState(() => _busyAction = '');
+    if (updated != null) {
+      await _loadAgreements();
+    }
+  }
+
+  void _openFullDetail(NodeAgreement agreement) {
+    context.pushNode(
+      context.nodeListPath(
+        '/agreements/${Uri.encodeComponent(agreement.id)}',
+        {'status': _status},
+      ),
+    );
+  }
+
+  Widget _agreementsBody(BuildContext context, {required bool officer}) {
     final list = _list;
+    final selected = list == null || list.isEmpty
+        ? null
+        : list.where((a) => a.id == _selected).firstOrNull ?? list.first;
+
+    final table = NodeAgreementTable(
+      agreements: list,
+      selectedId: selected?.id,
+      statusFilter: _status,
+      onStatusChanged: (next) {
+        setState(() {
+          _status = next;
+          _list = null;
+          _actionError = null;
+        });
+        context.selectNodeList('/agreements', {'status': _status});
+        _loadAgreements();
+      },
+      onSelect: (a) => setState(() {
+        _selected = a.id;
+        _actionError = null;
+      }),
+      peersByWallet: _peersByWallet,
+      directoryByWallet: _directoryByWallet,
+      templatesByHash: _templatesByHash,
+      error: _error,
+      onRetry: _loadAgreements,
+    );
+
+    final inspector = selected == null
+        ? null
+        : NodeAgreementInspectorCard(
+            key: ValueKey(selected.id),
+            agreement: selected,
+            peersByWallet: _peersByWallet,
+            directoryByWallet: _directoryByWallet,
+            templatesByHash: _templatesByHash,
+            reports: _reports,
+            localNodeLabel: _localNodeLabel,
+            isOfficer: officer,
+            busyAction: _busyAction,
+            onReviewIncoming: () => _openReviewIncoming(selected),
+            onCancelMutual: () =>
+                _runQuickDecision(selected, 'request_cancellation'),
+            onWithdraw: () => _runQuickDecision(selected, 'withdraw'),
+            onOpenFullDetail: () => _openFullDetail(selected),
+          );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Gap(AppSpacing.x16),
-        SizedBox(
-          width: 240,
-          child: AppDropdown<String>(
-            label: l.embassyAgrFilterStatus,
-            value: _status,
-            items: [
-              AppDropdownItem('', l.embassyAgrFilterAll),
-              for (final s in kAgreementStatuses)
-                AppDropdownItem(s, nodeAgreementStatusLabel(context, s)),
-            ],
-            onChanged: (v) {
-              setState(() {
-                _status = v ?? '';
-                _list = null;
-              });
-              context.selectNodeList('/agreements', {'status': _status});
-              _load();
-            },
-          ),
+        const NodeAgreementLifecycleBar(),
+        if (_actionError != null) ...[
+          const Gap(AppSpacing.x12),
+          EmbassyErrorNote(_actionError!),
+        ],
+        const Gap(AppSpacing.x16),
+        LayoutBuilder(
+          builder: (context, box) {
+            final scaled =
+                box.maxWidth / MediaQuery.textScalerOf(context).scale(1);
+            final split = AppBreakpoints.isDesktop(scaled) && inspector != null;
+            if (split) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(flex: 11, child: table),
+                  const Gap(AppSpacing.x16),
+                  Expanded(flex: 5, child: inspector),
+                ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                table,
+                if (inspector != null) ...[
+                  const Gap(AppSpacing.x16),
+                  inspector,
+                ],
+              ],
+            );
+          },
         ),
-        if (_error != null) EmbassyErrorNote(_error!, onRetry: _load),
-        const Gap(AppSpacing.x12),
-        if (list == null && _error == null)
-          const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '')
-        else if (_error == null && list!.isEmpty)
-          ModuleStateView(
-            kind: ModuleStateKind.empty,
-            eyebrow: l.embassyAgrTabAgreements,
-            message: _status.isEmpty
-                ? l.embassyAgrEmpty
-                : l.embassyNodeFilteredEmpty,
-          ),
       ],
     );
   }
@@ -127,97 +319,78 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
     final l = context.l10n;
     final roles = NodeScope.of(context).session.roles;
     final officer = roles.contains(NodeRole.officer);
-    final list = _list;
-    Widget page() => ModulePage(
-          slivers: [
-            if (_tab == 0 && list != null && list.isNotEmpty)
-              SliverList.builder(
-                itemCount: list.length,
-                itemBuilder: (_, index) {
-                  final a = list[index];
-                  return NodeAgreementRow(
-                    key: ValueKey(a.id),
-                    agreement: a,
-                    onTap: () => _wide
-                        ? setState(() => _selected = a.id)
-                        : context.pushNode(
-                            context.nodeListPath(
-                              '/agreements/${Uri.encodeComponent(a.id)}',
-                              {'status': _status},
-                            ),
-                          ),
-                  );
-                },
-              ),
-          ],
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ModulePageHeader(
-                eyebrow: l.embassyNodeAppTitle,
-                title: l.embassyNodeNavAgreements,
-                actions: [
-                  if (officer)
-                    PrimaryButton(
-                      label: l.embassyAgrPropose,
-                      onPressed: () => context.pushNode('/agreements/new'),
-                    ),
-                ],
-              ),
-              AppTabs(
-                revealSelected: true,
-                tabs: [
-                  AppTab(label: l.embassyAgrTabAgreements),
-                  AppTab(label: l.embassyAgrTabPartners),
-                  AppTab(label: l.embassyAgrTabTemplates),
-                ],
-                selected: _tab,
-                onChanged: (i) {
-                  setState(() => _tab = i);
-                  context.selectNodeList('/agreements', {
-                    'tab': const ['', 'partners', 'templates'][i],
-                    'status': _status,
-                  });
-                },
-              ),
-              switch (_tab) {
-                1 => NodePartnersPanel(
-                    canManage: roles.contains(NodeRole.operator),
-                  ),
-                2 => NodeTemplatesPanel(canEdit: officer),
-                _ => _agreementFilters(context),
-              },
-            ],
+    final (String title, String subtitle) = switch (_tab) {
+      1 => (
+          l.embassyAgrTabPartners,
+          embassyText(
+            context,
+            'Eşleştirilmiş ortak düğümler ve Registry dizini.',
+            'Paired partner nodes and the Registry directory.',
           ),
-        );
-    return LayoutBuilder(
-      builder: (context, box) {
-        _wide = AppBreakpoints.isDesktop(
-          box.maxWidth / MediaQuery.textScalerOf(context).scale(1),
-        );
-        if (!_wide ||
-            _tab != 0 ||
-            _selected == null ||
-            !(list?.any((a) => a.id == _selected) ?? false)) {
-          return page();
-        }
-        return Row(
-          children: [
-            Expanded(child: page()),
-            VerticalDivider(color: context.colors.hairline, width: 1),
-            Expanded(
-              child: NodeAgreementDetailScreen(
-                key: ValueKey(_selected),
-                id: _selected!,
-                onClose: () => setState(() => _selected = null),
+        ),
+      2 => (
+          embassyText(context, 'Rapor şablonları', 'Report templates'),
+          embassyText(
+            context,
+            'Anlaşmalarda kullanılan JSON Schema ve CSV şablonlarını taslak olarak hazırlayın, yayınlayın veya arşivleyin.',
+            'Draft, validate, publish, or archive the JSON Schema and CSV templates used in report agreements.',
+          ),
+        ),
+      _ => (l.embassyAgrHeroTitle, l.embassyAgrHeroSubtitle),
+    };
+    final (String? ctaLabel, VoidCallback? onCta) = !officer
+        ? (null, null)
+        : switch (_tab) {
+            0 => (l.embassyAgrProposeCta, _openProposeModal),
+            2 => (l.embassyTplNew, () => _newTemplateTrigger.value++),
+            _ => (null, null),
+          };
+    return ModulePage(
+      maxWidth: AppSizing.pageMaxWide,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ModulePageHeader(
+            eyebrow: l.embassyAgrEyebrow,
+            title: title,
+            subtitle: subtitle,
+            ctaLabel: ctaLabel,
+            onCta: onCta,
+          ),
+          const Gap(AppSpacing.x12),
+          AppTabs(
+            revealSelected: true,
+            tabs: [
+              AppTab(label: l.embassyAgrTabAgreements),
+              AppTab(label: l.embassyAgrTabPartners),
+              AppTab(label: l.embassyAgrTabTemplates),
+            ],
+            selected: _tab,
+            onChanged: (i) {
+              setState(() => _tab = i);
+              context.selectNodeList('/agreements', {
+                'tab': const ['', 'partners', 'templates'][i],
+                'status': _status,
+              });
+            },
+          ),
+          switch (_tab) {
+            1 => NodePartnersPanel(
+                canManage: roles.contains(NodeRole.operator),
               ),
-            ),
-          ],
-        );
-      },
+            2 => NodeTemplatesPanel(
+                canEdit: officer,
+                showCreateButton: false,
+                createTrigger: _newTemplateTrigger,
+                onProposeWithTemplate: officer
+                    ? (tpl) =>
+                        _openProposeModal(initialTemplateHash: tpl.templateHash)
+                    : null,
+              ),
+            _ => _agreementsBody(context, officer: officer),
+          },
+        ],
+      ),
     );
   }
-
-  bool _wide = false;
-  String? _selected;
 }

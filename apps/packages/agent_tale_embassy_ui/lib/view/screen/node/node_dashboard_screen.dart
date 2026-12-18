@@ -228,6 +228,7 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
                       kind: ModuleStateKind.empty,
                       eyebrow: l.embassyDashActivity,
                       message: l.embassyDashNoActivity,
+                      showMark: false,
                     )
                   : NodeAuditList(
                       entries: (p.entries.toList()

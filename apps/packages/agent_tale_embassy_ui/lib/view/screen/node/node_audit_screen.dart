@@ -483,6 +483,7 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
               message: filters.isEmpty
                   ? l.embassyDashNoActivity
                   : l.embassyNodeFilteredEmpty,
+              showMark: false,
             ),
         ],
       ),

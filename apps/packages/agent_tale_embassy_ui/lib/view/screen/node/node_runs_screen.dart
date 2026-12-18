@@ -221,6 +221,7 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
               message: widget.assignment > 0
                   ? l.embassyNodeFilteredEmpty
                   : l.embassyRunEmpty,
+              showMark: false,
             ),
         ],
       ),

@@ -278,6 +278,7 @@ class NodeOfficersPreviewSection extends StatelessWidget {
         kind: ModuleStateKind.empty,
         eyebrow: l.embassySettingsSectionOfficers,
         message: l.embassySettingsOfficersEmpty,
+        showMark: false,
       );
     }
     return Column(

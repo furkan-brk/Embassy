@@ -294,6 +294,7 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
             message: _outboxFilter.isEmpty
                 ? l.embassyOutboxEmpty
                 : l.embassyNodeFilteredEmpty,
+            showMark: false,
           ),
       ],
     );
@@ -370,6 +371,7 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
             message: _inboundFilter.isEmpty
                 ? l.embassyInbEmpty
                 : l.embassyNodeFilteredEmpty,
+            showMark: false,
           ),
       ],
     );

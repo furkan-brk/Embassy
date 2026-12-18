@@ -344,6 +344,7 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
                                 kind: ModuleStateKind.empty,
                                 eyebrow: l.embassyNodeNavTools,
                                 message: l.embassyToolEmpty,
+                                showMark: false,
                               )
                             : Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,

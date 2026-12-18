@@ -403,8 +403,23 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
 /// Report templates: latest versions, their hash checked here, and the
 /// version editor (Officers).
 class NodeTemplatesPanel extends StatefulWidget {
-  const NodeTemplatesPanel({super.key, required this.canEdit});
+  const NodeTemplatesPanel({
+    super.key,
+    required this.canEdit,
+    this.showCreateButton = true,
+    this.createTrigger,
+    this.onProposeWithTemplate,
+  });
   final bool canEdit;
+
+  /// When false, the parent page header owns the "New template" CTA and
+  /// triggers [_edit] via [createTrigger].
+  final bool showCreateButton;
+  final Listenable? createTrigger;
+
+  /// Optional callback to start a new agreement proposal pre-filled with a
+  /// published template.
+  final ValueChanged<NodeTemplate>? onProposeWithTemplate;
 
   @override
   State<NodeTemplatesPanel> createState() => _NodeTemplatesPanelState();
@@ -414,6 +429,32 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
   List<NodeTemplate>? _list;
   int _state = 0;
   final _drafts = <NodeTemplate>[], _archived = <NodeTemplate>[];
+
+  @override
+  void initState() {
+    super.initState();
+    widget.createTrigger?.addListener(_onCreateTrigger);
+  }
+
+  @override
+  void didUpdateWidget(NodeTemplatesPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.createTrigger != widget.createTrigger) {
+      oldWidget.createTrigger?.removeListener(_onCreateTrigger);
+      widget.createTrigger?.addListener(_onCreateTrigger);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.createTrigger?.removeListener(_onCreateTrigger);
+    super.dispose();
+  }
+
+  void _onCreateTrigger() {
+    if (widget.canEdit && mounted) _edit();
+  }
+
   Future<void> _archive(NodeTemplate item) async {
     final op = _state == 2 ? 'restore' : 'archived';
     final result = await NodeScope.of(context).session.api.templateWorkspace({
@@ -486,22 +527,29 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
     });
   }
 
-  Future<void> _edit([NodeTemplate? base]) async {
+  Future<void> _edit([NodeTemplate? base, bool isDraft = false]) async {
     final scope = NodeScope.of(context);
-    final editor = NodeScope(
-      session: scope.session,
-      routePrefix: scope.routePrefix,
-      events: scope.events,
-      child: NodeTemplateEditor(base: base),
+    final editor = NodeDesign(
+      child: NodeScope(
+        session: scope.session,
+        routePrefix: scope.routePrefix,
+        events: scope.events,
+        child: NodeTemplateEditor(base: base, isDraft: isDraft),
+      ),
     );
     final wide = !AppBreakpoints.isMedium(MediaQuery.sizeOf(context).width);
     final saved = await (wide
         ? showAppDialog<NodeTemplate>(
             context: context,
             builder: (ctx) => Dialog(
-              child: SizedBox(
-                width: AppBreakpoints.dialogWidth(ctx, max: 1040),
-                child: editor,
+              backgroundColor: AppColors.transparent,
+              elevation: 0,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.xl),
+                child: SizedBox(
+                  width: AppBreakpoints.dialogWidth(ctx, max: 1040),
+                  child: editor,
+                ),
               ),
             ),
           )
@@ -512,13 +560,56 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
     }
   }
 
+  Widget _emptyState(BuildContext context) {
+    final l = context.l10n;
+    final message = switch (_state) {
+      1 => embassyText(
+          context,
+          'Henüz taslak şablon yok. Yeni bir şablonu "Taslak kaydet" ile burada bekletebilir, tıklayıp düzenleyerek yayına alabilirsiniz.',
+          'No draft templates yet. Save a work-in-progress template as a draft here, then click it to edit and publish.',
+        ),
+      2 => embassyText(
+          context,
+          'Arşivlenmiş şablon yok. "Yayında" sekmesindeki bir şablonun yanındaki "Arşivle" düğmesiyle buraya taşıyabilirsiniz.',
+          'No archived templates. Use "Archive" on any published template to move it here.',
+        ),
+      _ => l.embassyTplEmpty,
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InlineNote(message),
+        if (widget.canEdit && _state != 2) ...[
+          const Gap(AppSpacing.x12),
+          SecondaryButton(
+            label: _state == 1
+                ? embassyText(context, 'Taslak oluştur', 'Create draft')
+                : l.embassyTplNew,
+            icon: LineIconGlyph.plus,
+            size: AppButtonSize.compact,
+            onPressed: _edit,
+          ),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    final c = context.colors;
     final list = switch (_state) {
       1 => _drafts,
       2 => _archived,
       _ => _list,
+    };
+    final publishedCount = _list == null ? null : '${_list!.length}';
+    final draftsCount = _drafts.isEmpty ? null : '${_drafts.length}';
+    final archivedCount = _archived.isEmpty ? null : '${_archived.length}';
+    final sectionLabel = switch (_state) {
+      1 => embassyText(context, 'Taslaklar', 'Drafts'),
+      2 => embassyText(context, 'Arşiv', 'Archive'),
+      _ => l.embassyAgrTabTemplates,
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -527,21 +618,33 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
         if (widget.canEdit)
           AppTabs(
             tabs: [
-              AppTab(label: embassyText(context, 'Yayında', 'Published')),
-              AppTab(label: embassyText(context, 'Taslaklar', 'Drafts')),
-              AppTab(label: embassyText(context, 'Arşiv', 'Archive')),
+              AppTab(
+                label: embassyText(context, 'Yayında', 'Published'),
+                countLabel: publishedCount,
+              ),
+              AppTab(
+                label: embassyText(context, 'Taslaklar', 'Drafts'),
+                countLabel: draftsCount,
+              ),
+              AppTab(
+                label: embassyText(context, 'Arşiv', 'Archive'),
+                countLabel: archivedCount,
+              ),
             ],
             selected: _state,
             onChanged: (i) => setState(() => _state = i),
           ),
-        if (widget.canEdit)
-          Align(
-            alignment: Alignment.centerRight,
-            child: SecondaryButton(label: l.embassyTplNew, onPressed: _edit),
-          ),
         ModuleSection(
-          label: l.embassyAgrTabTemplates,
+          label: sectionLabel,
           topGap: AppSpacing.x16,
+          trailing: widget.canEdit && widget.showCreateButton
+              ? SecondaryButton(
+                  label: l.embassyTplNew,
+                  icon: LineIconGlyph.plus,
+                  size: AppButtonSize.compact,
+                  onPressed: _edit,
+                )
+              : null,
           child: list == null
               ? const ModuleStateView(
                   kind: ModuleStateKind.loading,
@@ -549,7 +652,7 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
                 )
               : list.isEmpty
                   ? _error == null
-                      ? InlineNote(l.embassyTplEmpty)
+                      ? _emptyState(context)
                       : const SizedBox.shrink()
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -561,19 +664,52 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
                             child: NodePanel(
                               child: ListRow(
                                 adaptiveTrailing: true,
-                                title: t.name,
+                                title:
+                                    t.name.isNotEmpty ? t.name : t.templateId,
                                 subtitle: [
                                   t.templateId,
                                   if (_state != 1)
                                     l.embassyTplVersion(t.version),
                                   t.format.toUpperCase(),
-                                  shortAddress(t.templateHash),
+                                  if (_state != 1 && t.templateHash.isNotEmpty)
+                                    shortAddress(t.templateHash),
                                 ].join(' · '),
+                                onTap: _state == 1 && widget.canEdit
+                                    ? () => _edit(t, true)
+                                    : null,
                                 trailing: Wrap(
                                   spacing: AppSpacing.x8,
+                                  runSpacing: AppSpacing.x6,
                                   crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
-                                    if (_state != 1)
+                                    if (_state == 1) ...[
+                                      StatusPill(
+                                        label: embassyText(
+                                          context,
+                                          'Taslak',
+                                          'Draft',
+                                        ),
+                                        color: c.warning,
+                                      ),
+                                      if (widget.canEdit)
+                                        PrimaryButton(
+                                          label: embassyText(
+                                            context,
+                                            'Düzenle ve yayınla',
+                                            'Edit & publish',
+                                          ),
+                                          size: AppButtonSize.compact,
+                                          onPressed: () => _edit(t, true),
+                                        ),
+                                    ] else if (_state == 2) ...[
+                                      StatusPill(
+                                        label: embassyText(
+                                          context,
+                                          'Arşivlendi',
+                                          'Archived',
+                                        ),
+                                        color: c.textM,
+                                      ),
                                       TextLinkButton(
                                         label: embassyText(
                                           context,
@@ -582,41 +718,56 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
                                         ),
                                         onPressed: () => _versions(t),
                                       ),
-                                    if (widget.canEdit && _state != 1)
+                                      if (widget.canEdit)
+                                        SecondaryButton(
+                                          label: embassyText(
+                                            context,
+                                            'Geri yükle',
+                                            'Restore',
+                                          ),
+                                          size: AppButtonSize.compact,
+                                          onPressed: () => _archive(t),
+                                        ),
+                                    ] else ...[
                                       TextLinkButton(
-                                        label: _state == 2
-                                            ? embassyText(
-                                                context,
-                                                'Geri yükle',
-                                                'Restore',
-                                              )
-                                            : embassyText(
-                                                context,
-                                                'Arşivle',
-                                                'Archive',
-                                              ),
-                                        onPressed: () => _archive(t),
+                                        label: embassyText(
+                                          context,
+                                          'Sürümler',
+                                          'Versions',
+                                        ),
+                                        onPressed: () => _versions(t),
                                       ),
-                                    if (_state != 1)
+                                      if (widget.canEdit)
+                                        TextLinkButton(
+                                          label: embassyText(
+                                            context,
+                                            'Arşivle',
+                                            'Archive',
+                                          ),
+                                          onPressed: () => _archive(t),
+                                        ),
                                       StatusPill(
                                         label: t.hashVerified
                                             ? l.embassyTplHashOk
                                             : l.embassyTplHashBad,
                                         color: t.hashVerified
-                                            ? context.colors.success
-                                            : context.colors.error,
+                                            ? c.success
+                                            : c.error,
                                       ),
-                                    if (widget.canEdit)
-                                      TextLinkButton(
-                                        label: _state == 1
-                                            ? embassyText(
-                                                context,
-                                                'Düzenle',
-                                                'Edit',
-                                              )
-                                            : l.embassyTplNewVersion,
-                                        onPressed: () => _edit(t),
-                                      ),
+                                      if (widget.canEdit &&
+                                          widget.onProposeWithTemplate != null)
+                                        SecondaryButton(
+                                          label: l.embassyAgrProposeCta,
+                                          size: AppButtonSize.compact,
+                                          onPressed: () =>
+                                              widget.onProposeWithTemplate!(t),
+                                        ),
+                                      if (widget.canEdit)
+                                        TextLinkButton(
+                                          label: l.embassyTplNewVersion,
+                                          onPressed: () => _edit(t),
+                                        ),
+                                    ],
                                   ],
                                 ),
                               ),
@@ -659,8 +810,9 @@ String formatCsvColumns(Object? csv) {
 /// One template version: definition fields, schema or CSV columns, and an
 /// example the node validates (and does not keep).
 class NodeTemplateEditor extends StatefulWidget {
-  const NodeTemplateEditor({super.key, this.base});
+  const NodeTemplateEditor({super.key, this.base, this.isDraft = false});
   final NodeTemplate? base;
+  final bool isDraft;
 
   @override
   State<NodeTemplateEditor> createState() => _NodeTemplateEditorState();
@@ -804,11 +956,22 @@ class _NodeTemplateEditorState extends State<NodeTemplateEditor> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final editing = widget.base != null;
+    final editingVersion = widget.base != null && !widget.isDraft;
+    final heading = widget.isDraft
+        ? embassyText(
+            context,
+            'Taslağı düzenle ve yayınla',
+            'Edit & publish draft',
+          )
+        : (editingVersion ? l.embassyTplNewVersion : l.embassyTplNew);
     final definition = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppTextField(controller: _id, label: l.embassyTplId, enabled: !editing),
+        AppTextField(
+          controller: _id,
+          label: l.embassyTplId,
+          enabled: !editingVersion,
+        ),
         const Gap(AppSpacing.x12),
         AppTextField(controller: _name, label: l.embassyTplName),
         const Gap(AppSpacing.x12),
@@ -860,13 +1023,12 @@ class _NodeTemplateEditorState extends State<NodeTemplateEditor> {
         ),
         if (_preview != null)
           SelectableText(_preview!, style: context.type.monoSmall),
+        const Gap(AppSpacing.x10),
         Wrap(
-          spacing: AppSpacing.x12,
+          spacing: AppSpacing.x10,
+          runSpacing: AppSpacing.x8,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            TextLinkButton(
-              label: embassyText(context, 'Taslak kaydet', 'Save draft'),
-              onPressed: _saving ? null : () => _save('draft'),
-            ),
             TextLinkButton(
               label: embassyText(
                 context,
@@ -880,46 +1042,82 @@ class _NodeTemplateEditorState extends State<NodeTemplateEditor> {
         if (_badJson) InlineNote(l.embassyTplBadJson, tone: NoteTone.error),
         if (_error != null) EmbassyErrorNote(_error!),
         const Gap(AppSpacing.x16),
-        PrimaryButton(
-          label: l.embassyTplSave,
-          isLoading: _saving,
-          onPressed: _saving ? null : _save,
+        Wrap(
+          spacing: AppSpacing.x10,
+          runSpacing: AppSpacing.x10,
+          children: [
+            SecondaryButton(
+              label: embassyText(context, 'Taslak kaydet', 'Save draft'),
+              onPressed: _saving ? null : () => _save('draft'),
+            ),
+            PrimaryButton(
+              label: widget.isDraft || !editingVersion
+                  ? embassyText(context, 'Yayınla', 'Publish')
+                  : l.embassyTplSave,
+              isLoading: _saving,
+              onPressed: _saving ? null : _save,
+            ),
+          ],
         ),
       ],
     );
     return AbsorbPointer(
       absorbing: _saving,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.x20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              editing ? l.embassyTplNewVersion : l.embassyTplNew,
-              style: context.type.h3,
-            ),
-            const Gap(AppSpacing.x16),
-            LayoutBuilder(
-              builder: (context, box) {
-                if (AppBreakpoints.isMedium(
-                  box.maxWidth / MediaQuery.textScalerOf(context).scale(1),
-                )) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [definition, const Gap(AppSpacing.x16), example],
+      child: ColoredBox(
+        color: context.colors.elevated,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.x24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: Text(heading, style: context.type.h3)),
+                  AppIconButton(
+                    icon: LineIconGlyph.close,
+                    tooltip: l.embassyProposeCloseTooltip,
+                    onPressed:
+                        _saving ? null : () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+              if (widget.isDraft) ...[
+                const Gap(AppSpacing.x12),
+                InlineNote(
+                  embassyText(
+                    context,
+                    'Bu şablon henüz taslak durumunda. Yayınladığınızda "Yayında" sekmesine taşınır ve anlaşmalarda kullanılabilir.',
+                    'This template is currently a draft. Publishing moves it to "Published" so it can be used in agreements.',
+                  ),
+                ),
+              ],
+              const Gap(AppSpacing.x16),
+              LayoutBuilder(
+                builder: (context, box) {
+                  if (AppBreakpoints.isMedium(
+                    box.maxWidth / MediaQuery.textScalerOf(context).scale(1),
+                  )) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        definition,
+                        const Gap(AppSpacing.x16),
+                        example,
+                      ],
+                    );
+                  }
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: definition),
+                      const Gap(AppSpacing.x32),
+                      Expanded(child: example),
+                    ],
                   );
-                }
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: definition),
-                    const Gap(AppSpacing.x32),
-                    Expanded(child: example),
-                  ],
-                );
-              },
-            ),
-          ],
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );

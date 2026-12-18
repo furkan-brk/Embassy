@@ -89,6 +89,7 @@ export 'view/widget/general/stdio_packages_panel.dart';
 export 'view/widget/general/toolset_import_bar.dart';
 export 'view/widget/node/embassy_error_note.dart';
 export 'view/widget/node/embassy_qr_scanner.dart';
+export 'view/widget/node/node_agreement_dialogs.dart';
 export 'view/widget/node/node_agreement_widgets.dart';
 export 'view/widget/node/node_approval_widgets.dart';
 export 'view/widget/node/node_audit_list.dart';

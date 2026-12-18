@@ -243,6 +243,7 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
               message: _status == 'pending'
                   ? l.embassyAppQueueEmpty
                   : l.embassyNodeFilteredEmpty,
+              showMark: false,
             )
           else if (page != null) ...[
             for (final report in page.items)

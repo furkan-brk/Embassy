@@ -465,6 +465,7 @@ class _NodeOfficersScreenState extends State<NodeOfficersScreen> {
                         kind: ModuleStateKind.empty,
                         eyebrow: l.embassyOfficersPendingSection,
                         message: l.embassyOfficersPendingEmpty,
+                        showMark: false,
                       )
                     : Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -572,6 +573,7 @@ class _NodeOfficersScreenState extends State<NodeOfficersScreen> {
         kind: ModuleStateKind.empty,
         eyebrow: l.embassySettingsSectionOfficers,
         message: l.embassySettingsOfficersEmpty,
+        showMark: false,
       );
     }
     return Column(

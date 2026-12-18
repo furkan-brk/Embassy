@@ -547,6 +547,7 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
             kind: ModuleStateKind.empty,
             eyebrow: l.embassyLjTabLinks,
             message: l.embassyLinksEmpty,
+            showMark: false,
           ),
       ],
     );
@@ -763,6 +764,7 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
                       kind: ModuleStateKind.empty,
                       eyebrow: l.embassyLjTabJobs,
                       message: l.embassyLjNoJobs,
+                      showMark: false,
                     )
                   : const SizedBox.shrink(),
         ),
@@ -836,6 +838,7 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
             kind: ModuleStateKind.empty,
             eyebrow: l.embassyLjTabInbox,
             message: l.embassyInboxEmpty,
+            showMark: false,
           ),
       ],
     );
