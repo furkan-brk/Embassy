@@ -30,6 +30,10 @@ echo "== embassy two-node smoke"
 BODY=""
 health node-a "$A_PORT"
 health node-b "$B_PORT"
+if [[ "${EMBASSY_AGREEMENT_RUNNER:-true}" == true ]] && ! grep -q '"runner":{' <<<"$BODY"; then
+	echo "  FAIL node-b report runner is missing from /health"
+	fail=1
+fi
 if ! printf '%s' "$BODY" | grep -qE '"tools":[1-9]'; then
 	echo "  FAIL node-b imported no tools from the WMS spec"
 	fail=1

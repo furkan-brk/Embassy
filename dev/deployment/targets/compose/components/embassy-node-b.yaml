@@ -15,7 +15,8 @@ service:
   - SPEC_URL=http://wms-sim:8080/openapi.json
   - PORT=8090
   - MCP_TOKEN=${EMBASSY_B_MCP_TOKEN:-dev-mcp-token-b}
-  - MCP_ADMIN_TOKEN=${EMBASSY_B_ADMIN_TOKEN:-dev-admin-token-b}
+  - MCP_ADMIN_TOKEN=${EMBASSY_B_ADMIN_TOKEN:-}
+  - EMBASSY_AGREEMENT_RUNNER=${EMBASSY_AGREEMENT_RUNNER:-true}
   - STATE_DIR=/data/state
   - EMBASSY_TLS_CERT=/certs/node-b.pem
   - EMBASSY_TLS_KEY=/certs/node-b-key.pem

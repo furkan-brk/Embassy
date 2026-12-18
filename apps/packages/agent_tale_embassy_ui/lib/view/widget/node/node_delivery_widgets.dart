@@ -10,6 +10,7 @@ import '../../../service/node/node_api.dart';
 import '../../../service/node/node_api_delivery.dart';
 import '../../../service/node/node_session.dart';
 import 'node_agreement_widgets.dart';
+import 'node_link_terms.dart';
 import 'node_role_labels.dart';
 import 'node_scope.dart';
 import 'sign_summary_sheet.dart';
@@ -88,6 +89,7 @@ class NodeOutboxRow extends StatelessWidget {
         ? l.embassyOutboxNextAttempt(nodeDate(context, e.nextAttemptAt))
         : (e.isPending ? l.embassyOutboxDueNow : '');
     final meta = [
+      if (e.peerWallet.isNotEmpty) shortAddress(e.peerWallet),
       if (e.agreementId.isNotEmpty) shortAddress(e.agreementId),
       l.embassyOutboxAttempts(e.attempts, e.maxAttempts),
       if (nextText.isNotEmpty) nextText,
@@ -104,7 +106,13 @@ class NodeOutboxRow extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                shortAddress(e.envelopeId),
+                e.peerWallet.isEmpty
+                    ? shortAddress(e.envelopeId)
+                    : embassyText(
+                        context,
+                        'Eş iletisi #${e.envelopeId.split(':').last}',
+                        'Peer message #${e.envelopeId.split(':').last}',
+                      ),
                 style: context.type.body.copyWith(fontWeight: FontWeight.w600),
               ),
               NodeOutboxStatePill(e),

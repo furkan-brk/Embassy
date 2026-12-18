@@ -246,6 +246,66 @@ func loginOfficer(t *testing.T, h http.Handler, priv *ecdsa.PrivateKey, wallet s
 	return v.Token
 }
 
+func TestDashboardExecutionModes(t *testing.T) {
+	for _, mode := range []string{"requester", "provider", "unconfigured"} {
+		t.Run(mode, func(t *testing.T) {
+			priv, err := crypto.GenerateKey()
+			if err != nil {
+				t.Fatal(err)
+			}
+			wallet := strings.ToLower(crypto.PubkeyToAddress(priv.PublicKey).Hex())
+			t.Setenv("EMBASSY_NODE_ADDR", testNodeAddr)
+			t.Setenv("EMBASSY_JWT_SECRET", strings.Repeat("k", minJWTSecretBytes))
+			t.Setenv("EMBASSY_OPERATOR_WALLETS", wallet)
+			t.Setenv("EMBASSY_REQUESTER_ONLY", map[bool]string{true: "true"}[mode == "requester"])
+			node, err := newNodeAPI()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if mode == "provider" {
+				store, err := embassy.NewFileStore(t.TempDir())
+				if err != nil {
+					t.Fatal(err)
+				}
+				node.attachRunner(t.Context(), store, embassy.NewRunner(llm.NewStub(""), testBaseHandler(), store, 3, false))
+			}
+			h, err := node.dashboardRouter(t.Context(), nil, nil, embassy.Config{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			token := loginOfficer(t, h, priv, wallet)
+			for _, key := range []string{"assignments", "runs"} {
+				path := "/api/v1/" + key
+				if rec := get(t, h, path, ""); rec.Code != http.StatusUnauthorized {
+					t.Fatalf("%s anonymous = %d", path, rec.Code)
+				}
+				rec := get(t, h, path, token)
+				if mode == "unconfigured" {
+					if rec.Code != http.StatusServiceUnavailable {
+						t.Fatalf("%s without runner = %d", path, rec.Code)
+					}
+					continue
+				}
+				var body map[string]any
+				if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &body) != nil || body["executionEnabled"] != (mode == "provider") {
+					t.Fatalf("%s = %d %s", path, rec.Code, rec.Body)
+				}
+				if rows, ok := body[key].([]any); !ok || len(rows) != 0 {
+					t.Fatalf("%s expected empty array, got %s", path, rec.Body)
+				}
+			}
+			if mode == "requester" {
+				if rec := get(t, h, "/api/v1/runs?assignment=bad", token); rec.Code != http.StatusBadRequest {
+					t.Fatalf("invalid filter = %d", rec.Code)
+				}
+				if rec := postJSON(t, h, "/api/v1/assignments/1/trigger", nil, token); rec.Code != http.StatusServiceUnavailable {
+					t.Fatalf("requester trigger = %d", rec.Code)
+				}
+			}
+		})
+	}
+}
+
 // With the runner on, a finished run lands in the officer's approval list
 // (F-GW-04 Step 2) and the registered device gets the content-free
 // {type:"approval_pending", count} push (F-GW-10).
@@ -292,6 +352,20 @@ func TestDashboardEdgeApprovalsAndPushFromRealRunner(t *testing.T) {
 	h := gateway.NewEdgeReverseProxy(router, node.edgeConfig(gateway.SurfaceDashboard))
 
 	token := loginOfficer(t, h, priv, wallet)
+	// An enabled but unused delivery store must return an empty list, not
+	// the service-unavailable response of an unconfigured runner.
+	out := get(t, h, "/api/v1/outbox", token)
+	var empty struct {
+		Envelopes []json.RawMessage `json:"envelopes"`
+		Total     int               `json:"total"`
+	}
+	if out.Code != http.StatusOK || json.Unmarshal(out.Body.Bytes(), &empty) != nil ||
+		empty.Envelopes == nil || len(empty.Envelopes) != 0 || empty.Total != 0 {
+		t.Fatalf("fresh outbox = %d %s", out.Code, out.Body)
+	}
+	if rec := postJSON(t, h, "/api/v1/outbox/test/retry", nil, token); rec.Code != http.StatusForbidden {
+		t.Fatalf("retry as officer = %d, want 403", rec.Code)
+	}
 	if rec := postJSON(t, h, "/api/v1/devices/register", map[string]string{"device_id": "phone-1", "fcm_token": "tok-1"}, token); rec.Code != http.StatusOK {
 		t.Fatalf("register device = %d: %s", rec.Code, rec.Body)
 	}

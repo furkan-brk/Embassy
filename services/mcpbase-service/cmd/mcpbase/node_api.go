@@ -343,6 +343,7 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 	}
 	if n.fed != nil {
 		pc.Inbound = n.fed
+		pc.PeerOutbox = n.fed
 	}
 	ports := gateway.NewEmbassyPorts(pc)
 	ports.Node = &dashboardNodePort{node: n, health: health, config: rcfg}
@@ -392,6 +393,7 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 
 	return gateway.NewDashboardRouter(gateway.RouterConfig{
 		RequireLivePorts: true,
+		RequesterOnly:    envTrue("EMBASSY_REQUESTER_ONLY"),
 		Auth:             auth,
 		Resolver:         resolver,
 		Ports:            ports,
