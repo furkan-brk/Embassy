@@ -49,6 +49,7 @@ export 'service/node/node_session_storage.dart';
 export 'service/node/node_wallet.dart';
 export 'service/node/pinned_http_client.dart';
 export 'service/node/sse_parser.dart';
+export 'tokens/node_theme.dart';
 export 'view/node_app.dart';
 export 'view/node_mobile_app.dart';
 export 'view/node_routes.dart';
