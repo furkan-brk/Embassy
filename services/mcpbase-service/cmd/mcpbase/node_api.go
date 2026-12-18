@@ -150,6 +150,8 @@ func (n *nodeAPI) openKeys(ctx context.Context, stateDir string) error {
 		RegistryContract: strings.TrimSpace(os.Getenv("EMBASSY_REGISTRY_ADDRESS")),
 		Audit:            n.audit,
 		OnUnlock:         n.onVaultUnlocked,
+		// A production node never fakes the registry write (mock registrar).
+		RequireChain: productionEnv(),
 	}
 	var registrar *vaultRegistrar
 	if chainCfg != nil {
