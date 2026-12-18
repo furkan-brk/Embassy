@@ -113,8 +113,8 @@ func TestRouter_AllDashboardEndpointsWorkWithContractFirstMocks(t *testing.T) {
 		})
 	}
 
-	// Verify that GET /api/v1/audit and POST /api/v1/audit/export emitted
-	// AUDIT_VIEWED and EXPORT_CREATED audit events (Plan §16.2).
+	// Verify that GET /api/v1/audit does NOT emit AUDIT_VIEWED and
+	// POST /api/v1/audit/export still emits EXPORT_CREATED (Plan §16.2).
 	var sawViewed, sawExport bool
 	for _, ev := range audit.Events() {
 		if ev.EventType == AuditEventAuditViewed {
@@ -124,8 +124,11 @@ func TestRouter_AllDashboardEndpointsWorkWithContractFirstMocks(t *testing.T) {
 			sawExport = true
 		}
 	}
-	if !sawViewed || !sawExport {
-		t.Fatalf("expected AUDIT_VIEWED (%v) and EXPORT_CREATED (%v) audit events", sawViewed, sawExport)
+	if sawViewed {
+		t.Fatalf("GET /api/v1/audit must not emit AUDIT_VIEWED audit events")
+	}
+	if !sawExport {
+		t.Fatalf("expected EXPORT_CREATED audit event")
 	}
 
 	// Verify transitional "error" field is included in ErrorBody alongside
@@ -226,6 +229,104 @@ func TestRouter_OpenAPISpecMatchesRouteMatrix(t *testing.T) {
 	for key := range specRoutes {
 		if !matrixRoutes[key] {
 			t.Errorf("route %q is in docs/mimari/embassy/genel/api.yaml but missing from DefaultRouteMatrix", key)
+		}
+	}
+}
+
+func TestRouter_AuditGetDoesNotWriteAuditLog(t *testing.T) {
+	_, resolver, auth, audit := buildTestRoleFixture(t, false)
+	router := NewDashboardRouter(RouterConfig{
+		Auth:     auth,
+		Resolver: resolver,
+		Ports:    NewEmbassyPorts(EmbassyPortsConfig{Audit: audit}),
+		Audit:    audit,
+	})
+
+	audit.RecordAudit(context.Background(), AuditEvent{
+		EventType: AuditEventLogin,
+		Actor:     testAdminWallet,
+	})
+	if got := len(audit.Events()); got != 1 {
+		t.Fatalf("seed event count = %d, want 1", got)
+	}
+
+	call := func(method, target, payload string) map[string]any {
+		t.Helper()
+		var body *strings.Reader
+		if payload != "" {
+			body = strings.NewReader(payload)
+		} else {
+			body = strings.NewReader("")
+		}
+		req := httptest.NewRequest(method, target, body)
+		req = req.WithContext(WithAuthClaims(req.Context(), &AuthClaims{
+			Wallet:   testAdminWallet,
+			Role:     string(RoleOperator),
+			NodeAddr: testNodeOperatorWallet,
+		}))
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s %s: status = %d, want 200; body=%s", method, target, rec.Code, rec.Body.String())
+		}
+		var out map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatalf("%s %s: decode JSON: %v", method, target, err)
+		}
+		return out
+	}
+
+	for i := 0; i < 5; i++ {
+		call(http.MethodGet, "/api/v1/health", "")
+		call(http.MethodGet, "/api/v1/setup/status", "")
+		call(http.MethodGet, "/api/v1/node/overview", "")
+		descPage := call(http.MethodGet, "/api/v1/audit?order=desc&limit=10", "")
+		call(http.MethodGet, "/api/v1/audit?limit=50", "")
+		call(http.MethodGet, "/api/v1/audit?type=LOGIN", "")
+
+		events := audit.Events()
+		if len(events) != 1 {
+			t.Fatalf("refresh %d: audit event count = %d, want 1", i+1, len(events))
+		}
+		for _, ev := range events {
+			if ev.EventType == AuditEventAuditViewed {
+				t.Fatalf("refresh %d: unexpected AUDIT_VIEWED event recorded", i+1)
+			}
+		}
+		if descPage["total"] != float64(1) {
+			t.Fatalf("refresh %d: total = %v, want 1", i+1, descPage["total"])
+		}
+		entries, ok := descPage["entries"].([]any)
+		if !ok || len(entries) != 1 {
+			t.Fatalf("refresh %d: entries = %+v, want 1 entry", i+1, descPage["entries"])
+		}
+		top := entries[0].(map[string]any)
+		if top["idx"] != float64(1) {
+			t.Fatalf("refresh %d: top idx = %v, want 1", i+1, top["idx"])
+		}
+	}
+
+	call(http.MethodPut, "/api/v1/policies", `{"name":"demo"}`)
+	events := audit.Events()
+	if len(events) != 2 {
+		t.Fatalf("after PUT /api/v1/policies: audit event count = %d, want 2", len(events))
+	}
+	if events[1].EventType != "POLICY_UPDATED" {
+		t.Fatalf("latest event = %q, want POLICY_UPDATED", events[1].EventType)
+	}
+
+	for i := 0; i < 2; i++ {
+		descPage := call(http.MethodGet, "/api/v1/audit?order=desc&limit=10", "")
+		if len(audit.Events()) != 2 {
+			t.Fatalf("post-mutation refresh %d: audit event count = %d, want 2", i+1, len(audit.Events()))
+		}
+		if descPage["total"] != float64(2) {
+			t.Fatalf("post-mutation refresh %d: total = %v, want 2", i+1, descPage["total"])
+		}
+		entries := descPage["entries"].([]any)
+		top := entries[0].(map[string]any)
+		if top["idx"] != float64(2) || top["event_type"] != "POLICY_UPDATED" {
+			t.Fatalf("post-mutation refresh %d: top entry = %+v, want idx=2 POLICY_UPDATED", i+1, top)
 		}
 	}
 }

@@ -6,13 +6,14 @@ import 'package:flutter/services.dart';
 
 import '../../../model/node/node_models.dart';
 import '../../../service/node/node_api.dart';
+import '../../../service/node/node_api_delivery.dart';
 import '../../../service/node/node_api_ops.dart';
 import '../../../service/node/node_api_runs.dart';
-import '../../../service/node/node_api_delivery.dart';
 import '../../../service/node/node_event_stream.dart';
 import '../../../service/node/node_session.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_design.dart';
+import '../../widget/node/node_health_list.dart';
 import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_live_status.dart';
 import '../../widget/node/node_role_labels.dart';
@@ -59,8 +60,9 @@ class _Terminal extends State<NodeTerminalScreen> {
     _attach(active, scope.events);
     const origins = String.fromEnvironment('EMBASSY_NODE_ORIGINS');
     for (final url in terminalOrigins(origins)) {
-      if (url == scope.session.api.baseUrl.replaceFirst(RegExp(r'/+$'), ''))
+      if (url == scope.session.api.baseUrl.replaceFirst(RegExp(r'/+$'), '')) {
         continue;
+      }
       final api = NodeApi(baseUrl: url, language: scope.session.api.language);
       final session = NodeSession(api: api, wallet: scope.session.wallet);
       final stream = NodeEventStream(api: api);
@@ -87,8 +89,9 @@ class _Terminal extends State<NodeTerminalScreen> {
       events.events.listen((event) {
         if (!mounted || !s.signedIn) return;
         if (event.type == 'health.alert') _refresh(s);
-        if (RegExp(r'^[a-zA-Z0-9._-]{1,64}$').hasMatch(event.type))
+        if (RegExp(r'^[a-zA-Z0-9._-]{1,64}$').hasMatch(event.type)) {
           _log(s, event.type);
+        }
       }),
     );
   }
@@ -108,9 +111,13 @@ class _Terminal extends State<NodeTerminalScreen> {
   }
 
   Future<void> _connect(NodeSession s) async {
+    setState(() {
+      active = s;
+      error = null;
+    });
     final err = await s.signIn();
     if (!mounted) return;
-    setState(() => error = err);
+    if (active == s) setState(() => error = err);
     if (s.signedIn) _refresh(s);
   }
 
@@ -122,6 +129,7 @@ class _Terminal extends State<NodeTerminalScreen> {
     setState(() => working = true);
     try {
       final available = <String, String>{};
+      var executionEnabled = true;
       if (retry) {
         final r = await s.api.outbox();
         if (!mounted || active != s) return;
@@ -130,41 +138,56 @@ class _Terminal extends State<NodeTerminalScreen> {
           return;
         }
         for (final entry in r.data!) {
-          if (entry.status == 'dead')
-            available[entry.envelopeId] = entry.reportId;
+          if (entry.status == 'dead') {
+            available[entry.envelopeId] = entry.peerWallet.isEmpty
+                ? entry.reportId
+                : '${entry.envelopeId} · ${entry.peerWallet}';
+          }
         }
       } else {
-        final r = await s.api.send<List<Map<String, dynamic>>>(
-            'GET', '/api/v1/assignments',
-            parse: (j) => NodeApi.list(j, 'assignments'));
+        final r = await s.api.assignments();
         if (!mounted || active != s) return;
         if (!r.ok) {
           setState(() => error = r.error);
           return;
         }
-        for (final item in r.data!) {
-          if (item['enabled'] == true)
+        executionEnabled = r.data!.executionEnabled;
+        for (final item in r.data!.items) {
+          if (item['enabled'] == true) {
             available['${item['id']}'] =
                 '${item['agent_title']} · #${item['id']}';
+          }
         }
       }
       if (!mounted || !s.signedIn || active != s) return;
-      final id = await AppSheet.show<String>(context,
-          builder: (ctx) => AppSheet(
-              title: label,
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                if (available.isEmpty)
-                  InlineNote(ctx.l10n.embassyNodeFilteredEmpty),
+      final id = await AppSheet.show<String>(
+        context,
+        builder: (ctx) => AppSheet(
+          title: label,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!executionEnabled)
+                InlineNote(ctx.l10n.embassyRunDisabled)
+              else if (available.isEmpty)
+                InlineNote(ctx.l10n.embassyNodeFilteredEmpty),
+              if (executionEnabled)
                 for (final item in available.entries)
                   ListTile(
-                      title: Text(item.value),
-                      onTap: () => Navigator.of(ctx).pop(item.key)),
-              ])));
+                    title: Text(item.value),
+                    onTap: () => Navigator.of(ctx).pop(item.key),
+                  ),
+            ],
+          ),
+        ),
+      );
       if (!mounted || id == null || active != s || !s.signedIn) return;
-      final ok = await ConfirmDialog.show(context,
-          title: label,
-          message: '${s.api.baseUrl} · ${available[id]}',
-          confirmLabel: label);
+      final ok = await ConfirmDialog.show(
+        context,
+        title: label,
+        message: '${s.api.baseUrl} · ${available[id]}',
+        confirmLabel: label,
+      );
       if (!mounted || ok != true || active != s || !s.signedIn) return;
       final err = retry
           ? (await s.api.retryOutbox(id)).error
@@ -181,18 +204,23 @@ class _Terminal extends State<NodeTerminalScreen> {
     final s = active;
     final label =
         embassyText(context, 'Denetim zincirini doğrula', 'Verify audit chain');
-    final ok = await ConfirmDialog.show(context,
-        title: label, message: s.api.baseUrl, confirmLabel: label);
+    final ok = await ConfirmDialog.show(
+      context,
+      title: label,
+      message: s.api.baseUrl,
+      confirmLabel: label,
+    );
     if (!mounted || ok != true || active != s || !s.signedIn) return;
     setState(() => working = true);
     final res = await s.api.verifyAudit();
     if (!mounted) return;
     setState(() {
       working = false;
-      error = res.error;
+      if (active == s && s.signedIn) error = res.error;
     });
-    if (s.signedIn && res.data != null)
+    if (s.signedIn && res.data != null) {
       _log(s, 'audit.verify · ${res.data!.checkedCount} · ${res.data!.valid}');
+    }
   }
 
   @override
@@ -217,31 +245,40 @@ class _Terminal extends State<NodeTerminalScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ModulePageHeader(
-              eyebrow: l.embassyNodeAppTitle,
-              title: t('Çoklu düğüm terminali', 'Multi-node terminal'),
-              subtitle: t('İşlemler yalnız seçilen düğümde çalışır.',
-                  'Actions apply to the selected node only.')),
+            eyebrow: l.embassyNodeAppTitle,
+            title: t('Çoklu düğüm terminali', 'Multi-node terminal'),
+            subtitle: t(
+              'İşlemler yalnız seçilen düğümde çalışır.',
+              'Actions apply to the selected node only.',
+            ),
+          ),
           if (error != null) EmbassyErrorNote(error!),
           for (final s in sessions.keys)
             ListRow(
               adaptiveTrailing: true,
               title: s.api.baseUrl,
               subtitle: s.signedIn
-                  ? '${shortAddress(s.address ?? "")} · ${health[s]?.name ?? "…"}'
+                  ? '${shortAddress(s.address ?? "")} · ${nodeHealthLabel(l, health[s])}'
                   : l.embassyNodeLoginTitle,
               trailing: Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   if (s.signedIn) NodeLiveStatus(stream: sessions[s]!),
                   if (s == active)
-                    Icon(Icons.check_circle, color: context.colors.primary),
+                    LineIcon(
+                      LineIconGlyph.checkCircle,
+                      color: context.colors.primary,
+                    ),
                   if (!s.signedIn)
                     TextLinkButton(
-                        label: l.embassyNodeLoginTitle,
-                        onPressed: s.busy ? null : () => _connect(s)),
+                      label: l.embassyNodeLoginTitle,
+                      onPressed: s.busy ? null : () => _connect(s),
+                    ),
                   if (s.signedIn && s != sessions.keys.first)
                     TextLinkButton(
-                        label: l.embassyNodeSignOut, onPressed: s.signOut),
+                      label: l.embassyNodeSignOut,
+                      onPressed: s.signOut,
+                    ),
                 ],
               ),
               onTap: () => setState(() {
@@ -258,28 +295,33 @@ class _Terminal extends State<NodeTerminalScreen> {
                 Wrap(
                   spacing: AppSpacing.x12,
                   children: [
-                    IconButton(
-                        tooltip: t('Adresi kopyala', 'Copy address'),
-                        icon: const Icon(Icons.copy),
-                        onPressed: () => Clipboard.setData(
-                            ClipboardData(text: active.api.baseUrl))),
+                    AppIconButton(
+                      tooltip: t('Adresi kopyala', 'Copy address'),
+                      icon: LineIconGlyph.copy,
+                      onPressed: () => Clipboard.setData(
+                        ClipboardData(text: active.api.baseUrl),
+                      ),
+                    ),
                     if (active.signedIn) ...[
                       TextLinkButton(
-                          label: l.embassyAppRefresh,
-                          onPressed: () => _refresh(active)),
+                        label: l.embassyAppRefresh,
+                        onPressed: () => _refresh(active),
+                      ),
                       if (active.roles.contains(NodeRole.operator)) ...[
                         TextLinkButton(
-                            label:
-                                t('Teslimatı yeniden dene', 'Retry delivery'),
-                            onPressed: working ? null : () => _action(true)),
+                          label: t('Teslimatı yeniden dene', 'Retry delivery'),
+                          onPressed: working ? null : () => _action(true),
+                        ),
                         TextLinkButton(
-                            label: t('Atamayı çalıştır', 'Run assignment'),
-                            onPressed: working ? null : () => _action(false)),
+                          label: t('Atamayı çalıştır', 'Run assignment'),
+                          onPressed: working ? null : () => _action(false),
+                        ),
                       ],
                       if (active.roles.any((r) => r != NodeRole.officer))
                         TextLinkButton(
-                            label: t('Denetimi doğrula', 'Verify audit'),
-                            onPressed: working ? null : _verify),
+                          label: t('Denetimi doğrula', 'Verify audit'),
+                          onPressed: working ? null : _verify,
+                        ),
                     ],
                   ],
                 ),
@@ -288,13 +330,15 @@ class _Terminal extends State<NodeTerminalScreen> {
                     const Divider(),
                     Text(s.api.baseUrl, style: context.type.label),
                     if (lines[s]!.isEmpty)
-                      Text(t('Olay bekleniyor', 'Waiting for events'),
-                          style: context.type.small),
+                      Text(
+                        t('Olay bekleniyor', 'Waiting for events'),
+                        style: context.type.small,
+                      ),
                     for (final text in lines[s]!.take(12))
-                      SelectableText(text,
-                          style: context.type.monoSmall.copyWith(
-                              fontFamily:
-                                  'packages/agent_tale_embassy_ui/JetBrains')),
+                      SelectableText(
+                        text,
+                        style: context.type.monoSmall,
+                      ),
                   ],
               ],
             ),

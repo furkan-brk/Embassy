@@ -45,8 +45,10 @@ class _Lore extends State<NodeLoreScreen> {
     final res = await api.inboundReports();
     if (!mounted || id != sequence) return;
     final list = res.data
-            ?.where((r) =>
-                r.isVerified && r.hashesMatch != false && !r.hasManualDispute)
+            ?.where(
+              (r) =>
+                  r.isVerified && r.hashesMatch != false && !r.hasManualDispute,
+            )
             .toList() ??
         [];
     final result = text.isEmpty ? null : await api.searchInboundLore(text);
@@ -84,20 +86,22 @@ class _Lore extends State<NodeLoreScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ModulePageHeader(
-              eyebrow: l.embassyNodeAppTitle,
-              title: 'Lore',
-              subtitle: l.embassyInbLoreDataStaysNote,
-              actions: [
-                SecondaryButton(label: l.embassyAppRefresh, onPressed: _load)
-              ]),
+            eyebrow: l.embassyNodeAppTitle,
+            title: 'Lore',
+            subtitle: l.embassyInbLoreDataStaysNote,
+            actions: [
+              SecondaryButton(label: l.embassyAppRefresh, onPressed: _load),
+            ],
+          ),
           AppTextField(
-              controller: query,
-              label: t('Yerel raporlarda ara', 'Search local reports'),
-              onSubmitted: (_) => _load()),
+            controller: query,
+            label: t('Yerel raporlarda ara', 'Search local reports'),
+            onSubmitted: (_) => _load(),
+          ),
           Align(
-              alignment: Alignment.centerRight,
-              child:
-                  TextLinkButton(label: t('Ara', 'Search'), onPressed: _load)),
+            alignment: Alignment.centerRight,
+            child: TextLinkButton(label: t('Ara', 'Search'), onPressed: _load),
+          ),
           if (error != null) EmbassyErrorNote(error!, onRetry: _load),
           if (reports == null)
             const LinearProgressIndicator()
@@ -108,23 +112,27 @@ class _Lore extends State<NodeLoreScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(t('Doğrulanmış raporlar', 'Verified reports'),
-                          style: context.type.h3),
+                      Text(
+                        t('Doğrulanmış raporlar', 'Verified reports'),
+                        style: context.type.h3,
+                      ),
                       if (reports!.isEmpty)
                         InlineNote(l.embassyNodeFilteredEmpty),
                       for (final r in reports!)
                         ListRow(
-                            adaptiveTrailing: true,
-                            title: r.reportId,
-                            subtitle: r.agreementId,
-                            onTap: () => context.pushNode(
-                                '/delivery/inbound/${Uri.encodeComponent(r.reportId)}'),
-                            trailing: TextLinkButton(
-                                label: r.inLore
-                                    ? t('Dizinden çıkar', 'Remove from index')
-                                    : t('Dizine ekle', 'Index'),
-                                onPressed:
-                                    busy == null ? () => _toggle(r) : null)),
+                          adaptiveTrailing: true,
+                          title: r.reportId,
+                          subtitle: r.agreementId,
+                          onTap: () => context.pushNode(
+                            '/delivery/inbound/${Uri.encodeComponent(r.reportId)}',
+                          ),
+                          trailing: TextLinkButton(
+                            label: r.inLore
+                                ? t('Dizinden çıkar', 'Remove from index')
+                                : t('Dizine ekle', 'Index'),
+                            onPressed: busy == null ? () => _toggle(r) : null,
+                          ),
+                        ),
                     ],
                   ),
                 );
@@ -132,32 +140,53 @@ class _Lore extends State<NodeLoreScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(t('Belge parçaları', 'Document chunks'),
-                          style: context.type.h3),
+                      Text(
+                        t('Belge parçaları', 'Document chunks'),
+                        style: context.type.h3,
+                      ),
                       if (hits.isEmpty)
-                        InlineNote(query.text.trim().isEmpty
-                            ? l.embassyInbLoreSearchSection
-                            : l.embassyNodeFilteredEmpty),
+                        InlineNote(
+                          query.text.trim().isEmpty
+                              ? l.embassyInbLoreSearchSection
+                              : l.embassyNodeFilteredEmpty,
+                        ),
                       for (final h in hits) ...[
                         const Divider(),
-                        Text('${h.reportId} · #${h.chunkNo}',
-                            style: context.type.monoSmall),
-                        SelectableText(h.content)
+                        Text(
+                          [h.reportId, '#${h.chunkNo}'].join(' · '),
+                          style: context.type.monoSmall,
+                        ),
+                        SelectableText(h.content),
+                        if (h.contentHash.isNotEmpty)
+                          SelectableText(
+                            h.contentHash,
+                            style: context.type.monoSmall,
+                          ),
+                        TextLinkButton(
+                          label: t('Kaynak raporu aç', 'Open source report'),
+                          onPressed: () => context.pushNode(
+                            '/delivery/inbound/${Uri.encodeComponent(h.reportId)}',
+                          ),
+                        ),
                       ],
                     ],
                   ),
                 );
                 if (AppBreakpoints.isMedium(
-                    b.maxWidth / MediaQuery.textScalerOf(context).scale(1)))
+                  b.maxWidth / MediaQuery.textScalerOf(context).scale(1),
+                )) {
                   return Column(
-                      children: [results, const Gap(AppSpacing.x16), docs]);
+                    children: [results, const Gap(AppSpacing.x16), docs],
+                  );
+                }
                 return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: docs),
-                      const Gap(AppSpacing.x20),
-                      Expanded(child: results)
-                    ]);
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: docs),
+                    const Gap(AppSpacing.x20),
+                    Expanded(child: results),
+                  ],
+                );
               },
             ),
         ],

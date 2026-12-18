@@ -293,8 +293,14 @@ func (c *Client) FetchTerms(ctx context.Context, endpoint string, from, to commo
 	if err != nil {
 		return nil, err
 	}
-	var out struct{ Terms json.RawMessage }
-	if resp.StatusCode != http.StatusOK || json.Unmarshal(raw, &out) != nil {
+	var out struct {
+		From, To  string
+		ScopeHash string `json:"scope_hash"`
+		Terms     json.RawMessage
+	}
+	if resp.StatusCode != http.StatusOK || json.Unmarshal(raw, &out) != nil ||
+		!strings.EqualFold(out.From, from.Hex()) || !strings.EqualFold(out.To, to.Hex()) ||
+		!strings.EqualFold(out.ScopeHash, "0x"+strings.TrimPrefix(hash, "0x")) || len(out.Terms) == 0 {
 		return nil, errors.New("invalid scope response")
 	}
 	return out.Terms, nil

@@ -1,0 +1,24 @@
+{
+  "network": "monad_testnet",
+  "chainId": 10143,
+  "deployer": "0x15af2c9EE1791de9cc765960f9E7cc3c877b6146",
+  "deployedAt": "2026-12-18T09:34:52.140Z",
+  "contracts": {
+    "EmbassyRegistry": {
+      "address": "0xFFe0e771fd155E9F656711eBc3f19bf9aEB17AE6",
+      "block": 89187655,
+      "tx": "0x87597eddbdd6a6b98d8fe46dbba2bb53f8aadaedd3d6c4bd8bcd07097f7a4ffc"
+    },
+    "EmbassyJobs": {
+      "address": "0xa7457ce7A31Ac4068D3231F7Aae6C597Bd13daB7",
+      "block": 89187661,
+      "tx": "0x066bca36f0e6ca368b406ee6ef41bf65ac1b8dbaefc9eecdf0e4d853a42c4382"
+    },
+    "EmbassyAgreements": {
+      "address": "0x202448aaB3C413F8B994E6661cd861CF66deD19a",
+      "block": 89187667,
+      "tx": "0xd5b35792d107da65afb5b7753a4cb2d8ae85355d977423445cd424560edaebb7"
+    }
+  },
+  "history": []
+}

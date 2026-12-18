@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "rapor_tarihi",
+    "kalemler",
+    "ozet"
+  ],
+  "properties": {
+    "rapor_tarihi": {
+      "type": "string",
+      "description": "YYYY-AA-GG"
+    },
+    "kalemler": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sku",
+          "depo",
+          "depo_stogu",
+          "onerilen_sevkiyat",
+          "tahmini_teslim"
+        ],
+        "properties": {
+          "sku": {
+            "type": "string"
+          },
+          "depo": {
+            "type": "string"
+          },
+          "depo_stogu": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "onerilen_sevkiyat": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "tahmini_teslim": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ozet": {
+      "type": "string",
+      "maxLength": 600
+    }
+  }
+}

@@ -48,6 +48,7 @@ class NodeOutboxEnvelope {
     required this.envelopeId,
     required this.reportId,
     required this.status,
+    this.peerWallet = '',
     this.agreementId = '',
     this.assignmentId = 0,
     this.attempts = 0,
@@ -62,6 +63,7 @@ class NodeOutboxEnvelope {
 
   final String envelopeId;
   final String reportId;
+  final String peerWallet;
 
   /// Canonical status: `pending`, `delivering`, `delivered`, `dead`.
   final String status;
@@ -91,6 +93,7 @@ class NodeOutboxEnvelope {
       NodeOutboxEnvelope(
         envelopeId: envelopeId,
         reportId: reportId,
+        peerWallet: peerWallet,
         status: status ?? this.status,
         agreementId: agreementId,
         assignmentId: assignmentId,
@@ -114,12 +117,16 @@ class NodeOutboxEnvelope {
     final repId = _s(j, 'reportId').isNotEmpty
         ? _s(j, 'reportId')
         : (_s(j, 'report_id').isNotEmpty ? _s(j, 'report_id') : id);
-    final rawStatus =
-        _s(j, 'status').isNotEmpty ? _s(j, 'status') : _s(j, 'state');
+    // Live reports carry the run outcome in status and delivery in state.
+    // Envelope-only responses use status for delivery.
+    final state = _s(j, 'state').trim();
+    final rawStatus = state.isNotEmpty ? state : _s(j, 'status');
+    final peerWallet = _s(j, 'peerWallet');
     final maxAtt = _i(j, 'maxAttempts');
     return NodeOutboxEnvelope(
       envelopeId: id,
-      reportId: repId,
+      reportId: peerWallet.isEmpty ? repId : '',
+      peerWallet: peerWallet,
       status: normalizeOutboxStatus(rawStatus),
       agreementId: _s(j, 'agreementId').isNotEmpty
           ? _s(j, 'agreementId')

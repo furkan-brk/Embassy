@@ -156,14 +156,17 @@ class LinkTerms {
   Map<String, dynamic> toJson() => {
         'v': 2,
         'callsPerHour': callsPerHour,
-        'validUntil': validUntil.millisecondsSinceEpoch ~/ 1000
+        'validUntil': validUntil.millisecondsSinceEpoch ~/ 1000,
       };
   static LinkTerms? parse(dynamic j) {
     if (j is! Map || j['v'] != 2) return null;
     return LinkTerms(
-        _i(j['callsPerHour']),
-        DateTime.fromMillisecondsSinceEpoch(_i(j['validUntil']) * 1000,
-            isUtc: true));
+      _i(j['callsPerHour']),
+      DateTime.fromMillisecondsSinceEpoch(
+        _i(j['validUntil']) * 1000,
+        isUtc: true,
+      ),
+    );
   }
 }
 

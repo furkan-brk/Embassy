@@ -51,6 +51,7 @@ String nodePageLabel(BuildContext context, String path) {
     '/dashboard' => l.embassyNodeNavDashboard,
     '/tools' => l.embassyNodeNavTools,
     '/approvals' => l.embassyNodeNavApprovals,
+    '/agreements?tab=templates' => l.embassyAgrTabTemplates,
     '/agreements' => l.embassyNodeNavAgreements,
     '/runs' => l.embassyNodeNavRuns,
     '/delivery' => l.embassyNodeNavDelivery,
@@ -75,8 +76,10 @@ class NodeShell extends StatefulWidget {
     required this.location,
     required this.child,
     this.trailing,
+    this.templatesSelected = false,
   });
   final String location;
+  final bool templatesSelected;
   final Widget child;
   final Widget? trailing;
 
@@ -128,10 +131,15 @@ class _NodeShellState extends State<NodeShell> {
   @override
   Widget build(BuildContext context) {
     return NodeDesign(
-        child: Builder(
-            builder: (context) => LayoutBuilder(
-                builder: (context, b) => _layout(context,
-                    b.maxWidth / MediaQuery.textScalerOf(context).scale(1)))));
+      child: Builder(
+        builder: (context) => LayoutBuilder(
+          builder: (context, b) => _layout(
+            context,
+            b.maxWidth / MediaQuery.textScalerOf(context).scale(1),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _layout(BuildContext context, double available) {
@@ -160,6 +168,13 @@ class _NodeShellState extends State<NodeShell> {
         '${nodeRolesLabel(context, s.roles)}';
     final side =
         scope.routePrefix.isEmpty && AppBreakpoints.isDesktop(available);
+    const templates = '/agreements?tab=templates';
+    final current = selected < 0 ? '/dashboard' : pages[selected].path;
+    final active = widget.templatesSelected && current == '/agreements'
+        ? templates
+        : current;
+    bool visible(String path) =>
+        pages.any((p) => p.path == (path == templates ? '/agreements' : path));
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -184,12 +199,12 @@ class _NodeShellState extends State<NodeShell> {
                       children: [
                         if (side) ...[
                           Text(
-                              nodePageLabel(
-                                  context,
-                                  selected < 0
-                                      ? '/dashboard'
-                                      : pages[selected].path),
-                              style: context.type.label),
+                            nodePageLabel(
+                              context,
+                              active,
+                            ),
+                            style: context.type.label,
+                          ),
                           const Gap(AppSpacing.x16),
                         ] else if (!compact) ...[
                           Text(
@@ -292,35 +307,37 @@ class _NodeShellState extends State<NodeShell> {
       ],
     );
     if (!side) return body;
+    const brand = 'Embassy';
     final groups = [
-      ('', {'/dashboard': Icons.space_dashboard_outlined}),
+      ('', {'/dashboard': LineIconGlyph.grid}),
       (
         embassyText(context, 'Sözleşmeler', 'Contracts'),
         {
-          '/agreements': Icons.description_outlined,
-          '/approvals': Icons.fact_check_outlined,
-          '/delivery': Icons.outbox_outlined
+          templates: LineIconGlyph.file,
+          '/agreements': LineIconGlyph.receipt,
+          '/approvals': LineIconGlyph.verified,
+          '/delivery': LineIconGlyph.send,
         }
       ),
       (
         embassyText(context, 'Yerel çalışma', 'Local work'),
         {
-          '/tools': Icons.build_outlined,
-          '/runs': Icons.play_circle_outline,
-          '/lore': Icons.auto_stories_outlined
+          '/tools': LineIconGlyph.wrench,
+          '/runs': LineIconGlyph.playCircle,
+          '/lore': LineIconGlyph.book,
         }
       ),
       (
         embassyText(context, 'Federasyon ve denetim', 'Federation & audit'),
         {
-          '/links-jobs': Icons.hub_outlined,
-          '/audit': Icons.history,
-          '/terminal': Icons.terminal
+          '/links-jobs': LineIconGlyph.network,
+          '/audit': LineIconGlyph.history,
+          '/terminal': LineIconGlyph.terminal,
         }
       ),
       (
         embassyText(context, 'Düğüm', 'Node'),
-        {'/settings': Icons.settings_outlined}
+        {'/settings': LineIconGlyph.settings}
       ),
     ];
     return Row(
@@ -328,17 +345,23 @@ class _NodeShellState extends State<NodeShell> {
         Container(
           width: 236,
           decoration: BoxDecoration(
-              color: c.surface,
-              border: Border(right: BorderSide(color: c.hairline))),
+            color: c.surface,
+            border: Border(right: BorderSide(color: c.hairline)),
+          ),
           child: Column(
             children: [
               Padding(
                 padding: const EdgeInsets.all(AppSpacing.x20),
                 child: Row(
                   children: [
-                    Icon(Icons.account_balance_outlined, color: c.primary),
+                    LineIcon(LineIconGlyph.shield, color: c.primary),
                     const Gap(AppSpacing.x12),
-                    Text('Embassy', style: context.type.h3),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(brand, style: context.type.h3),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -348,17 +371,17 @@ class _NodeShellState extends State<NodeShell> {
                   padding: AppSpacing.x12,
                   child: Row(
                     children: [
-                      Icon(Icons.dns_outlined, color: c.textM, size: 18),
+                      LineIcon(LineIconGlyph.db, color: c.textM, size: 18),
                       const Gap(AppSpacing.x8),
                       Expanded(
-                          child: Text(
-                              s.nodeAddress == null
-                                  ? s.api.baseUrl
-                                  : shortAddress(s.nodeAddress!),
-                              overflow: TextOverflow.ellipsis,
-                              style: context.type.monoSmall.copyWith(
-                                  fontFamily:
-                                      'packages/agent_tale_embassy_ui/JetBrains'))),
+                        child: Text(
+                          s.nodeAddress == null
+                              ? s.api.baseUrl
+                              : shortAddress(s.nodeAddress!),
+                          overflow: TextOverflow.ellipsis,
+                          style: context.type.monoSmall,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -373,32 +396,45 @@ class _NodeShellState extends State<NodeShell> {
                         if (pages.any((p) => items.containsKey(p.path))) ...[
                           if (name.isNotEmpty)
                             Padding(
-                                padding:
-                                    const EdgeInsets.fromLTRB(12, 22, 4, 8),
-                                child: Text(name.toUpperCase(),
-                                    style: context.type.micro)),
+                              padding: const EdgeInsets.fromLTRB(
+                                AppSpacing.x12,
+                                AppSpacing.x20,
+                                AppSpacing.x4,
+                                AppSpacing.x8,
+                              ),
+                              child: Text(
+                                name.toUpperCase(),
+                                style: context.type.micro,
+                              ),
+                            ),
                           for (final item in items.entries)
-                            if (pages.any((p) => p.path == item.key))
+                            if (visible(item.key))
                               ListTile(
+                                dense: true,
+                                visualDensity: VisualDensity.compact,
                                 shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(9)),
+                                  borderRadius:
+                                      BorderRadius.circular(AppRadius.sm),
+                                ),
                                 contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: AppSpacing.x12),
-                                selected: selected >= 0 &&
-                                    pages[selected].path == item.key,
+                                  horizontal: AppSpacing.x12,
+                                ),
+                                selected: active == item.key,
                                 selectedColor: c.primaryText,
                                 selectedTileColor:
                                     c.primary.withValues(alpha: 0.09),
-                                leading: Icon(item.value, size: 19),
+                                leading: LineIcon(item.value, size: 19),
                                 minLeadingWidth: 18,
                                 horizontalTitleGap: 10,
-                                title: Text(nodePageLabel(context, item.key),
-                                    style: context.type.small.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                        color: selected >= 0 &&
-                                                pages[selected].path == item.key
-                                            ? c.primaryText
-                                            : c.textB)),
+                                title: Text(
+                                  nodePageLabel(context, item.key),
+                                  style: context.type.small.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: active == item.key
+                                        ? c.primaryText
+                                        : c.textB,
+                                  ),
+                                ),
                                 trailing: item.key == '/links-jobs' &&
                                         pendingJobLabel(count) != null
                                     ? Text(pendingJobLabel(count)!)
@@ -411,8 +447,9 @@ class _NodeShellState extends State<NodeShell> {
                 ),
               ),
               Padding(
-                  padding: const EdgeInsets.all(AppSpacing.x16),
-                  child: Text(who, style: context.type.small)),
+                padding: const EdgeInsets.all(AppSpacing.x16),
+                child: Text(who, style: context.type.small),
+              ),
             ],
           ),
         ),

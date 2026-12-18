@@ -62,12 +62,13 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
     });
     final result =
         await NodeScope.of(context).session.api.linkCapabilities(peer);
-    if (mounted)
+    if (mounted) {
       setState(() {
         _checking = false;
         _checkedPeer = peer;
         _capabilities = result.data;
       });
+    }
   }
 
   final _proposePeer = TextEditingController();
@@ -593,11 +594,13 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   TextLinkButton(
-                      label: embassyText(
-                          context,
-                          'Paylaşılabilir araçları ve kota desteğini kontrol et',
-                          'Check available tools and quota support'),
-                      onPressed: _checking || _proposing ? null : _checkPeer),
+                    label: embassyText(
+                      context,
+                      'Paylaşılabilir araçları ve kota desteğini kontrol et',
+                      'Check available tools and quota support',
+                    ),
+                    onPressed: _checking || _proposing ? null : _checkPeer,
+                  ),
                   if (checked && _capabilities?['link_scope_v2'] == true) ...[
                     Wrap(
                       spacing: AppSpacing.x8,
@@ -617,10 +620,13 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
                     ),
                     LinkTermsEditor(key: _termsKey),
                   ] else if (checked)
-                    InlineNote(embassyText(
+                    InlineNote(
+                      embassyText(
                         context,
                         'Koşullu bağlantı desteği doğrulanamadı. Yalnızca araç listesi gönderilebilir.',
-                        'Could not verify support for conditions. Only a tool list can be sent.')),
+                        'Could not verify support for conditions. Only a tool list can be sent.',
+                      ),
+                    ),
                 ],
               );
             },

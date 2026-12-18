@@ -6,8 +6,10 @@ import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../../model/node/node_models.dart';
+import '../../../service/node/node_api_ops.dart';
 import '../../../service/node/node_wallet.dart';
 import '../../widget/node/embassy_error_note.dart';
+import '../../widget/node/node_link_terms.dart' show embassyText;
 import '../../widget/node/node_scope.dart';
 
 class NodeLoginScreen extends StatefulWidget {
@@ -19,11 +21,47 @@ class NodeLoginScreen extends StatefulWidget {
 
 class _NodeLoginScreenState extends State<NodeLoginScreen> {
   NodeError? _error;
+  String? _message;
   int? _chainId;
   bool _wrongChain = false;
   SetupStatus? _setup;
   NodeError? _connectionError;
   bool _started = false;
+  final _pass = TextEditingController();
+  bool _unlocking = false;
+  NodeError? _unlockError;
+
+  @override
+  void dispose() {
+    _pass.dispose();
+    super.dispose();
+  }
+
+  /// A registered node restarts with its vault locked and refuses logins until
+  /// it is opened; the setup screen is owner-only, so the unlock lives here.
+  bool get _needsUnlock =>
+      _setup != null &&
+      _setup!.state == SetupState.registered &&
+      !_setup!.vaultUnlocked;
+
+  Future<void> _unlock() async {
+    final pass = _pass.text;
+    if (pass.isEmpty) return;
+    setState(() {
+      _unlocking = true;
+      _unlockError = null;
+    });
+    final r = await NodeScope.of(context).session.api.setupUnlock(pass);
+    if (!mounted) return;
+    setState(() {
+      _unlocking = false;
+      _unlockError = r.error;
+      if (r.data != null) {
+        _setup = r.data;
+        _pass.clear();
+      }
+    });
+  }
 
   @override
   void didChangeDependencies() {
@@ -63,9 +101,16 @@ class _NodeLoginScreenState extends State<NodeLoginScreen> {
 
   Future<void> _signIn() async {
     setState(() => _error = null);
-    final err = await NodeScope.of(context).session.signIn();
+    final err = await NodeScope.of(context).session.signIn(
+      onMessage: (message) {
+        if (mounted) setState(() => _message = message);
+      },
+    );
     if (!mounted) return;
-    setState(() => _error = err);
+    setState(() {
+      _message = null;
+      _error = err;
+    });
   }
 
   @override
@@ -117,6 +162,36 @@ class _NodeLoginScreenState extends State<NodeLoginScreen> {
               onPressed: () => context.goNode('/setup'),
             ),
             const Gap(AppSpacing.x8),
+          ],
+          if (_needsUnlock) ...[
+            InlineNote(
+              embassyText(
+                context,
+                'Düğüm yeniden başladı; kasa kilitli. Girişten önce kasa parolasıyla açın.',
+                'The node restarted with its vault locked. Open it with the vault passphrase before signing in.',
+              ),
+              tone: NoteTone.warn,
+            ),
+            const Gap(AppSpacing.x8),
+            AppTextField(
+              controller: _pass,
+              label: embassyText(context, 'Kasa parolası', 'Vault passphrase'),
+              obscureText: true,
+              dense: true,
+              onSubmitted: (_) => _unlock(),
+            ),
+            if (_unlockError != null) EmbassyErrorNote(_unlockError!),
+            const Gap(AppSpacing.x8),
+            SecondaryButton(
+              label: embassyText(context, 'Kasayı aç', 'Unlock vault'),
+              isLoading: _unlocking,
+              onPressed: _unlocking ? null : _unlock,
+            ),
+            const Gap(AppSpacing.x12),
+          ],
+          if (_message != null) ...[
+            SelectableText(_message!, style: context.type.monoSmall),
+            const Gap(AppSpacing.x12),
           ],
           if (_error != null) EmbassyErrorNote(_error!),
           const Gap(AppSpacing.x16),

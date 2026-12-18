@@ -88,6 +88,7 @@ Future<List<http.Request>> pump(
   Widget child,
   Future<http.Response> Function(http.Request) handler, {
   Set<NodeRole> roles = const {NodeRole.operator},
+  Locale locale = const Locale('en'),
 }) async {
   t.view.physicalSize = const Size(1400, 3000);
   t.view.devicePixelRatio = 1;
@@ -105,6 +106,7 @@ Future<List<http.Request>> pump(
       NodeEventStream(api: api, opener: (_, __) => const Stream.empty());
   await t.pumpWidget(
     MaterialApp(
+      locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
@@ -119,6 +121,63 @@ Future<List<http.Request>> pump(
 http.Response j(Object o, [int s = 200]) => http.Response(jsonEncode(o), s);
 
 void main() {
+  testWidgets('requester keeps Runs and explains incoming delivery in Turkish',
+      (t) async {
+    final requests = await pump(
+      t,
+      const NodeRunsScreen(),
+      (r) async {
+        return j({
+          'executionEnabled': false,
+          r.url.pathSegments.last: [],
+        });
+      },
+      locale: const Locale('tr'),
+    );
+    expect(
+      requests.map((r) => r.url.path),
+      unorderedEquals(['/api/v1/runs', '/api/v1/assignments']),
+    );
+    expect(find.text('Bu düğümde yerel çalıştırma kapalı'), findsOneWidget);
+    expect(find.text('Teslimatları görüntüle'), findsOneWidget);
+    expect(find.text('Tekrar dene'), findsNothing);
+    expect(find.text('Henüz çalıştırma yok.'), findsNothing);
+    t.view.physicalSize = const Size(375, 812);
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('auditor sees requester explanation without operator actions',
+      (t) async {
+    final requests = await pump(
+      t,
+      const NodeRunsScreen(),
+      (r) async {
+        return j({'executionEnabled': false, 'runs': []});
+      },
+      roles: {NodeRole.auditor},
+    );
+    expect(requests.single.url.path, '/api/v1/runs');
+    expect(
+      find.text('Local execution is disabled on this node'),
+      findsOneWidget,
+    );
+    expect(find.text('View deliveries'), findsNothing);
+  });
+
+  testWidgets('provider empty and real service failure stay distinct',
+      (t) async {
+    await pump(t, const NodeRunsScreen(), (r) async {
+      return j({'executionEnabled': true, r.url.pathSegments.last: []});
+    });
+    expect(find.text('No runs yet.'), findsOneWidget);
+    await pump(t, const NodeRunsScreen(key: ValueKey('offline')), (r) async {
+      return j({'code': 'SERVICE_UNAVAILABLE'}, 503);
+    });
+    expect(find.textContaining('503'), findsOneWidget);
+    expect(find.text('Local execution is disabled on this node'), findsNothing);
+  });
+
   test('run parsing: zero times are absent, trace and violations read', () {
     final r = NodeRun.fromJson(run('r1', detail: true));
     expect(r.finishedAt, isNull);
@@ -218,6 +277,7 @@ void main() {
 
   testWidgets('runs list newest first; detail shows the trace', (t) async {
     await pump(t, const NodeRunsScreen(assignment: 7), (r) async {
+      if (r.url.path == '/api/v1/assignments') return j({'assignments': []});
       expect(r.url.queryParameters['assignment'], '7');
       return j({
         'runs': [

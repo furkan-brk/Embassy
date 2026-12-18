@@ -318,7 +318,10 @@ func (s *Server) scope(w http.ResponseWriter, r *http.Request, caller common.Add
 	if s.cfg.ScopeDocument != nil {
 		if doc := s.cfg.ScopeDocument(r.Context(), from.Hex(), to.Hex(), hash); doc != nil {
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]any{"from": from.Hex(), "to": to.Hex(), "scope_hash": "0x" + hash, "terms": doc})
+			// Preserve canonical strings including ampersands in tool names.
+			enc := json.NewEncoder(w)
+			enc.SetEscapeHTML(false)
+			_ = enc.Encode(map[string]any{"from": from.Hex(), "to": to.Hex(), "scope_hash": "0x" + hash, "terms": doc})
 			return
 		}
 	}

@@ -25,7 +25,7 @@ const (
 	AuditEventLoginDenied              = "LOGIN_DENIED"
 	AuditEventAccessDenied             = "ACCESS_DENIED"
 	AuditEventHealthAlert              = "HEALTH_ALERT"
-	AuditEventAuditViewed              = "AUDIT_VIEWED"
+	AuditEventAuditViewed              = "AUDIT_VIEWED" // Legacy event type kept for historical entries; GET /api/v1/audit is read-only.
 	AuditEventExportCreated            = "EXPORT_CREATED"
 
 	// Execution & report lifecycle events (§16.2 -> §6.2 SSE)

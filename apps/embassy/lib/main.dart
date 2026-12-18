@@ -79,7 +79,13 @@ class _EmbassyNodeAppState extends State<EmbassyNodeApp> {
           return NodeScope(
             session: widget.session,
             events: widget.events,
-            child: Scaffold(body: SafeArea(child: child!)),
+            // NodeDesign above the navigator: dialogs and sheets open on the
+            // root route, outside the screens' own NodeDesign, and would ask for
+            // the core theme's Inter — not bundled here, runtime fetching is off
+            // (CSP), so their text rendered blank.
+            child: NodeDesign(
+              child: Scaffold(body: SafeArea(child: child!)),
+            ),
           );
         },
       ),

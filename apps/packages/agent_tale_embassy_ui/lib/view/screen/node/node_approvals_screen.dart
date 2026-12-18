@@ -56,7 +56,7 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
       : 'pending';
   Map<String, String> get _filters => {
         if (_status != 'pending') 'status': _status,
-        if (_currentPage > 1) 'page': '$_currentPage'
+        if (_currentPage > 1) 'page': '$_currentPage',
       };
 
   void _selectPage(int page) {

@@ -33,6 +33,18 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
   StreamSubscription<void>? _reconnectSub;
   Map<String, dynamic> _stats = {};
   Timer? _debounce;
+  Timer? _poll;
+  bool _refreshing = false;
+
+  Future<void> _refresh() async {
+    if (_refreshing) return;
+    setState(() => _refreshing = true);
+    try {
+      await Future.wait([_loadHealth(), _loadAudit(), _loadSetup()]);
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -49,13 +61,13 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
       _loadHealth();
       _loadAudit();
     });
-    _loadHealth();
-    _loadAudit();
-    _loadSetup();
+    _refresh();
+    _poll = Timer.periodic(const Duration(seconds: 30), (_) => _loadHealth());
   }
 
   @override
   void dispose() {
+    _poll?.cancel();
     _sub?.cancel();
     _reconnectSub?.cancel();
     _debounce?.cancel();
@@ -74,12 +86,17 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
 
   Future<void> _loadAudit() async {
     final api = NodeScope.of(context).session.api;
-    unawaited(api
-        .send<Map<String, dynamic>>('GET', '/api/v1/node/overview',
-            parse: NodeApi.map)
-        .then((result) {
-      if (mounted) setState(() => _stats = result.data ?? {});
-    }));
+    unawaited(
+      api
+          .send<Map<String, dynamic>>(
+        'GET',
+        '/api/v1/node/overview',
+        parse: NodeApi.map,
+      )
+          .then((result) {
+        if (mounted) setState(() => _stats = result.data ?? {});
+      }),
+    );
     final r = await api.audit(limit: 10, descending: true);
     if (mounted) setState(() => _audit = r);
   }
@@ -115,6 +132,27 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
                 : l.embassyNodeNavDashboard,
             subtitle: l.embassyDashLede,
           ),
+          Wrap(
+            spacing: AppSpacing.x8,
+            runSpacing: AppSpacing.x8,
+            children: [
+              if (NodeScope.of(context)
+                  .session
+                  .roles
+                  .contains(NodeRole.operator))
+                TextLinkButton(
+                  label: l.embassyPeerPair,
+                  onPressed: () =>
+                      context.selectNodeTab('/agreements', 'partners'),
+                ),
+              SecondaryButton(
+                label: l.embassyAppRefresh,
+                isLoading: _refreshing,
+                onPressed: _refreshing ? null : _refresh,
+              ),
+            ],
+          ),
+          const Gap(AppSpacing.x16),
           if (_stats.isNotEmpty)
             NodeMetrics({
               embassyText(context, 'Aktif anlaşmalar', 'Active agreements'):
@@ -130,15 +168,19 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
             builder: (context, constraints) {
               final health = ModuleSection(
                 label: l.embassyNodeHealth,
+                topGap: 0,
                 child: _state<NodeHealth>(
                   _health,
                   _loadHealth,
                   (h) => NodeHealthList(
-                      health: h, latency: NodeApi.map(_stats["latency_ms"])),
+                    health: h,
+                    latency: NodeApi.map(_stats["latency_ms"]),
+                  ),
                 ),
               );
               final identity = ModuleSection(
                 label: l.embassyDashNodeIdentity,
+                topGap: 0,
                 child: _state<SetupStatus>(
                   _setup,
                   _loadSetup,
@@ -154,12 +196,13 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
                         MediaQuery.textScalerOf(context).scale(1),
                   )) {
                 return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      NodePanel(child: health),
-                      const Gap(AppSpacing.x16),
-                      NodePanel(child: identity)
-                    ]);
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    NodePanel(child: health),
+                    const Gap(AppSpacing.x16),
+                    NodePanel(child: identity),
+                  ],
+                );
               }
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
