@@ -222,6 +222,21 @@ void main() {
       expect(envNext.lastError, 'peer unreachable');
     });
 
+    test('Outbox delivery state takes precedence over the run outcome', () {
+      for (final state in ['approved', 'delivering', 'delivered', 'dead']) {
+        final envelope = NodeOutboxEnvelope.fromJson({
+          'status': 'success',
+          'state': state,
+        });
+        expect(envelope.status, state == 'approved' ? 'pending' : state);
+      }
+      expect(
+        NodeOutboxEnvelope.fromJson({'state': ' ', 'status': 'acked'})
+            .isDelivered,
+        isTrue,
+      );
+    });
+
     test('Inbound eligibility & download formatting', () {
       final ok =
           NodeInboundReport.fromJson(_inboundJson(loreStatus: 'indexed'));
@@ -341,7 +356,8 @@ void main() {
                 {
                   'envelopeId': 'env-dead-01',
                   'agreementId': _agreementId,
-                  'status': retried ? 'approved' : 'dead',
+                  'status': 'success',
+                  'state': retried ? 'approved' : 'dead',
                   'attempts': retried ? 0 : 12,
                   'nextAttemptAt': retried ? null : '2026-12-13T08:00:00Z',
                   'lastError': retried ? '' : 'peer dial timeout',
@@ -349,7 +365,8 @@ void main() {
                 {
                   'envelopeId': 'env-ok-02',
                   'agreementId': _agreementId,
-                  'status': 'delivered',
+                  'status': 'success',
+                  'state': 'delivered',
                   'attempts': 1,
                 },
               ],
