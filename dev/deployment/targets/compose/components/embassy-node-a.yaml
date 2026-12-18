@@ -1,8 +1,10 @@
 # Embassy node A — NovaRetail, a pure requester with no local LLM (K-12).
 service:
+  # Prod demo: EMBASSY_NODE_BUILD_CONTEXT=../../.. + EMBASSY_NODE_DOCKERFILE=
+  # dev/embassy/Dockerfile.node bakes in the standalone panel (apps/embassy) at /.
   build:
-    context: ${SERVICES_DIR:-../../../services}
-    dockerfile: mcpbase-service/Dockerfile
+    context: ${EMBASSY_NODE_BUILD_CONTEXT:-${SERVICES_DIR:-../../../services}}
+    dockerfile: ${EMBASSY_NODE_DOCKERFILE:-mcpbase-service/Dockerfile}
   container_name: embassy_node_a
   hostname: embassy-node-a
   environment:

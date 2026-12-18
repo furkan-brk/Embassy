@@ -2,9 +2,11 @@
 # (F-FND-08). TLS from the dev CA (dev/embassy/certs/gen.sh); host ports are
 # bound to 127.0.0.1 only.
 service:
+  # Prod demo: EMBASSY_NODE_BUILD_CONTEXT=../../.. + EMBASSY_NODE_DOCKERFILE=
+  # dev/embassy/Dockerfile.node bakes in the standalone panel (apps/embassy) at /.
   build:
-    context: ${SERVICES_DIR:-../../../services}
-    dockerfile: mcpbase-service/Dockerfile
+    context: ${EMBASSY_NODE_BUILD_CONTEXT:-${SERVICES_DIR:-../../../services}}
+    dockerfile: ${EMBASSY_NODE_DOCKERFILE:-mcpbase-service/Dockerfile}
   container_name: embassy_node_b
   hostname: embassy-node-b
   environment:
