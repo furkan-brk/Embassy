@@ -11,6 +11,7 @@ import (
 	"github.com/agenttale/shared/pkg/chain"
 	"github.com/agenttale/shared/pkg/embassydb"
 	"github.com/agenttale/shared/pkg/embassyports"
+	"github.com/agenttale/shared/pkg/nodeupgrade"
 	"github.com/ethereum/go-ethereum/common"
 )
 
@@ -217,7 +218,16 @@ func (p *AnchorPort) executeJobsTask(ctx context.Context, task embassyports.Chai
 	} else if c == nil {
 		execErr = errors.New("chaintq: jobs client is nil")
 	} else {
-		txHash, execErr = sendJobs(ctx, c, in)
+		if !strings.HasPrefix(in.Op, "job.") {
+			txHash, execErr = sendJobs(ctx, c, in)
+		} else {
+			txHash, execErr = dispatchJob("embassy/node-chain/"+task.Kind+"/"+task.RefID, func() (string, error) {
+				return sendJobs(ctx, c, in)
+			})
+			if execErr != nil && nodeupgrade.FromEnv().Dir != "" {
+				return execErr // leave the queued operation for receipt reconciliation
+			}
+		}
 	}
 	attempts := task.Attempts + 1
 	status, errMsg := "confirmed", ""

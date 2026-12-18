@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"github.com/agenttale/shared/pkg/embassydb"
+	"github.com/agenttale/shared/pkg/nodelicense"
 	"log"
+	"os"
 
 	"github.com/agenttale/shared/pkg/chain"
 	"github.com/agenttale/shared/pkg/models"
@@ -84,6 +86,9 @@ type LinkWriteInput struct {
 }
 
 func (a *Activities) linkWrite(in LinkWriteInput, needPeer, needHash bool, send func(peer common.Address, h [32]byte) (string, error)) (TxResult, error) {
+	if err := nodelicense.FromEnv(os.Getenv).Check(nodelicense.EmbassyAgreement, nodelicense.Change); err != nil {
+		return TxResult{}, err
+	}
 	if a.EmbassyLinks == nil {
 		return TxResult{}, notConfigured("embassy link writer")
 	}

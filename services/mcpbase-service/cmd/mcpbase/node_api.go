@@ -25,6 +25,7 @@ import (
 	"github.com/agenttale/shared/pkg/embassyports"
 	"github.com/agenttale/shared/pkg/keyring"
 	"github.com/agenttale/shared/pkg/llm"
+	"github.com/agenttale/shared/pkg/nodelicense"
 )
 
 // Node dashboard API wiring (EPIC 3, F-GW-01..10). The gateway package holds
@@ -393,6 +394,7 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 
 	return gateway.NewDashboardRouter(gateway.RouterConfig{
 		RequireLivePorts: true,
+		License:          nodelicense.FromEnv(os.Getenv),
 		RequesterOnly:    envTrue("EMBASSY_REQUESTER_ONLY"),
 		Auth:             auth,
 		Resolver:         resolver,

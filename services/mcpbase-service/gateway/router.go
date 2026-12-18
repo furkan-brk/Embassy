@@ -4,14 +4,19 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strconv"
 	"strings"
+
+	"github.com/agenttale/shared/pkg/nodelicense"
+	"github.com/agenttale/shared/pkg/nodeupgrade"
 )
 
 // RouterConfig configures DashboardRouter (Plan §6.1, §8 F-GW-04..10).
 type RouterConfig struct {
+	License          *nodelicense.Guard
 	RequireLivePorts bool // Refuse unwired subsystem routes in the node process.
 	RequesterOnly    bool // Local execution is intentionally disabled.
 	Auth             *WalletAuthGuard
@@ -29,6 +34,7 @@ type RouterConfig struct {
 // DashboardRouter implements the Plan §6.1 REST facade over subsystem ports,
 // guarded by RBACAuthorizer and ApprovalServiceGuard.
 type DashboardRouter struct {
+	license       *nodelicense.Guard
 	livePorts     *Ports
 	requesterOnly bool
 	auth          *WalletAuthGuard
@@ -88,6 +94,7 @@ func NewDashboardRouter(cfg RouterConfig) *DashboardRouter {
 		cfg.Auth.SetDeviceRevokedCheck(devicePairing.IsDeviceRevoked)
 	}
 	dr := &DashboardRouter{
+		license:       cfg.License,
 		auth:          cfg.Auth,
 		resolver:      cfg.Resolver,
 		rbac:          rbac,
@@ -111,6 +118,16 @@ func NewDashboardRouter(cfg RouterConfig) *DashboardRouter {
 
 // ServeHTTP dispatches the request through RBACAuthorizer to the thin port facade.
 func (dr *DashboardRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	switch normalizeRoutePath(r.URL.Path) {
+	case "/health", "/api/v1/health":
+	default:
+		release, err := nodeupgrade.FromEnv().Enter()
+		if err != nil {
+			WriteCatalogError(w, r, ErrCodeServiceUnavailable)
+			return
+		}
+		defer release()
+	}
 	dr.handler.ServeHTTP(w, r)
 }
 
@@ -147,6 +164,14 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 	cleanPath := normalizeRoutePath(r.URL.Path)
 	method := r.Method
 	actor := actorFromRequest(r)
+	if err := dr.checkModule(method, cleanPath); err != nil {
+		if errors.Is(err, nodelicense.ErrUnavailable) {
+			WriteCatalogError(w, r, ErrCodeServiceUnavailable)
+		} else {
+			WriteCatalogError(w, r, ErrCodeForbidden)
+		}
+		return
+	}
 	if dr.livePorts != nil && !dr.livePorts.routeAvailable(cleanPath) {
 		// RBAC has already checked the caller. Only these two reads have
 		// an empty requester view. Never fall through to the mock ports.

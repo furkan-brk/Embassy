@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/agenttale/shared/pkg/database"
 	"github.com/agenttale/shared/pkg/mcp"
 	"github.com/agenttale/shared/pkg/models"
+	"github.com/agenttale/shared/pkg/nodelicense"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -86,6 +88,9 @@ func NewExecutor(svc *Service, gate SpendGate) *Executor {
 // agentID scopes the call to one agent's grant (0 = no agent context, the
 // pre-grant behaviour every existing caller relies on).
 func (e *Executor) Call(ctx context.Context, ts *models.ToolSet, defs []models.ToolDef, callerWallet, source, toolName string, args map[string]any, agentID uint) (*mcp.CallResult, error) {
+	if err := nodelicense.FromEnv(os.Getenv).Check(nodelicense.EmbassyTools, nodelicense.Change); err != nil {
+		return nil, err
+	}
 	started := time.Now()
 
 	var def *models.ToolDef
