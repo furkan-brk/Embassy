@@ -13,6 +13,9 @@ service:
   - ALLOWED_TOOL_CIDRS=${EMBASSY_A_ALLOWED_TOOL_CIDRS:-127.0.0.1/32}
   - PATHFINDER_SCAN_CIDRS=127.0.0.1/32
   - PORT=8090
+  # Prod demo: NovaRetail's store data (retail-sim). Empty = no tool upstream.
+  - UPSTREAM_BASE_URL=${EMBASSY_A_UPSTREAM_BASE_URL:-}
+  - SPEC_URL=${EMBASSY_A_SPEC_URL:-}
   - MCP_TOKEN=${EMBASSY_A_MCP_TOKEN:-dev-mcp-token-a}
   - STATE_DIR=/data/state
   - EMBASSY_TLS_CERT=/certs/node-a.pem

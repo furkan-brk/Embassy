@@ -1,0 +1,296 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "NovaRetail Mağaza Verisi (Sentetik)",
+    "version": "1.0.0",
+    "description": "NovaRetail mağaza zinciri için sentetik veri (Embassy düğüm A). Tüm veriler üretilmiştir; SKU'lar Kuzey Lojistik WMS ile eşleşir.",
+    "license": {
+      "name": "Apache-2.0",
+      "identifier": "Apache-2.0"
+    }
+  },
+  "components": {
+    "schemas": {
+      "Product": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          }
+        }
+      },
+      "StoreStock": {
+        "type": "object",
+        "properties": {
+          "store": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "on_hand": {
+            "type": "integer"
+          },
+          "reorder_at": {
+            "type": "integer"
+          },
+          "below_reorder": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DailySales": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "store": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "units": {
+            "type": "integer"
+          }
+        }
+      },
+      "ReplenishmentOrder": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string"
+          },
+          "store": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "requested_at": {
+            "type": "string"
+          },
+          "supplier": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/store-stock": {
+      "get": {
+        "operationId": "get_store_stock",
+        "summary": "Mağaza stoğu; yeniden sipariş seviyesinin altındakileri süzebilir",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Mağaza (Kadıköy, Beşiktaş, Çankaya, Alsancak)"
+          },
+          {
+            "name": "sku",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "SKU kodu, ör. SKU-101"
+          },
+          {
+            "name": "below_reorder",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "true: yalnız yeniden sipariş seviyesinin altındakiler"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/StoreStock"
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sales": {
+      "get": {
+        "operationId": "get_daily_sales",
+        "summary": "Son 7 günün mağaza ve SKU bazında günlük satışları",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Mağaza"
+          },
+          {
+            "name": "sku",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "SKU kodu"
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Gün, YYYY-AA-GG"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DailySales"
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "total_units": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/replenishment-orders": {
+      "get": {
+        "operationId": "list_replenishment_orders",
+        "summary": "Depoya açılmış yenileme siparişleri ve durumları",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Mağaza"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "open, sent_to_supplier veya delivered"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ReplenishmentOrder"
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/products": {
+      "get": {
+        "operationId": "list_products",
+        "summary": "Ürün kataloğu (SKU, ad, kategori)",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Product"
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
