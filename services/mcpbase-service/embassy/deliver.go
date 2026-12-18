@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/agenttale/shared/pkg/nodeupgrade"
 	"log"
 	"math/rand/v2"
 	"time"
@@ -138,6 +139,19 @@ func (d *Deliverer) pumpOnce(ctx context.Context) error {
 
 // deliver attempts one report and records the outcome.
 func (d *Deliverer) deliver(ctx context.Context, r Report) error {
+	state := nodeupgrade.FromEnv()
+	release, err := state.Enter()
+	if err != nil {
+		return err
+	}
+	defer release()
+	key := "embassy/report/" + r.UID
+	if receipt, found, err := state.Receipt(key); err != nil {
+		return err
+	} else if found {
+		return d.markDeliveredAt(r.UID, receipt.At)
+	}
+
 	if d.Guard != nil {
 		// The check reads the file itself, not the listing's cached copy.
 		fresh, ok, lerr := d.store.LoadReport(r.UID)
@@ -176,29 +190,31 @@ func (d *Deliverer) deliver(ctx context.Context, r Report) error {
 		return err
 	}
 
-	deduped, submitErr := d.client.SubmitReport(ctx, r)
-	if submitErr == nil || deduped {
-		return d.markDelivered(r.UID)
+	receipt, submitErr := state.Dispatch(key, func() (nodeupgrade.Receipt, error) {
+		deduped, err := d.client.SubmitReport(ctx, r)
+		status, _ := statusOf(err)
+		if deduped || status == 409 {
+			err = nil // the receiver already has this report UID
+		}
+		return nodeupgrade.Receipt{Reference: r.UID, At: time.Now().UTC()}, err
+	})
+	if submitErr == nil {
+		return d.markDeliveredAt(r.UID, receipt.At)
 	}
-
+	if state.Dir != "" {
+		return submitErr // retain ambiguous dispatches for reconciliation
+	}
 	status, hasStatus := statusOf(submitErr)
-	switch {
-	case hasStatus && status == 409:
-		// The platform already has this report_uid.
-		return d.markDelivered(r.UID)
-	case hasStatus && status >= 400 && status < 500:
+	if hasStatus && status >= 400 && status < 500 {
 		return d.markDead(r.UID, submitErr)
-	default:
-		// 5xx, transport failure or timeout — the platform may yet accept it.
-		return d.markRetry(r.UID, submitErr)
 	}
+	return d.markRetry(r.UID, submitErr)
 }
 
-func (d *Deliverer) markDelivered(uid string) error {
+func (d *Deliverer) markDeliveredAt(uid string, at time.Time) error {
 	return d.updateExisting(uid, func(cur *Report) error {
-		now := time.Now()
 		cur.State = StateReportDelivered
-		cur.DeliveredAt = &now
+		cur.DeliveredAt = &at
 		cur.LastError = ""
 		return nil
 	})

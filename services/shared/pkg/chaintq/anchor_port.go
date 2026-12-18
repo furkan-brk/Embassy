@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -14,6 +15,8 @@ import (
 	"github.com/agenttale/shared/pkg/chain"
 	"github.com/agenttale/shared/pkg/embassydb"
 	"github.com/agenttale/shared/pkg/embassyports"
+	"github.com/agenttale/shared/pkg/nodelicense"
+	"github.com/agenttale/shared/pkg/nodeupgrade"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/google/uuid"
@@ -148,6 +151,11 @@ func (p *AnchorPort) drain(ctx context.Context) {
 // sendQueued sends one task if it is still queued. It reports whether a send
 // was attempted.
 func (p *AnchorPort) sendQueued(ctx context.Context, taskID string) bool {
+	release, err := nodeupgrade.FromEnv().Enter()
+	if err != nil {
+		return false
+	}
+	defer release()
 	p.sendMu.Lock()
 	defer p.sendMu.Unlock()
 	task, payload, err := p.store.GetTaskPayload(ctx, taskID)
@@ -161,14 +169,21 @@ func (p *AnchorPort) sendQueued(ctx context.Context, taskID string) bool {
 		Op string `json:"op"`
 	}
 	if json.Unmarshal(payload, &head) == nil && isJobsOp(head.Op) {
+		module := nodelicense.EmbassyDelivery
+		if strings.HasPrefix(head.Op, "link.") {
+			module = nodelicense.EmbassyAgreement
+		}
+		if nodelicense.FromEnv(os.Getenv).Check(module, nodelicense.Change) != nil {
+			return false // stay queued until the operator renews the module
+		}
 		// The node binds its jobs client after starting the dispatcher.
 		if p.cfg.Rotation != nil && p.cfg.Jobs == nil {
 			return false
 		}
 		var jin JobsWriteInput
 		if err := json.Unmarshal(payload, &jin); err == nil {
-			_ = p.executeJobsTask(ctx, task, jin)
-			return true
+			err := p.executeJobsTask(ctx, task, jin)
+			return err == nil
 		}
 	}
 	var in AgreementWriteInput
