@@ -3,13 +3,18 @@ package chaintq
 import (
 	"context"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math/big"
+	"os"
 	"strings"
+	"time"
 
 	"github.com/agenttale/shared/pkg/chain"
 	"github.com/agenttale/shared/pkg/embassyblob"
+	"github.com/agenttale/shared/pkg/nodelicense"
+	"github.com/agenttale/shared/pkg/nodeupgrade"
 	"github.com/ethereum/go-ethereum/common"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
@@ -129,6 +134,9 @@ type CompleteJobInput struct {
 
 // CreateJob sends createJob. Not retried.
 func (a *Activities) CreateJob(ctx context.Context, in CreateJobInput) (CreateJobResult, error) {
+	if err := nodelicense.FromEnv(os.Getenv).Check(nodelicense.EmbassyDelivery, nodelicense.Change); err != nil {
+		return CreateJobResult{}, err
+	}
 	if a.EmbassyJobs == nil {
 		return CreateJobResult{}, notConfigured("embassy jobs contract")
 	}
@@ -140,35 +148,38 @@ func (a *Activities) CreateJob(ctx context.Context, in CreateJobInput) (CreateJo
 	if err1 != nil || err2 != nil {
 		return CreateJobResult{}, badInput("createJob: payload hash and blob id must be 32 bytes of hex")
 	}
-	id, hash, err := a.EmbassyJobs.CreateJob(ctx, common.HexToAddress(in.To), in.ToKeyVersion, ph, bid, in.PayloadSize)
-	res, err := mapEmbassyOutcome(hash, err)
-	if err != nil {
-		return CreateJobResult{}, err
-	}
-	out := CreateJobResult{TxHash: res.TxHash, Pending: res.Pending}
-	if id != nil {
-		out.JobID = id.String()
-	} else {
-		out.Pending = true // mined state unknown to us: resolve from the event index
-	}
-	return out, nil
+	key := fmt.Sprintf("embassy/chain/create/%s/%x", strings.ToLower(in.To), bid)
+	return dispatchJob(key, func() (CreateJobResult, error) {
+		id, hash, err := a.EmbassyJobs.CreateJob(ctx, common.HexToAddress(in.To), in.ToKeyVersion, ph, bid, in.PayloadSize)
+		res, err := mapEmbassyOutcome(hash, err)
+		if err != nil {
+			return CreateJobResult{}, err
+		}
+		out := CreateJobResult{TxHash: res.TxHash, Pending: res.Pending}
+		if id != nil {
+			out.JobID = id.String()
+		} else {
+			out.Pending = true // mined state unknown to us: resolve from the event index
+		}
+		return out, nil
+	})
 }
 
 // AcceptJob (recipient) commits to running an Open job.
 func (a *Activities) AcceptJob(ctx context.Context, in JobInput) (TxResult, error) {
-	return a.jobWrite(in.JobID, func(id *big.Int) (string, error) { return a.EmbassyJobs.AcceptJob(ctx, id) })
+	return a.jobWrite("accept", in.JobID, func(id *big.Int) (string, error) { return a.EmbassyJobs.AcceptJob(ctx, id) })
 }
 
 // RejectJob (recipient) rejects an Open job with a reason code.
 func (a *Activities) RejectJob(ctx context.Context, in RejectJobInput) (TxResult, error) {
-	return a.jobWrite(in.JobID, func(id *big.Int) (string, error) {
+	return a.jobWrite("reject", in.JobID, func(id *big.Int) (string, error) {
 		return a.EmbassyJobs.RejectJob(ctx, id, chain.ReasonCode(in.Reason))
 	})
 }
 
 // CancelJob (sender) cancels an Open job.
 func (a *Activities) CancelJob(ctx context.Context, in JobInput) (TxResult, error) {
-	return a.jobWrite(in.JobID, func(id *big.Int) (string, error) { return a.EmbassyJobs.CancelJob(ctx, id) })
+	return a.jobWrite("cancel", in.JobID, func(id *big.Int) (string, error) { return a.EmbassyJobs.CancelJob(ctx, id) })
 }
 
 // CompleteJob (recipient) publishes the result of an Accepted job.
@@ -178,12 +189,15 @@ func (a *Activities) CompleteJob(ctx context.Context, in CompleteJobInput) (TxRe
 	if err1 != nil || err2 != nil {
 		return TxResult{}, badInput("completeJob: result hash and blob id must be 32 bytes of hex")
 	}
-	return a.jobWrite(in.JobID, func(id *big.Int) (string, error) {
+	return a.jobWrite("complete", in.JobID, func(id *big.Int) (string, error) {
 		return a.EmbassyJobs.CompleteJob(ctx, id, rh, rb, in.ResultSize, in.OK)
 	})
 }
 
-func (a *Activities) jobWrite(jobID string, send func(*big.Int) (string, error)) (TxResult, error) {
+func (a *Activities) jobWrite(op, jobID string, send func(*big.Int) (string, error)) (TxResult, error) {
+	if err := nodelicense.FromEnv(os.Getenv).Check(nodelicense.EmbassyDelivery, nodelicense.Change); err != nil {
+		return TxResult{}, err
+	}
 	if a.EmbassyJobs == nil {
 		return TxResult{}, notConfigured("embassy jobs contract")
 	}
@@ -191,8 +205,31 @@ func (a *Activities) jobWrite(jobID string, send func(*big.Int) (string, error))
 	if !ok {
 		return TxResult{}, badInput("embassy job: id must be a decimal uint256")
 	}
-	hash, err := send(id)
-	return mapEmbassyOutcome(hash, err)
+	return dispatchJob("embassy/chain/"+op+"/"+id.String(), func() (TxResult, error) {
+		hash, err := send(id)
+		return mapEmbassyOutcome(hash, err)
+	})
+}
+
+func dispatchJob[T any](key string, send func() (T, error)) (T, error) {
+	var result T
+	state := nodeupgrade.FromEnv()
+	if state.Dir == "" {
+		return send()
+	}
+	receipt, err := state.Dispatch(key, func() (nodeupgrade.Receipt, error) {
+		value, err := send()
+		if err != nil {
+			return nodeupgrade.Receipt{}, err
+		}
+		data, err := json.Marshal(value)
+		return nodeupgrade.Receipt{Reference: string(data), At: time.Now().UTC()}, err
+	})
+	if err != nil {
+		return result, err
+	}
+	err = json.Unmarshal([]byte(receipt.Reference), &result)
+	return result, err
 }
 
 // NodeInput / NodeInfo: one EmbassyRegistry record (public data).

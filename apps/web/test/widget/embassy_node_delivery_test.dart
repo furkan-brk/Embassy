@@ -222,6 +222,21 @@ void main() {
       expect(envNext.lastError, 'peer unreachable');
     });
 
+    test('Outbox delivery state takes precedence over the run outcome', () {
+      for (final state in ['approved', 'delivering', 'delivered', 'dead']) {
+        final envelope = NodeOutboxEnvelope.fromJson({
+          'status': 'success',
+          'state': state,
+        });
+        expect(envelope.status, state == 'approved' ? 'pending' : state);
+      }
+      expect(
+        NodeOutboxEnvelope.fromJson({'state': ' ', 'status': 'acked'})
+            .isDelivered,
+        isTrue,
+      );
+    });
+
     test('Inbound eligibility & download formatting', () {
       final ok =
           NodeInboundReport.fromJson(_inboundJson(loreStatus: 'indexed'));
@@ -327,6 +342,33 @@ void main() {
   // ── 2. Widget & E2E Flow Tests ────────────────────────────────────────────
 
   group('NodeDeliveryScreen & NodeInboundDetailScreen (F-UI-14)', () {
+    testWidgets('Outbox distinguishes an outage from a fresh empty queue',
+        (t) async {
+      var available = false;
+      await _pumpWidget(
+        t,
+        const NodeDeliveryScreen(),
+        (r) async {
+          if (r.url.path == '/api/v1/inbound') return _j({'reports': []});
+          expect(r.url.path, '/api/v1/outbox');
+          if (!available) return _j({'code': 'SERVICE_UNAVAILABLE'}, 503);
+          return _j({'envelopes': [], 'total': 0});
+        },
+        locale: const Locale('tr'),
+        roles: const {NodeRole.operator},
+      );
+      final empty = find.text('Giden kuyruğunda teslimat zarfı yok.');
+      final error = find.textContaining('503');
+      expect(error, findsOneWidget);
+      expect(empty, findsNothing);
+
+      available = true;
+      await t.tap(find.widgetWithText(SecondaryButton, 'Yenile'));
+      await _frames(t);
+      expect(error, findsNothing);
+      expect(empty, findsOneWidget);
+    });
+
     testWidgets(
         'Adım 1: Outbox displays attempts/next retry and Operator retries dead',
         (t) async {
@@ -341,7 +383,8 @@ void main() {
                 {
                   'envelopeId': 'env-dead-01',
                   'agreementId': _agreementId,
-                  'status': retried ? 'approved' : 'dead',
+                  'status': 'success',
+                  'state': retried ? 'approved' : 'dead',
                   'attempts': retried ? 0 : 12,
                   'nextAttemptAt': retried ? null : '2026-12-13T08:00:00Z',
                   'lastError': retried ? '' : 'peer dial timeout',
@@ -349,7 +392,8 @@ void main() {
                 {
                   'envelopeId': 'env-ok-02',
                   'agreementId': _agreementId,
-                  'status': 'delivered',
+                  'status': 'success',
+                  'state': 'delivered',
                   'attempts': 1,
                 },
               ],
@@ -385,6 +429,47 @@ void main() {
       );
       expect(find.text('Attempts 0/12'), findsNothing);
       expect(find.textContaining('Attempts 0/12'), findsOneWidget);
+    });
+
+    testWidgets('Requester retries a peer message from the dead filter',
+        (t) async {
+      var retries = 0;
+      await _pumpWidget(
+        t,
+        const NodeDeliveryScreen(initialStatus: 'dead'),
+        (r) async {
+          if (r.url.path == '/api/v1/inbound') return _j({'reports': []});
+          if (r.method == 'POST') {
+            expect(
+              r.url.pathSegments,
+              ['api', 'v1', 'outbox', 'peer:42', 'retry'],
+            );
+            retries++;
+            return _j({'envelopeId': 'peer:42', 'status': 'pending'});
+          }
+          return _j({
+            'envelopes': [
+              {
+                'envelopeId': 'peer:42',
+                'peerWallet': _operatorWallet,
+                'status': retries == 0 ? 'dead' : 'pending',
+              },
+              {
+                'envelopeId': 'rep-ok',
+                'status': 'success',
+                'state': 'delivered',
+              },
+            ],
+          });
+        },
+        roles: const {NodeRole.operator},
+      );
+      expect(find.text('Peer message #42'), findsOneWidget);
+      expect(find.text('rep-ok'), findsNothing);
+      await t.tap(find.widgetWithText(SecondaryButton, 'Retry'));
+      await _frames(t);
+      expect(retries, 1);
+      expect(find.text('Peer message #42'), findsNothing);
     });
 
     testWidgets('Officer sees read-only notice on dead Outbox envelope',

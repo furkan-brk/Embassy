@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["rapor_tarihi", "magazalar", "ozet"],
+  "properties": {
+    "rapor_tarihi": {"type": "string", "description": "YYYY-AA-GG"},
+    "magazalar": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["magaza", "kritik_sku_sayisi", "kritik_skular", "haftalik_satis"],
+        "properties": {
+          "magaza": {"type": "string"},
+          "kritik_sku_sayisi": {"type": "integer", "minimum": 0},
+          "kritik_skular": {"type": "array", "maxItems": 10, "items": {"type": "string"}},
+          "haftalik_satis": {"type": "integer", "minimum": 0}
+        }
+      }
+    },
+    "ozet": {"type": "string", "maxLength": 600}
+  }
+}

@@ -400,3 +400,26 @@ func TestPumpOnceRespectsHold(t *testing.T) {
 		t.Fatal("not delivered after the hold cleared")
 	}
 }
+
+func TestRestoredApprovedReportUsesExternalReceiptWithoutResend(t *testing.T) {
+	t.Setenv("NODE_UPGRADE_STATE_DIR", t.TempDir())
+	sub := &stubSubmitter{}
+	store, d := newDeliverFixture(t, sub)
+	uid := seedApproved(t, store)
+	before := mustLoad(t, store, uid)
+	if err := d.PumpOnce(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	sent := mustLoad(t, store, uid)
+	if err := store.SaveReport(before); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.PumpOnce(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	restored := mustLoad(t, store, uid)
+	if sub.callCount() != 1 || restored.State != StateReportDelivered || restored.DeliveredAt == nil ||
+		!restored.DeliveredAt.Equal(*sent.DeliveredAt) {
+		t.Fatalf("restored delivery was not reconciled: calls=%d state=%s", sub.callCount(), restored.State)
+	}
+}

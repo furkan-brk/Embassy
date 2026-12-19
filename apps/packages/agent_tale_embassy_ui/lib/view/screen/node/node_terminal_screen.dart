@@ -129,6 +129,7 @@ class _Terminal extends State<NodeTerminalScreen> {
     setState(() => working = true);
     try {
       final available = <String, String>{};
+      var executionEnabled = true;
       if (retry) {
         final r = await s.api.outbox();
         if (!mounted || active != s) return;
@@ -138,21 +139,20 @@ class _Terminal extends State<NodeTerminalScreen> {
         }
         for (final entry in r.data!) {
           if (entry.status == 'dead') {
-            available[entry.envelopeId] = entry.reportId;
+            available[entry.envelopeId] = entry.peerWallet.isEmpty
+                ? entry.reportId
+                : '${entry.envelopeId} · ${entry.peerWallet}';
           }
         }
       } else {
-        final r = await s.api.send<List<Map<String, dynamic>>>(
-          'GET',
-          '/api/v1/assignments',
-          parse: (j) => NodeApi.list(j, 'assignments'),
-        );
+        final r = await s.api.assignments();
         if (!mounted || active != s) return;
         if (!r.ok) {
           setState(() => error = r.error);
           return;
         }
-        for (final item in r.data!) {
+        executionEnabled = r.data!.executionEnabled;
+        for (final item in r.data!.items) {
           if (item['enabled'] == true) {
             available['${item['id']}'] =
                 '${item['agent_title']} · #${item['id']}';
@@ -167,13 +167,16 @@ class _Terminal extends State<NodeTerminalScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (available.isEmpty)
+              if (!executionEnabled)
+                InlineNote(ctx.l10n.embassyRunDisabled)
+              else if (available.isEmpty)
                 InlineNote(ctx.l10n.embassyNodeFilteredEmpty),
-              for (final item in available.entries)
-                ListTile(
-                  title: Text(item.value),
-                  onTap: () => Navigator.of(ctx).pop(item.key),
-                ),
+              if (executionEnabled)
+                for (final item in available.entries)
+                  ListTile(
+                    title: Text(item.value),
+                    onTap: () => Navigator.of(ctx).pop(item.key),
+                  ),
             ],
           ),
         ),

@@ -8,6 +8,17 @@ Demo, katalogdan üretilen `embassy-two-node` profiliyle kalkar (`dev/deployment
 - **ollama**: yerel model. Hiçbir portu host'a açılmaz. Ollama varsayılan olarak araç çağrısını destekleyen `qwen2.5:1.5b` modelini indirir ve düğümün `EMBASSY_LLM_MODEL` takma adıyla sunar. `OLLAMA_PULL_MODEL` indirilecek modeli seçer.
 - **hardhat** (isteğe bağlı): yerel zincir.
 
+### Çalıştırmalar ekranını doğrulama
+
+Operatör oturumunda `GET /api/v1/runs` ve `GET /api/v1/assignments` iki
+düğümde de 200 döner. A profilindeki `EMBASSY_REQUESTER_ONLY=true` ile
+yanıtlarda `executionEnabled=false` ve boş diziler bulunur. Panel, gelen
+raporlar için Teslimat bağlantısı gösterir. B profilinde yerel model ve
+`EMBASSY_AGREEMENT_RUNNER=true` ile `executionEnabled=true` beklenir.
+MCP portundaki `/health` yanıtında B için `runner` alanını kontrol edin.
+Oturumsuz istekler iki düğümde de 401 döner. Üretimde yeniden başlatma
+sonrasında kasayı panelden açın.
+
 Düğümler ayrı iç ağlarda (`net-a`, `net-b`) çalışır ve birbirine `peer-net` üzerinden ulaşır.
 
 ## 1. Sertifikalar
@@ -65,6 +76,14 @@ Düğümde uzak işleri açmak için federasyon ayarlarına ek olarak `EMBASSY_J
 4. **Ayarlar** içinde Operator olarak kayıt durumunu, bakiyeyi ve anahtar sürümünü kontrol edin. Kurum adını veya HTTPS blob adresini güncelleyebilirsiniz. Kaydı sonlandırmak için düğüm adresini doğrulayın. Officer yönetimi ve acil dondurma Owner yetkisindedir. İşlemleri denetim günlüğünden takip edin.
 
 Kasa, veritabanı ve gelen rapor dizinini birlikte yedekleyin. Normal yenileme eski X25519 anahtarını `EMBASSY_KEY_GRACE` (varsayılan 24 saat) ve `EMBASSY_BLOB_TTL` (varsayılan 168 saat) toplamı boyunca saklar. Acil yenileme kullanılan sürümü hemen iptal eder. Cüzdan ve bağlantılar korunur. Doğrulanmış raporlar ayrı arşiv anahtarıyla şifrelenir. Eski raporun saklama süresi ilk gelişinden itibaren hesaplanır. Yeniden başlatma sonrasında kasayı açın ve bekleyen işlemi denetim günlüğünden izleyin.
+
+### Teslimat kuyruğunu kontrol etme
+
+Her iki düğümde Operatör veya Officer oturumuyla **Teslimat → Giden kuyruğu** bölümünü açın. Federasyon, düğümün kendi veritabanındaki `embassy.peer.send` iletilerini gösterir. A düğümünde bunun için model gerekmez. B düğümü ayrıca yerel raporları gösterir. B profillerinde `EMBASSY_AGREEMENT_RUNNER=true` varsayılandır. `:8090/health` yanıtındaki `runner` alanı rapor deposunun bağlandığını gösterir.
+
+- `GET /api/v1/outbox` boş kuyruk için HTTP 200 ve `{"envelopes":[],"total":0}` döner. Bir 503 durumunda federasyonun açılış kaydını, B için ayrıca rapor deposunu kontrol edin. `GET /api/v1/inbound` federasyonun aldığı raporları listeler.
+- Eş iletilerinde `peer:<id>` aynı düğümdeki outbox kaydını belirtir. İleti gövdesi ve hedef URL listelenmez. Rapor satırında teslimatı `state`, çalıştırma sonucunu `status` gösterir.
+- Yalnız Operatör, `dead` satırı yeniden deneyebilir. Düğüm mevcut ileti kimliğini korur. Çalışan bir düğümde deneme yapmak için gerçek bir ileti göndermeyin.
 
 ### İki düğümlü yerel kabul testi
 

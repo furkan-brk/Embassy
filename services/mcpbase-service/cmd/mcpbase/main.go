@@ -29,23 +29,20 @@
 //	PATHFINDER_ALLOW_CIDRS          deprecated: extra discovery allow-list ranges (use ALLOWED_TOOL_CIDRS)
 //	PATHFINDER_CONCURRENCY          parallel probe/dial cap (default 32)
 //
-// Runner (all opt-in; the embassy stays exactly as above unless
-// PLATFORM_BASE_URL, PLATFORM_API_KEY and PLATFORM_BASE_ID are ALL set — see
-// embassy.Config.Enabled). When enabled, this embassy also runs a local LLM
-// tool-use loop against its own MCP tools, syncs assignments from the
-// platform, and delivers operator-approved reports back:
+// Runner: configure all three PLATFORM_* values for platform sync, or
+// opt into local agreement execution and report delivery with an LLM.
 //
+//	EMBASSY_AGREEMENT_RUNNER  "true" enables the standalone runner
 //	PLATFORM_BASE_URL   platform API root, e.g. https://api.agenttale.io
 //	PLATFORM_API_KEY    agst_ key scoped read:assignments + submit:report
 //	PLATFORM_BASE_ID    this embassy's McpBase id on the platform
 //	STATE_DIR           report/assignment store (default ./mcpbase-state)
 //	SYNC_INTERVAL       assignment poll cadence (default 5m)
 //	SCHEDULE_TICK       how often the schedule loop checks for due assignments (default 30s)
-//	LLM_PROVIDER/LLM_BASE_URL/LLM_MODEL/LLM_API_KEY  see shared/pkg/llm.FromNodeEnv
+//	LLM_PROVIDER/LLM_BASE_URL/LLM_MODEL/LLM_API_KEY  see shared/pkg/llm.NodeLocalTextFromEnv
 //	MAX_TOOL_TURNS      tool-use turns per run (default 5)
 //	MCP_ADMIN_TOKEN     bearer token for the local approval surface at
 //	                    POST /admin/mcp; empty means that route is not mounted
-//	                    at all, so reports pile up as pending_approval forever
 //	RUNNER_AUTO_APPROVE "true" skips local approval — dangerous, off by default
 //	RUNNER_MAX_CONCURRENT reserved for future concurrent runs (default 1)
 package main
@@ -69,6 +66,7 @@ import (
 	"github.com/agenttale/mcpbase-service/gateway"
 	"github.com/agenttale/mcpbase-service/pathfinder"
 	"github.com/agenttale/mcpbase-service/toolgate"
+	"github.com/agenttale/shared/pkg/aiconfig"
 	"github.com/agenttale/shared/pkg/embassyports"
 	"github.com/agenttale/shared/pkg/httpserver"
 	"github.com/agenttale/shared/pkg/llm"
@@ -162,26 +160,22 @@ func main() {
 	}
 	mcpToken := os.Getenv("MCP_TOKEN")
 
-	// Runner wiring is entirely opt-in: without all three PLATFORM_* values the
-	// binary below behaves exactly as it did before this feature existed (see
-	// TestZeroConfigStillTwoRoutes) — no store, no outbound calls, no admin
-	// route. When LLM_* / EMBASSY_LLM_* is set, the structured AI endpoint is
-	// mounted at /ai/structured and /api/v1/ai/structured.
+	// Both platform sync and the standalone agreement runner are opt-in.
+	// Structured AI can also run independently of either runner.
 	var (
 		runnerStore  embassy.Store
 		provider     llm.Provider
 		adminHandler *embassy.AdminHandler
 	)
-	if rcfg.AIEnabled() {
+	if rcfg.AIEnabled() || os.Getenv("MANAGED_MODEL_CATALOG_JSON") != "" {
 		var err error
-		// Node rules (F-EXE-01): cloud only with EMBASSY_LLM_CLOUD_ENABLED=true,
-		// local Ollama is the default.
-		provider, err = llm.FromNodeEnv()
+		provider, err = nodeLocalModel(rcfg)
 		if err != nil {
-			log.Fatalf("embassy: %v", err)
+			log.Printf("embassy: local AI unavailable: %v", err)
+		} else {
+			log.Printf("embassy: structured AI endpoint enabled at POST /ai/structured (provider=%s model=%s)",
+				provider.Name(), provider.Model())
 		}
-		log.Printf("embassy: structured AI endpoint enabled at POST /ai/structured (provider=%s model=%s)",
-			provider.Name(), provider.Model())
 	}
 	if err := applyChainEnv(); err != nil {
 		log.Fatalf("embassy: %v", err)
@@ -208,9 +202,18 @@ func main() {
 		node.tools = mcpAdminPort{g: gate}
 		node.gate = gate
 	}
+	// Approval reconciliation reads node.fed immediately on its first pass.
+	// Finish federation setup before starting any runner goroutines.
+	if err := node.startFederation(context.Background()); err != nil {
+		log.Fatalf("embassy: federation: %v", err)
+	}
+
 	// An agreement-only node (no platform) runs the runner with
 	// EMBASSY_AGREEMENT_RUNNER=true and an LLM configured (EPIC 6/7).
 	agreementRunner := envTrue("EMBASSY_AGREEMENT_RUNNER") && provider != nil
+	if envTrue("EMBASSY_REQUESTER_ONLY") && (rcfg.Enabled() || envTrue("EMBASSY_AGREEMENT_RUNNER")) {
+		log.Fatal("embassy: requester-only mode conflicts with a configured runner")
+	}
 	if rcfg.Enabled() || agreementRunner {
 		var err error
 		runnerStore, err = embassy.NewFileStore(rcfg.StateDir)
@@ -218,7 +221,7 @@ func main() {
 			log.Fatalf("embassy: state store: %v", err)
 		}
 		runner := embassy.NewRunner(provider, h, runnerStore, rcfg.MaxToolTurns, rcfg.RunnerAutoApprove)
-		node.wireRunner(runnerStore, runner, cloudProvider(provider, rcfg.LLMBaseURL))
+		node.wireRunner(runnerStore, runner, false)
 		if err := runner.RecoverInterrupted(context.Background()); err != nil {
 			log.Fatalf("embassy: recover interrupted runs: %v", err)
 		}
@@ -246,8 +249,7 @@ func main() {
 			adminHandler = embassy.NewAdminHandler(runnerStore, runner, provider.Name(), provider.Model())
 			log.Printf("embassy: local approval surface mounted at POST /admin/mcp")
 		} else {
-			log.Printf("embassy: runner enabled but MCP_ADMIN_TOKEN is empty — " +
-				"no local approval surface will be mounted, so reports will accumulate as pending_approval forever")
+			log.Printf("embassy: MCP_ADMIN_TOKEN is empty — local /admin/mcp disabled")
 		}
 		if rcfg.Enabled() {
 			log.Printf("embassy: runner enabled (provider=%s model=%s), syncing %s from %s every %s",
@@ -258,9 +260,6 @@ func main() {
 		}
 	}
 
-	if err := node.startFederation(context.Background()); err != nil {
-		log.Fatalf("embassy: federation: %v", err)
-	}
 	node.wireAdminAudit(adminHandler)
 	mux := newMux(h, mcpToken, adminHandler, rcfg.MCPAdminToken, runnerStore, provider)
 	edgeHandler := gateway.NewEdgeReverseProxy(mux, node.edgeConfig(gateway.SurfaceDashboard))
@@ -305,6 +304,26 @@ func listenAndServeMaybeTLS(addr string, handler http.Handler) error {
 // startOptionalNodeEdges starts the dedicated dashboard (:8443), peer (:9443),
 // and blob (:8098) TLS/HTTP edge listeners when configured via EMBASSY_LISTEN_*
 // environment variables (Plan §3.5, §8 F-GW-01/F-GW-04/F-GW-09, §16.3).
+func nodeLocalModel(cfg embassy.Config) (llm.Provider, error) {
+	if os.Getenv("MANAGED_MODEL_CATALOG_JSON") == "" &&
+		(strings.EqualFold(cfg.LLMProvider, "stub") || strings.EqualFold(os.Getenv("LLM_MODE"), "stub") ||
+			strings.EqualFold(os.Getenv("EMBASSY_LLM_MODE"), "stub")) {
+		return llm.NewStub(cfg.LLMModel), nil
+	}
+	workspace := strings.TrimSpace(os.Getenv("PLATFORM_NODE_ID"))
+	if workspace == "" {
+		workspace = "embassy-node"
+	}
+	_, local, _, err := aiconfig.OpenNodeLocalModel(aiconfig.ModelRequest{
+		Caller: "service:embassy-node", Workspace: workspace, Product: "embassy", Purpose: "node-run",
+		DataClass: aiconfig.ModelDataLocal, Capability: aiconfig.CapabilityTools,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return local.ToolProvider(), nil
+}
+
 func startOptionalNodeEdges(ctx context.Context, node *nodeAPI, adminHandler *embassy.AdminHandler, provider llm.Provider, rcfg embassy.Config) error {
 	if apiAddr := strings.TrimSpace(os.Getenv("EMBASSY_LISTEN_API")); apiAddr != "" {
 		addr := normalizeListenAddr(apiAddr, gateway.DefaultListenAPI)

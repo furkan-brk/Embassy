@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"github.com/agenttale/mcpbase-service/embassy"
+	"github.com/agenttale/shared/pkg/embassyfed"
 	"github.com/agenttale/shared/pkg/embassyports"
+	"github.com/agenttale/shared/pkg/models"
 )
 
 // Real port adapters over the node's existing runner state (F-GW-04 Step 2).
@@ -23,6 +25,12 @@ import (
 // AssignmentRunner is the part of embassy.Runner the execution port needs.
 type AssignmentRunner interface {
 	RunAssignment(ctx context.Context, a embassy.Assignment) (embassy.Report, error)
+}
+
+// PeerOutbox is available on federated requesters even without a local LLM.
+type PeerOutbox interface {
+	PeerDeliveries(context.Context) ([]embassyfed.PeerDelivery, error)
+	RetryPeerDelivery(context.Context, uint) error
 }
 
 // EmbassyPortsConfig wires the adapters.
@@ -45,8 +53,9 @@ type EmbassyPortsConfig struct {
 	BindSource embassy.BindSource
 	// Decider / Inbound back Officer decisions on agreement reports and the
 	// received-report list (EPIC 7).
-	Decider ReportDecider
-	Inbound InboundReader
+	Decider    ReportDecider
+	Inbound    InboundReader
+	PeerOutbox PeerOutbox
 }
 
 // NewEmbassyPorts returns Ports whose Execution, Approval, Delivery and Audit
@@ -57,8 +66,8 @@ func NewEmbassyPorts(cfg EmbassyPortsConfig) Ports {
 		p.Execution = &embassyExecutionPort{store: cfg.Store, runner: cfg.Runner, binder: cfg.Binder, bindSource: cfg.BindSource}
 		p.Approval = &embassyApprovalPort{store: cfg.Store, binder: cfg.Binder, decider: cfg.Decider}
 	}
-	if cfg.Store != nil || cfg.Inbound != nil {
-		p.Delivery = &embassyDeliveryPort{outbox: embassy.OutboxPort{Store: cfg.Store}, inbound: cfg.Inbound, audit: cfg.Audit,
+	if cfg.Store != nil || cfg.Inbound != nil || cfg.PeerOutbox != nil {
+		p.Delivery = &embassyDeliveryPort{outbox: embassy.OutboxPort{Store: cfg.Store}, inbound: cfg.Inbound, peers: cfg.PeerOutbox, audit: cfg.Audit,
 			retryLimit: NewIPRateLimiter(OutboxRetryRatePerSecond, OutboxRetryBurst)}
 	}
 	if cfg.Audit != nil {
@@ -155,14 +164,21 @@ type embassyExecutionPort struct {
 	bindSource embassy.BindSource
 }
 
+func parseRunFilter(assignmentID string) (uint64, error) {
+	if assignmentID == "" {
+		return 0, nil
+	}
+	v, err := strconv.ParseUint(assignmentID, 10, 64)
+	if err != nil {
+		return 0, NewCatalogError(ErrCodeBadRequest, "assignment must be a numeric id")
+	}
+	return v, nil
+}
+
 func (p *embassyExecutionPort) ListRuns(_ context.Context, assignmentID string) (map[string]any, error) {
-	var want uint64
-	if assignmentID != "" {
-		v, err := strconv.ParseUint(assignmentID, 10, 64)
-		if err != nil {
-			return nil, NewCatalogError(ErrCodeBadRequest, "assignment must be a numeric id")
-		}
-		want = v
+	want, err := parseRunFilter(assignmentID)
+	if err != nil {
+		return nil, err
 	}
 	reports, err := p.store.ListReports(func(r embassy.Report) bool {
 		return want == 0 || uint64(r.AssignmentID) == want
@@ -170,7 +186,7 @@ func (p *embassyExecutionPort) ListRuns(_ context.Context, assignmentID string) 
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"runs": summaries(reports), "assignment": assignmentID, "total": len(reports)}, nil
+	return map[string]any{"runs": summaries(reports), "assignment": assignmentID, "total": len(reports), "executionEnabled": true}, nil
 }
 
 func (p *embassyExecutionPort) GetRun(_ context.Context, runID string) (map[string]any, error) {
@@ -356,19 +372,27 @@ const (
 
 type embassyDeliveryPort struct {
 	outbox  embassy.OutboxPort
+	peers   PeerOutbox
 	inbound InboundReader
 	audit   *MemoryAuditRecorder
 	// retryLimit is keyed by actor; nil disables the per-actor limit.
 	retryLimit *IPRateLimiter
 }
 
-func (p *embassyDeliveryPort) ListOutbox(_ context.Context) (map[string]any, error) {
-	if p.outbox.Store == nil {
-		return nil, NewCatalogError(ErrCodeServiceUnavailable, "report delivery is not configured")
+// ':' is outside the report UID alphabet, so IDs cannot collide across stores.
+const peerEnvelopePrefix = "peer:"
+
+func (p *embassyDeliveryPort) ListOutbox(ctx context.Context) (map[string]any, error) {
+	if p.outbox.Store == nil && p.peers == nil {
+		return nil, ErrServiceUnavailable
 	}
-	reports, err := p.outbox.ListReports("")
-	if err != nil {
-		return nil, err
+	var reports []embassy.Report
+	if p.outbox.Store != nil {
+		var err error
+		reports, err = p.outbox.ListReports("")
+		if err != nil {
+			return nil, err
+		}
 	}
 	envelopes := make([]map[string]any, 0, len(reports))
 	for _, r := range reports {
@@ -380,23 +404,56 @@ func (p *embassyDeliveryPort) ListOutbox(_ context.Context) (map[string]any, err
 		}
 		envelopes = append(envelopes, e)
 	}
+	if p.peers != nil {
+		rows, err := p.peers.PeerDeliveries(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			e := map[string]any{
+				"envelopeId":  peerEnvelopePrefix + strconv.FormatUint(uint64(row.ID), 10),
+				"peerWallet":  row.AggregateID,
+				"status":      row.State,
+				"attempts":    row.Attempts,
+				"maxAttempts": embassyfed.OutboxOptions.MaxAttempts,
+				"startedAt":   row.CreatedAt,
+				"finishedAt":  row.DeliveredAt,
+			}
+			if row.State == models.OutboxStatePending {
+				e["nextAttemptAt"] = row.NextAttemptAt
+			}
+			envelopes = append(envelopes, e)
+		}
+	}
 	return map[string]any{"envelopes": envelopes, "total": len(envelopes)}, nil
 }
 
-// RetryOutbox requeues a dead delivery, the same transition as the admin
-// retry_report tool.
+// RetryOutbox shares rate limiting and audit across both delivery stores.
 func (p *embassyDeliveryPort) RetryOutbox(ctx context.Context, actor, envelopeID string) (map[string]any, error) {
-	if p.outbox.Store == nil {
-		return nil, NewCatalogError(ErrCodeServiceUnavailable, "report delivery is not configured")
+	if p.outbox.Store == nil && p.peers == nil {
+		return nil, ErrServiceUnavailable
 	}
 	if p.retryLimit != nil {
 		if ok, _ := p.retryLimit.Allow("actor:" + strings.ToLower(actor)); !ok {
 			return nil, NewCatalogError(ErrCodeRateLimited, "too many outbox retries; wait before retrying again")
 		}
 	}
-	err := p.outbox.RetryEnvelope(ctx, envelopeID)
+	var err error
+	status := string(embassy.StateReportApproved)
+	if raw, peer := strings.CutPrefix(envelopeID, peerEnvelopePrefix); peer {
+		id, parseErr := strconv.ParseUint(raw, 10, strconv.IntSize)
+		if p.peers == nil || parseErr != nil || id == 0 || strconv.FormatUint(id, 10) != raw {
+			return nil, ErrNotFound
+		}
+		err = p.peers.RetryPeerDelivery(ctx, uint(id))
+		status = models.OutboxStatePending
+	} else if p.outbox.Store != nil {
+		err = p.outbox.RetryEnvelope(ctx, envelopeID)
+	} else {
+		return nil, ErrNotFound
+	}
 	if errors.Is(err, embassyports.ErrNotFound) {
-		return nil, reportNotFound(envelopeID)
+		return nil, ErrNotFound
 	}
 	if errors.Is(err, embassyports.ErrInvalidState) {
 		return nil, NewCatalogError(ErrCodeBadRequest, err.Error())
@@ -407,7 +464,7 @@ func (p *embassyDeliveryPort) RetryOutbox(ctx context.Context, actor, envelopeID
 	if p.audit != nil {
 		p.audit.RecordAudit(ctx, AuditEvent{EventType: embassy.AuditOutboxRetried, Actor: actor, PayloadRefs: map[string]string{"envelope_id": envelopeID}})
 	}
-	return map[string]any{"envelopeId": envelopeID, "status": string(embassy.StateReportApproved)}, nil
+	return map[string]any{"envelopeId": envelopeID, "status": status}, nil
 }
 
 // --- Audit (query side) ---------------------------------------------------------
@@ -620,5 +677,8 @@ func (p *embassyExecutionPort) ListAssignments(context.Context) (map[string]any,
 		return nil, NewCatalogError(ErrCodeServiceUnavailable, "no runner")
 	}
 	rows, err := p.store.LoadAssignments()
-	return map[string]any{"assignments": rows}, err
+	if rows == nil {
+		rows = []embassy.Assignment{}
+	}
+	return map[string]any{"assignments": rows, "executionEnabled": true}, err
 }
