@@ -29,6 +29,9 @@ var openAPISpec []byte
 const (
 	defaultLimit = 50
 	maxLimit     = 500
+
+	defaultLowStock = 3
+	maxLowStock     = 20
 )
 
 func main() {
@@ -99,6 +102,19 @@ func NewHandler(d *Dataset) http.Handler {
 			}
 		}
 		writeJSON(w, 200, map[string]any{"items": items, "total_skus": len(items)})
+	})
+	mux.HandleFunc("GET /stock/low", func(w http.ResponseWriter, r *http.Request) {
+		limit := defaultLowStock
+		if v := r.URL.Query().Get("limit"); v != "" {
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 1 {
+				writeJSON(w, 400, map[string]string{"error": "limit must be an integer >= 1"})
+				return
+			}
+			limit = min(n, maxLowStock)
+		}
+		items := LowStock(d.Stock, limit)
+		writeJSON(w, 200, map[string]any{"as_of": time.Now().Format(time.DateOnly), "items": items, "summary": LowStockSummary(items)})
 	})
 	mux.HandleFunc("GET /shipments", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()

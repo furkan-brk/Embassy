@@ -273,7 +273,7 @@ class NodeBindPanel extends StatefulWidget {
 }
 
 class _NodeBindPanelState extends State<NodeBindPanel> {
-  final _turns = TextEditingController(text: '8');
+  final _turns = TextEditingController(text: '5');
   final _cron = TextEditingController();
   final _title = TextEditingController();
   List<NodeTool>? _tools;

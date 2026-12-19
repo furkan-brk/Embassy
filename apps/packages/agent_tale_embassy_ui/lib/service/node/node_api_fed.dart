@@ -127,6 +127,9 @@ extension NodeFedApi on NodeApi {
         body: {
           ...req.toJson(),
           'agreement_id': draft.agreementId,
+          // Part of the signed terms: left at 0 the node uses its own clock,
+          // and the rebuilt terms no longer match the signature.
+          'valid_from': draft.terms['validFrom'] ?? 0,
           'deadline': draft.deadline,
           'officer_sig': officerSig,
         },

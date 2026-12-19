@@ -2,12 +2,12 @@
   "rapor_tarihi": "2026-12-18",
   "kalemler": [
     {
-      "sku": "SKU-101",
-      "depo": "TUZLA-01",
-      "depo_stogu": 420,
-      "onerilen_sevkiyat": 60,
-      "tahmini_teslim": "2026-12-20"
+      "sku": "SKU-401",
+      "depo": "IZMIR-01",
+      "depo_stogu": 8,
+      "rezerve": 12,
+      "onerilen_sevkiyat": 54
     }
   ],
-  "ozet": "Süt için Kadıköy ve Çankaya'ya sevkiyat önerilir."
+  "ozet": "Stoğu azalan ürünler için sevkiyat önerisi: SKU-401 (IZMIR-01) için 54 birim."
 }
