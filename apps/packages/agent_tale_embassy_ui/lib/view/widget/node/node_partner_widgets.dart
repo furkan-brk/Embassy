@@ -403,8 +403,23 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
 /// Report templates: latest versions, their hash checked here, and the
 /// version editor (Officers).
 class NodeTemplatesPanel extends StatefulWidget {
-  const NodeTemplatesPanel({super.key, required this.canEdit});
+  const NodeTemplatesPanel({
+    super.key,
+    required this.canEdit,
+    this.showCreateButton = true,
+    this.createTrigger,
+    this.onProposeWithTemplate,
+  });
   final bool canEdit;
+
+  /// When false, the parent page header owns the "New template" CTA and
+  /// triggers [_edit] via [createTrigger].
+  final bool showCreateButton;
+  final Listenable? createTrigger;
+
+  /// Optional callback to start a new agreement proposal pre-filled with a
+  /// published template.
+  final ValueChanged<NodeTemplate>? onProposeWithTemplate;
 
   @override
   State<NodeTemplatesPanel> createState() => _NodeTemplatesPanelState();
@@ -412,21 +427,31 @@ class NodeTemplatesPanel extends StatefulWidget {
 
 class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
   List<NodeTemplate>? _list;
-  int _state = 0;
-  final _drafts = <NodeTemplate>[], _archived = <NodeTemplate>[];
-  Future<void> _archive(NodeTemplate item) async {
-    final op = _state == 2 ? 'restore' : 'archived';
-    final result = await NodeScope.of(context).session.api.templateWorkspace({
-      'operation': op,
-      'templateId': item.templateId,
-      'version': item.version,
-    });
-    if (!mounted) return;
-    if (result.ok) {
-      await _load();
-    } else {
-      setState(() => _error = result.error);
+  NodeError? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.createTrigger?.addListener(_onCreateTrigger);
+  }
+
+  @override
+  void didUpdateWidget(NodeTemplatesPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.createTrigger != widget.createTrigger) {
+      oldWidget.createTrigger?.removeListener(_onCreateTrigger);
+      widget.createTrigger?.addListener(_onCreateTrigger);
     }
+  }
+
+  @override
+  void dispose() {
+    widget.createTrigger?.removeListener(_onCreateTrigger);
+    super.dispose();
+  }
+
+  void _onCreateTrigger() {
+    if (widget.canEdit && mounted) _edit();
   }
 
   Future<void> _versions(NodeTemplate item) async {
@@ -438,25 +463,29 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
       setState(() => _error = result.error);
       return;
     }
-    await AppSheet.show<void>(
+    await showNodeModalDialog<void>(
       context,
-      builder: (ctx) => AppSheet(
-        title: item.name,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final version in result.data ?? <NodeTemplate>[])
-              ListRow(
-                title: 'v${version.version} · ${version.name}',
-                subtitle: version.templateHash,
-              ),
-          ],
+      title: item.name,
+      actionsBuilder: (ctx) => [
+        SecondaryButton(
+          label: ctx.l10n.commonClose,
+          size: AppButtonSize.compact,
+          onPressed: () => Navigator.of(ctx).pop(),
         ),
+      ],
+      builder: (_) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final version in result.data ?? <NodeTemplate>[])
+            ListRow(
+              title: 'v${version.version} · ${version.name}',
+              subtitle: version.templateHash,
+            ),
+        ],
       ),
     );
   }
-
-  NodeError? _error;
 
   @override
   void didChangeDependencies() {
@@ -467,18 +496,6 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
   Future<void> _load() async {
     final api = NodeScope.of(context).session.api;
     final r = await api.templates();
-    final workspace = widget.canEdit ? await api.templateWorkspace() : null;
-    if (mounted && workspace?.ok == true) {
-      _drafts.clear();
-      _archived.clear();
-      for (final entry in (workspace?.data?['items'] as List? ?? const [])) {
-        if (entry is Map && entry['definition'] is Map<String, dynamic>) {
-          (entry['state'] == 'draft' ? _drafts : _archived).add(
-            NodeTemplate.fromJson(entry['definition'] as Map<String, dynamic>),
-          );
-        }
-      }
-    }
     if (!mounted) return;
     setState(() {
       _error = r.error;
@@ -488,26 +505,20 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
 
   Future<void> _edit([NodeTemplate? base]) async {
     final scope = NodeScope.of(context);
-    final editor = NodeScope(
-      session: scope.session,
-      routePrefix: scope.routePrefix,
-      events: scope.events,
-      child: NodeTemplateEditor(base: base),
+    final saved = await showNodeModalDialog<NodeTemplate>(
+      context,
+      maxWidth: 1040,
+      scrollable: false,
+      showClose: false,
+      contentPadding: EdgeInsets.zero,
+      builder: (_) => NodeScope(
+        session: scope.session,
+        routePrefix: scope.routePrefix,
+        events: scope.events,
+        child: NodeTemplateEditor(base: base),
+      ),
     );
-    final wide = !AppBreakpoints.isMedium(MediaQuery.sizeOf(context).width);
-    final saved = await (wide
-        ? showAppDialog<NodeTemplate>(
-            context: context,
-            builder: (ctx) => Dialog(
-              child: SizedBox(
-                width: AppBreakpoints.dialogWidth(ctx, max: 1040),
-                child: editor,
-              ),
-            ),
-          )
-        : AppSheet.show<NodeTemplate>(context, builder: (_) => editor));
     if (saved != null && mounted) {
-      _state = saved.version == 0 ? 1 : 0;
       await _load();
     }
   }
@@ -515,33 +526,23 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final list = switch (_state) {
-      1 => _drafts,
-      2 => _archived,
-      _ => _list,
-    };
+    final c = context.colors;
+    final list = _list;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_error != null) EmbassyErrorNote(_error!, onRetry: _load),
-        if (widget.canEdit)
-          AppTabs(
-            tabs: [
-              AppTab(label: embassyText(context, 'Yayında', 'Published')),
-              AppTab(label: embassyText(context, 'Taslaklar', 'Drafts')),
-              AppTab(label: embassyText(context, 'Arşiv', 'Archive')),
-            ],
-            selected: _state,
-            onChanged: (i) => setState(() => _state = i),
-          ),
-        if (widget.canEdit)
-          Align(
-            alignment: Alignment.centerRight,
-            child: SecondaryButton(label: l.embassyTplNew, onPressed: _edit),
-          ),
         ModuleSection(
           label: l.embassyAgrTabTemplates,
           topGap: AppSpacing.x16,
+          trailing: widget.canEdit && widget.showCreateButton
+              ? SecondaryButton(
+                  label: l.embassyTplNew,
+                  icon: LineIconGlyph.plus,
+                  size: AppButtonSize.compact,
+                  onPressed: _edit,
+                )
+              : null,
           child: list == null
               ? const ModuleStateView(
                   kind: ModuleStateKind.loading,
@@ -561,60 +562,46 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
                             child: NodePanel(
                               child: ListRow(
                                 adaptiveTrailing: true,
-                                title: t.name,
+                                title:
+                                    t.name.isNotEmpty ? t.name : t.templateId,
                                 subtitle: [
                                   t.templateId,
-                                  if (_state != 1)
-                                    l.embassyTplVersion(t.version),
+                                  l.embassyTplVersion(t.version),
                                   t.format.toUpperCase(),
-                                  shortAddress(t.templateHash),
+                                  if (t.templateHash.isNotEmpty)
+                                    shortAddress(t.templateHash),
                                 ].join(' · '),
                                 trailing: Wrap(
                                   spacing: AppSpacing.x8,
+                                  runSpacing: AppSpacing.x6,
                                   crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
-                                    if (_state != 1)
-                                      TextLinkButton(
-                                        label: embassyText(
-                                          context,
-                                          'Sürümler',
-                                          'Versions',
-                                        ),
-                                        onPressed: () => _versions(t),
+                                    TextLinkButton(
+                                      label: embassyText(
+                                        context,
+                                        'Sürümler',
+                                        'Versions',
                                       ),
-                                    if (widget.canEdit && _state != 1)
-                                      TextLinkButton(
-                                        label: _state == 2
-                                            ? embassyText(
-                                                context,
-                                                'Geri yükle',
-                                                'Restore',
-                                              )
-                                            : embassyText(
-                                                context,
-                                                'Arşivle',
-                                                'Archive',
-                                              ),
-                                        onPressed: () => _archive(t),
-                                      ),
-                                    if (_state != 1)
-                                      StatusPill(
-                                        label: t.hashVerified
-                                            ? l.embassyTplHashOk
-                                            : l.embassyTplHashBad,
-                                        color: t.hashVerified
-                                            ? context.colors.success
-                                            : context.colors.error,
+                                      onPressed: () => _versions(t),
+                                    ),
+                                    StatusPill(
+                                      label: t.hashVerified
+                                          ? l.embassyTplHashOk
+                                          : l.embassyTplHashBad,
+                                      color:
+                                          t.hashVerified ? c.success : c.error,
+                                    ),
+                                    if (widget.canEdit &&
+                                        widget.onProposeWithTemplate != null)
+                                      SecondaryButton(
+                                        label: l.embassyAgrProposeCta,
+                                        size: AppButtonSize.compact,
+                                        onPressed: () =>
+                                            widget.onProposeWithTemplate!(t),
                                       ),
                                     if (widget.canEdit)
                                       TextLinkButton(
-                                        label: _state == 1
-                                            ? embassyText(
-                                                context,
-                                                'Düzenle',
-                                                'Edit',
-                                              )
-                                            : l.embassyTplNewVersion,
+                                        label: l.embassyTplNewVersion,
                                         onPressed: () => _edit(t),
                                       ),
                                   ],
@@ -804,11 +791,16 @@ class _NodeTemplateEditorState extends State<NodeTemplateEditor> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final editing = widget.base != null;
+    final editingVersion = widget.base != null;
+    final heading = editingVersion ? l.embassyTplNewVersion : l.embassyTplNew;
     final definition = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppTextField(controller: _id, label: l.embassyTplId, enabled: !editing),
+        AppTextField(
+          controller: _id,
+          label: l.embassyTplId,
+          enabled: !editingVersion,
+        ),
         const Gap(AppSpacing.x12),
         AppTextField(controller: _name, label: l.embassyTplName),
         const Gap(AppSpacing.x12),
@@ -860,13 +852,12 @@ class _NodeTemplateEditorState extends State<NodeTemplateEditor> {
         ),
         if (_preview != null)
           SelectableText(_preview!, style: context.type.monoSmall),
+        const Gap(AppSpacing.x10),
         Wrap(
-          spacing: AppSpacing.x12,
+          spacing: AppSpacing.x10,
+          runSpacing: AppSpacing.x8,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            TextLinkButton(
-              label: embassyText(context, 'Taslak kaydet', 'Save draft'),
-              onPressed: _saving ? null : () => _save('draft'),
-            ),
             TextLinkButton(
               label: embassyText(
                 context,
@@ -889,37 +880,51 @@ class _NodeTemplateEditorState extends State<NodeTemplateEditor> {
     );
     return AbsorbPointer(
       absorbing: _saving,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.x20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              editing ? l.embassyTplNewVersion : l.embassyTplNew,
-              style: context.type.h3,
-            ),
-            const Gap(AppSpacing.x16),
-            LayoutBuilder(
-              builder: (context, box) {
-                if (AppBreakpoints.isMedium(
-                  box.maxWidth / MediaQuery.textScalerOf(context).scale(1),
-                )) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [definition, const Gap(AppSpacing.x16), example],
+      child: ColoredBox(
+        color: context.colors.elevated,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.x24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: Text(heading, style: context.type.h3)),
+                  AppIconButton(
+                    icon: LineIconGlyph.close,
+                    tooltip: l.embassyProposeCloseTooltip,
+                    onPressed:
+                        _saving ? null : () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+              const Gap(AppSpacing.x16),
+              LayoutBuilder(
+                builder: (context, box) {
+                  if (AppBreakpoints.isMedium(
+                    box.maxWidth / MediaQuery.textScalerOf(context).scale(1),
+                  )) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        definition,
+                        const Gap(AppSpacing.x16),
+                        example,
+                      ],
+                    );
+                  }
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: definition),
+                      const Gap(AppSpacing.x32),
+                      Expanded(child: example),
+                    ],
                   );
-                }
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: definition),
-                    const Gap(AppSpacing.x32),
-                    Expanded(child: example),
-                  ],
-                );
-              },
-            ),
-          ],
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );

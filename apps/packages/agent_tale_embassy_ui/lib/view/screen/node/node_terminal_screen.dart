@@ -160,25 +160,48 @@ class _Terminal extends State<NodeTerminalScreen> {
         }
       }
       if (!mounted || !s.signedIn || active != s) return;
-      final id = await AppSheet.show<String>(
+      final emptyMessage = retry
+          ? embassyText(
+              context,
+              'Yeniden denenecek başarısız teslimat yok.',
+              'No failed deliveries to retry.',
+            )
+          : embassyText(
+              context,
+              'Çalıştırılacak etkin atama yok.',
+              'No active assignments to run.',
+            );
+      final id = await showNodeModalDialog<String>(
         context,
-        builder: (ctx) => AppSheet(
-          title: label,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (!executionEnabled)
-                InlineNote(ctx.l10n.embassyRunDisabled)
-              else if (available.isEmpty)
-                InlineNote(ctx.l10n.embassyNodeFilteredEmpty),
-              if (executionEnabled)
-                for (final item in available.entries)
-                  ListTile(
-                    title: Text(item.value),
-                    onTap: () => Navigator.of(ctx).pop(item.key),
-                  ),
-            ],
+        title: label,
+        subtitle: s.api.baseUrl,
+        maxWidth: 540,
+        actionsBuilder: (ctx) => [
+          SecondaryButton(
+            label: ctx.l10n.commonClose,
+            size: AppButtonSize.compact,
+            onPressed: () => Navigator.of(ctx).pop(),
           ),
+        ],
+        builder: (ctx) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!executionEnabled)
+              InlineNote(ctx.l10n.embassyRunDisabled)
+            else if (available.isEmpty)
+              InlineNote(emptyMessage)
+            else
+              for (final item in available.entries)
+                ListRow(
+                  title: item.value,
+                  trailing: const LineIcon(
+                    LineIconGlyph.chevronRight,
+                    size: 16,
+                  ),
+                  onTap: () => Navigator.of(ctx).pop(item.key),
+                ),
+          ],
         ),
       );
       if (!mounted || id == null || active != s || !s.signedIn) return;

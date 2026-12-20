@@ -262,6 +262,7 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
             kind: ModuleStateKind.empty,
             eyebrow: l.embassyLjTabInbox,
             message: l.embassyInboxEmpty,
+            showMark: false,
           ),
       ],
     );

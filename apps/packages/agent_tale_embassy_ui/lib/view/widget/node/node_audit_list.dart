@@ -7,6 +7,7 @@ import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../../model/node/node_ops_models.dart';
+import 'node_design.dart';
 import 'node_role_labels.dart';
 
 String _formatAuditTime(DateTime? t) {
@@ -99,18 +100,24 @@ class NodeAuditList extends StatelessWidget {
   }
 }
 
-/// Opens the modal bottom sheet showing an entry's full fields and hash chain.
+/// Opens a centered web modal showing an entry's full fields and hash chain.
 Future<void> showNodeAuditEntrySheet(
   BuildContext context,
   NodeAuditEntry entry, {
   bool isBroken = false,
 }) =>
-    AppSheet.show<void>(
+    showNodeModalDialog<void>(
       context,
-      builder: (ctx) => AppSheet(
-        title: ctx.l10n.embassyAuditDetailTitle(entry.idx),
-        child: NodeAuditEntryDetail(entry: entry, isBroken: isBroken),
-      ),
+      title: context.l10n.embassyAuditDetailTitle(entry.idx),
+      maxWidth: 620,
+      actionsBuilder: (ctx) => [
+        SecondaryButton(
+          label: ctx.l10n.commonClose,
+          size: AppButtonSize.compact,
+          onPressed: () => Navigator.of(ctx).pop(),
+        ),
+      ],
+      builder: (_) => NodeAuditEntryDetail(entry: entry, isBroken: isBroken),
     );
 
 /// Full audit entry inspection view: metadata, payload refs, and hash chain.
@@ -330,4 +337,163 @@ class NodeAuditGrid extends StatelessWidget {
           );
         },
       );
+}
+
+/// Compact dropdown toggle that keeps the audit filter form collapsed by
+/// default across every viewport size until the operator opens it.
+class NodeAuditFilterDropdown extends StatefulWidget {
+  const NodeAuditFilterDropdown({
+    super.key,
+    required this.label,
+    required this.child,
+    this.activeCount = 0,
+    this.summary,
+    this.clearLabel,
+    this.onClear,
+  });
+
+  static const Key triggerKey = ValueKey<String>('node_audit_filters_trigger');
+
+  final String label;
+  final Widget child;
+  final int activeCount;
+  final String? summary;
+  final String? clearLabel;
+  final VoidCallback? onClear;
+
+  @override
+  State<NodeAuditFilterDropdown> createState() =>
+      _NodeAuditFilterDropdownState();
+}
+
+class _NodeAuditFilterDropdownState extends State<NodeAuditFilterDropdown> {
+  bool _open = false;
+
+  void _toggle() => setState(() => _open = !_open);
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final material = MaterialLocalizations.of(context);
+    final hasActive = widget.activeCount > 0;
+
+    final borderColor = _open ? c.primary : (hasActive ? c.gold : c.border);
+    final fillColor = _open ? c.surface : c.card;
+    final iconColor = _open ? c.primary : (hasActive ? c.gold : c.textM);
+
+    final trigger = AnimatedContainer(
+      duration: AppAnimations.fast,
+      constraints: const BoxConstraints(minHeight: AppSizing.filterControl),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.x12,
+        vertical: AppSpacing.x8,
+      ),
+      decoration: BoxDecoration(
+        color: fillColor,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: borderColor),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          LineIcon(LineIconGlyph.filter, size: 15, color: iconColor),
+          const Gap(AppSpacing.x8),
+          Flexible(
+            child: Text(
+              widget.label,
+              style: context.text.labelMedium!.copyWith(
+                color: c.textH,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          if (hasActive) ...[
+            const Gap(AppSpacing.x8),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.x6,
+                vertical: AppSpacing.x2,
+              ),
+              decoration: BoxDecoration(
+                color: c.primary.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+              ),
+              child: Text(
+                widget.activeCount.toString(),
+                style: context.text.labelSmall!.copyWith(
+                  color: c.primaryText,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+          const Gap(AppSpacing.x8),
+          AnimatedRotation(
+            turns: _open ? 0.5 : 0.0,
+            duration: AppAnimations.fast,
+            child: LineIcon(
+              LineIconGlyph.caret,
+              size: 14,
+              color: _open ? c.primary : c.textM,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final semanticHint =
+        _open ? material.expandedIconTapHint : material.collapsedIconTapHint;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: AppSpacing.x12,
+          runSpacing: AppSpacing.x8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Semantics(
+              button: true,
+              expanded: _open,
+              label: '${widget.label} · $semanticHint',
+              onTap: _toggle,
+              excludeSemantics: true,
+              child: Actions(
+                actions: {
+                  ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+                    onInvoke: (_) {
+                      _toggle();
+                      return null;
+                    },
+                  ),
+                },
+                child: AppFocusRing(
+                  key: NodeAuditFilterDropdown.triggerKey,
+                  onTap: _toggle,
+                  child: trigger,
+                ),
+              ),
+            ),
+            if (hasActive && widget.summary != null)
+              Text(widget.summary!, style: context.type.small),
+            if (!_open &&
+                hasActive &&
+                widget.clearLabel != null &&
+                widget.onClear != null)
+              TextLinkButton(
+                label: widget.clearLabel!,
+                onPressed: widget.onClear,
+              ),
+          ],
+        ),
+        if (_open) ...[
+          const Gap(AppSpacing.x12),
+          SectionPanel(
+            padding: const EdgeInsets.all(AppSpacing.x16),
+            child: widget.child,
+          ),
+        ],
+      ],
+    );
+  }
 }

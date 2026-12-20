@@ -1,10 +1,12 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"math/big"
 	"math/rand"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -27,6 +29,48 @@ type Stock struct {
 	Available int    `json:"available"`
 	Reserved  int    `json:"reserved"`
 	Unit      string `json:"unit"`
+}
+
+// SafetyStock is what a warehouse should still hold once every reservation is
+// shipped.
+const SafetyStock = 50
+
+// LowStockItem is a stock row that needs replenishing, with the quantity
+// already worked out: a report agent copies these values, it does not rank or
+// calculate.
+type LowStockItem struct {
+	Stock
+	SuggestedShipment int `json:"suggested_shipment"`
+}
+
+// LowStock returns up to n rows whose unreserved stock is under SafetyStock,
+// lowest first. The suggested shipment covers the reservations and restores
+// SafetyStock.
+func LowStock(rows []Stock, n int) []LowStockItem {
+	sorted := slices.Clone(rows)
+	slices.SortStableFunc(sorted, func(a, b Stock) int {
+		return cmp.Compare(a.Available-a.Reserved, b.Available-b.Reserved)
+	})
+	out := make([]LowStockItem, 0, n)
+	for _, s := range sorted[:min(n, len(sorted))] {
+		if qty := SafetyStock + s.Reserved - s.Available; qty > 0 {
+			out = append(out, LowStockItem{Stock: s, SuggestedShipment: qty})
+		}
+	}
+	return out
+}
+
+// LowStockSummary is the Turkish one-liner for a report: a small local model
+// copies it reliably but garbles a sentence of its own.
+func LowStockSummary(items []LowStockItem) string {
+	if len(items) == 0 {
+		return "Stoğu güvenlik seviyesinin altında ürün yok, sevkiyat önerilmiyor."
+	}
+	parts := make([]string, len(items))
+	for i, x := range items {
+		parts[i] = fmt.Sprintf("%s (%s) için %d birim", x.SKU, x.Warehouse, x.SuggestedShipment)
+	}
+	return "Stoğu azalan ürünler için sevkiyat önerisi: " + strings.Join(parts, ", ") + "."
 }
 
 type Consignee struct {

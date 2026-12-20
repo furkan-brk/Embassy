@@ -213,8 +213,10 @@ class NodeToolTestSheet extends StatefulWidget {
     super.key,
     required this.tool,
     this.embedded = false,
+    this.onClose,
   });
   final NodeTool tool;
+  final VoidCallback? onClose;
 
   /// Inline under the catalogue: no own title, padding or scroll view.
   final bool embedded;
@@ -272,7 +274,25 @@ class _NodeToolTestSheetState extends State<NodeToolTestSheet> {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (!widget.embedded) ...[
-          Text(l.embassyToolTestTitle(t.name), style: context.type.h3),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  l.embassyToolTestTitle(t.name),
+                  style: context.type.h3,
+                ),
+              ),
+              if (widget.onClose != null) ...[
+                const Gap(AppSpacing.x8),
+                AppIconButton(
+                  icon: LineIconGlyph.close,
+                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                  onPressed: widget.onClose,
+                ),
+              ],
+            ],
+          ),
           const Gap(AppSpacing.x8),
         ],
         Text(l.embassyToolTestLede, style: context.type.small),

@@ -423,95 +423,159 @@ class _NodePairDeviceDialogState extends State<NodePairDeviceDialog> {
     final ttlMinutes =
         bundle == null ? 5 : ((bundle.ttlSeconds + 59) ~/ 60).clamp(1, 60);
 
+    Widget qrPane({required double qrSize}) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_error != null) ...[
+              EmbassyErrorNote(_error!),
+              const Gap(AppSpacing.x12),
+            ],
+            if (_loading && bundle == null)
+              const ModuleStateView(
+                kind: ModuleStateKind.loading,
+                eyebrow: '',
+              )
+            else if (bundle != null) ...[
+              Center(
+                child: NodeQrCodePlate(data: bundle.qrUri, size: qrSize),
+              ),
+              const Gap(AppSpacing.x10),
+              Wrap(
+                spacing: AppSpacing.x8,
+                runSpacing: AppSpacing.x6,
+                alignment: WrapAlignment.center,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: StatusPill(
+                      label: l.embassyDevicesExpiresIn(ttlMinutes),
+                      color: c.warning,
+                    ),
+                  ),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: StatusPill(
+                      label: bundle.certSha256.isNotEmpty
+                          ? l.embassyMobCertPinned
+                          : l.embassyMobCertUnpinned,
+                      color: bundle.certSha256.isNotEmpty ? c.success : c.textM,
+                    ),
+                  ),
+                ],
+              ),
+              const Gap(AppSpacing.x12),
+              Wrap(
+                spacing: AppSpacing.x8,
+                runSpacing: AppSpacing.x8,
+                alignment: WrapAlignment.center,
+                children: [
+                  SecondaryButton(
+                    label: _copied
+                        ? l.embassyDevicesCopied
+                        : l.embassyDevicesCopyUri,
+                    icon: _copied ? LineIconGlyph.check : LineIconGlyph.copy,
+                    size: AppButtonSize.compact,
+                    onPressed: () => _copyUri(bundle.qrUri),
+                  ),
+                  SecondaryButton(
+                    label: l.embassyDevicesGenerateNew,
+                    icon: LineIconGlyph.refresh,
+                    size: AppButtonSize.compact,
+                    isLoading: _loading,
+                    onPressed: _loading ? null : _generate,
+                  ),
+                ],
+              ),
+            ],
+          ],
+        );
+
+    Widget detailsPane({required bool boxed}) {
+      final body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (bundle != null && bundle.nodeUrl.isNotEmpty)
+            NodeMobileMetaRow(
+              label: l.embassyMobNodeUrlLabel,
+              value: bundle.nodeUrl,
+              mono: true,
+            ),
+          if (bundle != null && bundle.certSha256.isNotEmpty)
+            NodeMobileMetaRow(
+              label: l.embassyMobCertPinLabel,
+              value: formatCertSha256Preview(bundle.certSha256),
+              mono: true,
+            ),
+          if (bundle != null &&
+              (bundle.nodeUrl.isNotEmpty || bundle.certSha256.isNotEmpty)) ...[
+            const Gap(AppSpacing.x4),
+            Divider(color: c.hairline, height: 1),
+            const Gap(AppSpacing.x12),
+          ],
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 240),
+            child: SingleChildScrollView(
+              child: NodePairedDevicesSection(api: widget.api, compact: true),
+            ),
+          ),
+        ],
+      );
+      if (!boxed) return body;
+      return Container(
+        padding: const EdgeInsets.all(AppSpacing.x14),
+        decoration: BoxDecoration(
+          color: c.bg,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(color: c.hairline),
+        ),
+        child: body,
+      );
+    }
+
     return AppDialog(
       title: l.embassyDevicesDialogTitle,
-      maxWidth: 560,
+      maxWidth: 780,
       content: SizedBox(
-        width: AppBreakpoints.dialogWidth(context, max: 520),
-        height: 480,
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(l.embassyDevicesDialogLede, style: context.type.small),
-              const Gap(AppSpacing.x16),
-              if (_error != null) ...[
-                EmbassyErrorNote(_error!),
-                const Gap(AppSpacing.x12),
-              ],
-              if (_loading && bundle == null)
-                const ModuleStateView(
-                  kind: ModuleStateKind.loading,
-                  eyebrow: '',
-                )
-              else if (bundle != null) ...[
-                Center(child: NodeQrCodePlate(data: bundle.qrUri)),
-                const Gap(AppSpacing.x12),
-                Wrap(
-                  spacing: AppSpacing.x8,
-                  runSpacing: AppSpacing.x8,
-                  alignment: WrapAlignment.center,
+        width: AppBreakpoints.dialogWidth(context, max: 740),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final narrow = AppBreakpoints.isMobile(box.maxWidth);
+            if (narrow) {
+              return SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: StatusPill(
-                        label: l.embassyDevicesExpiresIn(ttlMinutes),
-                        color: c.warning,
-                      ),
-                    ),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: StatusPill(
-                        label: bundle.certSha256.isNotEmpty
-                            ? l.embassyMobCertPinned
-                            : l.embassyMobCertUnpinned,
-                        color:
-                            bundle.certSha256.isNotEmpty ? c.success : c.textM,
-                      ),
-                    ),
+                    Text(l.embassyDevicesDialogLede, style: context.type.small),
+                    const Gap(AppSpacing.x12),
+                    qrPane(qrSize: 156),
+                    const Gap(AppSpacing.x14),
+                    Divider(color: c.hairline, height: 1),
+                    const Gap(AppSpacing.x12),
+                    detailsPane(boxed: false),
                   ],
                 ),
-                const Gap(AppSpacing.x12),
-                NodeMobileMetaRow(
-                  label: l.embassyMobNodeUrlLabel,
-                  value: bundle.nodeUrl,
-                  mono: true,
-                ),
-                if (bundle.certSha256.isNotEmpty)
-                  NodeMobileMetaRow(
-                    label: l.embassyMobCertPinLabel,
-                    value: formatCertSha256Preview(bundle.certSha256),
-                    mono: true,
-                  ),
-                Wrap(
-                  spacing: AppSpacing.x8,
-                  runSpacing: AppSpacing.x8,
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(l.embassyDevicesDialogLede, style: context.type.small),
+                const Gap(AppSpacing.x14),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SecondaryButton(
-                      label: _copied
-                          ? l.embassyDevicesCopied
-                          : l.embassyDevicesCopyUri,
-                      icon: _copied ? LineIconGlyph.check : LineIconGlyph.copy,
-                      size: AppButtonSize.compact,
-                      onPressed: () => _copyUri(bundle.qrUri),
-                    ),
-                    SecondaryButton(
-                      label: l.embassyDevicesGenerateNew,
-                      icon: LineIconGlyph.refresh,
-                      size: AppButtonSize.compact,
-                      isLoading: _loading,
-                      onPressed: _loading ? null : _generate,
-                    ),
+                    Expanded(flex: 5, child: qrPane(qrSize: 164)),
+                    const Gap(AppSpacing.x20),
+                    Expanded(flex: 6, child: detailsPane(boxed: true)),
                   ],
                 ),
               ],
-              const Gap(AppSpacing.x20),
-              Divider(color: c.hairline, height: 1),
-              const Gap(AppSpacing.x16),
-              NodePairedDevicesSection(api: widget.api, compact: true),
-            ],
-          ),
+            );
+          },
         ),
       ),
       actions: [

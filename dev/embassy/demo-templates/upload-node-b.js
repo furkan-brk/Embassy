@@ -23,10 +23,13 @@
       "properties": {
         "rapor_tarihi": {
           "type": "string",
-          "description": "YYYY-AA-GG"
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "YYYY-MM-DD. Copy as_of from get_low_stock"
         },
         "kalemler": {
           "type": "array",
+          "description": "Copy every get_low_stock item in order: sku, depo = warehouse, depo_stogu = available, rezerve = reserved, onerilen_sevkiyat = suggested_shipment",
+          "minItems": 1,
           "maxItems": 20,
           "items": {
             "type": "object",
@@ -35,33 +38,38 @@
               "sku",
               "depo",
               "depo_stogu",
-              "onerilen_sevkiyat",
-              "tahmini_teslim"
+              "rezerve",
+              "onerilen_sevkiyat"
             ],
             "properties": {
               "sku": {
-                "type": "string"
+                "type": "string",
+                "pattern": "^SKU-[0-9]+$"
               },
               "depo": {
-                "type": "string"
+                "type": "string",
+                "minLength": 1
               },
               "depo_stogu": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "rezerve": {
                 "type": "integer",
                 "minimum": 0
               },
               "onerilen_sevkiyat": {
                 "type": "integer",
                 "minimum": 0
-              },
-              "tahmini_teslim": {
-                "type": "string"
               }
             }
           }
         },
         "ozet": {
           "type": "string",
-          "maxLength": 600
+          "minLength": 20,
+          "maxLength": 600,
+          "description": "Copy summary from get_low_stock unchanged"
         }
       }
     },
@@ -69,14 +77,14 @@
       "rapor_tarihi": "2026-12-18",
       "kalemler": [
         {
-          "sku": "SKU-101",
-          "depo": "TUZLA-01",
-          "depo_stogu": 420,
-          "onerilen_sevkiyat": 60,
-          "tahmini_teslim": "2026-12-20"
+          "sku": "SKU-401",
+          "depo": "IZMIR-01",
+          "depo_stogu": 8,
+          "rezerve": 12,
+          "onerilen_sevkiyat": 54
         }
       ],
-      "ozet": "Süt için Kadıköy ve Çankaya'ya sevkiyat önerilir."
+      "ozet": "Stoğu azalan ürünler için sevkiyat önerisi: SKU-401 (IZMIR-01) için 54 birim."
     }
   },
   {

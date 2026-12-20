@@ -39,7 +39,7 @@ func TestImport_WMSSimSpec(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(doc.Tools) != 3 || len(rep.Tools) != 3 {
+	if len(doc.Tools) != 4 || len(rep.Tools) != 4 {
 		t.Fatalf("tools = %v", rep.Tools)
 	}
 	if len(rep.Skipped) != 0 {

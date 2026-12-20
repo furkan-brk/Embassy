@@ -247,4 +247,85 @@ void main() {
       await t.pumpWidget(const SizedBox());
     });
   }
+
+  testWidgets('Terminal retry and run actions open centered web modal dialogs',
+      (t) async {
+    t.view.physicalSize = const Size(1440, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+
+    final api = NodeApi(
+      baseUrl: 'https://node.test',
+      client: MockClient((r) async {
+        return http.Response.bytes(
+          utf8.encode(
+            jsonEncode(
+              switch (r.url.path) {
+                '/api/v1/health' => {'status': 'ok'},
+                '/api/v1/outbox' => {'items': []},
+                '/api/v1/assignments' => {
+                    'executionEnabled': true,
+                    'assignments': [
+                      {'id': 7, 'agent_title': 'Stok Ajanı', 'enabled': true},
+                    ],
+                  },
+                _ => {},
+              },
+            ),
+          ),
+          200,
+          headers: const {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+    )..token = 'tok';
+    final session = NodeSession(api: api)
+      ..roles = {NodeRole.operator}
+      ..address = '0x1234567890abcdef';
+    final stream =
+        NodeEventStream(api: api, opener: (_, __) => const Stream.empty());
+    addTearDown(() {
+      stream.dispose();
+      session.dispose();
+      api.close();
+    });
+
+    await t.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        locale: const Locale('tr'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: NodeScope(
+          session: session,
+          events: stream,
+          child: const NodeTerminalScreen(),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+
+    // Retry delivery -> centered NodeModalDialog (no mobile AppSheet handle)
+    await t.tap(find.text('Teslimatı yeniden dene'));
+    await t.pumpAndSettle();
+    expect(find.byType(NodeModalDialog), findsOneWidget);
+    expect(find.byType(AppSheet), findsNothing);
+    expect(find.byType(AppSheetHandle), findsNothing);
+    expect(
+      find.text('Yeniden denenecek başarısız teslimat yok.'),
+      findsOneWidget,
+    );
+    await t.tap(find.text('Kapat'));
+    await t.pumpAndSettle();
+    expect(find.byType(NodeModalDialog), findsNothing);
+
+    // Run assignment -> centered NodeModalDialog listing active assignment
+    await t.tap(find.text('Atamayı çalıştır'));
+    await t.pumpAndSettle();
+    expect(find.byType(NodeModalDialog), findsOneWidget);
+    expect(find.byType(AppSheetHandle), findsNothing);
+    expect(find.text('Stok Ajanı · #7'), findsOneWidget);
+    await t.tap(find.text('Kapat'));
+    await t.pumpAndSettle();
+    expect(find.byType(NodeModalDialog), findsNothing);
+  });
 }

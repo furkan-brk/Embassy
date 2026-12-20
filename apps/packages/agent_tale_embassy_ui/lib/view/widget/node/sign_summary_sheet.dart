@@ -9,10 +9,11 @@ import '../../../model/node/node_typed_data.dart';
 import '../../../service/node/node_session.dart';
 import '../../../service/node/node_wallet.dart';
 import 'embassy_error_note.dart';
+import 'node_design.dart';
 import 'node_role_labels.dart';
 
-/// Shows the sheet; returns the wallet signature, or null when the user
-/// cancelled / the wallet refused / the digest did not match.
+/// Shows the review-before-signing dialog; returns the wallet signature, or
+/// null when the user cancelled / the wallet refused / the digest did not match.
 Future<String?> signNodeTypedData(
   BuildContext context, {
   required NodeTypedData data,
@@ -23,8 +24,12 @@ Future<String?> signNodeTypedData(
   String? node,
   List<(String, String)> summary = const [],
 }) =>
-    AppSheet.show<String>(
+    showNodeModalDialog<String>(
       context,
+      maxWidth: 580,
+      scrollable: false,
+      showClose: false,
+      contentPadding: EdgeInsets.zero,
       builder: (_) => SignSummarySheet(
         data: data,
         wallet: wallet,
@@ -127,7 +132,24 @@ class _SignSummarySheetState extends State<SignSummarySheet> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(l.embassySignTitle, style: context.type.h3),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(l.embassySignTitle, style: context.type.h3),
+                  ),
+                ),
+                const Gap(AppSpacing.x8),
+                AppIconButton(
+                  icon: LineIconGlyph.close,
+                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                  onPressed:
+                      _busy ? null : () => Navigator.of(context).maybePop(),
+                ),
+              ],
+            ),
             const Gap(AppSpacing.x8),
             Text(l.embassySignLede, style: context.type.small),
             const Gap(AppSpacing.x16),

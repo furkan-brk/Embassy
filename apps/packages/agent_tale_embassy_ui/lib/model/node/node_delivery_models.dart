@@ -180,6 +180,7 @@ class NodeInboundReport {
     this.disputeTx = '',
     this.manualDisputeTx = '',
     this.loreStatus = '',
+    this.summary = '',
     this.receivedAt,
   });
 
@@ -197,6 +198,7 @@ class NodeInboundReport {
   final String disputeTx;
   final String manualDisputeTx;
   final String loreStatus;
+  final String summary;
   final DateTime? receivedAt;
 
   bool get isVerified => status == 'verified';
@@ -252,6 +254,7 @@ class NodeInboundReport {
         disputeTx: disputeTx ?? this.disputeTx,
         manualDisputeTx: manualDisputeTx ?? this.manualDisputeTx,
         loreStatus: loreStatus ?? this.loreStatus,
+        summary: summary,
         receivedAt: receivedAt,
       );
 
@@ -298,6 +301,7 @@ class NodeInboundReport {
         loreStatus: _s(j, 'loreStatus').isNotEmpty
             ? _s(j, 'loreStatus')
             : _s(j, 'lore_status'),
+        summary: _s(j, 'summary').isNotEmpty ? _s(j, 'summary') : _s(j, 'note'),
         receivedAt: _parseTimestamp(j['receivedAt'] ?? j['received_at']),
       );
 }

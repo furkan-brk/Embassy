@@ -137,6 +137,8 @@ GoRouter buildNodeRouter(NodeSession session) => GoRouter(
                 location: path,
                 templatesSelected: path == '/agreements' &&
                     state.uri.queryParameters['tab'] == 'templates',
+                partnersSelected: path == '/agreements' &&
+                    state.uri.queryParameters['tab'] == 'partners',
                 child: child,
               ),
           },

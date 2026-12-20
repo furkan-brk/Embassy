@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -172,6 +173,43 @@ func TestHTTP(t *testing.T) {
 	}
 }
 
+func TestLowStock(t *testing.T) {
+	rows := []Stock{
+		{SKU: "plenty", Available: 800, Reserved: 55},
+		{SKU: "low", Available: 30, Reserved: 19},
+		{SKU: "oversold", Available: 33, Reserved: 53},
+		{SKU: "least", Available: 8, Reserved: 12},
+	}
+	var got []string
+	for _, x := range LowStock(rows, 3) {
+		got = append(got, fmt.Sprint(x.SKU, " ", x.SuggestedShipment))
+	}
+	if want := []string{"oversold 70", "least 54", "low 39"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("LowStock = %v, want %v", got, want)
+	}
+	if rows[0].SKU != "plenty" {
+		t.Fatal("the caller's rows were reordered")
+	}
+	if n := len(LowStock(rows, 99)); n != 3 {
+		t.Fatalf("n past the end → %d rows, want only the 3 that need stock", n)
+	}
+	if got := LowStockSummary(LowStock(rows, 1)); got != "Stoğu azalan ürünler için sevkiyat önerisi: oversold () için 70 birim." {
+		t.Fatalf("summary = %q", got)
+	}
+	if LowStockSummary(nil) == "" {
+		t.Fatal("an empty list still needs a summary")
+	}
+
+	h := NewHandler(mustGen(t, DefaultGenOptions()))
+	code, body := get(t, h, "/stock/low")
+	if code != 200 || len(body["items"].([]any)) != 3 || !regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`).MatchString(body["as_of"].(string)) {
+		t.Fatalf("/stock/low = %d %v", code, body)
+	}
+	if code, _ = get(t, h, "/stock/low?limit=0"); code != 400 {
+		t.Fatalf("limit=0 → %d", code)
+	}
+}
+
 func TestSpecIsOAS31AndMatchesRoutes(t *testing.T) {
 	var spec struct {
 		OpenAPI string                               `json:"openapi"`
@@ -192,7 +230,7 @@ func TestSpecIsOAS31AndMatchesRoutes(t *testing.T) {
 			t.Errorf("spec path %s → %d", path, code)
 		}
 	}
-	if !reflect.DeepEqual(ops, map[string]bool{"get_stock": true, "list_shipments": true, "list_consignees": true}) {
+	if !reflect.DeepEqual(ops, map[string]bool{"get_stock": true, "get_low_stock": true, "list_shipments": true, "list_consignees": true}) {
 		t.Fatalf("operationIds = %v", ops)
 	}
 }

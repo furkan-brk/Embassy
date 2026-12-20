@@ -256,7 +256,7 @@ void main() {
     await frames(t);
     final bindBody = jsonDecode(requests.last.body) as Map;
     expect(bindBody['allowList'], ['get_stock']);
-    expect(bindBody['maxTurns'], 8);
+    expect(bindBody['maxTurns'], 5);
     expect(find.textContaining('did not pass'), findsOneWidget);
     expect(
       find.text(
@@ -366,7 +366,12 @@ void main() {
 
     await t.tap(find.byType(AppDropdown<String>).first);
     await t.pumpAndSettle();
-    await t.tap(find.text('Remote tool').last);
+    await t.tap(
+      find.descendant(
+        of: find.byType(MenuItemButton),
+        matching: find.text('Remote tool'),
+      ),
+    );
     await t.pumpAndSettle();
     expect(ids(), ['job-5']);
 

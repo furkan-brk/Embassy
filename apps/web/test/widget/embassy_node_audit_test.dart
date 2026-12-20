@@ -232,7 +232,7 @@ void main() {
       );
       expect(find.byType(AppTextField), findsNothing);
       expect(t.getBottomLeft(find.text('#1')).dy, lessThan(812));
-      final filters = find.byType(AppIconButton).at(1);
+      final filters = find.byKey(NodeAuditFilterDropdown.triggerKey);
       await t.tap(filters);
       await _frames(t);
       await t.enterText(find.byType(TextField).first, 'login');
@@ -244,6 +244,48 @@ void main() {
       await _frames(t);
       expect(find.text('login'), findsOneWidget);
       expect(result.requests, hasLength(1));
+    });
+
+    testWidgets(
+        'filters dropdown stays collapsed on desktop and shows summary when collapsed',
+        (t) async {
+      final result = await _pumpAudit(
+        t,
+        (_) async => _j({
+          'integrity': 'hash_chained',
+          'entries': [_entryJson(1, type: 'LOGIN')],
+          'total': 1,
+        }),
+        locale: const Locale('tr'),
+        size: const Size(1440, 960),
+      );
+      expect(find.byType(AppTextField), findsNothing);
+      expect(find.text('Filtreler'), findsOneWidget);
+
+      final trigger = find.byKey(NodeAuditFilterDropdown.triggerKey);
+      await t.tap(trigger);
+      await _frames(t);
+      expect(find.byType(AppTextField), findsNWidgets(5));
+
+      await t.enterText(find.byType(TextField).first, 'login');
+      await t.tap(find.widgetWithText(SecondaryButton, 'Filtrele'));
+      await _frames(t);
+      expect(result.requests.last.url.queryParameters['type'], 'LOGIN');
+
+      await t.tap(trigger);
+      await _frames(t);
+      expect(find.byType(AppTextField), findsNothing);
+      expect(find.text('1'), findsOneWidget);
+      expect(find.textContaining('1 etkin filtre'), findsOneWidget);
+      expect(find.text('Temizle'), findsOneWidget);
+
+      await t.tap(find.text('Temizle'));
+      await _frames(t);
+      expect(
+        result.requests.last.url.queryParameters.keys,
+        unorderedEquals(['limit']),
+      );
+      expect(find.textContaining('etkin filtre'), findsNothing);
     });
 
     for (final width in [375.0, 768.0, 1024.0, 1440.0, 1920.0]) {
@@ -271,7 +313,7 @@ void main() {
               );
               expect(find.text('#1'), findsOneWidget);
               if (width == 375 && scale == 2) {
-                await t.tap(find.byType(AppIconButton).at(1));
+                await t.tap(find.byKey(NodeAuditFilterDropdown.triggerKey));
                 await _frames(t);
                 expect(find.byType(AppTextField), findsNWidgets(5));
                 await t.tap(find.byType(AppIconButton).first);
@@ -299,15 +341,13 @@ void main() {
             scale: scale,
             size: Size(width, 1800),
           );
-          if (find.byType(AppTextField).evaluate().isEmpty) {
-            final buttons = find.byType(AppIconButton);
-            await t.tap(buttons.first);
+          if (find.byType(PrimaryButton).evaluate().isEmpty) {
+            await t.tap(find.byType(AppIconButton).first);
             await t.pumpAndSettle();
-            if (find.byType(AppTextField).evaluate().isEmpty) {
-              await t.tap(find.byType(AppIconButton).last);
-              await t.pumpAndSettle();
-            }
           }
+          expect(find.byType(AppTextField), findsNothing);
+          await t.tap(find.byKey(NodeAuditFilterDropdown.triggerKey));
+          await t.pumpAndSettle();
           expect(find.text('Olay türü'), findsOneWidget);
           expect(find.text('Cüzdan adresi'), findsOneWidget);
           expect(find.text('Denetim günlüğü görüntülendi'), findsOneWidget);
@@ -326,7 +366,8 @@ void main() {
             closeTo(t.getCenter(find.text('Temizle')).dy, 1),
           );
           if (width == 375) {
-            expect(first.width, verify.width);
+            expect(first.width, closeTo(t.getRect(fields.at(1)).width, 1));
+            expect(first.width, lessThanOrEqualTo(verify.width));
             expect(first.bottom, lessThan(t.getTopLeft(fields.at(1)).dy));
           }
           if (width >= 1024 && scale == 1) {
@@ -428,6 +469,8 @@ void main() {
           'next_after': 1,
         }),
       );
+      await t.tap(find.byKey(NodeAuditFilterDropdown.triggerKey));
+      await _frames(t);
       final fields = find.byType(AppTextField);
       await t.enterText(fields.at(3), '2026-12-17');
       await t.enterText(fields.at(4), '2026-12-16');
@@ -478,6 +521,11 @@ void main() {
       expect(find.text('#1'), findsOneWidget);
       expect(find.text('#50'), findsNothing);
       await t.scrollUntilVisible(find.text('#50'), 500, scrollable: scroll);
+      await t.scrollUntilVisible(
+        find.text('Load more'),
+        200,
+        scrollable: scroll,
+      );
       await t.ensureVisible(find.text('Load more'));
       await _frames(t);
       await t.tap(find.text('Load more'));
@@ -558,6 +606,9 @@ void main() {
       expect(res.requests.last.url.queryParameters['after'], '2');
 
       // Apply all 4 filters (type, actor, object, from/to date)
+      await t.ensureVisible(find.byKey(NodeAuditFilterDropdown.triggerKey));
+      await t.tap(find.byKey(NodeAuditFilterDropdown.triggerKey));
+      await _frames(t);
       final fields = find.byType(TextField);
       await t.enterText(fields.at(0), 'report_approved');
       await t.enterText(fields.at(1), _officerWallet);

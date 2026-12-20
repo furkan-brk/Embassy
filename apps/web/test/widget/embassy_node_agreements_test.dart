@@ -395,6 +395,70 @@ void main() {
     });
   });
 
+  testWidgets(
+      'agreements status dropdown stays compact and themed inside NodeDesign',
+      (t) async {
+    t.view.physicalSize = const Size(1440, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+
+    final queries = <String>[];
+    final client = MockClient((req) async {
+      queries.add(req.url.queryParameters['status'] ?? '');
+      return http.Response(jsonEncode({'items': []}), 200);
+    });
+    final api = NodeApi(baseUrl: 'https://node.test', client: client)
+      ..token = 'tok';
+    final session = NodeSession(api: api, wallet: _Wallet())
+      ..roles = {NodeRole.operator};
+    final events = NodeEventStream(
+      api: api,
+      opener: (_, __) => const Stream.empty(),
+    );
+    addTearDown(events.dispose);
+    addTearDown(session.dispose);
+
+    await t.pumpWidget(
+      MaterialApp(
+        locale: const Locale('tr'),
+        theme: AppTheme.lightTheme,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: NodeDesign(
+          child: NodeScope(
+            session: session,
+            events: events,
+            child: const NodeAgreementsScreen(),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+
+    final dropdownFinder = find.byType(AppDropdown<String>);
+    expect(dropdownFinder, findsOneWidget);
+    // Empty list under the filter stays quiet without a decorative star mark.
+    expect(find.byType(StateMark), findsNothing);
+    // Must stay compact (<= 240px) rather than stretching across the 1440px viewport.
+    expect(t.getSize(dropdownFinder).width, lessThanOrEqualTo(240));
+
+    await t.tap(dropdownFinder);
+    await t.pumpAndSettle();
+
+    // The themed menu panel matches the compact trigger width.
+    final optionFinder = find.text('Etkin').last;
+    expect(optionFinder, findsOneWidget);
+    final menuItemBox = find.ancestor(
+      of: optionFinder,
+      matching: find.byType(MenuItemButton),
+    );
+    expect(t.getSize(menuItemBox).width, lessThanOrEqualTo(240));
+
+    await t.tap(optionFinder);
+    await t.pumpAndSettle();
+    expect(queries.last, 'active');
+  });
+
   test('decision paths', () async {
     final paths = <String>[];
     final api = NodeApi(
@@ -418,5 +482,669 @@ void main() {
       '/api/v1/agreements/0xab/cancel-request',
       '/api/v1/agreements/0xab/change-request',
     ]);
+  });
+
+  group('E07 Fig 20 / Fig 21 / Review incoming helpers', () {
+    test('fulfilled effectiveStatus and TERMS_MISMATCH decision lock', () {
+      final fulfilled = NodeAgreement.fromJson({
+        ...agreementJson(status: 'active'),
+        'max_runs': 4,
+        'runs_confirmed': 4,
+      });
+      expect(fulfilled.effectiveStatus, 'fulfilled');
+      expect(fulfilled.isFulfilled, isTrue);
+      expect(fulfilled.canRequestCancel, isFalse);
+
+      final mismatched = NodeAgreement.fromJson({
+        ...agreementJson(),
+        'terms_mismatch': 'max_runs differs on chain',
+      });
+      expect(mismatched.hasTermsMismatch, isTrue);
+      expect(
+        [
+          mismatched.canAccept,
+          mismatched.canReject,
+          mismatched.canChangeRequest,
+        ],
+        [false, false, false],
+      );
+
+      final tampered = Map<String, Object?>.of(agreementJson())
+        ..['terms'] = (jsonDecode(_termsJson) as Map<String, dynamic>)
+        ..['terms'];
+      (tampered['terms']! as Map)['maxRuns'] = 99;
+      final tamperedAgr = NodeAgreement.fromJson(tampered);
+      expect(tamperedAgr.hasTermsMismatch, isTrue);
+      expect(
+        [
+          tamperedAgr.canAccept,
+          tamperedAgr.canReject,
+          tamperedAgr.canChangeRequest,
+        ],
+        [false, false, false],
+      );
+    });
+
+    test('explorer URL, ISO date parser, and live termsHash preview', () {
+      expect(
+        monadExplorerTxUrl('0x5e3c7c42'),
+        '$kMonadExplorerBaseUrl/tx/0x5e3c7c42',
+      );
+      expect(monadExplorerTxUrl('   '), isEmpty);
+
+      expect(parseNodeIsoDateEndOfDayUtc('2027-01-31'), isNotNull);
+      expect(parseNodeIsoDateEndOfDayUtc('2027-02-30'), isNull);
+      expect(parseNodeIsoDateEndOfDayUtc('not-a-date'), isNull);
+
+      final h1 = computeDraftTermsHashPreview(
+        requester: '0x1111111111111111111111111111111111111111',
+        provider: '0x2222222222222222222222222222222222222222',
+        templateHash:
+            '0x35178276f234c68dd4a045a9595a931562969bc80cad206d3637b421da80ba68',
+        validUntil: 1797592000,
+        maxRuns: 8,
+        schedule: '0 6 * * 1',
+        conditions: const NodeConditions(),
+      );
+      final h2 = computeDraftTermsHashPreview(
+        requester: '0x1111111111111111111111111111111111111111',
+        provider: '0x2222222222222222222222222222222222222222',
+        templateHash:
+            '0x35178276f234c68dd4a045a9595a931562969bc80cad206d3637b421da80ba68',
+        validUntil: 1797592000,
+        maxRuns: 12,
+        schedule: '0 6 * * 1',
+        conditions: const NodeConditions(),
+      );
+      expect(h1, startsWith('0x'));
+      expect(h1.length, 66);
+      expect(h1, isNot(equals(h2)));
+    });
+  });
+
+  group('E07 Fig 20 / Fig 21 / Incoming Review widget flows', () {
+    final tplMap = jsonDecode(_tplJson) as Map<String, dynamic>;
+    final tplHash = '0x${tplMap['templateHash']}';
+
+    MockClient buildRichClient({
+      List<http.Request>? recorded,
+      bool mismatchIncoming = false,
+    }) {
+      return MockClient((req) async {
+        recorded?.add(req);
+        http.Response j(Object o) => http.Response(jsonEncode(o), 200);
+        if (req.url.path == '/api/v1/agreements' && req.method == 'GET') {
+          return j({
+            'agreements': [
+              {
+                'agreement_id': 'ag-0007',
+                'local_role': 'requester',
+                'status': 'active',
+                'chain_status': 'active',
+                'counterparty_wallet':
+                    '0x2222222222222222222222222222222222222222',
+                'requester_wallet':
+                    '0x1111111111111111111111111111111111111111',
+                'provider_wallet': '0x2222222222222222222222222222222222222222',
+                'template_hash': tplHash,
+                'terms_hash': _termsHash,
+                'valid_from': 1795000000000,
+                'valid_until': 1801439999000,
+                'max_runs': 8,
+                'runs_confirmed': 3,
+                'schedule': 'Mondays 06:00 UTC',
+                'propose_tx':
+                    '0x7c1a000000000000000000000000000000000000000000000000000000000904',
+                'decision_tx':
+                    '0x5e3c000000000000000000000000000000000000000000000000000000007c42',
+                'conditions': {
+                  'localLlmOnly': true,
+                  'humanApproval': true,
+                  'noPii': true,
+                  'maxBytes': 4096,
+                },
+              },
+              {
+                ...agreementJson(),
+                'agreement_id': 'ag-0009',
+                'template_hash': tplHash,
+                'propose_tx':
+                    '0x7c1a000000000000000000000000000000000000000000000000000000000904',
+                if (mismatchIncoming)
+                  'terms_mismatch': 'TERMS_MISMATCH on chain',
+              },
+            ],
+          });
+        }
+        if (req.url.path == '/api/v1/peers') {
+          return j({
+            'peers': [
+              {
+                'wallet': '0x2222222222222222222222222222222222222222',
+                'display_name': 'Kuzey Logistics',
+                'endpoint': 'https://node-b.example',
+                'trust_state': 'trusted',
+              },
+              {
+                'wallet': '0x1111111111111111111111111111111111111111',
+                'display_name': 'NovaRetail Inc.',
+                'endpoint': 'https://node-a.example',
+                'trust_state': 'trusted',
+              },
+            ],
+          });
+        }
+        if (req.url.path == '/api/v1/directory') {
+          return j({
+            'nodes': [
+              {
+                'node': {
+                  'node': '0x1111111111111111111111111111111111111111',
+                  'display_name': 'NovaRetail Inc.',
+                },
+                'self': true,
+              },
+            ],
+          });
+        }
+        if (req.url.path == '/api/v1/templates') {
+          return j({
+            'templates': [tplMap],
+          });
+        }
+        if (req.url.path == '/api/v1/inbound') {
+          return j({
+            'reports': [
+              {
+                'reportId': 'r-0031',
+                'agreementId': 'ag-0007',
+                'status': 'verified',
+                'format': 'json',
+                'summary': 'Week 40 · 48 SKUs',
+                'receivedAt': 1791158400000,
+              },
+              {
+                'reportId': 'r-0029',
+                'agreementId': 'ag-0007',
+                'status': 'disputed',
+                'format': 'json',
+                'summary': 'Hash mismatch on receipt',
+                'receivedAt': 1789948800000,
+              },
+            ],
+          });
+        }
+        if (req.url.path == '/api/v1/agreements/drafts' &&
+            req.method == 'POST') {
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          final draftTerms = <String, dynamic>{
+            'agreementId': _agreementId,
+            'requesterNode': '0x1111111111111111111111111111111111111111',
+            'providerNode': body['provider'],
+            'templateHash': body['template_hash'],
+            'validFrom': 0,
+            'validUntil': body['valid_until'],
+            'maxRuns': body['max_runs'],
+            'schedule': body['schedule'],
+            'conditions': body['conditions'],
+            'version': 1,
+          };
+          final tHash = embassyCanonHash(draftTerms);
+          final td = typedData('ProposeAgreement', _proposeFields, {
+            'agreementId': _agreementId,
+            'requester': '0x1111111111111111111111111111111111111111',
+            'provider': '${body['provider']}',
+            'templateHash': '${body['template_hash']}',
+            'termsHash': tHash,
+            'validUntil': '${body['valid_until']}',
+            'maxRuns': '${body['max_runs']}',
+            'deadline': '1798761600',
+          });
+          return j({
+            'agreement_id': _agreementId,
+            'terms': draftTerms,
+            'terms_hash': tHash,
+            'deadline': 1798761600,
+            'digest': td['digest'],
+            'typed_data': td,
+          });
+        }
+        if (req.url.path == '/api/v1/agreements' && req.method == 'POST') {
+          return j({
+            ...agreementJson(),
+            'agreement_id': _agreementId,
+            'local_role': 'requester',
+          });
+        }
+        if (req.url.path.endsWith('/decision') ||
+            req.url.path.endsWith('/change-request')) {
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          if (body['officer_sig'] == null) {
+            final td = typedData(
+              'AgreementDecision',
+              const [
+                ['agreementId', 'bytes32'],
+                ['termsHash', 'bytes32'],
+                ['decision', 'uint8'],
+                ['deadline', 'uint256'],
+              ],
+              {
+                'agreementId': _agreementId,
+                'termsHash': _termsHash,
+                'decision': '1',
+                'deadline': '1798761600',
+              },
+            );
+            return j({
+              'status': 'signature_required',
+              'deadline': 1798761600,
+              'digest': td['digest'],
+              'typed_data': td,
+            });
+          }
+          return j({
+            ...agreementJson(status: 'active'),
+            'agreement_id': _agreementId,
+          });
+        }
+        return j({});
+      });
+    }
+
+    testWidgets(
+      'Fig 20 renders lifecycle strip, table, right inspector & zero overflow',
+      (t) async {
+        for (final size in const [
+          Size(1440, 960),
+          Size(768, 1024),
+          Size(360, 800),
+        ]) {
+          t.view.physicalSize = size;
+          t.view.devicePixelRatio = 1;
+          addTearDown(t.view.reset);
+
+          final api = NodeApi(
+            baseUrl: 'https://node.test',
+            client: buildRichClient(),
+          )..token = 'tok';
+          final session = NodeSession(api: api, wallet: _Wallet())
+            ..roles = {NodeRole.officer}
+            ..address = '0x9999999999999999999999999999999999999999'
+            ..nodeAddress = '0x1111111111111111111111111111111111111111';
+          final events = NodeEventStream(
+            api: api,
+            opener: (_, __) => const Stream.empty(),
+          );
+          addTearDown(events.dispose);
+          addTearDown(session.dispose);
+
+          await t.pumpWidget(
+            MaterialApp(
+              theme: AppTheme.lightTheme,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: NodeDesign(
+                child: NodeScope(
+                  session: session,
+                  events: events,
+                  child: const NodeAgreementsScreen(),
+                ),
+              ),
+            ),
+          );
+          await t.pumpAndSettle();
+
+          expect(find.text('Cross-company report agreements'), findsOneWidget);
+          expect(find.text('LIFE CYCLE'), findsNothing);
+          expect(find.text('2 agreements'), findsOneWidget);
+          expect(find.text('ON MONAD'), findsOneWidget);
+          expect(find.text('r-0031 verified'), findsOneWidget);
+          expect(find.text('r-0029 disputed'), findsOneWidget);
+          expect(find.text('Cancel by mutual consent'), findsOneWidget);
+          expect(t.takeException(), isNull);
+        }
+      },
+    );
+
+    testWidgets(
+      'Fig 21 4-step Propose modal preserves values on Back and signs draft',
+      (t) async {
+        t.view.physicalSize = const Size(1440, 1000);
+        t.view.devicePixelRatio = 1;
+        addTearDown(t.view.reset);
+
+        final recorded = <http.Request>[];
+        final wallet = _Wallet();
+        final api = NodeApi(
+          baseUrl: 'https://node.test',
+          client: buildRichClient(recorded: recorded),
+        )..token = 'tok';
+        final session = NodeSession(api: api, wallet: wallet)
+          ..roles = {NodeRole.officer}
+          ..address = '0x9999999999999999999999999999999999999999'
+          ..nodeAddress = '0x1111111111111111111111111111111111111111';
+        final events = NodeEventStream(
+          api: api,
+          opener: (_, __) => const Stream.empty(),
+        );
+        addTearDown(events.dispose);
+        addTearDown(session.dispose);
+
+        await t.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: NodeDesign(
+              child: NodeScope(
+                session: session,
+                events: events,
+                child: const NodeAgreementsScreen(),
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+
+        await t.tap(find.text('Propose agreement'));
+        await t.pumpAndSettle();
+
+        expect(find.text('Propose a report agreement'), findsOneWidget);
+        expect(find.text('STEP 1 OF 4 · TEMPLATE'), findsOneWidget);
+
+        await t.tap(find.text('Continue to terms'));
+        await t.pumpAndSettle();
+        expect(find.text('STEP 2 OF 4 · TERMS'), findsOneWidget);
+        expect(find.text('EGRESS PROTECTION'), findsOneWidget);
+        expect(find.text('termsHash · computed'), findsOneWidget);
+
+        // Edit Maximum runs and verify value is preserved across Back → Next.
+        final runsFields = find.byType(TextFormField);
+        await t.enterText(runsFields.at(1), '12');
+        await t.pump();
+
+        await t.tap(find.text('Back'));
+        await t.pumpAndSettle();
+        expect(find.text('STEP 1 OF 4 · TEMPLATE'), findsOneWidget);
+
+        await t.tap(find.text('Continue to terms'));
+        await t.pumpAndSettle();
+        expect(find.text('12'), findsOneWidget);
+
+        // Advance to Step 3 (Review) and sign Step 4.
+        await t.tap(find.text('Continue to review'));
+        await t.pumpAndSettle();
+        expect(find.text('STEP 3 OF 4 · REVIEW'), findsOneWidget);
+        expect(
+          find.text('The terms hash is the hash of these terms'),
+          findsOneWidget,
+        );
+
+        await t.tap(find.text('Sign and propose'));
+        await frames(t);
+        final signWallet = find.text('Sign with wallet');
+        expect(signWallet, findsOneWidget);
+        await t.ensureVisible(signWallet);
+        await t.pump();
+        await t.tap(signWallet);
+        await frames(t);
+
+        final proposePost = recorded.where(
+          (r) => r.method == 'POST' && r.url.path == '/api/v1/agreements',
+        );
+        expect(proposePost, hasLength(1));
+        final body = jsonDecode(proposePost.single.body) as Map;
+        expect(body['max_runs'], 12);
+        expect(body['officer_sig'], '0xofficersig');
+      },
+    );
+
+    testWidgets(
+      'Image 3 Review incoming modal locks buttons on TERMS_MISMATCH and signs valid proposal',
+      (t) async {
+        t.view.physicalSize = const Size(1440, 1000);
+        t.view.devicePixelRatio = 1;
+        addTearDown(t.view.reset);
+
+        // 1) TERMS_MISMATCH disables Accept, Reject, Ask for changes.
+        final mismatched = NodeAgreement.fromJson({
+          ...agreementJson(),
+          'agreement_id': 'ag-0009',
+          'template_hash': tplHash,
+          'propose_tx':
+              '0x7c1a000000000000000000000000000000000000000000000000000000000904',
+          'terms_mismatch': 'TERMS_MISMATCH on chain',
+        });
+
+        final api1 = NodeApi(
+          baseUrl: 'https://node.test',
+          client: buildRichClient(mismatchIncoming: true),
+        )..token = 'tok';
+        final session1 = NodeSession(api: api1, wallet: _Wallet())
+          ..roles = {NodeRole.officer};
+        final events1 = NodeEventStream(
+          api: api1,
+          opener: (_, __) => const Stream.empty(),
+        );
+        addTearDown(events1.dispose);
+        addTearDown(session1.dispose);
+
+        await t.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: NodeDesign(
+              child: NodeScope(
+                session: session1,
+                events: events1,
+                child: Scaffold(
+                  body: SingleChildScrollView(
+                    child: NodeReviewIncomingContent(
+                      agreement: mismatched,
+                      onClose: () {},
+                      onDecided: (_) {},
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+
+        expect(find.text('Review incoming agreement ag-0009'), findsOneWidget);
+        expect(
+          find.textContaining('TERMS_MISMATCH detected'),
+          findsOneWidget,
+        );
+        final acceptBtn = t.widget<PrimaryButton>(
+          find.widgetWithText(PrimaryButton, 'Sign & accept agreement'),
+        );
+        final rejectBtn = t.widget<SecondaryButton>(
+          find.widgetWithText(SecondaryButton, 'Reject'),
+        );
+        final changeBtn = t.widget<SecondaryButton>(
+          find.widgetWithText(SecondaryButton, 'Ask for changes'),
+        );
+        expect(acceptBtn.onPressed, isNull);
+        expect(rejectBtn.onPressed, isNull);
+        expect(changeBtn.onPressed, isNull);
+
+        // 2) Valid incoming proposal: feasibility visible, Ask for changes works,
+        //    and Sign & accept agreement triggers EIP-712 flow.
+        final valid = NodeAgreement.fromJson({
+          ...agreementJson(),
+          'agreement_id': _agreementId,
+          'template_hash': tplHash,
+          'propose_tx':
+              '0x7c1a000000000000000000000000000000000000000000000000000000000904',
+        });
+        NodeAgreement? decidedResult;
+        final wallet2 = _Wallet();
+        final api2 = NodeApi(
+          baseUrl: 'https://node.test',
+          client: buildRichClient(),
+        )..token = 'tok';
+        final session2 = NodeSession(api: api2, wallet: wallet2)
+          ..roles = {NodeRole.officer}
+          ..address = '0x9999999999999999999999999999999999999999';
+        final events2 = NodeEventStream(
+          api: api2,
+          opener: (_, __) => const Stream.empty(),
+        );
+        addTearDown(events2.dispose);
+        addTearDown(session2.dispose);
+
+        await t.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: NodeDesign(
+              child: NodeScope(
+                session: session2,
+                events: events2,
+                child: Scaffold(
+                  body: SingleChildScrollView(
+                    child: NodeReviewIncomingContent(
+                      agreement: valid,
+                      onClose: () {},
+                      onDecided: (u) => decidedResult = u,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+
+        expect(find.text('templateHash matches'), findsOneWidget);
+        expect(find.text('termsHash matches'), findsOneWidget);
+        expect(find.text('Proposal tx found on Monad'), findsOneWidget);
+        expect(find.text('missing tool get_stock'), findsOneWidget);
+
+        await t.tap(find.text('Ask for changes'));
+        await t.pumpAndSettle();
+        expect(find.text('Proposed term changes'), findsOneWidget);
+
+        await t.tap(find.text('Sign & accept agreement'));
+        await frames(t);
+        final signWallet2 = find.text('Sign with wallet');
+        expect(signWallet2, findsOneWidget);
+        await t.ensureVisible(signWallet2);
+        await t.pump();
+        await t.tap(signWallet2);
+        await frames(t);
+
+        expect(decidedResult, isNotNull);
+        expect(decidedResult!.status, 'active');
+        expect(wallet2.signed, isNotNull);
+      },
+    );
+
+    testWidgets(
+      'Templates tab promotes New template to page header CTA without floating duplicate',
+      (t) async {
+        t.view.physicalSize = const Size(1440, 960);
+        t.view.devicePixelRatio = 1;
+        addTearDown(t.view.reset);
+
+        final api = NodeApi(
+          baseUrl: 'https://node.test',
+          client: buildRichClient(),
+        )..token = 'tok';
+        final session = NodeSession(api: api, wallet: _Wallet())
+          ..roles = {NodeRole.officer};
+        final events = NodeEventStream(
+          api: api,
+          opener: (_, __) => const Stream.empty(),
+        );
+        addTearDown(events.dispose);
+        addTearDown(session.dispose);
+
+        await t.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: NodeDesign(
+              child: NodeScope(
+                session: session,
+                events: events,
+                child: const NodeAgreementsScreen(initialTab: 2),
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+
+        expect(
+          find.descendant(
+            of: find.byType(ModulePageHeader),
+            matching: find.text('New template'),
+          ),
+          findsOneWidget,
+        );
+        // Exactly one New template button on screen, and no competing header Propose CTA.
+        expect(find.text('New template'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(ModulePageHeader),
+            matching: find.text('Propose agreement'),
+          ),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
+      'Templates screen hides Published/Drafts/Archive tabs and sidebar hosts Partners',
+      (t) async {
+        t.view.physicalSize = const Size(1440, 1000);
+        t.view.devicePixelRatio = 1;
+        addTearDown(t.view.reset);
+
+        final api = NodeApi(
+          baseUrl: 'https://node.test',
+          client: buildRichClient(),
+        )..token = 'tok';
+        final session = NodeSession(api: api, wallet: _Wallet())
+          ..roles = {NodeRole.operator, NodeRole.officer};
+        final events = NodeEventStream(
+          api: api,
+          opener: (_, __) => const Stream.empty(),
+        );
+        addTearDown(events.dispose);
+        addTearDown(session.dispose);
+
+        await t.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: NodeScope(
+              session: session,
+              events: events,
+              child: const NodeShell(
+                location: '/agreements',
+                templatesSelected: true,
+                child: NodeAgreementsScreen(initialTab: 2),
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+
+        expect(find.text('Report templates'), findsOneWidget);
+        expect(find.text('Published'), findsNothing);
+        expect(find.text('Drafts'), findsNothing);
+        expect(find.text('Archive'), findsNothing);
+        // Desktop sidebar includes Partners and suppresses redundant page tabs.
+        expect(find.text('Partners'), findsOneWidget);
+        expect(find.byType(AppTabs), findsNothing);
+      },
+    );
   });
 }

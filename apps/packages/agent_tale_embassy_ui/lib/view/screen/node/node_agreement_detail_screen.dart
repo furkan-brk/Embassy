@@ -9,6 +9,7 @@ import '../../../model/node/node_models.dart';
 import '../../../service/node/node_api_fed.dart';
 import '../../../service/node/node_event_stream.dart';
 import '../../widget/node/embassy_error_note.dart';
+import '../../widget/node/node_agreement_dialogs.dart';
 import '../../widget/node/node_agreement_widgets.dart';
 import '../../widget/node/node_role_labels.dart';
 import '../../widget/node/node_run_widgets.dart';
@@ -106,6 +107,38 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
         NodeScope.of(context).session.roles.contains(NodeRole.officer);
     if (!officer) return const [];
     final l = context.l10n;
+    if (a.isProvider && a.chainProposed && a.hasTermsMismatch) {
+      return [
+        ModuleSection(
+          label: l.embassyAgrDecide,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              InlineNote(l.embassyReviewHashMismatchLock, tone: NoteTone.error),
+              const Gap(AppSpacing.x12),
+              Wrap(
+                spacing: AppSpacing.x12,
+                runSpacing: AppSpacing.x8,
+                children: [
+                  PrimaryButton(
+                    label: nodeDecisionLabel(context, 'accept'),
+                    onPressed: null,
+                  ),
+                  SecondaryButton(
+                    label: nodeDecisionLabel(context, 'reject'),
+                    onPressed: null,
+                  ),
+                  SecondaryButton(
+                    label: nodeDecisionLabel(context, 'change_request'),
+                    onPressed: null,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ];
+    }
     final decisions = [
       if (a.canAccept) 'accept',
       if (a.canReject) 'reject',
@@ -146,6 +179,23 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
                       isLoading: _busy == d,
                       onPressed: _busy.isEmpty ? () => _decide(d) : null,
                     ),
+                if (a.isProvider && a.chainProposed)
+                  TextLinkButton(
+                    label: l.embassyAgrReviewDecide,
+                    onPressed: _busy.isEmpty
+                        ? () async {
+                            final updated = await showNodeReviewIncomingDialog(
+                              context,
+                              agreement: a,
+                            );
+                            if (!mounted || updated == null) return;
+                            setState(() {
+                              _a = updated;
+                              _done = true;
+                            });
+                          }
+                        : null,
+                  ),
               ],
             ),
           ],
@@ -252,8 +302,23 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
                         : nodeAgreementStatusLabel(context, a.chainStatus),
                   ),
                 ),
-                for (final tx in [a.proposeTx, a.decisionTx, a.cancelTx])
-                  if (tx.isNotEmpty) (l.embassyAgrTx, SelectableText(tx)),
+                if (a.proposeTx.isNotEmpty)
+                  (
+                    l.embassyAgrTxProposed,
+                    NodeAgreementTxLink(txHash: a.proposeTx),
+                  ),
+                if (a.decisionTx.isNotEmpty)
+                  (
+                    a.effectiveStatus == 'rejected'
+                        ? l.embassyAgrTxDecision
+                        : l.embassyAgrTxAccepted,
+                    NodeAgreementTxLink(txHash: a.decisionTx),
+                  ),
+                if (a.cancelTx.isNotEmpty)
+                  (
+                    l.embassyAgrTxCancelled,
+                    NodeAgreementTxLink(txHash: a.cancelTx),
+                  ),
               ],
             ),
           ),

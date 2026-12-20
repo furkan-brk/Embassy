@@ -503,14 +503,25 @@ void main() {
         );
         await t.pumpAndSettle();
 
-        // Click "Pair mobile device" on Officer approvals screen.
-        await t.tap(find.text('Pair mobile device'));
+        // "Pair mobile device" sits cleanly in the page header action bar.
+        final pairButton = find.descendant(
+          of: find.byType(ModulePageHeader),
+          matching: find.text('Pair mobile device'),
+        );
+        expect(pairButton, findsOneWidget);
+        await t.tap(pairButton);
         await t.pumpAndSettle();
 
         expect(backend.requests, contains('POST /api/v1/devices/pair/code'));
         expect(backend.requests, contains('GET /api/v1/devices'));
         expect(find.byType(NodeQrCodePlate), findsOneWidget);
         expect(find.text('Pixel 8 Officer'), findsOneWidget);
+        // QR code, paired devices, and Close fit completely inside viewport
+        // on desktop without scrolling.
+        final qrRect = t.getRect(find.byType(NodeQrCodePlate));
+        final closeRect = t.getRect(find.text('Close'));
+        expect(qrRect.top, greaterThanOrEqualTo(0));
+        expect(closeRect.bottom, lessThanOrEqualTo(900));
         expect(
           find.byWidgetPredicate((w) => w is StatusPill && w.label == 'Active'),
           findsOneWidget,

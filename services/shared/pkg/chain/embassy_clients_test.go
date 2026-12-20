@@ -47,6 +47,7 @@ type fakeCall struct {
 	from  common.Address
 	input []byte
 	block string
+	gas   hexutil.Uint64 // 0 = the call carried no gas cap
 }
 
 func (f *embassyFakeRPC) handler(w http.ResponseWriter, r *http.Request) {
@@ -77,6 +78,7 @@ func (f *embassyFakeRPC) handler(w http.ResponseWriter, r *http.Request) {
 			From  common.Address `json:"from"`
 			Input hexutil.Bytes  `json:"input"`
 			Data  hexutil.Bytes  `json:"data"`
+			Gas   hexutil.Uint64 `json:"gas"`
 		}
 		_ = json.Unmarshal(req.Params[0], &msg)
 		input := msg.Input
@@ -87,7 +89,7 @@ func (f *embassyFakeRPC) handler(w http.ResponseWriter, r *http.Request) {
 		if len(req.Params) > 1 {
 			_ = json.Unmarshal(req.Params[1], &block)
 		}
-		f.calls = append(f.calls, fakeCall{from: msg.From, input: input, block: block})
+		f.calls = append(f.calls, fakeCall{from: msg.From, input: input, block: block, gas: msg.Gas})
 		if f.callErrNoData {
 			fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"error":{"code":-32000,"message":"upstream unavailable"}}`, req.ID)
 			return

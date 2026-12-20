@@ -50,6 +50,71 @@
         }
       }
     },
+    "/stock/low": {
+      "get": {
+        "operationId": "get_low_stock",
+        "summary": "List the items that most need replenishing, lowest unreserved stock first, with the suggested shipment quantity already calculated",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "How many items (default 3, max 20)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Items to replenish",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "as_of": {
+                      "type": "string",
+                      "format": "date",
+                      "description": "Date of the stock figures"
+                    },
+                    "summary": {
+                      "type": "string",
+                      "description": "One-sentence Turkish summary of the items"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/Stock"
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "suggested_shipment"
+                            ],
+                            "properties": {
+                              "suggested_shipment": {
+                                "type": "integer",
+                                "description": "Units that cover the reservations and restore the safety stock"
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid limit"
+          }
+        }
+      }
+    },
     "/shipments": {
       "get": {
         "operationId": "list_shipments",

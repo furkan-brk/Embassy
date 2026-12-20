@@ -373,10 +373,13 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
               ],
             ),
           ),
-          NodeExpandableSection(
-            initiallyOpen: false,
-            compactOnly: true,
+          const Gap(AppSpacing.x20),
+          NodeAuditFilterDropdown(
             label: l.embassyAuditFilters,
+            activeCount: filters.length,
+            summary: filters.isEmpty ? null : summary,
+            clearLabel: l.embassyAuditClearFilters,
+            onClear: _loading || _exporting ? null : _clearFilters,
             child: NodeAuditGrid(
               children: [
                 for (final (controller, label) in [
@@ -426,13 +429,10 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
               ],
             ),
           ),
-          if (filters.isNotEmpty)
-            Text(
-              summary,
-              style: context.type.small,
-            ),
-          if (pending && _filterError.isEmpty)
+          if (pending && _filterError.isEmpty) ...[
+            const Gap(AppSpacing.x12),
             InlineNote(l.embassyAuditPending, tone: NoteTone.info),
+          ],
           if (_filterError.isNotEmpty) ...[
             const Gap(AppSpacing.x8),
             InlineNote(_filterError, tone: NoteTone.warn),
@@ -483,6 +483,7 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
               message: filters.isEmpty
                   ? l.embassyDashNoActivity
                   : l.embassyNodeFilteredEmpty,
+              showMark: false,
             ),
         ],
       ),

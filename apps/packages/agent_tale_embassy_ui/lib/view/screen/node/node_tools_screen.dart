@@ -10,6 +10,7 @@ import '../../../model/node/node_models.dart';
 import '../../../model/node/node_ops_models.dart';
 import '../../../service/node/node_api_ops.dart';
 import '../../widget/node/embassy_error_note.dart';
+import '../../widget/node/node_design.dart';
 import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_scope.dart';
 import '../../widget/node/node_table.dart';
@@ -183,13 +184,20 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
       return;
     }
     final scope = NodeScope.of(context);
-    AppSheet.show<void>(
+    showNodeModalDialog<void>(
       context,
-      builder: (_) => NodeScope(
+      maxWidth: 620,
+      scrollable: false,
+      showClose: false,
+      contentPadding: EdgeInsets.zero,
+      builder: (ctx) => NodeScope(
         session: scope.session,
         routePrefix: scope.routePrefix,
         events: scope.events,
-        child: NodeToolTestSheet(tool: t),
+        child: NodeToolTestSheet(
+          tool: t,
+          onClose: () => Navigator.of(ctx).pop(),
+        ),
       ),
     );
   }
@@ -564,6 +572,7 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
                                 kind: ModuleStateKind.empty,
                                 eyebrow: l.embassyNodeNavTools,
                                 message: l.embassyToolEmpty,
+                                showMark: false,
                               )
                             : Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,

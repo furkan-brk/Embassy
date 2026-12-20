@@ -264,16 +264,92 @@ class NodeConditions {
       );
 }
 
+/// Base URL of the Monad testnet block explorer for agreement tx links.
+/// Configurable at build time via `--dart-define=MONAD_EXPLORER_URL=...`.
+const kMonadExplorerBaseUrl = String.fromEnvironment(
+  'MONAD_EXPLORER_URL',
+  defaultValue: 'https://testnet.monadexplorer.com',
+);
+
+/// Builds a Monad explorer transaction URL for [txHash], or empty string if
+/// [txHash] is blank.
+String monadExplorerTxUrl(String txHash) {
+  final clean = txHash.trim();
+  if (clean.isEmpty) return '';
+  final base = kMonadExplorerBaseUrl.endsWith('/')
+      ? kMonadExplorerBaseUrl.substring(0, kMonadExplorerBaseUrl.length - 1)
+      : kMonadExplorerBaseUrl;
+  return '$base/tx/${Uri.encodeComponent(clean)}';
+}
+
+/// Formats [d] as `YYYY-MM-DD` (local calendar date), or `—` when null.
+String formatNodeIsoDate(DateTime? d) {
+  if (d == null) return '—';
+  final local = d.toLocal();
+  final y = local.year.toString().padLeft(4, '0');
+  final m = local.month.toString().padLeft(2, '0');
+  final day = local.day.toString().padLeft(2, '0');
+  return '$y-$m-$day';
+}
+
+/// Formats [d] as `MM-DD` (local calendar date) for compact event timelines.
+String formatNodeShortMonthDay(DateTime? d) {
+  if (d == null) return '—';
+  final local = d.toLocal();
+  final m = local.month.toString().padLeft(2, '0');
+  final day = local.day.toString().padLeft(2, '0');
+  return '$m-$day';
+}
+
+/// Formats [d] as `YYYY-MM-DD HH:MM UTC`, or `—` when null.
+String formatNodeUtcTimestamp(DateTime? d) {
+  if (d == null) return '—';
+  final utc = d.toUtc();
+  final y = utc.year.toString().padLeft(4, '0');
+  final m = utc.month.toString().padLeft(2, '0');
+  final day = utc.day.toString().padLeft(2, '0');
+  final h = utc.hour.toString().padLeft(2, '0');
+  final min = utc.minute.toString().padLeft(2, '0');
+  return '$y-$m-$day $h:$min UTC';
+}
+
+/// Computes a deterministic client-side preview of `termsHash` matching the
+/// canonical JCS payload structure before the node mints an agreement ID.
+String computeDraftTermsHashPreview({
+  required String requester,
+  required String provider,
+  required String templateHash,
+  required int validUntil,
+  required int maxRuns,
+  required String schedule,
+  required NodeConditions conditions,
+}) =>
+    embassyCanonHash({
+      'requesterNode': requester.trim().toLowerCase(),
+      'providerNode': provider.trim().toLowerCase(),
+      'templateHash': templateHash.trim().toLowerCase(),
+      'validUntil': validUntil,
+      'maxRuns': maxRuns,
+      'schedule': schedule.trim(),
+      'conditions': conditions.toJson(),
+      'version': 1,
+    });
+
 /// Agreement states (embassyports AgreementStatus).
 const kAgreementStatuses = [
   'proposed',
   'active',
+  'fulfilled',
   'rejected',
   'cancelled',
   'expired',
 ];
 
-DateTime? _ms(int v) => v <= 0 ? null : DateTime.fromMillisecondsSinceEpoch(v);
+DateTime? _ms(int v) {
+  if (v <= 0) return null;
+  final ms = v < 100000000000 ? v * 1000 : v;
+  return DateTime.fromMillisecondsSinceEpoch(ms);
+}
 
 /// `AgreementView`.
 class NodeAgreement {
@@ -282,13 +358,20 @@ class NodeAgreement {
     required this.localRole,
     required this.status,
     this.counterparty = '',
+    this.counterpartyName = '',
     this.requester = '',
+    this.requesterName = '',
     this.provider = '',
+    this.providerName = '',
     this.templateHash = '',
+    this.templateName = '',
+    this.templateVersion = 0,
+    this.templateFormat = '',
     this.termsHash = '',
     this.terms,
     this.validFrom,
     this.validUntil,
+    this.proposedAt,
     this.maxRuns = 0,
     this.runsApproved = 0,
     this.runsConfirmed = 0,
@@ -312,13 +395,20 @@ class NodeAgreement {
   final String localRole;
   final String status;
   final String counterparty;
+  final String counterpartyName;
   final String requester;
+  final String requesterName;
   final String provider;
+  final String providerName;
   final String templateHash;
+  final String templateName;
+  final int templateVersion;
+  final String templateFormat;
   final String termsHash;
   final Object? terms;
   final DateTime? validFrom;
   final DateTime? validUntil;
+  final DateTime? proposedAt;
   final int maxRuns;
   final int runsApproved;
   final int runsConfirmed;
@@ -345,11 +435,34 @@ class NodeAgreement {
   bool get chainActive =>
       (chainStatus.isEmpty ? status : chainStatus) == 'active';
 
-  bool get canAccept => isProvider && chainProposed && termsMismatch.isEmpty;
-  bool get canReject => isProvider && chainProposed;
-  bool get canChangeRequest => isProvider && chainProposed;
+  /// Canonical UI lifecycle status: treats exhausted run limits on active
+  /// agreements as `fulfilled` (Fig 20 lifecycle).
+  String get effectiveStatus {
+    final raw = chainStatus.isNotEmpty ? chainStatus : status;
+    if (raw == 'fulfilled') return 'fulfilled';
+    if (raw == 'active' && maxRuns > 0 && runsConfirmed >= maxRuns) {
+      return 'fulfilled';
+    }
+    return raw;
+  }
+
+  bool get isFulfilled => effectiveStatus == 'fulfilled';
+
+  /// True when either the node flagged a `TERMS_MISMATCH` or local JCS hash
+  /// recomputation disagreed with `termsHash`. Disables all incoming decisions.
+  bool get hasTermsMismatch =>
+      termsMismatch.isNotEmpty || (terms != null && !termsVerified);
+
+  bool get canAccept => isProvider && chainProposed && !hasTermsMismatch;
+  bool get canReject => isProvider && chainProposed && !hasTermsMismatch;
+  bool get canChangeRequest => isProvider && chainProposed && !hasTermsMismatch;
   bool get canWithdraw => isRequester && chainProposed;
-  bool get canRequestCancel => chainActive;
+  bool get canRequestCancel => chainActive && !isFulfilled;
+
+  /// Primary on-chain transaction hash to surface in the table row.
+  String get latestTx => cancelTx.isNotEmpty
+      ? cancelTx
+      : (decisionTx.isNotEmpty ? decisionTx : proposeTx);
 
   /// SHA-256(JCS(terms)) computed here equals the agreed terms hash.
   bool get termsVerified =>
@@ -360,13 +473,22 @@ class NodeAgreement {
         localRole: _s(j, 'local_role'),
         status: _s(j, 'status').toLowerCase(),
         counterparty: _s(j, 'counterparty_wallet').toLowerCase(),
+        counterpartyName: _s(j, 'counterparty_name'),
         requester: _s(j, 'requester_wallet').toLowerCase(),
+        requesterName: _s(j, 'requester_name'),
         provider: _s(j, 'provider_wallet').toLowerCase(),
+        providerName: _s(j, 'provider_name'),
         templateHash: _s(j, 'template_hash'),
+        templateName: _s(j, 'template_name'),
+        templateVersion: _i(j, 'template_version'),
+        templateFormat: _s(j, 'template_format'),
         termsHash: _s(j, 'terms_hash'),
         terms: j['terms'],
         validFrom: _ms(_i(j, 'valid_from')),
         validUntil: _ms(_i(j, 'valid_until')),
+        proposedAt: _ms(
+          _i(j, 'proposed_at') > 0 ? _i(j, 'proposed_at') : _i(j, 'created_at'),
+        ),
         maxRuns: _i(j, 'max_runs'),
         runsApproved: _i(j, 'runs_approved'),
         runsConfirmed: _i(j, 'runs_confirmed'),
