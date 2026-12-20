@@ -206,8 +206,9 @@ Map<String, dynamic>? parseToolArgs(String text) {
 /// Test call of one tool with operator-supplied arguments; the node masks
 /// and truncates the preview.
 class NodeToolTestSheet extends StatefulWidget {
-  const NodeToolTestSheet({super.key, required this.tool});
+  const NodeToolTestSheet({super.key, required this.tool, this.onClose});
   final NodeTool tool;
+  final VoidCallback? onClose;
 
   @override
   State<NodeToolTestSheet> createState() => _NodeToolTestSheetState();
@@ -264,7 +265,26 @@ class _NodeToolTestSheetState extends State<NodeToolTestSheet> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(l.embassyToolTestTitle(t.name), style: context.type.h3),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    l.embassyToolTestTitle(t.name),
+                    style: context.type.h3,
+                  ),
+                ),
+                if (widget.onClose != null) ...[
+                  const Gap(AppSpacing.x8),
+                  AppIconButton(
+                    icon: LineIconGlyph.close,
+                    tooltip:
+                        MaterialLocalizations.of(context).closeButtonTooltip,
+                    onPressed: widget.onClose,
+                  ),
+                ],
+              ],
+            ),
             const Gap(AppSpacing.x8),
             Text(l.embassyToolTestLede, style: context.type.small),
             if (schema.isNotEmpty) ...[

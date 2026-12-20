@@ -739,5 +739,51 @@ void main() {
         expect(errors, isEmpty, reason: 'Errors on ${cfg.label}: $errors');
       });
     }
+
+    testWidgets('header subtitle updates dynamically for each active tab',
+        (t) async {
+      await _pumpLinksJobs(
+        t,
+        (req) async {
+          if (req.url.path == '/api/v1/links') {
+            return _j({'self': _selfWallet, 'links': <Object>[]});
+          }
+          if (req.url.path == '/api/v1/jobs') {
+            return _j({'jobs': <Object>[]});
+          }
+          if (req.url.path == '/api/v1/policies') {
+            return _j({'policies': <Object>[]});
+          }
+          return _j({});
+        },
+        roles: const {NodeRole.operator, NodeRole.officer},
+        locale: const Locale('tr'),
+      );
+
+      expect(find.textContaining('araç paylaşım bağlantıları'), findsOneWidget);
+      expect(find.text('Araç çağrıları'), findsOneWidget);
+      expect(find.text('Uzak işler'), findsNothing);
+
+      await t.tap(find.text('Araç çağrıları'));
+      await t.pumpAndSettle();
+      expect(
+        find.textContaining('izinli araçları buradan çağırın'),
+        findsOneWidget,
+      );
+
+      await t.tap(find.text('İş onayları'));
+      await t.pumpAndSettle();
+      expect(
+        find.textContaining('araç çalıştırma isteklerini inceleyip'),
+        findsOneWidget,
+      );
+
+      await t.tap(find.text('Politikalar'));
+      await t.pumpAndSettle();
+      expect(
+        find.textContaining('otomatik onay veya engelleme kuralları'),
+        findsOneWidget,
+      );
+    });
   });
 }

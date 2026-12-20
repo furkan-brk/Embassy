@@ -1,7 +1,195 @@
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
+import '../../../tokens/node_theme.dart';
+
 export '../../../tokens/node_theme.dart';
+
+/// Opens a centered, web-native modal dialog with the Embassy surface,
+/// hairline frame, optional header/close button, and scrollable content
+/// instead of a mobile-style bottom sheet.
+Future<T?> showNodeModalDialog<T>(
+  BuildContext context, {
+  String? title,
+  String? subtitle,
+  required WidgetBuilder builder,
+  List<Widget> Function(BuildContext context)? actionsBuilder,
+  double maxWidth = AppSizing.sheetMax,
+  bool scrollable = true,
+  bool showClose = true,
+  bool barrierDismissible = true,
+  EdgeInsetsGeometry? contentPadding,
+}) {
+  return showAppDialog<T>(
+    context: context,
+    barrierDismissible: barrierDismissible,
+    builder: (ctx) => NodeModalDialog(
+      title: title,
+      subtitle: subtitle,
+      maxWidth: maxWidth,
+      scrollable: scrollable,
+      showClose: showClose,
+      contentPadding: contentPadding,
+      actionsBuilder: actionsBuilder,
+      child: Builder(builder: builder),
+    ),
+  );
+}
+
+/// Centered, web-native modal dialog frame for Embassy node screens.
+class NodeModalDialog extends StatelessWidget {
+  const NodeModalDialog({
+    super.key,
+    required this.child,
+    this.title,
+    this.subtitle,
+    this.actionsBuilder,
+    this.maxWidth = AppSizing.sheetMax,
+    this.scrollable = true,
+    this.showClose = true,
+    this.contentPadding,
+  });
+
+  final Widget child;
+  final String? title;
+  final String? subtitle;
+  final List<Widget> Function(BuildContext context)? actionsBuilder;
+  final double maxWidth;
+  final bool scrollable;
+  final bool showClose;
+  final EdgeInsetsGeometry? contentPadding;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasHeader = title != null || subtitle != null || showClose;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxW = AppBreakpoints.dialogWidth(context, max: maxWidth);
+        final maxH = constraints.maxHeight * 0.85;
+        return Dialog(
+          backgroundColor: AppColors.transparent,
+          surfaceTintColor: AppColors.transparent,
+          elevation: 0,
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.x16,
+            vertical: AppSpacing.x24,
+          ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxW, maxHeight: maxH),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.xl),
+              child: NodeDesign(
+                child: Builder(
+                  builder: (innerCtx) {
+                    final c = innerCtx.colors;
+                    final actions = actionsBuilder?.call(innerCtx) ?? const [];
+                    return DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: c.elevated,
+                        borderRadius: BorderRadius.circular(AppRadius.xl),
+                        border: Border.all(color: c.border),
+                        boxShadow: AppShadows.lg(innerCtx),
+                      ),
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (hasHeader) ...[
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  AppSpacing.x24,
+                                  AppSpacing.x20,
+                                  AppSpacing.x16,
+                                  AppSpacing.x12,
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          if (title != null)
+                                            Semantics(
+                                              header: true,
+                                              child: Text(
+                                                title!,
+                                                style: innerCtx.type.h3,
+                                              ),
+                                            ),
+                                          if (subtitle != null) ...[
+                                            const Gap(AppSpacing.x4),
+                                            Text(
+                                              subtitle!,
+                                              style: innerCtx.type.monoSmall
+                                                  .copyWith(color: c.textM),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                    if (showClose) ...[
+                                      const Gap(AppSpacing.x8),
+                                      AppIconButton(
+                                        icon: LineIconGlyph.close,
+                                        tooltip:
+                                            MaterialLocalizations.of(innerCtx)
+                                                .closeButtonTooltip,
+                                        onPressed: () =>
+                                            Navigator.of(innerCtx).maybePop(),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              const HairlineRule(),
+                            ],
+                            Flexible(
+                              child: scrollable
+                                  ? SingleChildScrollView(
+                                      padding: contentPadding ??
+                                          const EdgeInsets.all(AppSpacing.x24),
+                                      child: child,
+                                    )
+                                  : Padding(
+                                      padding:
+                                          contentPadding ?? EdgeInsets.zero,
+                                      child: child,
+                                    ),
+                            ),
+                            if (actions.isNotEmpty) ...[
+                              const HairlineRule(),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.x24,
+                                  vertical: AppSpacing.x12,
+                                ),
+                                child: Wrap(
+                                  alignment: WrapAlignment.end,
+                                  spacing: AppSpacing.x8,
+                                  runSpacing: AppSpacing.x8,
+                                  children: actions,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
 
 class NodePanel extends StatelessWidget {
   const NodePanel({

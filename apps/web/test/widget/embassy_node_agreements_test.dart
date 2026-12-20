@@ -795,7 +795,7 @@ void main() {
           await t.pumpAndSettle();
 
           expect(find.text('Cross-company report agreements'), findsOneWidget);
-          expect(find.text('LIFE CYCLE'), findsOneWidget);
+          expect(find.text('LIFE CYCLE'), findsNothing);
           expect(find.text('2 agreements'), findsOneWidget);
           expect(find.text('ON MONAD'), findsOneWidget);
           expect(find.text('r-0031 verified'), findsOneWidget);
@@ -1100,49 +1100,18 @@ void main() {
     );
 
     testWidgets(
-      'Templates Drafts tab opens draft editor to publish into Published',
+      'Templates screen hides Published/Drafts/Archive tabs and sidebar hosts Partners',
       (t) async {
         t.view.physicalSize = const Size(1440, 1000);
         t.view.devicePixelRatio = 1;
         addTearDown(t.view.reset);
 
-        var published = false;
-        final client = MockClient((req) async {
-          http.Response j(Object o) => http.Response(jsonEncode(o), 200);
-          if (req.url.path == '/api/v1/templates/workspace' &&
-              req.method == 'GET') {
-            return j({
-              'items': [
-                if (!published)
-                  {
-                    'state': 'draft',
-                    'definition': {
-                      'templateId': 'sla-draft',
-                      'version': 0,
-                      'name': 'Supplier SLA Draft',
-                      'format': 'json',
-                      'maxBytes': 4096,
-                    },
-                  },
-              ],
-            });
-          }
-          if (req.url.path == '/api/v1/templates' && req.method == 'POST') {
-            published = true;
-            return j(tplMap);
-          }
-          if (req.url.path == '/api/v1/templates' && req.method == 'GET') {
-            return j({
-              'templates': [tplMap],
-            });
-          }
-          return j({});
-        });
-
-        final api = NodeApi(baseUrl: 'https://node.test', client: client)
-          ..token = 'tok';
+        final api = NodeApi(
+          baseUrl: 'https://node.test',
+          client: buildRichClient(),
+        )..token = 'tok';
         final session = NodeSession(api: api, wallet: _Wallet())
-          ..roles = {NodeRole.officer};
+          ..roles = {NodeRole.operator, NodeRole.officer};
         final events = NodeEventStream(
           api: api,
           opener: (_, __) => const Stream.empty(),
@@ -1155,11 +1124,13 @@ void main() {
             theme: AppTheme.lightTheme,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: NodeDesign(
-              child: NodeScope(
-                session: session,
-                events: events,
-                child: const NodeAgreementsScreen(initialTab: 2),
+            home: NodeScope(
+              session: session,
+              events: events,
+              child: const NodeShell(
+                location: '/agreements',
+                templatesSelected: true,
+                child: NodeAgreementsScreen(initialTab: 2),
               ),
             ),
           ),
@@ -1167,18 +1138,12 @@ void main() {
         await t.pumpAndSettle();
 
         expect(find.text('Report templates'), findsOneWidget);
-        await t.tap(find.text('Drafts'));
-        await t.pumpAndSettle();
-
-        expect(find.text('Supplier SLA Draft'), findsOneWidget);
-        await t.tap(find.text('Edit & publish'));
-        await t.pumpAndSettle();
-
-        expect(find.text('Edit & publish draft'), findsOneWidget);
-        await t.tap(find.text('Publish'));
-        await t.pumpAndSettle();
-
-        expect(published, isTrue);
+        expect(find.text('Published'), findsNothing);
+        expect(find.text('Drafts'), findsNothing);
+        expect(find.text('Archive'), findsNothing);
+        // Desktop sidebar includes Partners and suppresses redundant page tabs.
+        expect(find.text('Partners'), findsOneWidget);
+        expect(find.byType(AppTabs), findsNothing);
       },
     );
   });

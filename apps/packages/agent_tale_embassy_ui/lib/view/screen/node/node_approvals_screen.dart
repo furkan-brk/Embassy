@@ -193,15 +193,26 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
                     color: page.total > 0 ? c.warning : c.success,
                   ),
                 ),
+              if (widget.showPairDeviceAction)
+                SecondaryButton(
+                  label: l.embassyDevicesPairButton,
+                  icon: LineIconGlyph.link,
+                  size: AppButtonSize.compact,
+                  onPressed: () => NodePairDeviceDialog.show(
+                    context,
+                    api: NodeScope.of(context).session.api,
+                  ),
+                ),
               SecondaryButton(
                 label: l.embassyAppRefresh,
                 icon: LineIconGlyph.refresh,
+                size: AppButtonSize.compact,
                 isLoading: _loading && page != null,
                 onPressed: _loading ? null : () => _load(_currentPage),
               ),
             ],
           ),
-          if (widget.showPairDeviceAction)
+          if (widget.showPairDeviceAction) ...[
             AppTabs(
               tabs: [
                 AppTab(label: embassyText(context, 'Bekleyen', 'Pending')),
@@ -214,22 +225,6 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
                 _page = null;
                 _selectPage(1);
               },
-            ),
-          if (widget.showPairDeviceAction) ...[
-            Wrap(
-              spacing: AppSpacing.x8,
-              runSpacing: AppSpacing.x8,
-              children: [
-                SecondaryButton(
-                  label: l.embassyDevicesPairButton,
-                  icon: LineIconGlyph.link,
-                  size: AppButtonSize.compact,
-                  onPressed: () => NodePairDeviceDialog.show(
-                    context,
-                    api: NodeScope.of(context).session.api,
-                  ),
-                ),
-              ],
             ),
             const Gap(AppSpacing.x12),
           ],

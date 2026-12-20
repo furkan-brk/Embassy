@@ -1011,6 +1011,14 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
     final isOperator = roles.contains(NodeRole.operator);
     final isOfficer = roles.contains(NodeRole.officer);
 
+    final activeTab = _tab == 3 && !isOperator ? 2 : _tab;
+    final tabSubtitle = switch (activeTab) {
+      0 => l.embassyLjSubtitleLinks,
+      1 => l.embassyLjSubtitleJobs,
+      3 => l.embassyLjSubtitlePolicies,
+      _ => l.embassyLjSubtitleInbox,
+    };
+
     return ModulePage(
       slivers: switch (_tab) {
         0 => _buildLinksTab(context, isOperator),
@@ -1024,7 +1032,7 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
           ModulePageHeader(
             eyebrow: l.embassyNodeAppTitle,
             title: l.embassyNodeNavLinksJobs,
-            subtitle: l.embassyLjLede,
+            subtitle: tabSubtitle,
           ),
           ValueListenableBuilder<int?>(
             valueListenable: NodeScope.of(context).session.pendingJobCount,
@@ -1039,7 +1047,7 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
                 ),
                 if (isOperator) AppTab(label: l.embassyTabPolicies),
               ],
-              selected: _tab == 3 && !isOperator ? 2 : _tab,
+              selected: activeTab,
               onChanged: (i) {
                 setState(() => _tab = i);
                 _loadActiveJobs();

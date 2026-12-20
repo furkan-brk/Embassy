@@ -94,6 +94,7 @@ export 'view/widget/node/node_agreement_widgets.dart';
 export 'view/widget/node/node_approval_widgets.dart';
 export 'view/widget/node/node_audit_list.dart';
 export 'view/widget/node/node_delivery_widgets.dart';
+export 'view/widget/node/node_design.dart';
 export 'view/widget/node/node_devices_widgets.dart';
 export 'view/widget/node/node_links_jobs_widgets.dart';
 export 'view/widget/node/node_live_status.dart';

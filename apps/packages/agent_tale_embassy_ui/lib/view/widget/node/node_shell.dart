@@ -52,6 +52,7 @@ String nodePageLabel(BuildContext context, String path) {
     '/tools' => l.embassyNodeNavTools,
     '/approvals' => l.embassyNodeNavApprovals,
     '/agreements?tab=templates' => l.embassyAgrTabTemplates,
+    '/agreements?tab=partners' => l.embassyAgrTabPartners,
     '/agreements' => l.embassyNodeNavAgreements,
     '/runs' => l.embassyNodeNavRuns,
     '/delivery' => l.embassyNodeNavDelivery,
@@ -77,9 +78,11 @@ class NodeShell extends StatefulWidget {
     required this.child,
     this.trailing,
     this.templatesSelected = false,
+    this.partnersSelected = false,
   });
   final String location;
   final bool templatesSelected;
+  final bool partnersSelected;
   final Widget child;
   final Widget? trailing;
 
@@ -169,12 +172,16 @@ class _NodeShellState extends State<NodeShell> {
     final side =
         scope.routePrefix.isEmpty && AppBreakpoints.isDesktop(available);
     const templates = '/agreements?tab=templates';
+    const partners = '/agreements?tab=partners';
     final current = selected < 0 ? '/dashboard' : pages[selected].path;
-    final active = widget.templatesSelected && current == '/agreements'
-        ? templates
+    final active = current == '/agreements'
+        ? (widget.templatesSelected
+            ? templates
+            : (widget.partnersSelected ? partners : current))
         : current;
-    bool visible(String path) =>
-        pages.any((p) => p.path == (path == templates ? '/agreements' : path));
+    String norm(String path) =>
+        path == templates || path == partners ? '/agreements' : path;
+    bool visible(String path) => pages.any((p) => p.path == norm(path));
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -330,6 +337,7 @@ class _NodeShellState extends State<NodeShell> {
       (
         embassyText(context, 'Federasyon ve denetim', 'Federation & audit'),
         {
+          partners: LineIconGlyph.guilds,
           '/links-jobs': LineIconGlyph.network,
           '/audit': LineIconGlyph.history,
           '/terminal': LineIconGlyph.terminal,
@@ -393,7 +401,7 @@ class _NodeShellState extends State<NodeShell> {
                     padding: const EdgeInsets.all(AppSpacing.x12),
                     children: [
                       for (final (name, items) in groups)
-                        if (pages.any((p) => items.containsKey(p.path))) ...[
+                        if (items.keys.any(visible)) ...[
                           if (name.isNotEmpty)
                             Padding(
                               padding: const EdgeInsets.fromLTRB(

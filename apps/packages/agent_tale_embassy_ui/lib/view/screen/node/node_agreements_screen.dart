@@ -276,8 +276,6 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Gap(AppSpacing.x16),
-        const NodeAgreementLifecycleBar(),
         if (_actionError != null) ...[
           const Gap(AppSpacing.x12),
           EmbassyErrorNote(_actionError!),
@@ -332,8 +330,8 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
           embassyText(context, 'Rapor şablonları', 'Report templates'),
           embassyText(
             context,
-            'Anlaşmalarda kullanılan JSON Schema ve CSV şablonlarını taslak olarak hazırlayın, yayınlayın veya arşivleyin.',
-            'Draft, validate, publish, or archive the JSON Schema and CSV templates used in report agreements.',
+            'Anlaşmalarda kullanılan JSON Schema ve CSV şablonlarını oluşturun, doğrulayın ve yönetin.',
+            'Create, validate, and manage the JSON Schema and CSV templates used in report agreements.',
           ),
         ),
       _ => (l.embassyAgrHeroTitle, l.embassyAgrHeroSubtitle),
@@ -345,52 +343,64 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
             2 => (l.embassyTplNew, () => _newTemplateTrigger.value++),
             _ => (null, null),
           };
-    return ModulePage(
-      maxWidth: AppSizing.pageMaxWide,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ModulePageHeader(
-            eyebrow: l.embassyAgrEyebrow,
-            title: title,
-            subtitle: subtitle,
-            ctaLabel: ctaLabel,
-            onCta: onCta,
-          ),
-          const Gap(AppSpacing.x12),
-          AppTabs(
-            revealSelected: true,
-            tabs: [
-              AppTab(label: l.embassyAgrTabAgreements),
-              AppTab(label: l.embassyAgrTabPartners),
-              AppTab(label: l.embassyAgrTabTemplates),
+    final routePrefix = NodeScope.of(context).routePrefix;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final available =
+            box.maxWidth / MediaQuery.textScalerOf(context).scale(1);
+        final inDesktopSidebar =
+            routePrefix.isEmpty && AppBreakpoints.isDesktop(available);
+        return ModulePage(
+          maxWidth: AppSizing.pageMaxWide,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ModulePageHeader(
+                eyebrow: l.embassyAgrEyebrow,
+                title: title,
+                subtitle: subtitle,
+                ctaLabel: ctaLabel,
+                onCta: onCta,
+              ),
+              if (!inDesktopSidebar) ...[
+                const Gap(AppSpacing.x12),
+                AppTabs(
+                  revealSelected: true,
+                  tabs: [
+                    AppTab(label: l.embassyAgrTabAgreements),
+                    AppTab(label: l.embassyAgrTabPartners),
+                    AppTab(label: l.embassyAgrTabTemplates),
+                  ],
+                  selected: _tab,
+                  onChanged: (i) {
+                    setState(() => _tab = i);
+                    context.selectNodeList('/agreements', {
+                      'tab': const ['', 'partners', 'templates'][i],
+                      'status': _status,
+                    });
+                  },
+                ),
+              ],
+              switch (_tab) {
+                1 => NodePartnersPanel(
+                    canManage: roles.contains(NodeRole.operator),
+                  ),
+                2 => NodeTemplatesPanel(
+                    canEdit: officer,
+                    showCreateButton: false,
+                    createTrigger: _newTemplateTrigger,
+                    onProposeWithTemplate: officer
+                        ? (tpl) => _openProposeModal(
+                              initialTemplateHash: tpl.templateHash,
+                            )
+                        : null,
+                  ),
+                _ => _agreementsBody(context, officer: officer),
+              },
             ],
-            selected: _tab,
-            onChanged: (i) {
-              setState(() => _tab = i);
-              context.selectNodeList('/agreements', {
-                'tab': const ['', 'partners', 'templates'][i],
-                'status': _status,
-              });
-            },
           ),
-          switch (_tab) {
-            1 => NodePartnersPanel(
-                canManage: roles.contains(NodeRole.operator),
-              ),
-            2 => NodeTemplatesPanel(
-                canEdit: officer,
-                showCreateButton: false,
-                createTrigger: _newTemplateTrigger,
-                onProposeWithTemplate: officer
-                    ? (tpl) =>
-                        _openProposeModal(initialTemplateHash: tpl.templateHash)
-                    : null,
-              ),
-            _ => _agreementsBody(context, officer: officer),
-          },
-        ],
-      ),
+        );
+      },
     );
   }
 }
