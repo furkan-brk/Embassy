@@ -263,7 +263,7 @@ class _NodeChatState extends State<NodeChat> {
             Row(
               children: [
                 Expanded(
-                  child: Text('Dungeon Master', style: context.type.h3),
+                  child: Text(l.assistantTitle, style: context.type.h3),
                 ),
                 AppIconButton(
                   icon: LineIconGlyph.close,
@@ -277,7 +277,10 @@ class _NodeChatState extends State<NodeChat> {
             ),
             Text(s.api.baseUrl, style: context.type.monoSmall),
             Text(
-              '${shortAddress(s.address ?? '')} · ${nodeRolesLabel(context, s.roles)}',
+              [
+                shortAddress(s.address ?? ''),
+                nodeRolesLabel(context, s.roles),
+              ].join(' · '),
               style: context.type.small,
             ),
             const Divider(),
@@ -368,18 +371,18 @@ class _NodeChatState extends State<NodeChat> {
                         style: context.type.label,
                       ),
                       SelectableText(
-                        '${s.api.baseUrl}\n${s.address}',
+                        [s.api.baseUrl, s.address ?? ''].join('\n'),
                         style: context.type.monoSmall,
                       ),
                       for (final (i, a) in plan.indexed) ...[
                         const Divider(),
                         Text(
-                          '${i + 1}. ${a.title(context)}',
+                          ['${i + 1}.', a.title(context)].join(' '),
                           style: context.type.label,
                         ),
                         for (final entry in a.args.entries)
                           SelectableText(
-                            '${entry.key} · ${jsonEncode(entry.value)}',
+                            [entry.key, jsonEncode(entry.value)].join(' · '),
                             style: context.type.monoSmall,
                           ),
                         Wrap(

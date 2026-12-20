@@ -30,6 +30,10 @@ type openAICompatProvider struct {
 	model     string
 	apiKey    string
 	http      *http.Client
+	// reasoningEffort is sent as "reasoning_effort" when set. Only local
+	// models get it (EMBASSY_LLM_REASONING_EFFORT); "none" turns off the
+	// thinking pass of models such as Qwen 3.5 on Ollama.
+	reasoningEffort string
 }
 
 // ErrNoBaseURL is returned when an OpenAI-compatible provider is requested
@@ -217,6 +221,9 @@ func (p *openAICompatProvider) doCall(ctx context.Context, model string, msgs []
 	}
 	if p.maxTokens > 0 {
 		body["max_tokens"] = p.maxTokens
+	}
+	if p.reasoningEffort != "" {
+		body["reasoning_effort"] = p.reasoningEffort
 	}
 	if len(tools) > 0 {
 		body["tools"] = toOpenAITools(tools)

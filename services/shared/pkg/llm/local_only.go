@@ -106,7 +106,19 @@ func newLocalText(endpoint, model, apiKey string, dockerAliases bool) (*LocalTex
 		},
 	}
 	client := &http.Client{Timeout: openAITimeout, Transport: tr, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	return &LocalText{p: &openAICompatProvider{baseURL: base, model: model, apiKey: strings.TrimSpace(apiKey), http: client}}, nil
+	return &LocalText{p: &openAICompatProvider{baseURL: base, model: model, apiKey: strings.TrimSpace(apiKey), http: client, reasoningEffort: localReasoningEffort()}}, nil
+}
+
+// localReasoningEffort reads EMBASSY_LLM_REASONING_EFFORT (or
+// LLM_REASONING_EFFORT). Unset or unknown values send nothing, so models
+// keep their own default.
+func localReasoningEffort() string {
+	switch v := strings.ToLower(firstEnv("LLM_REASONING_EFFORT", "EMBASSY_LLM_REASONING_EFFORT")); v {
+	case "none", "minimal", "low", "medium", "high":
+		return v
+	default:
+		return ""
+	}
 }
 
 func localModelIP(ip netip.Addr) bool {
@@ -155,7 +167,7 @@ func (m *LocalText) CompleteConversation(ctx context.Context, system string, tur
 // CompleteManaged performs one bounded call at the fixed local endpoint. The
 // caller owns tool authorization and accounts for each invocation.
 func (m *LocalText) CompleteManaged(ctx context.Context, system string, turns []Message, tools []Tool, maxTokens int) (*Response, error) {
-	provider := openAICompatProvider{baseURL: m.p.baseURL, model: m.p.model, apiKey: m.p.apiKey, http: m.p.http, maxTokens: maxTokens}
+	provider := openAICompatProvider{baseURL: m.p.baseURL, model: m.p.model, apiKey: m.p.apiKey, http: m.p.http, maxTokens: maxTokens, reasoningEffort: m.p.reasoningEffort}
 	messages := append([]Message{TextMessage("system", system)}, turns...)
 	result, _, _, err := provider.doCall(ctx, provider.model, messages, tools, nil)
 	if err != nil || result == nil || (len(tools) == 0 && len(result.ToolUses()) > 0) ||
