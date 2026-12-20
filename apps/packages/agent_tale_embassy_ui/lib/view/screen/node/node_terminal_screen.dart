@@ -111,6 +111,7 @@ class _Terminal extends State<NodeTerminalScreen> {
   }
 
   Future<void> _connect(NodeSession s) async {
+    NodeScope.of(context).terminalTarget?.value = (s, sessions[s]!);
     setState(() {
       active = s;
       error = null;
@@ -305,6 +306,7 @@ class _Terminal extends State<NodeTerminalScreen> {
                 ],
               ),
               onTap: () => setState(() {
+                NodeScope.of(context).terminalTarget?.value = (s, sessions[s]!);
                 active = s;
                 error = null;
               }),

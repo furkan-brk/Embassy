@@ -13,6 +13,30 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+func TestInboundPreviewRoute(t *testing.T) {
+	_, resolver, auth, audit := buildTestRoleFixture(t, false)
+	router := NewDashboardRouter(RouterConfig{Auth: auth, Resolver: resolver, Audit: audit})
+	for _, tc := range []struct {
+		role   Role
+		wallet string
+		status int
+	}{
+		{RoleOfficer, testOfficerWallet, 200},
+		{RoleOperator, testAdminWallet, 403},
+		{RoleAuditor, testAuditorWallet, 403},
+	} {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/inbound/r-1/preview", nil)
+		req = req.WithContext(WithAuthClaims(req.Context(), &AuthClaims{
+			Wallet: tc.wallet, Role: string(tc.role), NodeAddr: testNodeOperatorWallet,
+		}))
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != tc.status || (rec.Code == 200 && rec.Header().Get("Cache-Control") != "no-store") {
+			t.Fatalf("preview %s: %d %v %s", tc.role, rec.Code, rec.Header(), rec.Body)
+		}
+	}
+}
+
 func TestPendingJobRoute(t *testing.T) {
 	_, resolver, auth, audit := buildTestRoleFixture(t, false)
 	router := NewDashboardRouter(RouterConfig{Auth: auth, Resolver: resolver, Audit: audit})
@@ -56,9 +80,10 @@ func TestPendingJobRoute(t *testing.T) {
 func TestRouter_AllDashboardEndpointsWorkWithContractFirstMocks(t *testing.T) {
 	_, resolver, auth, audit := buildTestRoleFixture(t, false)
 	router := NewDashboardRouter(RouterConfig{
-		Auth:     auth,
-		Resolver: resolver,
-		Audit:    audit,
+		Assistant: chatStub(func(string, string) string { return `{"reply":"ok"}` }),
+		Auth:      auth,
+		Resolver:  resolver,
+		Audit:     audit,
 	})
 
 	for _, perm := range DefaultRouteMatrix {
@@ -95,6 +120,9 @@ func TestRouter_AllDashboardEndpointsWorkWithContractFirstMocks(t *testing.T) {
 
 		t.Run(perm.Method+"_"+perm.Pattern, func(t *testing.T) {
 			payload := `{"name":"demo","decision":"accept","device_id":"demo-dev-01"}`
+			if perm.Pattern == chatPath {
+				payload = `{"message":"Hello"}`
+			}
 			if strings.HasPrefix(perm.Pattern, "/api/v1/links-v2") {
 				payload = `{"tools":["erp/find"],"decision":"accept","terms":{"v":2,"callsPerHour":60,"validUntil":2000000000}}`
 			}

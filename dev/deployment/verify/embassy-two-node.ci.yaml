@@ -3,6 +3,11 @@
 # tiny model instead of downloading Phi-3.5 (≈2 GB). The demo's health and
 # wiring are what CI checks; model quality is not.
 services:
+  ollama-a:
+    environment:
+      - LOCAL_AI_MODE=ollama
+      - OLLAMA_PULL_MODEL=all-minilm
+    mem_limit: 2g
   ollama:
     environment:
       - LOCAL_AI_MODE=ollama

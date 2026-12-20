@@ -7,6 +7,7 @@ import '../../../model/node/node_links_jobs_models.dart';
 import '../../../model/node/node_models.dart';
 import '../../../service/node/node_event_stream.dart';
 import '../../../service/node/node_session.dart';
+import 'node_chat.dart';
 import 'node_design.dart';
 import 'node_link_terms.dart';
 import 'node_live_status.dart';
@@ -91,6 +92,17 @@ class NodeShell extends StatefulWidget {
 }
 
 class _NodeShellState extends State<NodeShell> {
+  final _target = ValueNotifier<ChatTarget?>(null);
+  bool _chatOpen = false;
+
+  @override
+  void didUpdateWidget(NodeShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.location != widget.location) {
+      _target.value = null;
+    }
+  }
+
   NodeLiveRefresher? _live;
   NodeSession? _session;
   NodeEventStream? _events;
@@ -127,6 +139,7 @@ class _NodeShellState extends State<NodeShell> {
 
   @override
   void dispose() {
+    _target.dispose();
     _live?.cancel();
     super.dispose();
   }
@@ -136,10 +149,70 @@ class _NodeShellState extends State<NodeShell> {
     return NodeDesign(
       child: Builder(
         builder: (context) => LayoutBuilder(
-          builder: (context, b) => _layout(
-            context,
-            b.maxWidth / MediaQuery.textScalerOf(context).scale(1),
-          ),
+          builder: (context, b) {
+            final scope = NodeScope.of(context);
+            final width =
+                b.maxWidth / MediaQuery.textScalerOf(context).scale(1);
+            final docked = AppBreakpoints.isDesktop(width);
+            final space = docked && _chatOpen ? AppSizing.assistantPanel : 0.0;
+            return Stack(
+              children: [
+                Positioned.fill(
+                  right: space,
+                  child: NodeScope(
+                    session: scope.session,
+                    events: scope.events,
+                    routePrefix: scope.routePrefix,
+                    terminalTarget: _target,
+                    child: ExcludeFocus(
+                      excluding: _chatOpen && !docked,
+                      child: _layout(context, width - space),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 0,
+                  bottom: 0,
+                  right: 0,
+                  width: docked ? AppSizing.assistantPanel : b.maxWidth,
+                  child: Visibility(
+                    visible: _chatOpen,
+                    maintainState: true,
+                    child: ValueListenableBuilder<ChatTarget?>(
+                      valueListenable: _target,
+                      builder: (context, target, _) {
+                        final (session, events) =
+                            target ?? (scope.session, scope.events);
+                        return NodeScope(
+                          session: session,
+                          events: events,
+                          routePrefix: scope.routePrefix,
+                          child: Builder(
+                            builder: (context) {
+                              final current = NodeScope.of(context).session;
+                              return NodeChat(
+                                key: ValueKey(
+                                  (
+                                    current,
+                                    current.address,
+                                    current.chatGeneration,
+                                    Object.hashAllUnordered(current.roles)
+                                  ),
+                                ),
+                                location: widget.location,
+                                onClose: () =>
+                                    setState(() => _chatOpen = false),
+                              );
+                            },
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -230,6 +303,12 @@ class _NodeShellState extends State<NodeShell> {
                         else
                           NodeLiveStatus(stream: scope.events),
                         const Gap(AppSpacing.x8),
+                        AppIconButton(
+                          icon: LineIconGlyph.chat,
+                          tooltip: 'Dungeon Master',
+                          onPressed: () =>
+                              setState(() => _chatOpen = !_chatOpen),
+                        ),
                         if (compact) ...[
                           if (trailing != null) Flexible(child: trailing),
                           AppIconButton(
@@ -313,7 +392,10 @@ class _NodeShellState extends State<NodeShell> {
         Expanded(child: child),
       ],
     );
-    if (!side) return body;
+    // Keep the terminal and its active session mounted when docking chat
+    // changes the available width across the navigation breakpoint.
+    final content = Expanded(key: const ValueKey('node-body'), child: body);
+    if (!side) return Row(children: [content]);
     const brand = 'Embassy';
     final groups = [
       ('', {'/dashboard': LineIconGlyph.grid}),
@@ -461,7 +543,7 @@ class _NodeShellState extends State<NodeShell> {
             ],
           ),
         ),
-        Expanded(child: body),
+        content,
       ],
     );
   }

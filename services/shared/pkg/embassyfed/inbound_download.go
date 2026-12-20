@@ -19,11 +19,21 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 )
 
+const EvReportPreviewed = "REPORT_PREVIEWED"
 const EvReportDownloaded = "REPORT_DOWNLOADED"
 
 // DownloadInbound opens an already verified envelope without persisting its
 // plaintext. The authenticated gateway supplies the requesting Officer.
 func (s *Service) DownloadInbound(ctx context.Context, actor, id string) ([]byte, string, error) {
+	return s.readVerifiedReport(ctx, actor, id, EvReportDownloaded)
+}
+
+// PreviewInbound uses the same checks as an explicit download, with a distinct audit event.
+func (s *Service) PreviewInbound(ctx context.Context, actor, id string) ([]byte, string, error) {
+	return s.readVerifiedReport(ctx, actor, id, EvReportPreviewed)
+}
+
+func (s *Service) readVerifiedReport(ctx context.Context, actor, id, event string) ([]byte, string, error) {
 	if s.cfg.CheckOfficer != nil {
 		if err := s.cfg.CheckOfficer(ctx, actor); err != nil {
 			return nil, "", err
@@ -40,7 +50,7 @@ func (s *Service) DownloadInbound(ctx context.Context, actor, id string) ([]byte
 	if err != nil {
 		return nil, "", err
 	}
-	s.audit(ctx, EvReportDownloaded, actor, map[string]string{"report_id": report.ReportID, "agreement_id": report.AgreementID})
+	s.audit(ctx, event, actor, map[string]string{"report_id": report.ReportID, "agreement_id": report.AgreementID})
 	return body, format, nil
 }
 

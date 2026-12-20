@@ -82,7 +82,7 @@ func TestNodeTools_EndToEnd(t *testing.T) {
 	for _, tl := range list.Tools {
 		names = append(names, tl.Name)
 	}
-	if strings.Join(names, ",") != "describe_project,get_stock" {
+	if strings.Join(names, ",") != "describe_project,get_low_stock,get_stock" {
 		t.Fatalf("tools = %v (consignee tools must be hidden)", names)
 	}
 	res, err := sess.CallTool(context.Background(), &sdkmcp.CallToolParams{Name: "get_stock", Arguments: map[string]any{"sku": "S1"}})

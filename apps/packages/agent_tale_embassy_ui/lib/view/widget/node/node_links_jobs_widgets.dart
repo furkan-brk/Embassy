@@ -620,6 +620,7 @@ Future<NodeJobDecisionStep?> runNodeJobDecision(
 }) async {
   final scope = NodeScope.of(context);
   final api = scope.session.api;
+  final generation = scope.session.chatGeneration;
   final cleanNote = normalizeApprovalReason(note);
   final effectiveReason =
       approve ? 0 : (reasonCode > 0 ? reasonCode : defaultRejectReason);
@@ -653,7 +654,9 @@ Future<NodeJobDecisionStep?> runNodeJobDecision(
     onError(const NodeError(status: 0, code: NodeLocalError.digestMismatch));
     return null;
   }
-  if (!context.mounted) return null;
+  if (!context.mounted || generation != scope.session.chatGeneration) {
+    return null;
+  }
   final l = context.l10n;
   final toolName =
       (job.call?.tool.isNotEmpty ?? false) ? job.call!.tool : job.tool;
@@ -679,7 +682,11 @@ Future<NodeJobDecisionStep?> runNodeJobDecision(
       if (cleanNote.isNotEmpty) (l.embassyLjSignNote, cleanNote),
     ],
   );
-  if (sig == null) return null;
+  if (sig == null ||
+      !context.mounted ||
+      generation != scope.session.chatGeneration) {
+    return null;
+  }
 
   final done = await api.decideJob(
     job.id,

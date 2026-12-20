@@ -4,6 +4,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
+import '../model/node/node_delivery_models.dart';
 import '../model/node/node_models.dart';
 import '../service/node/node_event_stream.dart';
 import '../service/node/node_session.dart';
@@ -97,14 +98,16 @@ Widget buildNodeScreen(NodeDestination destination, GoRouterState state) {
       NodeRunsScreen(key: ValueKey(assignment), assignment: assignment),
     NodeDestination.run => NodeRunDetailScreen(key: ValueKey(id), id: id),
     NodeDestination.delivery => NodeDeliveryScreen(
-        initialTab:
-            tab == 'inbound' || state.uri.path.contains('/delivery/inbound/')
-                ? 1
-                : 0,
+        initialTab: state.uri.path.endsWith('/outbox') ||
+                tab == 'outbox' ||
+                (tab == null &&
+                    kOutboxStatuses.contains(status) &&
+                    !state.uri.path.contains('/delivery/inbound/'))
+            ? 0
+            : 1,
         initialStatus: status,
       ),
     NodeDestination.inbound => NodeDeliveryScreen(
-        initialTab: 1,
         initialStatus: status,
         inboundAlias: true,
       ),

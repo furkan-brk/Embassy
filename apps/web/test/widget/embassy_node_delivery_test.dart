@@ -6,6 +6,7 @@
 // - Adım 2: Inbound verification badges, verified download, local Lore toggle
 //   ("data stays on this node"), local Lore search, and signed ManualDispute
 // - Responsive zero-overflow checks at 360px TR, 768px TR, and 1440px EN.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:agent_tale_core/agent_tale_core.dart';
@@ -347,7 +348,7 @@ void main() {
       var available = false;
       await _pumpWidget(
         t,
-        const NodeDeliveryScreen(),
+        const NodeDeliveryScreen(initialTab: 0),
         (r) async {
           if (r.url.path == '/api/v1/inbound') return _j({'reports': []});
           expect(r.url.path, '/api/v1/outbox');
@@ -375,7 +376,7 @@ void main() {
       var retried = false;
       final res = await _pumpWidget(
         t,
-        const NodeDeliveryScreen(),
+        const NodeDeliveryScreen(initialTab: 0),
         (r) async {
           if (r.url.path == '/api/v1/outbox') {
             return _j({
@@ -412,6 +413,8 @@ void main() {
 
       expect(find.text('1 dead envelope needs operator retry'), findsOneWidget);
       expect(find.textContaining('Attempts 12/12'), findsOneWidget);
+      await t.tap(find.text('Report env-dead-01').first);
+      await _frames(t);
       expect(find.text('peer dial timeout'), findsOneWidget);
       expect(find.widgetWithText(SecondaryButton, 'Retry'), findsOneWidget);
 
@@ -427,7 +430,7 @@ void main() {
         ),
         isTrue,
       );
-      expect(find.text('Attempts 0/12'), findsNothing);
+      expect(find.text('peer dial timeout'), findsNothing);
       expect(find.textContaining('Attempts 0/12'), findsOneWidget);
     });
 
@@ -436,7 +439,7 @@ void main() {
       var retries = 0;
       await _pumpWidget(
         t,
-        const NodeDeliveryScreen(initialStatus: 'dead'),
+        const NodeDeliveryScreen(initialTab: 0, initialStatus: 'dead'),
         (r) async {
           if (r.url.path == '/api/v1/inbound') return _j({'reports': []});
           if (r.method == 'POST') {
@@ -464,7 +467,7 @@ void main() {
         },
         roles: const {NodeRole.operator},
       );
-      expect(find.text('Peer message #42'), findsOneWidget);
+      expect(find.text('Peer message #42'), findsNWidgets(2));
       expect(find.text('rep-ok'), findsNothing);
       await t.tap(find.widgetWithText(SecondaryButton, 'Retry'));
       await _frames(t);
@@ -476,7 +479,7 @@ void main() {
         (t) async {
       await _pumpWidget(
         t,
-        const NodeDeliveryScreen(),
+        const NodeDeliveryScreen(initialTab: 0),
         (r) async {
           if (r.url.path == '/api/v1/outbox') {
             return _j({
@@ -532,7 +535,8 @@ void main() {
             agreementLore = true;
             return _j({'agreementId': _agreementId, 'lore_enabled': true});
           }
-          if (r.url.path == '/api/v1/inbound/$_reportIdOk/download') {
+          if (r.url.path == '/api/v1/inbound/$_reportIdOk/preview' ||
+              r.url.path == '/api/v1/inbound/$_reportIdOk/download') {
             return _j({
               'reportId': _reportIdOk,
               'format': 'json',
@@ -561,6 +565,9 @@ void main() {
       expect(find.text('RECEIPT CONFIRMED'), findsOneWidget);
       expect(find.textContaining('Data stays on this node'), findsOneWidget);
 
+      expect(savedName, isNull);
+      expect(find.byType(NodePaginatedContentViewer), findsOneWidget);
+      expect(res.requests.any((r) => r.url.path.endsWith('/download')), isFalse);
       // Download verified report
       await t.tap(find.widgetWithText(PrimaryButton, 'Download report'));
       await _frames(t);
@@ -716,7 +723,7 @@ void main() {
         (t) async {
       await _pumpWidget(
         t,
-        const NodeDeliveryScreen(initialTab: 1),
+        const NodeDeliveryScreen(),
         (r) async {
           if (r.url.path == '/api/v1/outbox') return _j({'envelopes': []});
           if (r.url.path == '/api/v1/inbound') {
@@ -740,7 +747,8 @@ void main() {
         },
       );
 
-      await t.ensureVisible(find.byType(TextField));
+      await t.tap(find.text('Search local Lore'));
+      await _frames(t);
       await t.enterText(find.byType(TextField), 'BEV-12');
       await t.tap(find.widgetWithText(SecondaryButton, 'Search'));
       await _frames(t);
@@ -775,7 +783,7 @@ void main() {
 
         await _pumpWidget(
           t,
-          const NodeDeliveryScreen(),
+          const NodeDeliveryScreen(initialTab: 0),
           (r) async {
             if (r.url.path == '/api/v1/outbox') {
               return _j({

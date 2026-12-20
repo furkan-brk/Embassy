@@ -375,6 +375,7 @@ type RoutePermission struct {
 // Plan §6.1 Dashboard REST route × role matrix. Automated matrix tests iterate
 // directly over this table for every role.
 var DefaultRouteMatrix = []RoutePermission{
+	{Method: http.MethodPost, Pattern: "/api/v1/assistant/chat", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
 	// AUTH (§6.1)
 	{Method: http.MethodPost, Pattern: "/api/v1/auth/nonce", Public: true},
 	{Method: http.MethodPost, Pattern: "/api/v1/auth/verify", Public: true},
@@ -473,6 +474,7 @@ var DefaultRouteMatrix = []RoutePermission{
 	// INBOUND (§6.1: Requester Officer)
 	{Method: http.MethodGet, Pattern: "/api/v1/inbound", AllowedRoles: []Role{RoleOperator, RoleOfficer}},
 	{Method: http.MethodGet, Pattern: "/api/v1/inbound/{id}", AllowedRoles: []Role{RoleOperator, RoleOfficer}},
+	{Method: http.MethodGet, Pattern: "/api/v1/inbound/{id}/preview", AllowedRoles: []Role{RoleOfficer}},
 	{Method: http.MethodGet, Pattern: "/api/v1/inbound/{id}/download", AllowedRoles: []Role{RoleOfficer}},
 	{Method: http.MethodPost, Pattern: "/api/v1/inbound/{id}/dispute", AllowedRoles: []Role{RoleOfficer}},
 	{Method: http.MethodPost, Pattern: "/api/v1/inbound/{id}/lore", AllowedRoles: []Role{RoleOfficer}},
@@ -633,6 +635,9 @@ func (a *RBACAuthorizer) Wrap(next http.Handler) http.Handler {
 			return
 		}
 
+		if cleanPath == chatPath {
+			r = r.WithContext(context.WithValue(r.Context(), chatRolesKey{}, activeRoles))
+		}
 		next.ServeHTTP(w, r)
 	})
 }

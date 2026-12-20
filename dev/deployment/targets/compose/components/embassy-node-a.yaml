@@ -1,4 +1,4 @@
-# Embassy node A — NovaRetail, a pure requester with no local LLM (K-12).
+# Embassy node A — NovaRetail, requester with chat only (no runner).
 service:
   # Prod demo: EMBASSY_NODE_BUILD_CONTEXT=../../.. + EMBASSY_NODE_DOCKERFILE=
   # dev/embassy/Dockerfile.node bakes in the standalone panel (apps/embassy) at /.
@@ -10,6 +10,8 @@ service:
   environment:
   - PROJECT_NAME=${EMBASSY_A_NAME:-NovaRetail}
   - EMBASSY_REQUESTER_ONLY=true
+  - EMBASSY_CHAT_BASE_URL=${EMBASSY_A_CHAT_BASE_URL:-http://ollama:11434/v1}
+  - EMBASSY_CHAT_MODEL=${EMBASSY_A_CHAT_MODEL:-phi-3.5-mini}
   # The scan range must lie inside ALLOWED_TOOL_CIDRS (F-MCP-08, NFR-X7).
   - ALLOWED_TOOL_CIDRS=${EMBASSY_A_ALLOWED_TOOL_CIDRS:-127.0.0.1/32}
   - PATHFINDER_SCAN_CIDRS=127.0.0.1/32

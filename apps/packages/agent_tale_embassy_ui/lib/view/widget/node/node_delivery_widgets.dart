@@ -64,90 +64,6 @@ class NodeOutboxStatePill extends StatelessWidget {
       );
 }
 
-/// One outbox envelope row (`F-UI-14 Adım 1`): status, attempts count,
-/// next retry timestamp, last error, and Operator retry button for `dead`.
-class NodeOutboxRow extends StatelessWidget {
-  const NodeOutboxRow({
-    super.key,
-    required this.envelope,
-    required this.canRetry,
-    this.retrying = false,
-    this.onRetry,
-  });
-
-  final NodeOutboxEnvelope envelope;
-  final bool canRetry;
-  final bool retrying;
-  final VoidCallback? onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    final c = context.colors;
-    final e = envelope;
-    final nextText = e.nextAttemptAt != null
-        ? l.embassyOutboxNextAttempt(nodeDate(context, e.nextAttemptAt))
-        : (e.isPending ? l.embassyOutboxDueNow : '');
-    final meta = [
-      if (e.peerWallet.isNotEmpty) shortAddress(e.peerWallet),
-      if (e.agreementId.isNotEmpty) shortAddress(e.agreementId),
-      l.embassyOutboxAttempts(e.attempts, e.maxAttempts),
-      if (nextText.isNotEmpty) nextText,
-    ].join(' · ');
-
-    return ListRow(
-      adaptiveTrailing: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: AppSpacing.x12,
-            runSpacing: AppSpacing.x8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                e.peerWallet.isEmpty
-                    ? shortAddress(e.envelopeId)
-                    : embassyText(
-                        context,
-                        'Eş iletisi #${e.envelopeId.split(':').last}',
-                        'Peer message #${e.envelopeId.split(':').last}',
-                      ),
-                style: context.type.body.copyWith(fontWeight: FontWeight.w600),
-              ),
-              NodeOutboxStatePill(e),
-            ],
-          ),
-          const Gap(AppSpacing.x4),
-          Text(meta, style: context.type.small),
-          if (e.lastError.isNotEmpty) ...[
-            const Gap(AppSpacing.x4),
-            Text(
-              e.lastError,
-              style: context.type.small.copyWith(color: c.error),
-            ),
-          ],
-          if (e.isDead) ...[
-            const Gap(AppSpacing.x8),
-            if (canRetry)
-              SecondaryButton(
-                label: l.embassyOutboxRetryCta,
-                icon: LineIconGlyph.refresh,
-                isLoading: retrying,
-                onPressed: retrying ? null : onRetry,
-              )
-            else
-              Text(
-                l.embassyOutboxOperatorOnlyRetry,
-                style: context.type.small,
-              ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 class NodeInboundStatePill extends StatelessWidget {
   const NodeInboundStatePill(this.report, {super.key});
   final NodeInboundReport report;
@@ -159,38 +75,221 @@ class NodeInboundStatePill extends StatelessWidget {
       );
 }
 
-/// One row in the Inbound reports list (`F-UI-14 Adım 2`).
-class NodeInboundRow extends StatelessWidget {
-  const NodeInboundRow({
-    super.key,
-    required this.report,
-    this.onTap,
-  });
+/// Both delivery directions share selection, ordering and row layout.
+class DeliveryItem {
+  DeliveryItem.received(NodeInboundReport report)
+      : inbound = report,
+        outbound = null,
+        id = report.reportId,
+        date = report.receivedAt;
 
-  final NodeInboundReport report;
-  final VoidCallback? onTap;
+  DeliveryItem.sent(NodeOutboxEnvelope envelope)
+      : outbound = envelope,
+        inbound = null,
+        id = envelope.envelopeId,
+        date = envelope.finishedAt ?? envelope.startedAt;
+
+  final NodeInboundReport? inbound;
+  final NodeOutboxEnvelope? outbound;
+  final String id;
+  final DateTime? date;
+
+  String get status => inbound?.status ?? outbound!.status;
+  String get address => inbound?.sender ?? outbound!.peerWallet;
+  String get agreement => inbound?.agreementId ?? outbound!.agreementId;
+
+  String title(BuildContext context) {
+    if (outbound != null && address.isNotEmpty) {
+      final number = id.split(':').last;
+      return embassyText(
+          context, 'Eş iletisi #$number', 'Peer message #$number',);
+    }
+    final summary = inbound?.summary.trim() ?? '';
+    if (summary.isNotEmpty) return summary;
+    final short = shortAddress(id);
+    return embassyText(context, 'Rapor $short', 'Report $short');
+  }
+
+  bool matches(BuildContext context, String query) =>
+      query.isEmpty ||
+      [
+        id,
+        agreement,
+        address,
+        shortAddress(address),
+        shortAddress(agreement),
+        outbound?.reportId ?? '',
+        title(context),
+        inbound?.format ?? ''
+      ,].any((field) => field.toLowerCase().contains(query));
+
+  static int newestFirst(DeliveryItem a, DeliveryItem b) {
+    final order = (b.date?.millisecondsSinceEpoch ?? 0)
+        .compareTo(a.date?.millisecondsSinceEpoch ?? 0);
+    return order == 0 ? b.id.compareTo(a.id) : order;
+  }
+}
+
+String deliveryTime(BuildContext context, DateTime? time, {bool full = false}) {
+  if (time == null) return '—';
+  final local = time.toLocal();
+  final clock = TimeOfDay.fromDateTime(local).format(context);
+  if (full) return '${nodeDate(context, local)} · $clock';
+  return DateUtils.isSameDay(local, DateTime.now())
+      ? clock
+      : nodeDate(context, local);
+}
+
+class NodeDeliveryRow extends StatelessWidget {
+  const NodeDeliveryRow(
+      {super.key,
+      required this.item,
+      required this.selected,
+      required this.onTap,});
+  final DeliveryItem item;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final r = item.inbound;
+    final e = item.outbound;
     final l = context.l10n;
-    final r = report;
-    final parts = [
-      if (r.sender.isNotEmpty) l.embassyInbSender(shortAddress(r.sender)),
-      if (r.agreementId.isNotEmpty) shortAddress(r.agreementId),
-      r.format.toUpperCase(),
-      if (r.inLore) l.embassyInbBadgeInLore,
-      if (r.receivedAt != null) nodeDate(context, r.receivedAt),
-    ];
+    final peer = item.address.isNotEmpty
+        ? shortAddress(item.address)
+        : item.agreement.isNotEmpty
+            ? shortAddress(item.agreement)
+            : shortAddress(item.id);
     return ListRow(
-      adaptiveTrailing: true,
-      title: shortAddress(r.reportId),
-      subtitle: parts.join(' · '),
-      trailing: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: NodeInboundStatePill(r),
-      ),
+      selected: selected,
       onTap: onTap,
+      style: ListRowStyle.plain,
+      padding: const EdgeInsets.all(AppSpacing.x12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+              child: Text(peer,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style:
+                      context.type.body.copyWith(fontWeight: FontWeight.w600),),),
+          const Gap(AppSpacing.x8),
+          Text(deliveryTime(context, item.date), style: context.type.small),
+        ],),
+        const Gap(AppSpacing.x4),
+        Text(item.title(context),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: context.type.body,),
+        const Gap(AppSpacing.x8),
+        Wrap(
+            spacing: AppSpacing.x8,
+            runSpacing: AppSpacing.x4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (r != null) ...[
+                NodeInboundStatePill(r),
+                Text(r.format.toUpperCase(), style: context.type.small),
+                if (r.inLore)
+                  Text(l.embassyInbBadgeInLore, style: context.type.small),
+              ] else if (e != null) ...[
+                NodeOutboxStatePill(e),
+                Text(l.embassyOutboxAttempts(e.attempts, e.maxAttempts),
+                    style: context.type.small,),
+              ],
+            ],),
+      ],),
     );
+  }
+}
+
+class DeliveryTechnicalDetails extends StatefulWidget {
+  const DeliveryTechnicalDetails({super.key,required this.children});
+  final List<Widget> children;
+
+  @override
+  State<DeliveryTechnicalDetails> createState() => _DeliveryTechnicalDetailsState();
+}
+
+class _DeliveryTechnicalDetailsState extends State<DeliveryTechnicalDetails> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) => ExpansionTile(
+    tilePadding: EdgeInsets.zero,
+    title: Text(embassyText(context, 'Teknik ayrıntılar', 'Technical details'), style: context.type.h3),
+    trailing: LineIcon(_expanded ? LineIconGlyph.chevronDown : LineIconGlyph.chevronRight),
+    onExpansionChanged: (value) => setState(() => _expanded = value),
+    children: widget.children,
+  );
+}
+
+class NodeOutboxDetail extends StatelessWidget {
+  const NodeOutboxDetail(
+      {super.key,
+      required this.item,
+      required this.canRetry,
+      required this.retrying,
+      required this.onRetry,});
+  final DeliveryItem item;
+  final bool canRetry;
+  final bool retrying;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final e = item.outbound!;
+    final l = context.l10n;
+    String tr(String a, String b) => embassyText(context, a, b);
+    Widget value(String v) => SelectableText(v, style: context.type.monoSmall);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ModulePageHeader(
+          eyebrow: '',
+          title: item.title(context),
+          subtitle: deliveryTime(context, item.date, full: true),
+          actions: [NodeOutboxStatePill(e)],),
+      KeyValueList(adaptive: true, rows: [
+        if (e.peerWallet.isNotEmpty)
+          (tr('Alıcı', 'Recipient'), value(e.peerWallet)),
+        if (e.agreementId.isNotEmpty)
+          (l.embassyAgrSignAgreement, value(e.agreementId)),
+        (tr('Deneme', 'Attempts'), Text('${e.attempts}/${e.maxAttempts}')),
+        if (e.nextAttemptAt != null || e.isPending)
+          (
+            tr('Sonraki deneme', 'Next attempt'),
+            Text(e.nextAttemptAt == null
+                ? l.embassyOutboxDueNow
+                : deliveryTime(context, e.nextAttemptAt, full: true),)
+          ),
+      ],),
+      if (e.lastError.isNotEmpty) InlineNote(e.lastError, tone: NoteTone.error),
+      if (e.isDead) ...[
+        const Gap(AppSpacing.x12),
+        if (canRetry)
+          Align(
+              alignment: Alignment.centerLeft,
+              child: SecondaryButton(
+                  label: l.embassyOutboxRetryCta,
+                  icon: LineIconGlyph.refresh,
+                  isLoading: retrying,
+                  onPressed: retrying ? null : onRetry,),)
+        else
+          Text(l.embassyOutboxOperatorOnlyRetry, style: context.type.small),
+      ],
+      const Gap(AppSpacing.x16),
+      DeliveryTechnicalDetails(children: [
+          KeyValueList(adaptive: true, rows: [
+            (tr('İleti kimliği', 'Envelope ID'), value(e.envelopeId)),
+            if (e.reportId.isNotEmpty)
+              (l.embassyAppSignReport, value(e.reportId)),
+            if (e.contentHash.isNotEmpty)
+              (tr('İçerik özeti', 'Content hash'), value(e.contentHash)),
+            if (e.anchorTx.isNotEmpty)
+              (tr('Zincir işlemi', 'Anchor transaction'), value(e.anchorTx)),
+          ],)
+        ,],
+      ),
+    ],);
   }
 }
 
@@ -234,7 +333,6 @@ class NodeInboundVerificationBadges extends StatelessWidget {
       spacing: AppSpacing.x8,
       runSpacing: AppSpacing.x8,
       children: [
-        NodeInboundStatePill(r),
         StatusPill(label: hashLabel, color: hashColor),
         if (r.schemaOk != null)
           StatusPill(
@@ -353,6 +451,7 @@ Future<NodeDisputeStep?> runNodeManualDispute(
 }) async {
   final scope = NodeScope.of(context);
   final api = scope.session.api;
+  final generation = scope.session.chatGeneration;
   final cleanReason = normalizeApprovalReason(reason);
 
   final step = await api.disputeInbound(report.reportId, reason: cleanReason);
@@ -377,7 +476,9 @@ Future<NodeDisputeStep?> runNodeManualDispute(
     onError(const NodeError(status: 0, code: NodeLocalError.digestMismatch));
     return null;
   }
-  if (!context.mounted) return null;
+  if (!context.mounted || generation != scope.session.chatGeneration) {
+    return null;
+  }
   final l = context.l10n;
   final sig = await signNodeTypedData(
     context,
@@ -392,7 +493,11 @@ Future<NodeDisputeStep?> runNodeManualDispute(
       (l.embassyAppSignReason, cleanReason),
     ],
   );
-  if (sig == null) return null;
+  if (sig == null ||
+      !context.mounted ||
+      generation != scope.session.chatGeneration) {
+    return null;
+  }
 
   final done = await api.disputeInbound(
     report.reportId,

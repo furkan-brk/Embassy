@@ -16,6 +16,7 @@ import (
 
 // RouterConfig configures DashboardRouter (Plan §6.1, §8 F-GW-04..10).
 type RouterConfig struct {
+	Assistant        ChatModel
 	License          *nodelicense.Guard
 	RequireLivePorts bool // Refuse unwired subsystem routes in the node process.
 	RequesterOnly    bool // Local execution is intentionally disabled.
@@ -34,6 +35,7 @@ type RouterConfig struct {
 // DashboardRouter implements the Plan §6.1 REST facade over subsystem ports,
 // guarded by RBACAuthorizer and ApprovalServiceGuard.
 type DashboardRouter struct {
+	assistant     ChatModel
 	license       *nodelicense.Guard
 	livePorts     *Ports
 	requesterOnly bool
@@ -94,6 +96,7 @@ func NewDashboardRouter(cfg RouterConfig) *DashboardRouter {
 		cfg.Auth.SetDeviceRevokedCheck(devicePairing.IsDeviceRevoked)
 	}
 	dr := &DashboardRouter{
+		assistant:     cfg.Assistant,
 		license:       cfg.License,
 		auth:          cfg.Auth,
 		resolver:      cfg.Resolver,
@@ -170,6 +173,10 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 		} else {
 			WriteCatalogError(w, r, ErrCodeForbidden)
 		}
+		return
+	}
+	if cleanPath == chatPath && method == http.MethodPost {
+		dr.chat(w, r)
 		return
 	}
 	if dr.livePorts != nil && !dr.livePorts.routeAvailable(cleanPath) {
@@ -853,6 +860,12 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 	}
 	if id, ok := extractSingleParam("/api/v1/inbound/{id}", cleanPath); ok && method == http.MethodGet {
 		res, err := dr.ports.Delivery.GetInbound(r.Context(), id)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+	if id, ok := extractSingleParam("/api/v1/inbound/{id}/preview", cleanPath); ok && method == http.MethodGet {
+		w.Header().Set("Cache-Control", "no-store")
+		res, err := dr.ports.Delivery.PreviewInbound(r.Context(), actor, id)
 		dr.respond(w, r, http.StatusOK, res, err)
 		return
 	}

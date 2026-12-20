@@ -1391,6 +1391,7 @@ Future<NodeAgreement?> runNodeDecision(
 }) async {
   final scope = NodeScope.of(context);
   final api = scope.session.api;
+  final generation = scope.session.chatGeneration;
   final step = await api.decideAgreement(
     agreement.id,
     decision,
@@ -1416,7 +1417,9 @@ Future<NodeAgreement?> runNodeDecision(
     onError(const NodeError(status: 0, code: NodeLocalError.digestMismatch));
     return null;
   }
-  if (!context.mounted) return null;
+  if (!context.mounted || generation != scope.session.chatGeneration) {
+    return null;
+  }
   final l = context.l10n;
   final sig = await signNodeTypedData(
     context,
@@ -1430,7 +1433,11 @@ Future<NodeAgreement?> runNodeDecision(
       (l.embassyAgrTermsHash, shortAddress(agreement.termsHash)),
     ],
   );
-  if (sig == null) return null;
+  if (sig == null ||
+      !context.mounted ||
+      generation != scope.session.chatGeneration) {
+    return null;
+  }
   final done = await api.decideAgreement(
     agreement.id,
     decision,

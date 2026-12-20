@@ -15,6 +15,7 @@ import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_agreement_widgets.dart';
 import '../../widget/node/node_approval_widgets.dart';
 import '../../widget/node/node_delivery_widgets.dart';
+import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_role_labels.dart';
 import '../../widget/node/node_scope.dart';
 
@@ -28,11 +29,13 @@ class NodeInboundDetailScreen extends StatefulWidget {
   const NodeInboundDetailScreen({
     super.key,
     required this.id,
+    this.embedded = false,
     this.contentPageSize = 40,
     this.onSaveFile,
   });
 
   final String id;
+  final bool embedded;
   final int contentPageSize;
 
   /// Optional file download hook (defaults to `downloadTextFile` on web).
@@ -49,7 +52,38 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
   bool? _agreementLoreEnabled;
   NodeError? _error;
 
-  NodeInboundDownload? _downloaded;
+  NodeInboundDownload? _content;
+  NodeError? _previewError;
+  int _loadVersion = 0;
+  int _previewVersion = 0;
+  bool _previewing = false;
+  bool _officer = false;
+
+  Future<void> _preview() async {
+    final r = _report;
+    if (!_officer || r == null || !r.canDownload || _previewing) return;
+    final version = ++_previewVersion;
+    setState(() {
+      _previewing = true;
+      _previewError = null;
+    });
+    final res =
+        await NodeScope.of(context).session.api.previewInbound(r.reportId);
+    if (!mounted || version != _previewVersion) return;
+    setState(() {
+      _previewing = false;
+      _previewError = res.error;
+      _content = res.ok ? res.data : null;
+    });
+  }
+
+  void _clearContent() {
+    _previewVersion++;
+    _previewing = false;
+    _previewError = null;
+    _content = null;
+  }
+
   String _downloadNotice = '';
   bool _downloading = false;
 
@@ -69,6 +103,12 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final officer = _isOfficer(context);
+    if (officer != _officer) {
+      _officer = officer;
+      _clearContent();
+      if (officer && _report != null) _preview();
+    }
     if (_live == null) {
       _live = NodeLiveRefresher(
         stream: NodeScope.of(context).events,
@@ -93,20 +133,29 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
 
   Future<void> _load() async {
     final api = NodeScope.of(context).session.api;
+    final version = ++_loadVersion;
     final res = await api.inboundReport(widget.id);
-    if (!mounted) return;
+    if (!mounted || version != _loadVersion) return;
     if (!res.ok) {
-      setState(() => _error = res.error);
+      setState(() {
+        _clearContent();
+        _report = null;
+        _error = res.error;
+      });
       return;
     }
     final report = res.data!;
     setState(() {
+      if (!report.canDownload || _report?.anchoredHash != report.anchoredHash) {
+        _clearContent();
+      }
       _report = report;
       _error = null;
     });
-    if (report.agreementId.isNotEmpty) {
+    if (_content == null && _previewError == null) _preview();
+    if (_officer && report.agreementId.isNotEmpty) {
       final agr = await api.agreement(report.agreementId);
-      if (mounted && agr.ok && agr.data != null) {
+      if (mounted && version == _loadVersion && agr.ok && agr.data != null) {
         setState(() => _agreementLoreEnabled = agr.data!.loreEnabled);
       }
     }
@@ -123,6 +172,10 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
     final res =
         await NodeScope.of(context).session.api.downloadInbound(r.reportId);
     if (!mounted) return;
+    if (!_officer || _report?.canDownload != true) {
+      setState(() => _downloading = false);
+      return;
+    }
     if (!res.ok) {
       setState(() {
         _downloading = false;
@@ -136,7 +189,8 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
     saver(dl.suggestedFilename, text, dl.mimeType);
     setState(() {
       _downloading = false;
-      _downloaded = dl;
+      _clearContent();
+      _content = dl;
       _downloadNotice =
           context.l10n.embassyInbDownloadReady(dl.suggestedFilename);
     });
@@ -241,22 +295,26 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
     });
   }
 
+  Widget _frame({required Widget child}) =>
+      widget.embedded ? child : ModulePage(child: child);
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     final r = _report;
     if (r == null) {
-      return ModulePage(
+      return _frame(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ModulePageHeader(
-              eyebrow: l.embassyNodeAppTitle,
-              title: l.embassyInbBackToList,
-              backLabel: l.embassyInbBackToList,
-              onBack: () =>
-                  context.backToNodeList('/inbound', const ['status']),
-            ),
+            if (!widget.embedded)
+              ModulePageHeader(
+                eyebrow: l.embassyNodeAppTitle,
+                title: l.embassyInbBackToList,
+                backLabel: l.embassyInbBackToList,
+                onBack: () =>
+                    context.backToNodeList('/inbound', const ['status']),
+              ),
             _error != null
                 ? EmbassyErrorNote(_error!, onRetry: _load)
                 : const ModuleStateView(
@@ -269,18 +327,21 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
     }
 
     final isOfficer = _isOfficer(context);
-    return ModulePage(
+    return _frame(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ModulePageHeader(
-            backLabel: l.embassyInbBackToList,
+            backLabel: widget.embedded ? null : l.embassyInbBackToList,
             onBack: () => context.backToNodeList('/inbound', const ['status']),
-            eyebrow: l.embassyNodeNavDelivery,
-            title: shortAddress(r.reportId),
-            subtitle: r.sender.isNotEmpty
-                ? l.embassyInbSender(shortAddress(r.sender))
-                : null,
+            eyebrow: widget.embedded ? '' : l.embassyNodeNavDelivery,
+            title: DeliveryItem.received(r).title(context),
+            subtitle: [
+              if (r.sender.isNotEmpty) l.embassyInbSender(shortAddress(r.sender)),
+              if (r.agreementId.isNotEmpty) shortAddress(r.agreementId),
+              if (r.receivedAt != null) deliveryTime(context, r.receivedAt, full: true),
+            ].join(' · '),
+            subtitleStyle: context.type.small,
             actions: [
               FittedBox(
                 fit: BoxFit.scaleDown,
@@ -302,13 +363,9 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
               l.embassyRunViolation(v.kind, v.path),
               tone: NoteTone.warn,
             ),
-          ModuleSection(
-            label: l.embassyAppVerificationSection,
-            child: NodeInboundVerificationBadges(report: r),
-          ),
           if (isOfficer) ...[
             ModuleSection(
-              label: l.embassyInbDownloadSection,
+              label: embassyText(context, 'Rapor içeriği', 'Report content'),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -327,17 +384,26 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
                           r.canDownload && !_downloading ? _download : null,
                     ),
                   ),
-                  if (_downloaded != null) ...[
+                  if (_previewing) const LinearProgressIndicator(),
+                  if (_previewError != null)
+                    EmbassyErrorNote(_previewError!, onRetry: _preview),
+                  if (_content != null) ...[
                     const Gap(AppSpacing.x12),
                     NodePaginatedContentViewer(
-                      rawContent: _downloaded!.formattedText,
-                      format: _downloaded!.normalizedFormat,
+                      rawContent: _content!.formattedText,
+                      format: _content!.normalizedFormat,
                       pageSize: widget.contentPageSize,
                     ),
                   ],
                 ],
               ),
             ),
+          ],
+          ModuleSection(
+            label: l.embassyAppVerificationSection,
+            child: NodeInboundVerificationBadges(report: r),
+          ),
+          if (isOfficer) ...[
             ModuleSection(
               label: l.embassyInbLoreSection,
               child: NodeInboundLorePanel(
@@ -355,77 +421,79 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
               child: _buildDisputeSection(context, r),
             ),
           ],
-          ModuleSection(
-            label: l.embassyInbDetailsSection,
-            child: KeyValueList(
-              adaptive: true,
-              rows: [
-                (
-                  l.embassyAppSignReport,
-                  SelectableText(r.reportId, style: context.type.monoSmall),
-                ),
-                if (r.agreementId.isNotEmpty)
+          DeliveryTechnicalDetails(children: [
+              KeyValueList(
+                adaptive: true,
+                rows: [
                   (
-                    l.embassyAgrSignAgreement,
-                    SelectableText(
-                      r.agreementId,
-                      style: context.type.monoSmall,
+                    l.embassyAppSignReport,
+                    SelectableText(r.reportId, style: context.type.monoSmall),
+                  ),
+                  if (r.agreementId.isNotEmpty)
+                    (
+                      l.embassyAgrSignAgreement,
+                      SelectableText(
+                        r.agreementId,
+                        style: context.type.monoSmall,
+                      ),
                     ),
-                  ),
-                if (r.sender.isNotEmpty)
-                  (
-                    l.embassyInbSenderLabel,
-                    SelectableText(r.sender, style: context.type.monoSmall),
-                  ),
-                (l.embassyAppFormatLabel, Text(r.format.toUpperCase())),
-                (
-                  l.embassyInbReceivedAtLabel,
-                  Text(nodeDate(context, r.receivedAt)),
-                ),
-                if (r.receivedHash.isNotEmpty)
-                  (
-                    l.embassyInbReceivedHashLabel,
-                    SelectableText(
-                      r.receivedHash,
-                      style: context.type.monoSmall,
+                  if (r.sender.isNotEmpty)
+                    (
+                      l.embassyInbSenderLabel,
+                      SelectableText(r.sender, style: context.type.monoSmall),
                     ),
-                  ),
-                if (r.recomputedHash.isNotEmpty)
+                  (l.embassyAppFormatLabel, Text(r.format.toUpperCase())),
                   (
-                    l.embassyInbRecomputedHashLabel,
-                    SelectableText(
-                      r.recomputedHash,
-                      style: context.type.monoSmall,
+                    l.embassyInbReceivedAtLabel,
+                    Text(nodeDate(context, r.receivedAt)),
+                  ),
+                  if (r.receivedHash.isNotEmpty)
+                    (
+                      l.embassyInbReceivedHashLabel,
+                      SelectableText(
+                        r.receivedHash,
+                        style: context.type.monoSmall,
+                      ),
                     ),
-                  ),
-                if (r.anchoredHash.isNotEmpty)
-                  (
-                    l.embassyInbAnchoredHashLabel,
-                    SelectableText(
-                      r.anchoredHash,
-                      style: context.type.monoSmall,
+                  if (r.recomputedHash.isNotEmpty)
+                    (
+                      l.embassyInbRecomputedHashLabel,
+                      SelectableText(
+                        r.recomputedHash,
+                        style: context.type.monoSmall,
+                      ),
                     ),
-                  ),
-                if (r.receiptTx.isNotEmpty)
-                  (
-                    l.embassyInbReceiptTxLabel,
-                    SelectableText(r.receiptTx, style: context.type.monoSmall),
-                  ),
-                if (r.disputeTx.isNotEmpty)
-                  (
-                    l.embassyInbDisputeTxLabel,
-                    SelectableText(r.disputeTx, style: context.type.monoSmall),
-                  ),
-                if (r.manualDisputeTx.isNotEmpty)
-                  (
-                    l.embassyInbManualDisputeTxLabel,
-                    SelectableText(
-                      r.manualDisputeTx,
-                      style: context.type.monoSmall,
+                  if (r.anchoredHash.isNotEmpty)
+                    (
+                      l.embassyInbAnchoredHashLabel,
+                      SelectableText(
+                        r.anchoredHash,
+                        style: context.type.monoSmall,
+                      ),
                     ),
-                  ),
-              ],
-            ),
+                  if (r.receiptTx.isNotEmpty)
+                    (
+                      l.embassyInbReceiptTxLabel,
+                      SelectableText(r.receiptTx,
+                          style: context.type.monoSmall,),
+                    ),
+                  if (r.disputeTx.isNotEmpty)
+                    (
+                      l.embassyInbDisputeTxLabel,
+                      SelectableText(r.disputeTx,
+                          style: context.type.monoSmall,),
+                    ),
+                  if (r.manualDisputeTx.isNotEmpty)
+                    (
+                      l.embassyInbManualDisputeTxLabel,
+                      SelectableText(
+                        r.manualDisputeTx,
+                        style: context.type.monoSmall,
+                      ),
+                    ),
+                ],
+              ),
+            ],
           ),
         ],
       ),
