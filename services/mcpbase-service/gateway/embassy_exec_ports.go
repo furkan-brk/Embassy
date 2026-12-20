@@ -149,6 +149,7 @@ type ReportDecider interface {
 type InboundReader interface {
 	InboundReports(ctx context.Context, limit int) ([]embassyfed.InboundReport, error)
 	Inbound(ctx context.Context, id string) (embassyfed.InboundReport, error)
+	PreviewInbound(ctx context.Context, actor, id string) ([]byte, string, error)
 	DownloadInbound(ctx context.Context, actor, id string) ([]byte, string, error)
 	ChunkVerifiedReport(ctx context.Context, reportID, agreementID string) (embassyports.ChunkingResult, error)
 	RemoveReportFromLore(ctx context.Context, reportID string) error
@@ -259,7 +260,22 @@ func (p *embassyDeliveryPort) DownloadInbound(ctx context.Context, actor, report
 	if p.inbound == nil {
 		return nil, NewCatalogError(ErrCodeServiceUnavailable, "inbound delivery is not configured")
 	}
-	body, format, err := p.inbound.DownloadInbound(ctx, actor, reportID)
+	return inboundContent(reportID, func() ([]byte, string, error) {
+		return p.inbound.DownloadInbound(ctx, actor, reportID)
+	})
+}
+
+func (p *embassyDeliveryPort) PreviewInbound(ctx context.Context, actor, reportID string) (map[string]any, error) {
+	if p.inbound == nil {
+		return nil, NewCatalogError(ErrCodeServiceUnavailable, "inbound delivery is not configured")
+	}
+	return inboundContent(reportID, func() ([]byte, string, error) {
+		return p.inbound.PreviewInbound(ctx, actor, reportID)
+	})
+}
+
+func inboundContent(reportID string, read func() ([]byte, string, error)) (map[string]any, error) {
+	body, format, err := read()
 	switch {
 	case errors.Is(err, embassyports.ErrHashMismatch):
 		return nil, NewCatalogError(ErrCodeTamperDetected, "inbound report no longer matches its verified content")

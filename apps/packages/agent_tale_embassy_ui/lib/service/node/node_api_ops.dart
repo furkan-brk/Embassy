@@ -181,6 +181,29 @@ extension NodeOpsApi on NodeApi {
         parse: NodeApi.map,
       );
 
+  Future<NodeResult<Map<String, dynamic>>> resyncNodeService(String id) => send(
+        'POST',
+        '/api/v1/mcp/services/${Uri.encodeComponent(id)}/resync',
+        parse: NodeApi.map,
+      );
+
+  Future<NodeResult<Map<String, dynamic>>> setNodeServiceAuth(
+    String id,
+    String kind,
+    String header,
+    String value,
+  ) =>
+      send(
+        'PUT',
+        '/api/v1/mcp/services/${Uri.encodeComponent(id)}/auth',
+        body: {
+          'kind': kind,
+          if (kind == 'header') 'header': header,
+          if (kind != 'none') 'value': value,
+        },
+        parse: NodeApi.map,
+      );
+
   Future<NodeResult<Map<String, dynamic>>> approveResync(
     NodePendingDiff d,
   ) =>

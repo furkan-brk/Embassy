@@ -27,6 +27,9 @@ func (f *fakeDecider) Decide(_ context.Context, uid string, d embassy.Decision) 
 
 type fakeInbound struct{}
 
+func (fakeInbound) PreviewInbound(_ context.Context, _, _ string) ([]byte, string, error) {
+	return []byte(`{"qty":42}`), "json", nil
+}
 func (fakeInbound) DownloadInbound(_ context.Context, _, _ string) ([]byte, string, error) {
 	return []byte(`{"qty":42}`), "json", nil
 }

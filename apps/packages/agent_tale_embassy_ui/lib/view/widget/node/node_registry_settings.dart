@@ -222,6 +222,20 @@ class _RegistrationFieldState extends State<_RegistrationField> {
   }
 }
 
+Future<bool?> reviewNodeRotation(BuildContext context) => showAppDialog<bool>(
+      context: context,
+      builder: (_) => const _RotateDialog(),
+    );
+
+Future<String?> reviewNodeDeregistration(
+  BuildContext context,
+  String address,
+) =>
+    showAppDialog<String>(
+      context: context,
+      builder: (_) => _DeregisterDialog(address: address),
+    );
+
 class _RotateDialog extends StatefulWidget {
   const _RotateDialog();
 

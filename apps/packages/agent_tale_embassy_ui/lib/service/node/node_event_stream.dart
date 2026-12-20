@@ -70,6 +70,11 @@ class NodeEventStream {
   /// so mounted screens can resync if any events aged out of server replay.
   Stream<void> get reconnected => _reconnected.stream;
 
+  /// Refresh the same active views after a local change without reconnecting.
+  void refreshViews() {
+    if (!_reconnected.isClosed) _reconnected.add(null);
+  }
+
   int get retryAttempt => _attempt;
   int get reconnectCount => _reconnectCount;
 

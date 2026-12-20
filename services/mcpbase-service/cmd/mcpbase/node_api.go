@@ -18,6 +18,7 @@ import (
 	"github.com/agenttale/mcpbase-service/embassy"
 	"github.com/agenttale/mcpbase-service/gateway"
 	"github.com/agenttale/mcpbase-service/toolgate"
+	"github.com/agenttale/shared/pkg/aiconfig"
 	chainpkg "github.com/agenttale/shared/pkg/chain"
 	"github.com/agenttale/shared/pkg/chaintq"
 	"github.com/agenttale/shared/pkg/embassydb"
@@ -393,6 +394,7 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 	}
 
 	return gateway.NewDashboardRouter(gateway.RouterConfig{
+		Assistant:        nodeChatModel(nodeAddr),
 		RequireLivePorts: true,
 		License:          nodelicense.FromEnv(os.Getenv),
 		RequesterOnly:    envTrue("EMBASSY_REQUESTER_ONLY"),
@@ -407,6 +409,33 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 		AdminMCPHandler:  adminFacade,
 		SetupWizard:      n.wizard,
 	}), nil
+}
+
+// The requester can open this transport without enabling /ai/structured,
+// the agreement runner, platform sync or the provider's health probe.
+func nodeChatModel(nodeAddr string) gateway.ChatModel {
+	if os.Getenv("EMBASSY_CHAT_DISABLED") == "true" {
+		return nil
+	}
+	if endpoint := os.Getenv("EMBASSY_CHAT_BASE_URL"); endpoint != "" && os.Getenv("MANAGED_MODEL_CATALOG_JSON") == "" {
+		model, err := llm.NewNodeLocalText(endpoint, os.Getenv("EMBASSY_CHAT_MODEL"), os.Getenv("EMBASSY_CHAT_API_KEY"))
+		if err != nil {
+			return nil
+		}
+		return model
+	}
+	workspace := strings.TrimSpace(os.Getenv("PLATFORM_NODE_ID"))
+	if workspace == "" {
+		workspace = "embassy-node"
+	}
+	_, model, _, err := aiconfig.OpenNodeLocalModel(aiconfig.ModelRequest{
+		Caller: "service:embassy-node:" + nodeAddr, Workspace: workspace, Product: "embassy", Purpose: "dungeon-chat",
+		DataClass: aiconfig.ModelDataLocal, Capability: aiconfig.CapabilityChat,
+	})
+	if err != nil {
+		return nil
+	}
+	return model
 }
 
 // resolveNodeTLSCertPin returns the node's leaf TLS certificate SHA-256

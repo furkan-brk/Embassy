@@ -40,6 +40,13 @@ extension NodeDeliveryApi on NodeApi {
         parse: (j) => NodeInboundReport.fromJson(NodeApi.map(j)),
       );
 
+  Future<NodeResult<NodeInboundDownload>> previewInbound(String reportId) =>
+      send(
+        'GET',
+        '/api/v1/inbound/${Uri.encodeComponent(reportId)}/preview',
+        parse: (j) => NodeInboundDownload.fromJson(NodeApi.map(j)),
+      );
+
   Future<NodeResult<NodeInboundDownload>> downloadInbound(String reportId) =>
       send(
         'GET',

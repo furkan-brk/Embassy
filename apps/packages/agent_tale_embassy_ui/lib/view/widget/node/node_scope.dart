@@ -5,17 +5,21 @@ import 'package:go_router/go_router.dart';
 import '../../../service/node/node_event_stream.dart';
 import '../../../service/node/node_session.dart';
 
+typedef ChatTarget = (NodeSession, NodeEventStream);
+
 class NodeScope extends InheritedNotifier<NodeSession> {
   const NodeScope({
     super.key,
     required NodeSession session,
     required this.events,
     this.routePrefix = '',
+    this.terminalTarget,
     required super.child,
   }) : super(notifier: session);
 
   /// One stream per app; screens filter by event type.
   final NodeEventStream events;
+  final ValueNotifier<ChatTarget?>? terminalTarget;
 
   /// Empty on the node itself, e.g. /embassy inside the platform.
   final String routePrefix;

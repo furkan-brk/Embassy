@@ -99,6 +99,7 @@ class NodeSession extends ChangeNotifier {
   // Closing the host or changing accounts can race a wallet prompt, an
   // in-flight verification, or a refresh. Old results must stay discarded.
   int _generation = 0;
+  int get chatGeneration => _generation;
   bool _disposed = false;
 
   bool get signedIn => api.token != null && roles.isNotEmpty;

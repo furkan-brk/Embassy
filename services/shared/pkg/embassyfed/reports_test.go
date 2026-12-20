@@ -184,7 +184,11 @@ func TestReports_ApproveAnchorDeliverVerify(t *testing.T) {
 	if !strings.Contains(a.events(), EvReportReceived) || !strings.Contains(a.events(), EvReceiptConfirmed) {
 		t.Fatalf("requester audit: %s", a.events())
 	}
-	got, format, err := a.svc.DownloadInbound(ctx, "officer", "0x"+in.ReportID)
+	got, format, err := a.svc.PreviewInbound(ctx, "officer", "0x"+in.ReportID)
+	if err != nil || format != "json" || string(got) != string(body) || !strings.Contains(a.events(), EvReportPreviewed) || strings.Contains(a.events(), EvReportDownloaded) {
+		t.Fatalf("preview: %v, audit=%s", err, a.events())
+	}
+	got, format, err = a.svc.DownloadInbound(ctx, "officer", "0x"+in.ReportID)
 	if err != nil || format != "json" || string(got) != string(body) || !strings.Contains(a.events(), EvReportDownloaded) {
 		t.Fatalf("download: %q %q, err=%v, audit=%s", got, format, err, a.events())
 	}

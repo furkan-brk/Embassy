@@ -339,6 +339,7 @@ Future<NodeApprovalDecisionStep?> runNodeApprovalDecision(
 }) async {
   final scope = NodeScope.of(context);
   final api = scope.session.api;
+  final generation = scope.session.chatGeneration;
   final deviceId = (scope.session.deviceId ?? '').trim();
 
   final step = await api.decideApproval(
@@ -371,7 +372,9 @@ Future<NodeApprovalDecisionStep?> runNodeApprovalDecision(
     onError(const NodeError(status: 0, code: NodeLocalError.digestMismatch));
     return null;
   }
-  if (!context.mounted) return null;
+  if (!context.mounted || generation != scope.session.chatGeneration) {
+    return null;
+  }
   final l = context.l10n;
   final cleanReason = normalizeApprovalReason(reason);
   final sig = await signNodeTypedData(
@@ -396,7 +399,11 @@ Future<NodeApprovalDecisionStep?> runNodeApprovalDecision(
       if (cleanReason.isNotEmpty) (l.embassyAppSignReason, cleanReason),
     ],
   );
-  if (sig == null) return null;
+  if (sig == null ||
+      !context.mounted ||
+      generation != scope.session.chatGeneration) {
+    return null;
+  }
 
   final done = await api.decideApproval(
     report.id,
