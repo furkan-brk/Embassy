@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"sort"
 	"strings"
 	"testing"
 
@@ -70,7 +71,8 @@ func TestMCPServer_SDKClient_2025_06_18(t *testing.T) {
 		names = append(names, tl.Name)
 	}
 	// Only agent-enabled, non-confidential tools are listed (consignee tools are Confidential).
-	if strings.Join(names, ",") != "get_stock" {
+	sort.Strings(names)
+	if strings.Join(names, ",") != "get_low_stock,get_stock" {
 		t.Fatalf("tools/list = %v", names)
 	}
 	res, err := sess.CallTool(ctx, &sdkmcp.CallToolParams{Name: "get_stock", Arguments: map[string]any{"sku": "A-1"}})
