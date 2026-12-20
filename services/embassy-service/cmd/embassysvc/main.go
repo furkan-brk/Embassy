@@ -3,8 +3,9 @@ package main
 import (
 	"context"
 	"log"
+	"os"
+	"strings"
 
-	"github.com/agenttale/aipipeline-service/aipipeline"
 	"github.com/agenttale/embassy-service/embassy"
 	"github.com/agenttale/mcpbase-service/mcpbase"
 	"github.com/agenttale/shared/pkg/aiconfig"
@@ -12,13 +13,13 @@ import (
 	"github.com/agenttale/shared/pkg/cachex"
 	"github.com/agenttale/shared/pkg/chain"
 	"github.com/agenttale/shared/pkg/chaintq"
-	"github.com/agenttale/shared/pkg/claude"
 	"github.com/agenttale/shared/pkg/config"
 	"github.com/agenttale/shared/pkg/database"
 	"github.com/agenttale/shared/pkg/elog"
 	"github.com/agenttale/shared/pkg/httpserver"
 	"github.com/agenttale/shared/pkg/httputil"
 	"github.com/agenttale/shared/pkg/middleware"
+	"github.com/agenttale/shared/pkg/modelusage"
 	"github.com/agenttale/shared/pkg/netguard"
 	"github.com/agenttale/shared/pkg/platformdb"
 	"github.com/agenttale/shared/pkg/rbac"
@@ -56,7 +57,6 @@ func main() {
 	// Platform-wide admin AI provider config (v3.80) — slots "mcpbridge.infer"
 	// and "mcpbase.case" below. nil db defers to database.DB once the async
 	// connect above finishes.
-	aiRes := aiconfig.NewResolver(nil, cfg.ToolsetEncryptionKey)
 
 	cacheStore := cache.NewStore()
 	svc := embassy.NewService(cacheStore, cfg.ToolsetEncryptionKey, cfg.AllowedToolCIDRs)
@@ -119,22 +119,11 @@ func main() {
 	// Admins: ADMIN_WALLETS + granted roles (shared/pkg/rbac).
 	roles := rbac.New(func() *gorm.DB { return database.DB }, cfg.AdminWallets)
 	isAdmin := roles.IsAdmin
-	handler := embassy.NewHandler(svc, exec,
-		embassy.ResolvedInference(aiRes, embassy.NewClaudeInference(claude.NewClient(cfg.ClaudeAPIKey))), isAdmin)
+	handler := embassy.NewHandler(svc, exec, localSchemaInference{}, isAdmin)
 	mcpHandler := embassy.NewMCPHandler(svc, exec, isAdmin)
 
-	// MCP Base "elçilik" (v3.29): registered on-prem MCP servers + N-way case runs.
-	geminiSvc := aipipeline.NewGeminiService(cfg.GeminiAPIKey, cfg.GoogleCloudProject, cfg.GoogleCloudLocation)
-	var mcpBaseAIClient mcpbase.ClaudeClient
-	if cfg.GoogleCloudProject != "" || cfg.GeminiAPIKey != "" {
-		mcpBaseAIClient = &geminiAdapter{g: geminiSvc}
-		log.Printf("[mcpbase] using Gemini/Vertex AI for case execution")
-	} else {
-		mcpBaseAIClient = mcpbase.NewClaudeAdapter(claude.NewClient(cfg.ClaudeAPIKey))
-		log.Printf("[mcpbase] using Claude for case execution")
-	}
-
-	mcpBaseSvc := mcpbase.NewService(nil, mcpbase.ResolvedClaudeClient(aiRes, mcpBaseAIClient), cfg.ToolsetEncryptionKey)
+	// Case execution and schema inference stay on the Embassy node's local model.
+	mcpBaseSvc := mcpbase.NewService(nil, localCaseModel{}, cfg.ToolsetEncryptionKey)
 	mcpBaseSvc.SetIntrospector(mcpbase.NewIntrospector(netguard.New(cfg.AllowedToolCIDRs)))
 	// E9 #13: McpBase rows are mirrored as Kind=="embassy" toolsets. Both
 	// services live in this binary, so the sync is in-process (same as the
@@ -182,10 +171,30 @@ func main() {
 	}
 }
 
-type geminiAdapter struct {
-	g *aipipeline.GeminiService
+func completeEmbassyLocal(ctx context.Context, purpose, system, prompt string) (string, error) {
+	workspace := strings.TrimSpace(os.Getenv("PLATFORM_NODE_ID"))
+	if workspace == "" {
+		workspace = "embassy-node"
+	}
+	request := aiconfig.ModelRequest{
+		Caller: "service:embassy", Workspace: workspace, Product: "embassy", Purpose: purpose,
+		DataClass: aiconfig.ModelDataLocal, Capability: aiconfig.CapabilityChat,
+	}
+	registration, local, _, err := aiconfig.OpenLocalModel(request)
+	if err != nil {
+		return "", err
+	}
+	return modelusage.CompleteLocal(ctx, database.DB, request, registration, local, system, prompt)
 }
 
-func (a *geminiAdapter) Complete(ctx context.Context, prompt string) (string, error) {
-	return a.g.Chat("Sen verilen girdileri analiz eden ve sadece geçerli JSON döndüren bir asistansın.", prompt)
+type localSchemaInference struct{}
+
+func (localSchemaInference) Complete(ctx context.Context, system, prompt string) (string, error) {
+	return completeEmbassyLocal(ctx, "schema-inference", system, prompt)
+}
+
+type localCaseModel struct{}
+
+func (localCaseModel) Complete(ctx context.Context, prompt string) (string, error) {
+	return completeEmbassyLocal(ctx, "case", "Return only valid JSON.", prompt)
 }

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math/big"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/agenttale/shared/pkg/chain"
@@ -18,6 +19,7 @@ import (
 	"github.com/agenttale/shared/pkg/embassyports"
 	"github.com/agenttale/shared/pkg/models"
 	"github.com/agenttale/shared/pkg/netguard"
+	"github.com/agenttale/shared/pkg/nodelicense"
 	"github.com/ethereum/go-ethereum/common"
 	"go.temporal.io/sdk/temporal"
 	"gorm.io/gorm"
@@ -178,6 +180,9 @@ type PayloadRef struct {
 // stores the envelope in this node's blob store and records the reference. A
 // previous envelope (stale-key retry) is deleted first.
 func (a *Activities) SealOutboundPayload(ctx context.Context, in SealPayloadInput) (PayloadRef, error) {
+	if err := nodelicense.FromEnv(os.Getenv).Check(nodelicense.EmbassyDelivery, nodelicense.Change); err != nil {
+		return PayloadRef{}, err
+	}
 	row, err := a.loadRow(ctx, in.RowID, models.EmbassyJobOut)
 	if err != nil {
 		return PayloadRef{}, err
@@ -359,6 +364,9 @@ type FetchOutcome struct {
 // decrypts it, then stores the result sealed in the row (TTL
 // EMBASSY_INBOUND_TTL). The row becomes completed.
 func (a *Activities) FetchOutboundResult(ctx context.Context, in FetchInput) (FetchOutcome, error) {
+	if err := nodelicense.FromEnv(os.Getenv).Check(nodelicense.EmbassyDelivery, nodelicense.Change); err != nil {
+		return FetchOutcome{}, err
+	}
 	row, err := a.loadRow(ctx, in.RowID, models.EmbassyJobOut)
 	if err != nil {
 		return FetchOutcome{}, err
@@ -573,6 +581,9 @@ func (a *Activities) mirrorActive(ctx context.Context, from common.Address, link
 // hash → decrypt → scope → policy. The decrypted call is sealed into the row
 // (EMBASSY_INBOUND_TTL) for the tool run and the #18 operator screen.
 func (a *Activities) FetchInboundPayload(ctx context.Context, in FetchInput) (FetchOutcome, error) {
+	if err := nodelicense.FromEnv(os.Getenv).Check(nodelicense.EmbassyDelivery, nodelicense.Change); err != nil {
+		return FetchOutcome{}, err
+	}
 	row, err := a.loadRow(ctx, in.RowID, models.EmbassyJobIn)
 	if err != nil {
 		return FetchOutcome{}, err
@@ -680,6 +691,9 @@ type ResultRef struct {
 // Never retried by the workflow (a tool call may not be idempotent); a second
 // call for a row that already has a result returns that result unchanged.
 func (a *Activities) RunInboundTool(ctx context.Context, in RunToolInput) (ResultRef, error) {
+	if err := nodelicense.FromEnv(os.Getenv).Check(nodelicense.EmbassyDelivery, nodelicense.Change); err != nil {
+		return ResultRef{}, err
+	}
 	row, err := a.loadRow(ctx, in.RowID, models.EmbassyJobIn)
 	if err != nil {
 		return ResultRef{}, err

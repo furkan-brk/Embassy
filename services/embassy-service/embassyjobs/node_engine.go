@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"math/big"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -17,6 +18,7 @@ import (
 	"github.com/agenttale/shared/pkg/embassydb"
 	"github.com/agenttale/shared/pkg/embassyports"
 	"github.com/agenttale/shared/pkg/models"
+	"github.com/agenttale/shared/pkg/nodelicense"
 	"github.com/ethereum/go-ethereum/common"
 )
 
@@ -103,6 +105,9 @@ func (e *NodeEngine) setState(ctx context.Context, row *models.EmbassyJob, in St
 
 // queue submits a chain write and records it on the row.
 func (e *NodeEngine) queue(ctx context.Context, row *models.EmbassyJob, in chaintq.JobsWriteInput, attempt int, fields map[string]any) error {
+	if err := nodelicense.FromEnv(os.Getenv).Check(nodelicense.EmbassyDelivery, nodelicense.Change); err != nil {
+		return err
+	}
 	ref := fmt.Sprintf("%s-%d-%d", row.Direction, row.ID, attempt)
 	id, err := e.Chain.SubmitLinkOrJob(ctx, in, ref)
 	if err != nil {
@@ -118,6 +123,9 @@ func (e *NodeEngine) queue(ctx context.Context, row *models.EmbassyJob, in chain
 // Step advances every open job once. Errors of one job are logged and do
 // not stop the others; the next Step retries.
 func (e *NodeEngine) Step(ctx context.Context) error {
+	if err := nodelicense.FromEnv(os.Getenv).Check(nodelicense.EmbassyDelivery, nodelicense.Change); err != nil {
+		return err
+	}
 	if err := e.admitInbound(ctx); err != nil {
 		return err
 	}

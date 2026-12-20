@@ -25,6 +25,7 @@ import (
 	"github.com/agenttale/shared/pkg/embassyports"
 	"github.com/agenttale/shared/pkg/keyring"
 	"github.com/agenttale/shared/pkg/llm"
+	"github.com/agenttale/shared/pkg/nodelicense"
 )
 
 // Node dashboard API wiring (EPIC 3, F-GW-01..10). The gateway package holds
@@ -315,7 +316,7 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 
 	var health *gateway.HealthMonitor
 	health = gateway.NewHealthMonitor(gateway.HealthMonitorConfig{
-		Probes: n.withChainProbes(n.withDBProbe(nodeHealthProbes(provider, rcfg))),
+		Probes: n.withChainProbes(n.withDBProbe(nodeHealthProbes(provider))),
 		Audit:  n.audit,
 		Push:   n.healthPush(func() int { return len(health.Snapshot().ActiveAlarms) }),
 	})
@@ -343,6 +344,7 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 	}
 	if n.fed != nil {
 		pc.Inbound = n.fed
+		pc.PeerOutbox = n.fed
 	}
 	ports := gateway.NewEmbassyPorts(pc)
 	ports.Node = &dashboardNodePort{node: n, health: health, config: rcfg}
@@ -392,6 +394,8 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 
 	return gateway.NewDashboardRouter(gateway.RouterConfig{
 		RequireLivePorts: true,
+		License:          nodelicense.FromEnv(os.Getenv),
+		RequesterOnly:    envTrue("EMBASSY_REQUESTER_ONLY"),
 		Auth:             auth,
 		Resolver:         resolver,
 		Ports:            ports,
@@ -492,7 +496,7 @@ func webConnectOrigins() []string {
 // nodeHealthProbes reports the subsystems this binary actually has. Components
 // that do not exist on the node yet (DB, chain RPC, peers, chain worker,
 // listener) report "disabled" instead of a misleading "ok".
-func nodeHealthProbes(provider llm.Provider, rcfg embassy.Config) gateway.HealthProbes {
+func nodeHealthProbes(provider llm.Provider) gateway.HealthProbes {
 	disabled := func(context.Context) gateway.HealthStatus { return gateway.HealthStatusDisabled }
 	probes := gateway.HealthProbes{
 		DB:          disabled,
@@ -505,41 +509,24 @@ func nodeHealthProbes(provider llm.Provider, rcfg embassy.Config) gateway.Health
 		probes.LLMDisabled = true // K-12: a pure requester has no local model
 		return probes
 	}
-	if base := localLLMBaseURL(provider, rcfg); base != "" {
-		client := &http.Client{Timeout: 3 * time.Second}
+	if local, ok := provider.(interface {
+		ProbeLocal(context.Context) (int, error)
+	}); ok {
 		probes.LLM = func(ctx context.Context) gateway.HealthStatus {
-			req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/models", nil)
-			if err != nil {
+			ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+			defer cancel()
+			status, err := local.ProbeLocal(ctx)
+			switch {
+			case err != nil:
 				return gateway.HealthStatusDown
-			}
-			resp, err := client.Do(req)
-			if err != nil {
-				return gateway.HealthStatusDown
-			}
-			resp.Body.Close()
-			if resp.StatusCode >= 500 {
+			case status >= 300:
 				return gateway.HealthStatusDegraded
+			default:
+				return gateway.HealthStatusOK
 			}
-			return gateway.HealthStatusOK
 		}
 	}
 	return probes
-}
-
-// localLLMBaseURL returns the OpenAI-compatible endpoint the provider talks to,
-// mirroring llm.FromNodeEnv's defaults; empty for cloud and stub providers.
-func localLLMBaseURL(provider llm.Provider, rcfg embassy.Config) string {
-	if provider.Name() != "openai-compat" {
-		return ""
-	}
-	if rcfg.LLMBaseURL != "" {
-		return strings.TrimRight(rcfg.LLMBaseURL, "/")
-	}
-	switch strings.ToLower(rcfg.LLMProvider) {
-	case "foundry", "foundry-local", "foundry_local":
-		return llm.DefaultFoundryBaseURL
-	}
-	return llm.DefaultOllamaBaseURL
 }
 
 // jwtKeys picks the dashboard JWT key (F-GW-02): a static env key (dev),

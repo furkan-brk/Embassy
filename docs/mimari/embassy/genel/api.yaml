@@ -672,9 +672,25 @@ paths:
     get:
       operationId: runs_list
       summary: List agent runs for an assignment (digest-only traces)
+      parameters:
+        - name: assignment
+          in: query
+          schema: {type: integer, minimum: 0}
       responses:
         "200":
-          description: Run list
+          description: Requester-only nodes return an empty list with executionEnabled set to false.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [runs, total]
+                properties:
+                  runs: {type: array, items: {type: object}}
+                  total: {type: integer, minimum: 0}
+                  assignment: {type: string}
+                  executionEnabled: {type: boolean}
+        "503":
+          description: Execution service unavailable.
   /api/v1/runs/{id}:
     get:
       operationId: runs_get
@@ -733,9 +749,16 @@ paths:
     get:
       operationId: outbox_list
       summary: List outbound delivery envelopes
+      description: |
+        Operator or Officer. Federated nodes list embassy.peer.send messages
+        with envelopeId peer:<id>, peerWallet and status. Nodes with a report
+        runner also list reports with their UID as envelopeId. For reports,
+        state tracks delivery and status tracks the run outcome.
       responses:
         "200":
-          description: Outbox envelope list
+          description: Object with envelopes (possibly empty) and total
+        "503":
+          description: No outbound delivery source configured
   /api/v1/outbox/{id}/retry:
     post:
       operationId: outbox_retry
@@ -927,7 +950,17 @@ paths:
       summary: Read the local assignments and runner settings
       responses:
         "200":
-          description: Read the local assignments and runner settings
+          description: Requester-only nodes return an empty list with executionEnabled set to false.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [assignments]
+                properties:
+                  assignments: {type: array, items: {type: object}}
+                  executionEnabled: {type: boolean}
+        "503":
+          description: Execution service unavailable.
   /api/v1/links:
     get:
       operationId: links_list
