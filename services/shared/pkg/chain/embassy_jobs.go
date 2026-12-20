@@ -53,9 +53,9 @@ var embassyJobsABI = mustParseABI(embassyJobsABIJSON)
 
 // Gas limits per method = ceil(measured × 1.25). Measured values come from
 // contracts/test/vectors/embassy-gas.json (Hardhat, max(estimateGas, gasUsed));
-// TestEmbassyGasLimits_MatchHardhatMeasurements fails on drift. TODO: verify against
-// Monad testnet eth_estimateGas after deploy — Monad charges the gas LIMIT,
-// so keep these tight rather than generous.
+// TestEmbassyGasLimits_MatchHardhatMeasurements fails on drift. They are
+// only the fallback when the RPC cannot estimate (gasLimitFor). Monad testnet
+// needs more than some of them: proposeLink estimated 106_878 on 2026-12-19.
 const (
 	embassyGasProposeLink   = 99_399  // 79_519
 	embassyGasAcceptLink    = 85_343  // 68_274

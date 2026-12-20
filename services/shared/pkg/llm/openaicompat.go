@@ -157,10 +157,9 @@ func (p *openAICompatProvider) call(ctx context.Context, msgs []Message, tools [
 		}
 		// If the runtime rejects native OpenAI `tools` (e.g. Ollama vanilla phi3.5
 		// returning 400 "does not support tools"), retry with prompt-injected tools
-		// and nil native tools so extractEmbeddedToolCalls handles the response.
+		// and no native tools (doPromptTools).
 		if len(tools) > 0 && status == http.StatusBadRequest {
-			promptMsgs := injectPhiToolPrompt(msgs, tools)
-			if retryResp, _, _, retryErr := p.doCall(ctx, p.model, promptMsgs, nil, nil); retryErr == nil {
+			if retryResp, _, _, retryErr := p.doPromptTools(ctx, p.model, msgs, tools); retryErr == nil {
 				return retryResp, nil
 			}
 		}
@@ -174,8 +173,7 @@ func (p *openAICompatProvider) call(ctx context.Context, msgs []Message, tools [
 				}
 			}
 			if len(tools) > 0 {
-				promptMsgs := injectPhiToolPrompt(msgs, tools)
-				if retryResp, _, _, retryErr := p.doCall(ctx, resolved, promptMsgs, nil, nil); retryErr == nil {
+				if retryResp, _, _, retryErr := p.doPromptTools(ctx, resolved, msgs, tools); retryErr == nil {
 					return retryResp, nil
 				}
 			}
@@ -183,6 +181,33 @@ func (p *openAICompatProvider) call(ctx context.Context, msgs []Message, tools [
 		_ = raw
 	}
 	return resp, err
+}
+
+// doPromptTools runs a round whose tools are described in the system prompt
+// only: no native `tools` field, and the call is read back from the text.
+func (p *openAICompatProvider) doPromptTools(ctx context.Context, model string, msgs []Message, tools []Tool) (*Response, int, []byte, error) {
+	resp, status, raw, err := p.doCall(ctx, model, injectPhiToolPrompt(msgs, tools), nil, nil)
+	if err != nil {
+		return resp, status, raw, err
+	}
+	calls, _ := extractEmbeddedToolCalls(resp.Text(), tools)
+	if len(calls) > 0 {
+		resp.Content = nil
+		resp.StopReason = "tool_use"
+		for _, tc := range calls {
+			resp.Content = append(resp.Content, toolUseBlock(tc))
+		}
+	}
+	return resp, status, raw, nil
+}
+
+func toolUseBlock(tc oaToolCall) ContentBlock {
+	return ContentBlock{
+		Type:  "tool_use",
+		ID:    tc.ID,
+		Name:  tc.Function.Name,
+		Input: rawJSONOrEmptyObject(tc.Function.Arguments),
+	}
 }
 
 func (p *openAICompatProvider) doCall(ctx context.Context, model string, msgs []Message, tools []Tool, rf *ResponseFormat) (*Response, int, []byte, error) {
@@ -273,12 +298,7 @@ func (p *openAICompatProvider) doCall(ctx context.Context, model string, msgs []
 		out.Content = append(out.Content, ContentBlock{Type: "text", Text: contentText})
 	}
 	for _, tc := range toolCalls {
-		out.Content = append(out.Content, ContentBlock{
-			Type:  "tool_use",
-			ID:    tc.ID,
-			Name:  tc.Function.Name,
-			Input: rawJSONOrEmptyObject(tc.Function.Arguments),
-		})
+		out.Content = append(out.Content, toolUseBlock(tc))
 	}
 	// Some runtimes report finish_reason "stop" while still emitting
 	// tool_calls; trust the payload over the label.

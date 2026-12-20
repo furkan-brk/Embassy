@@ -4,6 +4,19 @@ import 'package:flutter/material.dart';
 class NodeDesign extends StatelessWidget {
   const NodeDesign({super.key, required this.child});
   final Widget child;
+
+  static const _family = 'packages/agent_tale_embassy_ui/Hanken';
+  static const _fallback = ['packages/agent_tale_embassy_ui/HankenExt'];
+
+  static TextStyle? _font(TextStyle? style) =>
+      style?.copyWith(fontFamily: _family, fontFamilyFallback: _fallback);
+
+  static ButtonStyle? _buttonFont(ButtonStyle? style) => style?.copyWith(
+    textStyle: WidgetStateProperty.resolveWith(
+      (states) => _font(style.textStyle?.resolve(states)),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -31,8 +44,8 @@ class NodeDesign extends StatelessWidget {
           )
         : context.colors;
     final type = theme.textTheme.apply(
-      fontFamily: 'packages/agent_tale_embassy_ui/Hanken',
-      fontFamilyFallback: const ['packages/agent_tale_embassy_ui/HankenExt'],
+      fontFamily: _family,
+      fontFamilyFallback: _fallback,
       bodyColor: c.textB,
       displayColor: c.textH,
     );
@@ -87,18 +100,57 @@ class NodeDesign extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadius.md),
             borderSide: BorderSide(color: c.error, width: 1.5),
           ),
-          labelStyle: TextStyle(color: c.textM),
-          floatingLabelStyle: TextStyle(color: c.textM),
-          hintStyle: TextStyle(color: c.textM),
-          errorStyle: TextStyle(color: c.error, fontSize: 12),
+          labelStyle: _font(TextStyle(color: c.textM)),
+          floatingLabelStyle: _font(TextStyle(color: c.textM)),
+          hintStyle: _font(TextStyle(color: c.textM)),
+          errorStyle: _font(TextStyle(color: c.error, fontSize: 12)),
           prefixIconColor: c.textM,
           suffixIconColor: c.textM,
         ),
+        // These styles replace the ambient text style and name no font, so
+        // the web engine asks Google for Roboto, which the node's CSP blocks:
+        // the text renders blank.
+        chipTheme: theme.chipTheme.copyWith(
+          labelStyle: _font(theme.chipTheme.labelStyle),
+        ),
+        tooltipTheme: theme.tooltipTheme.copyWith(
+          textStyle: _font(theme.tooltipTheme.textStyle),
+        ),
+        popupMenuTheme: theme.popupMenuTheme.copyWith(
+          textStyle: _font(theme.popupMenuTheme.textStyle),
+        ),
+        snackBarTheme: theme.snackBarTheme.copyWith(
+          contentTextStyle: _font(theme.snackBarTheme.contentTextStyle),
+        ),
+        dialogTheme: theme.dialogTheme.copyWith(
+          titleTextStyle: _font(theme.dialogTheme.titleTextStyle),
+          contentTextStyle: _font(theme.dialogTheme.contentTextStyle),
+        ),
+        appBarTheme: theme.appBarTheme.copyWith(
+          titleTextStyle: _font(theme.appBarTheme.titleTextStyle),
+        ),
+        tabBarTheme: theme.tabBarTheme.copyWith(
+          labelStyle: _font(theme.tabBarTheme.labelStyle),
+          unselectedLabelStyle: _font(theme.tabBarTheme.unselectedLabelStyle),
+        ),
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: _buttonFont(theme.elevatedButtonTheme.style),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: _buttonFont(theme.outlinedButtonTheme.style),
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: _buttonFont(theme.textButtonTheme.style),
+        ),
         textTheme: type.copyWith(
-          displayLarge: type.displayLarge
-              ?.copyWith(fontWeight: FontWeight.w800, fontSize: 30),
-          headlineLarge: type.headlineLarge
-              ?.copyWith(fontSize: 23, fontWeight: FontWeight.w700),
+          displayLarge: type.displayLarge?.copyWith(
+            fontWeight: FontWeight.w800,
+            fontSize: 30,
+          ),
+          headlineLarge: type.headlineLarge?.copyWith(
+            fontSize: 23,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
       child: Material(color: c.bg, child: child),

@@ -169,6 +169,24 @@ func TestDashboardSettingsTestLLM(t *testing.T) {
 		t.Fatalf("expected ok=true, modelFound=true, got %+v", res)
 	}
 
+	// 1b. Ollama lists an untagged model as ":latest"; other tags stay distinct.
+	for _, tc := range []struct {
+		listed, model string
+		want          bool
+	}{
+		{"phi-3.5-mini:latest", "phi-3.5-mini", true},
+		{"phi-3.5-mini", "phi-3.5-mini:latest", true},
+		{"llama3.1:8b", "llama3.1", false},
+	} {
+		payload = `{"data":[{"id":"` + tc.listed + `"}]}`
+		res, err = port.TestLLM(ctx, "operator", map[string]any{
+			"provider": "ollama", "baseUrl": srv.URL + "/v1", "model": tc.model,
+		})
+		if err != nil || res["modelFound"] != tc.want {
+			t.Fatalf("listed %q, asked %q: got %+v err=%v, want modelFound=%v", tc.listed, tc.model, res, err, tc.want)
+		}
+	}
+
 	// 2. Reachable endpoint, model not listed.
 	res, err = port.TestLLM(ctx, "operator", map[string]any{
 		"provider": "ollama",

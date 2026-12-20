@@ -419,7 +419,7 @@ class _NodeAuditFilterDropdownState extends State<NodeAuditFilterDropdown> {
                 borderRadius: BorderRadius.circular(AppRadius.pill),
               ),
               child: Text(
-                '${widget.activeCount}',
+                widget.activeCount.toString(),
                 style: context.text.labelSmall!.copyWith(
                   color: c.primaryText,
                   fontWeight: FontWeight.w600,

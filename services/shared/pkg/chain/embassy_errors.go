@@ -490,7 +490,11 @@ func (c *embassyContract) transact(ctx context.Context, method string, gas uint6
 	if err != nil {
 		return nil, common.Hash{}, fmt.Errorf("chain: pack %s: %w", method, err)
 	}
-	msg := ethereum.CallMsg{From: c.signer.from, To: &c.addr, Gas: gas, Data: data}
+	// No gas cap on the simulation: it checks the contract's rules, not the
+	// fallback constant. Monad charges more per storage access than Hardhat, so
+	// a cap measured there fails valid calls with "out of gas" before
+	// gasLimitFor gets to estimate (proposeLink: 99_399 vs 106_878 on testnet).
+	msg := ethereum.CallMsg{From: c.signer.from, To: &c.addr, Data: data}
 	if _, err := c.ec.CallContract(ctx, msg, nil); err != nil {
 		if decoded, ok := revertFromRPC(err); ok {
 			return nil, common.Hash{}, fmt.Errorf("chain: %s simulation: %w", method, decoded)

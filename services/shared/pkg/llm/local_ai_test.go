@@ -176,3 +176,43 @@ func TestFoundryModelAliasResolutionOnRetry(t *testing.T) {
 		t.Fatalf("modelsSeen = %v, want [phi-3.5-mini phi-3.5-mini-instruct-trtrtx-gpu]", modelsSeen)
 	}
 }
+
+// A runtime that rejects native tools gets them in the prompt instead, and the
+// call the model writes as text must come back as a tool_use block.
+func TestNativeToolsRejected_PromptRetryReturnsToolUse(t *testing.T) {
+	var withTools []bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/chat/completions" {
+			http.NotFound(w, r)
+			return
+		}
+		var req map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		_, native := req["tools"]
+		withTools = append(withTools, native)
+		if native {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"error":{"message":"model does not support tools"}}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"choices":[{"finish_reason":"stop","message":{"content":"{\"tool_calls\":[{\"name\":\"get_stock\",\"arguments\":{\"sku\":\"SKU-101\"}}]}"}}]}`))
+	}))
+	defer srv.Close()
+
+	p, err := NewOpenAICompat(srv.URL+"/v1", "local-model", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := p.CompleteWithTools(context.Background(), "sys",
+		[]Message{TextMessage("user", "Check SKU-101")},
+		[]Tool{{Name: "get_stock", InputSchema: json.RawMessage(`{"type":"object"}`)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if uses := resp.ToolUses(); resp.StopReason != "tool_use" || len(uses) != 1 || uses[0].Name != "get_stock" {
+		t.Fatalf("stop=%q uses=%+v, want one get_stock call", resp.StopReason, uses)
+	}
+	if len(withTools) != 2 || !withTools[0] || withTools[1] {
+		t.Fatalf("native tools per request = %v, want [true false]", withTools)
+	}
+}

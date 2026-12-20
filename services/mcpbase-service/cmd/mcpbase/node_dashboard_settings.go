@@ -385,7 +385,7 @@ func (p *dashboardNodePort) TestLLM(ctx context.Context, _ string, body map[stri
 	models := extractProbeModelIDs(rawBody)
 	modelFound := model == ""
 	for _, id := range models {
-		if id == model {
+		if sameModelID(id, model) {
 			modelFound = true
 			break
 		}
@@ -401,6 +401,12 @@ func (p *dashboardNodePort) TestLLM(ctx context.Context, _ string, body map[stri
 		"models":     models,
 		"modelFound": modelFound,
 	}, nil
+}
+
+// sameModelID compares model names the way Ollama does: a name without a tag
+// means ":latest", which is how /models lists it.
+func sameModelID(a, b string) bool {
+	return strings.TrimSuffix(a, ":latest") == strings.TrimSuffix(b, ":latest")
 }
 
 var errProbeBlockedIP = errors.New("probe target IP is blocked")
