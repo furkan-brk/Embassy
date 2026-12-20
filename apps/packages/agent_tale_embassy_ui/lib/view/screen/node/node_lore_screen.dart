@@ -1,3 +1,11 @@
+// Node Lore (F-UI-14, F-EXE-10): the node's local index of verified inbound
+// reports, laid out like Agent Tale's Lore page — header, search on top,
+// tabs, report list on the left and the selected report on the right. Typing
+// in the search box swaps the list for matching chunks. Only the node's own
+// endpoints are used (`GET /inbound`, `POST|DELETE /inbound/{id}/lore`,
+// `GET /inbound/lore/search`); the data never leaves this node.
+import 'dart:async';
+
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
@@ -5,192 +13,354 @@ import '../../../model/node/node_delivery_models.dart';
 import '../../../model/node/node_models.dart';
 import '../../../service/node/node_api_delivery.dart';
 import '../../widget/node/embassy_error_note.dart';
-import '../../widget/node/node_design.dart';
+import '../../widget/node/node_agreement_widgets.dart';
 import '../../widget/node/node_link_terms.dart';
+import '../../widget/node/node_lore_widgets.dart';
+import '../../widget/node/node_role_labels.dart';
 import '../../widget/node/node_scope.dart';
+import '../../widget/node/node_table.dart';
 
 class NodeLoreScreen extends StatefulWidget {
   const NodeLoreScreen({super.key});
   @override
-  State<NodeLoreScreen> createState() => _Lore();
+  State<NodeLoreScreen> createState() => _NodeLoreScreenState();
 }
 
-class _Lore extends State<NodeLoreScreen> {
-  final query = TextEditingController();
-  List<NodeInboundReport>? reports;
-  List<NodeLoreChunk> hits = [];
-  NodeError? error;
-  String? busy;
-  bool init = false;
-  int sequence = 0;
+class _NodeLoreScreenState extends State<NodeLoreScreen> {
+  final _query = TextEditingController();
+  Timer? _debounce;
+  int _loadSeq = 0;
+  int _searchSeq = 0;
+
+  List<NodeInboundReport>? _reports;
+  NodeError? _error;
+
+  /// 0 = indexed, 1 = not indexed yet.
+  int _tab = 0;
+  String? _selectedId;
+
+  /// Narrow layout: the detail pane replaces the list until Back.
+  bool _showDetail = false;
+
+  List<NodeLoreChunk>? _hits;
+  NodeError? _searchError;
+  bool _searching = false;
+
+  bool get _searchActive => _query.text.trim().isNotEmpty;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!init) {
-      init = true;
-      _load();
-    }
+    if (_reports == null && _error == null) _load();
   }
 
   @override
   void dispose() {
-    query.dispose();
+    _debounce?.cancel();
+    _query.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
-    final id = ++sequence;
-    final api = NodeScope.of(context).session.api;
-    final text = query.text.trim();
-    final res = await api.inboundReports();
-    if (!mounted || id != sequence) return;
-    final list = res.data
-            ?.where(
-              (r) =>
-                  r.isVerified && r.hashesMatch != false && !r.hasManualDispute,
-            )
-            .toList() ??
-        [];
-    final result = text.isEmpty ? null : await api.searchInboundLore(text);
-    if (!mounted || id != sequence) return;
-    final indexed = list.where((r) => r.inLore).map((r) => r.reportId).toSet();
+    final id = ++_loadSeq;
+    final res = await NodeScope.of(context).session.api.inboundReports();
+    if (!mounted || id != _loadSeq) return;
     setState(() {
-      error = res.error ?? result?.error;
-      reports = list;
-      hits =
-          result?.data?.where((h) => indexed.contains(h.reportId)).toList() ??
-              [];
+      _error = res.error;
+      if (res.ok) {
+        // Only fully verified reports whose hashes match and that carry no
+        // manual dispute belong in Lore (F-EXE-10). Newest first.
+        _reports = [
+          for (final r in res.data ?? const <NodeInboundReport>[])
+            if (r.isVerified && r.hashesMatch != false && !r.hasManualDispute)
+              r,
+        ]..sort(
+            (a, b) => (b.receivedAt ?? DateTime(0))
+                .compareTo(a.receivedAt ?? DateTime(0)),
+          );
+      }
     });
   }
 
-  Future<void> _toggle(NodeInboundReport r) async {
-    final api = NodeScope.of(context).session.api;
-    setState(() => busy = r.reportId);
-    final res = r.inLore
-        ? await api.removeInboundLore(r.reportId)
-        : await api.addInboundLore(r.reportId);
-    if (!mounted) return;
-    setState(() {
-      busy = null;
-      error = res.error;
-    });
-    if (res.ok) await _load();
+  void _onQueryChanged(String _) {
+    _debounce?.cancel();
+    if (!_searchActive) {
+      _clearSearch();
+      return;
+    }
+    setState(() => _searching = true);
+    _debounce = Timer(AppAnimations.inputDebounce, _search);
   }
+
+  Future<void> _search() async {
+    final text = _query.text.trim();
+    if (text.isEmpty) return;
+    final id = ++_searchSeq;
+    setState(() => _searching = true);
+    final res = await NodeScope.of(context).session.api.searchInboundLore(text);
+    if (!mounted || id != _searchSeq) return;
+    final indexed = {
+      for (final r in _reports ?? const <NodeInboundReport>[])
+        if (r.inLore) r.reportId,
+    };
+    setState(() {
+      _searching = false;
+      _searchError = res.error;
+      _hits = res.data?.where((h) => indexed.contains(h.reportId)).toList();
+    });
+  }
+
+  void _clearSearch() {
+    _debounce?.cancel();
+    ++_searchSeq;
+    if (_query.text.isNotEmpty) _query.clear();
+    setState(() {
+      _hits = null;
+      _searchError = null;
+      _searching = false;
+    });
+  }
+
+  void _select(String reportId) => setState(() {
+        _selectedId = reportId;
+        _showDetail = true;
+      });
+
+  /// A search hit opens its report on the Indexed tab.
+  void _openHit(NodeLoreChunk h) {
+    _clearSearch();
+    setState(() {
+      _tab = 0;
+      _selectedId = h.reportId;
+      _showDetail = true;
+    });
+  }
+
+  void _replace(NodeInboundReport updated) {
+    final list = _reports;
+    if (list == null) return;
+    setState(() {
+      _reports = [
+        for (final r in list) r.reportId == updated.reportId ? updated : r,
+      ];
+      // Follow the report to the tab it now belongs to.
+      _tab = updated.inLore ? 0 : 1;
+    });
+  }
+
+  String _t(String tr, String en) => embassyText(context, tr, en);
 
   @override
   Widget build(BuildContext context) {
-    String t(String tr, String en) => embassyText(context, tr, en);
     final l = context.l10n;
+    final reports = _reports;
+    final indexed = reports?.where((r) => r.inLore).toList() ?? const [];
+    final open = reports?.where((r) => !r.inLore).toList() ?? const [];
+    final visible = _tab == 0 ? indexed : open;
+
     return ModulePage(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ModulePageHeader(
-            eyebrow: l.embassyNodeAppTitle,
+            eyebrow: _t('Yerel çalışma', 'Local work'),
             title: 'Lore',
             subtitle: l.embassyInbLoreDataStaysNote,
             actions: [
-              SecondaryButton(label: l.embassyAppRefresh, onPressed: _load),
+              SecondaryButton(
+                label: l.embassyAppRefresh,
+                icon: LineIconGlyph.refresh,
+                onPressed: () {
+                  _load();
+                  if (_searchActive) _search();
+                },
+              ),
             ],
           ),
-          AppTextField(
-            controller: query,
-            label: t('Yerel raporlarda ara', 'Search local reports'),
-            onSubmitted: (_) => _load(),
-          ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextLinkButton(label: t('Ara', 'Search'), onPressed: _load),
-          ),
-          if (error != null) EmbassyErrorNote(error!, onRetry: _load),
-          if (reports == null)
-            const LinearProgressIndicator()
-          else
-            LayoutBuilder(
-              builder: (context, b) {
-                final docs = NodePanel(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        t('Doğrulanmış raporlar', 'Verified reports'),
-                        style: context.type.h3,
-                      ),
-                      if (reports!.isEmpty)
-                        InlineNote(l.embassyNodeFilteredEmpty),
-                      for (final r in reports!)
-                        ListRow(
-                          adaptiveTrailing: true,
-                          title: r.reportId,
-                          subtitle: r.agreementId,
-                          onTap: () => context.pushNode(
-                            '/delivery/inbound/${Uri.encodeComponent(r.reportId)}',
-                          ),
-                          trailing: TextLinkButton(
-                            label: r.inLore
-                                ? t('Dizinden çıkar', 'Remove from index')
-                                : t('Dizine ekle', 'Index'),
-                            onPressed: busy == null ? () => _toggle(r) : null,
-                          ),
-                        ),
-                    ],
-                  ),
-                );
-                final results = NodePanel(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        t('Belge parçaları', 'Document chunks'),
-                        style: context.type.h3,
-                      ),
-                      if (hits.isEmpty)
-                        InlineNote(
-                          query.text.trim().isEmpty
-                              ? l.embassyInbLoreSearchSection
-                              : l.embassyNodeFilteredEmpty,
-                        ),
-                      for (final h in hits) ...[
-                        const Divider(),
-                        Text(
-                          [h.reportId, '#${h.chunkNo}'].join(' · '),
-                          style: context.type.monoSmall,
-                        ),
-                        SelectableText(h.content),
-                        if (h.contentHash.isNotEmpty)
-                          SelectableText(
-                            h.contentHash,
-                            style: context.type.monoSmall,
-                          ),
-                        TextLinkButton(
-                          label: t('Kaynak raporu aç', 'Open source report'),
-                          onPressed: () => context.pushNode(
-                            '/delivery/inbound/${Uri.encodeComponent(h.reportId)}',
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                );
-                if (AppBreakpoints.isMedium(
-                  b.maxWidth / MediaQuery.textScalerOf(context).scale(1),
-                )) {
-                  return Column(
-                    children: [results, const Gap(AppSpacing.x16), docs],
-                  );
-                }
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: docs),
-                    const Gap(AppSpacing.x20),
-                    Expanded(child: results),
-                  ],
-                );
-              },
+          NodeFilterBar(
+            search: NodeSearchField(
+              controller: _query,
+              label: l.embassyInbLoreSearchSection,
+              hint: _t(
+                'Dizindeki rapor parçalarında ara',
+                'Search chunks of indexed reports',
+              ),
+              onChanged: _onQueryChanged,
             ),
+            trailing: _searchActive
+                ? TextLinkButton(
+                    label: _t('Aramayı temizle', 'Clear search'),
+                    onPressed: _clearSearch,
+                  )
+                : null,
+          ),
+          const Gap(AppSpacing.x20),
+          if (_error != null) ...[
+            EmbassyErrorNote(_error!, onRetry: _load),
+            const Gap(AppSpacing.x12),
+          ],
+          if (_searchActive)
+            _results(context)
+          else ...[
+            AppTabs(
+              selected: _tab,
+              onChanged: (i) => setState(() {
+                _tab = i;
+                _showDetail = false;
+              }),
+              tabs: [
+                AppTab(
+                  label: _t('Dizinde', 'Indexed'),
+                  count: reports == null ? null : indexed.length,
+                ),
+                AppTab(
+                  label: _t('Eklenebilir', 'Not indexed'),
+                  count: reports == null ? null : open.length,
+                ),
+              ],
+            ),
+            const Gap(AppSpacing.x20),
+            if (reports == null && _error == null)
+              const ModuleStateView(
+                kind: ModuleStateKind.loading,
+                eyebrow: '',
+                skeletonRows: 4,
+              )
+            else if (reports != null && visible.isEmpty)
+              ModuleStateView(
+                kind: ModuleStateKind.empty,
+                eyebrow: 'Lore',
+                message: _tab == 0
+                    ? _t('Dizinde rapor yok.', 'No reports in the index.')
+                    : _t(
+                        'Eklenebilecek doğrulanmış rapor yok.',
+                        'No verified reports left to index.',
+                      ),
+                detail: _tab == 0 && open.isNotEmpty
+                    ? _t(
+                        '"Eklenebilir" sekmesinden bir raporu dizine alın.',
+                        'Index a report from the "Not indexed" tab.',
+                      )
+                    : null,
+                showMark: false,
+              )
+            else if (reports != null)
+              _masterDetail(context, visible),
+          ],
         ],
       ),
+    );
+  }
+
+  Widget _masterDetail(BuildContext context, List<NodeInboundReport> list) {
+    final selected = list.firstWhere(
+      (r) => r.reportId == _selectedId,
+      orElse: () => list.first,
+    );
+    final detail = NodeLoreReportDetail(
+      key: ValueKey(selected.reportId),
+      report: selected,
+      onChanged: _replace,
+    );
+    final picker = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final r in list)
+          ListRow(
+            title: nodeLoreReportTitle(r),
+            subtitle: [
+              shortAddress(r.agreementId),
+              nodeDate(context, r.receivedAt),
+            ].join(' · '),
+            leading: LineIcon(
+              r.inLore ? LineIconGlyph.book : LineIconGlyph.file,
+              size: AppSpacing.lg,
+              color: context.colors.textM,
+            ),
+            selected: r.reportId == selected.reportId,
+            onTap: () => _select(r.reportId),
+          ),
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        final width = box.maxWidth / MediaQuery.textScalerOf(context).scale(1);
+        if (!AppBreakpoints.isNarrow(width)) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(width: AppSizing.masterListWidth, child: picker),
+              const Gap(AppSpacing.lg),
+              Expanded(child: detail),
+            ],
+          );
+        }
+        if (!_showDetail) return picker;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DetailHeader.compact(
+              title: nodeLoreReportTitle(selected),
+              backLabel: context.l10n.commonBack,
+              onBack: () => setState(() => _showDetail = false),
+            ),
+            const Gap(AppSpacing.sm),
+            detail,
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _results(BuildContext context) {
+    final l = context.l10n;
+    final c = context.colors;
+    final hits = _hits;
+    if (_searching && hits == null) {
+      return const ModuleStateView(
+        kind: ModuleStateKind.loading,
+        eyebrow: '',
+        skeletonRows: 4,
+      );
+    }
+    if (_searchError != null) {
+      return EmbassyErrorNote(_searchError!, onRetry: _search);
+    }
+    if (hits == null || hits.isEmpty) {
+      return ModuleStateView(
+        kind: ModuleStateKind.empty,
+        eyebrow: l.embassyInbLoreSearchSection,
+        message: l.embassyInbLoreSearchEmpty,
+        showMark: false,
+      );
+    }
+    final byId = {
+      for (final r in _reports ?? const <NodeInboundReport>[]) r.reportId: r,
+    };
+    final reportCount = hits.map((h) => h.reportId).toSet().length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            _t(
+              '${hits.length} parça · $reportCount rapor',
+              '${hits.length} chunks · $reportCount reports',
+            ),
+            style: context.type.monoSmall.copyWith(color: c.textM),
+          ),
+        ),
+        const Gap(AppSpacing.x12),
+        for (final h in hits)
+          NodeLoreHitRow(
+            hit: h,
+            title: byId[h.reportId] == null
+                ? shortAddress(h.reportId)
+                : nodeLoreReportTitle(byId[h.reportId]!),
+            onOpen: () => _openHit(h),
+          ),
+      ],
     );
   }
 }
