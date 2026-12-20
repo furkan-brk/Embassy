@@ -1,6 +1,7 @@
-// Runs (F-UI-12, F-UI-18): every report run on this node, newest first,
-// optionally for one assignment; refreshed by live `run.*` / `report.*` /
-// `delivery.*` SSE events and resynced on reconnect.
+// Jobs (F-UI-12, F-UI-16, F-UI-18): local agent assignments, then local runs
+// and remote jobs sent to peers in one table (NodeJobsBoard). Runs refresh on
+// live `run.*` / `report.*` / `delivery.*` SSE events and on reconnect.
+// Served at `/jobs`; `/runs` and `/links-jobs?tab=jobs` open the same page.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
@@ -9,9 +10,11 @@ import '../../../model/node/node_run_models.dart';
 import '../../../service/node/node_api_runs.dart';
 import '../../../service/node/node_event_stream.dart';
 import '../../widget/node/embassy_error_note.dart';
+import '../../widget/node/node_jobs_board.dart';
 import '../../widget/node/node_link_terms.dart';
-import '../../widget/node/node_run_widgets.dart';
+import '../../widget/node/node_runner_widgets.dart';
 import '../../widget/node/node_scope.dart';
+import '../../widget/node/node_table.dart';
 
 bool isRunEvent(NodeEvent e) =>
     e.type.startsWith('run') ||
@@ -26,8 +29,15 @@ bool runEventMatchesId(NodeEvent e, String id) {
 }
 
 class NodeRunsScreen extends StatefulWidget {
-  const NodeRunsScreen({super.key, this.assignment = 0});
+  const NodeRunsScreen({
+    super.key,
+    this.assignment = 0,
+    this.openSendForm = false,
+  });
   final int assignment;
+
+  /// Opens the remote job send form on first build (`?tab=send`).
+  final bool openSendForm;
 
   @override
   State<NodeRunsScreen> createState() => _NodeRunsScreenState();
@@ -57,9 +67,12 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
     if (old.assignment != widget.assignment) _load();
   }
 
+  late final _formOpen = ValueNotifier<bool>(widget.openSendForm);
+
   @override
   void dispose() {
     _live?.cancel();
+    _formOpen.dispose();
     super.dispose();
   }
 
@@ -127,115 +140,133 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final runs = _runs;
+    String t(String tr, String en) => embassyText(context, tr, en);
     final session = NodeScope.of(context).session;
     final canViewDelivery =
         session.has(NodeRole.operator) || session.has(NodeRole.officer);
-    return ModulePage(
-      slivers: [
-        if (runs != null && runs.isNotEmpty)
-          SliverList.builder(
-            itemCount: runs.length,
-            itemBuilder: (_, index) {
-              final r = runs[index];
-              return NodeRunRow(
-                key: ValueKey(r.id),
-                run: r,
-                onTap: () => context.pushNode(
-                  context.nodeListPath('/runs/${Uri.encodeComponent(r.id)}', {
-                    if (widget.assignment > 0)
-                      'assignment': '${widget.assignment}',
-                  }),
+    final showRemote = canViewDelivery;
+    final isOperator = session.has(NodeRole.operator);
+    final items = [
+      for (final a in _items)
+        if (widget.assignment == 0 || widget.assignment == a['id']) a,
+    ];
+    final enabled = items.where((a) => a['enabled'] == true).toList();
+
+    final noteLine = !_executionEnabled && _error == null
+        ? NodeTableNote(
+            l.embassyRunDisabled,
+            hint: canViewDelivery
+                ? '${l.embassyRunRequester} ${l.embassyRunDeliveryHint}'
+                : l.embassyRunRequester,
+            action: canViewDelivery
+                ? TextLinkButton(
+                    label: l.embassyRunViewDelivery,
+                    onPressed: () => context.goNode('/delivery?tab=inbound'),
+                  )
+                : null,
+          )
+        : items.isEmpty && _error == null && _runs != null
+            ? NodeTableNote(
+                widget.assignment > 0
+                    ? l.embassyNodeFilteredEmpty
+                    : t('Bağlı ajan görevi yok.', 'No agent assignment bound.'),
+                hint: widget.assignment > 0
+                    ? null
+                    : t(
+                        'Bir anlaşmayı ajan görevine bağlayınca burada zamanlaması ve sınırlarıyla görünür.',
+                        'Bind an agreement to an agent assignment to see its schedule and limits here.',
+                      ),
+                action: isOperator && widget.assignment == 0
+                    ? TextLinkButton(
+                        label: t('Anlaşmalara git', 'Go to agreements'),
+                        onPressed: () => context.goNode('/agreements'),
+                      )
+                    : null,
+              )
+            : null;
+    final assignments = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_error != null) EmbassyErrorNote(_error!, onRetry: _load),
+        if (noteLine != null)
+          ModuleSection(
+            label: t('Görevler', 'Assignments'),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(color: context.colors.border),
                 ),
-              );
-            },
+              ),
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.x16),
+                child: noteLine,
+              ),
+            ),
+          ),
+        for (final a in items)
+          NodeAssignmentSection(
+            key: ValueKey('asn-${a['id']}'),
+            assignment: a,
+            running: _running,
+            verdict: _verdict?.assignmentId == a['id'] ? _verdict : null,
+            onHistory: () => context.goNode('/jobs?assignment=${a['id']}'),
+            onDryRun: () => _trigger(a, true),
+            onRun: () => _trigger(a, false),
           ),
       ],
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ModulePageHeader(
-            eyebrow: l.embassyNodeAppTitle,
-            title: l.embassyNodeNavRuns,
-            subtitle: widget.assignment > 0
-                ? l.embassyRunAssignment(widget.assignment)
-                : null,
-            actions: [
-              if (widget.assignment > 0)
-                TextLinkButton(
-                  label: l.embassyAuditClearFilters,
-                  onPressed: () => context.goNode('/runs'),
-                ),
-            ],
+    );
+
+    return ModulePage(
+      slivers: [
+        NodeJobsBoard(
+          runs: _runs,
+          localEnabled: _executionEnabled,
+          showRemote: showRemote,
+          filtered: widget.assignment > 0,
+          formOpen: _formOpen,
+          assignments: assignments,
+          onOpenRun: (r) => context.pushNode(
+            context.nodeListPath(
+              '/jobs/${Uri.encodeComponent(r.id)}',
+              {
+                if (widget.assignment > 0) 'assignment': '${widget.assignment}',
+              },
+            ),
           ),
-          for (final a in _items)
-            if (widget.assignment == 0 || widget.assignment == a['id'])
-              ExpansionTile(
-                title: Text([a['agent_title'], '#${a['id']}'].join(' · ')),
-                subtitle: Text(
-                  [a['schedule'] ?? '', 'v${a['prompt_version']}'].join(' · '),
-                ),
-                children: [
-                  SelectableText(a['prompt']?.toString() ?? ''),
-                  SelectableText(
-                    a['prompt_hash']?.toString() ?? '',
-                    style: context.type.monoSmall,
-                  ),
-                  Text(
-                    [
-                      a['allow_list'] ?? [],
-                      '${embassyText(context, 'Tur sınırı', 'Turn limit')} ${a['max_turns']}',
-                    ].join(' · '),
-                  ),
-                  if (_verdict?.assignmentId == a['id'] && _verdict != null)
-                    NodeDryRunVerdict(result: _verdict!),
-                  Wrap(
-                    spacing: AppSpacing.x8,
-                    children: [
-                      TextLinkButton(
-                        label: embassyText(context, 'Geçmiş', 'History'),
-                        onPressed: () =>
-                            context.goNode('/runs?assignment=${a['id']}'),
-                      ),
-                      if (a['local'] == true)
-                        TextLinkButton(
-                          label: embassyText(context, 'Deneme', 'Dry run'),
-                          onPressed: _running ? null : () => _trigger(a, true),
-                        ),
-                      PrimaryButton(
-                        label:
-                            embassyText(context, 'Şimdi çalıştır', 'Run now'),
-                        onPressed: _running || a['enabled'] != true
-                            ? null
-                            : () => _trigger(a, false),
-                      ),
-                    ],
-                  ),
-                ],
+        ),
+      ],
+      child: ModulePageHeader(
+        eyebrow: t('Yerel çalışma', 'Local work'),
+        title: l.embassyNodeNavRuns,
+        subtitle: widget.assignment > 0
+            ? l.embassyRunAssignment(widget.assignment)
+            : t(
+                'Ajan görevleri, yerel çalıştırmalar ve eşlere gönderilen uzak işler.',
+                'Agent assignments, local runs and remote jobs sent to peers.',
               ),
-          if (_error != null) EmbassyErrorNote(_error!, onRetry: _load),
-          if (!_executionEnabled && _error == null)
-            ModuleStateView(
-              kind: ModuleStateKind.empty,
-              eyebrow: l.embassyNodeNavRuns,
-              message: l.embassyRunDisabled,
-              detail: canViewDelivery
-                  ? '${l.embassyRunRequester} ${l.embassyRunDeliveryHint}'
-                  : l.embassyRunRequester,
-              actionLabel: canViewDelivery ? l.embassyRunViewDelivery : null,
-              onAction: canViewDelivery
-                  ? () => context.goNode('/delivery?tab=inbound')
-                  : null,
-            )
-          else if (runs == null)
-            const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '')
-          else if (runs.isEmpty && _error == null)
-            ModuleStateView(
-              kind: ModuleStateKind.empty,
-              eyebrow: l.embassyNodeNavRuns,
-              message: widget.assignment > 0
-                  ? l.embassyNodeFilteredEmpty
-                  : l.embassyRunEmpty,
+        actions: [
+          if (widget.assignment > 0)
+            TextLinkButton(
+              label: l.embassyAuditClearFilters,
+              onPressed: () => context.goNode('/jobs'),
+            ),
+          if (_executionEnabled && isOperator)
+            SecondaryButton(
+              label: t('Yeni görev bağla', 'Bind new assignment'),
+              icon: LineIconGlyph.link,
+              onPressed: () => context.goNode('/agreements'),
+            ),
+          if (showRemote && isOperator && widget.assignment == 0)
+            SecondaryButton(
+              label: t('Uzak iş gönder', 'Send remote job'),
+              icon: LineIconGlyph.send,
+              onPressed: () => _formOpen.value = !_formOpen.value,
+            ),
+          if (_executionEnabled && enabled.length == 1)
+            PrimaryButton(
+              label: t('Şimdi çalıştır', 'Run now'),
+              icon: LineIconGlyph.play,
+              onPressed: _running ? null : () => _trigger(enabled.first, false),
             ),
         ],
       ),

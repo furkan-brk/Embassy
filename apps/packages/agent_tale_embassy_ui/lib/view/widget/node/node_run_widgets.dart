@@ -476,7 +476,7 @@ class _NodeBindPanelState extends State<NodeBindPanel> {
               TextLinkButton(
                 label: l.embassyBindSeeRuns,
                 onPressed: () =>
-                    context.pushNode('/runs?assignment=${res.assignmentId}'),
+                    context.pushNode('/jobs?assignment=${res.assignmentId}'),
               ),
             ],
           ),

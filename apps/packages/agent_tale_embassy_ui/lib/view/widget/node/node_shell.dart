@@ -25,13 +25,13 @@ class NodePage {
 
 const kNodePages = [
   NodePage('/dashboard', {NodeRole.owner, NodeRole.operator}),
-  NodePage('/tools', {NodeRole.operator}),
+  NodePage('/tools', {NodeRole.operator, NodeRole.officer}),
   NodePage('/approvals', {NodeRole.officer}),
   NodePage(
     '/agreements',
     {NodeRole.operator, NodeRole.officer, NodeRole.auditor},
   ),
-  NodePage('/runs', {NodeRole.operator, NodeRole.officer, NodeRole.auditor}),
+  NodePage('/jobs', {NodeRole.operator, NodeRole.officer, NodeRole.auditor}),
   NodePage('/delivery', {NodeRole.operator, NodeRole.officer}),
   NodePage('/links-jobs', {NodeRole.operator, NodeRole.officer}),
   NodePage('/lore', {NodeRole.officer}),
@@ -53,7 +53,7 @@ String nodePageLabel(BuildContext context, String path) {
     '/approvals' => l.embassyNodeNavApprovals,
     '/agreements?tab=templates' => l.embassyAgrTabTemplates,
     '/agreements' => l.embassyNodeNavAgreements,
-    '/runs' => l.embassyNodeNavRuns,
+    '/jobs' || '/runs' => l.embassyNodeNavRuns,
     '/delivery' => l.embassyNodeNavDelivery,
     '/links-jobs' => l.embassyNodeNavLinksJobs,
     '/lore' => 'Lore',
@@ -158,9 +158,8 @@ class _NodeShellState extends State<NodeShell> {
           (p.path == '/delivery' &&
               (location.startsWith('/outbox') ||
                   location.startsWith('/inbound'))) ||
-          (p.path == '/links-jobs' &&
-              (location.startsWith('/links') ||
-                  location.startsWith('/jobs'))) ||
+          (p.path == '/links-jobs' && location.startsWith('/links')) ||
+          (p.path == '/jobs' && location.startsWith('/runs')) ||
           (p.path == '/settings' && location.startsWith('/officers')),
     );
     final c = context.colors;
@@ -323,14 +322,14 @@ class _NodeShellState extends State<NodeShell> {
         embassyText(context, 'Yerel çalışma', 'Local work'),
         {
           '/tools': LineIconGlyph.wrench,
-          '/runs': LineIconGlyph.playCircle,
+          '/jobs': LineIconGlyph.playCircle,
           '/lore': LineIconGlyph.book,
         }
       ),
       (
         embassyText(context, 'Federasyon ve denetim', 'Federation & audit'),
         {
-          '/links-jobs': LineIconGlyph.network,
+          '/links-jobs': LineIconGlyph.checkCircle,
           '/audit': LineIconGlyph.history,
           '/terminal': LineIconGlyph.terminal,
         }

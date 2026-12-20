@@ -80,7 +80,7 @@ class _NodeRunDetailScreenState extends State<NodeRunDetailScreen> {
               title: l.embassyNodeNavRuns,
               backLabel: l.embassyNodeNavRuns,
               onBack: () =>
-                  context.backToNodeList('/runs', const ['assignment']),
+                  context.backToNodeList('/jobs', const ['assignment']),
             ),
             _error != null
                 ? EmbassyErrorNote(_error!, onRetry: _load)
@@ -99,7 +99,7 @@ class _NodeRunDetailScreenState extends State<NodeRunDetailScreen> {
         children: [
           ModulePageHeader(
             backLabel: l.embassyNodeNavRuns,
-            onBack: () => context.backToNodeList('/runs', const ['assignment']),
+            onBack: () => context.backToNodeList('/jobs', const ['assignment']),
             eyebrow: l.embassyNodeNavRuns,
             title: shortAddress(r.id),
             subtitle: l.embassyRunAssignment(r.assignmentId),

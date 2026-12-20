@@ -342,6 +342,36 @@ void main() {
   // ── 2. Widget & E2E Flow Tests ────────────────────────────────────────────
 
   group('NodeDeliveryScreen & NodeInboundDetailScreen (F-UI-14)', () {
+    testWidgets('both queues share stats, columns and controls', (t) async {
+      await _pumpWidget(
+        t,
+        const NodeDeliveryScreen(),
+        (r) async => r.url.path == '/api/v1/inbound'
+            ? _j({'reports': []})
+            : _j({'envelopes': [], 'total': 0}),
+        locale: const Locale('tr'),
+        roles: const {NodeRole.operator, NodeRole.officer},
+      );
+      expect(find.byType(NodeStatStrip), findsOneWidget);
+      expect(find.text('Gelen kuyruğu'), findsOneWidget);
+      await t.tap(find.text('Gelen kuyruğu'));
+      await _frames(t);
+      // The strip stays even when the inbound queue is empty.
+      expect(find.byType(NodeStatStrip), findsOneWidget);
+      expect(find.text('ALINAN'), findsWidgets);
+      expect(find.byType(NodeFilterSelect), findsOneWidget);
+      expect(find.widgetWithText(SecondaryButton, 'Yenile'), findsOneWidget);
+    });
+
+    testWidgets('queue tables use one column frame', (t) async {
+      await _pumpWidget(t, const SizedBox(), (r) async => _j({}));
+      final ctx = t.element(find.byType(SizedBox).first);
+      final out = nodeDeliveryColumns(ctx, inbound: false);
+      final inb = nodeDeliveryColumns(ctx, inbound: true);
+      expect(out.map((c) => c.flex), inb.map((c) => c.flex));
+      expect(out.take(3).map((c) => c.label), inb.take(3).map((c) => c.label));
+    });
+
     testWidgets('Outbox distinguishes an outage from a fresh empty queue',
         (t) async {
       var available = false;

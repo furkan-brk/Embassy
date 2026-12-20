@@ -12,11 +12,12 @@ import '../../../model/node/node_delivery_models.dart';
 import '../../../model/node/node_models.dart';
 import '../../../service/node/node_api_delivery.dart';
 import '../../widget/node/embassy_error_note.dart';
+import '../../widget/node/node_agreement_widgets.dart';
 import '../../widget/node/node_delivery_widgets.dart';
-import '../../widget/node/node_design.dart';
 import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_role_labels.dart';
 import '../../widget/node/node_scope.dart';
+import '../../widget/node/node_table.dart';
 
 class NodeDeliveryScreen extends StatefulWidget {
   const NodeDeliveryScreen({
@@ -231,87 +232,56 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
       if (item.status == _outboxFilter) filtered?.add(item);
     }
     final visible = list == null ? null : filtered ?? list;
-    final controls = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Gap(AppSpacing.x16),
-        Wrap(
-          spacing: AppSpacing.x12,
-          runSpacing: AppSpacing.x8,
-          crossAxisAlignment: WrapCrossAlignment.end,
-          children: [
-            SizedBox(
-              width: 240,
-              child: AppDropdown<String>(
-                label: l.embassyOutboxFilterStatus,
-                value: _outboxFilter,
-                items: [
-                  AppDropdownItem('', l.embassyAgrFilterAll),
-                  for (final s in kOutboxStatuses)
-                    AppDropdownItem(s, nodeOutboxStatusLabel(context, s)),
-                ],
-                onChanged: _selectStatus,
-              ),
-            ),
-            SecondaryButton(
-              label: l.embassyAppRefresh,
-              icon: LineIconGlyph.refresh,
-              onPressed: _loadOutbox,
-            ),
-          ],
-        ),
-        if (list != null) ...[
-          const Gap(AppSpacing.x12),
-          Text(
-            l.embassyOutboxSummary(
+    final controls = _controls(
+      context,
+      filter: NodeFilterSelect(
+        label: l.embassyOutboxFilterStatus,
+        value: _outboxFilter,
+        allLabel: l.embassyAgrFilterAll,
+        options: {
+          for (final s in kOutboxStatuses) s: nodeOutboxStatusLabel(context, s),
+        },
+        onChanged: _selectStatus,
+        width: 240,
+      ),
+      onRefresh: _loadOutbox,
+      summary: list != null && list.length > 1
+          ? l.embassyOutboxSummary(
               pendingCount,
               deliveringCount,
               deliveredCount,
               deadCount,
-            ),
-            style: context.type.small,
-          ),
-        ],
-        if (deadCount > 0) ...[
-          const Gap(AppSpacing.x8),
+            )
+          : null,
+      notes: [
+        if (deadCount > 0)
           InlineNote(l.embassyOutboxDeadAlert(deadCount), tone: NoteTone.error),
-        ],
-        if (_retriedNotice) ...[
-          const Gap(AppSpacing.x8),
+        if (_retriedNotice)
           InlineNote(l.embassyOutboxRetryQueued, tone: NoteTone.ok),
-        ],
-        if (_outboxError != null) ...[
-          const Gap(AppSpacing.x8),
-          EmbassyErrorNote(_outboxError!),
-        ],
-        const Gap(AppSpacing.x12),
-        if (visible == null && _outboxError == null)
-          const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '')
-        else if (_outboxError == null && visible != null && visible.isEmpty)
-          ModuleStateView(
-            kind: ModuleStateKind.empty,
-            eyebrow: l.embassyDlvTabOutbox,
-            message: _outboxFilter.isEmpty
-                ? l.embassyOutboxEmpty
-                : l.embassyNodeFilteredEmpty,
-          ),
+        if (_outboxError != null) EmbassyErrorNote(_outboxError!),
       ],
+      state: visible == null && _outboxError == null
+          ? const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '')
+          : _outboxError == null && visible != null && visible.isEmpty
+              ? ModuleStateView(
+                  kind: ModuleStateKind.empty,
+                  eyebrow: l.embassyDlvTabOutbox,
+                  message: _outboxFilter.isEmpty
+                      ? l.embassyOutboxEmpty
+                      : l.embassyNodeFilteredEmpty,
+                )
+              : null,
     );
     return [
       SliverToBoxAdapter(child: controls),
       if (visible != null && visible.isNotEmpty)
-        SliverList.builder(
-          itemCount: visible.length,
-          itemBuilder: (_, index) {
-            final e = visible[index];
-            return NodeOutboxRow(
-              key: ValueKey(e.envelopeId),
-              envelope: e,
-              canRetry: canRetry,
-              retrying: _retryingId == e.envelopeId,
-              onRetry: () => _retryEnvelope(e),
-            );
-          },
+        SliverToBoxAdapter(
+          child: NodeOutboxTable(
+            items: visible,
+            canRetry: canRetry,
+            retryingId: _retryingId,
+            onRetry: _retryEnvelope,
+          ),
         ),
     ];
   }
@@ -327,71 +297,60 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
                 .where((r) => r.status == _inboundFilter)
                 .toList(growable: false);
 
-    final controls = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Gap(AppSpacing.x16),
-        Wrap(
-          spacing: AppSpacing.x12,
-          runSpacing: AppSpacing.x8,
-          crossAxisAlignment: WrapCrossAlignment.end,
-          children: [
-            SizedBox(
-              width: 240,
-              child: AppDropdown<String>(
-                label: l.embassyInbFilterStatus,
-                value: _inboundFilter,
-                items: [
-                  AppDropdownItem('', l.embassyAgrFilterAll),
-                  for (final s in kInboundStatuses)
-                    AppDropdownItem(s, nodeInboundStatusLabel(context, s)),
-                ],
-                onChanged: _selectStatus,
-              ),
-            ),
-            SecondaryButton(
-              label: l.embassyAppRefresh,
-              icon: LineIconGlyph.refresh,
-              onPressed: _loadInbound,
-            ),
-          ],
-        ),
-        if (_inboundError != null) ...[
-          const Gap(AppSpacing.x8),
-          EmbassyErrorNote(_inboundError!),
-        ],
-        const Gap(AppSpacing.x12),
-        if (visible == null && _inboundError == null)
-          const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '')
-        else if (_inboundError == null && visible != null && visible.isEmpty)
-          ModuleStateView(
-            kind: ModuleStateKind.empty,
-            eyebrow: l.embassyDlvTabInbound,
-            message: _inboundFilter.isEmpty
-                ? l.embassyInbEmpty
-                : l.embassyNodeFilteredEmpty,
-          ),
+    String t(String tr, String en) => embassyText(context, tr, en);
+    final dispute = list == null ? null : nodeInboundDisputeNote(context, list);
+    final controls = _controls(
+      context,
+      filter: NodeFilterSelect(
+        label: l.embassyInbFilterStatus,
+        value: _inboundFilter,
+        allLabel: l.embassyAgrFilterAll,
+        options: {
+          for (final s in kInboundStatuses)
+            s: nodeInboundStatusLabel(context, s),
+        },
+        onChanged: _selectStatus,
+        width: 240,
+      ),
+      onRefresh: _loadInbound,
+      summary: list != null && list.length > 1
+          ? [
+              '${t('Doğrulanan', 'Verified')} ${list.where((r) => r.isVerified).length}',
+              '${t('İhlalli', 'With violations')} ${list.where((r) => r.isVerifiedWithViolations).length}',
+              '${t('İtiraz', 'Disputed')} ${list.where((r) => r.isDisputed || r.hasManualDispute).length}',
+              'Lore ${list.where((r) => r.inLore).length}',
+            ].join(' · ')
+          : null,
+      notes: [
+        if (dispute != null) InlineNote(dispute, tone: NoteTone.error),
+        if (_inboundError != null) EmbassyErrorNote(_inboundError!),
       ],
+      state: visible == null && _inboundError == null
+          ? const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '')
+          : _inboundError == null && visible != null && visible.isEmpty
+              ? ModuleStateView(
+                  kind: ModuleStateKind.empty,
+                  eyebrow: l.embassyDlvTabInbound,
+                  message: _inboundFilter.isEmpty
+                      ? l.embassyInbEmpty
+                      : l.embassyNodeFilteredEmpty,
+                )
+              : null,
     );
     final hits = _loreHits;
     return [
       SliverToBoxAdapter(child: controls),
       if (visible != null && visible.isNotEmpty)
-        SliverList.builder(
-          itemCount: visible.length,
-          itemBuilder: (_, index) {
-            final r = visible[index];
-            return NodeInboundRow(
-              key: ValueKey(r.reportId),
-              report: r,
-              onTap: () => context.pushNode(
-                context.nodeListPath(
-                  '${widget.inboundAlias ? '' : '/delivery'}/inbound/${Uri.encodeComponent(r.reportId)}',
-                  _filters,
-                ),
+        SliverToBoxAdapter(
+          child: NodeInboundTable(
+            items: visible,
+            onOpen: (r) => context.pushNode(
+              context.nodeListPath(
+                '${widget.inboundAlias ? '' : '/delivery'}/inbound/${Uri.encodeComponent(r.reportId)}',
+                _filters,
               ),
-            );
-          },
+            ),
+          ),
         ),
       if (isOfficer) ...[
         SliverToBoxAdapter(child: _loreSearch(context)),
@@ -476,6 +435,134 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
     );
   }
 
+  /// The control block both queues share: filter + Refresh, an optional
+  /// summary line, notes and the loading/empty state, with equal spacing.
+  Widget _controls(
+    BuildContext context, {
+    required Widget filter,
+    required VoidCallback onRefresh,
+    String? summary,
+    List<Widget> notes = const [],
+    Widget? state,
+  }) =>
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Gap(AppSpacing.x16),
+          Wrap(
+            spacing: AppSpacing.x12,
+            runSpacing: AppSpacing.x8,
+            crossAxisAlignment: WrapCrossAlignment.end,
+            children: [
+              filter,
+              SecondaryButton(
+                label: context.l10n.embassyAppRefresh,
+                icon: LineIconGlyph.refresh,
+                onPressed: onRefresh,
+              ),
+            ],
+          ),
+          if (summary != null) ...[
+            const Gap(AppSpacing.x12),
+            Text(summary, style: context.type.small),
+          ],
+          for (final n in notes) ...[const Gap(AppSpacing.x8), n],
+          const Gap(AppSpacing.x12),
+          if (state != null) state,
+        ],
+      );
+
+  Widget _outboxStats(BuildContext context, List<NodeOutboxEnvelope>? list) {
+    final items = list ?? const <NodeOutboxEnvelope>[];
+    String v(Object n) => list == null ? '—' : '$n';
+    String t(String tr, String en) => embassyText(context, tr, en);
+    final c = context.colors;
+    final delivered = items.where((e) => e.isDelivered).toList();
+    final retrying =
+        items.where((e) => (e.isPending || e.isDelivering) && e.attempts > 1);
+    final dead = items.where((e) => e.isDead).length;
+    final worst = retrying.fold<NodeOutboxEnvelope?>(
+      null,
+      (m, e) => m == null || e.attempts > m.attempts ? e : m,
+    );
+    final median = nodeMedianDelivery(items);
+    DateTime? last;
+    for (final e in delivered) {
+      final f = e.finishedAt;
+      if (f != null && (last == null || f.isAfter(last))) last = f;
+    }
+    return NodeStatStrip([
+      NodeStat(
+        t('Teslim edilen', 'Delivered'),
+        v(delivered.length),
+        caption: last == null
+            ? null
+            : '${t('Son', 'Last')} ${nodeDate(context, last)}',
+      ),
+      NodeStat(
+        t('Tekrar denemede', 'In retry'),
+        v(retrying.length),
+        caption: worst == null
+            ? t('Yeniden deneme yok', 'No retries')
+            : context.l10n.embassyOutboxAttempts(
+                worst.attempts,
+                worst.maxAttempts,
+              ),
+        color: retrying.isEmpty ? null : c.warning,
+      ),
+      NodeStat(
+        t('Başarısız', 'Failed'),
+        v(dead),
+        caption: dead == 0
+            ? t('Müdahale gerekmiyor', 'Nothing to fix')
+            : t('Operatör yeniden denemeli', 'Needs an Operator retry'),
+        color: dead == 0 ? null : c.error,
+      ),
+      NodeStat(
+        t('Ortalama teslim', 'Median delivery'),
+        median == null || list == null
+            ? '—'
+            : nodeShortDuration(context, median),
+        caption: t('Kuyruktan teslime', 'Queue to receipt'),
+      ),
+    ]);
+  }
+
+  Widget _inboundStats(BuildContext context, List<NodeInboundReport>? list) {
+    final items = list ?? const <NodeInboundReport>[];
+    String v(Object n) => list == null ? '—' : '$n';
+    String t(String tr, String en) => embassyText(context, tr, en);
+    final c = context.colors;
+    final disputes =
+        items.where((r) => r.isDisputed || r.hasManualDispute).length;
+    final violations = items.where((r) => r.isVerifiedWithViolations).length;
+    return NodeStatStrip([
+      NodeStat(
+        t('Alınan', 'Received'),
+        v(items.length),
+        caption: t('Eşlerden gelen rapor', 'Reports from peers'),
+      ),
+      NodeStat(
+        t('Doğrulanan', 'Verified'),
+        v(items.where((r) => r.isVerified).length),
+        caption: violations == 0
+            ? t('Hash ve şema tuttu', 'Hash and schema match')
+            : t('$violations ihlalli', '$violations with violations'),
+      ),
+      NodeStat(
+        t('İtiraz', 'Disputes'),
+        v(disputes),
+        caption: t('Hash uyuşmazlığı', 'Hash mismatch'),
+        color: disputes == 0 ? null : c.error,
+      ),
+      NodeStat(
+        'Lore',
+        v(items.where((r) => r.inLore).length),
+        caption: t('Yerel bilgi tabanında', 'In local knowledge base'),
+      ),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
@@ -495,33 +582,11 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
             title: l.embassyNodeNavDelivery,
             subtitle: l.embassyDlvLede,
           ),
-          if (_tab == 0 && _outbox?.isNotEmpty == true)
-            NodeMetrics({
-              embassyText(context, 'Teslim edilen', 'Delivered'):
-                  _outbox!.where((r) => r.status == 'delivered').length,
-              embassyText(context, 'Bekleyen', 'Pending'): _outbox!
-                  .where(
-                    (r) => r.status == 'pending' || r.status == 'delivering',
-                  )
-                  .length,
-              embassyText(context, 'Tekrar deneme', 'Retries'):
-                  _outbox!.fold<int>(
-                0,
-                (n, r) => n + (r.attempts > 1 ? r.attempts - 1 : 0),
-              ),
-              embassyText(context, 'Başarısız', 'Failed'):
-                  _outbox!.where((r) => r.status == 'dead').length,
-            }),
-          if (_tab == 1 && _inbound?.isNotEmpty == true)
-            NodeMetrics({
-              embassyText(context, 'Alınan', 'Received'): _inbound!.length,
-              embassyText(context, 'Doğrulanan', 'Verified'):
-                  _inbound!.where((r) => r.isVerified).length,
-              embassyText(context, 'İtiraz', 'Disputes'): _inbound!
-                  .where((r) => r.isDisputed || r.hasManualDispute)
-                  .length,
-              'Lore': _inbound!.where((r) => r.inLore).length,
-            }),
+          if (_tab == 0)
+            _outboxStats(context, _outbox)
+          else
+            _inboundStats(context, _inbound),
+          const Gap(AppSpacing.x20),
           AppTabs(
             revealSelected: true,
             tabs: [

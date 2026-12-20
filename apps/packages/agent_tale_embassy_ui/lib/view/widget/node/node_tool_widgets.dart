@@ -9,7 +9,9 @@ import '../../../model/node/node_models.dart';
 import '../../../model/node/node_ops_models.dart';
 import '../../../service/node/node_api_ops.dart';
 import 'embassy_error_note.dart';
+import 'node_link_terms.dart';
 import 'node_scope.dart';
+import 'node_table.dart';
 
 String nodeDataClassLabel(BuildContext context, String c) => switch (c) {
       'public' => context.l10n.embassyToolClassPublic,
@@ -29,7 +31,8 @@ class NodeDataClassDropdown extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
         width: 170,
-        child: AppDropdown<String>(
+        child: NodeSelect(
+          compact: true,
           value: value,
           items: [
             for (final c in kNodeDataClasses)
@@ -38,7 +41,7 @@ class NodeDataClassDropdown extends StatelessWidget {
           onChanged: onChanged == null
               ? null
               : (v) {
-                  if (v != null) onChanged!(v);
+                  if (v.isNotEmpty) onChanged!(v);
                 },
         ),
       );
@@ -206,8 +209,15 @@ Map<String, dynamic>? parseToolArgs(String text) {
 /// Test call of one tool with operator-supplied arguments; the node masks
 /// and truncates the preview.
 class NodeToolTestSheet extends StatefulWidget {
-  const NodeToolTestSheet({super.key, required this.tool});
+  const NodeToolTestSheet({
+    super.key,
+    required this.tool,
+    this.embedded = false,
+  });
   final NodeTool tool;
+
+  /// Inline under the catalogue: no own title, padding or scroll view.
+  final bool embedded;
 
   @override
   State<NodeToolTestSheet> createState() => _NodeToolTestSheetState();
@@ -257,91 +267,166 @@ class _NodeToolTestSheetState extends State<NodeToolTestSheet> {
     final schema = t.inputSchema == null
         ? ''
         : const JsonEncoder.withIndent('  ').convert(t.inputSchema);
-    return Padding(
-      padding: const EdgeInsets.all(AppSpacing.x24),
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(l.embassyToolTestTitle(t.name), style: context.type.h3),
-            const Gap(AppSpacing.x8),
-            Text(l.embassyToolTestLede, style: context.type.small),
-            if (schema.isNotEmpty) ...[
-              const Gap(AppSpacing.x12),
-              SelectableText(schema, style: context.type.monoMicro),
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (!widget.embedded) ...[
+          Text(l.embassyToolTestTitle(t.name), style: context.type.h3),
+          const Gap(AppSpacing.x8),
+        ],
+        Text(l.embassyToolTestLede, style: context.type.small),
+        if (schema.isNotEmpty) ...[
+          const Gap(AppSpacing.x12),
+          SelectableText(schema, style: context.type.monoMicro),
+        ],
+        const Gap(AppSpacing.x12),
+        AppTextField(
+          controller: _args,
+          label: l.embassyToolArgs,
+          maxLines: 6,
+          minLines: 3,
+          autocorrect: false,
+          enableSuggestions: false,
+          errorText: _argsError,
+          style: context.type.monoSmall,
+        ),
+        if (t.confidential)
+          Row(
+            children: [
+              ToggleSwitch(
+                value: _confirm,
+                onChanged: (v) => setState(() => _confirm = v),
+                semanticLabel: l.embassyToolConfirmConfidential,
+              ),
+              const Gap(AppSpacing.x8),
+              Expanded(
+                child: Text(
+                  l.embassyToolConfirmConfidential,
+                  style: context.type.small,
+                ),
+              ),
             ],
-            const Gap(AppSpacing.x12),
-            AppTextField(
-              controller: _args,
-              label: l.embassyToolArgs,
-              maxLines: 6,
-              minLines: 3,
-              autocorrect: false,
-              enableSuggestions: false,
-              errorText: _argsError,
+          ),
+        const Gap(AppSpacing.x12),
+        PrimaryButton(
+          label: l.embassyToolRun,
+          isLoading: _busy,
+          onPressed: _busy || (t.confidential && !_confirm) ? null : _run,
+        ),
+        if (r != null && !r.ok) EmbassyErrorNote(r.error!),
+        if (r != null && r.ok) ...[
+          const Gap(AppSpacing.x12),
+          KeyValueList(
+            adaptive: true,
+            rows: [
+              (
+                l.embassyToolResult,
+                Text(
+                  r.data!.ok ? l.embassyToolResultOk : l.embassyToolResultFail,
+                ),
+              ),
+              (l.embassyToolStatus, Text(r.data!.status.toString())),
+              (l.embassyToolLatency, Text(l.embassyToolMs(r.data!.latencyMs))),
+              (l.embassyToolBytes, Text(r.data!.bytes.toString())),
+              if (r.data!.masked > 0)
+                (l.embassyToolMasked, Text(r.data!.masked.toString())),
+              if (r.data!.error.isNotEmpty)
+                (l.embassyToolError, SelectableText(r.data!.error)),
+            ],
+          ),
+          if (r.data!.truncated)
+            InlineNote(l.embassyToolTruncated, tone: NoteTone.info),
+          if (r.data!.preview.isNotEmpty)
+            SelectableText(
+              r.data!.preview,
               style: context.type.monoSmall,
             ),
-            if (t.confidential)
-              Row(
-                children: [
-                  ToggleSwitch(
-                    value: _confirm,
-                    onChanged: (v) => setState(() => _confirm = v),
-                    semanticLabel: l.embassyToolConfirmConfidential,
-                  ),
-                  const Gap(AppSpacing.x8),
-                  Expanded(
-                    child: Text(
-                      l.embassyToolConfirmConfidential,
-                      style: context.type.small,
-                    ),
-                  ),
-                ],
-              ),
-            const Gap(AppSpacing.x12),
-            PrimaryButton(
-              label: l.embassyToolRun,
-              isLoading: _busy,
-              onPressed: _busy || (t.confidential && !_confirm) ? null : _run,
-            ),
-            if (r != null && !r.ok) EmbassyErrorNote(r.error!),
-            if (r != null && r.ok) ...[
-              const Gap(AppSpacing.x12),
-              KeyValueList(
-                adaptive: true,
-                rows: [
-                  (
-                    l.embassyToolResult,
-                    Text(
-                      r.data!.ok
-                          ? l.embassyToolResultOk
-                          : l.embassyToolResultFail,
-                    ),
-                  ),
-                  (l.embassyToolStatus, Text(r.data!.status.toString())),
-                  (
-                    l.embassyToolLatency,
-                    Text(l.embassyToolMs(r.data!.latencyMs))
-                  ),
-                  (l.embassyToolBytes, Text(r.data!.bytes.toString())),
-                  if (r.data!.masked > 0)
-                    (l.embassyToolMasked, Text(r.data!.masked.toString())),
-                  if (r.data!.error.isNotEmpty)
-                    (l.embassyToolError, SelectableText(r.data!.error)),
-                ],
-              ),
-              if (r.data!.truncated)
-                InlineNote(l.embassyToolTruncated, tone: NoteTone.info),
-              if (r.data!.preview.isNotEmpty)
-                SelectableText(
-                  r.data!.preview,
-                  style: context.type.monoSmall,
-                ),
-            ],
-          ],
-        ),
-      ),
+        ],
+      ],
+    );
+    if (widget.embedded) return body;
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.x24),
+      child: SingleChildScrollView(child: body),
     );
   }
+}
+
+/// Columns of the design's tool catalogue table.
+List<NodeColumn> nodeToolColumns(BuildContext context) => [
+      NodeColumn(embassyText(context, 'Araç', 'Tool'), flex: 4),
+      NodeColumn(
+        embassyText(context, 'Upstream uç', 'Upstream endpoint'),
+        flex: 3,
+      ),
+      NodeColumn(context.l10n.embassyToolClass),
+      NodeColumn(context.l10n.embassyToolAgentAccess),
+    ];
+
+/// One catalogue tool as a table row: name and description, upstream,
+/// editable data class, agent access switch and Test.
+NodeTableRow nodeToolTableRow(
+  BuildContext context, {
+  required NodeTool tool,
+  required ValueChanged<String>? onClass,
+  required ValueChanged<bool>? onAgent,
+  required VoidCallback? onTest,
+  bool selected = false,
+}) {
+  final l = context.l10n;
+  final c = context.colors;
+  final allowed = tool.agentEnabled && !tool.confidential;
+  return NodeTableRow(
+    key: ValueKey(tool.id),
+    selected: selected,
+    cells: [
+      NodeCellText(tool.name, sub: tool.description),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            [
+              if (tool.method.isNotEmpty) tool.method,
+              tool.path,
+            ].join(' '),
+            style: context.type.monoSmall,
+          ),
+          if (tool.service.isNotEmpty) ...[
+            const Gap(AppSpacing.x2),
+            Text(tool.service, style: context.type.small),
+          ],
+        ],
+      ),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: NodeDataClassDropdown(value: tool.dataClass, onChanged: onClass),
+      ),
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ToggleSwitch(
+            value: tool.agentEnabled,
+            // Confidential tools are never offered to agents.
+            onChanged: tool.confidential ? null : onAgent,
+            semanticLabel: '${l.embassyToolAgentAccess} · ${tool.name}',
+          ),
+          const Gap(AppSpacing.x8),
+          Flexible(
+            child: Text(
+              allowed
+                  ? embassyText(context, 'İzinli', 'Allowed')
+                  : embassyText(context, 'Engelli', 'Blocked'),
+              style: context.type.small
+                  .copyWith(color: allowed ? c.success : c.textM),
+            ),
+          ),
+        ],
+      ),
+    ],
+    trailing: onTest == null
+        ? null
+        : TextLinkButton(label: l.embassyToolTest, onPressed: onTest),
+  );
 }

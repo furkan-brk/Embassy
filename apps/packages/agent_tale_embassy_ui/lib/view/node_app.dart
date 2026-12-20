@@ -38,13 +38,14 @@ bool nodeRouteAllowed(String path, Set<NodeRole> roles) {
   }
   if (path.startsWith('/outbox') ||
       path.startsWith('/inbound') ||
-      path.startsWith('/links') ||
-      path.startsWith('/jobs')) {
+      path.startsWith('/links')) {
     return roles.contains(NodeRole.operator) ||
         roles.contains(NodeRole.officer);
   }
+  // Run details keep their `/runs/:id` address under the Jobs page.
+  final page = path.startsWith('/runs') ? '/jobs' : path;
   for (final p in kNodePages) {
-    if (path.startsWith(p.path)) return p.openFor(roles);
+    if (page.startsWith(p.path)) return p.openFor(roles);
   }
   return true;
 }
@@ -78,7 +79,9 @@ Widget buildNodeScreen(NodeDestination destination, GoRouterState state) {
     NodeDestination.terminal => const NodeTerminalScreen(),
     NodeDestination.lore => const NodeLoreScreen(),
     NodeDestination.dashboard => const NodeDashboardScreen(),
-    NodeDestination.tools => const NodeToolsScreen(),
+    NodeDestination.tools => NodeToolsScreen(
+        initialTab: tab == 'links' ? 1 : 0,
+      ),
     NodeDestination.approvals => NodeApprovalsScreen(
         initialStatus: status,
         initialPage: page > 0 ? page : 1,
@@ -93,8 +96,11 @@ Widget buildNodeScreen(NodeDestination destination, GoRouterState state) {
     NodeDestination.propose => const NodeProposeScreen(),
     NodeDestination.agreement =>
       NodeAgreementDetailScreen(key: ValueKey(id), id: id),
-    NodeDestination.runs =>
-      NodeRunsScreen(key: ValueKey(assignment), assignment: assignment),
+    NodeDestination.runs || NodeDestination.jobs => NodeRunsScreen(
+        key: ValueKey('$assignment/$tab'),
+        assignment: assignment,
+        openSendForm: tab == 'send',
+      ),
     NodeDestination.run => NodeRunDetailScreen(key: ValueKey(id), id: id),
     NodeDestination.delivery => NodeDeliveryScreen(
         initialTab:
@@ -111,14 +117,8 @@ Widget buildNodeScreen(NodeDestination destination, GoRouterState state) {
     NodeDestination.report =>
       NodeInboundDetailScreen(key: ValueKey(id), id: id),
     NodeDestination.linksJobs => NodeLinksJobsScreen(
-        initialTab: switch (tab) {
-          'jobs' => 1,
-          'inbox' => 2,
-          'policies' => 3,
-          _ => 0
-        },
+        initialTab: tab == 'policies' ? 3 : 2,
       ),
-    NodeDestination.jobs => const NodeLinksJobsScreen(initialTab: 1),
     NodeDestination.settings => const NodeSettingsScreen(),
     NodeDestination.officers => const NodeOfficersScreen(),
   };

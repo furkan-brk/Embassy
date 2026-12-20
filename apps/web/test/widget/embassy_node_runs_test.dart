@@ -134,9 +134,10 @@ void main() {
       },
       locale: const Locale('tr'),
     );
+    // Runs also hosts remote jobs, which load links and sent jobs.
     expect(
       requests.map((r) => r.url.path),
-      unorderedEquals(['/api/v1/runs', '/api/v1/assignments']),
+      containsAll(['/api/v1/runs', '/api/v1/assignments']),
     );
     expect(find.text('Bu düğümde yerel çalıştırma kapalı'), findsOneWidget);
     expect(find.text('Teslimatları görüntüle'), findsOneWidget);
@@ -170,11 +171,12 @@ void main() {
     await pump(t, const NodeRunsScreen(), (r) async {
       return j({'executionEnabled': true, r.url.pathSegments.last: []});
     });
-    expect(find.text('No runs yet.'), findsOneWidget);
+    expect(find.text('No jobs yet.'), findsOneWidget);
     await pump(t, const NodeRunsScreen(key: ValueKey('offline')), (r) async {
       return j({'code': 'SERVICE_UNAVAILABLE'}, 503);
     });
-    expect(find.textContaining('503'), findsOneWidget);
+    // Both the local runs and the remote jobs section report the outage.
+    expect(find.textContaining('503'), findsWidgets);
     expect(find.text('Local execution is disabled on this node'), findsNothing);
   });
 
@@ -291,8 +293,8 @@ void main() {
         ],
       });
     });
-    final rows = t.widgetList<NodeRunRow>(find.byType(NodeRunRow)).toList();
-    expect(rows.map((r) => r.run.id), ['0x2222bbbb', '0x1111aaaa']);
+    final table = t.widget<NodeJobsTable>(find.byType(NodeJobsTable));
+    expect(table.items.map((i) => i.run!.id), ['0x2222bbbb', '0x1111aaaa']);
     expect(find.textContaining('data rules'), findsOneWidget);
 
     await pump(t, const NodeRunDetailScreen(id: 'r1'), (r) async {
@@ -314,5 +316,62 @@ void main() {
       isRunEvent(const NodeEvent(id: '1', type: 'agreement.status')),
       isFalse,
     );
+  });
+
+  testWidgets('jobs merge local runs and sent remote jobs, filter by kind',
+      (t) async {
+    await pump(t, const NodeRunsScreen(), (r) async {
+      switch (r.url.path) {
+        case '/api/v1/runs':
+          return j({
+            'executionEnabled': true,
+            'runs': [
+              {
+                'reportId': '0x1111aaaa',
+                'state': 'delivered',
+                'assignmentId': 3,
+                'startedAt': '2026-12-18T10:00:00Z',
+              },
+            ],
+          });
+        case '/api/v1/assignments':
+          return j({'executionEnabled': true, 'assignments': []});
+        case '/api/v1/links':
+          return j({'links': []});
+        case '/api/v1/jobs':
+          return j({
+            'jobs': [
+              {
+                'id': 5,
+                'direction': 'out',
+                'job_id': '77',
+                'peer': '0x00000000000000000000000000000000000000b2',
+                'state': 'failed',
+                'tool': 'wms/stock_read',
+                'created_at': '2026-12-18T11:00:00Z',
+              },
+            ],
+          });
+      }
+      return j({}, 404);
+    });
+    List<String> ids() => t
+        .widget<NodeJobsTable>(find.byType(NodeJobsTable))
+        .items
+        .map((i) => i.id)
+        .toList();
+    expect(ids(), ['job-5', '0x1111aaaa']);
+    expect(find.text('Local agent'), findsWidgets);
+    expect(find.text('Remote tool'), findsWidgets);
+
+    await t.tap(find.byType(AppDropdown<String>).first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Remote tool').last);
+    await t.pumpAndSettle();
+    expect(ids(), ['job-5']);
+
+    t.view.physicalSize = const Size(360, 800);
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
   });
 }

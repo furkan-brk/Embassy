@@ -271,7 +271,7 @@ class _NodeApprovalDetailScreenState extends State<NodeApprovalDetailScreen> {
                 child: TextLinkButton(
                   label: l.embassyAppViewRerunCta,
                   onPressed: () => context.pushNode(
-                    '/runs/${Uri.encodeComponent(_rerunReport!.id)}',
+                    '/jobs/${Uri.encodeComponent(_rerunReport!.id)}',
                   ),
                 ),
               ),

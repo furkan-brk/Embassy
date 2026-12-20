@@ -51,13 +51,21 @@ List<GoRoute> nodeRoutes({
   required Widget Function(NodeDestination, GoRouterState) screen,
 }) {
   final settings = NodeSettingsGuard();
+  String? linksRedirect(BuildContext _, GoRouterState state) =>
+      switch (state.uri.queryParameters['tab'] ?? '') {
+        '' || 'links' => '$prefix/tools?tab=links',
+        'jobs' => '$prefix/jobs',
+        _ => null,
+      };
   GoRoute route(
     String path,
     NodeDestination destination, [
     List<GoRoute> children = const [],
+    GoRouterRedirect? redirect,
   ]) =>
       GoRoute(
         path: path.startsWith('/') ? '$prefix$path' : path,
+        redirect: redirect,
         onExit: destination == NodeDestination.settings
             ? (_, __) => settings.confirm?.call() ?? true
             : null,
@@ -98,9 +106,13 @@ List<GoRoute> nodeRoutes({
     route('/inbound', NodeDestination.inbound, [
       route(':id', NodeDestination.report),
     ]),
-    route('/links-jobs', NodeDestination.linksJobs),
-    route('/links', NodeDestination.linksJobs),
-    route('/jobs', NodeDestination.jobs),
+    // Tool links live on the Tools page and sent jobs on Jobs; the old
+    // Links & jobs addresses keep working for approvals and policies.
+    route('/links-jobs', NodeDestination.linksJobs, const [], linksRedirect),
+    route('/links', NodeDestination.linksJobs, const [], linksRedirect),
+    route('/jobs', NodeDestination.jobs, [
+      route(':id', NodeDestination.run),
+    ]),
     route('/settings', NodeDestination.settings),
     route('/officers', NodeDestination.officers),
   ];

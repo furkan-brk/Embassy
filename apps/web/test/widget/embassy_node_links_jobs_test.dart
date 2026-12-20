@@ -10,6 +10,7 @@ import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -158,6 +159,7 @@ Future<({List<http.Request> requests, _FakeWallet wallet, NodeSession session})>
   WidgetTester t,
   Future<http.Response> Function(http.Request) handler, {
   int initialTab = 0,
+  Widget? screen,
   bool withShell = false,
   Set<NodeRole> roles = const {NodeRole.operator},
   Size size = const Size(1440, 1400),
@@ -203,7 +205,7 @@ Future<({List<http.Request> requests, _FakeWallet wallet, NodeSession session})>
                   location: '/links-jobs',
                   child: NodeLinksJobsScreen(initialTab: initialTab),
                 )
-              : NodeLinksJobsScreen(initialTab: initialTab),
+              : screen ?? NodeLinksJobsScreen(initialTab: initialTab),
         ),
       ),
     ),
@@ -301,11 +303,139 @@ void main() {
         isFalse,
       );
 
-      for (final path in ['/links-jobs', '/links', '/jobs']) {
+      // Tools (catalogue + tool links) opens read-only to the Officer.
+      expect(nodeRouteAllowed('/tools', const {NodeRole.officer}), isTrue);
+      expect(nodeRouteAllowed('/tools', const {NodeRole.auditor}), isFalse);
+      for (final path in ['/links-jobs', '/links']) {
         expect(nodeRouteAllowed(path, const {NodeRole.operator}), isTrue);
         expect(nodeRouteAllowed(path, const {NodeRole.officer}), isTrue);
         expect(nodeRouteAllowed(path, const {NodeRole.owner}), isFalse);
         expect(nodeRouteAllowed(path, const {NodeRole.auditor}), isFalse);
+      }
+      // Jobs (local runs + sent remote jobs) is also open to the Auditor.
+      for (final path in ['/jobs', '/runs', '/runs/report-1']) {
+        expect(nodeRouteAllowed(path, const {NodeRole.auditor}), isTrue);
+        expect(nodeRouteAllowed(path, const {NodeRole.owner}), isFalse);
+      }
+    });
+
+    testWidgets('old link addresses open the Tools links tab', (t) async {
+      for (final (from, to) in [
+        ('/links', 'tools?tab=links'),
+        ('/links-jobs', 'tools?tab=links'),
+        ('/links-jobs?tab=links', 'tools?tab=links'),
+        ('/links-jobs?tab=jobs', 'jobs?'),
+        ('/links-jobs?tab=inbox', 'linksJobs?tab=inbox'),
+        ('/links-jobs?tab=policies', 'linksJobs?tab=policies'),
+      ]) {
+        final router = GoRouter(
+          initialLocation: from,
+          routes: nodeRoutes(
+            screen: (d, s) => Text('${d.name}?${s.uri.query}'),
+          ),
+        );
+        addTearDown(router.dispose);
+        await t.pumpWidget(MaterialApp.router(routerConfig: router));
+        await t.pumpAndSettle();
+        expect(find.text(to), findsOneWidget, reason: from);
+      }
+    });
+
+    testWidgets('Officer sees tool links and the catalogue read-only',
+        (t) async {
+      final res = await _pumpLinksJobs(
+        t,
+        (r) async {
+          if (r.url.path == '/api/v1/links') {
+            return _j({
+              'self': _selfWallet,
+              'links': [_outboundActiveLink(), _inboundProposedLink()],
+            });
+          }
+          if (r.url.path == '/api/v1/mcp/tools') {
+            return _j({
+              'tools': [
+                {
+                  'id': 't1',
+                  'name': 'stock_read',
+                  'service': 'wms',
+                  'method': 'GET',
+                  'path': '/stock',
+                  'data_class': 'internal',
+                  'agent_enabled': true,
+                },
+              ],
+            });
+          }
+          return _j({'code': 'NOT_FOUND'}, 404);
+        },
+        roles: const {NodeRole.officer},
+        screen: const NodeToolsScreen(initialTab: 1),
+      );
+      expect(find.textContaining('Warehouse B'), findsWidgets);
+      expect(find.widgetWithText(PrimaryButton, 'Accept'), findsNothing);
+      expect(find.text('Propose link'), findsNothing);
+
+      await t.tap(find.text('Catalogue'));
+      await _frames(t);
+      expect(find.text('stock_read'), findsOneWidget);
+      expect(find.text('Test'), findsNothing);
+      expect(find.text('Import OpenAPI'), findsNothing);
+      expect(
+        res.requests.where((r) => r.method != 'GET'),
+        isEmpty,
+      );
+    });
+
+    testWidgets('search and select fields share one height, also at 360px',
+        (t) async {
+      for (final width in [1200.0, 360.0]) {
+        t.view.physicalSize = Size(width, 800);
+        t.view.devicePixelRatio = 1;
+        addTearDown(t.view.reset);
+        final errors = <FlutterErrorDetails>[];
+        final prev = FlutterError.onError;
+        FlutterError.onError = errors.add;
+        final search = TextEditingController();
+        addTearDown(search.dispose);
+        await t.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.midnightTheme,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Padding(
+                padding: const EdgeInsets.all(16),
+                child: NodeFilterBar(
+                  search: NodeSearchField(
+                    controller: search,
+                    label: 'Search',
+                    hint: 'Name or path',
+                  ),
+                  selects: [
+                    for (final label in ['Service', 'Class'])
+                      NodeFilterSelect(
+                        label: label,
+                        value: '',
+                        options: const {'a': 'A'},
+                        allLabel: 'All',
+                        onChanged: (_) {},
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await t.pump();
+        FlutterError.onError = prev;
+        final heights = {
+          for (final e in find.byType(NodeFieldFrame).evaluate())
+            t.getSize(find.byWidget(e.widget)).height,
+        };
+        expect(find.byType(NodeFieldFrame), findsNWidgets(3));
+        expect(heights, {kNodeFieldHeight}, reason: 'width $width');
+        expect(errors, isEmpty, reason: 'width $width: $errors');
       }
     });
   });
@@ -395,7 +525,8 @@ void main() {
       expect(result.requests.last.url.queryParameters['direction'], 'in');
     });
 
-    testWidgets('Outbox loads details on demand, pages and cancels', (t) async {
+    testWidgets('Runs page remote jobs load details on demand, page and cancel',
+        (t) async {
       final open = {..._outboundCompletedJob(id: 10), 'state': 'open'}
         ..remove('result');
       var cancelled = false;
@@ -426,10 +557,10 @@ void main() {
               return _j({}, 404);
           }
         },
-        initialTab: 1,
+        screen: const NodeRunsScreen(openSendForm: true),
       );
       expect(app.requests.where((r) => r.url.path.endsWith('/12')), isEmpty);
-      await t.tap(find.text('wms/stock_read'));
+      await t.tap(find.text('job-9002'));
       await _frames(t);
       final output = find.byTooltip('Expand · Job output');
       await t.ensureVisible(output);
@@ -439,7 +570,7 @@ void main() {
       await t.ensureVisible(find.text('Load more'));
       await t.tap(find.text('Load more'));
       await _frames(t);
-      await t.tap(find.text('wms/stock_read').last);
+      await t.tap(find.text('job-9002').last);
       await _frames(t);
       await t.tap(find.text('Cancel job'));
       await _frames(t);
@@ -506,6 +637,7 @@ void main() {
           return _j({'code': 'NOT_FOUND'}, 404);
         },
         sseOpener: (_, __) => sse.stream,
+        screen: const NodeToolsScreen(initialTab: 1),
       );
 
       expect(find.textContaining('Warehouse B'), findsWidgets);
@@ -536,7 +668,7 @@ void main() {
     });
 
     testWidgets(
-        'Adım 1: Operator dispatches remote job and inspects completed output',
+        'Adım 1: Operator dispatches a remote job from Runs and inspects output',
         (t) async {
       final res = await _pumpLinksJobs(
         t,
@@ -557,7 +689,7 @@ void main() {
           }
           return _j({'code': 'NOT_FOUND'}, 404);
         },
-        initialTab: 1,
+        screen: const NodeRunsScreen(openSendForm: true),
       );
 
       // Submit a remote job with JSON args
@@ -717,6 +849,7 @@ void main() {
           roles: const {NodeRole.operator, NodeRole.officer},
           size: cfg.size,
           locale: cfg.locale,
+          screen: const NodeToolsScreen(initialTab: 1),
         );
 
         await _pumpLinksJobs(
