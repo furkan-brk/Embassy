@@ -16,9 +16,9 @@ var chatTopics = []struct {
 	{regexp.MustCompile(`işler|işi|iş |job|uzak iş`), "jobs pendingJobs job createJob decideJob cancelJob links policies savePolicy deletePolicy"},
 	{regexp.MustCompile(`teslim|kuyru|kuyruk|outbox|deliver|peer:|retry`), "outbox retryDelivery inbound report"},
 	{regexp.MustCompile(`rapor|report|onay|approv|inbound`), "approvals approval decideReport inbound report previewReport dispute download runs run"},
-	{regexp.MustCompile(`şablon|template`), "templates versions workspace saveTemplate editTemplate archiveTemplate restoreTemplate"},
+	{regexp.MustCompile(`şablon|template|arşivle|geri yükle`), "templates versions workspace saveTemplate editTemplate archiveTemplate restoreTemplate"},
 	{regexp.MustCompile(`anlaş|sözleş|agreement|contract`), "agreements agreement proposeAgreement decideAgreement agreementLore templates peers directory"},
-	{regexp.MustCompile(`araç|tool|openapi|servis|service|keşfet|arşivle|geri yükle|eşitle`), "tools discover importSpec confirmImport approveResync resyncService serviceAuth updateTool testTool"},
+	{regexp.MustCompile(`araç|tool|openapi|servis|service|keşfet|eşitle`), "tools discover importSpec confirmImport approveResync resyncService serviceAuth updateTool testTool"},
 	{regexp.MustCompile(`denet|audit`), "audit exportAudit verifyAudit"},
 	{regexp.MustCompile(`ajan|agent|atama|assign|çalıştır|run|tetikle`), "agreements assignments tools bindAgent trigger runs run"},
 	{regexp.MustCompile(`kurum|ortak|eşleş|bağlant|link|peer|partner|connect`), "directory peers pairPeer confirmPeer revokePeer links capabilities createLink decideLink grantLink revokeLink attachScope tools"},
@@ -26,7 +26,7 @@ var chatTopics = []struct {
 	{regexp.MustCompile(`officer|yetkili`), "officers changeOfficer cancelOfficer"},
 	{regexp.MustCompile(`lore|hafıza`), "inbound report searchLore addLore removeLore agreementLore agreements"},
 }
-var chatMutation = regexp.MustCompile(`(?i)\b(retry|resend|send|cancel|confirm|create|bind|start|trigger|save|add|remove|set|change|revoke|grant|approve|reject|accept|withdraw|download|export|update|freeze|rotate|deregister|dispute|discover|test|pair|delete|attach|import|propose|schedule|edit|connect|enable|disable|publish|archive|restore|resync)\b|yeniden dene|tekrar dene|gönder|iptal et|oluştur|çalıştır($|[ .!])|başlat|bağla($|[ .!])|\bekle|kaldır|değiştir|onayla|reddet|kabul et|kaydet|itiraz et|güncelle|aktar|öner|talep et|kur($|[ .!])|durdur|sil($|[ .!])|dondur|yayınla|hazırla|indir|tetikle|bağlantı kur|yenile|düzenle|eşleştir|izni ver|etkinleştir|devre dışı|dene\b|sına|keşfet`)
+var chatMutation = regexp.MustCompile(`(?i)\b(retry|resend|send|cancel|confirm|create|bind|start|trigger|save|add|remove|set|change|revoke|grant|approve|reject|accept|withdraw|download|export|update|freeze|rotate|deregister|dispute|discover|test|pair|delete|attach|import|propose|schedule|edit|connect|enable|disable|publish|archive|restore|resync)\b|yeniden dene|tekrar dene|gönder|iptal et|oluştur|çalıştır($|[ .!])|başlat|bağla($|[ .!])|\bekle|kaldır|değiştir|onayla($|[ .!,?])|reddet|kabul et|kaydet|itiraz et|güncelle|aktar|öner|talep et|kur($|[ .!])|durdur|sil($|[ .!])|dondur|yayınla|hazırla|indir|tetikle|bağlantı kur|yenile|düzenle|eşleştir|izni ver|etkinleştir|devre dışı|dene\b|sına|keşfet|arşivle|geri yükle|eşitle`)
 var chatReadOnly = regexp.MustCompile(`göster|listele|özetle|nedir|neden|kaç |nasıl|hangi |durumu|bekleyen|^(show|list|why|how|what|summarize|check|find|which|is |are |get )`)
 var envelopeIDs = regexp.MustCompile(`(?:peer|report):[a-zA-Z0-9_-]+`)
 var cancelJobs = regexp.MustCompile(`^(?:cancel jobs? #?[0-9]+(?:(?:, *| and )#?[0-9]+)*|#?[0-9]+(?:(?:, *| ve )#?[0-9]+)* (?:numaralı )?iş(?:i|leri) iptal et)[.!]?$`)
@@ -108,7 +108,7 @@ func chatTargetsKnown(action chatAction, turn string) bool {
 		if len(s) > 1024 {
 			return false
 		}
-		known, err := regexp.MatchString(`(?i)(^|[^\pL\pN_:./-])`+regexp.QuoteMeta(s)+`($|[^\pL\pN_:/-])`, turn)
+		known, err := regexp.MatchString(`(?i)(^|":|[^\pL\pN_:./-])`+regexp.QuoteMeta(s)+`($|[^\pL\pN_:/-])`, turn)
 		if err != nil || !known {
 			return false
 		}

@@ -98,6 +98,7 @@ func TestChatReviewWithoutModel(t *testing.T) {
 		status       int
 		want, absent string
 	}{
+		{RoleAuditor, `{"message":"Düğümün durumunu göster"}`, 200, `"health"`, "retryDelivery"},
 		{RoleAuditor, `{"catalog":true}`, 200, `"audit"`, "retryDelivery"},
 		{RoleOperator, `{"catalog":true}`, 200, "retryDelivery", "decideReport"},
 		{RoleOperator, `{"review":[{"name":"health","args":{}}]}`, 200, "results", "retryDelivery"},
@@ -115,6 +116,9 @@ func TestChatReviewWithoutModel(t *testing.T) {
 }
 
 func TestChatGuards(t *testing.T) {
+	if chatMutation.MatchString("Onayları göster") {
+		t.Error("an approval list is a read")
+	}
 	dr := NewDashboardRouter(RouterConfig{Assistant: chatStub(func(s, p string) string {
 		return `{"actions":[{"name":"cancelJob","args":{"id":"1"}}]}`
 	})})

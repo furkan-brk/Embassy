@@ -151,6 +151,7 @@ Future<({List<http.Request> requests, _FakeWallet wallet, NodeSession session})>
   Set<NodeRole> roles = const {NodeRole.officer},
   Size size = const Size(1440, 1400),
   Locale locale = const Locale('en'),
+  ThemeData? theme,
 }) async {
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
@@ -178,7 +179,7 @@ Future<({List<http.Request> requests, _FakeWallet wallet, NodeSession session})>
   await t.pumpWidget(
     MaterialApp(
       locale: locale,
-      theme: AppTheme.midnightTheme,
+      theme: theme ?? AppTheme.midnightTheme,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
@@ -343,6 +344,175 @@ void main() {
   // ── 2. Widget & E2E Flow Tests ────────────────────────────────────────────
 
   group('NodeDeliveryScreen & NodeInboundDetailScreen (F-UI-14)', () {
+    testWidgets(
+        'Inbox opens latest first, ignores stale previews and keeps selection on refresh',
+        (t) async {
+      final slow = Completer<http.Response>();
+      final large = _inboundJson(reportId: _reportIdBad)
+        ..['receivedAt'] = 1896000000000;
+      final result =
+          await _pumpWidget(t, const NodeDeliveryScreen(), (r) async {
+        final path = r.url.path;
+        if (path.endsWith('/outbox')) return _j({'envelopes': []});
+        if (path.endsWith('/inbound')) {
+          return _j({
+            'reports': [_inboundJson(), large],
+          });
+        }
+        if (path.endsWith('/$_reportIdBad/preview')) return slow.future;
+        if (path.endsWith('/$_reportIdOk/preview')) {
+          return _j({
+            'reportId': _reportIdOk,
+            'format': 'json',
+            'content': {'visible': true},
+          });
+        }
+        if (path.endsWith('/$_reportIdBad')) return _j(large);
+        if (path.endsWith('/$_reportIdOk')) return _j(_inboundJson());
+        return _j(_agreementJson(loreEnabled: true));
+      });
+      expect(
+        t
+            .widget<NodeInboundDetailScreen>(
+              find.byType(NodeInboundDetailScreen),
+            )
+            .id,
+        _reportIdBad,
+      );
+      expect(
+        result.requests.where((q) => q.url.path.endsWith('/preview')),
+        hasLength(1),
+      );
+      await t.tap(find.byKey(const ValueKey(_reportIdOk)));
+      await _frames(t);
+      slow.complete(
+        _j({
+          'reportId': _reportIdBad,
+          'format': 'json',
+          'content': {'stale': true},
+        }),
+      );
+      await _frames(t);
+      await t.tap(find.text('Refresh'));
+      await _frames(t);
+      expect(
+        t
+            .widget<NodePaginatedContentViewer>(
+              find.byType(NodePaginatedContentViewer),
+            )
+            .rawContent,
+        contains('visible'),
+      );
+      expect(
+        result.requests.where((q) => q.url.path.endsWith('/preview')),
+        hasLength(2),
+      );
+      expect(
+        result.requests.any((q) => q.url.path.endsWith('/download')),
+        isFalse,
+      );
+      await t.enterText(
+        find.byKey(const ValueKey('delivery-query-1')),
+        'missing',
+      );
+      await _frames(t);
+      expect(find.byType(NodeInboundDetailScreen), findsNothing);
+      expect(find.byType(NodeDeliveryRow), findsNothing);
+    });
+
+    testWidgets('Empty inbox keeps four metrics and tabs level with outbox',
+        (t) async {
+      await _pumpWidget(
+        t,
+        const NodeDeliveryScreen(),
+        (r) async => r.url.path.endsWith('/inbound')
+            ? _j({'reports': []})
+            : _j({
+                'envelopes': [
+                  {
+                    'envelopeId': 'peer:7',
+                    'status': 'delivered',
+                    'peerWallet': _providerWallet,
+                  }
+                ],
+              }),
+        size: const Size(2560, 1300),
+      );
+      final before = t.getTopLeft(find.byType(AppTabs));
+      expect(t.getSize(find.byType(NodeMetrics)).width, greaterThan(2300));
+      expect(
+        t.widget<NodeMetrics>(find.byType(NodeMetrics)).values.values,
+        [0, 0, 0, 0],
+      );
+      await t.tap(find.text('Outbox'));
+      await _frames(t);
+      expect(t.getTopLeft(find.byType(AppTabs)), before);
+      expect(
+        t.widget<NodeMetrics>(find.byType(NodeMetrics)).values.values,
+        [1, 0, 0, 0],
+      );
+      expect(find.byType(NodeOutboxDetail), findsOneWidget);
+    });
+
+    testWidgets('Mobile inbox and outbox start at the same height', (t) async {
+      await _pumpWidget(
+        t,
+        const NodeDeliveryScreen(),
+        (r) async => r.url.path.endsWith('/inbound')
+            ? _j({
+                'reports': [_inboundJson()],
+              })
+            : _j({
+                'envelopes': [
+                  {
+                    'envelopeId': 'peer:7',
+                    'peerWallet': _providerWallet,
+                    'status': 'delivered',
+                  },
+                ],
+              }),
+        size: const Size(375, 812),
+        locale: const Locale('tr'),
+      );
+      final first = t.getTopLeft(find.byType(NodeDeliveryRow));
+      expect(find.byType(NodeInboundDetailScreen), findsNothing);
+      await t.tap(find.text('Giden'));
+      await _frames(t);
+      expect(t.getTopLeft(find.byType(NodeDeliveryRow)), first);
+    });
+
+    testWidgets('Mobile opens an envelope then returns to the same query',
+        (t) async {
+      await _pumpWidget(
+        t,
+        const NodeDeliveryScreen(initialTab: 0),
+        (r) async => r.url.path.endsWith('/inbound')
+            ? _j({'reports': []})
+            : _j({
+                'envelopes': [
+                  for (var i = 1; i <= 16; i++)
+                    {
+                      'envelopeId': 'peer:$i',
+                      'status': 'delivered',
+                      'peerWallet': _providerWallet,
+                    },
+                ],
+              }),
+        size: const Size(375, 812),
+      );
+      await t.enterText(find.byType(TextField), 'peer:16');
+      await _frames(t);
+      expect(find.byType(NodeOutboxDetail), findsNothing);
+      await t.tap(find.text('Peer message #16'));
+      await _frames(t);
+      expect(find.byType(NodeOutboxDetail), findsOneWidget);
+      await t.tap(find.text('Back to outbox'));
+      await _frames(t);
+      expect(find.byType(NodeOutboxDetail), findsNothing);
+      expect(find.text('peer:16'), findsOneWidget);
+      expect(find.byType(NodeDeliveryRow), findsOneWidget);
+    });
+
     testWidgets('Outbox distinguishes an outage from a fresh empty queue',
         (t) async {
       var available = false;
@@ -567,7 +737,10 @@ void main() {
 
       expect(savedName, isNull);
       expect(find.byType(NodePaginatedContentViewer), findsOneWidget);
-      expect(res.requests.any((r) => r.url.path.endsWith('/download')), isFalse);
+      expect(
+        res.requests.any((r) => r.url.path.endsWith('/download')),
+        isFalse,
+      );
       // Download verified report
       await t.tap(find.widgetWithText(PrimaryButton, 'Download report'));
       await _frames(t);
@@ -714,7 +887,11 @@ void main() {
       );
       expect(find.byType(ToggleSwitch), findsNothing);
       expect(
-        res.requests.any((r) => r.url.path.contains('/download')),
+        res.requests.any(
+          (r) =>
+              r.url.path.endsWith('/download') ||
+              r.url.path.endsWith('/preview'),
+        ),
         isFalse,
       );
     });
@@ -764,6 +941,16 @@ void main() {
         locale: const Locale('tr')
       ),
       (
+        label: '375px TR',
+        size: const Size(375, 812),
+        locale: const Locale('tr'),
+      ),
+      (
+        label: '1024px EN',
+        size: const Size(1024, 768),
+        locale: const Locale('en'),
+      ),
+      (
         label: '768px TR',
         size: const Size(768, 900),
         locale: const Locale('tr')
@@ -809,8 +996,16 @@ void main() {
           roles: const {NodeRole.operator, NodeRole.officer},
           size: cfg.size,
           locale: cfg.locale,
+          theme: cfg.locale.languageCode == 'tr'
+              ? AppTheme.lightTheme
+              : AppTheme.darkTheme,
         );
 
+        await t.tap(
+          find.text(cfg.locale.languageCode == 'tr' ? 'Gelen' : 'Inbox'),
+        );
+        await _frames(t);
+        expect(find.byType(NodeDeliveryRow), findsOneWidget);
         await _pumpWidget(
           t,
           const NodeInboundDetailScreen(id: _reportIdBad),
@@ -834,6 +1029,9 @@ void main() {
           },
           size: cfg.size,
           locale: cfg.locale,
+          theme: cfg.locale.languageCode == 'tr'
+              ? AppTheme.lightTheme
+              : AppTheme.darkTheme,
         );
 
         expect(errors, isEmpty, reason: 'Errors on ${cfg.label}: $errors');

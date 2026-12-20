@@ -295,8 +295,10 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
     });
   }
 
-  Widget _frame({required Widget child}) =>
-      widget.embedded ? child : ModulePage(child: child);
+  Widget _frame({required Widget child}) {
+    if (widget.embedded) return child;
+    return ModulePage(child: child);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -337,9 +339,11 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
             eyebrow: widget.embedded ? '' : l.embassyNodeNavDelivery,
             title: DeliveryItem.received(r).title(context),
             subtitle: [
-              if (r.sender.isNotEmpty) l.embassyInbSender(shortAddress(r.sender)),
+              if (r.sender.isNotEmpty)
+                l.embassyInbSender(shortAddress(r.sender)),
               if (r.agreementId.isNotEmpty) shortAddress(r.agreementId),
-              if (r.receivedAt != null) deliveryTime(context, r.receivedAt, full: true),
+              if (r.receivedAt != null)
+                deliveryTime(context, r.receivedAt, full: true),
             ].join(' · '),
             subtitleStyle: context.type.small,
             actions: [
@@ -421,7 +425,8 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
               child: _buildDisputeSection(context, r),
             ),
           ],
-          DeliveryTechnicalDetails(children: [
+          DeliveryTechnicalDetails(
+            children: [
               KeyValueList(
                 adaptive: true,
                 rows: [
@@ -474,14 +479,18 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
                   if (r.receiptTx.isNotEmpty)
                     (
                       l.embassyInbReceiptTxLabel,
-                      SelectableText(r.receiptTx,
-                          style: context.type.monoSmall,),
+                      SelectableText(
+                        r.receiptTx,
+                        style: context.type.monoSmall,
+                      ),
                     ),
                   if (r.disputeTx.isNotEmpty)
                     (
                       l.embassyInbDisputeTxLabel,
-                      SelectableText(r.disputeTx,
-                          style: context.type.monoSmall,),
+                      SelectableText(
+                        r.disputeTx,
+                        style: context.type.monoSmall,
+                      ),
                     ),
                   if (r.manualDisputeTx.isNotEmpty)
                     (

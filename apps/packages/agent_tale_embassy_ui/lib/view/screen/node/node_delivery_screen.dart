@@ -25,9 +25,13 @@ class NodeDeliveryScreen extends StatefulWidget {
     this.initialTab = 1,
     this.initialStatus = '',
     this.inboundAlias = false,
+    this.detailOpen = false,
   });
   final String initialStatus;
   final bool inboundAlias;
+
+  /// A nested detail route already owns the only visible report preview.
+  final bool detailOpen;
 
   /// `0` = Outbox, `1` = Inbound reports.
   final int initialTab;
@@ -266,78 +270,117 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
     String tr(String a, String b) => embassyText(context, a, b);
     final reports = _inbound;
     final envelopes = _outbox;
-    return NodeMetrics(_incoming
-        ? {
-            tr('Alınan', 'Received'): reports?.length,
-            tr('Doğrulanan', 'Verified'):
-                reports?.where((r) => r.isVerified).length,
-            tr('İtiraz', 'Disputes'): reports
-                ?.where((r) => r.isDisputed || r.hasManualDispute)
-                .length,
-            'Lore': reports?.where((r) => r.inLore).length,
-          }
-        : {
-            tr('Teslim edilen', 'Delivered'):
-                envelopes?.where((r) => r.isDelivered).length,
-            tr('Bekleyen', 'Pending'):
-                envelopes?.where((r) => r.isPending || r.isDelivering).length,
-            tr('Tekrar deneme', 'Retries'): envelopes?.fold<int>(
-                0, (n, r) => n + (r.attempts > 1 ? r.attempts - 1 : 0),),
-            tr('Başarısız', 'Failed'): envelopes?.where((r) => r.isDead).length,
-          },);
+    // Reserve the taller set when localized labels wrap, so switching
+    // folders never moves the tabs or the start of the list.
+    return IndexedStack(
+      index: _incoming ? 0 : 1,
+      children: [
+        NodeMetrics({
+          tr('Alınan', 'Received'): reports?.length,
+          tr('Doğrulanan', 'Verified'):
+              reports?.where((r) => r.isVerified).length,
+          tr('İtiraz', 'Disputes'):
+              reports?.where((r) => r.isDisputed || r.hasManualDispute).length,
+          'Lore': reports?.where((r) => r.inLore).length,
+        }),
+        NodeMetrics({
+          tr('Teslim edilen', 'Delivered'):
+              envelopes?.where((r) => r.isDelivered).length,
+          tr('Bekleyen', 'Pending'):
+              envelopes?.where((r) => r.isPending || r.isDelivering).length,
+          tr('Tekrar deneme', 'Retries'): envelopes?.fold<int>(
+            0,
+            (n, r) => n + (r.attempts > 1 ? r.attempts - 1 : 0),
+          ),
+          tr('Başarısız', 'Failed'): envelopes?.where((r) => r.isDead).length,
+        }),
+      ],
+    );
   }
 
-  Widget _header(BuildContext context, bool officer, bool lore) {
+  Widget _header(
+    BuildContext context,
+    bool officer,
+    bool lore, {
+    required bool compact,
+  }) {
     final l = context.l10n;
     String tr(String a, String b) => embassyText(context, a, b);
     final dead = _outbox?.where((e) => e.isDead).length ?? 0;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      ModulePageHeader(eyebrow: '', title: l.embassyNodeNavDelivery),
-      const Gap(AppSpacing.x16),
-      _metrics(context),
-      AppTabs(
-        revealSelected: true,
-        tabs: [
-          AppTab(
-              label: tr('Gelen', 'Inbox'),
-              icon: LineIconGlyph.mailCheck,
-              count: _inbound?.length,),
-          AppTab(
-              label: tr('Giden', 'Outbox'),
-              icon: LineIconGlyph.send,
-              count: _outbox?.length,),
-        ],
-        selected: 1 - _tab,
-        onChanged: (i) {
-          setState(() {
-            _tab = 1 - i;
-            _showLore = false;
-            _mobileOutbox = false;
-          });
-          context.selectNodeList('/delivery', _filters);
-        },
-      ),
-      const Gap(AppSpacing.x12),
-      PageToolbar(
-        search: AppTextField(
-          key: ValueKey(lore ? 'lore-query' : 'delivery-query-$_tab'),
-          controller: lore ? _loreQuery : _queries[_tab],
-          prefixIcon: const Center(widthFactor: 1, child: LineIcon(LineIconGlyph.search, size: 18)),
-          hint: lore
-              ? tr('Yerel Lore’da ara', 'Search local Lore')
-              : tr('Listedeki teslimatlarda ara', 'Search listed deliveries'),
-          dense: true,
-          onChanged: lore ? null : (_) => setState(() {}),
-          onSubmitted: lore ? (_) => _searchLore() : null,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ModulePageHeader(eyebrow: '', title: l.embassyNodeNavDelivery),
+        const Gap(AppSpacing.x16),
+        _metrics(context),
+        ConstrainedBox(
+          constraints:
+              const BoxConstraints(minHeight: kMinInteractiveDimension),
+          child: Row(
+            children: [
+              Expanded(
+                child: AppTabs(
+                  revealSelected: true,
+                  tabs: [
+                    AppTab(
+                      label: tr('Gelen', 'Inbox'),
+                      icon: LineIconGlyph.mailCheck,
+                      count: _inbound?.length,
+                    ),
+                    AppTab(
+                      label: tr('Giden', 'Outbox'),
+                      icon: LineIconGlyph.send,
+                      count: _outbox?.length,
+                    ),
+                  ],
+                  selected: 1 - _tab,
+                  onChanged: (i) {
+                    setState(() {
+                      _tab = 1 - i;
+                      _showLore = false;
+                      _mobileOutbox = false;
+                    });
+                    context.selectNodeList('/delivery', _filters);
+                  },
+                ),
+              ),
+              if (compact && _incoming && officer && !lore)
+                Tooltip(
+                  message: l.embassyInbLoreSearchSection,
+                  child: TextLinkButton(
+                    label: 'Lore',
+                    icon: LineIconGlyph.search,
+                    onPressed: () => setState(() => _showLore = true),
+                  ),
+                ),
+            ],
+          ),
         ),
-        filters: [
-          if (lore)
-            SecondaryButton(
+        const Gap(AppSpacing.x12),
+        PageToolbar(
+          search: AppTextField(
+            key: ValueKey(lore ? 'lore-query' : 'delivery-query-$_tab'),
+            controller: lore ? _loreQuery : _queries[_tab],
+            prefixIcon: const Center(
+              widthFactor: 1,
+              child: LineIcon(LineIconGlyph.search, size: 18),
+            ),
+            hint: lore
+                ? tr('Yerel Lore’da ara', 'Search local Lore')
+                : tr('Listedeki teslimatlarda ara', 'Search listed deliveries'),
+            dense: true,
+            onChanged: lore ? null : (_) => setState(() {}),
+            onSubmitted: lore ? (_) => _searchLore() : null,
+          ),
+          filters: [
+            if (lore)
+              SecondaryButton(
                 label: l.embassyInbLoreSearchCta,
                 isLoading: _searchingLore,
-                onPressed: _searchingLore ? null : _searchLore,)
-          else ...[
-            SizedBox(
+                onPressed: _searchingLore ? null : _searchLore,
+              )
+            else ...[
+              SizedBox(
                 width: 204,
                 child: AppDropdown<String>(
                   label: _incoming
@@ -349,37 +392,47 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
                     for (final status
                         in _incoming ? kInboundStatuses : kOutboxStatuses)
                       AppDropdownItem(
-                          status,
-                          _incoming
-                              ? nodeInboundStatusLabel(context, status)
-                              : nodeOutboxStatusLabel(context, status),),
+                        status,
+                        _incoming
+                            ? nodeInboundStatusLabel(context, status)
+                            : nodeOutboxStatusLabel(context, status),
+                      ),
                   ],
                   onChanged: _selectStatus,
-                ),),
-            SecondaryButton(
+                ),
+              ),
+              SecondaryButton(
                 label: l.embassyAppRefresh,
                 icon: LineIconGlyph.refresh,
-                onPressed: _incoming ? _loadInbound : _loadOutbox,),
-          ],
-          if (_incoming && officer)
-            TextLinkButton(
+                onPressed: _incoming ? _loadInbound : _loadOutbox,
+              ),
+            ],
+            if (_incoming && officer && (!compact || lore))
+              TextLinkButton(
                 label: lore
                     ? tr('Listeye dön', 'Back to list')
                     : l.embassyInbLoreSearchSection,
-                onPressed: () => setState(() => _showLore = !lore),),
-        ],
-      ),
-      const Gap(AppSpacing.x12),
-      if (lore) InlineNote(l.embassyInbLoreDataStaysNote, tone: NoteTone.info),
-      if (!_incoming && dead > 0)
-        InlineNote(l.embassyOutboxDeadAlert(dead), tone: NoteTone.error),
-      if (!_incoming && _retriedNotice)
-        InlineNote(l.embassyOutboxRetryQueued, tone: NoteTone.ok),
-    ],);
+                onPressed: () => setState(() => _showLore = !lore),
+              ),
+          ],
+        ),
+        const Gap(AppSpacing.x12),
+        if (lore)
+          InlineNote(l.embassyInbLoreDataStaysNote, tone: NoteTone.info),
+        if (!_incoming && dead > 0)
+          InlineNote(l.embassyOutboxDeadAlert(dead), tone: NoteTone.error),
+        if (!_incoming && _retriedNotice)
+          InlineNote(l.embassyOutboxRetryQueued, tone: NoteTone.ok),
+      ],
+    );
   }
 
   List<Widget> _list(
-      BuildContext context, List<DeliveryItem> items, bool split, bool lore,) {
+    BuildContext context,
+    List<DeliveryItem> items,
+    bool split,
+    bool lore,
+  ) {
     final l = context.l10n;
     final error = lore
         ? _loreError
@@ -396,71 +449,90 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
     return [
       if (error != null)
         SliverToBoxAdapter(
-            child: EmbassyErrorNote(error,
-                onRetry: lore
-                    ? _searchLore
-                    : _incoming
-                        ? _loadInbound
-                        : _loadOutbox,),),
+          child: EmbassyErrorNote(
+            error,
+            onRetry: lore
+                ? _searchLore
+                : _incoming
+                    ? _loadInbound
+                    : _loadOutbox,
+          ),
+        ),
       if (loading && error == null)
         const SliverToBoxAdapter(
-            child: ModuleStateView(kind: ModuleStateKind.loading, eyebrow: ''),)
+          child: ModuleStateView(kind: ModuleStateKind.loading, eyebrow: ''),
+        )
       else if (lore) ...[
         if (error == null && _loreHits != null && _loreHits!.isEmpty)
           SliverToBoxAdapter(
-              child:
-                  Text(l.embassyInbLoreSearchEmpty, style: context.type.small),),
+            child: Text(l.embassyInbLoreSearchEmpty, style: context.type.small),
+          ),
         if (error == null && _loreHits != null)
           SliverList.builder(
-              itemCount: _loreHits!.length,
-              itemBuilder: (_, i) => _loreHit(context, _loreHits![i]),),
+            itemCount: _loreHits!.length,
+            itemBuilder: (_, i) => _loreHit(context, _loreHits![i]),
+          ),
       ] else if (items.isEmpty && error == null)
         SliverToBoxAdapter(
-            child: ModuleStateView(
-                kind: ModuleStateKind.empty,
-                eyebrow: '',
-                message: filtered
-                    ? l.embassyNodeFilteredEmpty
-                    : _incoming
-                        ? l.embassyInbEmpty
-                        : l.embassyOutboxEmpty,
-                showMark: false,),)
+          child: ModuleStateView(
+            kind: ModuleStateKind.empty,
+            eyebrow: '',
+            message: filtered
+                ? l.embassyNodeFilteredEmpty
+                : _incoming
+                    ? l.embassyInbEmpty
+                    : l.embassyOutboxEmpty,
+            showMark: false,
+          ),
+        )
       else
         SliverList.builder(
-            itemCount: items.length,
-            itemBuilder: (_, index) {
-              final item = items[index];
-              return Column(key: ValueKey(item.id), children: [
+          itemCount: items.length,
+          itemBuilder: (_, index) {
+            final item = items[index];
+            return Column(
+              key: ValueKey(item.id),
+              children: [
                 NodeDeliveryRow(
-                    item: item,
-                    selected: split && item.id == _selected[_tab],
-                    onTap: () {
-                      setState(() {
-                        _selected[_tab] = item.id;
-                        _mobileOutbox = !split && !_incoming;
-                      });
-                      if (!split && _incoming) {
-                        context.pushNode(context.nodeListPath(
-                            '${widget.inboundAlias ? '' : '/delivery'}/inbound/${Uri.encodeComponent(item.id)}',
-                            _filters,),);
-                      }
-                    },),
+                  item: item,
+                  selected: split && item.id == _selected[_tab],
+                  onTap: () {
+                    setState(() {
+                      _selected[_tab] = item.id;
+                      _mobileOutbox = !split && !_incoming;
+                    });
+                    if (!split && _incoming) {
+                      context.pushNode(
+                        context.nodeListPath(
+                          '${widget.inboundAlias ? '' : '/delivery'}/inbound/${Uri.encodeComponent(item.id)}',
+                          _filters,
+                        ),
+                      );
+                    }
+                  },
+                ),
                 Divider(height: 1, color: context.colors.border),
-              ],);
-            },),
+              ],
+            );
+          },
+        ),
     ];
   }
 
   Widget _reader(BuildContext context, DeliveryItem item, bool canRetry) {
     if (item.inbound != null) {
       return NodeInboundDetailScreen(
-          key: ValueKey(item.id), id: item.id, embedded: true,);
+        key: ValueKey((item.id, item.status, item.inbound!.anchoredHash)),
+        id: item.id,
+        embedded: true,
+      );
     }
     return NodeOutboxDetail(
-        item: item,
-        canRetry: canRetry,
-        retrying: _retryingId.isNotEmpty,
-        onRetry: () => _retryEnvelope(item.outbound!),);
+      item: item,
+      canRetry: canRetry,
+      retrying: _retryingId.isNotEmpty,
+      onRetry: () => _retryEnvelope(item.outbound!),
+    );
   }
 
   @override
@@ -473,9 +545,11 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
     final items = (_incoming
                 ? _inbound?.map(DeliveryItem.received)
                 : _outbox?.map(DeliveryItem.sent))
-            ?.where((item) =>
-                (_status.isEmpty || item.status == _status) &&
-                item.matches(context, query),)
+            ?.where(
+              (item) =>
+                  (_status.isEmpty || item.status == _status) &&
+                  item.matches(context, query),
+            )
             .toList() ??
         <DeliveryItem>[];
     items.sort(DeliveryItem.newestFirst);
@@ -483,86 +557,114 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
     final item = chosen ?? items.firstOrNull;
     if (chosen == null) _mobileOutbox = false;
     _selected[_tab] = item?.id;
-    final header = _header(context, officer, lore);
-    return LayoutBuilder(builder: (context, box) {
-      final width = box.maxWidth - AppSpacing.screenH(box.maxWidth) * 2;
-      final split = AppBreakpoints.isDesktop(
-          width / MediaQuery.textScalerOf(context).scale(1),);
-      if (!split || lore || ModalRoute.isCurrentOf(context) == false) {
-        if (!split && !_incoming && _mobileOutbox && chosen != null) {
-          void close() => setState(() => _mobileOutbox = false);
-          return PopScope(
-            canPop: false,
-            onPopInvokedWithResult: (popped, _) {
-              if (!popped) close();
-            },
-            child: ModulePage(
+    return LayoutBuilder(
+      builder: (context, box) {
+        final width = box.maxWidth - AppSpacing.screenH(box.maxWidth) * 2;
+        final scaled = width / MediaQuery.textScalerOf(context).scale(1);
+        final split = AppBreakpoints.isDesktop(scaled);
+        final header = _header(
+          context,
+          officer,
+          lore,
+          compact: AppBreakpoints.isNarrow(scaled),
+        );
+        if (!split || lore || widget.detailOpen) {
+          if (!split && !_incoming && _mobileOutbox && chosen != null) {
+            void close() => setState(() => _mobileOutbox = false);
+            return PopScope(
+              canPop: false,
+              onPopInvokedWithResult: (popped, _) {
+                if (!popped) close();
+              },
+              child: ModulePage(
                 key: ValueKey(chosen.id),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     TextLinkButton(
-                        label: embassyText(
-                            context, 'Giden kutusuna dön', 'Back to outbox',),
-                        icon: LineIconGlyph.arrowL,
-                        onPressed: close,),
+                      label: embassyText(
+                        context,
+                        'Giden kutusuna dön',
+                        'Back to outbox',
+                      ),
+                      icon: LineIconGlyph.arrowL,
+                      onPressed: close,
+                    ),
                     if (_outboxError != null) EmbassyErrorNote(_outboxError!),
                     if (_retriedNotice)
-                      InlineNote(context.l10n.embassyOutboxRetryQueued,
-                          tone: NoteTone.ok,),
+                      InlineNote(
+                        context.l10n.embassyOutboxRetryQueued,
+                        tone: NoteTone.ok,
+                      ),
                     _reader(context, chosen, canRetry),
                   ],
-                ),),
-          );
-        }
-        return ModulePage(
+                ),
+              ),
+            );
+          }
+          return ModulePage(
             key: PageStorageKey('mobile-$_tab-$lore'),
             fullWidth: true,
             slivers: _list(context, items, false, lore),
-            child: header,);
-      }
-      return ModulePage(
-        fullWidth: true,
-        scrollable: false,
-        child: LayoutBuilder(
+            child: header,
+          );
+        }
+        return ModulePage(
+          fullWidth: true,
+          scrollable: false,
+          child: LayoutBuilder(
             builder: (context, space) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ConstrainedBox(
-                        constraints:
-                            BoxConstraints(maxHeight: space.maxHeight * .65),
-                        child: SingleChildScrollView(
-                            primary: false, child: header,),),
-                    Divider(height: 1, color: context.colors.border),
-                    Expanded(
-                        child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                          Expanded(
-                              flex: 2,
-                              child: CustomScrollView(
-                                  key: PageStorageKey('delivery-list-$_tab'),
-                                  primary: false,
-                                  slivers: _list(context, items, true, false),),),
-                          VerticalDivider(
-                              width: 1, color: context.colors.border,),
-                          Expanded(
-                              flex: 3,
-                              child: item == null
-                                  ? Center(
-                                      child: LineIcon(LineIconGlyph.mailCheck,
-                                          size: 48,
-                                          color: context.colors.textM,),)
-                                  : SingleChildScrollView(
-                                      key: ValueKey('reader-$_tab-${item.id}'),
-                                      primary: false,
-                                      padding:
-                                          const EdgeInsets.all(AppSpacing.x24),
-                                      child: _reader(context, item, canRetry),),),
-                        ],),),
-                  ],
-                ),),
-      );
-    },);
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: space.maxHeight * .65),
+                  child: SingleChildScrollView(
+                    primary: false,
+                    child: header,
+                  ),
+                ),
+                Divider(height: 1, color: context.colors.border),
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        flex: 2,
+                        child: CustomScrollView(
+                          key: PageStorageKey('delivery-list-$_tab'),
+                          primary: false,
+                          slivers: _list(context, items, true, false),
+                        ),
+                      ),
+                      VerticalDivider(
+                        width: 1,
+                        color: context.colors.border,
+                      ),
+                      Expanded(
+                        flex: 3,
+                        child: item == null
+                            ? Center(
+                                child: LineIcon(
+                                  LineIconGlyph.mailCheck,
+                                  size: 48,
+                                  color: context.colors.textM,
+                                ),
+                              )
+                            : SingleChildScrollView(
+                                key: ValueKey('reader-$_tab-${item.id}'),
+                                primary: false,
+                                padding: const EdgeInsets.all(AppSpacing.x24),
+                                child: _reader(context, item, canRetry),
+                              ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 }

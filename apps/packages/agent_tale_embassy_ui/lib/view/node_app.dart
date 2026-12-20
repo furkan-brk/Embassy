@@ -98,6 +98,7 @@ Widget buildNodeScreen(NodeDestination destination, GoRouterState state) {
       NodeRunsScreen(key: ValueKey(assignment), assignment: assignment),
     NodeDestination.run => NodeRunDetailScreen(key: ValueKey(id), id: id),
     NodeDestination.delivery => NodeDeliveryScreen(
+        detailOpen: state.uri.path.contains('/delivery/inbound/'),
         initialTab: state.uri.path.endsWith('/outbox') ||
                 tab == 'outbox' ||
                 (tab == null &&
@@ -108,6 +109,7 @@ Widget buildNodeScreen(NodeDestination destination, GoRouterState state) {
         initialStatus: status,
       ),
     NodeDestination.inbound => NodeDeliveryScreen(
+        detailOpen: state.uri.path.contains('/inbound/'),
         initialStatus: status,
         inboundAlias: true,
       ),

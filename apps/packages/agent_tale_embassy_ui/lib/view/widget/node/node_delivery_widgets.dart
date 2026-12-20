@@ -102,7 +102,10 @@ class DeliveryItem {
     if (outbound != null && address.isNotEmpty) {
       final number = id.split(':').last;
       return embassyText(
-          context, 'Eş iletisi #$number', 'Peer message #$number',);
+        context,
+        'Eş iletisi #$number',
+        'Peer message #$number',
+      );
     }
     final summary = inbound?.summary.trim() ?? '';
     if (summary.isNotEmpty) return summary;
@@ -120,8 +123,8 @@ class DeliveryItem {
         shortAddress(agreement),
         outbound?.reportId ?? '',
         title(context),
-        inbound?.format ?? ''
-      ,].any((field) => field.toLowerCase().contains(query));
+        inbound?.format ?? '',
+      ].any((field) => field.toLowerCase().contains(query));
 
   static int newestFirst(DeliveryItem a, DeliveryItem b) {
     final order = (b.date?.millisecondsSinceEpoch ?? 0)
@@ -141,11 +144,12 @@ String deliveryTime(BuildContext context, DateTime? time, {bool full = false}) {
 }
 
 class NodeDeliveryRow extends StatelessWidget {
-  const NodeDeliveryRow(
-      {super.key,
-      required this.item,
-      required this.selected,
-      required this.onTap,});
+  const NodeDeliveryRow({
+    super.key,
+    required this.item,
+    required this.selected,
+    required this.onTap,
+  });
   final DeliveryItem item;
   final bool selected;
   final VoidCallback onTap;
@@ -165,24 +169,33 @@ class NodeDeliveryRow extends StatelessWidget {
       onTap: onTap,
       style: ListRowStyle.plain,
       padding: const EdgeInsets.all(AppSpacing.x12),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(
-              child: Text(peer,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  peer,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style:
-                      context.type.body.copyWith(fontWeight: FontWeight.w600),),),
-          const Gap(AppSpacing.x8),
-          Text(deliveryTime(context, item.date), style: context.type.small),
-        ],),
-        const Gap(AppSpacing.x4),
-        Text(item.title(context),
+                      context.type.body.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
+              const Gap(AppSpacing.x8),
+              Text(deliveryTime(context, item.date), style: context.type.small),
+            ],
+          ),
+          const Gap(AppSpacing.x4),
+          Text(
+            item.title(context),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: context.type.body,),
-        const Gap(AppSpacing.x8),
-        Wrap(
+            style: context.type.body,
+          ),
+          const Gap(AppSpacing.x8),
+          Wrap(
             spacing: AppSpacing.x8,
             runSpacing: AppSpacing.x4,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -194,21 +207,26 @@ class NodeDeliveryRow extends StatelessWidget {
                   Text(l.embassyInbBadgeInLore, style: context.type.small),
               ] else if (e != null) ...[
                 NodeOutboxStatePill(e),
-                Text(l.embassyOutboxAttempts(e.attempts, e.maxAttempts),
-                    style: context.type.small,),
+                Text(
+                  l.embassyOutboxAttempts(e.attempts, e.maxAttempts),
+                  style: context.type.small,
+                ),
               ],
-            ],),
-      ],),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
 
 class DeliveryTechnicalDetails extends StatefulWidget {
-  const DeliveryTechnicalDetails({super.key,required this.children});
+  const DeliveryTechnicalDetails({super.key, required this.children});
   final List<Widget> children;
 
   @override
-  State<DeliveryTechnicalDetails> createState() => _DeliveryTechnicalDetailsState();
+  State<DeliveryTechnicalDetails> createState() =>
+      _DeliveryTechnicalDetailsState();
 }
 
 class _DeliveryTechnicalDetailsState extends State<DeliveryTechnicalDetails> {
@@ -216,21 +234,27 @@ class _DeliveryTechnicalDetailsState extends State<DeliveryTechnicalDetails> {
 
   @override
   Widget build(BuildContext context) => ExpansionTile(
-    tilePadding: EdgeInsets.zero,
-    title: Text(embassyText(context, 'Teknik ayrıntılar', 'Technical details'), style: context.type.h3),
-    trailing: LineIcon(_expanded ? LineIconGlyph.chevronDown : LineIconGlyph.chevronRight),
-    onExpansionChanged: (value) => setState(() => _expanded = value),
-    children: widget.children,
-  );
+        tilePadding: EdgeInsets.zero,
+        title: Text(
+          embassyText(context, 'Teknik ayrıntılar', 'Technical details'),
+          style: context.type.h3,
+        ),
+        trailing: LineIcon(
+          _expanded ? LineIconGlyph.chevronDown : LineIconGlyph.chevronRight,
+        ),
+        onExpansionChanged: (value) => setState(() => _expanded = value),
+        children: widget.children,
+      );
 }
 
 class NodeOutboxDetail extends StatelessWidget {
-  const NodeOutboxDetail(
-      {super.key,
-      required this.item,
-      required this.canRetry,
-      required this.retrying,
-      required this.onRetry,});
+  const NodeOutboxDetail({
+    super.key,
+    required this.item,
+    required this.canRetry,
+    required this.retrying,
+    required this.onRetry,
+  });
   final DeliveryItem item;
   final bool canRetry;
   final bool retrying;
@@ -242,54 +266,73 @@ class NodeOutboxDetail extends StatelessWidget {
     final l = context.l10n;
     String tr(String a, String b) => embassyText(context, a, b);
     Widget value(String v) => SelectableText(v, style: context.type.monoSmall);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      ModulePageHeader(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ModulePageHeader(
           eyebrow: '',
           title: item.title(context),
           subtitle: deliveryTime(context, item.date, full: true),
-          actions: [NodeOutboxStatePill(e)],),
-      KeyValueList(adaptive: true, rows: [
-        if (e.peerWallet.isNotEmpty)
-          (tr('Alıcı', 'Recipient'), value(e.peerWallet)),
-        if (e.agreementId.isNotEmpty)
-          (l.embassyAgrSignAgreement, value(e.agreementId)),
-        (tr('Deneme', 'Attempts'), Text('${e.attempts}/${e.maxAttempts}')),
-        if (e.nextAttemptAt != null || e.isPending)
-          (
-            tr('Sonraki deneme', 'Next attempt'),
-            Text(e.nextAttemptAt == null
-                ? l.embassyOutboxDueNow
-                : deliveryTime(context, e.nextAttemptAt, full: true),)
-          ),
-      ],),
-      if (e.lastError.isNotEmpty) InlineNote(e.lastError, tone: NoteTone.error),
-      if (e.isDead) ...[
-        const Gap(AppSpacing.x12),
-        if (canRetry)
-          Align(
+          actions: [NodeOutboxStatePill(e)],
+        ),
+        KeyValueList(
+          adaptive: true,
+          rows: [
+            if (e.peerWallet.isNotEmpty)
+              (tr('Alıcı', 'Recipient'), value(e.peerWallet)),
+            if (e.agreementId.isNotEmpty)
+              (l.embassyAgrSignAgreement, value(e.agreementId)),
+            (tr('Deneme', 'Attempts'), value('${e.attempts}/${e.maxAttempts}')),
+            if (e.nextAttemptAt != null || e.isPending)
+              (
+                tr('Sonraki deneme', 'Next attempt'),
+                Text(
+                  e.nextAttemptAt == null
+                      ? l.embassyOutboxDueNow
+                      : deliveryTime(context, e.nextAttemptAt, full: true),
+                )
+              ),
+          ],
+        ),
+        if (e.lastError.isNotEmpty)
+          InlineNote(e.lastError, tone: NoteTone.error),
+        if (e.isDead) ...[
+          const Gap(AppSpacing.x12),
+          if (canRetry)
+            Align(
               alignment: Alignment.centerLeft,
               child: SecondaryButton(
-                  label: l.embassyOutboxRetryCta,
-                  icon: LineIconGlyph.refresh,
-                  isLoading: retrying,
-                  onPressed: retrying ? null : onRetry,),)
-        else
-          Text(l.embassyOutboxOperatorOnlyRetry, style: context.type.small),
+                label: l.embassyOutboxRetryCta,
+                icon: LineIconGlyph.refresh,
+                isLoading: retrying,
+                onPressed: retrying ? null : onRetry,
+              ),
+            )
+          else
+            Text(l.embassyOutboxOperatorOnlyRetry, style: context.type.small),
+        ],
+        const Gap(AppSpacing.x16),
+        DeliveryTechnicalDetails(
+          children: [
+            KeyValueList(
+              adaptive: true,
+              rows: [
+                (tr('İleti kimliği', 'Envelope ID'), value(e.envelopeId)),
+                if (e.reportId.isNotEmpty)
+                  (l.embassyAppSignReport, value(e.reportId)),
+                if (e.contentHash.isNotEmpty)
+                  (tr('İçerik özeti', 'Content hash'), value(e.contentHash)),
+                if (e.anchorTx.isNotEmpty)
+                  (
+                    tr('Zincir işlemi', 'Anchor transaction'),
+                    value(e.anchorTx)
+                  ),
+              ],
+            ),
+          ],
+        ),
       ],
-      const Gap(AppSpacing.x16),
-      DeliveryTechnicalDetails(children: [
-          KeyValueList(adaptive: true, rows: [
-            (tr('İleti kimliği', 'Envelope ID'), value(e.envelopeId)),
-            if (e.reportId.isNotEmpty)
-              (l.embassyAppSignReport, value(e.reportId)),
-            if (e.contentHash.isNotEmpty)
-              (tr('İçerik özeti', 'Content hash'), value(e.contentHash)),
-            if (e.anchorTx.isNotEmpty)
-              (tr('Zincir işlemi', 'Anchor transaction'), value(e.anchorTx)),
-          ],)
-        ,],
-      ),
-    ],);
+    );
   }
 }
 
