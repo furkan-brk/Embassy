@@ -254,6 +254,8 @@ class _NodeShellState extends State<NodeShell> {
     String norm(String path) =>
         path == templates || path == partners ? '/agreements' : path;
     bool visible(String path) => pages.any((p) => p.path == norm(path));
+    String navTarget(String path) =>
+        path == '/links-jobs' ? '/links-jobs?tab=inbox' : path;
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -385,7 +387,8 @@ class _NodeShellState extends State<NodeShell> {
                             ),
                         ],
                         selected: selected < 0 ? 0 : selected,
-                        onChanged: (i) => context.goNode(pages[i].path),
+                        onChanged: (i) =>
+                            context.goNode(navTarget(pages[i].path)),
                       ),
                     ),
                 ],
@@ -534,7 +537,8 @@ class _NodeShellState extends State<NodeShell> {
                                         pendingJobLabel(count) != null
                                     ? Text(pendingJobLabel(count)!)
                                     : null,
-                                onTap: () => context.goNode(item.key),
+                                onTap: () =>
+                                    context.goNode(navTarget(item.key)),
                               ),
                         ],
                     ],

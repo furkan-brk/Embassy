@@ -341,6 +341,66 @@ void main() {
       }
     });
 
+    testWidgets(
+        'clicking Approvals & policies in sidebar opens /links-jobs?tab=inbox and highlights it',
+        (t) async {
+      t.view.physicalSize = const Size(1440, 900);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+
+      final api = NodeApi(
+        baseUrl: 'https://node.test',
+        client: MockClient((r) async => _j({})),
+      )..token = 'tok';
+      final session = NodeSession(api: api, wallet: _FakeWallet())
+        ..roles = const {NodeRole.operator, NodeRole.officer}
+        ..address = _selfWallet;
+      final events = NodeEventStream(
+        api: api,
+        opener: (_, __) => const Stream.empty(),
+      );
+      final router = buildNodeRouter(session);
+      addTearDown(() {
+        router.dispose();
+        events.dispose();
+        session.dispose();
+        api.close();
+      });
+      router.go('/dashboard');
+
+      await t.pumpWidget(
+        MaterialApp.router(
+          theme: AppTheme.lightTheme,
+          locale: const Locale('tr'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          routerConfig: router,
+          builder: (context, child) => NodeScope(
+            session: session,
+            events: events,
+            child: child!,
+          ),
+        ),
+      );
+      await _frames(t);
+
+      final navTile = find.widgetWithText(ListTile, 'Onaylar ve politikalar');
+      expect(navTile, findsOneWidget);
+      await t.tap(navTile);
+      await _frames(t);
+
+      expect(
+        router.routeInformationProvider.value.uri.toString(),
+        '/links-jobs?tab=inbox',
+      );
+      expect(find.byType(NodeLinksJobsScreen), findsOneWidget);
+      expect(t.widget<ListTile>(navTile).selected, isTrue);
+      expect(
+        t.widget<ListTile>(find.widgetWithText(ListTile, 'Araçlar')).selected,
+        isFalse,
+      );
+    });
+
     testWidgets('Officer sees tool links and the catalogue read-only',
         (t) async {
       final res = await _pumpLinksJobs(
