@@ -296,11 +296,17 @@ class _NodeShellState extends State<NodeShell> {
                           Expanded(
                             child: Align(
                               alignment: Alignment.centerLeft,
-                              child: NodeLiveStatus(stream: scope.events),
+                              child: NodeLiveStatus(
+                                stream: scope.events,
+                                hideWhenLive: true,
+                              ),
                             ),
                           )
                         else
-                          NodeLiveStatus(stream: scope.events),
+                          NodeLiveStatus(
+                            stream: scope.events,
+                            hideWhenLive: true,
+                          ),
                         const Gap(AppSpacing.x8),
                         AppIconButton(
                           icon: LineIconGlyph.chat,

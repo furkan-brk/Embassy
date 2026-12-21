@@ -15,6 +15,7 @@ import '../../../model/node/node_models.dart';
 import '../../../service/node/node_api_links_jobs.dart';
 import '../embassy/embassy_shared.dart';
 import 'embassy_error_note.dart';
+import 'node_design.dart';
 import 'node_link_terms.dart';
 import 'node_links_jobs_widgets.dart';
 import 'node_scope.dart';
@@ -389,7 +390,7 @@ class _NodeToolLinksSectionState extends State<NodeToolLinksSection> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            StatusPill(
+            NodeStatusLabel(
               label: stateText,
               color: embassyStateColor(
                 context,

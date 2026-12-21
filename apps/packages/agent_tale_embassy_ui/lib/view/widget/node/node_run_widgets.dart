@@ -13,6 +13,7 @@ import '../../../service/node/node_api_ops.dart';
 import '../../../service/node/node_api_runs.dart';
 import 'embassy_error_note.dart';
 import 'node_agreement_widgets.dart';
+import 'node_design.dart';
 import 'node_role_labels.dart';
 import 'node_scope.dart';
 
@@ -66,11 +67,20 @@ class NodeRunStatePill extends StatelessWidget {
   final NodeRun run;
 
   @override
-  Widget build(BuildContext context) => StatusPill(
-        label: nodeRunStateLabel(context, run.state),
-        color: nodeRunStateColor(context.colors, run.state),
-        pulse: run.running,
-      );
+  Widget build(BuildContext context) {
+    final icon = switch (run.state) {
+      'approved' || 'delivered' => LineIconGlyph.checkCircle,
+      'failed' || 'rejected' => LineIconGlyph.alertCircle,
+      'running' || 'anchoring' => LineIconGlyph.refresh,
+      'pending_approval' => LineIconGlyph.clock,
+      _ => null,
+    };
+    return NodeStatusLabel(
+      label: nodeRunStateLabel(context, run.state),
+      color: nodeRunStateColor(context.colors, run.state),
+      icon: icon,
+    );
+  }
 }
 
 class NodeRunRow extends StatelessWidget {
@@ -137,10 +147,10 @@ class NodeRunLiveProgress extends StatelessWidget {
       trailing: running
           ? Semantics(
               liveRegion: true,
-              child: StatusPill(
+              child: NodeStatusLabel(
                 label: l.embassyRunLiveStreaming,
                 color: c.warning,
-                pulse: true,
+                icon: LineIconGlyph.refresh,
               ),
             )
           : null,
@@ -214,10 +224,11 @@ class NodeRunTrace extends StatelessWidget {
               if (call.resultSha256.isNotEmpty) shortAddress(call.resultSha256),
             ].join(' · '),
             trailing: call.isError || call.err.isNotEmpty
-                ? StatusPill(
+                ? NodeStatusLabel(
                     label:
                         call.err.isNotEmpty ? call.err : l.embassyRunCallError,
                     color: c.error,
+                    icon: LineIconGlyph.alertCircle,
                   )
                 : null,
           ),

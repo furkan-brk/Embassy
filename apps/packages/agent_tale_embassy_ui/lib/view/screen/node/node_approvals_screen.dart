@@ -11,6 +11,7 @@ import '../../../service/node/node_api_approvals.dart';
 import '../../../service/node/node_event_stream.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_approval_widgets.dart';
+import '../../widget/node/node_design.dart';
 import '../../widget/node/node_devices_widgets.dart';
 import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_scope.dart';
@@ -185,13 +186,10 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
             title: l.embassyNodeNavApprovals,
             subtitle: l.embassyAppQueueLede,
             actions: [
-              if (page != null)
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: StatusPill(
-                    label: l.embassyAppQueueCount(page.total),
-                    color: page.total > 0 ? c.warning : c.success,
-                  ),
+              if (page != null && page.total > 0)
+                NodeStatusLabel(
+                  label: l.embassyAppQueueCount(page.total),
+                  color: c.warning,
                 ),
               if (widget.showPairDeviceAction)
                 SecondaryButton(

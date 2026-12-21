@@ -10,6 +10,7 @@ import '../../../service/node/node_api.dart';
 import '../../../service/node/node_api_delivery.dart';
 import '../../../service/node/node_session.dart';
 import 'node_agreement_widgets.dart';
+import 'node_design.dart';
 import 'node_link_terms.dart';
 import 'node_role_labels.dart';
 import 'node_scope.dart';
@@ -58,11 +59,21 @@ class NodeOutboxStatePill extends StatelessWidget {
   final NodeOutboxEnvelope envelope;
 
   @override
-  Widget build(BuildContext context) => StatusPill(
-        label: nodeOutboxStatusLabel(context, envelope.status),
-        color: nodeOutboxStatusColor(context.colors, envelope.status),
-        pulse: envelope.isDelivering,
-      );
+  Widget build(BuildContext context) {
+    final norm = normalizeOutboxStatus(envelope.status);
+    final icon = switch (norm) {
+      'delivered' => LineIconGlyph.checkCircle,
+      'dead' => LineIconGlyph.alertCircle,
+      'delivering' => LineIconGlyph.refresh,
+      'pending' => LineIconGlyph.clock,
+      _ => null,
+    };
+    return NodeStatusLabel(
+      label: nodeOutboxStatusLabel(context, envelope.status),
+      color: nodeOutboxStatusColor(context.colors, envelope.status),
+      icon: icon,
+    );
+  }
 }
 
 class NodeInboundStatePill extends StatelessWidget {
@@ -70,10 +81,19 @@ class NodeInboundStatePill extends StatelessWidget {
   final NodeInboundReport report;
 
   @override
-  Widget build(BuildContext context) => StatusPill(
-        label: nodeInboundStatusLabel(context, report.status),
-        color: nodeInboundStatusColor(context.colors, report.status),
-      );
+  Widget build(BuildContext context) {
+    final norm = normalizeInboundStatus(report.status);
+    final icon = switch (norm) {
+      'verified' => LineIconGlyph.checkCircle,
+      'verified_with_violations' || 'disputed' => LineIconGlyph.alertCircle,
+      _ => null,
+    };
+    return NodeStatusLabel(
+      label: nodeInboundStatusLabel(context, report.status),
+      color: nodeInboundStatusColor(context.colors, report.status),
+      icon: icon,
+    );
+  }
 }
 
 /// Both delivery directions share selection, ordering and row layout.
@@ -373,21 +393,36 @@ class NodeInboundVerificationBadges extends StatelessWidget {
                 ? c.success
                 : c.warning;
 
+    final hashIcon = switch (hashOk) {
+      true => LineIconGlyph.checkCircle,
+      false => LineIconGlyph.alertCircle,
+      null => LineIconGlyph.clock,
+    };
+    final chainIcon =
+        (r.hasManualDispute || r.isDisputed || r.disputeTx.isNotEmpty)
+            ? LineIconGlyph.alertCircle
+            : r.receiptTx.isNotEmpty
+                ? LineIconGlyph.checkCircle
+                : LineIconGlyph.clock;
+
     return Wrap(
-      spacing: AppSpacing.x8,
+      spacing: AppSpacing.x16,
       runSpacing: AppSpacing.x8,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        StatusPill(label: hashLabel, color: hashColor),
+        NodeStatusLabel(label: hashLabel, color: hashColor, icon: hashIcon),
         if (r.schemaOk != null)
-          StatusPill(
+          NodeStatusLabel(
             label: r.schemaOk! ? l.embassyAppSchemaOk : l.embassyAppSchemaFail,
             color: r.schemaOk! ? c.success : c.error,
+            icon: r.schemaOk!
+                ? LineIconGlyph.checkCircle
+                : LineIconGlyph.alertCircle,
           ),
-        StatusPill(label: chainLabel, color: chainColor),
-        StatusPill(
-          label:
-              r.inLore ? l.embassyInbBadgeInLore : l.embassyInbBadgeNotInLore,
-          color: r.inLore ? c.primary : c.textM,
+        NodeStatusLabel(
+          label: chainLabel,
+          color: chainColor,
+          icon: chainIcon,
         ),
       ],
     );

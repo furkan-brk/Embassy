@@ -251,7 +251,7 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
             subtitle: a.isProvider
                 ? l.embassyAgrRoleProvider
                 : l.embassyAgrRoleRequester,
-            actions: [NodeAgreementStatusPill(a)],
+            actions: [if (a.suspended) NodeAgreementStatusPill(a)],
           ),
           if (_error != null) EmbassyErrorNote(_error!),
           if (_done) InlineNote(l.embassyAgrDecisionSent, tone: NoteTone.ok),

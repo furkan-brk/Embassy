@@ -191,6 +191,58 @@ class NodeModalDialog extends StatelessWidget {
   }
 }
 
+/// Clean editorial status label: optional crisp [LineIcon] + sentence-case
+/// semantic text. No pill border box, no colored dot, no ALL-CAPS shouting.
+class NodeStatusLabel extends StatelessWidget {
+  const NodeStatusLabel({
+    super.key,
+    required this.label,
+    required this.color,
+    this.icon,
+  });
+
+  final String label;
+  final Color color;
+  final LineIconGlyph? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final trimmed = label.trim();
+    if (trimmed.isEmpty) return const SizedBox.shrink();
+    final c = context.colors;
+    final boostContrast =
+        c.isDark ? color == c.error : color == c.warning || color == c.textM;
+    final ink = boostContrast
+        ? Color.alphaBlend(c.textH.withValues(alpha: 0.18), color)
+        : color;
+    return Semantics(
+      label: trimmed,
+      container: true,
+      excludeSemantics: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            LineIcon(icon!, size: 14, color: ink),
+            const Gap(AppSpacing.x6),
+          ],
+          Flexible(
+            child: Text(
+              trimmed,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.type.small.copyWith(
+                color: ink,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class NodePanel extends StatelessWidget {
   const NodePanel({
     super.key,

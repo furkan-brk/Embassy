@@ -2,12 +2,20 @@ import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../../model/node/node_models.dart';
+import 'node_design.dart';
 
 Color nodeHealthColor(AppColors c, NodeHealthState s) => switch (s) {
       NodeHealthState.ok => c.success,
       NodeHealthState.degraded => c.warning,
       NodeHealthState.down => c.error,
       NodeHealthState.disabled || NodeHealthState.unknown => c.textM,
+    };
+
+LineIconGlyph? nodeHealthIcon(NodeHealthState s) => switch (s) {
+      NodeHealthState.ok => LineIconGlyph.checkCircle,
+      NodeHealthState.degraded => LineIconGlyph.alertCircle,
+      NodeHealthState.down => LineIconGlyph.xCircle,
+      NodeHealthState.disabled || NodeHealthState.unknown => null,
     };
 
 String nodeHealthLabel(AppLocalizations l, NodeHealthState? state) =>
@@ -42,17 +50,15 @@ class NodeHealthList extends StatelessWidget {
             dense: true,
             adaptiveTrailing: true,
             trailing: Wrap(
-              spacing: AppSpacing.x8,
+              spacing: AppSpacing.x10,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 if (latency[e.key] != null)
                   Text("${latency[e.key]} ms", style: context.type.monoSmall),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: StatusPill(
-                    label: nodeHealthLabel(l, e.value),
-                    color: nodeHealthColor(c, e.value),
-                  ),
+                NodeStatusLabel(
+                  label: nodeHealthLabel(l, e.value),
+                  color: nodeHealthColor(c, e.value),
+                  icon: nodeHealthIcon(e.value),
                 ),
               ],
             ),

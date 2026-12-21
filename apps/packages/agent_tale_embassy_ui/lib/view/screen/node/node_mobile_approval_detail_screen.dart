@@ -16,6 +16,7 @@ import '../../../service/node/node_api_approvals.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_agreement_widgets.dart';
 import '../../widget/node/node_approval_widgets.dart';
+import '../../widget/node/node_design.dart';
 import '../../widget/node/node_devices_widgets.dart';
 import '../../widget/node/node_role_labels.dart';
 import '../../widget/node/node_run_widgets.dart';
@@ -249,44 +250,42 @@ class _NodeMobileApprovalDetailScreenState
               const Gap(AppSpacing.x6),
             ],
             Wrap(
-              spacing: AppSpacing.x8,
+              spacing: AppSpacing.x12,
               runSpacing: AppSpacing.x8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 NodeRunStatePill(report),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: StatusPill(
-                    label: report.schemaPassed
-                        ? l.embassyAppSchemaOk
-                        : l.embassyAppSchemaFail,
-                    color: report.schemaPassed ? c.success : c.error,
-                  ),
+                NodeStatusLabel(
+                  label: report.schemaPassed
+                      ? l.embassyAppSchemaOk
+                      : l.embassyAppSchemaFail,
+                  color: report.schemaPassed ? c.success : c.error,
+                  icon: report.schemaPassed
+                      ? LineIconGlyph.checkCircle
+                      : LineIconGlyph.alertCircle,
                 ),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: StatusPill(
-                    label: report.egressPassed
-                        ? l.embassyAppEgressOk
-                        : l.embassyAppEgressFail,
-                    color: report.egressPassed ? c.success : c.error,
-                  ),
+                NodeStatusLabel(
+                  label: report.egressPassed
+                      ? l.embassyAppEgressOk
+                      : l.embassyAppEgressFail,
+                  color: report.egressPassed ? c.success : c.error,
+                  icon: report.egressPassed
+                      ? LineIconGlyph.checkCircle
+                      : LineIconGlyph.alertCircle,
                 ),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: StatusPill(
-                    label: report.contentHash.isNotEmpty
-                        ? l.embassyMobHashReadyBadge
-                        : l.embassyAppHashUnavailable,
-                    color: report.contentHash.isNotEmpty ? c.success : c.textM,
-                  ),
+                NodeStatusLabel(
+                  label: report.contentHash.isNotEmpty
+                      ? l.embassyMobHashReadyBadge
+                      : l.embassyAppHashUnavailable,
+                  color: report.contentHash.isNotEmpty ? c.success : c.textM,
+                  icon: report.contentHash.isNotEmpty
+                      ? LineIconGlyph.checkCircle
+                      : LineIconGlyph.clock,
                 ),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: StatusPill(
-                    label: l.embassyMobPrivacyBadge,
-                    color: c.primary,
-                  ),
+                NodeStatusLabel(
+                  label: l.embassyMobPrivacyBadge,
+                  color: c.primary,
+                  icon: LineIconGlyph.lock,
                 ),
               ],
             ),
@@ -322,22 +321,14 @@ class _NodeMobileApprovalDetailScreenState
               ),
               const Gap(AppSpacing.x12),
             ] else ...[
-              Wrap(
-                spacing: AppSpacing.x8,
-                runSpacing: AppSpacing.x8,
-                children: [
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: StatusPill(
-                      label: connectedAddr != null && connectedAddr.isNotEmpty
-                          ? l.embassyMobWalletConnectConnected(
-                              shortAddress(connectedAddr),
-                            )
-                          : l.embassyMobWalletConnectReady,
-                      color: c.primary,
-                    ),
-                  ),
-                ],
+              NodeStatusLabel(
+                label: connectedAddr != null && connectedAddr.isNotEmpty
+                    ? l.embassyMobWalletConnectConnected(
+                        shortAddress(connectedAddr),
+                      )
+                    : l.embassyMobWalletConnectReady,
+                color: c.primary,
+                icon: LineIconGlyph.wallet,
               ),
               const Gap(AppSpacing.x12),
             ],

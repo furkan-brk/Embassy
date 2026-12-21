@@ -445,9 +445,9 @@ void main() {
       find.text('0x4444444444444444444444444444444444444444'),
       findsOneWidget,
     );
-    expect(find.text('ACTIVE'), findsOneWidget);
-    expect(find.text('REVOKED'), findsOneWidget);
-    expect(find.text('OUT OF SCOPE'), findsOneWidget);
+    expect(find.text('Active'), findsOneWidget);
+    expect(find.text('Revoked'), findsOneWidget);
+    expect(find.text('Out of scope'), findsOneWidget);
 
     final link = find.text('Manage officers & owner (F-UI-20)');
     await t.ensureVisible(link);

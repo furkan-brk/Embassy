@@ -729,10 +729,10 @@ void main() {
         },
       );
 
-      // Verification badges + Risk #6 "Data stays on this node" note visible
-      expect(find.text('ANCHOR HASH VERIFIED'), findsOneWidget);
-      expect(find.text('SCHEMA VALID'), findsOneWidget);
-      expect(find.text('RECEIPT CONFIRMED'), findsOneWidget);
+      // Verification labels + Risk #6 "Data stays on this node" note visible
+      expect(find.text('Anchor hash verified'), findsOneWidget);
+      expect(find.text('Schema valid'), findsOneWidget);
+      expect(find.text('Receipt confirmed'), findsOneWidget);
       expect(find.textContaining('Data stays on this node'), findsOneWidget);
 
       expect(savedName, isNull);
@@ -767,7 +767,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('IN LOCAL LORE'), findsOneWidget);
+      expect(find.text('In local Lore'), findsOneWidget);
 
       await t.tap(find.byType(ToggleSwitch));
       await _frames(t);
@@ -830,7 +830,7 @@ void main() {
         find.widgetWithText(PrimaryButton, 'Download report'),
       );
       expect(dlBtn.onPressed, isNull);
-      expect(find.text('SCHEMA FAILED'), findsOneWidget);
+      expect(find.text('Schema failed'), findsOneWidget);
 
       // Empty reason blocked inline
       await t.ensureVisible(find.text('Dispute report'));
@@ -879,7 +879,7 @@ void main() {
         roles: const {NodeRole.operator},
       );
 
-      expect(find.text('ANCHOR HASH VERIFIED'), findsOneWidget);
+      expect(find.text('Anchor hash verified'), findsOneWidget);
       expect(find.textContaining('Only an Officer'), findsOneWidget);
       expect(
         find.widgetWithText(PrimaryButton, 'Download report'),

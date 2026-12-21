@@ -488,7 +488,7 @@ void main() {
         },
       );
 
-      expect(find.text('3 REPORTS WAITING FOR APPROVAL'), findsOneWidget);
+      expect(find.text('3 reports waiting for approval'), findsOneWidget);
       expect(find.text('Page 1 of 2 (3 total)'), findsOneWidget);
       expect(find.text('rep-001'), findsOneWidget);
       expect(find.text('rep-002'), findsOneWidget);
@@ -590,10 +590,10 @@ void main() {
       await t.tap(find.text('rep-scn03'));
       await t.pumpAndSettle();
 
-      // Badges, content, coverage diff, reportHash & trace all visible
-      expect(find.text('SCHEMA VALID'), findsOneWidget);
-      expect(find.text('EGRESS CLEAN'), findsOneWidget);
-      expect(find.text('REPORT HASH CHECKED'), findsOneWidget);
+      // Verification labels, content, coverage diff, reportHash & trace all visible
+      expect(find.text('Schema valid'), findsOneWidget);
+      expect(find.text('Egress clean'), findsOneWidget);
+      expect(find.text('Report hash checked'), findsOneWidget);
       expect(find.textContaining('BEV-12'), findsOneWidget);
       expect(find.textContaining('Weekly Stock v2'), findsOneWidget);
       expect(find.text('extra_note'), findsOneWidget);
@@ -615,7 +615,7 @@ void main() {
       final signedJson = jsonDecode(wallet.signedPayloads.single) as Map;
       expect(signedJson['primaryType'], 'ReportApproval');
       expect(find.textContaining('Approval signed'), findsOneWidget);
-      expect(find.text('ANCHORING'), findsOneWidget);
+      expect(find.text('Anchoring'), findsOneWidget);
 
       final submitBody = jsonDecode(requests.last.body) as Map;
       expect(submitBody['decision'], 'approve');
@@ -705,7 +705,7 @@ void main() {
           return _j({'templates': []});
         },
       );
-      expect(find.text('REPORT HASH MISMATCH'), findsOneWidget);
+      expect(find.text('Report hash mismatch'), findsOneWidget);
       expect(find.textContaining('Signing is blocked'), findsOneWidget);
       final approveBtn = t.widget<PrimaryButton>(
         find.widgetWithText(PrimaryButton, 'Approve'),

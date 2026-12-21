@@ -303,7 +303,9 @@ void main() {
     });
     expect(find.text('get_stock'), findsOneWidget);
     expect(
-      find.byWidgetPredicate((w) => w is StatusPill && w.label == 'timeout'),
+      find.byWidgetPredicate(
+        (w) => w is NodeStatusLabel && w.label == 'timeout',
+      ),
       findsOneWidget,
     );
     expect(find.text('forbidden_field at rows[3].phone'), findsOneWidget);

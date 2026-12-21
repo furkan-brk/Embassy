@@ -343,7 +343,7 @@ void main() {
         expect(find.text(formatCertSha256Preview(_samplePin)), findsOneWidget);
         expect(
           find.byWidgetPredicate(
-            (w) => w is StatusPill && w.label == 'Sertifika pinlendi',
+            (w) => w is NodeStatusLabel && w.label == 'Sertifika pinlendi',
           ),
           findsOneWidget,
         );
@@ -523,7 +523,9 @@ void main() {
         expect(qrRect.top, greaterThanOrEqualTo(0));
         expect(closeRect.bottom, lessThanOrEqualTo(900));
         expect(
-          find.byWidgetPredicate((w) => w is StatusPill && w.label == 'Active'),
+          find.byWidgetPredicate(
+            (w) => w is NodeStatusLabel && w.label == 'Active',
+          ),
           findsOneWidget,
         );
 
@@ -540,7 +542,7 @@ void main() {
         );
         expect(
           find.byWidgetPredicate(
-            (w) => w is StatusPill && w.label == 'Revoked',
+            (w) => w is NodeStatusLabel && w.label == 'Revoked',
           ),
           findsOneWidget,
         );

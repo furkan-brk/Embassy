@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import '../../../model/node/node_officers_models.dart';
 import '../../../model/node/node_settings_models.dart';
 import '../../../service/node/node_wallet.dart';
+import 'node_design.dart';
 import 'node_role_labels.dart';
 
 String officerValidationMessage(
@@ -148,9 +149,10 @@ class NodeMonadNetworkRow extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           if (onMonad)
-            StatusPill(
+            NodeStatusLabel(
               label: l.embassyNetworkMonadReady,
               color: c.success,
+              icon: LineIconGlyph.checkCircle,
             ),
           SecondaryButton(
             label: l.embassySignAddMonadCta,
@@ -225,10 +227,12 @@ class NodeOfficerPendingRow extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              StatusPill(
+              NodeStatusLabel(
                 label: badgeLabel,
                 color: badgeColor,
-                pulse: proposal.pendingChain,
+                icon: proposal.pendingChain
+                    ? LineIconGlyph.refresh
+                    : LineIconGlyph.clock,
               ),
             ],
           ),
@@ -325,7 +329,7 @@ class NodeOfficerFinalizedRow extends StatelessWidget {
                 size: 16,
                 color: officer.active ? c.success : c.textM,
               ),
-              StatusPill(
+              NodeStatusLabel(
                 label: officer.active
                     ? l.embassySettingsOfficerActive
                     : l.embassySettingsOfficerRevoked,
