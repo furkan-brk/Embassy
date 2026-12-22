@@ -307,11 +307,12 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
                               spacing: AppSpacing.x8,
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                StatusPill(
-                                  label: nodeTrustLabel(context, p.trust),
-                                  color:
-                                      nodeTrustColor(context.colors, p.trust),
-                                ),
+                                if (p.trust != PeerTrust.trusted)
+                                  NodeStatusLabel(
+                                    label: nodeTrustLabel(context, p.trust),
+                                    color:
+                                        nodeTrustColor(context.colors, p.trust),
+                                  ),
                                 if (widget.canManage && p.awaitingUs) ...[
                                   TextLinkButton(
                                     label: l.embassyPeerConfirm,
@@ -374,23 +375,26 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
                       if (n.compromised) l.embassyPeerCompromised,
                       if (n.frozen) l.embassyPeerFrozen,
                     ].join(' · '),
-                    trailing: n.trust != null
-                        ? StatusPill(
-                            label: nodeTrustLabel(context, n.trust!),
-                            color: nodeTrustColor(context.colors, n.trust!),
-                          )
-                        : (widget.canManage &&
-                                !n.self &&
-                                !n.frozen &&
-                                !n.compromised &&
-                                !dir.stale)
-                            ? TextLinkButton(
-                                label: l.embassyPeerPairThis,
-                                onPressed: _busy.isNotEmpty
-                                    ? null
-                                    : () => _review(n.node),
+                    trailing: n.self
+                        ? null
+                        : n.trust != null
+                            ? NodeStatusLabel(
+                                label: nodeTrustLabel(context, n.trust!),
+                                color: n.trust == PeerTrust.trusted
+                                    ? context.colors.textM
+                                    : nodeTrustColor(context.colors, n.trust!),
                               )
-                            : null,
+                            : (widget.canManage &&
+                                    !n.frozen &&
+                                    !n.compromised &&
+                                    !dir.stale)
+                                ? TextLinkButton(
+                                    label: l.embassyPeerPairThis,
+                                    onPressed: _busy.isNotEmpty
+                                        ? null
+                                        : () => _review(n.node),
+                                  )
+                                : null,
                   ),
               ],
             ),
@@ -584,13 +588,12 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
                                       ),
                                       onPressed: () => _versions(t),
                                     ),
-                                    StatusPill(
-                                      label: t.hashVerified
-                                          ? l.embassyTplHashOk
-                                          : l.embassyTplHashBad,
-                                      color:
-                                          t.hashVerified ? c.success : c.error,
-                                    ),
+                                    if (!t.hashVerified)
+                                      NodeStatusLabel(
+                                        label: l.embassyTplHashBad,
+                                        color: c.error,
+                                        icon: LineIconGlyph.alertCircle,
+                                      ),
                                     if (widget.canEdit &&
                                         widget.onProposeWithTemplate != null)
                                       SecondaryButton(

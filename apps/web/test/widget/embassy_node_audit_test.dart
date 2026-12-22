@@ -437,8 +437,8 @@ void main() {
         expect(find.text('Kayıtlı'), findsOneWidget);
         expect(find.text(_auditorWallet), findsOneWidget);
         expect(find.text('Veritabanı'), findsOneWidget);
-        expect(find.text('ÇALIŞIYOR'), findsOneWidget);
-        expect(find.text('DEVRE DIŞI'), findsOneWidget);
+        expect(find.text('Çalışıyor'), findsOneWidget);
+        expect(find.text('Devre dışı'), findsOneWidget);
         await t.ensureVisible(find.text('Oturum açıldı'));
         await t.tap(find.text('Oturum açıldı'));
         await _frames(t);
@@ -707,7 +707,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('TAMPERED'), findsOneWidget);
+      expect(find.text('Tampered'), findsOneWidget);
       expect(
         find.textContaining('On-chain audit head disagrees'),
         findsOneWidget,

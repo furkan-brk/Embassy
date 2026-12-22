@@ -14,6 +14,7 @@ import '../../../service/node/node_api_links_jobs.dart';
 import '../../../service/node/node_session.dart';
 import '../embassy/embassy_shared.dart';
 import 'node_agreement_widgets.dart';
+import 'node_design.dart';
 import 'node_expandable_section.dart';
 import 'node_link_terms.dart';
 import 'node_scope.dart';
@@ -97,8 +98,8 @@ class NodeLinkRow extends StatelessWidget {
                 peerLabel(link.peerName, link.peer),
                 style: context.type.body.copyWith(fontWeight: FontWeight.w600),
               ),
-              StatusPill(label: dirLabel, color: context.colors.textM),
-              StatusPill(
+              Text(dirLabel, style: context.type.small),
+              NodeStatusLabel(
                 label: stateText,
                 color: embassyStateColor(
                   context,
@@ -332,13 +333,9 @@ class NodeJobRow extends StatelessWidget {
           adaptiveTrailing: true,
           title: j.tool.isNotEmpty ? j.tool : '#${j.id}',
           subtitle: meta,
-          trailing: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: StatusPill(
-              label: jobStateLabel(context, j.state),
-              color: embassyStateColor(context, j.state),
-              pulse: !j.isTerminal && !j.isWaitingApproval,
-            ),
+          trailing: NodeStatusLabel(
+            label: jobStateLabel(context, j.state),
+            color: embassyStateColor(context, j.state),
           ),
           onTap: onToggle,
         ),
@@ -465,7 +462,7 @@ class NodeJobInboxRow extends StatelessWidget {
                 toolName.isNotEmpty ? toolName : '#${j.id}',
                 style: context.type.body.copyWith(fontWeight: FontWeight.w600),
               ),
-              StatusPill(
+              NodeStatusLabel(
                 label: jobStateLabel(context, j.state),
                 color: embassyStateColor(context, j.state),
               ),

@@ -295,18 +295,18 @@ void main() {
         ),
       );
 
-      expect(find.text('Bağlanıyor…'.toUpperCase()), findsOneWidget);
+      expect(find.text('Bağlanıyor…'), findsOneWidget);
 
       controllers[0].add(utf8.encode(': connected\n\n'));
       controllers[0].add(utf8.encode(_sseFrame(id: '42', event: 'run.turn')));
-      await t.pump();
-      expect(find.text('Canlı'.toUpperCase()), findsOneWidget);
+      await t.pumpAndSettle();
+      expect(find.text('Canlı'), findsOneWidget);
       expect(find.text('Şimdi bağlan'), findsNothing);
 
-      // Disconnect -> Turkish Reconnecting pill + banner with cursor #42.
+      // Disconnect -> Turkish Reconnecting status + banner with cursor #42.
       controllers[0].addError(Exception('drop'));
-      await t.pump();
-      expect(find.text('Yeniden bağlanıyor…'.toUpperCase()), findsOneWidget);
+      await t.pumpAndSettle();
+      expect(find.text('Yeniden bağlanıyor…'), findsOneWidget);
       expect(
         find.text('Canlı akış koptu — #42 olayından yeniden bağlanıyor…'),
         findsOneWidget,
@@ -315,11 +315,11 @@ void main() {
 
       // Tap manual reconnect -> socket #2 opens and recovers to Canlı.
       await t.tap(find.text('Şimdi bağlan'));
-      await t.pump();
+      await t.pumpAndSettle();
       expect(controllers, hasLength(2));
       controllers[1].add(utf8.encode(': connected\n\n'));
-      await t.pump();
-      expect(find.text('Canlı'.toUpperCase()), findsOneWidget);
+      await t.pumpAndSettle();
+      expect(find.text('Canlı'), findsOneWidget);
       expect(find.text('Şimdi bağlan'), findsNothing);
     },
   );
@@ -374,8 +374,8 @@ void main() {
         child: const NodeRunDetailScreen(id: 'run-77'),
       );
 
-      expect(find.text('RUNNING'), findsOneWidget);
-      expect(find.text('STREAMING LIVE'), findsOneWidget);
+      expect(find.text('Running'), findsOneWidget);
+      expect(find.text('Streaming live'), findsOneWidget);
 
       // Turn 1 arrives over SSE.
       toolCalls = [
@@ -417,7 +417,7 @@ void main() {
       await t.pump();
       await t.pump(const Duration(milliseconds: 50));
       expect(find.text('Run finished'), findsOneWidget);
-      expect(find.text('WAITING FOR APPROVAL'), findsOneWidget);
+      expect(find.text('Waiting for approval'), findsOneWidget);
 
       // Post-run delivery anchor transition STILL updates live.
       runState = 'delivered';
@@ -433,7 +433,7 @@ void main() {
       await t.pump();
       await t.pump(const Duration(milliseconds: 50));
       expect(find.text('Anchored on chain'), findsOneWidget);
-      expect(find.text('DELIVERED'), findsOneWidget);
+      expect(find.text('Delivered'), findsOneWidget);
     },
   );
 
@@ -495,14 +495,15 @@ void main() {
         ),
       );
 
-      expect(find.text('PENDING'), findsOneWidget);
+      expect(find.text('Pending'), findsOneWidget);
 
       trust = 'trusted';
       sse.add(utf8.encode(_sseFrame(id: '50', event: 'peer.status')));
       await t.pump(const Duration(seconds: 2));
       await t.pump(const Duration(milliseconds: 50));
 
-      expect(find.text('TRUSTED'), findsOneWidget);
+      expect(find.text('Pending'), findsNothing);
+      expect(find.text('Revoke'), findsOneWidget);
     },
   );
 

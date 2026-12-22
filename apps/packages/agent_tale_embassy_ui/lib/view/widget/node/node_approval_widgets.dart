@@ -11,6 +11,7 @@ import '../../../service/node/node_api.dart';
 import '../../../service/node/node_api_approvals.dart';
 import '../../../service/node/node_session.dart';
 import 'node_agreement_widgets.dart';
+import 'node_design.dart';
 import 'node_role_labels.dart';
 import 'node_run_widgets.dart';
 import 'node_scope.dart';
@@ -73,38 +74,36 @@ class NodeApprovalBadges extends StatelessWidget {
     final c = context.colors;
     final hashOk = verifyReportContentHash(report);
 
-    final (hashLabel, hashColor) = switch (hashOk) {
-      true => (l.embassyAppHashOk, c.success),
-      false => (l.embassyAppHashMismatch, c.error),
-      null => (l.embassyAppHashUnavailable, c.textM),
+    final (hashLabel, hashColor, hashIcon) = switch (hashOk) {
+      true => (l.embassyAppHashOk, c.success, LineIconGlyph.checkCircle),
+      false => (l.embassyAppHashMismatch, c.error, LineIconGlyph.alertCircle),
+      null => (l.embassyAppHashUnavailable, c.textM, LineIconGlyph.clock),
     };
 
     return Wrap(
-      spacing: AppSpacing.x8,
+      spacing: AppSpacing.x16,
       runSpacing: AppSpacing.x8,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: StatusPill(
-            label: report.schemaPassed
-                ? l.embassyAppSchemaOk
-                : l.embassyAppSchemaFail,
-            color: report.schemaPassed ? c.success : c.error,
-          ),
+        NodeStatusLabel(
+          label: report.schemaPassed
+              ? l.embassyAppSchemaOk
+              : l.embassyAppSchemaFail,
+          color: report.schemaPassed ? c.success : c.error,
+          icon: report.schemaPassed
+              ? LineIconGlyph.checkCircle
+              : LineIconGlyph.alertCircle,
         ),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: StatusPill(
-            label: report.egressPassed
-                ? l.embassyAppEgressOk
-                : l.embassyAppEgressFail,
-            color: report.egressPassed ? c.success : c.error,
-          ),
+        NodeStatusLabel(
+          label: report.egressPassed
+              ? l.embassyAppEgressOk
+              : l.embassyAppEgressFail,
+          color: report.egressPassed ? c.success : c.error,
+          icon: report.egressPassed
+              ? LineIconGlyph.checkCircle
+              : LineIconGlyph.alertCircle,
         ),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: StatusPill(label: hashLabel, color: hashColor),
-        ),
+        NodeStatusLabel(label: hashLabel, color: hashColor, icon: hashIcon),
       ],
     );
   }
@@ -256,20 +255,15 @@ class NodeTemplateCoverageView extends StatelessWidget {
               style: context.type.small,
             ),
             if (d.missingRequiredCount > 0)
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: StatusPill(
-                  label: l.embassyAppCoverageMissingReq(d.missingRequiredCount),
-                  color: c.error,
-                ),
+              NodeStatusLabel(
+                label: l.embassyAppCoverageMissingReq(d.missingRequiredCount),
+                color: c.error,
+                icon: LineIconGlyph.alertCircle,
               ),
             if (d.extraCount > 0)
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: StatusPill(
-                  label: l.embassyAppCoverageExtra(d.extraCount),
-                  color: c.warning,
-                ),
+              NodeStatusLabel(
+                label: l.embassyAppCoverageExtra(d.extraCount),
+                color: c.warning,
               ),
           ],
         ),
@@ -315,10 +309,7 @@ class _CoverageRow extends StatelessWidget {
       leading: LineIcon(glyph, color: color, size: 16),
       title: item.name,
       subtitle: item.typeHint.isNotEmpty ? item.typeHint : null,
-      trailing: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: StatusPill(label: label, color: color),
-      ),
+      trailing: NodeStatusLabel(label: label, color: color),
     );
   }
 }

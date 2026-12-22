@@ -15,6 +15,7 @@ import '../../../service/node/node_api_officers.dart';
 import '../../../service/node/node_api_settings.dart';
 import '../../../service/node/node_event_stream.dart';
 import '../../widget/node/embassy_error_note.dart';
+import '../../widget/node/node_design.dart';
 import '../../widget/node/node_officers_widgets.dart';
 import '../../widget/node/node_scope.dart';
 import '../../widget/node/sign_summary_sheet.dart';
@@ -400,9 +401,12 @@ class _NodeOfficersScreenState extends State<NodeOfficersScreen> {
                       children: [
                         if (id != null && id.displayName.isNotEmpty)
                           Text(id.displayName, style: context.type.h3),
-                        StatusPill(
+                        NodeStatusLabel(
                           label: statusLabel,
                           color: statusColor,
+                          icon: _frozen
+                              ? LineIconGlyph.alertCircle
+                              : LineIconGlyph.checkCircle,
                         ),
                       ],
                     ),

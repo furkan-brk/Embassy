@@ -347,10 +347,7 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
             ].join(' · '),
             subtitleStyle: context.type.small,
             actions: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: NodeInboundStatePill(r),
-              ),
+              if (r.status.trim().isNotEmpty) NodeInboundStatePill(r),
             ],
           ),
           if (_error != null) EmbassyErrorNote(_error!),

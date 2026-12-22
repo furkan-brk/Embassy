@@ -18,6 +18,7 @@ import '../../../service/node/node_api.dart';
 import '../../../service/node/node_api_devices.dart';
 import 'embassy_error_note.dart';
 import 'node_agreement_widgets.dart';
+import 'node_design.dart';
 import 'node_live_status.dart';
 import 'node_role_labels.dart';
 import 'node_scope.dart';
@@ -130,15 +131,12 @@ class NodePairedDeviceRow extends StatelessWidget {
         runSpacing: AppSpacing.x8,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: StatusPill(
-              label: device.revoked
-                  ? l.embassyDevicesStatusRevoked
-                  : l.embassyDevicesStatusActive,
-              color: device.revoked ? c.textM : c.success,
-              showDot: !device.revoked,
-            ),
+          NodeStatusLabel(
+            label: device.revoked
+                ? l.embassyDevicesStatusRevoked
+                : l.embassyDevicesStatusActive,
+            color: device.revoked ? c.textM : c.success,
+            icon: device.revoked ? null : LineIconGlyph.checkCircle,
           ),
           if (!device.revoked && onTestPush != null)
             SecondaryButton(
@@ -303,13 +301,9 @@ class _NodePairedDevicesSectionState extends State<NodePairedDevicesSection> {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             if (page != null)
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: StatusPill(
-                  label: l.embassyDevicesActiveCount(page.activeCount),
-                  color: page.activeCount > 0 ? c.success : c.textM,
-                  showDot: page.activeCount > 0,
-                ),
+              NodeStatusLabel(
+                label: l.embassyDevicesActiveCount(page.activeCount),
+                color: page.activeCount > 0 ? c.success : c.textM,
               ),
             SecondaryButton(
               label: l.embassyAppRefresh,
@@ -442,25 +436,24 @@ class _NodePairDeviceDialogState extends State<NodePairDeviceDialog> {
               ),
               const Gap(AppSpacing.x10),
               Wrap(
-                spacing: AppSpacing.x8,
+                spacing: AppSpacing.x12,
                 runSpacing: AppSpacing.x6,
                 alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: StatusPill(
-                      label: l.embassyDevicesExpiresIn(ttlMinutes),
-                      color: c.warning,
-                    ),
+                  NodeStatusLabel(
+                    label: l.embassyDevicesExpiresIn(ttlMinutes),
+                    color: c.warning,
+                    icon: LineIconGlyph.clock,
                   ),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: StatusPill(
-                      label: bundle.certSha256.isNotEmpty
-                          ? l.embassyMobCertPinned
-                          : l.embassyMobCertUnpinned,
-                      color: bundle.certSha256.isNotEmpty ? c.success : c.textM,
-                    ),
+                  NodeStatusLabel(
+                    label: bundle.certSha256.isNotEmpty
+                        ? l.embassyMobCertPinned
+                        : l.embassyMobCertUnpinned,
+                    color: bundle.certSha256.isNotEmpty ? c.success : c.textM,
+                    icon: bundle.certSha256.isNotEmpty
+                        ? LineIconGlyph.shield
+                        : null,
                   ),
                 ],
               ),
@@ -630,14 +623,14 @@ class NodeMobilePairPreviewCard extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(l.embassyMobPreviewTitle, style: context.type.h3),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: StatusPill(
-                  label: payload.hasCertPin
-                      ? l.embassyMobCertPinned
-                      : l.embassyMobCertUnpinned,
-                  color: payload.hasCertPin ? c.success : c.warning,
-                ),
+              NodeStatusLabel(
+                label: payload.hasCertPin
+                    ? l.embassyMobCertPinned
+                    : l.embassyMobCertUnpinned,
+                color: payload.hasCertPin ? c.success : c.warning,
+                icon: payload.hasCertPin
+                    ? LineIconGlyph.shield
+                    : LineIconGlyph.alertCircle,
               ),
             ],
           ),

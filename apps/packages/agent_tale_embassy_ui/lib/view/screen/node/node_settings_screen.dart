@@ -17,6 +17,7 @@ import '../../../model/node/node_settings_models.dart';
 import '../../../service/node/node_api_settings.dart';
 import '../../node_routes.dart';
 import '../../widget/node/embassy_error_note.dart';
+import '../../widget/node/node_design.dart';
 import '../../widget/node/node_devices_widgets.dart';
 import '../../widget/node/node_registry_settings.dart';
 import '../../widget/node/node_scope.dart';
@@ -637,7 +638,7 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
                       description: snap.notifications.emailSupported
                           ? l.embassySettingsEmailDescSupported
                           : l.embassySettingsEmailDescOutOfScope,
-                      control: StatusPill(
+                      control: NodeStatusLabel(
                         label: snap.notifications.emailSupported
                             ? (snap.notifications.emailEnabled
                                 ? l.embassySettingsEmailEnabled
@@ -647,7 +648,6 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
                                 snap.notifications.emailEnabled
                             ? c.success
                             : c.textM,
-                        showDot: snap.notifications.emailSupported,
                       ),
                     ),
                   ],

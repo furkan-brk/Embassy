@@ -85,9 +85,10 @@ class NodeAuditList extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  StatusPill(
+                  NodeStatusLabel(
                     label: l.embassyAuditBrokenBadge,
                     color: c.error,
+                    icon: LineIconGlyph.alertCircle,
                   ),
                   const Gap(AppSpacing.x6),
                   index,

@@ -470,7 +470,8 @@ void main() {
         );
         expect(
           find.byWidgetPredicate(
-            (w) => w is StatusPill && w.label == 'Ham içerik düğümde kalır',
+            (w) =>
+                w is NodeStatusLabel && w.label == 'Ham içerik düğümde kalır',
           ),
           findsOneWidget,
         );

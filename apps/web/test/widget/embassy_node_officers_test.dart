@@ -352,7 +352,7 @@ void main() {
     expect(h.putBodies.last['officer'], _officerAddr);
     expect(h.putBodies.last['active'], isTrue);
     expect(h.putBodies.last.containsKey('ownerSig'), isFalse);
-    expect(find.text('AWAITING OWNER SIGNATURE'), findsOneWidget);
+    expect(find.text('Awaiting Owner signature'), findsOneWidget);
 
     // Cancel pending proposal.
     final cancelBtn = find.text('Cancel proposal');
@@ -382,7 +382,7 @@ void main() {
     await t.tap(find.text('Add Monad Testnet to wallet'));
     await t.pumpAndSettle();
     expect(h.wallet.switchCalls, 1);
-    expect(find.text('WALLET ON MONAD TESTNET'), findsOneWidget);
+    expect(find.text('Wallet on Monad Testnet'), findsOneWidget);
 
     // 2. Owner reviews Admin proposal and signs SetOfficer (add).
     final reviewBtn = find.text('Review & sign (Owner)');
@@ -415,7 +415,7 @@ void main() {
     expect(h.wallet.signTypedCalls, 1);
     expect(h.putBodies.last['ownerSig'], '0xownersig_fui20');
     expect(h.putBodies.last['deadline'], '1798761600');
-    expect(find.text('PENDING ON CHAIN (OFFICERSET)'), findsOneWidget);
+    expect(find.text('Pending on chain (OfficerSet)'), findsOneWidget);
     expect(find.textContaining('0xtx_set_officer'), findsOneWidget);
 
     // 3. Finalized OfficerSet arrives over SSE -> pending clears, Officer active.
@@ -430,7 +430,7 @@ void main() {
     await t.pumpAndSettle();
 
     expect(find.text('Finalized at block #42000'), findsOneWidget);
-    expect(find.text('ACTIVE'), findsOneWidget);
+    expect(find.text('Active'), findsOneWidget);
 
     // 4. Owner removes Officer (set_officer_remove vector).
     final removeBtn = find.text('Remove Officer');

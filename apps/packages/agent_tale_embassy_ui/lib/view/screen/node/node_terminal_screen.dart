@@ -287,7 +287,8 @@ class _Terminal extends State<NodeTerminalScreen> {
               trailing: Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  if (s.signedIn) NodeLiveStatus(stream: sessions[s]!),
+                  if (s.signedIn)
+                    NodeLiveStatus(stream: sessions[s]!, hideWhenLive: true),
                   if (s == active)
                     LineIcon(
                       LineIconGlyph.checkCircle,

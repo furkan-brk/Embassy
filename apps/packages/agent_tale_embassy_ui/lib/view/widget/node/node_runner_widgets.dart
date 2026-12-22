@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../../model/node/node_run_models.dart';
 import 'node_agreement_widgets.dart';
+import 'node_design.dart';
 import 'node_link_terms.dart';
 import 'node_role_labels.dart';
 import 'node_run_widgets.dart';
@@ -74,9 +75,10 @@ class NodeAssignmentSection extends StatelessWidget {
 
     return ModuleSection(
       label: '${title.isEmpty ? t('Görev', 'Assignment') : title} · #$id',
-      trailing: StatusPill(
+      trailing: NodeStatusLabel(
         label: enabled ? t('Etkin', 'Enabled') : t('Kapalı', 'Disabled'),
         color: enabled ? c.success : c.textM,
+        icon: enabled ? LineIconGlyph.checkCircle : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

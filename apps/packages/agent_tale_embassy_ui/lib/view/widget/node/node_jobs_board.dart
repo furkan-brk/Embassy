@@ -17,6 +17,7 @@ import '../../../service/node/node_api_links_jobs.dart';
 import '../embassy/embassy_shared.dart';
 import 'embassy_error_note.dart';
 import 'node_agreement_widgets.dart';
+import 'node_design.dart';
 import 'node_link_terms.dart';
 import 'node_links_jobs_widgets.dart';
 import 'node_run_widgets.dart';
@@ -497,10 +498,9 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
         ),
         Align(
           alignment: Alignment.centerLeft,
-          child: StatusPill(
+          child: NodeStatusLabel(
             label: jobStateLabel(context, j.state),
             color: embassyStateColor(context, j.state),
-            pulse: !j.isTerminal && !j.isWaitingApproval,
           ),
         ),
       ],

@@ -5,11 +5,20 @@ import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../../service/node/node_event_stream.dart';
+import 'node_design.dart';
 
-/// "Live" / "Connecting…" / "Reconnecting…" / "Live updates paused" pill.
+/// Quiet live-stream connection indicator. When [hideWhenLive] is true (used
+/// in page headers and steady-state rows), stays invisible while the SSE stream
+/// is healthy and surfaces only when connecting, reconnecting, or paused.
 class NodeLiveStatus extends StatelessWidget {
-  const NodeLiveStatus({super.key, required this.stream});
+  const NodeLiveStatus({
+    super.key,
+    required this.stream,
+    this.hideWhenLive = false,
+  });
+
   final NodeEventStream stream;
+  final bool hideWhenLive;
 
   @override
   Widget build(BuildContext context) {
@@ -18,30 +27,37 @@ class NodeLiveStatus extends StatelessWidget {
     return ValueListenableBuilder<NodeStreamState>(
       valueListenable: stream.state,
       builder: (context, s, _) {
-        final (label, color, pulse) = switch (s) {
-          NodeStreamState.open => (l.embassyNodeLive, c.success, true),
+        if (hideWhenLive && s == NodeStreamState.open) {
+          return const SizedBox.shrink();
+        }
+        final (label, color, icon) = switch (s) {
+          NodeStreamState.open => (
+              l.embassyNodeLive,
+              c.success,
+              LineIconGlyph.checkCircle,
+            ),
           NodeStreamState.retrying => (
               l.embassyNodeLiveReconnecting,
               c.warning,
-              true,
+              LineIconGlyph.wifiOff,
             ),
           NodeStreamState.connecting => (
               l.embassyNodeLiveConnecting,
               c.info,
-              true,
+              LineIconGlyph.refresh,
             ),
           NodeStreamState.idle || NodeStreamState.stopped => (
               l.embassyNodeLivePaused,
               c.textM,
-              false,
+              LineIconGlyph.wifiOff,
             ),
         };
         return Semantics(
           liveRegion: true,
-          child: StatusPill(
+          child: NodeStatusLabel(
             label: label,
             color: color,
-            pulse: pulse,
+            icon: icon,
           ),
         );
       },

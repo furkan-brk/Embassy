@@ -142,13 +142,22 @@ class NodeAgreementStatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final status = agreement.effectiveStatus;
-    return StatusPill(
+    final icon = agreement.suspended
+        ? LineIconGlyph.alertCircle
+        : switch (status) {
+            'active' => LineIconGlyph.checkCircle,
+            'proposed' => LineIconGlyph.clock,
+            'rejected' || 'cancelled' => LineIconGlyph.xCircle,
+            _ => null,
+          };
+    return NodeStatusLabel(
       label: agreement.suspended
           ? context.l10n.embassyAgrSuspended
           : nodeAgreementStatusLabel(context, status),
       color: agreement.suspended
           ? context.colors.error
           : nodeAgreementStatusColor(context.colors, status),
+      icon: icon,
     );
   }
 }
@@ -170,13 +179,13 @@ class NodeAgreementLifecycleBar extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Text(l.embassyAgrLifecycleLabel, style: context.type.monoCaps),
-          StatusPill(label: l.embassyAgrStatusProposed, color: c.warning),
+          NodeStatusLabel(label: l.embassyAgrStatusProposed, color: c.warning),
           Text(arrow, style: context.type.small),
-          StatusPill(label: l.embassyAgrStatusActive, color: c.success),
+          NodeStatusLabel(label: l.embassyAgrStatusActive, color: c.success),
           Text(arrow, style: context.type.small),
           Text(l.embassyAgrLifecycleRunLimit, style: context.type.small),
           Text(arrow, style: context.type.small),
-          StatusPill(label: l.embassyAgrStatusFulfilled, color: c.textM),
+          NodeStatusLabel(label: l.embassyAgrStatusFulfilled, color: c.textM),
           Text(l.embassyAgrLifecycleAlso, style: context.type.small),
         ],
       ),

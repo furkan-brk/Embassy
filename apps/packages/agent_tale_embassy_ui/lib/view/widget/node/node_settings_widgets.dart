@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../../model/node/node_models.dart';
 import '../../../model/node/node_settings_models.dart';
 import 'embassy_error_note.dart';
+import 'node_design.dart';
 import 'node_tool_widgets.dart';
 
 /// Canonical route for F-UI-20 (Owner & Officer management).
@@ -175,7 +176,7 @@ class NodeOfficerRow extends StatelessWidget {
         size: 16,
         color: officer.active ? c.success : c.textM,
       ),
-      trailing: StatusPill(
+      trailing: NodeStatusLabel(
         label: officer.active
             ? l.embassySettingsOfficerActive
             : l.embassySettingsOfficerRevoked,
