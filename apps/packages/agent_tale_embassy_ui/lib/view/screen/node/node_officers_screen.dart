@@ -306,7 +306,7 @@ class _NodeOfficersScreenState extends State<NodeOfficersScreen> {
       cb();
       return;
     }
-    context.goNode('/settings');
+    context.goNode('/settings?tab=roles');
   }
 
   @override

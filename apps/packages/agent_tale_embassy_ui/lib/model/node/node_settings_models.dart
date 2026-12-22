@@ -2,6 +2,25 @@
 // Mirrors services/mcpbase-service/cmd/mcpbase/node_dashboard_settings.go and
 // services/shared/pkg/llm/{cloud_hosts,factory}.go.
 
+enum SettingsSection {
+  model,
+  data,
+  notifications,
+  identity,
+  roles,
+  devices;
+
+  bool get usesSettings =>
+      this == model || this == data || this == notifications;
+
+  static SettingsSection? parse(String? tab) {
+    for (final section in values) {
+      if (section.name == tab) return section;
+    }
+    return null;
+  }
+}
+
 const kNodeLlmProviders = <String>[
   'ollama',
   'foundry-local',
@@ -86,6 +105,11 @@ bool isValidLlmBaseUrl(String raw) {
   if (uri.host.isEmpty) return false;
   if (uri.userInfo.isNotEmpty || uri.hasQuery || uri.hasFragment) return false;
   return true;
+}
+
+bool sameNetworks(List<String> a, List<String> b) {
+  final unique = a.toSet();
+  return unique.length == b.toSet().length && unique.containsAll(b);
 }
 
 /// Splits comma/newline/space-separated CIDR entries into a clean list.
@@ -264,7 +288,29 @@ class NodeSettingsSnapshot {
 
   List<String> get effectiveCidrs => savedOverrides.cidrs ?? cidrs;
 
-  bool get hasPendingRestart => restartRequired || savedOverrides.isNotEmpty;
+  // Overrides remain on disk after restart. Only differences are pending.
+  bool pending(SettingsSection section) {
+    final activeProvider = llm.provider.isEmpty
+        ? 'ollama'
+        : llm.provider == 'foundry'
+            ? 'foundry-local'
+            : llm.provider;
+    return switch (section) {
+      SettingsSection.model => effectiveLlm.provider != activeProvider ||
+          effectiveLlm.model != llm.model ||
+          effectiveLlm.baseUrl != llm.baseUrl ||
+          effectiveLlm.cloudEnabled != llm.cloudEnabled,
+      SettingsSection.data => effectiveDefaultDataClass != defaultDataClass ||
+          !sameNetworks(effectiveCidrs, cidrs),
+      SettingsSection.notifications =>
+        effectivePushEnabled != notifications.pushEnabled,
+      _ => false,
+    };
+  }
+
+  bool get hasPendingRestart =>
+      SettingsSection.values.any(pending) ||
+      (restartRequired && !savedOverrides.isNotEmpty);
 
   factory NodeSettingsSnapshot.fromJson(Map<String, dynamic> j) {
     final llmMap = j['llm'] is Map<String, dynamic>
@@ -294,7 +340,9 @@ class NodeSettingsSnapshot {
 
 /// `POST /api/v1/settings/llm/test` response.
 class NodeLlmTestResult {
+  final bool healthOnly;
   const NodeLlmTestResult({
+    this.healthOnly = false,
     required this.ok,
     this.status = '',
     this.httpStatus = 0,

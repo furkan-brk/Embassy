@@ -83,6 +83,7 @@ extension NodeSettingsApi on NodeApi {
         NodeLlmTestResult(
           ok: st == NodeHealthState.ok,
           status: st.name,
+          healthOnly: true,
           provider: provider ?? '',
           endpoint: baseUrl ?? '',
           model: model ?? '',

@@ -124,7 +124,7 @@ Widget buildNodeScreen(NodeDestination destination, GoRouterState state) {
     NodeDestination.linksJobs => NodeLinksJobsScreen(
         initialTab: tab == 'policies' ? 3 : 2,
       ),
-    NodeDestination.settings => const NodeSettingsScreen(),
+    NodeDestination.settings => NodeSettingsScreen(tab: tab),
     NodeDestination.officers => const NodeOfficersScreen(),
   };
 }

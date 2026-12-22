@@ -31,6 +31,7 @@ enum NodeDestination {
 /// Each router owns its settings guard, including when the screen is deferred.
 class NodeSettingsGuard {
   Future<bool> Function()? confirm;
+  Future<String?> Function(String?)? changeTab;
 }
 
 class NodeSettingsScope extends InheritedWidget {
@@ -113,7 +114,12 @@ List<GoRoute> nodeRoutes({
     route('/jobs', NodeDestination.jobs, [
       route(':id', NodeDestination.run),
     ]),
-    route('/settings', NodeDestination.settings),
+    route(
+      '/settings',
+      NodeDestination.settings,
+      const [],
+      (_, state) => settings.changeTab?.call(state.uri.queryParameters['tab']),
+    ),
     route('/officers', NodeDestination.officers),
   ];
 }

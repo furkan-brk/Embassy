@@ -12,6 +12,7 @@ import 'dart:convert';
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -53,6 +54,9 @@ class _SettingsHarness {
   bool cloudEnabled = false;
   bool testFailsUnreachable = false;
   bool officersUnavailable = false;
+  bool saveFails = false;
+  bool testUnsupported = false;
+  final requests = <String>[];
   bool? rotation;
 
   late final NodeApi api;
@@ -88,11 +92,23 @@ class _SettingsHarness {
     final body = req.body.isEmpty
         ? <String, dynamic>{}
         : jsonDecode(req.body) as Map<String, dynamic>;
+    requests.add(req.url.path);
     switch ('${req.method} ${req.url.path}') {
+      case 'GET /api/v1/health':
+        return http.Response('{"components":{"llm":"ok"}}', 200);
       case 'GET /api/v1/settings':
         return http.Response(jsonEncode(_settingsResponse()), 200);
       case 'PUT /api/v1/settings':
         lastPutBody = body;
+        if (saveFails) {
+          return http.Response(
+            jsonEncode({
+              'code': 'SERVICE_UNAVAILABLE',
+              'message': 'Cannot write settings.',
+            }),
+            503,
+          );
+        }
         return http.Response(
           jsonEncode(
             _settingsResponse(overrides: body, restartRequired: true),
@@ -101,6 +117,7 @@ class _SettingsHarness {
         );
       case 'POST /api/v1/settings/llm/test':
         lastTestBody = body;
+        if (testUnsupported) return http.Response('{}', 404);
         if (testFailsUnreachable) {
           return http.Response(
             jsonEncode({
@@ -184,6 +201,9 @@ Future<void> _pumpScreen(
   _SettingsHarness h, {
   Locale locale = const Locale('en'),
   Size size = const Size(1280, 960),
+  double scale = 1,
+  String? tab,
+  bool dark = false,
   VoidCallback? onOpenOfficers,
 }) async {
   t.view.physicalSize = size;
@@ -194,15 +214,31 @@ Future<void> _pumpScreen(
       locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
+      theme: NodeDesign.themeFor(dark ? AppColors.dark : AppColors.light),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(scale)),
+        child: NodeDesign(child: child!),
+      ),
       home: NodeScope(
         session: h.session,
         events: h.events,
         child: Scaffold(
-          body: NodeSettingsScreen(onOpenOfficerManagement: onOpenOfficers),
+          body: NodeSettingsScreen(
+            tab: tab,
+            onOpenOfficerManagement: onOpenOfficers,
+          ),
         ),
       ),
     ),
   );
+  await t.pumpAndSettle();
+}
+
+Future<void> _select(WidgetTester t, String section) async {
+  final row = find.byKey(ValueKey('settings-$section'));
+  await t.ensureVisible(row);
+  await t.tap(row);
   await t.pumpAndSettle();
 }
 
@@ -292,6 +328,7 @@ void main() {
     final h = _SettingsHarness(roles: {NodeRole.operator});
     addTearDown(h.dispose);
     await _pumpScreen(t, h);
+    await _select(t, 'identity');
     final rotate = find.text('Rotate key');
     await t.ensureVisible(rotate);
     await t.tap(rotate);
@@ -337,24 +374,33 @@ void main() {
     await t.enterText(modelField, 'llama3.1:8b');
     await t.pump();
 
+    expect(find.text('LLM runtime is unreachable.'), findsNothing);
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(h.lastPutBody, {
+      'llm': {'model': 'llama3.1:8b'},
+    });
+    expect(find.text('In use now'), findsOneWidget);
+    expect(find.text('After restart'), findsOneWidget);
+    await _select(t, 'notifications');
     final pushToggle = find.descendant(
-      of: find.widgetWithText(SettingsRow, 'Zero-data push notifications'),
+      of: find.widgetWithText(SettingsRow, 'Push notifications'),
       matching: find.byType(ToggleSwitch),
     );
     await t.ensureVisible(pushToggle);
     await t.tap(pushToggle);
     await t.pump();
 
-    final saveBtn = find.text('Save settings');
+    final saveBtn = find.text('Save');
     await t.ensureVisible(saveBtn);
     await t.tap(saveBtn);
     await t.pumpAndSettle();
 
-    expect(h.lastPutBody?['llm']?['model'], 'llama3.1:8b');
+    expect(h.lastPutBody!.keys, ['notifications']);
     expect(h.lastPutBody?['notifications']?['pushEnabled'], isFalse);
     expect(
       find.text(
-        'Saved settings are staged on disk and take effect on the next node restart.',
+        'Saved changes will apply when the node restarts.',
       ),
       findsOneWidget,
     );
@@ -416,7 +462,7 @@ void main() {
       find.textContaining('Cloud LLM opt-in is enabled.'),
       findsOneWidget,
     );
-    final saveBtn = find.text('Save settings');
+    final saveBtn = find.text('Save');
     await t.ensureVisible(saveBtn);
     await t.tap(saveBtn);
     await t.pumpAndSettle();
@@ -440,16 +486,17 @@ void main() {
       find.textContaining('Viewing as Owner (read-only).'),
       findsOneWidget,
     );
-    expect(find.text('Save settings'), findsNothing);
+    expect(find.text('Save'), findsNothing);
+    await _select(t, 'roles');
     expect(
       find.text('0x4444444444444444444444444444444444444444'),
       findsOneWidget,
     );
     expect(find.text('Active'), findsOneWidget);
     expect(find.text('Revoked'), findsOneWidget);
-    expect(find.text('Out of scope'), findsOneWidget);
+    expect(find.text('Out of scope'), findsNothing);
 
-    final link = find.text('Manage officers & owner (F-UI-20)');
+    final link = find.text('Manage permissions');
     await t.ensureVisible(link);
     await t.tap(link);
     await t.pump();
@@ -475,7 +522,7 @@ void main() {
     await t.enterText(modelField, 'llama3.1:70b');
     await t.pump();
 
-    final saveBtn = find.text('Save settings');
+    final saveBtn = find.text('Save');
     await t.ensureVisible(saveBtn);
     await t.tap(saveBtn);
     await t.pumpAndSettle();
@@ -502,6 +549,151 @@ void main() {
       await _pumpScreen(t, h, size: size, locale: locale);
       expect(t.takeException(), isNull, reason: 'overflow at $size $locale');
     }
+  });
+
+  test('applied overrides no longer require a restart', () {
+    final values = {
+      'llm': {'provider': 'foundry', 'model': 'm'},
+      'cidrs': ['10.0.0.0/8', '::1/128'],
+      'notifications': {'pushEnabled': false},
+    };
+    final s = NodeSettingsSnapshot.fromJson({
+      ...values,
+      'savedOverrides': {
+        ...values,
+        'llm': {'provider': 'foundry-local', 'model': 'm'},
+        'cidrs': ['::1/128', '10.0.0.0/8'],
+      },
+    });
+    expect(s.hasPendingRestart, isFalse);
+  });
+
+  testWidgets('network rows validate and save only the CIDR change', (t) async {
+    final h = _SettingsHarness(roles: {NodeRole.operator});
+    addTearDown(h.dispose);
+    await _pumpScreen(t, h, tab: 'data');
+    await t.tap(find.text('Add network'));
+    await t.pumpAndSettle();
+    final row = find.widgetWithText(AppTextField, 'CIDR 2');
+    await t.enterText(row, 'invalid');
+    await t.pump();
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Invalid CIDR'), findsOneWidget);
+    expect(h.lastPutBody, isNull);
+    await t.enterText(row, 'fd00::/8');
+    await t.pump();
+    await t.tap(find.byTooltip('Remove network 1'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(h.lastPutBody, {
+      'cidrs': ['fd00::/8'],
+    });
+    expect(find.text('Save'), findsNothing);
+  });
+
+  testWidgets('mobile list returns to the draft or discards it', (t) async {
+    final h = _SettingsHarness(roles: {NodeRole.operator});
+    addTearDown(h.dispose);
+    await _pumpScreen(t, h, size: const Size(390, 900));
+    expect(find.byType(AppTextField), findsNothing);
+    await _select(t, 'model');
+    await t.enterText(find.widgetWithText(AppTextField, 'Model ID'), 'temp');
+    await t.pumpAndSettle();
+    expect(t.testTextInput.isVisible, isTrue);
+    await t.tap(find.text('Back to Settings'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Keep editing'));
+    await t.pumpAndSettle();
+    expect(find.text('temp'), findsOneWidget);
+    await t.tap(find.text('Discard changes'));
+    await t.pumpAndSettle();
+    expect(find.text('temp'), findsNothing);
+    await t.tap(find.text('Back to Settings'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('settings-data')), findsOneWidget);
+  });
+
+  for (final width in [360.0, 390.0, 768.0, 1024.0, 1440.0]) {
+    testWidgets('All sections, large text at $width', (t) async {
+      final h = _SettingsHarness(roles: {NodeRole.operator});
+      addTearDown(h.dispose);
+      for (final tab in [
+        'model',
+        'data',
+        'notifications',
+        'identity',
+        'roles',
+        'devices',
+      ]) {
+        await _pumpScreen(
+          t,
+          h,
+          size: Size(width, 920),
+          locale: Locale(width == 390 || width == 1024 ? 'en' : 'tr'),
+          tab: tab,
+          dark: width == 390 || width == 768,
+          scale: 2,
+        );
+        expect(t.takeException(), isNull, reason: tab);
+      }
+    });
+  }
+
+  testWidgets('failed writes preserve the draft for retry', (t) async {
+    final h = _SettingsHarness(roles: {NodeRole.operator})..saveFails = true;
+    addTearDown(h.dispose);
+    await _pumpScreen(t, h);
+    await t.enterText(
+      find.widgetWithText(AppTextField, 'Model ID'),
+      'retry-model',
+    );
+    await t.pump();
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(find.text('Cannot write settings.'), findsOneWidget);
+    expect(find.text('retry-model'), findsOneWidget);
+    h.saveFails = false;
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(find.text('Restart pending'), findsOneWidget);
+    expect(find.text('Save'), findsNothing);
+  });
+
+  testWidgets('legacy health does not claim the draft passed a probe',
+      (t) async {
+    final h = _SettingsHarness(roles: {NodeRole.operator})
+      ..testUnsupported = true;
+    addTearDown(h.dispose);
+    await _pumpScreen(t, h);
+    await t.tap(find.text('Test connection'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('were not tested'), findsOneWidget);
+    expect(h.lastPutBody, isNull);
+  });
+
+  testWidgets(
+      'keyboard navigation opens sections and isolates a failed officer request',
+      (t) async {
+    final h = _SettingsHarness(roles: {NodeRole.operator})
+      ..officersUnavailable = true;
+    addTearDown(h.dispose);
+    await _pumpScreen(t, h);
+    expect(h.requests, isNot(contains('/api/v1/officers')));
+    await t.sendKeyEvent(LogicalKeyboardKey.tab);
+    await t.sendKeyEvent(LogicalKeyboardKey.tab);
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    expect(find.text('Add network'), findsOneWidget);
+    await _select(t, 'roles');
+    expect(find.text('Retry'), findsOneWidget);
+    h.officersUnavailable = false;
+    await t.tap(find.text('Retry'));
+    await t.pumpAndSettle();
+    expect(find.text('Active'), findsOneWidget);
+    await _select(t, 'model');
+    expect(find.text('Model ID'), findsOneWidget);
   });
 
   tearDownAll(() => Timer.run(() {}));

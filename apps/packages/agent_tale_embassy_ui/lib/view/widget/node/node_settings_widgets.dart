@@ -136,6 +136,9 @@ class NodeSettingsLlmTestBanner extends StatelessWidget {
     final r = result;
     if (r == null) return const SizedBox.shrink();
     final l = context.l10n;
+    if (r.healthOnly) {
+      return InlineNote(l.embassySettingsHealthOnly, tone: NoteTone.warn);
+    }
     if (!r.ok) {
       final msg = r.code == 'AUTH_FAILED'
           ? l.embassySettingsLlmTestAuthFailed(r.httpStatus)
@@ -222,6 +225,7 @@ class NodeOfficersPreviewSection extends StatelessWidget {
     final ownerAddr = identity?.data?.ownerAddr ?? '';
     return FormSection(
       label: l.embassySettingsSectionOfficers,
+      topGap: 0,
       description: l.embassySettingsOfficersDesc,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

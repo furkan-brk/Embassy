@@ -13,9 +13,11 @@ class NodeRegistrySettings extends StatefulWidget {
     super.key,
     required this.identity,
     required this.onRefresh,
+    required this.canEdit,
   });
   final NodeIdentitySummary identity;
   final VoidCallback onRefresh;
+  final bool canEdit;
   @override
   State<NodeRegistrySettings> createState() => _RegistrySettingsState();
 }
@@ -94,7 +96,8 @@ class _RegistrySettingsState extends State<NodeRegistrySettings> {
     final n = widget.identity;
     final enabled = !_busy && !n.insufficientGas && !n.rotationPending;
     return ModuleSection(
-      label: l.embassyNodeTitle,
+      label: l.embassySettingsIdentity,
+      topGap: 0,
       trailing: TextLinkButton(
         label: l.embassyAppRefresh,
         onPressed: widget.onRefresh,
@@ -138,7 +141,7 @@ class _RegistrySettingsState extends State<NodeRegistrySettings> {
           else if (_awaitingConfirmation)
             InlineNote(l.embassyPendingOnChain, tone: NoteTone.info),
           if (_error != null) EmbassyErrorNote(_error!),
-          if (n.registered && !n.frozen) ...[
+          if (widget.canEdit && n.registered && !n.frozen) ...[
             const Gap(AppSpacing.x12),
             Wrap(
               spacing: AppSpacing.x8,
@@ -152,15 +155,24 @@ class _RegistrySettingsState extends State<NodeRegistrySettings> {
                   label: l.embassyBlobEndpointLabel,
                   onPressed: enabled ? () => _edit(false) : null,
                 ),
-                SecondaryButton(
-                  label: l.embassyRotateKey,
-                  onPressed: enabled ? _rotate : null,
-                ),
-                DestructiveButton(
-                  label: l.embassyDeregister,
-                  onPressed: enabled ? _leave : null,
-                ),
               ],
+            ),
+            FormSection(
+              label: l.embassySettingsCritical,
+              child: Wrap(
+                spacing: AppSpacing.x12,
+                runSpacing: AppSpacing.x8,
+                children: [
+                  SecondaryButton(
+                    label: l.embassyRotateKey,
+                    onPressed: enabled ? _rotate : null,
+                  ),
+                  DestructiveButton(
+                    label: l.embassyDeregister,
+                    onPressed: enabled ? _leave : null,
+                  ),
+                ],
+              ),
             ),
           ],
         ],

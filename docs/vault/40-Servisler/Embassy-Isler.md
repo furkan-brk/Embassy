@@ -22,6 +22,12 @@ Düğümde bağımsız panel `apps/embassy` ile derlenir. Cüzdan oturumu için 
 
 Çalıştırma olaylarının HTTP örneği `services/mcpbase-service/cmd/mcpbase/testdata/runner.sse` dosyasındadır. Go testi üretilen olayları bu örnekle karşılaştırır. Flutter testi parçalı akışı okuyarak son olay kimliğini doğrular. İmzalı ret ve tekrar çalıştırmada `report` eski raporu, `rerun` yeni çalıştırmayı gösterir.
 
+## Düğüm ayarları
+
+`/settings` ve `/embassy/settings` aynı ekranı açar. `tab` değeri `model`, `data`, `notifications`, `identity`, `roles` veya `devices` olabilir. Dar alanda parametresiz adres bölüm listesini, geniş alanda dil modelini açar. Yetki yönetiminden dönüş `?tab=roles` bölümünedir.
+
+`NodeSettingsDraft` tek bölümün değişikliklerini tutar. Operator, `PUT /api/v1/settings` ile yalnız değişen alanları yazar. Owner yapılandırmayı okuyabilir. Düğüm yeniden başladığında `savedOverrides` diskte kalır. Panel bekleyen değişiklikleri bulmak için kayıtlı değerleri çalışan ayarlarla karşılaştırır. Kimlik, yetki ve cihaz işlemlerinin kendi istekleri ve onayları vardır.
+
 ## Düğümde bekleyen iş onayları
 
 Panelde **İş onayları** (`/links-jobs?tab=inbox`) gelen araç işlerini, **Rapor onayları** (`/approvals`) rapor kararlarını gösterir. Politikalar sekmesini yalnız Operator görür. Denetçi tek başına Anlaşmalar ve Şablonlar bölümlerini açabilir. Eşler ve gelen rapor verileri için Operator veya Officer gerekir.

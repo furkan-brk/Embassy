@@ -354,6 +354,7 @@ class _NodePairedDevicesSectionState extends State<NodePairedDevicesSection> {
     }
 
     return FormSection(
+      topGap: 0,
       label: l.embassyDevicesSectionTitle,
       description: l.embassyDevicesSectionDesc,
       child: content,
