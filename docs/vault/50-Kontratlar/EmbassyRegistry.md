@@ -47,6 +47,8 @@ Flutter, operatör oturumunda RegisterNode mesajını alır ve MetaMask'i owner 
 
 Düğüm API’si, zincir kesinleşene kadar node yazımlarını `pending` olarak gösterir. Officer listesi kesinleşmiş olay projeksiyonunu kullanır. Officer düzenleme ve dondurma, Registry’ye ve düğüme bağlı EIP-712 Owner challenge’ı ile imzalanır.
 
+Panelde Owner imzası öncesinde dondurmanın kalıcı olduğu gösterilir. Yerel Hardhat senaryosu `TestHardhat_SetupWizardRegistersWithVaultWallet` aynı test düğümünde Officer ekleme, yetkiyi kaldırma ve son olarak dondurma adımlarını doğrular.
+
 ## Kaynak Dosyalar (repo)
 
 - `contracts/contracts/EmbassyRegistry.sol` · `IEmbassyRegistry.sol` · `contracts/test/EmbassyRegistry.test.js` · `EmbassyRegistry.v2.test.js`

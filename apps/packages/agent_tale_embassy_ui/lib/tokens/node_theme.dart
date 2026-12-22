@@ -8,6 +8,10 @@ class NodeDesign extends StatelessWidget {
   static const _family = 'packages/agent_tale_embassy_ui/Hanken';
   static const _fallback = ['packages/agent_tale_embassy_ui/HankenExt'];
 
+  /// Build the root theme without initializing Google Fonts on the node.
+  static ThemeData themeFor(AppColors colors) =>
+      AppTheme.forColors(colors, fontFamily: _family);
+
   static TextStyle? _font(TextStyle? style) =>
       style?.copyWith(fontFamily: _family, fontFamilyFallback: _fallback);
 

@@ -14,6 +14,9 @@ dependencies:
   intl: ^0.20.2 # must stay compatible with flutter_localizations' pin
   get: ^4.6.6 # ThemeController is a GetX controller
   google_fonts: ^6.2.1 # runtime fetching is switched off (on-prem CSP)
+  # Wallet-only node. Suppress the transitive Google Identity SDK loader.
+  embassy_wallet_only:
+    path: plugins/embassy_wallet_only
   agent_tale_core:
     path: ../packages/agent_tale_core
   agent_tale_embassy_ui:

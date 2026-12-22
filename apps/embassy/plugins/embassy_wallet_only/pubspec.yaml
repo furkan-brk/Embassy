@@ -1,0 +1,21 @@
+name: embassy_wallet_only
+description: Disable Google Sign-In auto-registration on the wallet-only node.
+publish_to: none
+version: 1.0.0
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
+
+flutter:
+  plugin:
+    implements: google_sign_in
+    platforms:
+      web:
+        pluginClass: EmbassyWalletOnly
+        fileName: embassy_wallet_only.dart

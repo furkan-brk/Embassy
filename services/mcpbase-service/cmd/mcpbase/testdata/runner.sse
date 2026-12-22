@@ -1,0 +1,23 @@
+id: 1
+event: run.started
+data: {"idx":1,"type":"run.started","audit_event":"RUN_STARTED","ts":0,"refs":{"agreement_id":"","assignment_id":"1","report_uid":"run-77","status":"running"}}
+
+id: 2
+event: run.turn
+data: {"idx":2,"type":"run.turn","audit_event":"RUN_TURN","ts":0,"refs":{"agreement_id":"","assignment_id":"1","report_uid":"run-77","status":"running","turn":"1"}}
+
+id: 3
+event: run.turn
+data: {"idx":3,"type":"run.turn","audit_event":"RUN_TURN","ts":0,"refs":{"agreement_id":"","assignment_id":"1","report_uid":"run-77","status":"running","turn":"2"}}
+
+id: 4
+event: report.validated
+data: {"idx":4,"type":"report.validated","audit_event":"REPORT_VALIDATED","ts":0,"refs":{"agreement_id":"","assignment_id":"1","report_uid":"run-77","status":"running"}}
+
+id: 5
+event: run.finished
+data: {"idx":5,"type":"run.finished","audit_event":"RUN_FINISHED","ts":0,"refs":{"agreement_id":"","assignment_id":"1","content_hash":"hash","report_uid":"run-77","state":"pending_approval","trace_digest":"hash"}}
+
+id: 6
+event: report.pending
+data: {"idx":6,"type":"report.pending","audit_event":"REPORT_PENDING","ts":0,"refs":{"agreement_id":"","assignment_id":"1","report_uid":"run-77","status":"pending_approval"}}

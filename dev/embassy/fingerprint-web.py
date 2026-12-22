@@ -16,6 +16,7 @@ What it does:
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import sys
@@ -64,6 +65,20 @@ def rename_hashed(build_dir: Path, filename: str, stem_split: str = ".") -> str:
     return hashed
 
 
+def use_local_default_font(build_dir: Path) -> None:
+    """CanvasKit downloads Roboto on startup unless the manifest defines it."""
+    manifest = build_dir / "assets" / "FontManifest.json"
+    fonts = json.loads(manifest.read_text(encoding="utf-8"))
+    if any(entry["family"] == "Roboto" for entry in fonts):
+        return
+    family = "packages/agent_tale_embassy_ui/Hanken"
+    assets = next((entry["fonts"] for entry in fonts if entry["family"] == family), None)
+    if not assets or not all((manifest.parent / f["asset"]).is_file() for f in assets):
+        raise RuntimeError(f"missing local font {family}")
+    fonts.append({"family": "Roboto", "fonts": assets})
+    manifest.write_text(json.dumps(fonts, separators=(",", ":")), encoding="utf-8")
+
+
 def fingerprint_build(build_dir: Path) -> dict[str, str]:
     index_path = build_dir / "index.html"
     if not index_path.is_file():
@@ -77,6 +92,7 @@ def fingerprint_build(build_dir: Path) -> dict[str, str]:
 
     html = index_path.read_text(encoding="utf-8")
     check_no_inline_scripts(html)
+    use_local_default_font(build_dir)
 
     renames: dict[str, str] = {}
 
@@ -88,8 +104,13 @@ def fingerprint_build(build_dir: Path) -> dict[str, str]:
 
     main_path = build_dir / "main.dart.js"
     if main_path.is_file():
-        main_uses_parts = ".part.js" in main_path.read_text(encoding="utf-8", errors="ignore")
-        if not main_uses_parts:
+        main_js = main_path.read_text(encoding="utf-8", errors="ignore")
+        if "accounts.google.com/gsi/client" in main_js:
+            raise RuntimeError(
+                "CSP check failed: Google Identity loader in wallet-only node. "
+                "Check the web plugin registrant and rebuild from a clean Flutter cache."
+            )
+        if ".part.js" not in main_js:
             hashed_main = rename_hashed(build_dir, "main.dart.js")
             renames["main.dart.js"] = hashed_main
             if bootstrap:
@@ -122,6 +143,14 @@ def fingerprint_build(build_dir: Path) -> dict[str, str]:
     sw_path = build_dir / "flutter_service_worker.js"
     if sw_path.is_file() and renames:
         sw = sw_path.read_text(encoding="utf-8")
+        # Flutter uses the manifest digest to invalidate the previous offline copy.
+        manifest = build_dir / "assets" / "FontManifest.json"
+        digest = hashlib.md5(manifest.read_bytes(), usedforsecurity=False).hexdigest()
+        sw = re.sub(
+            r'("assets/FontManifest\.json"\s*:\s*")[a-f0-9]+(")',
+            lambda m: m[1] + digest + m[2],
+            sw,
+        )
         for old_name, new_name in renames.items():
             sw = sw.replace(f'"{old_name}"', f'"{new_name}"')
         sw_path.write_text(sw, encoding="utf-8")

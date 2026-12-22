@@ -65,8 +65,12 @@ class _EmbassyNodeAppState extends State<EmbassyNodeApp> {
     return Obx(
       () => MaterialApp.router(
         onGenerateTitle: (context) => context.l10n.embassyNodeAppTitle,
-        theme: themeCtrl.lightSlotTheme,
-        darkTheme: AppTheme.darkTheme,
+        theme: NodeDesign.themeFor(
+          themeCtrl.variant.value.usesParchmentShell
+              ? AppColors.light
+              : AppColors.midnight,
+        ),
+        darkTheme: NodeDesign.themeFor(AppColors.dark),
         themeMode: themeCtrl.materialMode,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,

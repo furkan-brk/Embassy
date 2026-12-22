@@ -1,14 +1,19 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/agenttale/mcpbase-service/embassy"
 	"github.com/agenttale/mcpbase-service/gateway"
@@ -73,6 +78,19 @@ func TestNodeRunner_SealedWithVaultKey(t *testing.T) {
 	p := &scriptProvider{script: []*llm.Response{toolTurn("get_stock", `{"sku":"`+execSentinel+`"}`), textTurn(`{"sku":"SKU-1001","qty":42}`)}}
 	r := embassy.NewRunner(p, stockTools{}, store, 5, false)
 	n.wireRunner(store, r, cloudProvider(p, ""))
+	broker := gateway.NewSSEEventBroker(gateway.SSEBrokerConfig{Source: n.audit})
+	defer broker.Close()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		claims := &gateway.AuthClaims{Role: string(gateway.RoleOfficer)}
+		broker.ServeHTTP(w, req.WithContext(gateway.WithAuthClaims(req.Context(), claims)))
+	}))
+	defer server.Close()
+	client := http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Get(server.URL + "/api/v1/events")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
 	rep, err := r.RunAssignment(ctx, embassy.Assignment{ID: 1, Prompt: "stock",
 		OutputSchema: json.RawMessage(`{"type":"object","required":["sku","qty"],"properties":{"sku":{"type":"string"},"qty":{"type":"integer"}}}`)})
 	if err != nil || rep.State != embassy.StateReportPendingApproval {
@@ -93,24 +111,62 @@ func TestNodeRunner_SealedWithVaultKey(t *testing.T) {
 		t.Fatalf("sealed report did not open with the vault key: %+v %v", got, err)
 	}
 	audited := false
-	var progress []string
 	for _, e := range n.audit.Events() {
-		if e.PayloadRefs["report_uid"] == rep.UID {
-			progress = append(progress, gateway.ResolveSSEEventType(e.EventType))
-			if e.EventType == "RUN_TURN" && e.PayloadRefs["turn"] == "" {
-				t.Error("turn number missing")
-			}
-			b, _ := json.Marshal(e.PayloadRefs)
-			if bytes.Contains(b, []byte(execSentinel)) || bytes.Contains(b, []byte("SKU-1001")) {
-				t.Fatal("raw run data reached audit refs")
-			}
-		}
 		if e.EventType == "RUN_FINISHED" && e.PayloadRefs["content_hash"] == rep.ContentHash {
 			audited = true
 		}
 	}
-	if got := strings.Join(progress, ","); got != "run.started,run.turn,run.turn,report.validated,run.finished,report.pending" {
-		t.Fatalf("unexpected live progress: %s", got)
+	// Compare the real HTTP stream to the fixture consumed by the Flutter client.
+	golden, err := os.ReadFile("testdata/runner.sse")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scanner := bufio.NewScanner(resp.Body)
+	var frame strings.Builder
+	var index int
+	for scanner.Scan() {
+		line := scanner.Text()
+		if strings.HasPrefix(line, ":") || line == "" {
+			continue
+		}
+		if strings.Contains(line, execSentinel) || strings.Contains(line, "SKU-1001") {
+			t.Fatal("raw data in live stream")
+		}
+		if strings.HasPrefix(line, "id: ") {
+			index++
+			line = fmt.Sprintf("id: %d", index)
+		}
+		if strings.HasPrefix(line, "data: ") {
+			var ev gateway.SSEPayload
+			if err := json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &ev); err != nil {
+				t.Fatal(err)
+			}
+			if ev.Refs["report_uid"] != rep.UID {
+				t.Fatalf("wrong run: %v", ev.Refs)
+			}
+			ev.Idx, ev.Timestamp, ev.Refs["report_uid"] = int64(index), 0, "run-77"
+			for _, key := range []string{"content_hash", "trace_digest"} {
+				if ev.Refs[key] != "" {
+					ev.Refs[key] = "hash"
+				}
+			}
+			raw, err := json.Marshal(ev)
+			if err != nil {
+				t.Fatal(err)
+			}
+			fmt.Fprintf(&frame, "data: %s\n\n", raw)
+			if ev.Type == "report.pending" {
+				break
+			}
+			continue
+		}
+		frame.WriteString(line + "\n")
+	}
+	if err := scanner.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(frame.String()) != strings.TrimSpace(strings.ReplaceAll(string(golden), "\r\n", "\n")) {
+		t.Fatalf("unexpected SSE stream:\n%s", frame.String())
 	}
 	if !audited {
 		t.Fatal("run not audited")

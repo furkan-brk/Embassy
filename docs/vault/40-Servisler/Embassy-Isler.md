@@ -16,6 +16,12 @@ etiketler: [servis, backend, federasyon, temporal, e9]
 
 Ortak Flutter ekranları `apps/packages/agent_tale_embassy_ui` paketindedir. Agent Tale kendi menüsünü korur. Bağımsız sürüm masaüstünde bölümleri solda gösterir. Terminalde her ek düğüm kendi cüzdan oturumunu ve olay akışını kullanır. [Çalıştırma ayarları](../../../dev/embassy/README.md).
 
+## Düğüm paneli ve olaylar
+
+Düğümde bağımsız panel `apps/embassy` ile derlenir. Cüzdan oturumu için `embassy_wallet_only` Google Identity betiğinin başlatılmasını önler. Yerel CanvasKit ile derlemeden sonra `dev/embassy/fingerprint-web.py` çalışır. Hanken varsayılan font olarak da kaydedilir.
+
+Çalıştırma olaylarının HTTP örneği `services/mcpbase-service/cmd/mcpbase/testdata/runner.sse` dosyasındadır. Go testi üretilen olayları bu örnekle karşılaştırır. Flutter testi parçalı akışı okuyarak son olay kimliğini doğrular. İmzalı ret ve tekrar çalıştırmada `report` eski raporu, `rerun` yeni çalıştırmayı gösterir.
+
 ## Düğümde bekleyen iş onayları
 
 Panelde **İş onayları** (`/links-jobs?tab=inbox`) gelen araç işlerini, **Rapor onayları** (`/approvals`) rapor kararlarını gösterir. Politikalar sekmesini yalnız Operator görür. Denetçi tek başına Anlaşmalar ve Şablonlar bölümlerini açabilir. Eşler ve gelen rapor verileri için Operator veya Officer gerekir.

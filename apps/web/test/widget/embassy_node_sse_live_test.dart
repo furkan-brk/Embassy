@@ -9,6 +9,7 @@
 //   and Agreement runsUsed live updates.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
@@ -73,6 +74,39 @@ Future<void> _pumpScoped(
 }
 
 void main() {
+  test('Officer receives the gateway runner stream across split frames',
+      () async {
+    final bytes = await File(
+      '../../services/mcpbase-service/cmd/mcpbase/testdata/runner.sse',
+    ).readAsBytes();
+    final source = StreamController<List<int>>();
+    final stream = NodeEventStream(
+      api: NodeApi(baseUrl: 'https://node.test')..token = 'tok',
+      opener: (_, __) => source.stream,
+    );
+    addTearDown(source.close);
+    addTearDown(stream.dispose);
+    final received = <NodeEvent>[];
+    final sub = stream.events.listen(received.add);
+    addTearDown(sub.cancel);
+    stream.start();
+    source.add(bytes.sublist(0, 13));
+    source.add(bytes.sublist(13));
+    source.add(utf8.encode('\n\n'));
+    await pumpEventQueue();
+    expect(received.map((e) => e.type), [
+      'run.started',
+      'run.turn',
+      'run.turn',
+      'report.validated',
+      'run.finished',
+      'report.pending',
+    ]);
+    expect(received.every((e) => e.refs['report_uid'] == 'run-77'), isTrue);
+    expect(received[2].refs['turn'], '2');
+    expect(stream.lastEventId, '6');
+  });
+
   group('NodeEventStream disconnect & Last-Event-ID recovery (F-UI-18)', () {
     test(
       'transitions open -> retrying -> open with Last-Event-ID, reconnectNow prevents duplicate sockets',

@@ -14,7 +14,7 @@ void main() {
   ) async {
     await tester.pumpWidget(
       MaterialApp(
-        theme: AppTheme.darkTheme,
+        theme: NodeDesign.themeFor(AppColors.dark),
         builder: (_, child) => NodeDesign(child: Scaffold(body: child)),
         home: Builder(
           builder: (context) => ListView(
