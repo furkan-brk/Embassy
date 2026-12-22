@@ -1,6 +1,8 @@
 // Hairline-ruled building blocks of the Embassy node design pages (Delivery &
 // outbox, MCP tools, Agent runner, Remote jobs): a stat strip and a column
 // table that stacks into label/value rows on narrow widths. No boxes.
+import 'dart:math' as math;
+
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_core/widgets/app_pressable.dart';
 import 'package:flutter/material.dart';
@@ -438,7 +440,12 @@ class _NodeFieldFrameState extends State<NodeFieldFrame> {
       skipTraversal: true,
       onFocusChange: (f) => setState(() => _focused = f),
       child: Container(
-        height: widget.height,
+        height: math.max(
+          AppBreakpoints.isMobile(MediaQuery.sizeOf(context).width)
+              ? math.max(48.0, widget.height)
+              : widget.height,
+          MediaQuery.textScalerOf(context).scale(20) + AppSpacing.x12,
+        ),
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.x12),
         decoration: BoxDecoration(
           color: fill,
@@ -449,6 +456,7 @@ class _NodeFieldFrameState extends State<NodeFieldFrame> {
           ),
         ),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (widget.leading != null) ...[
               widget.leading!,
@@ -477,7 +485,7 @@ class NodeLabeledField extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label, style: context.type.label),
+          ExcludeSemantics(child: Text(label, style: context.type.label)),
           const Gap(AppSpacing.x6),
           child,
         ],
@@ -513,11 +521,13 @@ class NodeSearchField extends StatelessWidget {
               size: 16,
               color: context.colors.textM,
             ),
-            child: Center(
+            child: MergeSemantics(
               child: AppTextField(
                 controller: controller,
+                semanticLabel: label,
                 hint: hint,
                 fieldStyle: AppFieldStyle.bare,
+                textAlignVertical: TextAlignVertical.center,
                 onChanged: onChanged,
               ),
             ),
@@ -533,9 +543,11 @@ class NodeSelect extends StatelessWidget {
     required this.value,
     required this.items,
     required this.onChanged,
+    this.label,
     this.compact = false,
   });
   final String value;
+  final String? label;
   final List<AppDropdownItem<String>> items;
   final ValueChanged<String>? onChanged;
   final bool compact;
@@ -544,6 +556,7 @@ class NodeSelect extends StatelessWidget {
   Widget build(BuildContext context) => NodeFieldFrame(
         height: compact ? kNodeFieldHeightCompact : kNodeFieldHeight,
         child: AppDropdown<String>(
+          label: label,
           value: value,
           items: items,
           fieldStyle: AppFieldStyle.bare,
@@ -578,6 +591,7 @@ class NodeFilterSelect extends StatelessWidget {
         child: NodeLabeledField(
           label: label,
           child: NodeSelect(
+            label: label,
             value: value,
             items: [
               AppDropdownItem('', allLabel),

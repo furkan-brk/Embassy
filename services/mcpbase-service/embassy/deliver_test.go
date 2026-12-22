@@ -69,6 +69,36 @@ func mustLoad(t *testing.T, store Store, uid string) Report {
 	return r
 }
 
+func TestDeliveryNotificationsFollowPersistedState(t *testing.T) {
+	sub := &stubSubmitter{err: errors.New("temporary")}
+	store, d := newDeliverFixture(t, sub)
+	uid := seedApproved(t, store)
+	var seen []ReportState
+	d.OnState = func(_ context.Context, id string, state ReportState) {
+		if id != uid || mustLoad(t, store, uid).State != state {
+			t.Fatal("published before commit")
+		}
+		seen = append(seen, state)
+	}
+	ctx := context.Background()
+	if err := d.PumpOnce(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.UpdateReport(uid, func(r *Report) error {
+		r.NextAttemptAt = time.Time{}
+		r.Attempts = MaxDeliveryAttempts - 1
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.PumpOnce(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if len(seen) != 4 || seen[0] != StateReportDelivering || seen[1] != StateReportApproved || seen[2] != StateReportDelivering || seen[3] != StateReportDead {
+		t.Fatalf("unexpected delivery transitions: %v", seen)
+	}
+}
+
 func TestPumpOnceDeliversOnSuccess(t *testing.T) {
 	sub := &stubSubmitter{}
 	store, d := newDeliverFixture(t, sub)

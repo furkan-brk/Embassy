@@ -218,6 +218,20 @@ void main() {
   // ── 2. Widget & E2E Flow Tests ────────────────────────────────────────────
 
   group('NodeAuditScreen (F-UI-15, SDD Fig 23)', () {
+    testWidgets('new events have labels and keep the code in the detail',
+        (t) async {
+      await _pumpAudit(
+        t,
+        (_) async => _j({
+          'entries': [_entryJson(1, type: 'DELIVERY_RETRY_SCHEDULED')],
+          'total': 1,
+        }),
+      );
+      await t.tap(find.text('Delivery retry scheduled'));
+      await _frames(t);
+      expect(find.text('DELIVERY_RETRY_SCHEDULED'), findsOneWidget);
+    });
+
     testWidgets(
         'compact audit keeps draft filters and exposes the first record',
         (t) async {

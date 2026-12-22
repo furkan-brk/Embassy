@@ -209,7 +209,7 @@ func (n *nodeAPI) startFederation(ctx context.Context) error {
 			event = gateway.AuditEventDeliveryDead
 		}
 		n.audit.RecordAudit(context.WithoutCancel(ctx), gateway.AuditEvent{EventType: event, Actor: "peer-outbox",
-			PayloadRefs: map[string]string{"envelope_id": fmt.Sprint(id), "status": state}})
+			PayloadRefs: map[string]string{"envelope_id": "peer:" + fmt.Sprint(id), "status": state}})
 	}
 	relay = outbox.NewRelay(n.db, relayHandlers, opts)
 	go relay.Run(ctx)

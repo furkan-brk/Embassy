@@ -249,11 +249,15 @@ class _NodeShellState extends State<NodeShell> {
     final active = current == '/agreements'
         ? (widget.templatesSelected
             ? templates
-            : (widget.partnersSelected ? partners : current))
+            : (widget.partnersSelected && canReadNodePeers(s.roles)
+                ? partners
+                : current))
         : current;
     String norm(String path) =>
         path == templates || path == partners ? '/agreements' : path;
-    bool visible(String path) => pages.any((p) => p.path == norm(path));
+    bool visible(String path) =>
+        (path != partners || canReadNodePeers(s.roles)) &&
+        pages.any((p) => p.path == norm(path));
     String navTarget(String path) =>
         path == '/links-jobs' ? '/links-jobs?tab=inbox' : path;
     final body = Column(

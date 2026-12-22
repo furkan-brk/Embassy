@@ -4,6 +4,9 @@
 /// A role on this node (gateway rbac.go). `admin` is the operator alias.
 enum NodeRole { owner, operator, officer, auditor }
 
+bool canReadNodePeers(Set<NodeRole> roles) =>
+    roles.contains(NodeRole.operator) || roles.contains(NodeRole.officer);
+
 /// Parses the gateway's comma-joined role claim (`"owner,operator"`).
 Set<NodeRole> parseNodeRoles(String? raw) {
   final out = <NodeRole>{};

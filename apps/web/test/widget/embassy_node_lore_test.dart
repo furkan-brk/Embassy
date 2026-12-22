@@ -1,6 +1,7 @@
 // Node Lore screen: Agent Tale Lore layout over the node's own inbound
 // reports — Indexed / Not indexed tabs, list + detail, chunk search, the
 // agreement-level Lore gate, and the narrow single-column layout.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:agent_tale_core/agent_tale_core.dart';
@@ -120,6 +121,24 @@ List<Map<String, dynamic>> _mixed() => [
     ];
 
 void main() {
+  testWidgets('a fast search waits for the verified report list', (t) async {
+    final pending = Completer<http.Response>();
+    await _pump(t, (r) async {
+      if (r.url.path == '/api/v1/inbound') return pending.future;
+      return _j({
+        'chunks': [
+          {'report_id': _rid(1), 'chunk_no': 2, 'content': 'Found stock'},
+        ],
+      });
+    });
+    await t.enterText(find.byType(TextField).first, 'stock');
+    await t.pump(const Duration(milliseconds: 500));
+    await _frames(t);
+    expect(find.text('Found stock'), findsNothing);
+    pending.complete(_j({'reports': _mixed()}));
+    await _frames(t);
+    expect(find.text('Found stock'), findsOneWidget);
+  });
   testWidgets('splits verified reports into Indexed and Not indexed tabs',
       (t) async {
     await _pump(t, (r) async {

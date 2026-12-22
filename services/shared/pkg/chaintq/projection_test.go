@@ -133,6 +133,31 @@ func TestProjection_TopicsMatchChainPackage(t *testing.T) {
 	require.Len(t, p.Topics(), 18)
 }
 
+func TestGovernanceNotificationsAfterLocalProjection(t *testing.T) {
+	for name, db := range projectionDBs(t) {
+		t.Run(name, func(t *testing.T) {
+			reg := mustABI(t, registryEventsABI)
+			m := &logMaker{t: t}
+			var changes []string
+			p := Projector{DB: db, ChainID: 10143, Registry: regAddr, Self: nodeA,
+				OnGovernance: func(_ context.Context, event, hash string) {
+					require.NotEmpty(t, hash)
+					changes = append(changes, event)
+				}}
+			for _, l := range []types.Log{
+				m.log(regAddr, reg, "OfficerSet", 10, []common.Hash{at(nodeB), at(offB)}, true, big.NewInt(1)),
+				m.log(regAddr, reg, "OfficerSet", 11, []common.Hash{at(nodeA), at(offA)}, true, big.NewInt(1)),
+				m.log(regAddr, reg, "OfficerSet", 12, []common.Hash{at(nodeA), at(offA)}, false, big.NewInt(2)),
+				m.log(regAddr, reg, "NodeFrozen", 13, []common.Hash{at(nodeA), at(ownerA)}),
+			} {
+				require.NoError(t, p.Handle(context.Background(), l))
+				require.NoError(t, p.Handle(context.Background(), l))
+			}
+			require.Equal(t, []string{"OfficerSet", "OfficerSet", "NodeFrozen"}, changes)
+		})
+	}
+}
+
 func TestProjection_FullLifecycleExactlyOnce(t *testing.T) {
 	for name, db := range projectionDBs(t) {
 		t.Run(name, func(t *testing.T) {

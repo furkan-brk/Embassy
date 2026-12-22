@@ -6,6 +6,9 @@
 //   Officer dialog and Owner/Operator Settings screen
 // - NodeMobilePairPreviewCard: Mobile confirmation card before redeeming QR
 // - NodeMobileHeaderBar & NodeMobileDeviceInfoDialog: Approval-only mobile bar
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -381,6 +384,29 @@ class _NodePairDeviceDialogState extends State<NodePairDeviceDialog> {
   NodeError? _error;
   bool _loading = false;
   bool _copied = false;
+  Timer? _countdown;
+  int _seconds = 0;
+  int _initialSeconds = 0;
+
+  @override
+  void dispose() {
+    _countdown?.cancel();
+    super.dispose();
+  }
+
+  int _remaining() {
+    final ms = _bundle!.expiresAt.difference(DateTime.now()).inMilliseconds;
+    return ms <= 0 ? 0 : (ms + 999) ~/ 1000;
+  }
+
+  void _tick(Timer timer) {
+    // Wall time handles a suspended tab, ticks also bound the lifetime if
+    // the system clock moves backwards.
+    final left =
+        math.min(_remaining(), math.max(0, _initialSeconds - timer.tick));
+    if (left == 0) timer.cancel();
+    if (left != _seconds) setState(() => _seconds = left);
+  }
 
   @override
   void initState() {
@@ -389,6 +415,9 @@ class _NodePairDeviceDialogState extends State<NodePairDeviceDialog> {
   }
 
   Future<void> _generate() async {
+    if (_loading) return;
+    _countdown?.cancel();
+    _bundle = null;
     setState(() {
       _loading = true;
       _error = null;
@@ -399,11 +428,18 @@ class _NodePairDeviceDialogState extends State<NodePairDeviceDialog> {
     setState(() {
       _loading = false;
       _error = res.error;
-      if (res.ok) _bundle = res.data;
+      if (res.ok) {
+        _bundle = res.data;
+        _initialSeconds = _seconds = _remaining();
+        if (_seconds > 0) {
+          _countdown = Timer.periodic(const Duration(seconds: 1), _tick);
+        }
+      }
     });
   }
 
   Future<void> _copyUri(String uri) async {
+    if (_bundle == null || _seconds == 0 || _remaining() == 0) return;
     await Clipboard.setData(ClipboardData(text: uri));
     if (!mounted) return;
     setState(() => _copied = true);
@@ -414,15 +450,15 @@ class _NodePairDeviceDialogState extends State<NodePairDeviceDialog> {
     final l = context.l10n;
     final c = context.colors;
     final bundle = _bundle;
-    final ttlMinutes =
-        bundle == null ? 5 : ((bundle.ttlSeconds + 59) ~/ 60).clamp(1, 60);
+    final remaining =
+        '${_seconds ~/ 60}:${(_seconds % 60).toString().padLeft(2, '0')}';
 
     Widget qrPane({required double qrSize}) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
             if (_error != null) ...[
-              EmbassyErrorNote(_error!),
+              EmbassyErrorNote(_error!, onRetry: _generate),
               const Gap(AppSpacing.x12),
             ],
             if (_loading && bundle == null)
@@ -430,7 +466,16 @@ class _NodePairDeviceDialogState extends State<NodePairDeviceDialog> {
                 kind: ModuleStateKind.loading,
                 eyebrow: '',
               )
-            else if (bundle != null) ...[
+            else if (bundle != null && _seconds == 0) ...[
+              Semantics(
+                liveRegion: true,
+                child: InlineNote(l.embassyQrExpired, tone: NoteTone.warn),
+              ),
+              SecondaryButton(
+                label: l.embassyDevicesGenerateNew,
+                onPressed: _generate,
+              ),
+            ] else if (bundle != null) ...[
               Center(
                 child: NodeQrCodePlate(data: bundle.qrUri, size: qrSize),
               ),
@@ -442,7 +487,7 @@ class _NodePairDeviceDialogState extends State<NodePairDeviceDialog> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   NodeStatusLabel(
-                    label: l.embassyDevicesExpiresIn(ttlMinutes),
+                    label: l.embassyQrRemaining(remaining),
                     color: c.warning,
                     icon: LineIconGlyph.clock,
                   ),
@@ -697,6 +742,7 @@ class NodeMobileShell extends StatelessWidget {
     super.key,
     required this.binding,
     required this.onRevokeAndUnpair,
+    required this.onLocalSignOut,
     required this.child,
     this.pushStatus = const MobilePushStatus(
       state: MobilePushTransportState.unsupportedPlatform,
@@ -705,7 +751,8 @@ class NodeMobileShell extends StatelessWidget {
   });
 
   final NodeMobileBinding binding;
-  final Future<void> Function() onRevokeAndUnpair;
+  final Future<NodeError?> Function() onRevokeAndUnpair;
+  final Future<void> Function() onLocalSignOut;
   final Widget child;
   final MobilePushStatus pushStatus;
   final VoidCallback? onLockNow;
@@ -814,8 +861,38 @@ class NodeMobileShell extends StatelessWidget {
         ],
       ),
     );
-    if (confirmed == true) {
-      await onRevokeAndUnpair();
+    if (confirmed != true) return;
+    while (context.mounted) {
+      final error = await onRevokeAndUnpair();
+      if (!context.mounted || error == null) return;
+      final retry = await showAppDialog<bool>(
+        context: context,
+        builder: (ctx) => AppDialog(
+          title: l.embassyMobUnpairConfirmTitle,
+          content: Text(l.embassyRevokeFailed),
+          actions: [
+            DialogAction(
+              label: l.commonCancel,
+              onPressed: () => Navigator.of(ctx).pop(),
+            ),
+            DialogAction(
+              label: l.embassyLocalOnly,
+              isDestructive: true,
+              onPressed: () => Navigator.of(ctx).pop(false),
+            ),
+            DialogAction(
+              label: l.commonRetry,
+              isPrimary: true,
+              onPressed: () => Navigator.of(ctx).pop(true),
+            ),
+          ],
+        ),
+      );
+      if (retry == null || !context.mounted) return;
+      if (!retry) {
+        await onLocalSignOut();
+        return;
+      }
     }
   }
 

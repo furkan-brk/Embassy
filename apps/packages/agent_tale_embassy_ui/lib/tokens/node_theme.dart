@@ -12,10 +12,10 @@ class NodeDesign extends StatelessWidget {
       style?.copyWith(fontFamily: _family, fontFamilyFallback: _fallback);
 
   static ButtonStyle? _buttonFont(ButtonStyle? style) => style?.copyWith(
-    textStyle: WidgetStateProperty.resolveWith(
-      (states) => _font(style.textStyle?.resolve(states)),
-    ),
-  );
+        textStyle: WidgetStateProperty.resolveWith(
+          (states) => _font(style.textStyle?.resolve(states)),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -51,7 +51,7 @@ class NodeDesign extends StatelessWidget {
     );
     final inputBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(AppRadius.md),
-      borderSide: BorderSide(color: c.border),
+      borderSide: BorderSide(color: c.borderStrong),
     );
     return Theme(
       data: theme.copyWith(

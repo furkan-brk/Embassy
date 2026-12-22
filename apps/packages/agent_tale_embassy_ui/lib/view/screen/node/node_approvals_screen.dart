@@ -184,12 +184,24 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
           ModulePageHeader(
             eyebrow: l.embassyNodeAppTitle,
             title: l.embassyNodeNavApprovals,
-            subtitle: l.embassyAppQueueLede,
+            subtitle: switch (_status) {
+              'approved' => l.embassyApprovedLede,
+              'rejected' => l.embassyRejectedLede,
+              _ => l.embassyAppQueueLede,
+            },
             actions: [
               if (page != null && page.total > 0)
                 NodeStatusLabel(
-                  label: l.embassyAppQueueCount(page.total),
-                  color: c.warning,
+                  label: switch (_status) {
+                    'approved' => l.embassyApprovedTotal(page.total),
+                    'rejected' => l.embassyRejectedTotal(page.total),
+                    _ => l.embassyAppQueueCount(page.total),
+                  },
+                  color: switch (_status) {
+                    'approved' => c.success,
+                    'rejected' => c.error,
+                    _ => c.warning,
+                  },
                 ),
               if (widget.showPairDeviceAction)
                 SecondaryButton(

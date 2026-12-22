@@ -454,6 +454,19 @@ void main() {
   // ── 2. Widget & SCN-03 E2E UI Tests ───────────────────────────────────────
 
   group('NodeApprovalsScreen & NodeApprovalDetailScreen (F-UI-13, Fig 22)', () {
+    testWidgets('history counts follow the selected status', (t) async {
+      await _pumpWidget(
+        t,
+        const NodeApprovalsScreen(),
+        (r) async => _j({'items': [], 'total': 2, 'page': 1, 'size': 20}),
+      );
+      for (final tab in ['Approved', 'Rejected']) {
+        await t.tap(find.text(tab));
+        await _frames(t);
+        expect(find.text('$tab reports · 2'), findsOneWidget);
+        expect(find.textContaining('waiting for approval'), findsNothing);
+      }
+    });
     testWidgets(
         'Adım 1: paginated queue lists pending items with counter & paging',
         (t) async {

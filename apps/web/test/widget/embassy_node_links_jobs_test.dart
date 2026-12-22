@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
@@ -342,7 +343,7 @@ void main() {
     });
 
     testWidgets(
-        'clicking Approvals & policies in sidebar opens /links-jobs?tab=inbox and highlights it',
+        'clicking Job approvals in sidebar opens /links-jobs?tab=inbox and highlights it',
         (t) async {
       t.view.physicalSize = const Size(1440, 900);
       t.view.devicePixelRatio = 1;
@@ -384,7 +385,7 @@ void main() {
       );
       await _frames(t);
 
-      final navTile = find.widgetWithText(ListTile, 'Onaylar ve politikalar');
+      final navTile = find.widgetWithText(ListTile, 'İş onayları');
       expect(navTile, findsOneWidget);
       await t.tap(navTile);
       await _frames(t);
@@ -447,6 +448,107 @@ void main() {
       );
     });
 
+    testWidgets(
+        'auditor cannot access partner data from an agreements deep link',
+        (t) async {
+      final app = await _pumpLinksJobs(
+        t,
+        (_) async => _j({'items': []}),
+        roles: {NodeRole.auditor},
+        size: const Size(390, 844),
+        screen: const NodeAgreementsScreen(initialTab: 1),
+      );
+      expect(find.text('Partners'), findsNothing);
+      expect(find.text('Templates'), findsOneWidget);
+      expect(
+        app.requests.map((r) => r.url.path),
+        unorderedEquals(['/api/v1/agreements', '/api/v1/templates']),
+      );
+    });
+
+    testWidgets(
+        'desktop sidebar omits Partners for an auditor but keeps Templates',
+        (t) async {
+      await _pumpLinksJobs(
+        t,
+        (_) async => _j({'items': []}),
+        roles: {NodeRole.auditor},
+        screen: const NodeShell(
+          location: '/agreements',
+          partnersSelected: true,
+          child: NodeAgreementsScreen(initialTab: 1),
+        ),
+      );
+      expect(find.widgetWithText(ListTile, 'Partners'), findsNothing);
+      expect(find.widgetWithText(ListTile, 'Templates'), findsOneWidget);
+    });
+
+    testWidgets('filters keep keyboard focus and spoken labels at 200% text',
+        (t) async {
+      final handle = t.ensureSemantics();
+      try {
+        final query = TextEditingController();
+        addTearDown(query.dispose);
+        t.view.physicalSize = const Size(360, 800);
+        t.view.devicePixelRatio = 1;
+        addTearDown(t.view.reset);
+        await t.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: Scaffold(
+              body: MediaQuery(
+                data: const MediaQueryData(
+                  size: Size(360, 800),
+                  textScaler: TextScaler.linear(2),
+                ),
+                child: NodeDesign(
+                  child: NodeFilterBar(
+                    search: NodeSearchField(controller: query, label: 'Search'),
+                    selects: [
+                      NodeFilterSelect(
+                        label: 'Class',
+                        value: '',
+                        options: const {'a': 'A'},
+                        allLabel: 'All',
+                        onChanged: (_) {},
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final fieldContext = t.element(find.byType(EditableText));
+        final theme = Theme.of(fieldContext);
+        final line = theme.inputDecorationTheme.enabledBorder!.borderSide.color;
+        final background = theme.scaffoldBackgroundColor;
+        expect(
+          (background.computeLuminance() + .05) /
+              (line.computeLuminance() + .05),
+          greaterThanOrEqualTo(3),
+        );
+        await t.sendKeyEvent(LogicalKeyboardKey.tab);
+        await t.pump();
+        expect(
+          t.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
+          isTrue,
+        );
+        expect(
+          t.getSemantics(find.byType(EditableText)).label,
+          contains('Search'),
+        );
+        expect(find.bySemanticsLabel('Class: All'), findsOneWidget);
+        await t.sendKeyEvent(LogicalKeyboardKey.tab);
+        await t.pump();
+        await t.sendKeyEvent(LogicalKeyboardKey.enter);
+        await t.pumpAndSettle();
+        expect(find.text('A'), findsOneWidget);
+      } finally {
+        handle.dispose();
+      }
+    });
+
     testWidgets('search and select fields share one height, also at 360px',
         (t) async {
       for (final width in [1200.0, 360.0]) {
@@ -494,7 +596,11 @@ void main() {
             t.getSize(find.byWidget(e.widget)).height,
         };
         expect(find.byType(NodeFieldFrame), findsNWidgets(3));
-        expect(heights, {kNodeFieldHeight}, reason: 'width $width');
+        expect(
+          heights,
+          {AppBreakpoints.isMobile(width) ? 48.0 : kNodeFieldHeight},
+          reason: 'width $width',
+        );
         expect(errors, isEmpty, reason: 'width $width: $errors');
       }
     });
@@ -639,6 +745,25 @@ void main() {
       expect(cancelled, isTrue);
     });
 
+    testWidgets('a policy read failure can be retried without writing',
+        (t) async {
+      var reads = 0;
+      final app = await _pumpLinksJobs(
+        t,
+        (r) async {
+          if (r.url.path != '/api/v1/policies') return _j({'jobs': []});
+          if (++reads == 1) return _j({'code': 'UNAVAILABLE'}, 503);
+          return _j({'policies': []});
+        },
+        initialTab: 3,
+      );
+      await t.tap(find.text('Retry'));
+      await _frames(t);
+      expect(reads, 2);
+      expect(find.text('Retry'), findsNothing);
+      expect(app.requests.every((r) => r.method == 'GET'), isTrue);
+    });
+
     testWidgets('Only Operator can save a deny rule and auto is absent',
         (t) async {
       final app = await _pumpLinksJobs(t, (r) async {
@@ -659,6 +784,7 @@ void main() {
       await _frames(t);
       await t.tap(find.text('Save rule'));
       await _frames(t);
+      expect(find.text('Rule saved.'), findsOneWidget);
       final req = app.requests.singleWhere((r) => r.method == 'PUT');
       expect(
         jsonDecode(req.body),

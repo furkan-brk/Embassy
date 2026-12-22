@@ -113,6 +113,19 @@ func TestHardhat_SetupWizardRegistersWithVaultWallet(t *testing.T) {
 	if _, err := port.UpdateOfficers(ctx, actor, change); err == nil {
 		t.Fatal("owner signature was replayed")
 	}
+	remove := map[string]any{"officer": officer.Hex(), "active": false}
+	challenge, err = port.UpdateOfficers(ctx, self.Hex(), remove)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signDashboardOwnerDecision(t, owner, challenge, remove)
+	if sent, err := port.UpdateOfficers(ctx, actor, remove); err != nil || sent["status"] != "pending" {
+		t.Fatalf("remove Officer: %+v, %v", sent, err)
+	}
+	waitFor(t, "officer removal to finalize", 30*time.Second, func() bool {
+		active, err := n.chain.reader.IsOfficerFinalized(ctx, self, officer)
+		return err == nil && !active
+	})
 	freeze := map[string]any{}
 	challenge, err = port.FreezeNode(ctx, actor, freeze)
 	if err != nil {

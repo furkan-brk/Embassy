@@ -94,7 +94,11 @@ func linkLog(topic common.Hash, from, to common.Address, block uint64, data []by
 func TestRecordLinkEvents_MirrorAndVersionedScopes(t *testing.T) {
 	db := testutil.NewTestDB(t)
 	ctx := context.Background()
-	rec := chaintq.RecordLinkEvents(db, selfA) // we are B: peerB → selfA
+	var events []string
+	rec := chaintq.RecordLinkEventsWithNotify(db, selfA, func(_ context.Context, kind, hash string) {
+		require.NotEmpty(t, hash)
+		events = append(events, kind)
+	}) // we are B: peerB → selfA
 	agreed := []string{"crm/get", "crm/list"}
 	grant := []string{"crm/put"}
 	ha, hg := chain.ScopeHash(agreed), chain.ScopeHash(grant)
@@ -143,6 +147,7 @@ func TestRecordLinkEvents_MirrorAndVersionedScopes(t *testing.T) {
 	// Replay of an older log is a no-op; revoke records revokedAtVersion.
 	require.NoError(t, rec(ctx, act))
 	require.EqualValues(t, 2, mirror().Version)
+	require.Equal(t, []string{"proposed", "activated", "grant"}, events)
 	d, _ = revokedArgs.Pack(peerB, uint32(3))
 	require.NoError(t, rec(ctx, linkLog(chain.TopicLinkRevoked, peerB, selfA, 4, d)))
 	l = mirror()

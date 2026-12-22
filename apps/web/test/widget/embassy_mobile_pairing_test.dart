@@ -18,6 +18,8 @@ const _sampleReportHash =
     '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
 class _MobileTestBackend {
+  bool failRevoke = false;
+  bool failCode = false;
   final List<String> requests = [];
   final List<String> pinnedFingerprintsSeen = [];
   bool deviceRevoked = false;
@@ -60,6 +62,7 @@ class _MobileTestBackend {
     requests.add(key);
 
     if (key == 'POST /api/v1/devices/pair/code') {
+      if (failCode) return http.Response('{}', 503);
       final exp = DateTime.now().toUtc().add(const Duration(minutes: 5));
       final payload = EmbassyPairingPayload(
         nodeUrl: 'https://embassy.corp.local:8443',
@@ -154,6 +157,7 @@ class _MobileTestBackend {
     }
 
     if (req.method == 'DELETE' && req.url.path.startsWith('/api/v1/devices/')) {
+      if (failRevoke) return http.Response('{}', 503);
       final id = Uri.decodeComponent(
         req.url.path.substring('/api/v1/devices/'.length),
       );
@@ -405,67 +409,98 @@ void main() {
       },
     );
 
-    testWidgets(
-      'restores persisted binding on startup and revokes device_id on unpair',
-      (t) async {
-        t.view.physicalSize = const Size(390, 844);
-        t.view.devicePixelRatio = 1;
-        addTearDown(t.view.reset);
+    for (final (failFirst, localOnly) in [
+      (false, false),
+      (true, false),
+      (true, true),
+    ]) {
+      testWidgets(
+        'unpair restored device, fail first = $failFirst, local only = $localOnly',
+        (t) async {
+          t.view.physicalSize = const Size(390, 844);
+          t.view.devicePixelRatio = 1;
+          addTearDown(t.view.reset);
 
-        final backend = _MobileTestBackend();
-        final saved = NodeMobileBinding(
-          nodeUrl: 'https://embassy.corp.local:8443',
-          certSha256: _samplePin,
-          deviceId: 'dev_existing01',
-          wallet: _sampleOfficer,
-          nodeAddr: _sampleNodeAddr,
-          token: 'restored-jwt',
-          expiresAt: DateTime.now().toUtc().add(const Duration(minutes: 25)),
-          pairedAt: DateTime.now().toUtc(),
-        );
-        final storage = MemoryMobilePairingStorage(saved);
-        final controller = EmbassyMobileController(
-          storage: storage,
-          apiFactory: backend.createApi,
-          sseOpenerFactory: (_, __) => backend.openSse,
-        );
-        await controller.restore();
+          final backend = _MobileTestBackend()..failRevoke = failFirst;
+          final saved = NodeMobileBinding(
+            nodeUrl: 'https://embassy.corp.local:8443',
+            certSha256: _samplePin,
+            deviceId: 'dev_existing01',
+            wallet: _sampleOfficer,
+            nodeAddr: _sampleNodeAddr,
+            token: 'restored-jwt',
+            expiresAt: DateTime.now().toUtc().add(const Duration(minutes: 25)),
+            pairedAt: DateTime.now().toUtc(),
+          );
+          final storage = MemoryMobilePairingStorage(saved);
+          final controller = EmbassyMobileController(
+            storage: storage,
+            apiFactory: backend.createApi,
+            sseOpenerFactory: (_, __) => backend.openSse,
+          );
+          await controller.restore();
 
-        await t.pumpWidget(
-          EmbassyMobileApp(
-            controller: controller,
-            locale: const Locale('en'),
-          ),
-        );
-        await t.pump();
-        await t.pump(const Duration(milliseconds: 300));
+          await t.pumpWidget(
+            EmbassyMobileApp(
+              controller: controller,
+              locale: const Locale('en'),
+            ),
+          );
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 300));
 
-        expect(find.byType(NodeApprovalsScreen), findsOneWidget);
-        expect(find.text('dev_existing01'), findsOneWidget);
+          expect(find.byType(NodeApprovalsScreen), findsOneWidget);
+          expect(find.text('dev_existing01'), findsOneWidget);
 
-        // Open device info dialog -> Revoke & unpair -> confirm.
-        await t.tap(find.byTooltip('Paired device'));
-        await t.pump();
-        await t.pump(const Duration(milliseconds: 300));
-        await t.tap(find.text('Revoke & unpair device'));
-        await t.pump();
-        await t.pump(const Duration(milliseconds: 300));
-        await t.tap(find.text('Revoke & unpair device').last);
-        await t.pump();
-        await t.pump(const Duration(milliseconds: 300));
+          // Open device info dialog -> Revoke & unpair -> confirm.
+          await t.tap(find.byTooltip('Paired device'));
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 300));
+          await t.tap(find.text('Revoke & unpair device'));
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 300));
+          await t.tap(find.text('Revoke & unpair device').last);
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 300));
 
-        expect(
-          backend.requests,
-          contains('DELETE /api/v1/devices/dev_existing01'),
-        );
-        expect(controller.isPaired, isFalse);
-        expect(await storage.read(), isNull);
-        expect(find.byType(NodeMobilePairScreen), findsOneWidget);
+          expect(
+            backend.requests,
+            contains('DELETE /api/v1/devices/dev_existing01'),
+          );
+          if (failFirst) {
+            expect(controller.isPaired, isTrue);
+            expect(await storage.read(), isNotNull);
+            expect(find.textContaining('did not confirm'), findsOneWidget);
+            backend.failRevoke = false;
+            await t.tap(
+              find.text(localOnly ? 'Sign out on this phone only' : 'Retry'),
+            );
+            await t.pump();
+            await t.pump(const Duration(milliseconds: 400));
+            await t.pump(const Duration(milliseconds: 400));
+          }
+          expect(controller.isPaired, isFalse);
+          expect(controller.revocationConfirmed, !localOnly);
+          expect(
+            find.textContaining(
+              localOnly
+                  ? 'Signed out locally'
+                  : 'Device revoked and signed out',
+            ),
+            findsOneWidget,
+          );
+          expect(
+            backend.requests.where((r) => r.startsWith('DELETE ')),
+            hasLength(failFirst && !localOnly ? 2 : 1),
+          );
+          expect(await storage.read(), isNull);
+          expect(find.byType(NodeMobilePairScreen), findsOneWidget);
 
-        backend.closeSse();
-        controller.dispose();
-      },
-    );
+          backend.closeSse();
+          controller.dispose();
+        },
+      );
+    }
   });
 
   group('F-MOB-01 Web Officer QR dialog & device revocation', () {
@@ -509,7 +544,12 @@ void main() {
           matching: find.text('Pair mobile device'),
         );
         expect(pairButton, findsOneWidget);
+        backend.failCode = true;
         await t.tap(pairButton);
+        await t.pumpAndSettle();
+        expect(find.byType(NodeQrCodePlate), findsNothing);
+        backend.failCode = false;
+        await t.tap(find.text('Retry'));
         await t.pumpAndSettle();
 
         expect(backend.requests, contains('POST /api/v1/devices/pair/code'));
@@ -546,6 +586,16 @@ void main() {
           ),
           findsOneWidget,
         );
+
+        await t.pump(const Duration(minutes: 5));
+        await t.pump();
+        expect(find.byType(NodeQrCodePlate), findsNothing);
+        expect(find.textContaining('Code expired'), findsOneWidget);
+        await t.tap(find.text('Generate new QR'));
+        await t.pumpAndSettle();
+        expect(find.byType(NodeQrCodePlate), findsOneWidget);
+        await t.tap(find.text('Close'));
+        await t.pumpAndSettle();
 
         backend.closeSse();
         events.dispose();

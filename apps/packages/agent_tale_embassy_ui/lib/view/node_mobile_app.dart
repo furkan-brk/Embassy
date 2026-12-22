@@ -95,6 +95,9 @@ class EmbassyMobileController extends ChangeNotifier {
   NodeSession? _session;
   NodeEventStream? _events;
   String? _statusBannerCode;
+  bool? _revocationConfirmed;
+  bool? get revocationConfirmed => _revocationConfirmed;
+  bool _revoking = false;
   String? _fcmToken;
   String _language = 'en';
   MobilePushStatus _pushStatus = const MobilePushStatus(
@@ -254,6 +257,7 @@ class EmbassyMobileController extends ChangeNotifier {
       return null;
     }
     _statusBannerCode = null;
+    _revocationConfirmed = null;
     if (effectiveFcm.isNotEmpty) {
       _pushStatus = _pushStatus.copyWith(tokenRegistered: true);
     }
@@ -263,19 +267,32 @@ class EmbassyMobileController extends ChangeNotifier {
     return null;
   }
 
-  /// Revokes the paired `device_id` on the node (best-effort if online), clears
-  /// local keystore credentials, and returns the app to `/pair`.
-  Future<void> revokeAndUnpair() async {
+  /// Keep the session available for retry unless the user opts out locally.
+  Future<NodeError?> revokeAndUnpair() async {
     final current = _binding;
-    final api = _session?.api;
-    if (current != null && api != null) {
-      await api.revokeDevice(current.deviceId);
+    final session = _session;
+    if (_revoking || current == null || session == null) return null;
+    _revoking = true;
+    try {
+      final result = await session.api.revokeDevice(current.deviceId);
+      // A 401 can independently end the session while DELETE is in flight.
+      if (_disposed || session != _session) return null;
+      if (!result.ok) return result.error;
+      await _clearPairing(revoked: true);
+      return null;
+    } finally {
+      _revoking = false;
     }
+  }
+
+  Future<void> _clearPairing({required bool revoked}) async {
     final w = _wallet;
     if (w is MobileSigningWallet) {
       await w.disconnect();
     }
     await storage.clear();
+    if (_disposed) return;
+    _revocationConfirmed = revoked;
     _statusBannerCode = null;
     _pushStatus = _pushStatus.copyWith(tokenRegistered: false);
     _teardownSession();
@@ -423,6 +440,8 @@ GoRouter buildMobileApproverRouter(
                       ? () => controller.lockController.lockNow(force: true)
                       : null,
                   onRevokeAndUnpair: controller.revokeAndUnpair,
+                  onLocalSignOut: () =>
+                      controller._clearPairing(revoked: false),
                   child: child,
                 ),
               ),

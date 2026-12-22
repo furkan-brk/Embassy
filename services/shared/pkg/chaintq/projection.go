@@ -44,7 +44,7 @@ type Projector struct {
 	OnRoles func()
 	// OnGovernance reports finalized changes for Self only, after commit and deduplication.
 	OnGovernance func(ctx context.Context, name, txHash string)
-	Now     func() time.Time
+	Now          func() time.Time
 }
 
 // Addresses and Topics configure the Listener for this projector.

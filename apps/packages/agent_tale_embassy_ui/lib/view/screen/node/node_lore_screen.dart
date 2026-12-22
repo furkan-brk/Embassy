@@ -30,6 +30,7 @@ class _NodeLoreScreenState extends State<NodeLoreScreen> {
   final _query = TextEditingController();
   Timer? _debounce;
   int _loadSeq = 0;
+  bool _loadingReports = false;
   int _searchSeq = 0;
 
   List<NodeInboundReport>? _reports;
@@ -51,7 +52,7 @@ class _NodeLoreScreenState extends State<NodeLoreScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_reports == null && _error == null) _load();
+    if (!_loadingReports && _reports == null && _error == null) _load();
   }
 
   @override
@@ -63,9 +64,11 @@ class _NodeLoreScreenState extends State<NodeLoreScreen> {
 
   Future<void> _load() async {
     final id = ++_loadSeq;
+    setState(() => _loadingReports = true);
     final res = await NodeScope.of(context).session.api.inboundReports();
     if (!mounted || id != _loadSeq) return;
     setState(() {
+      _loadingReports = false;
       _error = res.error;
       if (res.ok) {
         // Only fully verified reports whose hashes match and that carry no
@@ -88,7 +91,12 @@ class _NodeLoreScreenState extends State<NodeLoreScreen> {
       _clearSearch();
       return;
     }
-    setState(() => _searching = true);
+    ++_searchSeq;
+    setState(() {
+      _searching = true;
+      _searchError = null;
+      _hits = null;
+    });
     _debounce = Timer(AppAnimations.inputDebounce, _search);
   }
 
@@ -99,14 +107,10 @@ class _NodeLoreScreenState extends State<NodeLoreScreen> {
     setState(() => _searching = true);
     final res = await NodeScope.of(context).session.api.searchInboundLore(text);
     if (!mounted || id != _searchSeq) return;
-    final indexed = {
-      for (final r in _reports ?? const <NodeInboundReport>[])
-        if (r.inLore) r.reportId,
-    };
     setState(() {
       _searching = false;
       _searchError = res.error;
-      _hits = res.data?.where((h) => indexed.contains(h.reportId)).toList();
+      _hits = res.data;
     });
   }
 
@@ -172,7 +176,10 @@ class _NodeLoreScreenState extends State<NodeLoreScreen> {
                 icon: LineIconGlyph.refresh,
                 onPressed: () {
                   _load();
-                  if (_searchActive) _search();
+                  if (_searchActive) {
+                    _debounce?.cancel();
+                    _search();
+                  }
                 },
               ),
             ],
@@ -315,8 +322,9 @@ class _NodeLoreScreenState extends State<NodeLoreScreen> {
   Widget _results(BuildContext context) {
     final l = context.l10n;
     final c = context.colors;
-    final hits = _hits;
-    if (_searching && hits == null) {
+    // Reports and search can finish in either order. Join only current data.
+    if (_error != null) return const SizedBox.shrink();
+    if (_searching || _loadingReports || _reports == null) {
       return const ModuleStateView(
         kind: ModuleStateKind.loading,
         eyebrow: '',
@@ -326,6 +334,11 @@ class _NodeLoreScreenState extends State<NodeLoreScreen> {
     if (_searchError != null) {
       return EmbassyErrorNote(_searchError!, onRetry: _search);
     }
+    final byId = {
+      for (final r in _reports!)
+        if (r.inLore) r.reportId: r,
+    };
+    final hits = _hits?.where((h) => byId.containsKey(h.reportId)).toList();
     if (hits == null || hits.isEmpty) {
       return ModuleStateView(
         kind: ModuleStateKind.empty,
@@ -334,9 +347,6 @@ class _NodeLoreScreenState extends State<NodeLoreScreen> {
         showMark: false,
       );
     }
-    final byId = {
-      for (final r in _reports ?? const <NodeInboundReport>[]) r.reportId: r,
-    };
     final reportCount = hits.map((h) => h.reportId).toSet().length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -355,9 +365,7 @@ class _NodeLoreScreenState extends State<NodeLoreScreen> {
         for (final h in hits)
           NodeLoreHitRow(
             hit: h,
-            title: byId[h.reportId] == null
-                ? shortAddress(h.reportId)
-                : nodeLoreReportTitle(byId[h.reportId]!),
+            title: nodeLoreReportTitle(byId[h.reportId]!),
             onOpen: () => _openHit(h),
           ),
       ],

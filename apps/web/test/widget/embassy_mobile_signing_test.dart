@@ -189,6 +189,7 @@ class _MobileSigningBackend {
     _sseControllers.clear();
   }
 
+  bool failSummary = false;
   Future<http.Response> _handle(http.Request req) async {
     requestedUris.add(req.url);
     final key = '${req.method} ${req.url.path}';
@@ -220,6 +221,7 @@ class _MobileSigningBackend {
     }
 
     if (key == 'GET /api/v1/approvals/rep-01') {
+      if (failSummary) return http.Response('{}', 503);
       // Mirrors gateway mobile privacy enforcement: raw content omitted on wire
       // whenever mobile requests ?view=summary.
       final summaryOnly = req.url.queryParameters['view'] == 'summary';
@@ -604,9 +606,15 @@ void main() {
         await t.pump();
         await t.pump(const Duration(milliseconds: 300));
 
+        backend.failSummary = true;
         await t.tap(find.byType(NodeApprovalRow));
         await t.pump();
         await t.pump(const Duration(milliseconds: 300));
+        backend.failSummary = false;
+        await t.tap(find.text('Retry'));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 300));
+        expect(backend.decisionPayloads, isEmpty);
 
         // First tap opens compact rejection reason field.
         await t.ensureVisible(find.text('Reject'));
@@ -622,6 +630,17 @@ void main() {
           findsOneWidget,
         );
         expect(backend.decisionPayloads, isEmpty);
+
+        await t.enterText(find.byType(AppTextField), 'Discard me');
+        expect(find.text('Approve & Sign'), findsNothing);
+        await t.ensureVisible(find.text('Cancel rejection'));
+        await t.tap(find.text('Cancel rejection'));
+        await t.pump();
+        expect(find.text('Approve & Sign'), findsOneWidget);
+        await t.ensureVisible(find.text('Reject'));
+        await t.tap(find.text('Reject'));
+        await t.pump();
+        expect(find.text('Discard me'), findsNothing);
 
         // Enter reason and sign ReportDecision.
         await t.ensureVisible(find.byType(AppTextField));

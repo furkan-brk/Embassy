@@ -87,7 +87,7 @@ class _NodeMobileApprovalDetailScreenState
   Future<void> _decide(String decision) async {
     final report = _report;
     if (report == null) return;
-    final reason = _reason.text.trim();
+    final reason = decision == 'approve' ? '' : _reason.text.trim();
     if (decision != 'approve' && reason.isEmpty) {
       setState(() => _reasonHint = context.l10n.embassyMobRejectReasonRequired);
       return;
@@ -212,7 +212,8 @@ class _NodeMobileApprovalDetailScreenState
               ),
             ],
           ),
-          if (_error != null) EmbassyErrorNote(_error!),
+          if (_error != null)
+            EmbassyErrorNote(_error!, onRetry: report == null ? _load : null),
           if (_loading && report == null)
             const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '')
           else if (report != null) ...[
@@ -357,12 +358,25 @@ class _NodeMobileApprovalDetailScreenState
                 spacing: AppSpacing.x12,
                 runSpacing: AppSpacing.x8,
                 children: [
-                  PrimaryButton(
-                    label: l.embassyMobApproveAndSign,
-                    icon: LineIconGlyph.check,
-                    isLoading: _busy == 'approve',
-                    onPressed: canSign ? () => _decide('approve') : null,
-                  ),
+                  if (_rejectFormOpen)
+                    TextLinkButton(
+                      label: l.embassyCancelRejection,
+                      onPressed: _busy.isNotEmpty
+                          ? null
+                          : () => setState(() {
+                                _rejectFormOpen = false;
+                                _reason.clear();
+                                _reasonHint = '';
+                                _error = null;
+                              }),
+                    )
+                  else
+                    PrimaryButton(
+                      label: l.embassyMobApproveAndSign,
+                      icon: LineIconGlyph.check,
+                      isLoading: _busy == 'approve',
+                      onPressed: canSign ? () => _decide('approve') : null,
+                    ),
                   SecondaryButton(
                     label: l.embassyMobRejectAndSign,
                     icon: LineIconGlyph.close,

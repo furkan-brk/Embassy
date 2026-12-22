@@ -132,6 +132,17 @@ class _NodeMobilePairScreenState extends State<NodeMobilePairScreen> {
             title: l.embassyMobPairTitle,
             subtitle: l.embassyMobPairLede,
           ),
+          if (widget.controller.revocationConfirmed
+              case final bool revoked) ...[
+            Semantics(
+              liveRegion: true,
+              child: InlineNote(
+                revoked ? l.embassyUnpaired : l.embassyLocalCleared,
+                tone: revoked ? NoteTone.ok : NoteTone.warn,
+              ),
+            ),
+            const Gap(AppSpacing.x12),
+          ],
           if (banner != null) ...[
             InlineNote(banner, tone: NoteTone.error),
             const Gap(AppSpacing.x12),

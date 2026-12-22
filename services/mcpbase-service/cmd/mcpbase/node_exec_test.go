@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/agenttale/mcpbase-service/embassy"
+	"github.com/agenttale/mcpbase-service/gateway"
 	"github.com/agenttale/shared/pkg/llm"
 	"github.com/agenttale/shared/pkg/mcp"
 )
@@ -92,10 +93,24 @@ func TestNodeRunner_SealedWithVaultKey(t *testing.T) {
 		t.Fatalf("sealed report did not open with the vault key: %+v %v", got, err)
 	}
 	audited := false
+	var progress []string
 	for _, e := range n.audit.Events() {
+		if e.PayloadRefs["report_uid"] == rep.UID {
+			progress = append(progress, gateway.ResolveSSEEventType(e.EventType))
+			if e.EventType == "RUN_TURN" && e.PayloadRefs["turn"] == "" {
+				t.Error("turn number missing")
+			}
+			b, _ := json.Marshal(e.PayloadRefs)
+			if bytes.Contains(b, []byte(execSentinel)) || bytes.Contains(b, []byte("SKU-1001")) {
+				t.Fatal("raw run data reached audit refs")
+			}
+		}
 		if e.EventType == "RUN_FINISHED" && e.PayloadRefs["content_hash"] == rep.ContentHash {
 			audited = true
 		}
+	}
+	if got := strings.Join(progress, ","); got != "run.started,run.turn,run.turn,report.validated,run.finished,report.pending" {
+		t.Fatalf("unexpected live progress: %s", got)
 	}
 	if !audited {
 		t.Fatal("run not audited")

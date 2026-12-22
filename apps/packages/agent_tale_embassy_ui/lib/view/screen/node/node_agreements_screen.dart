@@ -98,7 +98,7 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
     if (!_metaLoaded) {
       _metaLoaded = true;
       unawaited(_loadMeta());
-    } else {
+    } else if (canReadNodePeers(NodeScope.of(context).session.roles)) {
       unawaited(_loadReports());
     }
   }
@@ -115,18 +115,22 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
   }
 
   Future<void> _loadMeta() async {
-    final api = NodeScope.of(context).session.api;
-    final results = await Future.wait([
-      api.peers(),
-      api.directory(),
+    final session = NodeScope.of(context).session;
+    final api = session.api;
+    final canRead = canReadNodePeers(session.roles);
+    final (peersRes, dirRes, tplRes, repRes) = await (
+      canRead
+          ? api.peers()
+          : Future.value(const NodeResult<List<NodePeer>>.ok([])),
+      canRead
+          ? api.directory()
+          : Future.value(const NodeResult<NodeDirectory>.ok(null)),
       api.templates(),
-      api.inboundReports(),
-    ]);
+      canRead
+          ? api.inboundReports()
+          : Future.value(const NodeResult<List<NodeInboundReport>>.ok([])),
+    ).wait;
     if (!mounted) return;
-    final peersRes = results[0] as NodeResult<List<NodePeer>>;
-    final dirRes = results[1] as NodeResult<NodeDirectory>;
-    final tplRes = results[2] as NodeResult<List<NodeTemplate>>;
-    final repRes = results[3] as NodeResult<List<NodeInboundReport>>;
 
     final peersMap = <String, NodePeer>{
       for (final p in peersRes.data ?? const <NodePeer>[])
@@ -317,7 +321,9 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
     final l = context.l10n;
     final roles = NodeScope.of(context).session.roles;
     final officer = roles.contains(NodeRole.officer);
-    final (String title, String subtitle) = switch (_tab) {
+    final tabs = [0, if (canReadNodePeers(roles)) 1, 2];
+    final activeTab = tabs.contains(_tab) ? _tab : 0;
+    final (String title, String subtitle) = switch (activeTab) {
       1 => (
           l.embassyAgrTabPartners,
           embassyText(
@@ -338,7 +344,7 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
     };
     final (String? ctaLabel, VoidCallback? onCta) = !officer
         ? (null, null)
-        : switch (_tab) {
+        : switch (activeTab) {
             0 => (l.embassyAgrProposeCta, _openProposeModal),
             2 => (l.embassyTplNew, () => _newTemplateTrigger.value++),
             _ => (null, null),
@@ -368,11 +374,13 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
                   revealSelected: true,
                   tabs: [
                     AppTab(label: l.embassyAgrTabAgreements),
-                    AppTab(label: l.embassyAgrTabPartners),
+                    if (tabs.contains(1))
+                      AppTab(label: l.embassyAgrTabPartners),
                     AppTab(label: l.embassyAgrTabTemplates),
                   ],
-                  selected: _tab,
-                  onChanged: (i) {
+                  selected: tabs.indexOf(activeTab),
+                  onChanged: (index) {
+                    final i = tabs[index];
                     setState(() => _tab = i);
                     context.selectNodeList('/agreements', {
                       'tab': const ['', 'partners', 'templates'][i],
@@ -381,7 +389,7 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
                   },
                 ),
               ],
-              switch (_tab) {
+              switch (activeTab) {
                 1 => NodePartnersPanel(
                     canManage: roles.contains(NodeRole.operator),
                   ),

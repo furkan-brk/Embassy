@@ -294,12 +294,22 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
   String? _policyNotice;
   List<EmbassyPolicy>? _policies;
   NodeError? _policyError;
+  NodeError? _writeError;
+  bool _loadingPolicies = false;
+  int _policyRequest = 0;
+  String? _policySuccess;
   Future<void> _loadPolicies() async {
     final session = NodeScope.of(context).session;
     if (!session.roles.contains(NodeRole.operator)) return;
+    final request = ++_policyRequest;
+    setState(() {
+      _loadingPolicies = true;
+      _policyError = null;
+    });
     final result = await session.api.policies();
-    if (mounted) {
+    if (mounted && request == _policyRequest) {
       setState(() {
+        _loadingPolicies = false;
         _policyError = result.error;
         if (result.ok) _policies = result.data;
       });
@@ -307,6 +317,11 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
   }
 
   Future<void> _writePolicy([EmbassyPolicy? rule]) async {
+    if (_writing) return;
+    setState(() {
+      _policySuccess = null;
+      _writeError = null;
+    });
     final peer = _policyPeer.text.trim(), tool = _policyTool.text.trim();
     final l = context.l10n;
     if (rule == null && (!isPolicyPeer(peer) || !isPolicyTool(tool))) {
@@ -340,7 +355,11 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
     if (!mounted) return;
     setState(() {
       _writing = false;
-      _policyError = result.error;
+      _writeError = result.error;
+      if (result.ok) {
+        _policySuccess =
+            rule == null ? l.embassyPolicySaved : l.embassyPolicyDeleted;
+      }
     });
     if (result.ok) await _loadPolicies();
   }
@@ -355,7 +374,7 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
           label: l.embassyPolicyAddTitle,
           trailing: TextLinkButton(
             label: l.embassyAppRefresh,
-            onPressed: _loadPolicies,
+            onPressed: _loadingPolicies || _writing ? null : _loadPolicies,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -384,7 +403,12 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
                 onChanged:
                     _writing ? null : (v) => setState(() => _mode = v ?? _mode),
               ),
-              if (_policyError != null) EmbassyErrorNote(_policyError!),
+              if (_writeError != null) EmbassyErrorNote(_writeError!),
+              if (_policySuccess != null)
+                Semantics(
+                  liveRegion: true,
+                  child: InlineNote(_policySuccess!, tone: NoteTone.ok),
+                ),
               if (_policyNotice != null)
                 InlineNote(_policyNotice!, tone: NoteTone.error),
               const Gap(AppSpacing.x12),
@@ -396,7 +420,15 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
                   onPressed: _writing ? null : () => _writePolicy(),
                 ),
               ),
-              if (_policyError == null && _policies?.isEmpty == true)
+              if (_loadingPolicies)
+                const ModuleStateView(
+                  kind: ModuleStateKind.loading,
+                  eyebrow: '',
+                  skeletonRows: 2,
+                )
+              else if (_policyError != null)
+                EmbassyErrorNote(_policyError!, onRetry: _loadPolicies)
+              else if (_policies?.isEmpty == true)
                 InlineNote(l.embassyPoliciesEmpty, tone: NoteTone.info),
             ],
           ),
@@ -446,7 +478,11 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
           ModulePageHeader(
             eyebrow: l.embassyNodeAppTitle,
             title: l.embassyNodeNavLinksJobs,
-            subtitle: l.embassyLjLede,
+            subtitle: isOperator && isOfficer
+                ? l.embassyLjLede
+                : isOfficer
+                    ? l.embassyOfficerInbox
+                    : l.embassyOperatorInbox,
           ),
           ValueListenableBuilder<int?>(
             valueListenable: NodeScope.of(context).session.pendingJobCount,

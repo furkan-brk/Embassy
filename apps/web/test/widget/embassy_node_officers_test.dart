@@ -468,6 +468,7 @@ void main() {
     await t.pumpAndSettle();
 
     expect(find.text('Emergency freeze this node?'), findsOneWidget);
+    expect(find.textContaining('This action is permanent.'), findsOneWidget);
     DestructiveButton confirmCta() => t.widget<DestructiveButton>(
           find.widgetWithText(DestructiveButton, 'Continue to Owner signature'),
         );
