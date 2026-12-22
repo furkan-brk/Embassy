@@ -362,42 +362,69 @@ class _NodeLinksJobsScreenState extends State<NodeLinksJobsScreen> {
             children: [
               Text(l.embassyPoliciesBlurb),
               const Gap(AppSpacing.x12),
-              EmbassyField(
-                controller: _policyPeer,
-                label: l.embassyPolicyPeerLabel,
-                hint: l.embassyPolicyPeerHint,
-                enabled: !_writing,
+              LayoutBuilder(
+                builder: (context, box) {
+                  final mobile = AppBreakpoints.isMobile(
+                    box.maxWidth / MediaQuery.textScalerOf(context).scale(1),
+                  );
+                  double cap(double preferred) =>
+                      mobile ? box.maxWidth : preferred.clamp(0, box.maxWidth);
+                  return Wrap(
+                    spacing: AppSpacing.x12,
+                    runSpacing: AppSpacing.x12,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: cap(240),
+                        child: EmbassyField(
+                          controller: _policyPeer,
+                          label: l.embassyPolicyPeerLabel,
+                          hint: l.embassyPolicyPeerHint,
+                          enabled: !_writing,
+                        ),
+                      ),
+                      SizedBox(
+                        width: cap(220),
+                        child: EmbassyField(
+                          controller: _policyTool,
+                          label: l.embassyPolicyToolLabel,
+                          hint: l.embassyPolicyToolHint,
+                          enabled: !_writing,
+                        ),
+                      ),
+                      SizedBox(
+                        width: cap(210),
+                        child: EmbassyDropdown<String>(
+                          label: l.embassyPolicyModeLabel,
+                          value: _mode,
+                          items: EmbassyPolicy.modes,
+                          itemLabel: label,
+                          onChanged: _writing
+                              ? null
+                              : (v) => setState(() => _mode = v ?? _mode),
+                        ),
+                      ),
+                      PrimaryButton(
+                        label: l.embassyPolicySave,
+                        isLoading: _writing,
+                        onPressed: _writing ? null : () => _writePolicy(),
+                      ),
+                    ],
+                  );
+                },
               ),
-              const Gap(AppSpacing.x12),
-              EmbassyField(
-                controller: _policyTool,
-                label: l.embassyPolicyToolLabel,
-                hint: l.embassyPolicyToolHint,
-                enabled: !_writing,
-              ),
-              const Gap(AppSpacing.x12),
-              EmbassyDropdown<String>(
-                label: l.embassyPolicyModeLabel,
-                value: _mode,
-                items: EmbassyPolicy.modes,
-                itemLabel: label,
-                onChanged:
-                    _writing ? null : (v) => setState(() => _mode = v ?? _mode),
-              ),
-              if (_policyError != null) EmbassyErrorNote(_policyError!),
-              if (_policyNotice != null)
+              if (_policyError != null) ...[
+                const Gap(AppSpacing.x12),
+                EmbassyErrorNote(_policyError!),
+              ],
+              if (_policyNotice != null) ...[
+                const Gap(AppSpacing.x12),
                 InlineNote(_policyNotice!, tone: NoteTone.error),
-              const Gap(AppSpacing.x12),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: PrimaryButton(
-                  label: l.embassyPolicySave,
-                  isLoading: _writing,
-                  onPressed: _writing ? null : () => _writePolicy(),
-                ),
-              ),
-              if (_policyError == null && _policies?.isEmpty == true)
+              ],
+              if (_policyError == null && _policies?.isEmpty == true) ...[
+                const Gap(AppSpacing.x12),
                 InlineNote(l.embassyPoliciesEmpty, tone: NoteTone.info),
+              ],
             ],
           ),
         ),

@@ -28,53 +28,100 @@ String nodeHealthLabel(AppLocalizations l, NodeHealthState? state) =>
       NodeHealthState.unknown => l.embassyHealthUnknown,
     };
 
-/// One row per `/health` component with its state.
+/// Compact grid of `/health` components with their status and optional latency.
 class NodeHealthList extends StatelessWidget {
   const NodeHealthList({
     super.key,
     required this.health,
     this.latency = const {},
+    this.columns = 2,
   });
   final Map<String, dynamic> latency;
   final NodeHealth health;
+  final int columns;
+
+  String _componentLabel(AppLocalizations l, String key) => switch (key) {
+        'db' => l.embassyHealthDb,
+        'rpc' => l.embassyHealthRpc,
+        'llm' => l.embassyHealthLlm,
+        'peers' => l.embassyHealthPeers,
+        'chain_worker' => l.embassyHealthWorker,
+        'listener_lag' => l.embassyHealthLag,
+        _ => key,
+      };
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final l = context.l10n;
+    final entries = health.components.entries.toList(growable: false);
+    final cols = columns < 1 ? 1 : columns;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final e in health.components.entries)
-          ListRow(
-            dense: true,
-            adaptiveTrailing: true,
-            trailing: Wrap(
-              spacing: AppSpacing.x10,
-              crossAxisAlignment: WrapCrossAlignment.center,
+        LayoutBuilder(
+          builder: (context, box) {
+            const gap = AppSpacing.x10;
+            final itemWidth = cols == 1
+                ? box.maxWidth
+                : (box.maxWidth - gap * (cols - 1)) / cols;
+            return Wrap(
+              spacing: gap,
+              runSpacing: gap,
               children: [
-                if (latency[e.key] != null)
-                  Text("${latency[e.key]} ms", style: context.type.monoSmall),
-                NodeStatusLabel(
-                  label: nodeHealthLabel(l, e.value),
-                  color: nodeHealthColor(c, e.value),
-                  icon: nodeHealthIcon(e.value),
-                ),
+                for (final e in entries)
+                  SizedBox(
+                    width: itemWidth,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.x12,
+                        vertical: AppSpacing.x10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.bg,
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        border: Border.all(color: c.hairline),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  _componentLabel(l, e.key),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: context.text.bodySmall!.copyWith(
+                                    color: c.textH,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                if (latency[e.key] != null) ...[
+                                  const Gap(AppSpacing.x2),
+                                  Text(
+                                    '${latency[e.key]} ms',
+                                    style: context.type.monoMicro,
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          const Gap(AppSpacing.x8),
+                          NodeStatusLabel(
+                            label: nodeHealthLabel(l, e.value),
+                            color: nodeHealthColor(c, e.value),
+                            icon: nodeHealthIcon(e.value),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
               ],
-            ),
-            child: Text(
-              switch (e.key) {
-                'db' => l.embassyHealthDb,
-                'rpc' => l.embassyHealthRpc,
-                'llm' => l.embassyHealthLlm,
-                'peers' => l.embassyHealthPeers,
-                'chain_worker' => l.embassyHealthWorker,
-                'listener_lag' => l.embassyHealthLag,
-                _ => e.key,
-              },
-              style: context.type.body,
-            ),
-          ),
+            );
+          },
+        ),
         for (final a in health.alarms) InlineNote(a, tone: NoteTone.warn),
       ],
     );

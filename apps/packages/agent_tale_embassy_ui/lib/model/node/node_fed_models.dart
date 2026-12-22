@@ -157,6 +157,7 @@ class NodeTemplate {
     required this.templateHash,
     required this.definition,
     this.purpose = '',
+    this.createdAt,
   });
   final String templateId;
   final int version;
@@ -168,16 +169,31 @@ class NodeTemplate {
   /// `0x`-prefixed.
   final String templateHash;
 
+  /// Optional creation timestamp returned by the node (excluded from hash).
+  final DateTime? createdAt;
+
   /// The hashed TemplateDef (the stored fields minus hash, time, row schema).
   final Map<String, dynamic> definition;
 
   /// The node's hash equals SHA-256(JCS(definition)) computed here.
   bool get hashVerified => sameHex(embassyCanonHash(definition), templateHash);
 
+  static DateTime? _parseCreatedAt(Object? raw) {
+    if (raw is num && raw > 0) {
+      final ms = raw > 100000000000 ? raw.toInt() : raw.toInt() * 1000;
+      return DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+    }
+    if (raw is String && raw.trim().isNotEmpty) {
+      return DateTime.tryParse(raw.trim());
+    }
+    return null;
+  }
+
   factory NodeTemplate.fromJson(Map<String, dynamic> j) {
     final def = Map<String, dynamic>.of(j)
       ..remove('templateHash')
       ..remove('createdAt')
+      ..remove('created_at')
       ..remove('rowSchema');
     def.removeWhere((k, v) => v == null);
     if (def['purpose'] == '') def.remove('purpose');
@@ -190,6 +206,7 @@ class NodeTemplate {
       maxBytes: _i(j, 'maxBytes'),
       templateHash: _hex0x(_s(j, 'templateHash')),
       definition: def,
+      createdAt: _parseCreatedAt(j['createdAt'] ?? j['created_at']),
     );
   }
 }
@@ -299,6 +316,18 @@ String formatNodeShortMonthDay(DateTime? d) {
   final m = local.month.toString().padLeft(2, '0');
   final day = local.day.toString().padLeft(2, '0');
   return '$m-$day';
+}
+
+/// Formats [d] as `YYYY-MM-DD HH:MM` (local time), or `—` when null.
+String formatNodeLocalDateTime(DateTime? d) {
+  if (d == null) return '—';
+  final local = d.toLocal();
+  final y = local.year.toString().padLeft(4, '0');
+  final m = local.month.toString().padLeft(2, '0');
+  final day = local.day.toString().padLeft(2, '0');
+  final h = local.hour.toString().padLeft(2, '0');
+  final min = local.minute.toString().padLeft(2, '0');
+  return '$y-$m-$day $h:$min';
 }
 
 /// Formats [d] as `YYYY-MM-DD HH:MM UTC`, or `—` when null.

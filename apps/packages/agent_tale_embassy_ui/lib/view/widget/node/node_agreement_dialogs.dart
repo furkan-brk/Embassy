@@ -12,12 +12,13 @@ import 'package:flutter/material.dart';
 import '../../../model/node/node_fed_models.dart';
 import '../../../model/node/node_models.dart';
 import '../../../service/node/node_api_fed.dart';
+import '../../../service/node/node_session.dart';
+import '../../../service/node/node_wallet.dart';
 import 'embassy_error_note.dart';
 import 'node_agreement_widgets.dart';
 import 'node_design.dart';
 import 'node_role_labels.dart';
 import 'node_scope.dart';
-import 'sign_summary_sheet.dart';
 
 /// Parses `YYYY-MM-DD` into Unix seconds at 23:59:59 UTC of that calendar day.
 /// Returns null if the string is malformed or not a real calendar date.
@@ -45,7 +46,8 @@ Future<NodeAgreement?> showNodeProposeAgreementDialog(
     context: context,
     builder: (ctx) => _EmbassyModalFrame(
       scope: scope,
-      maxWidth: 680,
+      maxWidth: 860,
+      fixedHeight: 660,
       child: NodeProposeWizardContent(
         now: now,
         initialTemplateHash: initialTemplateHash,
@@ -89,50 +91,81 @@ class _EmbassyModalFrame extends StatelessWidget {
   const _EmbassyModalFrame({
     required this.scope,
     required this.maxWidth,
+    this.fixedHeight,
     required this.child,
   });
 
   final NodeScope scope;
   final double maxWidth;
+  final double? fixedHeight;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final width = AppBreakpoints.dialogWidth(context, max: maxWidth);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.x16),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: width),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.xl),
-            child: NodeDesign(
-              child: NodeScope(
-                session: scope.session,
-                events: scope.events,
-                routePrefix: scope.routePrefix,
-                child: Builder(
-                  builder: (innerCtx) {
-                    final c = innerCtx.colors;
-                    return DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: c.elevated,
-                        borderRadius: BorderRadius.circular(AppRadius.xl),
-                        border: Border.all(color: c.border),
-                        boxShadow: AppShadows.lg(innerCtx),
+    return LayoutBuilder(
+      builder: (context, viewport) {
+        final mobile = AppBreakpoints.isMobile(viewport.maxWidth);
+        final availH = (viewport.maxHeight - AppSpacing.x32).clamp(
+          280.0,
+          double.infinity,
+        );
+        final targetH = fixedHeight != null && !mobile
+            ? (fixedHeight! > availH ? availH : fixedHeight!)
+            : null;
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.x16),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: width,
+                maxHeight: availH,
+              ),
+              child: SizedBox(
+                width: width,
+                height: targetH,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.xl),
+                  child: NodeDesign(
+                    child: NodeScope(
+                      session: scope.session,
+                      events: scope.events,
+                      routePrefix: scope.routePrefix,
+                      child: Builder(
+                        builder: (innerCtx) {
+                          final c = innerCtx.colors;
+                          return DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: c.elevated,
+                              borderRadius: BorderRadius.circular(AppRadius.xl),
+                              border: Border.all(color: c.border),
+                              boxShadow: AppShadows.lg(innerCtx),
+                            ),
+                            child: fixedHeight != null
+                                ? Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: AppSpacing.x24,
+                                      vertical: AppSpacing.x18,
+                                    ),
+                                    child: child,
+                                  )
+                                : SingleChildScrollView(
+                                    padding: const EdgeInsets.all(
+                                      AppSpacing.x24,
+                                    ),
+                                    child: child,
+                                  ),
+                          );
+                        },
                       ),
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.all(AppSpacing.x24),
-                        child: child,
-                      ),
-                    );
-                  },
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -185,6 +218,7 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
   List<DraftCheck> _checks = const [];
   NodeError? _error;
   bool _busy = false;
+  bool _switchingNetwork = false;
   bool _invalid = false;
 
   DateTime _clock() => (widget.now ?? DateTime.now)();
@@ -339,47 +373,56 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
 
   bool get _checksOk => _checks.isNotEmpty && _checks.every((c) => c.ok);
 
-  Future<void> _sign() async {
+  Future<void> _addMonadNetwork() async {
+    setState(() => _switchingNetwork = true);
+    try {
+      await NodeScope.of(context).session.wallet.switchToMonad();
+    } finally {
+      if (mounted) setState(() => _switchingNetwork = false);
+    }
+  }
+
+  Future<void> _signAndSubmit() async {
     final d = _draft;
     final req = _req;
-    if (d == null || req == null || !_checksOk) return;
-    final scope = NodeScope.of(context);
-    final l = context.l10n;
-    setState(() {
-      _step = 3;
-      _error = null;
-    });
-    final sig = await signNodeTypedData(
-      context,
-      data: d.typedData!,
-      wallet: scope.session.wallet,
-      signer: scope.session.address,
-      summary: [
-        (l.embassyAgrSignProvider, _selectedPeerLabel()),
-        (l.embassyAgrTemplate, _template?.name ?? ''),
-        (l.embassyAgrSignMaxRuns, req.maxRuns.toString()),
-        (
-          l.embassyAgrSignValidUntil,
-          formatNodeIsoDate(
-            DateTime.fromMillisecondsSinceEpoch(req.validUntil * 1000),
-          ),
-        ),
-        (l.embassyAgrTermsHash, shortAddress(d.termsHash)),
-      ],
-    );
-    if (sig == null || !mounted) {
-      if (mounted) setState(() => _step = 2);
+    final td = d?.typedData;
+    if (d == null ||
+        req == null ||
+        td == null ||
+        !_checksOk ||
+        !td.digestMatches) {
       return;
     }
-    setState(() => _busy = true);
+    final scope = NodeScope.of(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final want = td.domain.chainId;
+    if (want == kMonadTestnetChainId &&
+        await scope.session.wallet.chainId() != want) {
+      await scope.session.wallet.switchToMonad();
+    }
+    final sig = await scope.session.wallet.signTypedData(
+      td.toWalletJson(),
+      signer: scope.session.address,
+    );
+    if (!mounted) return;
+    if (sig == null || sig.isEmpty) {
+      setState(() {
+        _busy = false;
+        _error = const NodeError(
+          status: 0,
+          code: NodeLocalError.signCancelled,
+        );
+      });
+      return;
+    }
     final r = await scope.session.api.proposeAgreement(req, d, sig);
     if (!mounted) return;
     setState(() => _busy = false);
     if (!r.ok) {
-      setState(() {
-        _error = r.error;
-        _step = 2;
-      });
+      setState(() => _error = r.error);
       return;
     }
     final created = r.data!;
@@ -388,6 +431,11 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
     } else {
       context.goNode('/agreements/${Uri.encodeComponent(created.id)}');
     }
+  }
+
+  String _formatSignedValue(Object? v) {
+    final s = '$v';
+    return RegExp(r'^0x[0-9a-fA-F]{40}$').hasMatch(s) ? s.toLowerCase() : s;
   }
 
   String _selectedPeerLabel() {
@@ -515,63 +563,104 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
     );
   }
 
-  Widget _stepTemplate(BuildContext context) {
+  Widget _compactRow(
+    BuildContext context,
+    String label,
+    Widget value, {
+    double labelWidth = 120,
+    bool divider = true,
+  }) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.x4),
+      decoration: divider
+          ? BoxDecoration(
+              border: Border(bottom: BorderSide(color: c.hairline)),
+            )
+          : null,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: labelWidth,
+            child: Text(label, style: context.type.small),
+          ),
+          const Gap(AppSpacing.x8),
+          Expanded(
+            child: DefaultTextStyle.merge(
+              style: context.text.bodySmall!.copyWith(
+                color: c.textH,
+                fontWeight: FontWeight.w500,
+              ),
+              child: value,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _stepTemplateBody(BuildContext context) {
     final l = context.l10n;
+    final c = context.colors;
     if (_peers == null || _templates == null) {
       return const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '');
     }
-    final canContinue =
-        _provider != null && _template != null && _template!.hashVerified;
+    final tpl = _template;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _pairAndTemplateFields(context),
-        if (_template != null && !_template!.hashVerified) ...[
+        if (tpl != null && !tpl.hashVerified) ...[
           const Gap(AppSpacing.x12),
           InlineNote(l.embassyProposeHashUnverified, tone: NoteTone.error),
         ],
-        if (_template != null && _template!.purpose.isNotEmpty) ...[
-          const Gap(AppSpacing.x14),
+        if (tpl != null) ...[
+          const Gap(AppSpacing.x16),
           Container(
-            padding: const EdgeInsets.all(AppSpacing.x14),
+            padding: const EdgeInsets.all(AppSpacing.x16),
             decoration: BoxDecoration(
-              color: context.colors.bg,
+              color: c.bg,
               borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: context.colors.hairline),
+              border: Border.all(color: c.hairline),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(_template!.purpose, style: context.type.body),
-                const Gap(AppSpacing.x6),
-                Builder(
-                  builder: (ctx) {
-                    final maxBytesLine =
-                        '${l.embassyCondMaxBytes}: ${_template!.maxBytes}';
-                    return Text(maxBytesLine, style: ctx.type.small);
-                  },
+                if (tpl.purpose.isNotEmpty) ...[
+                  Text(tpl.purpose, style: context.type.body),
+                  const Gap(AppSpacing.x12),
+                ],
+                _compactRow(
+                  context,
+                  l.embassyAgrTemplateHash,
+                  SelectableText(
+                    tpl.templateHash,
+                    style: context.type.monoMicro.copyWith(color: c.textH),
+                  ),
+                ),
+                _compactRow(
+                  context,
+                  l.embassyCondMaxBytes,
+                  Text('${tpl.maxBytes}'),
+                  divider: false,
                 ),
               ],
             ),
           ),
         ],
-        const Gap(AppSpacing.x20),
-        _wizardFooter(
-          context,
-          primary: PrimaryButton(
-            label: l.embassyProposeContinueTerms,
-            icon: LineIconGlyph.chevronRight,
-            onPressed: canContinue ? () => setState(() => _step = 1) : null,
-          ),
-        ),
       ],
     );
   }
 
-  Widget _stepTerms(BuildContext context) {
+  Widget _stepTermsBody(BuildContext context) {
     final l = context.l10n;
     final c = context.colors;
-    final tplHash = _template?.templateHash ?? '';
+    final tpl = _template;
+    final tplHash = tpl?.templateHash ?? '';
+    final contextSummary = tpl == null
+        ? _selectedPeerLabel()
+        : '${_selectedPeerLabel()} · ${tpl.name} ${l.embassyTplVersion(tpl.version)}';
 
     final dateField = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -580,6 +669,7 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
         AppTextField(
           controller: _validUntil,
           hint: l.embassyProposeValidUntilHint,
+          dense: true,
           onChanged: (_) => setState(() => _invalid = false),
           suffixIcon: AppIconButton(
             icon: LineIconGlyph.clock,
@@ -597,21 +687,39 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
         _fieldLabel(context, l.embassyProposeMaxRuns),
         AppTextField(
           controller: _runs,
+          dense: true,
           keyboardType: TextInputType.number,
           onChanged: (_) => setState(() => _invalid = false),
         ),
-        if (_schedule.text.trim().isNotEmpty) ...[
-          const Gap(AppSpacing.x6),
-          Text(_schedule.text.trim(), style: context.type.small),
-        ],
+      ],
+    );
+
+    final scheduleField = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _fieldLabel(context, l.embassyProposeSchedule),
+        AppTextField(
+          controller: _schedule,
+          hint: '0 6 * * 1',
+          dense: true,
+          onChanged: (_) => setState(() {}),
+        ),
       ],
     );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _pairAndTemplateFields(context),
-        const Gap(AppSpacing.x16),
+        Text(
+          contextSummary,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: context.type.small.copyWith(
+            color: c.textH,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const Gap(AppSpacing.x12),
         LayoutBuilder(
           builder: (context, box) {
             if (AppBreakpoints.isMobile(box.maxWidth)) {
@@ -619,31 +727,31 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   dateField,
-                  const Gap(AppSpacing.x14),
+                  const Gap(AppSpacing.x10),
                   runsField,
+                  const Gap(AppSpacing.x10),
+                  scheduleField,
                 ],
               );
             }
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(child: dateField),
-                const Gap(AppSpacing.x16),
-                Expanded(child: runsField),
+                Expanded(flex: 3, child: dateField),
+                const Gap(AppSpacing.x12),
+                Expanded(flex: 2, child: runsField),
+                const Gap(AppSpacing.x12),
+                Expanded(flex: 3, child: scheduleField),
               ],
             );
           },
         ),
-        const Gap(AppSpacing.x14),
-        _fieldLabel(context, l.embassyProposeSchedule),
-        AppTextField(
-          controller: _schedule,
-          hint: '0 6 * * 1',
-          onChanged: (_) => setState(() {}),
-        ),
-        const Gap(AppSpacing.x16),
+        const Gap(AppSpacing.x12),
         Container(
-          padding: const EdgeInsets.all(AppSpacing.x16),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.x14,
+            vertical: AppSpacing.x10,
+          ),
           decoration: BoxDecoration(
             color: c.bg,
             borderRadius: BorderRadius.circular(AppRadius.md),
@@ -653,74 +761,110 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(l.embassyProposeEgressTitle, style: context.type.monoCaps),
-              const Gap(AppSpacing.x8),
-              AppCheckboxRow(
-                value: _conditions.localLlmOnly,
-                onChanged: (v) => setState(
-                  () => _conditions = _conditions.copyWith(
-                    localLlmOnly: v,
-                    cloudLlm: v ? false : null,
-                  ),
-                ),
-                title: Text(
-                  l.embassyProposeLocalLlmTitle,
-                  style: context.text.bodyMedium!.copyWith(
-                    color: c.textH,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                subtitle: Text(
-                  l.embassyProposeLocalLlmDesc,
-                  style: context.type.small,
-                ),
-              ),
-              AppCheckboxRow(
-                value: _conditions.humanApproval,
-                onChanged: (v) => setState(
-                  () => _conditions = _conditions.copyWith(humanApproval: v),
-                ),
-                title: Text(
-                  l.embassyProposeHumanApprovalTitle,
-                  style: context.text.bodyMedium!.copyWith(
-                    color: c.textH,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                subtitle: Text(
-                  l.embassyProposeHumanApprovalDesc,
-                  style: context.type.small,
-                ),
-              ),
-              AppCheckboxRow(
-                value: _conditions.noPii,
-                onChanged: (v) => setState(
-                  () => _conditions = _conditions.copyWith(noPii: v),
-                ),
-                title: Text(
-                  l.embassyProposeFilterPiiTitle,
-                  style: context.text.bodyMedium!.copyWith(
-                    color: c.textH,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                subtitle: Text(
-                  l.embassyProposeFilterPiiDesc,
-                  style: context.type.small,
-                ),
-              ),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextLinkButton(
-                  label: l.embassyProposeAdvancedToggle,
-                  icon: _showAdvanced
-                      ? LineIconGlyph.caretUp
-                      : LineIconGlyph.caret,
-                  onPressed: () =>
-                      setState(() => _showAdvanced = !_showAdvanced),
-                ),
+              const Gap(AppSpacing.x4),
+              LayoutBuilder(
+                builder: (context, box) {
+                  final localLlm = AppCheckboxRow(
+                    value: _conditions.localLlmOnly,
+                    onChanged: (v) => setState(
+                      () => _conditions = _conditions.copyWith(
+                        localLlmOnly: v,
+                        cloudLlm: v ? false : null,
+                      ),
+                    ),
+                    title: Text(
+                      l.embassyProposeLocalLlmTitle,
+                      style: context.text.bodySmall!.copyWith(
+                        color: c.textH,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: Text(
+                      l.embassyProposeLocalLlmDesc,
+                      style: context.type.small,
+                    ),
+                  );
+                  final humanApproval = AppCheckboxRow(
+                    value: _conditions.humanApproval,
+                    onChanged: (v) => setState(
+                      () =>
+                          _conditions = _conditions.copyWith(humanApproval: v),
+                    ),
+                    title: Text(
+                      l.embassyProposeHumanApprovalTitle,
+                      style: context.text.bodySmall!.copyWith(
+                        color: c.textH,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: Text(
+                      l.embassyProposeHumanApprovalDesc,
+                      style: context.type.small,
+                    ),
+                  );
+                  final filterPii = AppCheckboxRow(
+                    value: _conditions.noPii,
+                    onChanged: (v) => setState(
+                      () => _conditions = _conditions.copyWith(noPii: v),
+                    ),
+                    title: Text(
+                      l.embassyProposeFilterPiiTitle,
+                      style: context.text.bodySmall!.copyWith(
+                        color: c.textH,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: Text(
+                      l.embassyProposeFilterPiiDesc,
+                      style: context.type.small,
+                    ),
+                  );
+                  final advancedToggle = Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextLinkButton(
+                      label: l.embassyProposeAdvancedToggle,
+                      icon: _showAdvanced
+                          ? LineIconGlyph.caretUp
+                          : LineIconGlyph.caret,
+                      onPressed: () =>
+                          setState(() => _showAdvanced = !_showAdvanced),
+                    ),
+                  );
+                  if (AppBreakpoints.isMobile(box.maxWidth)) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        localLlm,
+                        humanApproval,
+                        filterPii,
+                        advancedToggle,
+                      ],
+                    );
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: localLlm),
+                          const Gap(AppSpacing.x12),
+                          Expanded(child: humanApproval),
+                        ],
+                      ),
+                      Row(
+                        children: [
+                          Expanded(child: filterPii),
+                          const Gap(AppSpacing.x12),
+                          Expanded(child: advancedToggle),
+                        ],
+                      ),
+                    ],
+                  );
+                },
               ),
               if (_showAdvanced) ...[
-                const Gap(AppSpacing.x10),
+                const Gap(AppSpacing.x8),
                 AppCheckboxRow(
                   value: _conditions.cloudLlm,
                   onChanged: (v) => setState(
@@ -731,73 +875,443 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
                   ),
                   title: Text(
                     l.embassyCondCloud,
-                    style: context.text.bodyMedium!.copyWith(color: c.textH),
+                    style: context.text.bodySmall!.copyWith(color: c.textH),
                   ),
                 ),
                 const Gap(AppSpacing.x8),
-                AppTextField(
-                  controller: _maxBytes,
-                  label: l.embassyCondMaxBytes,
-                  keyboardType: TextInputType.number,
-                  onChanged: (_) => _syncAdvancedConditions(),
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppTextField(
+                        controller: _maxBytes,
+                        label: l.embassyCondMaxBytes,
+                        dense: true,
+                        keyboardType: TextInputType.number,
+                        onChanged: (_) => _syncAdvancedConditions(),
+                      ),
+                    ),
+                    const Gap(AppSpacing.x10),
+                    Expanded(
+                      child: AppTextField(
+                        controller: _minGroup,
+                        label: l.embassyCondMinGroup,
+                        dense: true,
+                        keyboardType: TextInputType.number,
+                        onChanged: (_) => _syncAdvancedConditions(),
+                      ),
+                    ),
+                  ],
                 ),
-                const Gap(AppSpacing.x10),
-                AppTextField(
-                  controller: _forbidden,
-                  label: l.embassyCondForbidden,
-                  onChanged: (_) => _syncAdvancedConditions(),
-                ),
-                const Gap(AppSpacing.x10),
-                AppTextField(
-                  controller: _minGroup,
-                  label: l.embassyCondMinGroup,
-                  keyboardType: TextInputType.number,
-                  onChanged: (_) => _syncAdvancedConditions(),
-                ),
-                const Gap(AppSpacing.x10),
-                AppTextField(
-                  controller: _tools,
-                  label: l.embassyCondTools,
-                  onChanged: (_) => _syncAdvancedConditions(),
+                const Gap(AppSpacing.x8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppTextField(
+                        controller: _forbidden,
+                        label: l.embassyCondForbidden,
+                        dense: true,
+                        onChanged: (_) => _syncAdvancedConditions(),
+                      ),
+                    ),
+                    const Gap(AppSpacing.x10),
+                    Expanded(
+                      child: AppTextField(
+                        controller: _tools,
+                        label: l.embassyCondTools,
+                        dense: true,
+                        onChanged: (_) => _syncAdvancedConditions(),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ],
           ),
         ),
-        const Gap(AppSpacing.x14),
-        Row(
+        const Gap(AppSpacing.x10),
+        Wrap(
+          spacing: AppSpacing.x20,
+          runSpacing: AppSpacing.x6,
+          alignment: WrapAlignment.spaceBetween,
           children: [
-            Text(l.embassyAgrTemplateHash, style: context.type.small),
-            const Spacer(),
-            Text(
-              tplHash.isEmpty ? '—' : shortAddress(tplHash),
-              style: context.type.monoSmall.copyWith(
-                color: c.textH,
-                fontWeight: FontWeight.w600,
-              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(l.embassyAgrTemplateHash, style: context.type.small),
+                const Gap(AppSpacing.x8),
+                Text(
+                  tplHash.isEmpty ? '—' : shortAddress(tplHash),
+                  style: context.type.monoSmall.copyWith(
+                    color: c.textH,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-        const Gap(AppSpacing.x6),
-        Row(
-          children: [
-            Text(l.embassyProposeTermsHashComputed, style: context.type.small),
-            const Spacer(),
-            Text(
-              _liveTermsHash(context),
-              style: context.type.monoSmall.copyWith(
-                color: c.textH,
-                fontWeight: FontWeight.w600,
-              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  l.embassyProposeTermsHashComputed,
+                  style: context.type.small,
+                ),
+                const Gap(AppSpacing.x8),
+                Text(
+                  _liveTermsHash(context),
+                  style: context.type.monoSmall.copyWith(
+                    color: c.textH,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
         if (_invalid) ...[
-          const Gap(AppSpacing.x12),
+          const Gap(AppSpacing.x8),
           InlineNote(l.embassyProposeValidDateError, tone: NoteTone.error),
         ],
-        const Gap(AppSpacing.x20),
-        _wizardFooter(
+      ],
+    );
+  }
+
+  Widget _stepReviewBody(BuildContext context) {
+    final l = context.l10n;
+    final c = context.colors;
+    final d = _draft!;
+    final req = _req!;
+
+    final summaryColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _compactRow(
+          context,
+          l.embassyAgrSignProvider,
+          Text(_selectedPeerLabel()),
+        ),
+        _compactRow(
+          context,
+          l.embassyAgrTemplate,
+          Text(
+            _template == null
+                ? shortAddress(req.templateHash)
+                : '${_template!.name} ${l.embassyTplVersion(_template!.version)}',
+          ),
+        ),
+        _compactRow(
+          context,
+          l.embassyAgrSignMaxRuns,
+          Text(req.maxRuns.toString()),
+        ),
+        _compactRow(
+          context,
+          l.embassyAgrSignValidUntil,
+          Text(
+            formatNodeIsoDate(
+              DateTime.fromMillisecondsSinceEpoch(req.validUntil * 1000),
+            ),
+          ),
+        ),
+        if (req.schedule.isNotEmpty)
+          _compactRow(context, l.embassyAgrSchedule, Text(req.schedule)),
+        _compactRow(
+          context,
+          l.embassyReviewEgressPolicy,
+          Text(nodeConditionsPolicySummary(context, req.conditions)),
+        ),
+        _compactRow(
+          context,
+          l.embassyAgrTemplateHash,
+          SelectableText(
+            req.templateHash,
+            style: context.type.monoMicro.copyWith(color: c.textH),
+          ),
+        ),
+        _compactRow(
+          context,
+          l.embassyAgrTermsHash,
+          SelectableText(
+            d.termsHash,
+            style: context.type.monoMicro.copyWith(color: c.textH),
+          ),
+          divider: false,
+        ),
+      ],
+    );
+
+    final checksPanel = Container(
+      padding: const EdgeInsets.all(AppSpacing.x10),
+      decoration: BoxDecoration(
+        color: c.bg,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: c.hairline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < _checks.length; i++) ...[
+            if (i > 0) const Gap(AppSpacing.x6),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.x2),
+                  child: LineIcon(
+                    _checks[i].ok ? LineIconGlyph.check : LineIconGlyph.close,
+                    color: _checks[i].ok ? c.success : c.error,
+                    size: 14,
+                  ),
+                ),
+                const Gap(AppSpacing.x8),
+                Expanded(
+                  child: Text(
+                    nodeDraftCheckLabel(context, _checks[i].key),
+                    style: context.type.small.copyWith(color: c.textH),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.only(left: AppSpacing.x10),
+          decoration: BoxDecoration(
+            border: Border(left: BorderSide(color: c.info, width: 2)),
+          ),
+          child: Text(l.embassyProposeHashExplain, style: context.type.small),
+        ),
+        const Gap(AppSpacing.x10),
+        LayoutBuilder(
+          builder: (context, box) {
+            if (AppBreakpoints.isMobile(box.maxWidth)) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  summaryColumn,
+                  const Gap(AppSpacing.x10),
+                  checksPanel,
+                ],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(flex: 6, child: summaryColumn),
+                const Gap(AppSpacing.x14),
+                Expanded(flex: 5, child: checksPanel),
+              ],
+            );
+          },
+        ),
+        if (!_checksOk) ...[
+          const Gap(AppSpacing.x8),
+          InlineNote(l.embassyProposeChecksFailed, tone: NoteTone.error),
+        ],
+      ],
+    );
+  }
+
+  Widget _stepSignBody(BuildContext context) {
+    final l = context.l10n;
+    final c = context.colors;
+    final d = _draft!;
+    final req = _req!;
+    final td = d.typedData!;
+    final localDigest = td.localDigest();
+    final matches = td.digestMatches;
+    final contract = '${td.domain.name} v${td.domain.version} · '
+        '${shortAddress(td.domain.verifyingContract)}';
+    final chain = '${td.domain.chainId}';
+
+    final summaryColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _compactRow(
+          context,
+          l.embassyAgrSignProvider,
+          Text(_selectedPeerLabel()),
+          labelWidth: 112,
+        ),
+        _compactRow(
+          context,
+          l.embassyAgrTemplate,
+          Text(_template?.name ?? shortAddress(req.templateHash)),
+          labelWidth: 112,
+        ),
+        _compactRow(
+          context,
+          l.embassyAgrSignMaxRuns,
+          Text(req.maxRuns.toString()),
+          labelWidth: 112,
+        ),
+        _compactRow(
+          context,
+          l.embassyAgrSignValidUntil,
+          Text(
+            formatNodeIsoDate(
+              DateTime.fromMillisecondsSinceEpoch(req.validUntil * 1000),
+            ),
+          ),
+          labelWidth: 112,
+        ),
+        _compactRow(
+          context,
+          l.embassySignType,
+          SelectableText(td.primaryType),
+          labelWidth: 112,
+        ),
+        _compactRow(
+          context,
+          l.embassySignContract,
+          SelectableText(contract),
+          labelWidth: 112,
+        ),
+        _compactRow(
+          context,
+          l.embassySignChain,
+          Text(chain),
+          labelWidth: 112,
+        ),
+        _compactRow(
+          context,
+          l.embassySignDigest,
+          SelectableText(
+            localDigest ?? td.serverDigest,
+            style: context.type.monoMicro.copyWith(color: c.textH),
+          ),
+          labelWidth: 112,
+          divider: false,
+        ),
+      ],
+    );
+
+    final fieldsPanel = Container(
+      padding: const EdgeInsets.all(AppSpacing.x10),
+      decoration: BoxDecoration(
+        color: c.bg,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: c.hairline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < td.fields.length; i++) ...[
+            if (i > 0) const Gap(AppSpacing.x4),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 92,
+                  child: Text(
+                    td.fields[i].name,
+                    style: context.type.monoMicro,
+                  ),
+                ),
+                const Gap(AppSpacing.x8),
+                Expanded(
+                  child: SelectableText(
+                    _formatSignedValue(td.message[td.fields[i].name]),
+                    style: context.type.monoMicro.copyWith(color: c.textH),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: AppSpacing.x12,
+          runSpacing: AppSpacing.x4,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(l.embassySignLede, style: context.type.small),
+            Wrap(
+              spacing: AppSpacing.x12,
+              runSpacing: AppSpacing.x4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (matches)
+                  NodeStatusLabel(
+                    label: l.embassySignDigestOk,
+                    color: c.success,
+                    icon: LineIconGlyph.checkCircle,
+                  ),
+                if (td.domain.chainId == kMonadTestnetChainId)
+                  TextLinkButton(
+                    label: l.embassySignAddMonadCta,
+                    icon: LineIconGlyph.network,
+                    onPressed:
+                        _busy || _switchingNetwork ? null : _addMonadNetwork,
+                  ),
+              ],
+            ),
+          ],
+        ),
+        if (!matches) ...[
+          const Gap(AppSpacing.x8),
+          const EmbassyErrorNote(
+            NodeError(status: 0, code: NodeLocalError.digestMismatch),
+          ),
+        ],
+        const Gap(AppSpacing.x10),
+        LayoutBuilder(
+          builder: (context, box) {
+            if (AppBreakpoints.isMobile(box.maxWidth)) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  summaryColumn,
+                  const Gap(AppSpacing.x10),
+                  fieldsPanel,
+                ],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(flex: 5, child: summaryColumn),
+                const Gap(AppSpacing.x14),
+                Expanded(flex: 6, child: fieldsPanel),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _stepFooter(BuildContext context) {
+    final l = context.l10n;
+    switch (_step) {
+      case 0:
+        final ready = _peers != null && _templates != null;
+        final canContinue = ready &&
+            _provider != null &&
+            _template != null &&
+            _template!.hashVerified;
+        return _wizardFooter(
+          context,
+          primary: PrimaryButton(
+            label: l.embassyProposeContinueTerms,
+            icon: LineIconGlyph.chevronRight,
+            size: AppButtonSize.compact,
+            onPressed: canContinue ? () => setState(() => _step = 1) : null,
+          ),
+        );
+      case 1:
+        return _wizardFooter(
           context,
           leading: SecondaryButton(
             label: l.embassyProposeBack,
@@ -811,59 +1325,10 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
             isLoading: _busy,
             onPressed: _busy ? null : _buildDraft,
           ),
-        ),
-      ],
-    );
-  }
-
-  Widget _stepReview(BuildContext context) {
-    final l = context.l10n;
-    final d = _draft!;
-    final req = _req!;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        InlineNote(l.embassyProposeHashExplain, tone: NoteTone.info),
-        const Gap(AppSpacing.x14),
-        KeyValueList(
-          adaptive: true,
-          rows: [
-            (l.embassyAgrSignProvider, Text(_selectedPeerLabel())),
-            (
-              l.embassyAgrTemplate,
-              Text(
-                _template == null
-                    ? shortAddress(req.templateHash)
-                    : '${_template!.name} ${l.embassyTplVersion(_template!.version)}',
-              ),
-            ),
-            (l.embassyAgrTemplateHash, SelectableText(req.templateHash)),
-            (l.embassyAgrTermsHash, SelectableText(d.termsHash)),
-            (l.embassyAgrSignMaxRuns, Text(req.maxRuns.toString())),
-            (
-              l.embassyAgrSignValidUntil,
-              Text(
-                formatNodeIsoDate(
-                  DateTime.fromMillisecondsSinceEpoch(req.validUntil * 1000),
-                ),
-              ),
-            ),
-            if (req.schedule.isNotEmpty)
-              (l.embassyAgrSchedule, Text(req.schedule)),
-            (
-              l.embassyReviewEgressPolicy,
-              Text(nodeConditionsPolicySummary(context, req.conditions)),
-            ),
-          ],
-        ),
-        const Gap(AppSpacing.x14),
-        NodeDraftChecks(checks: _checks),
-        if (!_checksOk) ...[
-          const Gap(AppSpacing.x12),
-          InlineNote(l.embassyProposeChecksFailed, tone: NoteTone.error),
-        ],
-        const Gap(AppSpacing.x20),
-        _wizardFooter(
+        );
+      case 2:
+        final hasTypedData = _draft?.typedData != null;
+        return _wizardFooter(
           context,
           leading: SecondaryButton(
             label: l.embassyProposeBack,
@@ -872,14 +1337,40 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
           ),
           primary: PrimaryButton(
             label: l.embassyProposeSign,
+            icon: LineIconGlyph.chevronRight,
+            size: AppButtonSize.compact,
+            onPressed: _checksOk && hasTypedData && !_busy
+                ? () => setState(() {
+                      _step = 3;
+                      _error = null;
+                    })
+                : null,
+          ),
+        );
+      default:
+        final td = _draft?.typedData;
+        final matches = td?.digestMatches ?? false;
+        return _wizardFooter(
+          context,
+          leading: SecondaryButton(
+            label: l.embassyProposeBack,
+            size: AppButtonSize.compact,
+            onPressed: _busy
+                ? null
+                : () => setState(() {
+                      _step = 2;
+                      _error = null;
+                    }),
+          ),
+          primary: PrimaryButton(
+            label: l.embassySignCta,
             icon: LineIconGlyph.pencil,
             size: AppButtonSize.compact,
             isLoading: _busy,
-            onPressed: _checksOk && !_busy ? _sign : null,
+            onPressed: _checksOk && matches && !_busy ? _signAndSubmit : null,
           ),
-        ),
-      ],
-    );
+        );
+    }
   }
 
   Widget _wizardFooter(
@@ -921,8 +1412,16 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
         }
         return Row(
           children: [
-            if (leading != null) leading,
-            const Spacer(),
+            if (leading != null)
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: leading,
+                ),
+              )
+            else
+              const Spacer(),
+            const Gap(AppSpacing.x12),
             actions,
           ],
         );
@@ -941,8 +1440,9 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
     ];
     final currentLabel = stepLabels[_step.clamp(0, stepLabels.length - 1)];
 
-    return Column(
+    final header = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -973,25 +1473,72 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
             ],
           ],
         ),
-        const Gap(AppSpacing.x18),
+        const Gap(AppSpacing.x12),
         _WizardStepperBar(
           labels: stepLabels,
           currentStep: _step,
           onSelectCompleted: (idx) {
-            if (!_busy && idx < _step) setState(() => _step = idx);
+            if (!_busy && idx < _step) {
+              setState(() {
+                _step = idx;
+                _error = null;
+              });
+            }
           },
         ),
-        const Gap(AppSpacing.x20),
+        const Gap(AppSpacing.x12),
+        Divider(height: AppSpacing.x1, color: context.colors.hairline),
+      ],
+    );
+
+    final bodyContent = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
         if (_error != null) ...[
           EmbassyErrorNote(_error!, onRetry: _step == 0 ? _load : null),
           const Gap(AppSpacing.x12),
         ],
         if (_step != 0 || _error == null)
           switch (_step) {
-            0 => _stepTemplate(context),
-            1 => _stepTerms(context),
-            _ => _stepReview(context),
+            0 => _stepTemplateBody(context),
+            1 => _stepTermsBody(context),
+            2 => _stepReviewBody(context),
+            _ => _stepSignBody(context),
           },
+      ],
+    );
+
+    final footer = _stepFooter(context);
+
+    if (widget.isDialog) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          header,
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.x12),
+              child: bodyContent,
+            ),
+          ),
+          Divider(height: AppSpacing.x1, color: context.colors.hairline),
+          const Gap(AppSpacing.x12),
+          footer,
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        header,
+        const Gap(AppSpacing.x16),
+        bodyContent,
+        const Gap(AppSpacing.x20),
+        Divider(height: AppSpacing.x1, color: context.colors.hairline),
+        const Gap(AppSpacing.x14),
+        footer,
       ],
     );
   }

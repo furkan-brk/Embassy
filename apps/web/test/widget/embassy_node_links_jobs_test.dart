@@ -399,6 +399,21 @@ void main() {
         t.widget<ListTile>(find.widgetWithText(ListTile, 'Araçlar')).selected,
         isFalse,
       );
+
+      // Clicking the top-left Embassy logo/brand returns to Overview (/dashboard).
+      await t.tap(find.text('Embassy'));
+      await _frames(t);
+      expect(
+        router.routeInformationProvider.value.uri.toString(),
+        '/dashboard',
+      );
+      expect(find.byType(NodeDashboardScreen), findsOneWidget);
+      expect(
+        t
+            .widget<ListTile>(find.widgetWithText(ListTile, 'Genel bakış'))
+            .selected,
+        isTrue,
+      );
     });
 
     testWidgets('Officer sees tool links and the catalogue read-only',
@@ -441,6 +456,7 @@ void main() {
       expect(find.text('stock_read'), findsOneWidget);
       expect(find.text('Test'), findsNothing);
       expect(find.text('Import OpenAPI'), findsNothing);
+      expect(find.text('Preview import'), findsNothing);
       expect(
         res.requests.where((r) => r.method != 'GET'),
         isEmpty,
@@ -655,6 +671,14 @@ void main() {
       await t.tap(find.text('Policies'));
       await _frames(t);
       expect(find.text('Run automatically'), findsNothing);
+      final peerRect = t.getRect(find.byType(EmbassyField).at(0));
+      final toolRect = t.getRect(find.byType(EmbassyField).at(1));
+      final modeRect = t.getRect(find.byType(EmbassyDropdown<String>));
+      expect(peerRect.width, lessThanOrEqualTo(240));
+      expect(toolRect.width, lessThanOrEqualTo(220));
+      expect(modeRect.width, lessThanOrEqualTo(210));
+      expect(peerRect.center.dy, closeTo(toolRect.center.dy, 2));
+      expect(peerRect.center.dy, closeTo(modeRect.center.dy, 2));
       await t.tap(find.text('tools/echo'));
       await _frames(t);
       await t.tap(find.text('Save rule'));
@@ -704,6 +728,29 @@ void main() {
       expect(find.text('wms/stock_read'), findsOneWidget);
       expect(find.text('erp/sku_lookup'), findsOneWidget);
 
+      // Propose link form is permanently visible, compact, and has no Close/duplicate toggle buttons.
+      expect(
+        find.widgetWithText(PrimaryButton, 'Propose link'),
+        findsOneWidget,
+      );
+      expect(
+        find.widgetWithText(PrimaryButton, 'Propose a link'),
+        findsNothing,
+      );
+      expect(
+        find.widgetWithText(SecondaryButton, 'Propose a link'),
+        findsNothing,
+      );
+      expect(
+        find.widgetWithText(SecondaryButton, 'Propose link'),
+        findsNothing,
+      );
+      expect(find.text('Close'), findsNothing);
+      final peerRect = t.getRect(find.byType(EmbassyField));
+      final scopeRect = t.getRect(find.byType(EmbassyScopeField));
+      expect(peerRect.width, lessThanOrEqualTo(520));
+      expect(scopeRect.width, lessThanOrEqualTo(720));
+
       // Accept incoming link proposal (opens NodeLinkScopeDialog with prefilled tools)
       await t.tap(find.widgetWithText(PrimaryButton, 'Accept'));
       await _frames(t);
@@ -725,6 +772,40 @@ void main() {
       await t.pump(const Duration(seconds: 2));
       await _frames(t);
       expect(linkLoads, greaterThan(before));
+    });
+
+    testWidgets(
+        'Empty links table omits duplicate Propose link button and keeps form fixed',
+        (t) async {
+      await _pumpLinksJobs(
+        t,
+        (r) async {
+          if (r.url.path == '/api/v1/links') {
+            return _j({'self': _selfWallet, 'links': []});
+          }
+          return _j({'code': 'NOT_FOUND'}, 404);
+        },
+        screen: const NodeToolsScreen(initialTab: 1),
+      );
+
+      expect(
+        find.widgetWithText(PrimaryButton, 'Propose link'),
+        findsOneWidget,
+      );
+      expect(
+        find.widgetWithText(PrimaryButton, 'Propose a link'),
+        findsNothing,
+      );
+      expect(
+        find.widgetWithText(SecondaryButton, 'Propose a link'),
+        findsNothing,
+      );
+      expect(
+        find.widgetWithText(SecondaryButton, 'Propose link'),
+        findsNothing,
+      );
+      expect(find.text('Close'), findsNothing);
+      expect(find.text('No links yet.'), findsOneWidget);
     });
 
     testWidgets(

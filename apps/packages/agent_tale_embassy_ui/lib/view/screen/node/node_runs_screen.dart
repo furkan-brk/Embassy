@@ -159,8 +159,10 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
                 ? '${l.embassyRunRequester} ${l.embassyRunDeliveryHint}'
                 : l.embassyRunRequester,
             action: canViewDelivery
-                ? TextLinkButton(
+                ? SecondaryButton(
                     label: l.embassyRunViewDelivery,
+                    icon: LineIconGlyph.arrowRight,
+                    size: AppButtonSize.compact,
                     onPressed: () => context.goNode('/delivery?tab=inbound'),
                   )
                 : null,
@@ -177,8 +179,10 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
                         'Bind an agreement to an agent assignment to see its schedule and limits here.',
                       ),
                 action: isOperator && widget.assignment == 0
-                    ? TextLinkButton(
+                    ? SecondaryButton(
                         label: t('Anlaşmalara git', 'Go to agreements'),
+                        icon: LineIconGlyph.arrowRight,
+                        size: AppButtonSize.compact,
                         onPressed: () => context.goNode('/agreements'),
                       )
                     : null,

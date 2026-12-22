@@ -25,13 +25,9 @@ import 'node_table.dart';
 class NodeToolLinksSection extends StatefulWidget {
   const NodeToolLinksSection({
     super.key,
-    required this.formOpen,
     this.onTool,
     this.knowsTool,
   });
-
-  /// "Propose link" form toggle, owned by the page header button.
-  final ValueNotifier<bool> formOpen;
 
   /// A scoped tool name was tapped (filters the catalogue).
   final ValueChanged<String>? onTool;
@@ -241,81 +237,113 @@ class _NodeToolLinksSectionState extends State<NodeToolLinksSection> {
     final l = context.l10n;
     return ModuleSection(
       label: l.embassyProposeTitle,
-      trailing: TextLinkButton(
-        label: embassyText(context, 'Kapat', 'Close'),
-        onPressed: () => widget.formOpen.value = false,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          EmbassyField(
-            controller: _proposePeer,
-            label: l.embassyPeerAddressLabel,
-            errorText: _peerError,
-            enabled: !_proposing,
-          ),
-          const Gap(AppSpacing.x12),
-          ValueListenableBuilder<TextEditingValue>(
-            valueListenable: _proposePeer,
-            builder: (context, value, _) {
-              final peer = value.text.trim();
-              final checked = peer.isNotEmpty && peer == _checkedPeer;
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextLinkButton(
-                    label: embassyText(
-                      context,
-                      'Paylaşılabilir araçları ve kota desteğini kontrol et',
-                      'Check available tools and quota support',
-                    ),
-                    onPressed: _checking || _proposing ? null : _checkPeer,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            LayoutBuilder(
+              builder: (context, box) {
+                final stacked = AppBreakpoints.isMobile(
+                  box.maxWidth / MediaQuery.textScalerOf(context).scale(1),
+                );
+                final peerField = EmbassyField(
+                  controller: _proposePeer,
+                  label: l.embassyPeerAddressLabel,
+                  errorText: _peerError,
+                  enabled: !_proposing,
+                );
+                final checkButton = SecondaryButton(
+                  label: embassyText(
+                    context,
+                    'Araçları ve kotayı kontrol et',
+                    'Check tools & quota',
                   ),
-                  if (checked && _capabilities?['link_scope_v2'] == true) ...[
-                    Wrap(
-                      spacing: AppSpacing.x8,
-                      children: [
-                        for (final tool
-                            in (_capabilities?['tools'] as List? ?? [])
-                                .whereType<String>())
-                          ActionChip(
-                            label: Text(tool),
-                            onPressed: () {
-                              final list =
-                                  parseScopeList(_proposeTools.text).tools;
-                              _proposeTools.text = {...list, tool}.join('\n');
-                            },
-                          ),
-                      ],
-                    ),
-                    LinkTermsEditor(key: _termsKey),
-                  ] else if (checked)
-                    InlineNote(
-                      embassyText(
-                        context,
-                        'Koşullu bağlantı desteği doğrulanamadı. Yalnızca araç listesi gönderilebilir.',
-                        'Could not verify support for conditions. Only a tool list can be sent.',
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
-          EmbassyScopeField(
-            controller: _proposeTools,
-            errorText: _toolsError,
-            enabled: !_proposing,
-          ),
-          const Gap(AppSpacing.x12),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: PrimaryButton(
-              label: l.embassyPropose,
-              isLoading: _proposing,
-              onPressed: _proposing ? null : _proposeLink,
+                  icon: LineIconGlyph.search,
+                  isLoading: _checking,
+                  onPressed: _checking || _proposing ? null : _checkPeer,
+                );
+                if (stacked) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      peerField,
+                      const Gap(AppSpacing.x8),
+                      checkButton,
+                    ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: peerField),
+                    const Gap(AppSpacing.x12),
+                    checkButton,
+                  ],
+                );
+              },
             ),
-          ),
-        ],
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _proposePeer,
+              builder: (context, value, _) {
+                final peer = value.text.trim();
+                final checked = peer.isNotEmpty && peer == _checkedPeer;
+                if (!checked) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.x12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (_capabilities?['link_scope_v2'] == true) ...[
+                        Wrap(
+                          spacing: AppSpacing.x8,
+                          runSpacing: AppSpacing.x6,
+                          children: [
+                            for (final tool
+                                in (_capabilities?['tools'] as List? ?? [])
+                                    .whereType<String>())
+                              ActionChip(
+                                label: Text(tool),
+                                onPressed: () {
+                                  final list =
+                                      parseScopeList(_proposeTools.text).tools;
+                                  _proposeTools.text =
+                                      {...list, tool}.join('\n');
+                                },
+                              ),
+                          ],
+                        ),
+                        LinkTermsEditor(key: _termsKey),
+                      ] else
+                        InlineNote(
+                          embassyText(
+                            context,
+                            'Koşullu bağlantı desteği doğrulanamadı. Yalnızca araç listesi gönderilebilir.',
+                            'Could not verify support for conditions. Only a tool list can be sent.',
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
+            const Gap(AppSpacing.x12),
+            EmbassyScopeField(
+              controller: _proposeTools,
+              errorText: _toolsError,
+              enabled: !_proposing,
+            ),
+            const Gap(AppSpacing.x12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: PrimaryButton(
+                label: l.embassyPropose,
+                isLoading: _proposing,
+                onPressed: _proposing ? null : _proposeLink,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -442,14 +470,7 @@ class _NodeToolLinksSectionState extends State<NodeToolLinksSection> {
     final self = view?.self ?? '';
     return SliverMainAxisGroup(
       slivers: [
-        if (isOperator)
-          SliverToBoxAdapter(
-            child: ValueListenableBuilder<bool>(
-              valueListenable: widget.formOpen,
-              builder: (context, open, _) =>
-                  open ? _proposeSection(context) : const SizedBox.shrink(),
-            ),
-          ),
+        if (isOperator) SliverToBoxAdapter(child: _proposeSection(context)),
         SliverToBoxAdapter(
           child: ModuleSection(
             label: l.embassyLjTabLinks,
@@ -507,15 +528,7 @@ class _NodeToolLinksSectionState extends State<NodeToolLinksSection> {
             ],
             placeholder: list == null
                 ? (_linksError == null ? const NodeTableSkeleton() : null)
-                : NodeTableNote(
-                    l.embassyLinksEmpty,
-                    action: isOperator
-                        ? TextLinkButton(
-                            label: l.embassyProposeTitle,
-                            onPressed: () => widget.formOpen.value = true,
-                          )
-                        : null,
-                  ),
+                : NodeTableNote(l.embassyLinksEmpty),
           ),
         ),
       ],

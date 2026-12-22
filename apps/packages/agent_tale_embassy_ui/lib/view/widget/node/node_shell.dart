@@ -256,6 +256,9 @@ class _NodeShellState extends State<NodeShell> {
     bool visible(String path) => pages.any((p) => p.path == norm(path));
     String navTarget(String path) =>
         path == '/links-jobs' ? '/links-jobs?tab=inbox' : path;
+    final homeTarget = visible('/dashboard')
+        ? '/dashboard'
+        : (pages.isNotEmpty ? navTarget(pages.first.path) : '/dashboard');
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -288,9 +291,23 @@ class _NodeShellState extends State<NodeShell> {
                           ),
                           const Gap(AppSpacing.x16),
                         ] else if (!compact) ...[
-                          Text(
-                            l.embassyNodeAppTitle,
-                            style: context.type.eyebrow,
+                          Semantics(
+                            button: true,
+                            label: nodePageLabel(context, '/dashboard'),
+                            child: AppFocusRing(
+                              radius: AppRadius.sm,
+                              onTap: () => context.goNode(homeTarget),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.x4,
+                                  vertical: AppSpacing.x4,
+                                ),
+                                child: Text(
+                                  l.embassyNodeAppTitle,
+                                  style: context.type.eyebrow,
+                                ),
+                              ),
+                            ),
                           ),
                           const Gap(AppSpacing.x16),
                         ],
@@ -449,18 +466,29 @@ class _NodeShellState extends State<NodeShell> {
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.all(AppSpacing.x20),
-                child: Row(
-                  children: [
-                    LineIcon(LineIconGlyph.shield, color: c.primary),
-                    const Gap(AppSpacing.x12),
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(brand, style: context.type.h3),
+                padding: const EdgeInsets.all(AppSpacing.x16),
+                child: Semantics(
+                  button: true,
+                  label: nodePageLabel(context, '/dashboard'),
+                  child: AppFocusRing(
+                    radius: AppRadius.sm,
+                    onTap: () => context.goNode(homeTarget),
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.x4),
+                      child: Row(
+                        children: [
+                          LineIcon(LineIconGlyph.shield, color: c.primary),
+                          const Gap(AppSpacing.x12),
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(brand, style: context.type.h3),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
               ),
               Padding(
