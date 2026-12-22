@@ -22,6 +22,9 @@ func (f *fakeDecider) DecisionRequest(_ context.Context, uid, decision, reason s
 
 func (f *fakeDecider) Decide(_ context.Context, uid string, d embassy.Decision) (embassy.Report, error) {
 	f.got = append(f.got, d)
+	if d.Decision == embassy.DecisionRejectRerun {
+		return embassy.Report{UID: "agr-2", State: embassy.StateReportPendingApproval}, f.err
+	}
 	return embassy.Report{UID: uid, State: embassy.StateReportAnchoring}, f.err
 }
 
@@ -121,6 +124,10 @@ func TestApprovalPort_AgreementDecisions(t *testing.T) {
 		"reason": "again", "signature": "0xsig", "deadline": float64(7)})
 	if err != nil || res["decision"] != embassy.DecisionRejectRerun || len(dec.got) != 1 || dec.got[0].Deadline != 7 {
 		t.Fatalf("signed: %v %v %+v", res, err, dec.got)
+	}
+	old, next := res["report"].(map[string]any), res["rerun"].(map[string]any)
+	if old["reportId"] != "agr-1" || old["state"] != "rejected" || next["reportId"] != "agr-2" || next["state"] != "pending_approval" {
+		t.Fatalf("rerun must keep the original and successor distinct: %+v", res)
 	}
 	for _, c := range []struct {
 		err  error

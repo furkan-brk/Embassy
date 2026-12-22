@@ -66,6 +66,8 @@ type Deliverer struct {
 	// error is retried with backoff.
 	Guard    func(ctx context.Context, r Report) error
 	OnTamper func(ctx context.Context, uid string, cause error)
+	// OnState runs after a persisted transition, outside the store lock.
+	OnState func(context.Context, string, ReportState)
 }
 
 // NewDeliverer wires the pump. A non-positive interval falls back to
@@ -149,7 +151,7 @@ func (d *Deliverer) deliver(ctx context.Context, r Report) error {
 	if receipt, found, err := state.Receipt(key); err != nil {
 		return err
 	} else if found {
-		return d.markDeliveredAt(r.UID, receipt.At)
+		return d.markDeliveredAt(ctx, r.UID, receipt.At)
 	}
 
 	if d.Guard != nil {
@@ -164,7 +166,7 @@ func (d *Deliverer) deliver(ctx context.Context, r Report) error {
 		r = fresh
 		if err := d.Guard(ctx, r); err != nil {
 			if errors.Is(err, ErrTamper) {
-				if uerr := d.updateExisting(r.UID, func(cur *Report) error {
+				if uerr := d.updateExisting(ctx, r.UID, func(cur *Report) error {
 					cur.State, cur.LastError = StateReportTampered, err.Error()
 					return nil
 				}); uerr != nil {
@@ -175,7 +177,7 @@ func (d *Deliverer) deliver(ctx context.Context, r Report) error {
 				}
 				return err
 			}
-			return d.markRetry(r.UID, err)
+			return d.markRetry(ctx, r.UID, err)
 		}
 	}
 	// Mark before the call, not after: if the process dies mid-request the
@@ -190,6 +192,9 @@ func (d *Deliverer) deliver(ctx context.Context, r Report) error {
 		return err
 	}
 
+	if d.OnState != nil {
+		d.OnState(ctx, r.UID, StateReportDelivering)
+	}
 	receipt, submitErr := state.Dispatch(key, func() (nodeupgrade.Receipt, error) {
 		deduped, err := d.client.SubmitReport(ctx, r)
 		status, _ := statusOf(err)
@@ -199,20 +204,20 @@ func (d *Deliverer) deliver(ctx context.Context, r Report) error {
 		return nodeupgrade.Receipt{Reference: r.UID, At: time.Now().UTC()}, err
 	})
 	if submitErr == nil {
-		return d.markDeliveredAt(r.UID, receipt.At)
+		return d.markDeliveredAt(ctx, r.UID, receipt.At)
 	}
 	if state.Dir != "" {
 		return submitErr // retain ambiguous dispatches for reconciliation
 	}
 	status, hasStatus := statusOf(submitErr)
 	if hasStatus && status >= 400 && status < 500 {
-		return d.markDead(r.UID, submitErr)
+		return d.markDead(ctx, r.UID, submitErr)
 	}
-	return d.markRetry(r.UID, submitErr)
+	return d.markRetry(ctx, r.UID, submitErr)
 }
 
-func (d *Deliverer) markDeliveredAt(uid string, at time.Time) error {
-	return d.updateExisting(uid, func(cur *Report) error {
+func (d *Deliverer) markDeliveredAt(ctx context.Context, uid string, at time.Time) error {
+	return d.updateExisting(ctx, uid, func(cur *Report) error {
 		cur.State = StateReportDelivered
 		cur.DeliveredAt = &at
 		cur.LastError = ""
@@ -220,16 +225,16 @@ func (d *Deliverer) markDeliveredAt(uid string, at time.Time) error {
 	})
 }
 
-func (d *Deliverer) markDead(uid string, cause error) error {
-	return d.updateExisting(uid, func(cur *Report) error {
+func (d *Deliverer) markDead(ctx context.Context, uid string, cause error) error {
+	return d.updateExisting(ctx, uid, func(cur *Report) error {
 		cur.State = StateReportDead
 		cur.LastError = cause.Error()
 		return nil
 	})
 }
 
-func (d *Deliverer) markRetry(uid string, cause error) error {
-	return d.updateExisting(uid, func(cur *Report) error {
+func (d *Deliverer) markRetry(ctx context.Context, uid string, cause error) error {
+	return d.updateExisting(ctx, uid, func(cur *Report) error {
 		cur.Attempts++
 		cur.LastError = cause.Error()
 		if cur.Attempts >= MaxDeliveryAttempts {
@@ -244,8 +249,18 @@ func (d *Deliverer) markRetry(uid string, cause error) error {
 
 // updateExisting swallows ErrReportNotFound: an operator deleting a report
 // mid-sweep is a legitimate outcome, not a pump failure.
-func (d *Deliverer) updateExisting(uid string, mutate func(*Report) error) error {
-	err := d.store.UpdateReport(uid, mutate)
+func (d *Deliverer) updateExisting(ctx context.Context, uid string, mutate func(*Report) error) error {
+	var state ReportState
+	err := d.store.UpdateReport(uid, func(cur *Report) error {
+		if err := mutate(cur); err != nil {
+			return err
+		}
+		state = cur.State
+		return nil
+	})
+	if err == nil && d.OnState != nil {
+		d.OnState(ctx, uid, state)
+	}
 	if errors.Is(err, ErrReportNotFound) {
 		return nil
 	}

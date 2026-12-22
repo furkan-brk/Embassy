@@ -42,6 +42,8 @@ type Projector struct {
 	// OnRoles is called after a committed owner/officer/freeze change (e.g. to
 	// invalidate a role cache). Optional.
 	OnRoles func()
+	// OnGovernance reports finalized changes for Self only, after commit and deduplication.
+	OnGovernance func(ctx context.Context, name, txHash string)
 	Now     func() time.Time
 }
 
@@ -117,6 +119,18 @@ func (p *Projector) Handle(ctx context.Context, l types.Log) error {
 	if fresh {
 		if roles && p.OnRoles != nil {
 			p.OnRoles()
+		}
+		if roles && p.OnGovernance != nil && p.Self != (common.Address{}) {
+			switch e := ev.(type) {
+			case *chain.OfficerSetEvent:
+				if e.Node == p.Self {
+					p.OnGovernance(ctx, name, l.TxHash.Hex())
+				}
+			case *chain.NodeFrozenEvent:
+				if e.Node == p.Self {
+					p.OnGovernance(ctx, name, l.TxHash.Hex())
+				}
+			}
 		}
 		if p.Bus != nil {
 			p.Bus.Publish(embassyports.ChainEvent{ChainID: p.ChainID, TxHash: strings.ToLower(l.TxHash.Hex()),

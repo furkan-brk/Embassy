@@ -114,7 +114,7 @@ func (p *embassyExecutionPort) dryRun(ctx context.Context, id uint64) (map[strin
 func (p *embassyApprovalPort) SubmitApprovalDecision(ctx context.Context, actor, reportID string, req map[string]any) (map[string]any, error) {
 	if p.decider != nil {
 		if rep, ok, err := p.store.LoadReport(reportID); err == nil && ok && rep.AgreementID != "" {
-			return p.decide(ctx, reportID, req)
+			return p.decide(ctx, rep, req)
 		}
 	}
 	decision, _ := req["decision"].(string)
@@ -181,7 +181,8 @@ func reportError(err error) error {
 
 // decide handles an agreement report decision: without a signature it
 // answers the message to sign; with one it applies the decision.
-func (p *embassyApprovalPort) decide(ctx context.Context, reportID string, req map[string]any) (map[string]any, error) {
+func (p *embassyApprovalPort) decide(ctx context.Context, original embassy.Report, req map[string]any) (map[string]any, error) {
+	reportID := original.UID
 	decision, _ := req["decision"].(string)
 	reason, _ := req["reason"].(string)
 	if rerun, _ := req["rerun"].(bool); rerun && decision == embassy.DecisionReject {
@@ -205,6 +206,11 @@ func (p *embassyApprovalPort) decide(ctx context.Context, reportID string, req m
 	out, err := p.decider.Decide(ctx, reportID, embassy.Decision{Decision: decision, Reason: reason, Deadline: deadline, Signature: sig})
 	if err != nil {
 		return nil, reportError(err)
+	}
+	if decision == embassy.DecisionRejectRerun {
+		// Decide returns the successor. The reviewed report has already been rejected.
+		original.State = embassy.StateReportRejected
+		return map[string]any{"reportId": reportID, "decision": decision, "report": reportSummary(original), "rerun": reportSummary(out)}, nil
 	}
 	return map[string]any{"reportId": reportID, "decision": decision, "report": reportSummary(out)}, nil
 }

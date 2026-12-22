@@ -302,6 +302,11 @@ func LinkTopics() []common.Hash {
 // Idempotent: an event at or before the row's last applied (block, log) is a
 // no-op, and scope rows are insert-if-absent.
 func RecordLinkEvents(db *gorm.DB, self common.Address) func(ctx context.Context, l types.Log) error {
+	return RecordLinkEventsWithNotify(db, self, nil)
+}
+
+// RecordLinkEventsWithNotify notifies the node only for newly committed link changes.
+func RecordLinkEventsWithNotify(db *gorm.DB, self common.Address, notify func(context.Context, string, string)) func(ctx context.Context, l types.Log) error {
 	return func(ctx context.Context, l types.Log) error {
 		ev, ok, err := parseLinkEvent(l)
 		if err != nil {
@@ -310,9 +315,14 @@ func RecordLinkEvents(db *gorm.DB, self common.Address) func(ctx context.Context
 		if !ok || (ev.from != self && ev.to != self) {
 			return nil
 		}
-		return db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-			return applyLinkEvent(tx, ev, l)
+		var changed bool
+		err = db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			return applyLinkEvent(tx, ev, l, &changed)
 		})
+		if err == nil && changed && notify != nil {
+			notify(ctx, ev.kind, l.TxHash.Hex())
+		}
+		return err
 	}
 }
 
@@ -376,7 +386,7 @@ func HashHex(h [32]byte) string {
 	return hex.EncodeToString(h[:])
 }
 
-func applyLinkEvent(tx *gorm.DB, ev linkEvent, l types.Log) error {
+func applyLinkEvent(tx *gorm.DB, ev linkEvent, l types.Log, changed *bool) error {
 	links := embassydb.NewLinks(tx)
 	var row models.EmbassyLink
 	found, err := links.GetForUpdate(context.Background(), ev.from.Hex(), ev.to.Hex())
@@ -416,6 +426,7 @@ func applyLinkEvent(tx *gorm.DB, ev linkEvent, l types.Log) error {
 	if err := links.Save(context.Background(), &row); err != nil {
 		return fmt.Errorf("embassy link mirror: %w", err)
 	}
+	*changed = true
 	if !writeScopes {
 		return nil
 	}
