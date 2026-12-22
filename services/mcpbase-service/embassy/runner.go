@@ -308,6 +308,7 @@ func (r *Runner) execute(ctx context.Context, a Assignment, opt runOptions) (Rep
 	if err := r.store.SaveReport(report); err != nil {
 		return report, fmt.Errorf("embassy: save run start: %w", err)
 	}
+	r.auditRun(ctx, report, "RUN_STARTED", 0)
 	report.RerunNote = opt.officerMsg
 
 	maxTurns := r.maxTurns
@@ -337,7 +338,10 @@ func (r *Runner) execute(ctx context.Context, a Assignment, opt runOptions) (Rep
 	var finalText string
 	note := ""
 	done := false
-	for turn := 0; turn < maxTurns && !done; turn++ {
+	turn := 0
+	for turn < maxTurns && !done {
+		turn++
+		r.auditRun(ctx, report, "RUN_TURN", turn)
 		resp, reason, err := r.completeRetry(runCtx, system, msgs, tools)
 		if err != nil {
 			return r.fail(ctx, report, reason, "model call failed: "+err.Error())
@@ -373,6 +377,8 @@ func (r *Runner) execute(ctx context.Context, a Assignment, opt runOptions) (Rep
 	if !done {
 		// Turn budget exhausted — one tool-less call forces a summary. The
 		// run was cut short, not broken, so it stays a success with a note.
+		turn++
+		r.auditRun(ctx, report, "RUN_TURN", turn)
 		resp, reason, err := r.completeRetry(runCtx, system, msgs, nil)
 		if err != nil {
 			return r.fail(ctx, report, reason, "model call failed after turn budget: "+err.Error())
@@ -388,6 +394,7 @@ func (r *Runner) execute(ctx context.Context, a Assignment, opt runOptions) (Rep
 	if len(violations) > 0 {
 		// One repair turn (F-EXE-07). The prompt carries paths and kinds
 		// only, never the offending values.
+		r.auditRun(ctx, report, "RUN_TURN", turn+1)
 		repaired, rerr := r.repair(runCtx, system, msgs, finalText, a, violations)
 		if rerr != nil {
 			report.Violations = violations
@@ -404,6 +411,7 @@ func (r *Runner) execute(ctx context.Context, a Assignment, opt runOptions) (Rep
 			note += "; repaired output on retry 1"
 		}
 	}
+	r.auditRun(ctx, report, "REPORT_VALIDATED", 0)
 	report.Status = StatusSuccess
 	return r.finish(ctx, report, output, a.Format, note)
 }
@@ -554,6 +562,15 @@ func (r *Runner) auditFailed(ctx context.Context, report Report) {
 	r.audit(ctx, "RUN_FAILED", map[string]string{"report_uid": report.UID, "assignment_id": fmt.Sprint(report.AssignmentID), "agreement_id": report.AgreementID, "reason": report.FailureReason})
 }
 
+// Emit identifiers and progress only. Tool arguments and model output stay in the sealed report.
+func (r *Runner) auditRun(ctx context.Context, report Report, event string, turn int) {
+	refs := map[string]string{"report_uid": report.UID, "assignment_id": fmt.Sprint(report.AssignmentID), "agreement_id": report.AgreementID, "status": string(report.State)}
+	if turn > 0 {
+		refs["turn"] = fmt.Sprint(turn)
+	}
+	r.audit(ctx, event, refs)
+}
+
 // finish stamps the terminal fields, chooses the approval state and persists.
 func (r *Runner) finish(ctx context.Context, report Report, summary, format, note string) (Report, error) {
 	report.Summary = summary
@@ -593,8 +610,11 @@ func (r *Runner) finish(ctx context.Context, report Report, summary, format, not
 	if err := r.store.SaveReport(report); err != nil {
 		return report, fmt.Errorf("embassy: save report: %w", err)
 	}
-	r.audit(ctx, "RUN_COMPLETED", map[string]string{"report_uid": report.UID, "assignment_id": fmt.Sprint(report.AssignmentID),
+	r.audit(ctx, "RUN_FINISHED", map[string]string{"report_uid": report.UID, "assignment_id": fmt.Sprint(report.AssignmentID),
 		"agreement_id": report.AgreementID, "content_hash": report.ContentHash, "trace_digest": report.TraceDigest, "state": string(report.State)})
+	if report.State == StateReportPendingApproval {
+		r.auditRun(ctx, report, "REPORT_PENDING", 0)
+	}
 	if report.State == StateReportPendingApproval && r.OnReportPending != nil {
 		pending, err := r.store.ListReports(func(x Report) bool { return x.State == StateReportPendingApproval })
 		if err == nil {

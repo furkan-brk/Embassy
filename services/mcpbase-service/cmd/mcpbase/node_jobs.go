@@ -244,7 +244,14 @@ func (n *nodeAPI) startJobs(ctx context.Context, cs *chainSetup, self common.Add
 	// node it only wakes the engine.
 	relayHandlers[embassyjobs.TopicJobSubmit] = func(context.Context, outbox.Event) error { j.kick(); return nil }
 
-	d := &chaintq.Dispatcher{Self: self, Record: chaintq.RecordJobEvents(n.db), OnLink: chaintq.RecordLinkEvents(n.db, self)}
+	onLink := chaintq.RecordLinkEventsWithNotify(n.db, self, func(ctx context.Context, kind, hash string) {
+		event := "LINK_" + strings.ToUpper(kind)
+		if kind == "grant" {
+			event = gateway.AuditEventLinkGrantSet
+		}
+		n.audit.RecordAudit(ctx, gateway.AuditEvent{EventType: event, Actor: "chain", PayloadRefs: map[string]string{"tx_hash": hash}})
+	})
+	d := &chaintq.Dispatcher{Self: self, Record: chaintq.RecordJobEvents(n.db), OnLink: onLink}
 	start, _ := strconv.ParseUint(strings.TrimSpace(os.Getenv("EMBASSY_LISTENER_START_BLOCK")), 10, 64)
 	lis, err := chaintq.NewListener(n.db, src, chaintq.ListenerConfig{Name: nodeJobsListenerName, Addresses: []common.Address{contract},
 		Topics: jobTopics(), StartBlock: start, PollEvery: 2 * time.Second,

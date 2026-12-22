@@ -152,6 +152,13 @@ func (n *nodeAPI) startFederation(ctx context.Context) error {
 		Agreements: agreements,
 		Self:       self,
 		Bus:        n.eventBus,
+		OnGovernance: func(ctx context.Context, name, txHash string) {
+			event := gateway.AuditEventOfficerSet
+			if name == "NodeFrozen" {
+				event = gateway.AuditEventNodeFrozen
+			}
+			n.audit.RecordAudit(ctx, gateway.AuditEvent{EventType: event, Actor: "registry", PayloadRefs: map[string]string{"tx_hash": txHash}})
+		},
 		OnRoles: func() {
 			if n.roleCache != nil {
 				n.roleCache.Invalidate()
@@ -189,7 +196,22 @@ func (n *nodeAPI) startFederation(ctx context.Context) error {
 		return err
 	}
 	// The relay starts once every topic handler is known.
-	relay = outbox.NewRelay(n.db, relayHandlers, embassyfed.OutboxOptions)
+	opts := embassyfed.OutboxOptions
+	opts.OnOutcome = func(topic string, id uint, state string) {
+		if topic != embassyfed.TopicPeerSend {
+			return
+		}
+		event := gateway.AuditEventDeliveryAttempt
+		switch state {
+		case models.OutboxStateDelivered:
+			event = "PEER_MESSAGE_DELIVERED"
+		case models.OutboxStateDead:
+			event = gateway.AuditEventDeliveryDead
+		}
+		n.audit.RecordAudit(context.WithoutCancel(ctx), gateway.AuditEvent{EventType: event, Actor: "peer-outbox",
+			PayloadRefs: map[string]string{"envelope_id": fmt.Sprint(id), "status": state}})
+	}
+	relay = outbox.NewRelay(n.db, relayHandlers, opts)
 	go relay.Run(ctx)
 
 	start, _ := strconv.ParseUint(strings.TrimSpace(os.Getenv("EMBASSY_LISTENER_START_BLOCK")), 10, 64)

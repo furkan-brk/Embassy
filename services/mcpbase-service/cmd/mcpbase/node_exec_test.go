@@ -93,7 +93,7 @@ func TestNodeRunner_SealedWithVaultKey(t *testing.T) {
 	}
 	audited := false
 	for _, e := range n.audit.Events() {
-		if e.EventType == "RUN_COMPLETED" && e.PayloadRefs["content_hash"] == rep.ContentHash {
+		if e.EventType == "RUN_FINISHED" && e.PayloadRefs["content_hash"] == rep.ContentHash {
 			audited = true
 		}
 	}

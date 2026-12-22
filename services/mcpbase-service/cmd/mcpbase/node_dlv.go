@@ -183,6 +183,21 @@ func (n *nodeAPI) wireDelivery(ctx context.Context, d *embassy.Deliverer, r *emb
 	guard := embassy.DeliveryGuard(guardFed{n}, n.agreementFacts)
 	d.Guard = guard
 	d.OnTamper = n.tamperAlarm
+	d.OnState = func(ctx context.Context, uid string, state embassy.ReportState) {
+		event := gateway.AuditEventDeliveryAttempt
+		switch state {
+		case embassy.StateReportDelivered:
+			event = gateway.AuditEventReportDelivered
+		case embassy.StateReportDead:
+			event = gateway.AuditEventDeliveryDead
+		case embassy.StateReportTampered:
+			event = gateway.AuditEventDeliveryBlocked
+		case embassy.StateReportApproved:
+			event = "DELIVERY_RETRY_SCHEDULED"
+		}
+		n.audit.RecordAudit(ctx, gateway.AuditEvent{EventType: event, Actor: "outbox",
+			PayloadRefs: map[string]string{"report_uid": uid, "status": string(state)}})
+	}
 	r.OnTamper = func(ctx context.Context, uid string) { n.tamperAlarm(ctx, uid, embassy.ErrTamper) }
 	remind := func(ctx context.Context, pending int) {
 		if n.push == nil {
