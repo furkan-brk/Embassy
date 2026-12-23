@@ -5,19 +5,13 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 )
 
-func TestGuildMasterStore(t *testing.T) {
+func TestGuildMasterStore(t *testing.T) { forEachDB(t, testGuildMasterStore) }
+
+func testGuildMasterStore(t *testing.T, db *gorm.DB) {
 	ctx := context.Background()
-	db, err := gorm.Open(sqlite.Open("file:guildmaster?mode=memory&cache=shared"), &gorm.Config{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := Migrate(ctx, db); err != nil {
-		t.Fatal(err)
-	}
 	g := NewGuildMaster(db)
 	const me, other = "0xAB", "0xcd"
 	p, err := g.CreateProject(ctx, me, "Stock", "Weekly report")
