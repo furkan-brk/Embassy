@@ -109,6 +109,7 @@ export 'view/widget/node/node_report_table.dart';
 export 'view/widget/node/node_run_widgets.dart';
 export 'view/widget/node/node_runner_widgets.dart';
 export 'view/widget/node/node_scope.dart';
+export 'view/widget/node/node_settings_rows.dart';
 export 'view/widget/node/node_settings_widgets.dart';
 export 'view/widget/node/node_shell.dart';
 export 'view/widget/node/node_table.dart';

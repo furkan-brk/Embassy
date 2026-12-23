@@ -7,6 +7,7 @@ import '../../../service/node/node_api_settings.dart';
 import '../embassy/embassy_shared.dart';
 import 'embassy_error_note.dart';
 import 'node_scope.dart';
+import 'node_settings_rows.dart';
 
 class NodeRegistrySettings extends StatefulWidget {
   const NodeRegistrySettings({
@@ -94,89 +95,115 @@ class _RegistrySettingsState extends State<NodeRegistrySettings> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final n = widget.identity;
+    final c = context.colors;
     final enabled = !_busy && !n.insufficientGas && !n.rotationPending;
-    return ModuleSection(
-      label: l.embassySettingsIdentity,
-      topGap: 0,
-      trailing: TextLinkButton(
-        label: l.embassyAppRefresh,
-        onPressed: widget.onRefresh,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(n.registered ? l.embassyRegistered : l.embassyNotRegistered),
-          SelectableText(n.operatorAddr, style: context.type.monoSmall),
-          const Gap(AppSpacing.x8),
-          KeyValueList(
-            adaptive: true,
-            rows: [
-              (
-                l.embassyGasTitle,
-                Text(
-                  n.balanceWei.isEmpty
-                      ? l.embassyGasBalanceUnknown
-                      : l.embassyGasBalance(formatWei(n.balanceWei)),
-                )
-              ),
-              (
-                l.embassyKeyVersionsLabel,
-                Text(l.embassyKeyVersions(n.localKeyVersion, n.keyVersion))
-              ),
-              if (n.registered) ...[
-                (l.embassyDisplayNameLabel, Text(n.displayName)),
-                (l.embassyBlobEndpointLabel, SelectableText(n.blobEndpoint)),
+    final editable = widget.canEdit && n.registered && !n.frozen;
+    Widget value(String text, {bool mono = false}) => SelectableText(
+          text.isEmpty ? '—' : text,
+          style: (mono ? context.type.mono : context.type.body).copyWith(
+            color: c.textH,
+          ),
+        );
+    Widget field(String label, String text, bool name) => NodeSettingRow(
+          label: label,
+          control: Row(
+            children: [
+              Expanded(child: value(text, mono: !name)),
+              if (editable) ...[
+                const Gap(AppSpacing.x16),
+                NodeSettingAction(
+                  label: l.embassySettingsChange,
+                  semanticLabel: '$label: ${l.embassySettingsChange}',
+                  onPressed: enabled ? () => _edit(name) : null,
+                ),
               ],
             ],
           ),
-          if (n.lowGas || n.insufficientGas)
-            InlineNote(
-              n.insufficientGas ? l.embassyGasCritical : l.embassyGasLow,
-              tone: n.insufficientGas ? NoteTone.error : NoteTone.warn,
+        );
+    final notes = <Widget>[
+      if (n.lowGas || n.insufficientGas)
+        NodeSettingNote(
+          n.insufficientGas ? l.embassyGasCritical : l.embassyGasLow,
+          color: n.insufficientGas ? c.error : c.warning,
+        ),
+      if (n.rotationPending)
+        NodeSettingNote(l.embassyPendingOnChain, color: c.info)
+      else if (n.registered && n.keyHealthy == false)
+        NodeSettingNote(l.embassyKeyMismatchTitle, color: c.error)
+      else if (_awaitingConfirmation)
+        NodeSettingNote(l.embassyPendingOnChain, color: c.info),
+      if (_error != null) EmbassyErrorNote(_error!),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        NodeSettingLead(
+          label: l.embassySettingsNodeAddress,
+          value: n.operatorAddr,
+          status: n.registered ? l.embassyRegistered : l.embassyNotRegistered,
+          statusColor: n.registered ? c.success : c.textM,
+        ),
+        for (final note in notes) ...[note, const Gap(AppSpacing.x16)],
+        NodeSettingGroup(
+          children: [
+            if (n.registered) ...[
+              field(l.embassyDisplayNameLabel, n.displayName, true),
+              field(l.embassyBlobEndpointLabel, n.blobEndpoint, false),
+            ],
+            NodeSettingRow(
+              label: l.embassyGasTitle,
+              control: value(
+                n.balanceWei.isEmpty
+                    ? l.embassyGasBalanceUnknown
+                    : l.embassyGasBalance(formatWei(n.balanceWei)),
+              ),
             ),
-          if (n.rotationPending)
-            InlineNote(l.embassyPendingOnChain, tone: NoteTone.info)
-          else if (n.registered && n.keyHealthy == false)
-            InlineNote(l.embassyKeyMismatchTitle, tone: NoteTone.error)
-          else if (_awaitingConfirmation)
-            InlineNote(l.embassyPendingOnChain, tone: NoteTone.info),
-          if (_error != null) EmbassyErrorNote(_error!),
-          if (widget.canEdit && n.registered && !n.frozen) ...[
-            const Gap(AppSpacing.x12),
-            Wrap(
-              spacing: AppSpacing.x8,
-              runSpacing: AppSpacing.x8,
-              children: [
-                SecondaryButton(
-                  label: l.embassyDisplayNameLabel,
-                  onPressed: enabled ? () => _edit(true) : null,
-                ),
-                SecondaryButton(
-                  label: l.embassyBlobEndpointLabel,
-                  onPressed: enabled ? () => _edit(false) : null,
-                ),
-              ],
-            ),
-            FormSection(
-              label: l.embassySettingsCritical,
-              child: Wrap(
-                spacing: AppSpacing.x12,
-                runSpacing: AppSpacing.x8,
-                children: [
-                  SecondaryButton(
-                    label: l.embassyRotateKey,
-                    onPressed: enabled ? _rotate : null,
-                  ),
-                  DestructiveButton(
-                    label: l.embassyDeregister,
-                    onPressed: enabled ? _leave : null,
-                  ),
-                ],
+            NodeSettingRow(
+              label: l.embassyKeyVersionsLabel,
+              control: value(
+                l.embassyKeyVersions(n.localKeyVersion, n.keyVersion),
               ),
             ),
           ],
+        ),
+        if (editable) ...[
+          const Gap(AppSpacing.x40),
+          Semantics(
+            header: true,
+            child: Text(
+              l.embassySettingsCritical,
+              style: context.type.body.copyWith(
+                color: c.textH,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const Gap(AppSpacing.x12),
+          NodeSettingGroup(
+            children: [
+              NodeSettingRow(
+                label: l.embassySettingsKeyRow,
+                description: l.embassySettingsKeyRowDesc,
+                inline: true,
+                control: NodeSettingAction(
+                  label: l.embassyRotateKey,
+                  onPressed: enabled ? _rotate : null,
+                ),
+              ),
+              NodeSettingRow(
+                label: l.embassySettingsRegistryRow,
+                description: l.embassySettingsRegistryRowDesc,
+                inline: true,
+                control: NodeSettingAction(
+                  label: l.embassyDeregister,
+                  color: c.error,
+                  onPressed: enabled ? _leave : null,
+                ),
+              ),
+            ],
+          ),
         ],
-      ),
+      ],
     );
   }
 }

@@ -95,7 +95,7 @@ class _SettingsHarness {
     requests.add(req.url.path);
     switch ('${req.method} ${req.url.path}') {
       case 'GET /api/v1/health':
-        return http.Response('{"components":{"llm":"ok"}}', 200);
+        return http.Response('{"status":"ok","llm":"ok"}', 200);
       case 'GET /api/v1/settings':
         return http.Response(jsonEncode(_settingsResponse()), 200);
       case 'PUT /api/v1/settings':
@@ -370,7 +370,7 @@ void main() {
     expect(find.textContaining('req-llm-1'), findsOneWidget);
 
     // Edit model ID and toggle Push notifications off, then save.
-    final modelField = find.widgetWithText(AppTextField, 'Model ID');
+    final modelField = find.byKey(const ValueKey('settings-field-model'));
     await t.enterText(modelField, 'llama3.1:8b');
     await t.pump();
 
@@ -380,11 +380,12 @@ void main() {
     expect(h.lastPutBody, {
       'llm': {'model': 'llama3.1:8b'},
     });
-    expect(find.text('In use now'), findsOneWidget);
-    expect(find.text('After restart'), findsOneWidget);
+    // Only the changed field names the value that is still running.
+    expect(find.text('In use now: phi-3.5-mini'), findsOneWidget);
+    expect(find.textContaining('In use now'), findsOneWidget);
     await _select(t, 'notifications');
     final pushToggle = find.descendant(
-      of: find.widgetWithText(SettingsRow, 'Push notifications'),
+      of: find.widgetWithText(NodeSettingRow, 'Push notifications'),
       matching: find.byType(ToggleSwitch),
     );
     await t.ensureVisible(pushToggle);
@@ -414,7 +415,7 @@ void main() {
     await _pumpScreen(t, h);
 
     final cloudSwitch = find.descendant(
-      of: find.widgetWithText(SettingsRow, 'Allow cloud LLM'),
+      of: find.widgetWithText(NodeSettingRow, 'Allow cloud LLM'),
       matching: find.byType(ToggleSwitch),
     );
     await t.ensureVisible(cloudSwitch);
@@ -518,7 +519,7 @@ void main() {
       find.textContaining('Provider and endpoint URL are locked'),
       findsOneWidget,
     );
-    final modelField = find.widgetWithText(AppTextField, 'Model ID');
+    final modelField = find.byKey(const ValueKey('settings-field-model'));
     await t.enterText(modelField, 'llama3.1:70b');
     await t.pump();
 
@@ -574,7 +575,7 @@ void main() {
     await _pumpScreen(t, h, tab: 'data');
     await t.tap(find.text('Add network'));
     await t.pumpAndSettle();
-    final row = find.widgetWithText(AppTextField, 'CIDR 2');
+    final row = find.byKey(const ValueKey('settings-field-cidr-2'));
     await t.enterText(row, 'invalid');
     await t.pump();
     await t.tap(find.text('Save'));
@@ -599,7 +600,10 @@ void main() {
     await _pumpScreen(t, h, size: const Size(390, 900));
     expect(find.byType(AppTextField), findsNothing);
     await _select(t, 'model');
-    await t.enterText(find.widgetWithText(AppTextField, 'Model ID'), 'temp');
+    await t.enterText(
+      find.byKey(const ValueKey('settings-field-model')),
+      'temp',
+    );
     await t.pumpAndSettle();
     expect(t.testTextInput.isVisible, isTrue);
     await t.tap(find.text('Back to Settings'));
@@ -646,7 +650,7 @@ void main() {
     addTearDown(h.dispose);
     await _pumpScreen(t, h);
     await t.enterText(
-      find.widgetWithText(AppTextField, 'Model ID'),
+      find.byKey(const ValueKey('settings-field-model')),
       'retry-model',
     );
     await t.pump();
@@ -694,6 +698,50 @@ void main() {
     expect(find.text('Active'), findsOneWidget);
     await _select(t, 'model');
     expect(find.text('Model ID'), findsOneWidget);
+  });
+
+  testWidgets('fields share one column and height; the live model leads',
+      (t) async {
+    final h = _SettingsHarness(roles: {NodeRole.operator});
+    addTearDown(h.dispose);
+    await _pumpScreen(t, h, locale: const Locale('tr'));
+    final provider = t.getRect(find.byType(AppDropdown<String>));
+    final model = t.getRect(find.byKey(const ValueKey('settings-field-model')));
+    final url = t.getRect(find.byKey(const ValueKey('settings-field-url')));
+    expect(provider.width, NodeSettingRow.controlWidth);
+    for (final field in [model, url]) {
+      expect(field.left, provider.left);
+      expect(field.width, provider.width);
+      expect(field.height, closeTo(provider.height, 1));
+    }
+    // Menu entry and section title, with the Turkish letters intact.
+    expect(find.text('Dil modeli'), findsNWidgets(2));
+    expect(find.text('DIL MODELI'), findsNothing);
+    expect(find.text('Şu anda etkin'), findsOneWidget);
+    expect(find.text('Çalışıyor'), findsOneWidget);
+  });
+
+  testWidgets('narrow rows stack and the save bar fits at large text',
+      (t) async {
+    final h = _SettingsHarness(roles: {NodeRole.operator});
+    addTearDown(h.dispose);
+    await _pumpScreen(
+      t,
+      h,
+      size: const Size(360, 900),
+      locale: const Locale('tr'),
+      tab: 'model',
+      scale: 2,
+    );
+    final field = find.byKey(const ValueKey('settings-field-model'));
+    expect(
+      t.getTopLeft(field).dy,
+      greaterThan(t.getBottomLeft(find.text('Model kimliği')).dy),
+    );
+    await t.enterText(field, 'yeni');
+    await t.pumpAndSettle();
+    expect(find.text('Kaydet'), findsOneWidget);
+    expect(t.takeException(), isNull);
   });
 
   tearDownAll(() => Timer.run(() {}));

@@ -69,7 +69,8 @@ void main() {
     await t.tap(find.byKey(const ValueKey('settings-model')));
     await t.pumpAndSettle();
     expect(router.state.uri.toString(), '/settings?tab=model');
-    expect(find.text('local'), findsOneWidget);
+    // The live model line and the editable field.
+    expect(find.text('local'), findsNWidgets(2));
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox.shrink());
   });
