@@ -10,6 +10,7 @@ enum NodeDestination {
   dashboard,
   terminal,
   lore,
+  guildMaster,
   tools,
   approvals,
   approval,
@@ -88,6 +89,7 @@ List<GoRoute> nodeRoutes({
     route('/dashboard', NodeDestination.dashboard),
     route('/terminal', NodeDestination.terminal),
     route('/lore', NodeDestination.lore),
+    route('/guild-master', NodeDestination.guildMaster),
     route('/tools', NodeDestination.tools),
     route('/approvals', NodeDestination.approvals, [
       route(':id', NodeDestination.approval),
