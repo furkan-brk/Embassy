@@ -743,6 +743,7 @@ type AuditEntry struct {
 // AuditFilter is AuditFilterDTO.
 type AuditFilter struct {
 	EventType  string    `json:"event_type,omitempty"`
+	EventTypes []string  `json:"event_types,omitempty"` // any of these; empty = all
 	Actor      string    `json:"actor,omitempty"`
 	From       time.Time `json:"from,omitempty"`
 	To         time.Time `json:"to,omitempty"`

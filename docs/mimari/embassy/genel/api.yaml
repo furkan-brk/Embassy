@@ -1275,6 +1275,56 @@ paths:
       responses:
         "200":
           description: text/event-stream
+  /api/v1/notifications:
+    get:
+      operationId: notifications_list
+      summary: Notifications of the calling wallet, newest first, derived from the audit log (last 30 days)
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+        - name: before
+          in: query
+          description: Return entries older than this id
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: Notifications, next cursor (0 = end) and unread count (capped at 100)
+  /api/v1/notifications/unread-count:
+    get:
+      operationId: notifications_unread_count
+      summary: Unread notification count of the calling wallet (capped at 100)
+      responses:
+        "200":
+          description: Unread count
+  /api/v1/notifications/{id}/read:
+    post:
+      operationId: notification_read
+      summary: Mark one notification read for the calling wallet
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: Marked read
+        "404":
+          description: Not a notification of this wallet
+  /api/v1/notifications/read-all:
+    post:
+      operationId: notifications_read_all
+      summary: Mark every current notification read for the calling wallet
+      responses:
+        "200":
+          description: Marked read
   /api/v1/devices/register:
     post:
       operationId: devices_register

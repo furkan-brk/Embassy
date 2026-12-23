@@ -17,6 +17,7 @@ import (
 // RouterConfig configures DashboardRouter (Plan §6.1, §8 F-GW-04..10).
 type RouterConfig struct {
 	Assistant        ChatModel
+	NotificationRead NotificationReadStore // nil = in memory
 	License          *nodelicense.Guard
 	RequireLivePorts bool // Refuse unwired subsystem routes in the node process.
 	RequesterOnly    bool // Local execution is intentionally disabled.
@@ -36,6 +37,7 @@ type RouterConfig struct {
 // guarded by RBACAuthorizer and ApprovalServiceGuard.
 type DashboardRouter struct {
 	assistant     ChatModel
+	notifications *notificationFeed
 	license       *nodelicense.Guard
 	livePorts     *Ports
 	requesterOnly bool
@@ -97,6 +99,7 @@ func NewDashboardRouter(cfg RouterConfig) *DashboardRouter {
 	}
 	dr := &DashboardRouter{
 		assistant:     cfg.Assistant,
+		notifications: newNotificationFeed(memAudit, cfg.NotificationRead),
 		license:       cfg.License,
 		auth:          cfg.Auth,
 		resolver:      cfg.Resolver,
@@ -1090,6 +1093,11 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 		}
 		res, err := dr.ports.Audit.ExportSigned(r.Context(), actor, body)
 		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
+
+	if strings.HasPrefix(cleanPath, "/api/v1/notifications") {
+		dr.handleNotifications(w, r, cleanPath)
 		return
 	}
 

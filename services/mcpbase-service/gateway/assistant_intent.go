@@ -28,6 +28,8 @@ var chatTopics = []struct {
 }
 var chatMutation = regexp.MustCompile(`(?i)\b(retry|resend|send|cancel|confirm|create|bind|start|trigger|save|add|remove|set|change|revoke|grant|approve|reject|accept|withdraw|download|export|update|freeze|rotate|deregister|dispute|discover|test|pair|delete|attach|import|propose|schedule|edit|connect|enable|disable|publish|archive|restore|resync)\b|yeniden dene|tekrar dene|gönder|iptal et|oluştur|çalıştır($|[ .!])|başlat|bağla($|[ .!])|\bekle|kaldır|değiştir|onayla($|[ .!,?])|reddet|kabul et|kaydet|itiraz et|güncelle|aktar|öner|talep et|kur($|[ .!])|durdur|sil($|[ .!])|dondur|yayınla|hazırla|indir|tetikle|bağlantı kur|yenile|düzenle|eşleştir|izni ver|etkinleştir|devre dışı|dene\b|sına|keşfet|arşivle|geri yükle|eşitle`)
 var chatReadOnly = regexp.MustCompile(`göster|listele|özetle|nedir|neden|kaç |nasıl|hangi |durumu|bekleyen|^(show|list|why|how|what|summarize|check|find|which|is |are |get )`)
+// A how-to question names a change without asking for it: explain, never preview.
+var chatHowTo = regexp.MustCompile(`nasıl|nereden|^how (do|does|can|could|should|would|to) |\bhow to\b|^where (do|can|is) `)
 var envelopeIDs = regexp.MustCompile(`(?:peer|report):[a-zA-Z0-9_-]+`)
 var cancelJobs = regexp.MustCompile(`^(?:cancel jobs? #?[0-9]+(?:(?:, *| and )#?[0-9]+)*|#?[0-9]+(?:(?:, *| ve )#?[0-9]+)* (?:numaralı )?iş(?:i|leri) iptal et)[.!]?$`)
 var jobIDs = regexp.MustCompile(`[0-9]+`)
@@ -48,13 +50,17 @@ func routeChat(in chatInput, tools map[string]chatRecipe) (map[string]chatRecipe
 	if len(selected) == 0 {
 		selected = tools
 	}
-	readOnly := chatReadOnly.MatchString(msg) && !chatMutation.MatchString(msg)
+	howTo := chatMutation.MatchString(msg) && chatHowTo.MatchString(msg)
+	readOnly := howTo || (chatReadOnly.MatchString(msg) && !chatMutation.MatchString(msg))
 	if readOnly {
 		for name, t := range selected {
 			if t.preview {
 				delete(selected, name)
 			}
 		}
+	}
+	if howTo {
+		return selected, nil
 	}
 	// Always resolve unambiguous list prompts against live node data before
 	// asking the model for a summary. Never ask it to reproduce opaque IDs.

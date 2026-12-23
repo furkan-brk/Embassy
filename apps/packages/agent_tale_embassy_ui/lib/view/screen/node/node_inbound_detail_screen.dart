@@ -1,5 +1,5 @@
 // Inbound report detail (F-UI-14 Adım 2, F-DLV-07/09, F-EXE-10, UC-15, UC-25):
-// - Verification badges (anchor hash, schema, on-chain receipt/dispute, Lore)
+// - Delivery path (anchor hash, schema, on-chain receipt/dispute)
 // - Officer-only verified report download (+ paginated preview)
 // - Officer-only local Lore toggle with explicit "data stays on this node" note
 // - Officer-only manual dispute with EIP-712 ManualDispute local verification.
@@ -12,8 +12,7 @@ import '../../../service/node/node_api_delivery.dart';
 import '../../../service/node/node_api_fed.dart';
 import '../../../service/node/node_event_stream.dart';
 import '../../widget/node/embassy_error_note.dart';
-import '../../widget/node/node_agreement_widgets.dart';
-import '../../widget/node/node_approval_widgets.dart';
+import '../../widget/node/node_delivery_path.dart';
 import '../../widget/node/node_delivery_widgets.dart';
 import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_role_labels.dart';
@@ -67,8 +66,9 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
       _previewing = true;
       _previewError = null;
     });
-    final res =
-        await NodeScope.of(context).session.api.previewInbound(r.reportId);
+    final res = await NodeScope.of(
+      context,
+    ).session.api.previewInbound(r.reportId);
     if (!mounted || version != _previewVersion) return;
     setState(() {
       _previewing = false;
@@ -169,8 +169,9 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
       _error = null;
       _downloadNotice = '';
     });
-    final res =
-        await NodeScope.of(context).session.api.downloadInbound(r.reportId);
+    final res = await NodeScope.of(
+      context,
+    ).session.api.downloadInbound(r.reportId);
     if (!mounted) return;
     if (!_officer || _report?.canDownload != true) {
       setState(() => _downloading = false);
@@ -191,8 +192,9 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
       _downloading = false;
       _clearContent();
       _content = dl;
-      _downloadNotice =
-          context.l10n.embassyInbDownloadReady(dl.suggestedFilename);
+      _downloadNotice = context.l10n.embassyInbDownloadReady(
+        dl.suggestedFilename,
+      );
     });
   }
 
@@ -204,10 +206,9 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
       _error = null;
       _loreNotice = '';
     });
-    final res = await NodeScope.of(context)
-        .session
-        .api
-        .setAgreementLore(r.agreementId, enabled: true);
+    final res = await NodeScope.of(
+      context,
+    ).session.api.setAgreementLore(r.agreementId, enabled: true);
     if (!mounted) return;
     if (!res.ok) {
       setState(() {
@@ -330,26 +331,11 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
 
     final isOfficer = _isOfficer(context);
     return _frame(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ModulePageHeader(
-            backLabel: widget.embedded ? null : l.embassyInbBackToList,
-            onBack: () => context.backToNodeList('/inbound', const ['status']),
-            eyebrow: widget.embedded ? '' : l.embassyNodeNavDelivery,
-            title: DeliveryItem.received(r).title(context),
-            subtitle: [
-              if (r.sender.isNotEmpty)
-                l.embassyInbSender(shortAddress(r.sender)),
-              if (r.agreementId.isNotEmpty) shortAddress(r.agreementId),
-              if (r.receivedAt != null)
-                deliveryTime(context, r.receivedAt, full: true),
-            ].join(' · '),
-            subtitleStyle: context.type.small,
-            actions: [
-              if (r.status.trim().isNotEmpty) NodeInboundStatePill(r),
-            ],
-          ),
+      child: DeliveryReader(
+        item: DeliveryItem.received(r),
+        backLabel: widget.embedded ? null : l.embassyInbBackToList,
+        onBack: () => context.backToNodeList('/inbound', const ['status']),
+        notes: [
           if (_error != null) EmbassyErrorNote(_error!),
           if (_downloadNotice.isNotEmpty)
             InlineNote(_downloadNotice, tone: NoteTone.ok),
@@ -357,173 +343,119 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
             InlineNote(_loreNotice, tone: NoteTone.ok),
           if (_disputeNotice.isNotEmpty)
             InlineNote(_disputeNotice, tone: NoteTone.warn),
-          if (!isOfficer)
-            InlineNote(l.embassyInbDownloadOfficerOnly, tone: NoteTone.info),
-          for (final v in r.violations)
-            InlineNote(
-              l.embassyRunViolation(v.kind, v.path),
-              tone: NoteTone.warn,
+        ],
+        steps: inboundDeliverySteps(
+          context,
+          r,
+          decision: isOfficer && r.canManualDispute ? _disputeForm(r) : null,
+        ),
+        report: _reportPanel(context, r, isOfficer),
+        facts: [
+          if (r.sender.isNotEmpty)
+            (l.embassyInbSenderLabel, shortAddress(r.sender)),
+          if (r.agreementId.isNotEmpty)
+            (l.embassyAgrSignAgreement, shortAddress(r.agreementId)),
+          (l.embassyAppFormatLabel, r.format.toUpperCase()),
+          if (r.receivedAt != null)
+            (
+              l.embassyInbReceivedAtLabel,
+              deliveryTime(context, r.receivedAt, full: true),
             ),
-          if (isOfficer) ...[
-            ModuleSection(
-              label: embassyText(context, 'Rapor içeriği', 'Report content'),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (!r.canDownload)
-                    InlineNote(
-                      l.embassyInbDownloadVerifiedOnly,
-                      tone: NoteTone.warn,
-                    ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: PrimaryButton(
-                      label: l.embassyInbDownloadCta,
-                      icon: LineIconGlyph.download,
-                      isLoading: _downloading,
-                      onPressed:
-                          r.canDownload && !_downloading ? _download : null,
-                    ),
-                  ),
-                  if (_previewing) const LinearProgressIndicator(),
-                  if (_previewError != null)
-                    EmbassyErrorNote(_previewError!, onRetry: _preview),
-                  if (_content != null) ...[
-                    const Gap(AppSpacing.x12),
-                    NodePaginatedContentViewer(
-                      rawContent: _content!.formattedText,
-                      format: _content!.normalizedFormat,
-                      pageSize: widget.contentPageSize,
-                    ),
-                  ],
-                ],
-              ),
+          if (r.canToggleLore)
+            (
+              'Lore',
+              r.inLore ? l.embassyInbBadgeInLore : l.embassyInbBadgeNotInLore,
             ),
-          ],
-          ModuleSection(
-            label: l.embassyAppVerificationSection,
-            child: NodeInboundVerificationBadges(report: r),
-          ),
-          if (isOfficer) ...[
-            ModuleSection(
-              label: l.embassyInbLoreSection,
-              child: NodeInboundLorePanel(
-                report: r,
-                busy: _togglingLore,
-                onToggle: _toggleLore,
-                agreementLoreEnabled: _agreementLoreEnabled,
-                enablingAgreementLore: _enablingAgreementLore,
-                onEnableAgreementLore:
-                    r.agreementId.isNotEmpty ? _enableAgreementLore : null,
-              ),
-            ),
-            ModuleSection(
-              label: l.embassyInbDisputeSection,
-              child: _buildDisputeSection(context, r),
-            ),
-          ],
-          DeliveryTechnicalDetails(
-            children: [
-              KeyValueList(
-                adaptive: true,
-                rows: [
-                  (
-                    l.embassyAppSignReport,
-                    SelectableText(r.reportId, style: context.type.monoSmall),
-                  ),
-                  if (r.agreementId.isNotEmpty)
-                    (
-                      l.embassyAgrSignAgreement,
-                      SelectableText(
-                        r.agreementId,
-                        style: context.type.monoSmall,
-                      ),
-                    ),
-                  if (r.sender.isNotEmpty)
-                    (
-                      l.embassyInbSenderLabel,
-                      SelectableText(r.sender, style: context.type.monoSmall),
-                    ),
-                  (l.embassyAppFormatLabel, Text(r.format.toUpperCase())),
-                  (
-                    l.embassyInbReceivedAtLabel,
-                    Text(nodeDate(context, r.receivedAt)),
-                  ),
-                  if (r.receivedHash.isNotEmpty)
-                    (
-                      l.embassyInbReceivedHashLabel,
-                      SelectableText(
-                        r.receivedHash,
-                        style: context.type.monoSmall,
-                      ),
-                    ),
-                  if (r.recomputedHash.isNotEmpty)
-                    (
-                      l.embassyInbRecomputedHashLabel,
-                      SelectableText(
-                        r.recomputedHash,
-                        style: context.type.monoSmall,
-                      ),
-                    ),
-                  if (r.anchoredHash.isNotEmpty)
-                    (
-                      l.embassyInbAnchoredHashLabel,
-                      SelectableText(
-                        r.anchoredHash,
-                        style: context.type.monoSmall,
-                      ),
-                    ),
-                  if (r.receiptTx.isNotEmpty)
-                    (
-                      l.embassyInbReceiptTxLabel,
-                      SelectableText(
-                        r.receiptTx,
-                        style: context.type.monoSmall,
-                      ),
-                    ),
-                  if (r.disputeTx.isNotEmpty)
-                    (
-                      l.embassyInbDisputeTxLabel,
-                      SelectableText(
-                        r.disputeTx,
-                        style: context.type.monoSmall,
-                      ),
-                    ),
-                  if (r.manualDisputeTx.isNotEmpty)
-                    (
-                      l.embassyInbManualDisputeTxLabel,
-                      SelectableText(
-                        r.manualDisputeTx,
-                        style: context.type.monoSmall,
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          ),
+        ],
+        technical: [
+          (l.embassyAppSignReport, r.reportId),
+          (l.embassyAgrSignAgreement, r.agreementId),
+          (l.embassyInbSenderLabel, r.sender),
+          (l.embassyInbReceivedHashLabel, r.receivedHash),
+          (l.embassyInbRecomputedHashLabel, r.recomputedHash),
+          (l.embassyInbAnchoredHashLabel, r.anchoredHash),
+          (l.embassyInbReceiptTxLabel, r.receiptTx),
+          (l.embassyInbDisputeTxLabel, r.disputeTx),
+          (l.embassyInbManualDisputeTxLabel, r.manualDisputeTx),
         ],
       ),
     );
   }
 
-  Widget _buildDisputeSection(BuildContext context, NodeInboundReport r) {
+  Widget _reportPanel(
+    BuildContext context,
+    NodeInboundReport r,
+    bool isOfficer,
+  ) {
     final l = context.l10n;
-    if (r.isDisputed || r.hasManualDispute) {
-      return InlineNote(l.embassyInbDisputeAlreadyFinal, tone: NoteTone.error);
+    String t(String tr, String en) => embassyText(context, tr, en);
+    Widget small(String text) => Padding(
+          padding: const EdgeInsets.only(top: AppSpacing.x8),
+          child: Text(text, style: context.type.small),
+        );
+    if (!isOfficer) {
+      return DeliveryReport(children: [small(l.embassyInbDownloadOfficerOnly)]);
     }
-    if (!r.canManualDispute) {
-      return InlineNote(l.embassyInbDisputeCleanInfo, tone: NoteTone.info);
+    if (!r.canDownload) {
+      return DeliveryReport(
+        children: [small(l.embassyInbDownloadVerifiedOnly)],
+      );
     }
+    // Lore must be allowed on the agreement before a report can be added.
+    final loreOff = _agreementLoreEnabled == false && !r.inLore;
+    return DeliveryReport(
+      pageSize: widget.contentPageSize,
+      content: _content,
+      actions: [
+        if (!loreOff)
+          TextLinkButton(
+            label: r.inLore
+                ? t('Lore’dan çıkar', 'Remove from Lore')
+                : t('Lore’a ekle', 'Add to Lore'),
+            onPressed: _togglingLore ? null : () => _toggleLore(!r.inLore),
+          ),
+        PrimaryButton(
+          label: l.embassyInbDownloadCta,
+          icon: LineIconGlyph.download,
+          isLoading: _downloading,
+          onPressed: _downloading ? null : _download,
+        ),
+      ],
+      children: [
+        small(l.embassyInbLoreDataStaysNote),
+        if (loreOff) small(l.embassyInbLoreAgreementDisabled),
+        if (loreOff && r.agreementId.isNotEmpty)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextLinkButton(
+              label: l.embassyInbLoreEnableAgreementCta,
+              onPressed: _enablingAgreementLore ? null : _enableAgreementLore,
+            ),
+          ),
+        if (_previewing)
+          const Padding(
+            padding: EdgeInsets.only(top: AppSpacing.x16),
+            child: Center(child: AppSpinner()),
+          ),
+        if (_previewError != null)
+          EmbassyErrorNote(_previewError!, onRetry: _preview),
+      ],
+    );
+  }
+
+  Widget _disputeForm(NodeInboundReport r) {
+    final l = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (r.receiptTx.isEmpty) ...[
-          InlineNote(l.embassyInbDisputeReceiptHint, tone: NoteTone.warn),
+          Text(l.embassyInbDisputeReceiptHint, style: context.type.small),
           const Gap(AppSpacing.x8),
         ],
         AppTextField(
           controller: _reason,
           label: l.embassyInbDisputeReasonLabel,
+          errorText: _reasonHint.isEmpty ? null : _reasonHint,
           maxLines: 3,
           minLines: 1,
           enabled: !_disputing,
@@ -531,10 +463,6 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
             if (_reasonHint.isNotEmpty) setState(() => _reasonHint = '');
           },
         ),
-        if (_reasonHint.isNotEmpty) ...[
-          const Gap(AppSpacing.x8),
-          InlineNote(_reasonHint, tone: NoteTone.warn),
-        ],
         const Gap(AppSpacing.x12),
         Align(
           alignment: Alignment.centerLeft,

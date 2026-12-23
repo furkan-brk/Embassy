@@ -88,7 +88,7 @@ void main() {
       expect(find.text('Düğüm hazır.'), findsOneWidget);
       await t.enterText(
         find.descendant(
-          of: find.byType(ChatComposer),
+          of: find.byType(ShellAssistantComposer),
           matching: find.byType(EditableText),
         ),
         'Son denetim?',

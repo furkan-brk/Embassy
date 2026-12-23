@@ -23,6 +23,7 @@ dependencies:
     path: ../packages/agent_tale_embassy_ui
 
 dev_dependencies:
+  go_router: ^14.2.0
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0

@@ -9,6 +9,8 @@ import '../../../service/node/node_api_delivery.dart';
 import 'embassy_error_note.dart';
 import 'node_chat_actions.dart';
 import 'node_chat_editor.dart';
+import 'node_chat_result.dart';
+import 'node_design.dart';
 import 'node_link_terms.dart';
 import 'node_role_labels.dart';
 import 'node_scope.dart';
@@ -245,207 +247,252 @@ class _NodeChatState extends State<NodeChat> {
     if (mounted) update(() => busy = false);
   }
 
+  /// The shared assistant column on the node's own palette instead of the
+  /// platform's dark shell.
+  ThemeData _columnTheme(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = context.colors;
+    return theme.copyWith(
+      extensions: [
+        for (final x in theme.extensions.values)
+          if (x is! AppColors) x,
+        c.copyWith(
+          shellBg: c.surface,
+          shellRaised: c.card,
+          shellHairline: c.borderStrong,
+          shellHover: c.card2,
+          shellAccent: c.primaryText,
+          onShell: c.textH,
+          onShellMuted: c.textM,
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = NodeScope.of(context).session;
     final c = context.colors;
-    final l = context.l10n;
-    return Material(
-      color: c.surface,
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border(left: BorderSide(color: c.hairline)),
-        ),
-        padding: const EdgeInsets.all(AppSpacing.x12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(l.assistantTitle, style: context.type.h3),
-                ),
-                AppIconButton(
-                  icon: LineIconGlyph.close,
-                  tooltip: l.commonClose,
-                  onPressed: () {
-                    FocusScope.of(context).unfocus();
-                    widget.onClose();
-                  },
-                ),
-              ],
-            ),
-            Text(s.api.baseUrl, style: context.type.monoSmall),
-            Text(
-              [
-                shortAddress(s.address ?? ''),
-                nodeRolesLabel(context, s.roles),
-              ].join(' · '),
-              style: context.type.small,
-            ),
-            const Divider(),
-            if (!s.signedIn)
-              Text(l.embassyNodeLoginTitle)
-            else ...[
-              Expanded(
-                child: ListView(
-                  controller: scroll,
-                  primary: false,
-                  children: [
-                    if (messages.isEmpty) ...[
-                      Text(
-                        t(
-                          'Bu düğümde ne yapmak istersiniz?',
-                          'What would you like to do on this node?',
-                        ),
-                        style: context.type.body,
-                      ),
-                      const Gap(AppSpacing.x12),
-                      for (final prompt in [
-                        t('Düğümün durumunu göster', 'Show node health'),
-                        if (s.has(NodeRole.operator) || s.has(NodeRole.officer))
-                          t(
-                            'Bekleyen işleri listele',
-                            'List pending jobs',
+    final signedIn = s.signedIn;
+    return Theme(
+      data: _columnTheme(context),
+      child: Material(
+        color: c.surface,
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            border: Border(left: BorderSide(color: c.hairline)),
+          ),
+          child: LayoutBuilder(
+            builder: (context, box) => ShellAssistantColumn(
+              open: true,
+              openWidth: box.maxWidth,
+              onToggle: () {
+                FocusScope.of(context).unfocus();
+                widget.onClose();
+              },
+              body: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.x24,
+                      0,
+                      AppSpacing.x24,
+                      AppSpacing.x12,
+                    ),
+                    child: Text(
+                      [
+                        Uri.tryParse(s.api.baseUrl)?.host ?? s.api.baseUrl,
+                        nodeRolesLabel(context, s.roles),
+                      ].where((e) => e.isNotEmpty).join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.type.small,
+                    ),
+                  ),
+                  const HairlineRule(),
+                  Expanded(
+                    child: signedIn
+                        ? _conversation(context, box.maxWidth)
+                        : Padding(
+                            padding: const EdgeInsets.all(AppSpacing.x24),
+                            child: Text(context.l10n.embassyNodeLoginTitle),
                           ),
-                        if (s.has(NodeRole.officer))
-                          t(
-                            'Onay bekleyen raporları göster',
-                            'Show reports awaiting approval',
-                          ),
-                        t(
-                          'Son denetim kayıtlarını özetle',
-                          'Summarize recent audit entries',
-                        ),
-                      ])
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: TextLinkButton(
-                            label: prompt,
-                            onPressed: () => send(prompt),
-                          ),
-                        ),
-                      Text(
-                        t(
-                          'Parola, anahtar veya imza paylaşmayın.',
-                          'Never share passwords, keys or signatures.',
-                        ),
-                        style: context.type.small,
-                      ),
-                    ],
-                    for (final m in messages) ...[
-                      if (m.text.isNotEmpty)
-                        ChatBubble(
-                          role: m.user ? ChatRole.user : ChatRole.agent,
-                          widthFactor: 0.98,
-                          child: SelectableText(m.text),
-                        ),
-                      for (final row in m.results)
-                        ExpansionTile(
-                          tilePadding: EdgeInsets.zero,
-                          title: Text(
-                            chatLabel(context, row['name'] as String),
-                            style: context.type.small,
-                          ),
-                          children: [
-                            SelectableText(
-                              row['data'] is String
-                                  ? row['data'] as String
-                                  : const JsonEncoder.withIndent('  ')
-                                      .convert(row['data']),
-                              style: context.type.monoSmall,
-                            ),
-                          ],
-                        ),
-                      const Gap(AppSpacing.x12),
-                    ],
-                    if (busy)
-                      Semantics(
-                        liveRegion: true,
-                        child: const LinearProgressIndicator(),
-                      ),
-                    if (error != null) EmbassyErrorNote(error!),
-                    if (plan.isNotEmpty) ...[
-                      Text(
-                        t('Onay bekliyor', 'Awaiting your approval'),
-                        style: context.type.label,
-                      ),
-                      SelectableText(
-                        [s.api.baseUrl, s.address ?? ''].join('\n'),
-                        style: context.type.monoSmall,
-                      ),
-                      for (final (i, a) in plan.indexed) ...[
-                        const Divider(),
-                        Text(
-                          ['${i + 1}.', a.title(context)].join(' '),
-                          style: context.type.label,
-                        ),
-                        for (final entry in a.args.entries)
-                          SelectableText(
-                            [entry.key, jsonEncode(entry.value)].join(' · '),
-                            style: context.type.monoSmall,
-                          ),
-                        Wrap(
-                          children: [
-                            TextLinkButton(
-                              label: t('Düzenle', 'Edit'),
-                              onPressed: busy ? null : () => edit(i),
-                            ),
-                            if (plan.length > 1)
-                              TextLinkButton(
-                                label: t('Çıkar', 'Remove'),
-                                onPressed: busy
-                                    ? null
-                                    : () => update(() => plan.removeAt(i)),
-                              ),
-                          ],
-                        ),
-                      ],
-                      const Gap(AppSpacing.x12),
-                      PrimaryButton(
-                        label: t('Onayla ve uygula', 'Confirm and apply'),
-                        onPressed: busy ? null : confirm,
-                      ),
-                      Wrap(
-                        children: [
-                          TextLinkButton(
-                            label: t('Vazgeç', 'Cancel'),
-                            onPressed: busy
-                                ? null
-                                : () => update(() {
-                                      plan = [];
-                                      append(
-                                        t(
-                                          'Öneri iptal edildi.',
-                                          'Proposal cancelled.',
-                                        ),
-                                      );
-                                    }),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
+                  ),
+                ],
               ),
-              if (plan.length < 20)
-                TextLinkButton(
+              composer: signedIn ? _composer(context) : null,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _composer(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const HairlineRule(),
+          ShellAssistantComposer(controller: input, onSend: send, busy: busy),
+          if (plan.length < 20)
+            Padding(
+              padding: const EdgeInsets.only(
+                left: AppSpacing.x16,
+                bottom: AppSpacing.x12,
+              ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: TextLinkButton(
+                  flush: true,
                   label: plan.isEmpty
                       ? t('Tüm işlemler', 'All actions')
                       : t('Adım ekle', 'Add step'),
                   onPressed: busy ? null : edit,
                 ),
-              ChatComposer(
-                controller: input,
-                onSend: send,
-                hint: l.assistantInputHint,
-                sendLabel: l.commonSend,
-                busy: busy,
-                enabled: !busy,
               ),
-            ],
-          ],
+            ),
+        ],
+      );
+
+  Widget _conversation(BuildContext context, double width) {
+    final bubble = width - AppSpacing.x48 - AppSpacing.x24;
+    return ListView(
+      controller: scroll,
+      primary: false,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.x24,
+        vertical: AppSpacing.x16,
+      ),
+      children: [
+        if (messages.isEmpty) ..._empty(context),
+        for (final m in messages) ...[
+          if (m.text.isNotEmpty)
+            ChatBubble(
+              role: m.user ? ChatRole.user : ChatRole.agent,
+              maxWidth: bubble,
+              child: SelectableText(m.text, style: context.type.body),
+            ),
+          for (final row in m.results)
+            NodeChatResult(name: row['name'] as String, data: row['data']),
+          const Gap(AppSpacing.x12),
+        ],
+        if (busy)
+          Semantics(
+            liveRegion: true,
+            label: t('Dungeon Master yazıyor', 'Dungeon Master is typing'),
+            child: const ChatBubble(role: ChatRole.agent, child: TypingDots()),
+          ),
+        if (error != null) EmbassyErrorNote(error!),
+        if (plan.isNotEmpty) _proposal(context),
+      ],
+    );
+  }
+
+  List<Widget> _empty(BuildContext context) {
+    final s = NodeScope.of(context).session;
+    final operates = s.has(NodeRole.operator) || s.has(NodeRole.officer);
+    return [
+      Text(
+        t(
+          'Bu düğümde ne yapmak istersiniz?',
+          'What would you like to do on this node?',
         ),
+        style: context.type.h3,
+      ),
+      const Gap(AppSpacing.x12),
+      for (final prompt in [
+        t('Düğümün durumunu göster', 'Show node health'),
+        if (operates) t('Bekleyen işleri listele', 'List pending jobs'),
+        if (s.has(NodeRole.officer))
+          t(
+            'Onay bekleyen raporları göster',
+            'Show reports awaiting approval',
+          ),
+        t('Son denetim kayıtlarını özetle', 'Summarize recent audit entries'),
+      ])
+        ListRow(
+          onTap: () => send(prompt),
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.x12),
+          child: Text(prompt, style: context.type.body),
+        ),
+      const Gap(AppSpacing.x16),
+      Text(
+        t(
+          'Parola, anahtar veya imza paylaşmayın.',
+          'Never share passwords, keys or signatures.',
+        ),
+        style: context.type.small,
+      ),
+    ];
+  }
+
+  /// Nothing runs until this is confirmed, so it names the node and wallet it
+  /// will act with.
+  Widget _proposal(BuildContext context) {
+    final s = NodeScope.of(context).session;
+    return NodePanel(
+      padding: AppSpacing.x16,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            t('Onayınızı bekliyor', 'Awaiting your approval'),
+            style: context.type.body.copyWith(
+              color: context.colors.textH,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const Gap(AppSpacing.x4),
+          SelectableText(
+            [s.api.baseUrl, shortAddress(s.address ?? '')].join('\n'),
+            style: context.type.small,
+          ),
+          for (final (i, a) in plan.indexed) ...[
+            const Gap(AppSpacing.x12),
+            const HairlineRule(),
+            const Gap(AppSpacing.x12),
+            Text(
+              plan.length == 1
+                  ? a.title(context)
+                  : ['${i + 1}.', a.title(context)].join(' '),
+              style: context.type.body.copyWith(
+                color: context.colors.textH,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            NodeChatFields(a.args, full: true),
+            Wrap(
+              children: [
+                TextLinkButton(
+                  flush: true,
+                  label: t('Düzenle', 'Edit'),
+                  onPressed: busy ? null : () => edit(i),
+                ),
+                if (plan.length > 1)
+                  TextLinkButton(
+                    label: t('Çıkar', 'Remove'),
+                    onPressed:
+                        busy ? null : () => update(() => plan.removeAt(i)),
+                  ),
+              ],
+            ),
+          ],
+          const Gap(AppSpacing.x12),
+          PrimaryButton(
+            label: t('Onayla ve uygula', 'Confirm and apply'),
+            onPressed: busy ? null : confirm,
+          ),
+          TextLinkButton(
+            label: t('Vazgeç', 'Cancel'),
+            onPressed: busy
+                ? null
+                : () => update(() {
+                      plan = [];
+                      append(t('Öneri iptal edildi.', 'Proposal cancelled.'));
+                    }),
+          ),
+        ],
       ),
     );
   }

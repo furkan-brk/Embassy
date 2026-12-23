@@ -12,6 +12,7 @@ import '../../../model/node/node_delivery_models.dart';
 import '../../../model/node/node_models.dart';
 import '../../../service/node/node_api_delivery.dart';
 import '../../widget/node/embassy_error_note.dart';
+import '../../widget/node/node_delivery_path.dart';
 import '../../widget/node/node_delivery_widgets.dart';
 import '../../widget/node/node_design.dart';
 import '../../widget/node/node_link_terms.dart';
@@ -653,8 +654,19 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
                             : SingleChildScrollView(
                                 key: ValueKey('reader-$_tab-${item.id}'),
                                 primary: false,
-                                padding: const EdgeInsets.all(AppSpacing.x24),
-                                child: _reader(context, item, canRetry),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.x32,
+                                  vertical: AppSpacing.x28,
+                                ),
+                                child: Align(
+                                  alignment: Alignment.topLeft,
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxWidth: AppSizing.chatColumnMax,
+                                    ),
+                                    child: _reader(context, item, canRetry),
+                                  ),
+                                ),
                               ),
                       ),
                     ],

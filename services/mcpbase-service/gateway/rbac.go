@@ -501,6 +501,10 @@ var DefaultRouteMatrix = []RoutePermission{
 	{Method: http.MethodPost, Pattern: "/api/v1/audit/verify", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleAuditor}},
 	{Method: http.MethodPost, Pattern: "/api/v1/audit/export", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleAuditor}},
 	{Method: http.MethodGet, Pattern: "/api/v1/events", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
+	{Method: http.MethodGet, Pattern: "/api/v1/notifications", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
+	{Method: http.MethodGet, Pattern: "/api/v1/notifications/unread-count", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
+	{Method: http.MethodPost, Pattern: "/api/v1/notifications/{id}/read", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
+	{Method: http.MethodPost, Pattern: "/api/v1/notifications/read-all", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
 
 	// PUSH & PAIRED MOBILE DEVICES (F-GW-10, F-MOB-01..02)
 	{Method: http.MethodPost, Pattern: "/api/v1/devices/register", AllowedRoles: []Role{RoleOfficer}},
@@ -635,7 +639,7 @@ func (a *RBACAuthorizer) Wrap(next http.Handler) http.Handler {
 			return
 		}
 
-		if cleanPath == chatPath {
+		if cleanPath == chatPath || strings.HasPrefix(cleanPath, "/api/v1/notifications") {
 			r = r.WithContext(context.WithValue(r.Context(), chatRolesKey{}, activeRoles))
 		}
 		next.ServeHTTP(w, r)
