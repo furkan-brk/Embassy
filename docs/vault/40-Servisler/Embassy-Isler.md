@@ -28,6 +28,8 @@ Düğümde bağımsız panel `apps/embassy` ile derlenir. Cüzdan oturumu için 
 
 `/settings` ve `/embassy/settings` aynı ekranı açar. `tab` değeri `model`, `data`, `notifications`, `identity`, `roles` veya `devices` olabilir. Dar alanda parametresiz adres bölüm listesini, geniş alanda dil modelini açar. Yetki yönetiminden dönüş `?tab=roles` bölümünedir.
 
+Bölümler `node_settings_rows.dart` satırlarıyla kurulur: solda ad ve açıklama, sağda 360 piksellik alan; dar ekranda alan adın altına iner. Bölüm başlığının altında çalışan model ve sağlık durumu yazar. Yeniden başlatma bekleyen alanın altında hâlâ kullanılan değer görünür.
+
 `NodeSettingsDraft` tek bölümün değişikliklerini tutar. Operator, `PUT /api/v1/settings` ile yalnız değişen alanları yazar. Owner yapılandırmayı okuyabilir. Düğüm yeniden başladığında `savedOverrides` diskte kalır. Panel bekleyen değişiklikleri bulmak için kayıtlı değerleri çalışan ayarlarla karşılaştırır. Kimlik, yetki ve cihaz işlemlerinin kendi istekleri ve onayları vardır.
 
 ## Düğümde bekleyen iş onayları

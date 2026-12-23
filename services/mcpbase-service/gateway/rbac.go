@@ -376,6 +376,16 @@ type RoutePermission struct {
 // directly over this table for every role.
 var DefaultRouteMatrix = []RoutePermission{
 	{Method: http.MethodPost, Pattern: "/api/v1/assistant/chat", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
+	// Guild Master: each wallet only reaches its own conversations.
+	{Method: http.MethodGet, Pattern: "/api/v1/guild-master/sessions", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
+	{Method: http.MethodGet, Pattern: "/api/v1/guild-master/sessions/{id}", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
+	{Method: http.MethodPatch, Pattern: "/api/v1/guild-master/sessions/{id}", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
+	{Method: http.MethodDelete, Pattern: "/api/v1/guild-master/sessions/{id}", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
+	{Method: http.MethodPost, Pattern: "/api/v1/guild-master/turns", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
+	{Method: http.MethodGet, Pattern: "/api/v1/guild-master/projects", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
+	{Method: http.MethodPost, Pattern: "/api/v1/guild-master/projects", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
+	{Method: http.MethodPatch, Pattern: "/api/v1/guild-master/projects/{id}", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
+	{Method: http.MethodDelete, Pattern: "/api/v1/guild-master/projects/{id}", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
 	// AUTH (§6.1)
 	{Method: http.MethodPost, Pattern: "/api/v1/auth/nonce", Public: true},
 	{Method: http.MethodPost, Pattern: "/api/v1/auth/verify", Public: true},

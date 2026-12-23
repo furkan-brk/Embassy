@@ -402,7 +402,7 @@ void main() {
       );
 
       // Clicking the top-left Embassy logo/brand returns to Overview (/dashboard).
-      await t.tap(find.text('Embassy'));
+      await t.tap(find.byType(BrandWordmark));
       await _frames(t);
       expect(
         router.routeInformationProvider.value.uri.toString(),

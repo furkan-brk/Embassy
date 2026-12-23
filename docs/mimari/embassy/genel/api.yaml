@@ -1275,6 +1275,166 @@ paths:
       responses:
         "200":
           description: text/event-stream
+  /api/v1/guild-master/sessions:
+    get:
+      operationId: guild_master_sessions
+      summary: Conversations of the calling wallet and whether a chat model is available
+      responses:
+        "200":
+          description: OK
+  /api/v1/guild-master/sessions/{id}:
+    get:
+      operationId: guild_master_session
+      summary: One conversation with its messages and suggested team
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer, format: int64}
+      responses:
+        "200":
+          description: OK
+        "404":
+          description: No such record for this wallet
+    patch:
+      operationId: guild_master_session_update
+      summary: Rename, pin or move a conversation (project_id 0 = no project)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                title: {type: string, maxLength: 120}
+                pinned: {type: boolean}
+                project_id: {type: integer, format: int64}
+      responses:
+        "200":
+          description: OK
+        "400":
+          description: Invalid field or text that looks like a credential
+        "404":
+          description: No such record for this wallet
+    delete:
+      operationId: guild_master_session_delete
+      summary: Delete a conversation and its messages
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer, format: int64}
+      responses:
+        "200":
+          description: OK
+        "404":
+          description: No such record for this wallet
+  /api/v1/guild-master/turns:
+    post:
+      operationId: guild_master_turn
+      summary: Send one message; the local model answers with a question, a team and plan, or team replies. Nothing runs on the node
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [message]
+              properties:
+                session_id: {type: integer, format: int64, description: 0 or absent starts a conversation}
+                project_id: {type: integer, format: int64}
+                message: {type: string, maxLength: 2000}
+                target: {type: string, enum: ["", team, wizard, strategist, oracle, guardian, artisan, bard, scholar, merchant]}
+      responses:
+        "200":
+          description: OK
+        "400":
+          description: Invalid field or text that looks like a credential
+        "404":
+          description: No such record for this wallet
+        "409":
+          description: Per-wallet limit reached
+        "429":
+          description: A turn of this wallet is still running
+        "502":
+          description: The model gave no usable answer
+        "503":
+          description: No chat model or no database on this node
+  /api/v1/guild-master/projects:
+    get:
+      operationId: guild_master_projects
+      summary: Projects of the calling wallet
+      responses:
+        "200":
+          description: OK
+    post:
+      operationId: guild_master_project_create
+      summary: Create a project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: {type: string, maxLength: 120}
+                description: {type: string, maxLength: 1000, description: Instructions given to the model}
+      responses:
+        "200":
+          description: OK
+        "400":
+          description: Invalid field or text that looks like a credential
+        "409":
+          description: Per-wallet limit reached
+  /api/v1/guild-master/projects/{id}:
+    patch:
+      operationId: guild_master_project_update
+      summary: Replace a project name and instructions
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: {type: string, maxLength: 120}
+                description: {type: string, maxLength: 1000, description: Instructions given to the model}
+      responses:
+        "200":
+          description: OK
+        "400":
+          description: Invalid field or text that looks like a credential
+        "404":
+          description: No such record for this wallet
+    delete:
+      operationId: guild_master_project_delete
+      summary: Delete a project and keep its conversations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer, format: int64}
+      responses:
+        "200":
+          description: OK
+        "404":
+          description: No such record for this wallet
   /api/v1/notifications:
     get:
       operationId: notifications_list
