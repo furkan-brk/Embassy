@@ -854,28 +854,27 @@ void main() {
       expect(find.text('wms/stock_read'), findsOneWidget);
       expect(find.text('erp/sku_lookup'), findsOneWidget);
 
-      // Propose link form is permanently visible, compact, and has no Close/duplicate toggle buttons.
+      // Removing a link is a quiet action behind a confirmation.
+      expect(find.widgetWithText(TextLinkButton, 'Revoke'), findsOneWidget);
+      expect(find.widgetWithText(DestructiveButton, 'Revoke'), findsNothing);
+
+      // The propose form opens from the page's button.
+      expect(
+        find.widgetWithText(PrimaryButton, 'Propose link'),
+        findsNothing,
+      );
+      await t.tap(find.widgetWithText(PrimaryButton, 'Propose a link'));
+      await _frames(t);
       expect(
         find.widgetWithText(PrimaryButton, 'Propose link'),
         findsOneWidget,
       );
-      expect(
-        find.widgetWithText(PrimaryButton, 'Propose a link'),
-        findsNothing,
-      );
-      expect(
-        find.widgetWithText(SecondaryButton, 'Propose a link'),
-        findsNothing,
-      );
-      expect(
-        find.widgetWithText(SecondaryButton, 'Propose link'),
-        findsNothing,
-      );
-      expect(find.text('Close'), findsNothing);
       final peerRect = t.getRect(find.byType(EmbassyField));
       final scopeRect = t.getRect(find.byType(EmbassyScopeField));
       expect(peerRect.width, lessThanOrEqualTo(520));
       expect(scopeRect.width, lessThanOrEqualTo(720));
+      await t.tap(find.text('Close'));
+      await _frames(t);
 
       // Accept incoming link proposal (opens NodeLinkScopeDialog with prefilled tools)
       await t.tap(find.widgetWithText(PrimaryButton, 'Accept'));
@@ -901,7 +900,7 @@ void main() {
     });
 
     testWidgets(
-        'Empty links table omits duplicate Propose link button and keeps form fixed',
+        'Empty links table: the propose form opens and closes on demand',
         (t) async {
       await _pumpLinksJobs(
         t,
@@ -916,22 +915,21 @@ void main() {
 
       expect(
         find.widgetWithText(PrimaryButton, 'Propose link'),
+        findsNothing,
+      );
+      await t.tap(find.widgetWithText(PrimaryButton, 'Propose a link'));
+      await _frames(t);
+      expect(
+        find.widgetWithText(PrimaryButton, 'Propose link'),
         findsOneWidget,
       );
-      expect(
-        find.widgetWithText(PrimaryButton, 'Propose a link'),
-        findsNothing,
-      );
-      expect(
-        find.widgetWithText(SecondaryButton, 'Propose a link'),
-        findsNothing,
-      );
-      expect(
-        find.widgetWithText(SecondaryButton, 'Propose link'),
-        findsNothing,
-      );
-      expect(find.text('Close'), findsNothing);
       expect(find.text('No links yet.'), findsOneWidget);
+      await t.tap(find.text('Close'));
+      await _frames(t);
+      expect(
+        find.widgetWithText(PrimaryButton, 'Propose link'),
+        findsNothing,
+      );
     });
 
     testWidgets(

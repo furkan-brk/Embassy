@@ -377,7 +377,7 @@ class _NodeToolTestSheetState extends State<NodeToolTestSheet> {
 List<NodeColumn> nodeToolColumns(BuildContext context) => [
       NodeColumn(embassyText(context, 'Araç', 'Tool'), flex: 4),
       NodeColumn(
-        embassyText(context, 'Upstream uç', 'Upstream endpoint'),
+        embassyText(context, 'Uç nokta', 'Endpoint'),
         flex: 3,
       ),
       NodeColumn(context.l10n.embassyToolClass),
