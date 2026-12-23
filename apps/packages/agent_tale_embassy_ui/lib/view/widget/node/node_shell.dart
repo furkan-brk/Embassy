@@ -38,6 +38,7 @@ const kNodePages = [
   NodePage('/jobs', {NodeRole.operator, NodeRole.officer, NodeRole.auditor}),
   NodePage('/approvals', {NodeRole.officer}),
   NodePage('/links-jobs', {NodeRole.operator, NodeRole.officer}),
+  NodePage('/policies', {NodeRole.operator}),
   NodePage('/delivery', {NodeRole.operator, NodeRole.officer}),
   NodePage('/lore', {NodeRole.officer}),
   NodePage('/guild-master', {
@@ -68,6 +69,7 @@ String nodePageLabel(BuildContext context, String path) {
     '/jobs' || '/runs' => l.embassyNodeNavRuns,
     '/delivery' => l.embassyNodeNavDelivery,
     '/links-jobs' => l.embassyNodeNavLinksJobs,
+    '/policies' => l.embassyTabPolicies,
     '/lore' => 'Lore',
     '/guild-master' => l.guildMasterTitle,
     '/terminal' => embassyText(context, 'Çoklu düğüm', 'Multi-node'),
@@ -542,6 +544,7 @@ class _NodeShellState extends State<NodeShell> {
         embassyText(context, 'Federasyon ve denetim', 'Federation & audit'),
         {
           partners: LineIconGlyph.guilds,
+          '/policies': LineIconGlyph.sliders,
           '/audit': LineIconGlyph.history,
           '/terminal': LineIconGlyph.terminal,
         }

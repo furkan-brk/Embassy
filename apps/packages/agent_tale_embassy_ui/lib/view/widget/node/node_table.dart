@@ -521,14 +521,22 @@ class NodeSearchField extends StatelessWidget {
               size: 16,
               color: context.colors.textM,
             ),
-            child: MergeSemantics(
-              child: AppTextField(
-                controller: controller,
-                semanticLabel: label,
-                hint: hint,
-                fieldStyle: AppFieldStyle.bare,
-                textAlignVertical: TextAlignVertical.center,
-                onChanged: onChanged,
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: MergeSemantics(
+                child: AppTextField(
+                  controller: controller,
+                  semanticLabel: label,
+                  hint: hint,
+                  fieldStyle: AppFieldStyle.bare,
+                  style: context.type.body.copyWith(
+                    color: context.colors.textH,
+                    height: 1.35,
+                    leadingDistribution: TextLeadingDistribution.even,
+                  ),
+                  textAlignVertical: TextAlignVertical.center,
+                  onChanged: onChanged,
+                ),
               ),
             ),
           ),
