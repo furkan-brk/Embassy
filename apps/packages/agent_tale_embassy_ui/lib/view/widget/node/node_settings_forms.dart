@@ -2,8 +2,11 @@ import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../../controller/node_settings_draft.dart';
+import '../../../model/node/node_models.dart';
 import '../../../model/node/node_settings_models.dart';
 import 'embassy_error_note.dart';
+import 'node_health_list.dart';
+import 'node_settings_rows.dart';
 import 'node_settings_widgets.dart';
 
 class ModelSettingsForm extends StatelessWidget {
@@ -12,10 +15,14 @@ class ModelSettingsForm extends StatelessWidget {
     required this.draft,
     required this.enabled,
     required this.onTest,
+    this.health,
   });
   final NodeSettingsDraft draft;
   final bool enabled;
   final VoidCallback onTest;
+
+  /// Health of the model that is running now, not of the draft.
+  final NodeHealthState? health;
 
   Future<void> _toggle(BuildContext context, bool value) async {
     if (value && !await showCloudLlmDoubleConfirmDialog(context)) return;
@@ -27,99 +34,154 @@ class ModelSettingsForm extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    final c = context.colors;
     final d = draft;
     final editable = enabled && !d.busy;
-    return FormSection(
-      topGap: 0,
-      label: l.embassySettingsSectionLlm,
-      description: d.locked
-          ? l.embassySettingsCredentialLockedNote
-          : l.embassySettingsLlmDesc,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SettingsRow(
-            label: l.embassySettingsProviderLabel,
-            controlBelow: true,
-            control: AppDropdown<String>(
-              value: d.provider,
-              items: [
-                for (final p in {...kNodeLlmProviders, d.provider})
-                  AppDropdownItem(p, nodeLlmProviderLabel(context, p)),
-              ],
-              onChanged: editable && !d.locked ? d.selectProvider : null,
-            ),
-          ),
+    final live = d.snapshot.llm, saved = d.snapshot.effectiveLlm;
+    final hasUrl = d.provider != 'stub';
+    final probe = [
+      if (d.probe case final result?) ...[
+        const Gap(AppSpacing.x6),
+        NodeSettingsLlmTestBanner(result: result.data, error: result.error),
+      ],
+      if (enabled)
+        NodeSettingAction(
+          label: l.embassySettingsTestLlm,
+          busy: d.testing,
+          onPressed: editable && !d.blocked ? onTest : null,
+        ),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (d.locked) ...[
+          NodeSettingNote(l.embassySettingsCredentialLockedNote),
           const Gap(AppSpacing.x16),
-          AppTextField(
-            controller: d.model,
-            label: l.embassySettingsModelLabel,
-            hint: nodeLlmDefaultModel(d.provider),
-            errorText: d.modelError,
-            enabled: editable,
-            autocorrect: false,
-            enableSuggestions: false,
-            style: context.type.monoSmall,
-            onChanged: (_) => d.changed(),
-          ),
-          if (d.provider != 'stub') ...[
-            const Gap(AppSpacing.x16),
-            AppTextField(
-              controller: d.url,
-              label: l.embassySettingsBaseUrlLabel,
-              hint: nodeLlmDefaultBaseUrl(d.provider),
-              errorText: d.urlError,
-              enabled: editable && !d.locked,
-              keyboardType: TextInputType.url,
-              autocorrect: false,
-              enableSuggestions: false,
-              style: context.type.monoSmall,
-              onChanged: (_) => d.changed(),
+        ],
+        // With a restart pending each changed row names its live value.
+        if (!d.snapshot.pending(SettingsSection.model) && live.model.isNotEmpty)
+          NodeSettingLead(
+            label: l.embassySettingsCurrent,
+            value: live.model,
+            detail: nodeLlmProviderLabel(
+              context,
+              live.provider.isEmpty ? 'ollama' : live.provider,
             ),
-          ],
-          if (enabled) ...[
-            const Gap(AppSpacing.x16),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: SecondaryButton(
-                label: l.embassySettingsTestLlm,
-                icon: LineIconGlyph.plug,
-                size: AppButtonSize.compact,
-                isLoading: d.testing,
-                onPressed: editable && !d.blocked ? onTest : null,
+            status: health == null || health == NodeHealthState.unknown
+                ? null
+                : nodeHealthLabel(l, health),
+            statusColor: switch (health) {
+              NodeHealthState.ok => c.success,
+              NodeHealthState.degraded => c.warning,
+              NodeHealthState.down => c.error,
+              _ => c.textM,
+            },
+          ),
+        NodeSettingGroup(
+          children: [
+            NodeSettingRow(
+              label: l.embassySettingsProviderLabel,
+              alignTop: true,
+              control: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Semantics(
+                    label: l.embassySettingsProviderLabel,
+                    child: AppDropdown<String>(
+                      dense: false,
+                      value: d.provider,
+                      items: [
+                        for (final p in {...kNodeLlmProviders, d.provider})
+                          AppDropdownItem(p, nodeLlmProviderLabel(context, p)),
+                      ],
+                      onChanged:
+                          editable && !d.locked ? d.selectProvider : null,
+                    ),
+                  ),
+                  NodeSettingLive(
+                    nodeLlmProviderLabel(
+                      context,
+                      live.provider.isEmpty ? 'ollama' : live.provider,
+                    ),
+                    saved: nodeLlmProviderLabel(context, saved.provider),
+                  ),
+                ],
               ),
             ),
-            if (d.probe case final result?)
-              Semantics(
-                liveRegion: true,
-                child: NodeSettingsLlmTestBanner(
-                  result: result.data,
-                  error: result.error,
+            NodeSettingRow(
+              label: l.embassySettingsModelLabel,
+              alignTop: true,
+              control: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppTextField(
+                    key: const ValueKey('settings-field-model'),
+                    controller: d.model,
+                    semanticLabel: l.embassySettingsModelLabel,
+                    hint: nodeLlmDefaultModel(d.provider),
+                    errorText: d.modelError,
+                    enabled: editable,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    style: context.type.mono.copyWith(color: c.textH),
+                    onChanged: (_) => d.changed(),
+                  ),
+                  NodeSettingLive(live.model, saved: saved.model),
+                  if (!hasUrl) ...probe,
+                ],
+              ),
+            ),
+            if (hasUrl)
+              NodeSettingRow(
+                label: l.embassySettingsBaseUrlLabel,
+                alignTop: true,
+                control: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AppTextField(
+                      key: const ValueKey('settings-field-url'),
+                      controller: d.url,
+                      semanticLabel: l.embassySettingsBaseUrlLabel,
+                      hint: nodeLlmDefaultBaseUrl(d.provider),
+                      errorText: d.urlError,
+                      enabled: editable && !d.locked,
+                      keyboardType: TextInputType.url,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      style: context.type.mono.copyWith(color: c.textH),
+                      onChanged: (_) => d.changed(),
+                    ),
+                    NodeSettingLive(live.baseUrl, saved: saved.baseUrl),
+                    ...probe,
+                  ],
                 ),
               ),
+            NodeSettingRow(
+              label: l.embassySettingsCloudFlagLabel,
+              description: [
+                l.embassySettingsCloudFlagDesc,
+                if (live.cloudEnabled != saved.cloudEnabled)
+                  nodeInUse(context, nodeOnOff(context, live.cloudEnabled)),
+              ].join('\n'),
+              inline: true,
+              control: ToggleSwitch(
+                value: d.cloud,
+                semanticLabel: l.embassySettingsCloudFlagLabel,
+                onChanged: editable ? (v) => _toggle(context, v) : null,
+              ),
+            ),
           ],
+        ),
+        if (d.cloud || d.blocked) ...[
           const Gap(AppSpacing.x16),
-          SettingsRow(
-            label: l.embassySettingsCloudFlagLabel,
-            description: l.embassySettingsCloudFlagDesc,
-            control: ToggleSwitch(
-              value: d.cloud,
-              semanticLabel: l.embassySettingsCloudFlagLabel,
-              onChanged: editable ? (v) => _toggle(context, v) : null,
-            ),
+          NodeSettingNote(
+            d.blocked
+                ? l.embassySettingsCloudRequiredWarning
+                : l.embassySettingsCloudActiveWarning,
+            color: d.blocked ? c.error : c.warning,
           ),
-          if (d.cloud)
-            InlineNote(
-              l.embassySettingsCloudActiveWarning,
-              tone: NoteTone.warn,
-            ),
-          if (d.blocked)
-            InlineNote(
-              l.embassySettingsCloudRequiredWarning,
-              tone: NoteTone.error,
-            ),
         ],
-      ),
+      ],
     );
   }
 }
@@ -136,85 +198,103 @@ class NetworkSettingsForm extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final d = draft;
+    final s = d.snapshot;
     final editable = enabled && !d.busy;
-    return FormSection(
-      topGap: 0,
-      label: l.embassySettingsSectionDataClass,
-      description: l.embassySettingsDataClassDesc,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SettingsRow(
-            label: l.embassySettingsDefaultClassLabel,
-            description: l.embassySettingsDefaultClassHint,
-            controlBelow: true,
-            control: AppDropdown<String>(
-              value: d.classification,
-              items: [
-                for (final value in kNodeDefaultDataClasses)
-                  AppDropdownItem(
-                    value,
-                    nodeDefaultDataClassLabel(context, value),
-                  ),
-              ],
-              onChanged: editable
-                  ? (v) {
-                      if (v != null) {
-                        d.classification = v;
-                        d.changed();
-                      }
-                    }
-                  : null,
-            ),
+    return NodeSettingGroup(
+      children: [
+        NodeSettingRow(
+          label: l.embassySettingsDefaultClassLabel,
+          description: '${l.embassySettingsDataClassDesc} '
+              '${l.embassySettingsDefaultClassHint}',
+          alignTop: true,
+          control: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                label: l.embassySettingsDefaultClassLabel,
+                child: AppDropdown<String>(
+                  dense: false,
+                  value: d.classification,
+                  items: [
+                    for (final value in kNodeDefaultDataClasses)
+                      AppDropdownItem(
+                        value,
+                        nodeDefaultDataClassLabel(context, value),
+                      ),
+                  ],
+                  onChanged: editable
+                      ? (v) {
+                          if (v != null) {
+                            d.classification = v;
+                            d.changed();
+                          }
+                        }
+                      : null,
+                ),
+              ),
+              NodeSettingLive(
+                nodeDefaultDataClassLabel(context, s.defaultDataClass),
+                saved: nodeDefaultDataClassLabel(
+                  context,
+                  s.effectiveDefaultDataClass,
+                ),
+              ),
+            ],
           ),
-          FormSection(
-            label: l.embassySettingsCidrsLabel,
-            description: l.embassySettingsCidrsHelper,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final (index, c) in d.ranges.indexed)
-                  Padding(
-                    key: ObjectKey(c),
-                    padding: const EdgeInsets.only(bottom: AppSpacing.x12),
-                    child: AppTextField(
-                      controller: c,
-                      enabled: editable,
-                      label: 'CIDR ${index + 1}',
-                      hint: '172.20.0.0/16',
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      style: context.type.monoSmall,
-                      onChanged: (_) => d.changed(),
-                      errorText: d.validateNetworks &&
-                              c.text.trim().isNotEmpty &&
-                              !isValidCidrPrefix(c.text.trim())
-                          ? l.embassySettingsCidrsInvalid(c.text.trim())
-                          : null,
-                      suffixIcon: enabled
-                          ? AppIconButton(
-                              tooltip:
-                                  '${l.embassySettingsRemoveRange} ${index + 1}',
-                              onPressed:
-                                  editable ? () => d.removeRange(c) : null,
-                              icon: LineIconGlyph.trash,
-                              size: AppIconButtonSize.lg,
-                            )
-                          : null,
+        ),
+        NodeSettingRow(
+          label: l.embassySettingsCidrsLabel,
+          description: l.embassySettingsCidrsHelper,
+          alignTop: true,
+          control: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (index, c) in d.ranges.indexed)
+                Padding(
+                  key: ObjectKey(c),
+                  padding: const EdgeInsets.only(bottom: AppSpacing.x8),
+                  child: AppTextField(
+                    key: ValueKey('settings-field-cidr-${index + 1}'),
+                    controller: c,
+                    enabled: editable,
+                    semanticLabel: 'CIDR ${index + 1}',
+                    hint: '172.20.0.0/16',
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    style: context.type.mono.copyWith(
+                      color: context.colors.textH,
                     ),
+                    onChanged: (_) => d.changed(),
+                    errorText: d.validateNetworks &&
+                            c.text.trim().isNotEmpty &&
+                            !isValidCidrPrefix(c.text.trim())
+                        ? l.embassySettingsCidrsInvalid(c.text.trim())
+                        : null,
+                    suffixIcon: enabled
+                        ? AppIconButton(
+                            tooltip:
+                                '${l.embassySettingsRemoveRange} ${index + 1}',
+                            onPressed: editable ? () => d.removeRange(c) : null,
+                            icon: LineIconGlyph.trash,
+                            size: AppIconButtonSize.lg,
+                          )
+                        : null,
                   ),
-                if (enabled)
-                  SecondaryButton(
-                    label: l.embassySettingsAddRange,
-                    icon: LineIconGlyph.plus,
-                    size: AppButtonSize.compact,
-                    onPressed: editable ? d.addRange : null,
-                  ),
-              ],
-            ),
+                ),
+              if (!sameNetworks(s.cidrs, s.effectiveCidrs))
+                NodeSettingLive(
+                  s.cidrs.join(', '),
+                  saved: s.effectiveCidrs.join(', '),
+                ),
+              if (enabled)
+                NodeSettingAction(
+                  label: l.embassySettingsAddRange,
+                  onPressed: editable ? d.addRange : null,
+                ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -230,126 +310,91 @@ class NotificationSettingsForm extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final n = draft.snapshot.notifications;
-    return FormSection(
-      topGap: 0,
-      label: l.embassySettingsSectionNotifications,
-      child: Column(
-        children: [
-          SettingsRow(
-            label: l.embassySettingsPushLabel,
-            description: l.embassySettingsPushDesc,
-            control: ToggleSwitch(
-              value: draft.push,
-              semanticLabel: l.embassySettingsPushLabel,
-              onChanged: enabled && !draft.busy
-                  ? (v) {
-                      draft.push = v;
-                      draft.changed();
-                    }
-                  : null,
+    final s = draft.snapshot;
+    final n = s.notifications;
+    return NodeSettingGroup(
+      children: [
+        NodeSettingRow(
+          label: l.embassySettingsPushLabel,
+          description: [
+            l.embassySettingsPushDesc,
+            if (n.pushEnabled != s.effectivePushEnabled)
+              nodeInUse(context, nodeOnOff(context, n.pushEnabled)),
+          ].join('\n'),
+          inline: true,
+          control: ToggleSwitch(
+            value: draft.push,
+            semanticLabel: l.embassySettingsPushLabel,
+            onChanged: enabled && !draft.busy
+                ? (v) {
+                    draft.push = v;
+                    draft.changed();
+                  }
+                : null,
+          ),
+        ),
+        if (n.emailSupported)
+          NodeSettingRow(
+            label: l.embassySettingsEmailLabel,
+            description: l.embassySettingsEmailDescSupported,
+            inline: true,
+            control: Text(
+              nodeOnOff(context, n.emailEnabled),
+              style: context.type.body,
             ),
           ),
-          if (n.emailSupported)
-            SettingsRow(
-              label: l.embassySettingsEmailLabel,
-              description: l.embassySettingsEmailDescSupported,
-              control: Text(
-                n.emailEnabled
-                    ? l.embassySettingsEmailEnabled
-                    : l.embassySettingsEmailDisabled,
-              ),
-            ),
-        ],
-      ),
+      ],
     );
   }
 }
 
-/// Only list values that actually differ. Never confuse an unsaved edit with
-/// the configuration already staged for the next boot.
-class NodeSettingsChanges extends StatelessWidget {
-  const NodeSettingsChanges({super.key, required this.draft});
+String nodeOnOff(BuildContext context, bool on) => on
+    ? context.l10n.embassySettingsEmailEnabled
+    : context.l10n.embassySettingsEmailDisabled;
+
+/// "In use now: value", for a saved change that waits for a restart.
+String nodeInUse(BuildContext context, String live) =>
+    '${context.l10n.embassySettingsCurrent}: ${live.isEmpty ? '—' : live}';
+
+/// Under a field whose saved value waits for a restart: the value still in
+/// use. Never shown for an unsaved edit.
+class NodeSettingLive extends StatelessWidget {
+  const NodeSettingLive(this.live, {super.key, required this.saved});
+  final String live, saved;
+
+  @override
+  Widget build(BuildContext context) => live == saved
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsets.only(top: AppSpacing.x6),
+          child: Text(
+            nodeInUse(context, live),
+            style: context.type.small,
+          ),
+        );
+}
+
+/// Outcome of the last save, above the rows of the open section.
+class NodeSettingsStatus extends StatelessWidget {
+  const NodeSettingsStatus({super.key, required this.draft});
   final NodeSettingsDraft draft;
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final s = draft.snapshot;
-    final old = s.llm, next = s.effectiveLlm;
-    String state(bool v) =>
-        v ? l.embassySettingsEmailEnabled : l.embassySettingsEmailDisabled;
-    final rows = <(String, String, String)>[
-      if (draft.section == SettingsSection.model) ...[
-        (
-          l.embassySettingsProviderLabel,
-          nodeLlmProviderLabel(
-            context,
-            old.provider.isEmpty ? 'ollama' : old.provider,
-          ),
-          nodeLlmProviderLabel(context, next.provider)
-        ),
-        (l.embassySettingsModelLabel, old.model, next.model),
-        (l.embassySettingsBaseUrlLabel, old.baseUrl, next.baseUrl),
-        (
-          l.embassySettingsCloudFlagLabel,
-          state(old.cloudEnabled),
-          state(next.cloudEnabled)
-        ),
-      ],
-      if (draft.section == SettingsSection.data) ...[
-        (
-          l.embassySettingsDefaultClassLabel,
-          nodeDefaultDataClassLabel(context, s.defaultDataClass),
-          nodeDefaultDataClassLabel(context, s.effectiveDefaultDataClass)
-        ),
-        if (!sameNetworks(s.cidrs, s.effectiveCidrs))
-          (
-            l.embassySettingsCidrsLabel,
-            s.cidrs.join(', '),
-            s.effectiveCidrs.join(', ')
-          ),
-      ],
-      if (draft.section == SettingsSection.notifications)
-        (
-          l.embassySettingsPushLabel,
-          state(s.notifications.pushEnabled),
-          state(s.effectivePushEnabled)
-        ),
+    final c = context.colors;
+    final pending = draft.snapshot.pending(draft.section);
+    final notes = [
+      if (draft.saveError case final error?) EmbassyErrorNote(error),
+      if (pending)
+        NodeSettingNote(l.embassySettingsRestartNotice, color: c.warning)
+      else if (draft.saved)
+        NodeSettingNote(l.embassySettingsSavedBanner, color: c.success),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (draft.saved && !s.pending(draft.section))
-          Semantics(
-            liveRegion: true,
-            child: InlineNote(l.embassySettingsSavedBanner, tone: NoteTone.ok),
-          ),
-        if (draft.saveError case final error?)
-          Semantics(liveRegion: true, child: EmbassyErrorNote(error)),
-        if (s.pending(draft.section)) ...[
-          Semantics(
-            liveRegion: true,
-            child: InlineNote(
-              l.embassySettingsRestartNotice,
-              tone: NoteTone.warn,
-            ),
-          ),
-          for (final (label, current, saved) in rows)
-            if (current != saved) ...[
-              Text(label, style: context.type.body),
-              KeyValueList(
-                adaptive: true,
-                rows: [
-                  (
-                    l.embassySettingsCurrent,
-                    Text(current.isEmpty ? '—' : current)
-                  ),
-                  (l.embassySettingsNext, Text(saved.isEmpty ? '—' : saved)),
-                ],
-              ),
-            ],
-          const Gap(AppSpacing.x16),
-        ],
+        for (final note in notes) ...[note, const Gap(AppSpacing.x16)],
       ],
     );
   }

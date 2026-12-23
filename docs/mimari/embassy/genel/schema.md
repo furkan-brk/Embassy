@@ -686,5 +686,38 @@ erDiagram
   }
 ```
 
-_46 tables · schema version 15 · types as the SQLite test dialect renders them; Postgres types are in the migration files._
+### Guild Master conversations (0016, per wallet)
+
+```mermaid
+erDiagram
+  embassy_gm_projects {
+    bigint id PK
+    text wallet
+    text name
+    text description
+    bigint created_at
+    bigint updated_at
+  }
+  embassy_gm_sessions {
+    bigint id PK
+    text wallet
+    bigint project_id "nullable"
+    text title
+    text problem
+    boolean pinned
+    text suggestion
+    bigint created_at
+    bigint updated_at
+  }
+  embassy_gm_messages {
+    bigint session_id PK
+    bigint seq PK
+    text role
+    text agent_title
+    text content
+    bigint sent_at
+  }
+```
+
+_49 tables · schema version 16 · types as the SQLite test dialect renders them; Postgres types are in the migration files._
 <!-- schema:end -->

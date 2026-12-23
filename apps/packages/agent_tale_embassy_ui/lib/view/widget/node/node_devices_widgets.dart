@@ -25,6 +25,7 @@ import 'node_design.dart';
 import 'node_live_status.dart';
 import 'node_role_labels.dart';
 import 'node_scope.dart';
+import 'node_settings_rows.dart';
 
 /// Displays a scannable QR code on a high-contrast light paper plate in both
 /// light and dark themes.
@@ -130,8 +131,8 @@ class NodePairedDeviceRow extends StatelessWidget {
       title: title,
       subtitle: meta,
       trailing: Wrap(
-        spacing: AppSpacing.x8,
-        runSpacing: AppSpacing.x8,
+        spacing: AppSpacing.x20,
+        runSpacing: AppSpacing.x4,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           NodeStatusLabel(
@@ -139,23 +140,21 @@ class NodePairedDeviceRow extends StatelessWidget {
                 ? l.embassyDevicesStatusRevoked
                 : l.embassyDevicesStatusActive,
             color: device.revoked ? c.textM : c.success,
-            icon: device.revoked ? null : LineIconGlyph.checkCircle,
           ),
           if (!device.revoked && onTestPush != null)
-            SecondaryButton(
+            NodeSettingAction(
               label: l.embassyDevicesTestPushAction,
-              icon: LineIconGlyph.bell,
-              size: AppButtonSize.compact,
-              isLoading: testingPush,
-              onPressed: testingPush || revoking ? null : onTestPush,
+              semanticLabel: '$title: ${l.embassyDevicesTestPushAction}',
+              busy: testingPush,
+              onPressed: revoking ? null : onTestPush,
             ),
           if (!device.revoked && onRevoke != null)
-            SecondaryButton(
+            NodeSettingAction(
               label: l.embassyDevicesRevokeAction,
-              icon: LineIconGlyph.unlink,
-              size: AppButtonSize.compact,
-              isLoading: revoking,
-              onPressed: revoking || testingPush ? null : onRevoke,
+              semanticLabel: '$title: ${l.embassyDevicesRevokeAction}',
+              color: c.error,
+              busy: revoking,
+              onPressed: testingPush ? null : onRevoke,
             ),
         ],
       ),
@@ -308,16 +307,15 @@ class _NodePairedDevicesSectionState extends State<NodePairedDevicesSection> {
                 label: l.embassyDevicesActiveCount(page.activeCount),
                 color: page.activeCount > 0 ? c.success : c.textM,
               ),
-            SecondaryButton(
+            NodeSettingAction(
               label: l.embassyAppRefresh,
-              icon: LineIconGlyph.refresh,
-              size: AppButtonSize.compact,
-              isLoading: _loading && page != null,
+              color: c.textB,
+              busy: _loading && page != null,
               onPressed: _loading ? null : _load,
             ),
           ],
         ),
-        const Gap(AppSpacing.x12),
+        const Gap(AppSpacing.x4),
         if (_notice != null) ...[
           InlineNote(_notice!, tone: NoteTone.info),
           const Gap(AppSpacing.x8),
@@ -331,14 +329,18 @@ class _NodePairedDevicesSectionState extends State<NodePairedDevicesSection> {
         else if (_error == null && page != null && page.devices.isEmpty)
           InlineNote(l.embassyDevicesEmpty, tone: NoteTone.info)
         else if (page != null)
-          for (final device in page.devices)
-            NodePairedDeviceRow(
-              device: device,
-              revoking: _revokingId == device.deviceId,
-              testingPush: _testingPushId == device.deviceId,
-              onTestPush: () => _sendTestPush(device),
-              onRevoke: () => _confirmAndRevoke(device),
-            ),
+          NodeSettingGroup(
+            children: [
+              for (final device in page.devices)
+                NodePairedDeviceRow(
+                  device: device,
+                  revoking: _revokingId == device.deviceId,
+                  testingPush: _testingPushId == device.deviceId,
+                  onTestPush: () => _sendTestPush(device),
+                  onRevoke: () => _confirmAndRevoke(device),
+                ),
+            ],
+          ),
       ],
     );
 
@@ -353,11 +355,13 @@ class _NodePairedDevicesSectionState extends State<NodePairedDevicesSection> {
       );
     }
 
-    return FormSection(
-      topGap: 0,
-      label: l.embassyDevicesSectionTitle,
-      description: l.embassyDevicesSectionDesc,
-      child: content,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(l.embassyDevicesSectionDesc, style: context.type.body),
+        const Gap(AppSpacing.x16),
+        content,
+      ],
     );
   }
 }
@@ -403,8 +407,10 @@ class _NodePairDeviceDialogState extends State<NodePairDeviceDialog> {
   void _tick(Timer timer) {
     // Wall time handles a suspended tab, ticks also bound the lifetime if
     // the system clock moves backwards.
-    final left =
-        math.min(_remaining(), math.max(0, _initialSeconds - timer.tick));
+    final left = math.min(
+      _remaining(),
+      math.max(0, _initialSeconds - timer.tick),
+    );
     if (left == 0) timer.cancel();
     if (left != _seconds) setState(() => _seconds = left);
   }
@@ -463,10 +469,7 @@ class _NodePairDeviceDialogState extends State<NodePairDeviceDialog> {
               const Gap(AppSpacing.x12),
             ],
             if (_loading && bundle == null)
-              const ModuleStateView(
-                kind: ModuleStateKind.loading,
-                eyebrow: '',
-              )
+              const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '')
             else if (bundle != null && _seconds == 0) ...[
               Semantics(
                 liveRegion: true,
@@ -937,8 +940,9 @@ class NodeMobileShell extends StatelessWidget {
                       binding.deviceId,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: context.type.monoMicro
-                          .copyWith(color: c.onShellMuted),
+                      style: context.type.monoMicro.copyWith(
+                        color: c.onShellMuted,
+                      ),
                     ),
                   ],
                 ),

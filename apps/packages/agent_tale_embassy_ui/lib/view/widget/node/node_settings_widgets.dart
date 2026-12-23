@@ -8,6 +8,7 @@ import '../../../model/node/node_models.dart';
 import '../../../model/node/node_settings_models.dart';
 import 'embassy_error_note.dart';
 import 'node_design.dart';
+import 'node_settings_rows.dart';
 import 'node_tool_widgets.dart';
 
 /// Canonical route for F-UI-20 (Owner & Officer management).
@@ -121,11 +122,7 @@ class _NodeCloudLlmConfirmDialogState extends State<NodeCloudLlmConfirmDialog> {
 
 /// Inline status banner for the LLM connection test (`POST /settings/llm/test`).
 class NodeSettingsLlmTestBanner extends StatelessWidget {
-  const NodeSettingsLlmTestBanner({
-    super.key,
-    this.result,
-    this.error,
-  });
+  const NodeSettingsLlmTestBanner({super.key, this.result, this.error});
 
   final NodeLlmTestResult? result;
   final NodeError? error;
@@ -136,29 +133,28 @@ class NodeSettingsLlmTestBanner extends StatelessWidget {
     final r = result;
     if (r == null) return const SizedBox.shrink();
     final l = context.l10n;
-    if (r.healthOnly) {
-      return InlineNote(l.embassySettingsHealthOnly, tone: NoteTone.warn);
-    }
-    if (!r.ok) {
-      final msg = r.code == 'AUTH_FAILED'
-          ? l.embassySettingsLlmTestAuthFailed(r.httpStatus)
-          : l.embassySettingsLlmTestFailed(r.status);
-      return InlineNote(msg, tone: NoteTone.error);
-    }
-    if (r.model.isNotEmpty && r.models.isNotEmpty && !r.modelFound) {
-      return InlineNote(
-        l.embassySettingsLlmTestModelMissing(
-          r.model,
-          r.models.length,
-          r.latencyMs,
+    final c = context.colors;
+    final (text, color) = switch (r) {
+      _ when r.healthOnly => (l.embassySettingsHealthOnly, c.warning),
+      _ when !r.ok && r.code == 'AUTH_FAILED' => (
+          l.embassySettingsLlmTestAuthFailed(r.httpStatus),
+          c.error,
         ),
-        tone: NoteTone.warn,
-      );
-    }
-    return InlineNote(
-      l.embassySettingsLlmTestOk(r.latencyMs, r.models.length),
-      tone: NoteTone.ok,
-    );
+      _ when !r.ok => (l.embassySettingsLlmTestFailed(r.status), c.error),
+      _ when r.model.isNotEmpty && r.models.isNotEmpty && !r.modelFound => (
+          l.embassySettingsLlmTestModelMissing(
+            r.model,
+            r.models.length,
+            r.latencyMs,
+          ),
+          c.warning,
+        ),
+      _ => (
+          l.embassySettingsLlmTestOk(r.latencyMs, r.models.length),
+          c.success,
+        ),
+    };
+    return NodeSettingNote(text, color: color);
   }
 }
 
@@ -174,11 +170,6 @@ class NodeOfficerRow extends StatelessWidget {
     final c = context.colors;
     return ListRow(
       adaptiveTrailing: true,
-      leading: LineIcon(
-        LineIconGlyph.shield,
-        size: 16,
-        color: officer.active ? c.success : c.textM,
-      ),
       trailing: NodeStatusLabel(
         label: officer.active
             ? l.embassySettingsOfficerActive
@@ -223,38 +214,35 @@ class NodeOfficersPreviewSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final ownerAddr = identity?.data?.ownerAddr ?? '';
-    return FormSection(
-      label: l.embassySettingsSectionOfficers,
-      topGap: 0,
-      description: l.embassySettingsOfficersDesc,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (ownerAddr.isNotEmpty) ...[
-            KeyValueList(
-              adaptive: true,
-              rows: [
-                (
-                  l.embassySetupOwner,
-                  SelectableText(ownerAddr, style: context.type.monoSmall),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(l.embassySettingsOfficersDesc, style: context.type.body),
+        const Gap(AppSpacing.x16),
+        NodeSettingGroup(
+          children: [
+            if (ownerAddr.isNotEmpty)
+              NodeSettingRow(
+                label: l.embassySetupOwner,
+                control: SelectableText(
+                  ownerAddr,
+                  style: context.type.monoSmall.copyWith(
+                    color: context.colors.textH,
+                  ),
                 ),
-              ],
-            ),
-            const Gap(AppSpacing.x12),
+              ),
+            _officersBody(context),
           ],
-          _officersBody(context),
-          const Gap(AppSpacing.x12),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: SecondaryButton(
-              label: l.embassySettingsManageOfficers,
-              icon: LineIconGlyph.arrowRight,
-              size: AppButtonSize.compact,
-              onPressed: onManageOfficers,
-            ),
+        ),
+        const Gap(AppSpacing.x8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: NodeSettingAction(
+            label: l.embassySettingsManageOfficers,
+            onPressed: onManageOfficers,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -288,9 +276,7 @@ class NodeOfficersPreviewSection extends StatelessWidget {
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final entry in list) NodeOfficerRow(officer: entry),
-      ],
+      children: [for (final entry in list) NodeOfficerRow(officer: entry)],
     );
   }
 }
