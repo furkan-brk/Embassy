@@ -207,8 +207,7 @@ void main() {
     expect(find.text('Database'), findsOneWidget);
   });
 
-  testWidgets('Run now opens the live run and ends at the approval',
-      (t) async {
+  testWidgets('Run now opens the live run and ends at the approval', (t) async {
     final node = await _pump(
       t,
       {

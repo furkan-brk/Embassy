@@ -859,9 +859,7 @@ void main() {
     });
 
     for (final size in const [Size(375, 812), Size(1280, 900)]) {
-      testWidgets(
-          'Clean report reads as a table at ${size.width}',
-          (t) async {
+      testWidgets('Clean report reads as a table at ${size.width}', (t) async {
         await _pumpWidget(
           t,
           const NodeInboundDetailScreen(id: _reportIdOk),
@@ -911,8 +909,7 @@ void main() {
         ['1', ''],
         ['', '2'],
       ]);
-      final csv =
-          ReportTable.parse('a,b\r\n"x, y","say ""hi"""\r\n', 'csv')!;
+      final csv = ReportTable.parse('a,b\r\n"x, y","say ""hi"""\r\n', 'csv')!;
       expect(csv.rows.single, ['x, y', 'say "hi"']);
     });
 
