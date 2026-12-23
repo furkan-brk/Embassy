@@ -453,22 +453,45 @@ void main() {
               .queryParameters,
           containsPair('order', 'desc'),
         );
-        // Registration details open on request, below health and activity.
-        final openIdentity = find.byWidgetPredicate(
+        // Node identity is permanently visible above health, with sensitive
+        // wallets masked by default and toggled via eye buttons.
+        final identityToggle = find.byWidgetPredicate(
           (w) => w is AppIconButton && w.tooltip.contains('Düğüm kimliği'),
         );
-        expect(find.text('Kayıtlı'), findsNothing);
-        await t.ensureVisible(openIdentity);
-        await t.tap(openIdentity);
-        await _frames(t);
+        expect(identityToggle, findsNothing);
+        expect(find.text('Kayıtlı'), findsOneWidget);
+        expect(
+          t.getBottomLeft(find.text('Kurulum durumu')).dy,
+          lessThan(t.getTopLeft(find.text('Veritabanı')).dy),
+        );
         if (width != 375) {
           expect(
             t.getCenter(find.text('Kurulum durumu')).dy,
             closeTo(t.getCenter(find.text('Kayıtlı')).dy, 1),
           );
         }
-        expect(find.text('Kayıtlı'), findsOneWidget);
+        expect(find.text(_officerWallet), findsNothing);
+        expect(find.text(_auditorWallet), findsNothing);
+        expect(find.text(maskNodeAddress(_auditorWallet)), findsNWidgets(2));
+
+        final ownerEye = find.byKey(NodeIdentityList.revealToggleKey('owner'));
+        await t.ensureVisible(ownerEye);
+        await t.tap(ownerEye);
+        await _frames(t);
         expect(find.text(_auditorWallet), findsOneWidget);
+        expect(find.text(_officerWallet), findsNothing);
+
+        final operatorEye =
+            find.byKey(NodeIdentityList.revealToggleKey('operator'));
+        await t.ensureVisible(operatorEye);
+        await t.tap(operatorEye);
+        await _frames(t);
+        expect(find.text(_officerWallet), findsOneWidget);
+
+        await t.tap(ownerEye);
+        await _frames(t);
+        expect(find.text(_auditorWallet), findsNothing);
+
         expect(find.text('Veritabanı'), findsOneWidget);
         expect(find.text('Çalışıyor'), findsOneWidget);
         expect(find.text('Devre dışı'), findsOneWidget);

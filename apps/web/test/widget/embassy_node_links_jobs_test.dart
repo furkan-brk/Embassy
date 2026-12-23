@@ -159,7 +159,6 @@ Future<({List<http.Request> requests, _FakeWallet wallet, NodeSession session})>
     _pumpLinksJobs(
   WidgetTester t,
   Future<http.Response> Function(http.Request) handler, {
-  int initialTab = 0,
   Widget? screen,
   bool withShell = false,
   Set<NodeRole> roles = const {NodeRole.operator},
@@ -204,9 +203,9 @@ Future<({List<http.Request> requests, _FakeWallet wallet, NodeSession session})>
           child: withShell
               ? NodeShell(
                   location: '/links-jobs',
-                  child: NodeLinksJobsScreen(initialTab: initialTab),
+                  child: screen ?? const NodeLinksJobsScreen(),
                 )
-              : screen ?? NodeLinksJobsScreen(initialTab: initialTab),
+              : screen ?? const NodeLinksJobsScreen(),
         ),
       ),
     ),
@@ -313,6 +312,11 @@ void main() {
         expect(nodeRouteAllowed(path, const {NodeRole.owner}), isFalse);
         expect(nodeRouteAllowed(path, const {NodeRole.auditor}), isFalse);
       }
+      // Policies is a dedicated Operator-only page.
+      expect(nodeRouteAllowed('/policies', const {NodeRole.operator}), isTrue);
+      expect(nodeRouteAllowed('/policies', const {NodeRole.officer}), isFalse);
+      expect(nodeRouteAllowed('/policies', const {NodeRole.owner}), isFalse);
+      expect(nodeRouteAllowed('/policies', const {NodeRole.auditor}), isFalse);
       // Jobs (local runs + sent remote jobs) is also open to the Auditor.
       for (final path in ['/jobs', '/runs', '/runs/report-1']) {
         expect(nodeRouteAllowed(path, const {NodeRole.auditor}), isTrue);
@@ -327,7 +331,8 @@ void main() {
         ('/links-jobs?tab=links', 'tools?tab=links'),
         ('/links-jobs?tab=jobs', 'jobs?'),
         ('/links-jobs?tab=inbox', 'linksJobs?tab=inbox'),
-        ('/links-jobs?tab=policies', 'linksJobs?tab=policies'),
+        ('/links-jobs?tab=policies', 'policies?'),
+        ('/policies', 'policies?'),
       ]) {
         final router = GoRouter(
           initialLocation: from,
@@ -400,6 +405,19 @@ void main() {
         t.widget<ListTile>(find.widgetWithText(ListTile, 'Araçlar')).selected,
         isFalse,
       );
+      // Policies is no longer an in-page tab under Job approvals; it has its own sidebar entry.
+      expect(find.byType(AppTabs), findsNothing);
+      final policiesTile = find.widgetWithText(ListTile, 'Politikalar');
+      expect(policiesTile, findsOneWidget);
+      await t.tap(policiesTile);
+      await _frames(t);
+      expect(
+        router.routeInformationProvider.value.uri.toString(),
+        '/policies',
+      );
+      expect(find.byType(NodePoliciesScreen), findsOneWidget);
+      expect(t.widget<ListTile>(policiesTile).selected, isTrue);
+      expect(t.widget<ListTile>(navTile).selected, isFalse);
 
       // Clicking the top-left Embassy logo/brand returns to Overview (/dashboard).
       await t.tap(find.text('Embassy'));
@@ -648,7 +666,6 @@ void main() {
           return _j({'links': []});
         },
         withShell: true,
-        initialTab: 2,
         roles: const {NodeRole.officer},
         sseOpener: (_, __) => sse.stream,
       );
@@ -697,7 +714,6 @@ void main() {
           }
           return _j({'links': []});
         },
-        initialTab: 2,
       );
       expect(find.text('erp/sku_lookup'), findsNothing);
       await t.tap(find.text('Load more'));
@@ -771,7 +787,7 @@ void main() {
           if (++reads == 1) return _j({'code': 'UNAVAILABLE'}, 503);
           return _j({'policies': []});
         },
-        initialTab: 3,
+        screen: const NodePoliciesScreen(),
       );
       await t.tap(find.text('Retry'));
       await _frames(t);
@@ -782,19 +798,21 @@ void main() {
 
     testWidgets('Only Operator can save a deny rule and auto is absent',
         (t) async {
-      final app = await _pumpLinksJobs(t, (r) async {
-        if (r.url.path == '/api/v1/policies') {
-          if (r.method == 'PUT') return _j({'policy': jsonDecode(r.body)});
-          return _j({
-            'policies': [
-              {'id': 1, 'peer': '*', 'tool': 'tools/echo', 'mode': 'deny'},
-            ],
-          });
-        }
-        return _j({'links': [], 'jobs': []});
-      });
-      await t.tap(find.text('Policies'));
-      await _frames(t);
+      final app = await _pumpLinksJobs(
+        t,
+        (r) async {
+          if (r.url.path == '/api/v1/policies') {
+            if (r.method == 'PUT') return _j({'policy': jsonDecode(r.body)});
+            return _j({
+              'policies': [
+                {'id': 1, 'peer': '*', 'tool': 'tools/echo', 'mode': 'deny'},
+              ],
+            });
+          }
+          return _j({'links': [], 'jobs': []});
+        },
+        screen: const NodePoliciesScreen(),
+      );
       expect(find.text('Run automatically'), findsNothing);
       final peerRect = t.getRect(find.byType(EmbassyField).at(0));
       final toolRect = t.getRect(find.byType(EmbassyField).at(1));
@@ -1018,7 +1036,6 @@ void main() {
           }
           return _j({'code': 'NOT_FOUND'}, 404);
         },
-        initialTab: 2,
         roles: const {NodeRole.officer},
       );
 
@@ -1067,7 +1084,6 @@ void main() {
           }
           return _j({'code': 'NOT_FOUND'}, 404);
         },
-        initialTab: 2,
       );
       expect(find.textContaining('Only an Officer can approve'), findsWidgets);
       expect(find.widgetWithText(PrimaryButton, 'Approve'), findsNothing);
@@ -1130,8 +1146,24 @@ void main() {
             }
             return _j({'code': 'NOT_FOUND'}, 404);
           },
-          initialTab: 2,
           roles: const {NodeRole.officer},
+          size: cfg.size,
+          locale: cfg.locale,
+        );
+
+        await _pumpLinksJobs(
+          t,
+          (r) async {
+            if (r.url.path == '/api/v1/policies') {
+              return _j({
+                'policies': [
+                  {'id': 1, 'peer': '*', 'tool': 'tools/echo', 'mode': 'deny'},
+                ],
+              });
+            }
+            return _j({'code': 'NOT_FOUND'}, 404);
+          },
+          screen: const NodePoliciesScreen(),
           size: cfg.size,
           locale: cfg.locale,
         );

@@ -23,6 +23,7 @@ enum NodeDestination {
   inbound,
   report,
   linksJobs,
+  policies,
   jobs,
   settings,
   officers,
@@ -56,6 +57,7 @@ List<GoRoute> nodeRoutes({
       switch (state.uri.queryParameters['tab'] ?? '') {
         '' || 'links' => '$prefix/tools?tab=links',
         'jobs' => '$prefix/jobs',
+        'policies' => '$prefix/policies',
         _ => null,
       };
   GoRoute route(
@@ -107,10 +109,11 @@ List<GoRoute> nodeRoutes({
     route('/inbound', NodeDestination.inbound, [
       route(':id', NodeDestination.report),
     ]),
-    // Tool links live on the Tools page and sent jobs on Jobs; the old
-    // Links & jobs addresses keep working for approvals and policies.
+    // Tool links live on the Tools page, sent jobs on Jobs, and per-peer
+    // rules on Policies; the old Links & jobs addresses keep working.
     route('/links-jobs', NodeDestination.linksJobs, const [], linksRedirect),
     route('/links', NodeDestination.linksJobs, const [], linksRedirect),
+    route('/policies', NodeDestination.policies),
     route('/jobs', NodeDestination.jobs, [
       route(':id', NodeDestination.run),
     ]),

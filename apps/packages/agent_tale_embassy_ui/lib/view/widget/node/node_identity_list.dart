@@ -3,13 +3,42 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../model/node/node_models.dart';
+import 'node_design.dart';
+import 'node_link_terms.dart';
 
-/// Registration details, with full selectable addresses even on small screens.
-class NodeIdentityList extends StatelessWidget {
+/// Masks a sensitive wallet address for default display while keeping copy intact.
+String maskNodeAddress(String value) {
+  if (value.trim().isEmpty) return '—';
+  return '••••••••••••••••••••';
+}
+
+/// Compact node registration details with masked sensitive wallet addresses.
+class NodeIdentityList extends StatefulWidget {
   const NodeIdentityList({super.key, required this.setup, required this.stack});
+
+  static ValueKey<String> revealToggleKey(String field) =>
+      ValueKey<String>('identity-reveal-$field');
+
+  static ValueKey<String> copyKey(String field) =>
+      ValueKey<String>('identity-copy-$field');
 
   final SetupStatus setup;
   final bool stack;
+
+  @override
+  State<NodeIdentityList> createState() => _NodeIdentityListState();
+}
+
+class _NodeIdentityListState extends State<NodeIdentityList> {
+  final Set<String> _revealed = <String>{};
+
+  void _toggleReveal(String field) {
+    setState(() {
+      if (!_revealed.remove(field)) {
+        _revealed.add(field);
+      }
+    });
+  }
 
   Future<void> _copy(BuildContext context, String value) async {
     try {
@@ -24,73 +53,245 @@ class NodeIdentityList extends StatelessWidget {
     }
   }
 
+  (String, Color, LineIconGlyph?) _stateVisual(
+    AppLocalizations l,
+    AppColors c,
+  ) =>
+      switch (widget.setup.state) {
+        SetupState.uninitialized => (l.embassyDashUninitialized, c.textM, null),
+        SetupState.locked => (l.embassyDashLocked, c.error, LineIconGlyph.lock),
+        SetupState.keysReady => (
+            l.embassyDashKeysReady,
+            c.warning,
+            LineIconGlyph.clock,
+          ),
+        SetupState.registering => (
+            l.embassyDashRegistering,
+            c.warning,
+            LineIconGlyph.clock,
+          ),
+        SetupState.registered => (
+            l.embassyRegistered,
+            c.success,
+            LineIconGlyph.checkCircle,
+          ),
+      };
+
+  Widget _walletTile(
+    BuildContext context, {
+    required String fieldKey,
+    required String label,
+    required String value,
+  }) {
+    final c = context.colors;
+    final l = context.l10n;
+    final hasValue = value.trim().isNotEmpty;
+    final revealed = _revealed.contains(fieldKey);
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.x12,
+        vertical: AppSpacing.x10,
+      ),
+      decoration: BoxDecoration(
+        color: c.bg,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: c.hairline),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.type.small,
+                ),
+                const Gap(AppSpacing.x4),
+                if (revealed && hasValue)
+                  SelectableText(value, style: context.type.mono)
+                else
+                  Text(
+                    maskNodeAddress(value),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.type.mono.copyWith(color: c.textM),
+                  ),
+              ],
+            ),
+          ),
+          if (hasValue) ...[
+            const Gap(AppSpacing.x8),
+            AppIconButton(
+              key: NodeIdentityList.revealToggleKey(fieldKey),
+              icon: revealed ? LineIconGlyph.eyeOff : LineIconGlyph.eye,
+              tooltip: revealed
+                  ? embassyText(
+                      context,
+                      '$label bilgisini gizle',
+                      'Hide $label',
+                    )
+                  : embassyText(
+                      context,
+                      '$label bilgisini göster',
+                      'Show $label',
+                    ),
+              size: AppIconButtonSize.sm,
+              onPressed: () => _toggleReveal(fieldKey),
+            ),
+            const Gap(AppSpacing.x2),
+            AppIconButton(
+              key: NodeIdentityList.copyKey(fieldKey),
+              icon: LineIconGlyph.copy,
+              tooltip: l.embassyCopyValue(label),
+              size: AppIconButtonSize.sm,
+              onPressed: () => _copy(context, value),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _endpointTile(BuildContext context, String endpoint) {
+    final c = context.colors;
+    final l = context.l10n;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.x12,
+        vertical: AppSpacing.x10,
+      ),
+      decoration: BoxDecoration(
+        color: c.bg,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: c.hairline),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  l.embassySetupBlobEndpoint,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.type.small,
+                ),
+                const Gap(AppSpacing.x4),
+                SelectableText(endpoint, style: context.type.mono),
+              ],
+            ),
+          ),
+          const Gap(AppSpacing.x8),
+          AppIconButton(
+            key: NodeIdentityList.copyKey('blobEndpoint'),
+            icon: LineIconGlyph.copy,
+            tooltip: l.embassyCopyValue(l.embassySetupBlobEndpoint),
+            size: AppIconButtonSize.sm,
+            onPressed: () => _copy(context, endpoint),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final l = context.l10n;
-    final state = switch (setup.state) {
-      SetupState.uninitialized => l.embassyDashUninitialized,
-      SetupState.locked => l.embassyDashLocked,
-      SetupState.keysReady => l.embassyDashKeysReady,
-      SetupState.registering => l.embassyDashRegistering,
-      SetupState.registered => l.embassyRegistered,
-    };
-    final rows = [
-      (l.embassyDashState, Text(state, style: context.type.body)),
-      (
-        l.embassySetupOperator,
-        SelectableText(setup.operatorAddr, style: context.type.mono)
-      ),
-      if (setup.ownerAddr.isNotEmpty)
-        (
-          l.embassySetupOwner,
-          SelectableText(setup.ownerAddr, style: context.type.mono)
-        ),
-      if (setup.blobEndpoint.isNotEmpty)
-        (
-          l.embassySetupBlobEndpoint,
-          SelectableText(setup.blobEndpoint, style: context.type.body)
-        ),
-      if (setup.keyVersion > 0)
-        (
-          l.embassySetupKeyVersion,
-          Text(setup.keyVersion.toString(), style: context.type.body)
-        ),
+    final (stateLabel, stateColor, stateIcon) = _stateVisual(l, c);
+    final wallets = <(String, String, String)>[
+      ('operator', l.embassySetupOperator, widget.setup.operatorAddr),
+      if (widget.setup.ownerAddr.isNotEmpty)
+        ('owner', l.embassySetupOwner, widget.setup.ownerAddr),
     ];
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return Column(
-          children: [
-            for (final (label, value) in rows)
-              ListRow(
-                trailing:
-                    value is SelectableText && (value.data?.isNotEmpty ?? false)
-                        ? AppIconButton(
-                            icon: LineIconGlyph.copy,
-                            tooltip: l.embassyCopyValue(label),
-                            size: AppIconButtonSize.lg,
-                            onPressed: () => _copy(context, value.data!),
-                          )
-                        : null,
-                leading: stack
-                    ? null
-                    : SizedBox(
-                        width: constraints.maxWidth * .28,
-                        child: Text(label, style: context.type.body),
-                      ),
-                child: stack
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(label, style: context.type.small),
-                          const Gap(AppSpacing.x4),
-                          value,
-                        ],
-                      )
-                    : value,
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.x12,
+            vertical: AppSpacing.x8,
+          ),
+          decoration: BoxDecoration(
+            color: c.bg,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(color: c.hairline),
+          ),
+          child: Wrap(
+            spacing: AppSpacing.x20,
+            runSpacing: AppSpacing.x6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(l.embassyDashState, style: context.type.small),
+                  const Gap(AppSpacing.x8),
+                  Flexible(
+                    child: NodeStatusLabel(
+                      label: stateLabel,
+                      color: stateColor,
+                      icon: stateIcon,
+                    ),
+                  ),
+                ],
               ),
-          ],
-        );
-      },
+              if (widget.setup.keyVersion > 0)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(l.embassySetupKeyVersion, style: context.type.small),
+                    const Gap(AppSpacing.x8),
+                    Text(
+                      widget.setup.keyVersion.toString(),
+                      style: context.text.bodySmall!.copyWith(
+                        color: c.textH,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+        const Gap(AppSpacing.x8),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            const gap = AppSpacing.x10;
+            final cols = widget.stack || wallets.length <= 1 ? 1 : 2;
+            final itemWidth = cols == 1
+                ? constraints.maxWidth
+                : (constraints.maxWidth - gap) / 2;
+            return Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: [
+                for (final (fieldKey, label, value) in wallets)
+                  SizedBox(
+                    width: itemWidth,
+                    child: _walletTile(
+                      context,
+                      fieldKey: fieldKey,
+                      label: label,
+                      value: value,
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+        if (widget.setup.blobEndpoint.isNotEmpty) ...[
+          const Gap(AppSpacing.x8),
+          _endpointTile(context, widget.setup.blobEndpoint),
+        ],
+      ],
     );
   }
 }

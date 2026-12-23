@@ -21,6 +21,7 @@ import 'screen/node/node_links_jobs_screen.dart';
 import 'screen/node/node_login_screen.dart';
 import 'screen/node/node_lore_screen.dart';
 import 'screen/node/node_officers_screen.dart';
+import 'screen/node/node_policies_screen.dart';
 import 'screen/node/node_propose_screen.dart';
 import 'screen/node/node_run_detail_screen.dart';
 import 'screen/node/node_runs_screen.dart';
@@ -121,9 +122,8 @@ Widget buildNodeScreen(NodeDestination destination, GoRouterState state) {
       ),
     NodeDestination.report =>
       NodeInboundDetailScreen(key: ValueKey(id), id: id),
-    NodeDestination.linksJobs => NodeLinksJobsScreen(
-        initialTab: tab == 'policies' ? 3 : 2,
-      ),
+    NodeDestination.linksJobs => const NodeLinksJobsScreen(),
+    NodeDestination.policies => const NodePoliciesScreen(),
     NodeDestination.settings => NodeSettingsScreen(tab: tab),
     NodeDestination.officers => const NodeOfficersScreen(),
   };

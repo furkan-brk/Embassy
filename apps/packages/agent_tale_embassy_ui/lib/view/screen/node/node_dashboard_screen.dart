@@ -15,7 +15,6 @@ import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_audit_list.dart';
 import '../../widget/node/node_dashboard_work.dart';
 import '../../widget/node/node_design.dart';
-import '../../widget/node/node_expandable_section.dart';
 import '../../widget/node/node_health_list.dart';
 import '../../widget/node/node_identity_list.dart';
 import '../../widget/node/node_link_terms.dart';
@@ -295,6 +294,21 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
               },
             ),
           ModuleSection(
+            label: l.embassyDashNodeIdentity,
+            child: _state<SetupStatus>(
+              _setup,
+              _loadSetup,
+              (s) => LayoutBuilder(
+                builder: (context, box) => NodeIdentityList(
+                  setup: s,
+                  stack: AppBreakpoints.isMobile(
+                    box.maxWidth / MediaQuery.textScalerOf(context).scale(1),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          ModuleSection(
             label: l.embassyNodeHealth,
             child: _state<NodeHealth>(_health, _loadHealth, _healthView),
           ),
@@ -327,20 +341,6 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
             child: TextLinkButton(
               label: l.embassyDashAllActivity,
               onPressed: () => context.goNode('/audit'),
-            ),
-          ),
-          LayoutBuilder(
-            builder: (context, constraints) => NodeExpandableSection(
-              label: l.embassyDashNodeIdentity,
-              initiallyOpen: false,
-              child: _state<SetupStatus>(
-                _setup,
-                _loadSetup,
-                (s) => NodeIdentityList(
-                  setup: s,
-                  stack: AppBreakpoints.isMobile(constraints.maxWidth),
-                ),
-              ),
             ),
           ),
         ],

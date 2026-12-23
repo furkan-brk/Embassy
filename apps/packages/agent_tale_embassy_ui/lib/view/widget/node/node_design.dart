@@ -293,25 +293,11 @@ class NodeMetrics extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  item.key,
-                  style: context.type.small,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (tap != null) ...[
-                const Gap(AppSpacing.x4),
-                LineIcon(
-                  LineIconGlyph.chevronRight,
-                  size: 12,
-                  color: c.textM,
-                ),
-              ],
-            ],
+          Text(
+            item.key,
+            style: context.type.small,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
           const Gap(AppSpacing.x8),
           FittedBox(
