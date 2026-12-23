@@ -22,7 +22,7 @@ func (dr *DashboardRouter) checkModule(method, path string) error {
 		return nil
 	}
 	action := nodelicense.Change
-	if method == http.MethodGet || method == http.MethodHead || path == chatPath || group == "notifications" || group == "guild-master" {
+	if method == http.MethodGet || method == http.MethodHead || path == chatPath || group == "notifications" || group == "dungeon-master" {
 		action = nodelicense.Read
 		if strings.HasSuffix(path, "/export") {
 			action = nodelicense.Export

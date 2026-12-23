@@ -1,4 +1,4 @@
-// Guild Master on the node: opening it from the menu, a full conversation,
+// Dungeon Master on the node: opening it from the menu, a full conversation,
 // failure, the no-model state and the narrow layout.
 import 'dart:async';
 import 'dart:convert';
@@ -6,7 +6,7 @@ import 'dart:convert';
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
 import 'package:agent_tale_embassy_ui/view/widget/node/node_chat_bubble.dart';
-import 'package:agent_tale_guild_ui/view/widget/guild/guild_master_parts.dart';
+import 'package:agent_tale_guild_ui/view/widget/guild/dungeon_master_parts.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -72,7 +72,7 @@ class _Node {
       });
 
   Future<http.Response> call(http.Request r) async {
-    final path = r.url.path.replaceFirst('/api/v1/guild-master/', '');
+    final path = r.url.path.replaceFirst('/api/v1/dungeon-master/', '');
     final body = r.body.isEmpty
         ? <String, dynamic>{}
         : jsonDecode(r.body) as Map<String, dynamic>;
@@ -81,7 +81,7 @@ class _Node {
           status,
           headers: {'content-type': 'application/json; charset=utf-8'},
         );
-    if (!r.url.path.startsWith('/api/v1/guild-master/')) return json({}, 404);
+    if (!r.url.path.startsWith('/api/v1/dungeon-master/')) return json({}, 404);
     requests.add(('${r.method} $path', body));
     switch ('${r.method} $path') {
       case 'GET sessions':
@@ -133,6 +133,7 @@ Future<void> _pump(
   WidgetTester t,
   _Node node, {
   double width = 1440,
+  String location = '/dungeon-master',
   double textScale = 1,
 }) async {
   t.view.physicalSize = Size(width, 900);
@@ -174,7 +175,7 @@ Future<void> _pump(
       ),
     ),
   );
-  router.go('/guild-master');
+  router.go(location);
   await t.pumpAndSettle();
 }
 
@@ -206,15 +207,20 @@ void main() {
       NodeRole.officer,
       NodeRole.auditor,
     ]) {
-      expect(nodeRouteAllowed('/guild-master', {role}), isTrue);
+      expect(nodeRouteAllowed('/dungeon-master', {role}), isTrue);
     }
+  });
+
+  testWidgets('the old address opens the page', (t) async {
+    await _pump(t, _Node(), location: '/guild-master');
+    expect(find.byType(NodeDungeonMasterScreen), findsOneWidget);
   });
 
   testWidgets('question, team, team reply and pin', (t) async {
     final node = _Node();
     await _pump(t, node);
     // The sidebar entry; the page's own composer replaces the bubble.
-    expect(find.widgetWithText(ListTile, 'Guild Master'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Dungeon Master'), findsOneWidget);
     expect(find.byType(NodeChatBubble), findsNothing);
     expect(find.byTooltip('Dungeon Master'), findsOneWidget);
 

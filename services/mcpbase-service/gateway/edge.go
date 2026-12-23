@@ -345,6 +345,11 @@ func normalizeRoutePath(rawPath string) string {
 		return "/"
 	}
 	cleaned := path.Clean("/" + rawPath)
+	// Panels from before the rename call /guild-master. Rewriting here keeps
+	// the role matrix, license check and router on one address.
+	if rest, ok := strings.CutPrefix(cleaned, legacyDungeonMasterPrefix); ok {
+		return dungeonMasterPrefix + rest
+	}
 	return cleaned
 }
 

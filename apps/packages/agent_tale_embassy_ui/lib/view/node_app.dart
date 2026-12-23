@@ -16,7 +16,7 @@ import 'screen/node/node_approvals_screen.dart';
 import 'screen/node/node_audit_screen.dart';
 import 'screen/node/node_dashboard_screen.dart';
 import 'screen/node/node_delivery_screen.dart';
-import 'screen/node/node_guild_master_screen.dart';
+import 'screen/node/node_dungeon_master_screen.dart';
 import 'screen/node/node_inbound_detail_screen.dart';
 import 'screen/node/node_links_jobs_screen.dart';
 import 'screen/node/node_login_screen.dart';
@@ -81,7 +81,7 @@ Widget buildNodeScreen(NodeDestination destination, GoRouterState state) {
     NodeDestination.setup => const NodeSetupScreen(),
     NodeDestination.terminal => const NodeTerminalScreen(),
     NodeDestination.lore => const NodeLoreScreen(),
-    NodeDestination.guildMaster => const NodeGuildMasterScreen(),
+    NodeDestination.dungeonMaster => const NodeDungeonMasterScreen(),
     NodeDestination.dashboard => const NodeDashboardScreen(),
     NodeDestination.tools => NodeToolsScreen(
         initialTab: tab == 'links' ? 1 : 0,

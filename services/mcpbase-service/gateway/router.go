@@ -27,38 +27,38 @@ type RouterConfig struct {
 	Resolver         *NodeRoleResolver
 	Ports            Ports
 	Audit            AuditSink
-	HealthMonitor    *HealthMonitor         // Optional live HealthMonitor (F-GW-06)
-	SetupWizard      *SetupWizard           // Optional cold-start SetupWizard (F-GW-08)
-	GuildMaster      *embassydb.GuildMaster // Guild Master conversations; nil = unavailable
-	EventsHandler    http.Handler           // Optional custom SSE handler (F-GW-05)
-	PushNotifier     *ApprovalPushNotifier  // Optional zero-data push notifier (F-GW-10)
-	DevicePairing    *DevicePairingManager  // Optional mobile QR pairing & device lifecycle manager (F-MOB-01)
-	AdminMCPHandler  http.Handler           // Optional custom /admin/mcp handler (F-GW-09)
+	HealthMonitor    *HealthMonitor           // Optional live HealthMonitor (F-GW-06)
+	SetupWizard      *SetupWizard             // Optional cold-start SetupWizard (F-GW-08)
+	DungeonMaster    *embassydb.DungeonMaster // Dungeon Master conversations; nil = unavailable
+	EventsHandler    http.Handler             // Optional custom SSE handler (F-GW-05)
+	PushNotifier     *ApprovalPushNotifier    // Optional zero-data push notifier (F-GW-10)
+	DevicePairing    *DevicePairingManager    // Optional mobile QR pairing & device lifecycle manager (F-MOB-01)
+	AdminMCPHandler  http.Handler             // Optional custom /admin/mcp handler (F-GW-09)
 }
 
 // DashboardRouter implements the Plan §6.1 REST facade over subsystem ports,
 // guarded by RBACAuthorizer and ApprovalServiceGuard.
 type DashboardRouter struct {
-	assistant       ChatModel
-	guildMaster     *embassydb.GuildMaster
-	guildMasterBusy sync.Map // wallet -> turn in flight
-	notifications   *notificationFeed
-	license         *nodelicense.Guard
-	livePorts       *Ports
-	requesterOnly   bool
-	auth            *WalletAuthGuard
-	resolver        *NodeRoleResolver
-	rbac            *RBACAuthorizer
-	approvalGuard   *ApprovalServiceGuard
-	ports           Ports
-	audit           AuditSink
-	healthMonitor   *HealthMonitor
-	setupWizard     *SetupWizard
-	eventsHandler   http.Handler
-	pushNotifier    *ApprovalPushNotifier
-	devicePairing   *DevicePairingManager
-	adminMCP        http.Handler
-	handler         http.Handler
+	assistant         ChatModel
+	dungeonMaster     *embassydb.DungeonMaster
+	dungeonMasterBusy sync.Map // wallet -> turn in flight
+	notifications     *notificationFeed
+	license           *nodelicense.Guard
+	livePorts         *Ports
+	requesterOnly     bool
+	auth              *WalletAuthGuard
+	resolver          *NodeRoleResolver
+	rbac              *RBACAuthorizer
+	approvalGuard     *ApprovalServiceGuard
+	ports             Ports
+	audit             AuditSink
+	healthMonitor     *HealthMonitor
+	setupWizard       *SetupWizard
+	eventsHandler     http.Handler
+	pushNotifier      *ApprovalPushNotifier
+	devicePairing     *DevicePairingManager
+	adminMCP          http.Handler
+	handler           http.Handler
 }
 
 // NewDashboardRouter constructs a DashboardRouter with contract-first mock
@@ -104,7 +104,7 @@ func NewDashboardRouter(cfg RouterConfig) *DashboardRouter {
 	}
 	dr := &DashboardRouter{
 		assistant:     cfg.Assistant,
-		guildMaster:   cfg.GuildMaster,
+		dungeonMaster: cfg.DungeonMaster,
 		notifications: newNotificationFeed(memAudit, cfg.NotificationRead),
 		license:       cfg.License,
 		auth:          cfg.Auth,
@@ -1102,8 +1102,8 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if strings.HasPrefix(cleanPath, guildMasterPrefix) {
-		dr.handleGuildMaster(w, r, cleanPath)
+	if strings.HasPrefix(cleanPath, dungeonMasterPrefix) {
+		dr.handleDungeonMaster(w, r, cleanPath)
 		return
 	}
 
