@@ -28,12 +28,19 @@ func TestParseWMSSimSpec(t *testing.T) {
 			t.Errorf("%s: method %s", tool.Name, tool.HTTPMethod)
 		}
 		props, _ := tool.InputSchema["properties"].(map[string]any)
+		// get_low_stock is a top-N list: it takes a limit but has no pages.
+		if tool.Name == "get_low_stock" {
+			if props["limit"] == nil {
+				t.Errorf("%s: limit parameter missing from input schema: %v", tool.Name, props)
+			}
+			continue
+		}
 		if tool.Name != "get_stock" && (props["limit"] == nil || props["offset"] == nil) {
 			t.Errorf("%s: pagination parameters missing from input schema: %v", tool.Name, props)
 		}
 	}
 	sort.Strings(names)
-	want := []string{"get_stock", "list_consignees", "list_shipments"}
+	want := []string{"get_low_stock", "get_stock", "list_consignees", "list_shipments"}
 	if len(names) != len(want) {
 		t.Fatalf("tools = %v, want %v", names, want)
 	}
