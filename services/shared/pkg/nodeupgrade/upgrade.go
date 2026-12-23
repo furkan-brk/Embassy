@@ -11,11 +11,11 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
 	"github.com/agenttale/shared/pkg/atomicfs"
-	"golang.org/x/sys/unix"
 )
 
 // Driver binds site-specific topology and storage to the upgrade transaction.
@@ -63,7 +63,7 @@ func (u Updater) Run(ctx context.Context, previous, target string) error {
 		!filepath.IsAbs(previous) || !filepath.IsAbs(target) {
 		return errors.New("upgrade needs local state, license, driver and distinct releases")
 	}
-	lock, err := u.lock("update.lock", unix.LOCK_EX)
+	lock, err := u.lock("update.lock", true)
 	if err != nil {
 		return err
 	}
@@ -156,7 +156,7 @@ func (u Updater) snapshot(ctx context.Context, previous string) (checkpoint, err
 // Recover resumes rollback following an interrupted upgrade. The state
 // directory is local operator-owned data, outside the restored snapshots.
 func (u Updater) Recover() error {
-	lock, err := u.lock("update.lock", unix.LOCK_EX)
+	lock, err := u.lock("update.lock", true)
 	if err != nil {
 		return err
 	}
@@ -238,14 +238,14 @@ func (u Updater) finish() error {
 	if err := os.Remove(filepath.Join(u.Dir, recoveryFile)); err != nil {
 		return err
 	}
-	return syncDirectory(u.Dir)
+	return atomicfs.SyncDir(u.Dir)
 }
 
 func (s State) drain(ctx context.Context) error {
 	tick := time.NewTicker(50 * time.Millisecond)
 	defer tick.Stop()
 	for {
-		f, err := s.lock("admission.lock", unix.LOCK_EX)
+		f, err := s.lock("admission.lock", true)
 		if err == nil {
 			return f.Close()
 		}
@@ -267,12 +267,16 @@ func snapshotHashes(root string) (map[string]string, error) {
 			return err
 		}
 		if info.IsDir() {
-			return syncDirectory(path)
+			return atomicfs.SyncDir(path)
 		}
 		if !info.Type().IsRegular() {
 			return fmt.Errorf("backup contains non-regular file: %s", path)
 		}
-		f, err := os.Open(path)
+		mode := os.O_RDONLY
+		if runtime.GOOS == "windows" {
+			mode = os.O_RDWR // Windows only syncs handles opened for writing.
+		}
+		f, err := os.OpenFile(path, mode, 0)
 		if err != nil {
 			return err
 		}

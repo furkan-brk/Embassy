@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/agenttale/shared/pkg/atomicfs"
-	"golang.org/x/sys/unix"
+	"github.com/agenttale/shared/pkg/filelock"
 )
 
 const EnvDir = "NODE_UPGRADE_STATE_DIR"
@@ -27,14 +27,14 @@ type State struct{ Dir string }
 
 func FromEnv() State { return State{Dir: os.Getenv(EnvDir)} }
 
-func (s State) lock(name string, operation int) (*os.File, error) {
+func (s State) lock(name string, exclusive bool) (*os.File, error) {
 	f, err := os.OpenFile(filepath.Join(s.Dir, name), os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {
 		return nil, err
 	}
-	if err := unix.Flock(int(f.Fd()), operation|unix.LOCK_NB); err != nil {
+	if err := filelock.Lock(f, filelock.Mode{Exclusive: exclusive, NonBlocking: true}); err != nil {
 		f.Close()
-		if errors.Is(err, unix.EWOULDBLOCK) {
+		if errors.Is(err, filelock.ErrLocked) {
 			return nil, ErrPaused
 		}
 		return nil, err
@@ -48,7 +48,7 @@ func (s State) Enter() (func(), error) {
 	if s.Dir == "" {
 		return func() {}, nil
 	}
-	f, err := s.lock("admission.lock", unix.LOCK_SH)
+	f, err := s.lock("admission.lock", false)
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +81,7 @@ func (s State) unpause() error {
 	if err := os.Remove(filepath.Join(s.Dir, "paused")); err != nil {
 		return err
 	}
-	return syncDirectory(s.Dir)
+	return atomicfs.SyncDir(s.Dir)
 }
 
 type Receipt struct {
@@ -116,7 +116,7 @@ func (s State) Dispatch(key string, send func() (Receipt, error)) (Receipt, erro
 		return Receipt{}, err
 	}
 	// Make the directory entry durable before admitting a first send.
-	if err := syncDirectory(s.Dir); err != nil {
+	if err := atomicfs.SyncDir(s.Dir); err != nil {
 		return Receipt{}, err
 	}
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
@@ -126,7 +126,7 @@ func (s State) Dispatch(key string, send func() (Receipt, error)) (Receipt, erro
 	if err != nil {
 		return Receipt{}, err
 	}
-	if err := errors.Join(f.Sync(), f.Close(), syncDirectory(claims)); err != nil {
+	if err := errors.Join(f.Sync(), f.Close(), atomicfs.SyncDir(claims)); err != nil {
 		return Receipt{}, err
 	}
 	receipt, err := send()
@@ -167,7 +167,7 @@ func (s State) Confirm(key string, receipt Receipt) error {
 	if s.Dir == "" || key == "" || receipt.Reference == "" || receipt.At.IsZero() {
 		return errors.New("state, operation key, provider reference and confirmation time are required")
 	}
-	lock, err := s.lock("admission.lock", unix.LOCK_EX)
+	lock, err := s.lock("admission.lock", true)
 	if err != nil {
 		return err
 	}
@@ -205,12 +205,4 @@ func readReceipt(path string) (Receipt, error) {
 		return Receipt{}, ErrUncertain
 	}
 	return receipt, nil
-}
-
-func syncDirectory(path string) error {
-	d, err := os.Open(path)
-	if err != nil {
-		return err
-	}
-	return errors.Join(d.Sync(), d.Close())
 }

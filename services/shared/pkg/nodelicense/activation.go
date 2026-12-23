@@ -14,8 +14,9 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/agenttale/shared/pkg/atomicfs"
+	"github.com/agenttale/shared/pkg/filelock"
 	"github.com/agenttale/shared/pkg/nodeupgrade"
-	"golang.org/x/sys/unix"
 )
 
 var ErrRevision = errors.New("license revision must increase")
@@ -58,7 +59,7 @@ func (s Store) Activate(raw []byte) (License, error) {
 		return License{}, err
 	}
 	defer lock.Close()
-	if err := unix.Flock(int(lock.Fd()), unix.LOCK_EX); err != nil {
+	if err := filelock.Lock(lock, filelock.Mode{Exclusive: true}); err != nil {
 		return License{}, err
 	}
 
@@ -109,21 +110,11 @@ func archiveRevision(path string, revision uint64) error {
 			return errors.New("conflicting license revision in history")
 		}
 	}
-	history, err := os.Open(dir)
-	if err != nil {
-		return err
-	}
-	defer history.Close()
-	return history.Sync()
+	return atomicfs.SyncDir(dir)
 }
 
 func replaceFile(path string, raw []byte) error {
 	dir := filepath.Dir(path)
-	parent, err := os.Open(dir)
-	if err != nil {
-		return err
-	}
-	defer parent.Close()
 	file, err := os.CreateTemp(dir, ".node-license-*")
 	if err != nil {
 		return err
@@ -139,7 +130,7 @@ func replaceFile(path string, raw []byte) error {
 	if err := os.Rename(file.Name(), path); err != nil {
 		return err
 	}
-	return parent.Sync()
+	return atomicfs.SyncDir(dir)
 }
 
 // ActivateOnline requests the signed replacement from an explicitly configured

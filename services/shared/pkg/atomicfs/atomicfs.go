@@ -78,12 +78,12 @@ func WriteFile(path string, data []byte, perm os.FileMode) error {
 			return err
 		}
 	}
-	return syncDir(dir)
+	return SyncDir(dir)
 }
 
-// syncDir makes the rename durable. Windows cannot open a directory for
+// SyncDir makes changes to the entries of dir durable, such as a rename. Windows cannot open a directory for
 // fsync; NTFS journals the rename itself.
-func syncDir(dir string) error {
+func SyncDir(dir string) error {
 	if runtime.GOOS == "windows" {
 		return nil
 	}
