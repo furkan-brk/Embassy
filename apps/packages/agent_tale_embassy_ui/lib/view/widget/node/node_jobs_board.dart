@@ -20,6 +20,7 @@ import 'node_agreement_widgets.dart';
 import 'node_design.dart';
 import 'node_link_terms.dart';
 import 'node_links_jobs_widgets.dart';
+import 'node_names.dart';
 import 'node_run_widgets.dart';
 import 'node_scope.dart';
 import 'node_table.dart';
@@ -416,6 +417,12 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
   NodeTableRow _localRow(BuildContext context, NodeRun r) {
     final l = context.l10n;
     String t(String tr, String en) => embassyText(context, tr, en);
+    final names = NodeNames.of(context);
+    final template = names.template(
+      templateHash: r.templateHash,
+      agreementId: r.agreementId,
+    );
+    final org = names.organisation(r.agreementId);
     return NodeTableRow(
       key: ValueKey(r.id),
       onTap: () => widget.onOpenRun(r),
@@ -425,8 +432,9 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
           sub: l.embassyRunAssignment(r.assignmentId),
         ),
         NodeCellText(
-          shortAddress(r.id),
+          template.isEmpty ? shortAddress(r.id) : template,
           sub: [
+            if (template.isNotEmpty) shortAddress(r.id),
             l.embassyRunToolCalls(r.toolCallCount),
             if (r.dryRun) l.embassyRunStateDryRun,
             if (r.failureReason.isNotEmpty)
@@ -437,12 +445,14 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
                 '${r.violations.length} violations',
               ),
           ].join(' · '),
-          mono: true,
+          mono: template.isEmpty,
         ),
         Text(
-          r.agreementId.isEmpty
-              ? '—'
-              : '${t('Anlaşma', 'Agreement')} ${shortAddress(r.agreementId)}',
+          org.isNotEmpty
+              ? org
+              : r.agreementId.isEmpty
+                  ? '—'
+                  : '${t('Anlaşma', 'Agreement')} ${shortAddress(r.agreementId)}',
         ),
         Text(
           [

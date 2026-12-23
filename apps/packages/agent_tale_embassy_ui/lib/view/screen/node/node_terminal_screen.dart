@@ -9,9 +9,11 @@ import '../../../service/node/node_api.dart';
 import '../../../service/node/node_api_delivery.dart';
 import '../../../service/node/node_api_ops.dart';
 import '../../../service/node/node_api_runs.dart';
+import '../../../service/node/node_api_settings.dart';
 import '../../../service/node/node_event_stream.dart';
 import '../../../service/node/node_session.dart';
 import '../../widget/node/embassy_error_note.dart';
+import '../../widget/node/node_audit_list.dart';
 import '../../widget/node/node_design.dart';
 import '../../widget/node/node_health_list.dart';
 import '../../widget/node/node_link_terms.dart';
@@ -48,6 +50,7 @@ class _Terminal extends State<NodeTerminalScreen> {
   final subscriptions = <StreamSubscription<NodeEvent>>[];
   final lines = <NodeSession, List<String>>{};
   final health = <NodeSession, NodeHealthState>{};
+  final names = <NodeSession, String>{};
   late NodeSession active;
   NodeError? error;
   bool working = false;
@@ -81,6 +84,9 @@ class _Terminal extends State<NodeTerminalScreen> {
     }
   }
 
+  /// The organisation's name, or the address until the node has told it.
+  String _name(NodeSession s) => names[s] ?? s.api.baseUrl;
+
   void _attach(NodeSession s, NodeEventStream events) {
     sessions[s] = events;
     lines[s] = [];
@@ -90,7 +96,7 @@ class _Terminal extends State<NodeTerminalScreen> {
         if (!mounted || !s.signedIn) return;
         if (event.type == 'health.alert') _refresh(s);
         if (RegExp(r'^[a-zA-Z0-9._-]{1,64}$').hasMatch(event.type)) {
-          _log(s, event.type);
+          _log(s, nodeEventLabel(context, event));
         }
       }),
     );
@@ -99,7 +105,8 @@ class _Terminal extends State<NodeTerminalScreen> {
   void _log(NodeSession s, String text) {
     final history = lines[s]!;
     setState(() {
-      history.insert(0, '${DateTime.now().toUtc().toIso8601String()}  $text');
+      final now = DateTime.now().toIso8601String().substring(11, 19);
+      history.insert(0, '$now  $text');
       if (history.length > 100) history.removeLast();
     });
   }
@@ -108,6 +115,10 @@ class _Terminal extends State<NodeTerminalScreen> {
     final result = await s.api.health();
     if (!mounted || !s.signedIn) return;
     setState(() => health[s] = result.data?.status ?? NodeHealthState.unknown);
+    if (names.containsKey(s)) return;
+    final self = await s.api.nodeIdentity();
+    final name = self.data?.displayName ?? '';
+    if (mounted && name.isNotEmpty) setState(() => names[s] = name);
   }
 
   Future<void> _connect(NodeSession s) async {
@@ -175,7 +186,7 @@ class _Terminal extends State<NodeTerminalScreen> {
       final id = await showNodeModalDialog<String>(
         context,
         title: label,
-        subtitle: s.api.baseUrl,
+        subtitle: _name(s),
         maxWidth: 540,
         actionsBuilder: (ctx) => [
           SecondaryButton(
@@ -209,7 +220,7 @@ class _Terminal extends State<NodeTerminalScreen> {
       final ok = await ConfirmDialog.show(
         context,
         title: label,
-        message: '${s.api.baseUrl} · ${available[id]}',
+        message: '${_name(s)} · ${available[id]}',
         confirmLabel: label,
       );
       if (!mounted || ok != true || active != s || !s.signedIn) return;
@@ -218,7 +229,7 @@ class _Terminal extends State<NodeTerminalScreen> {
           : (await s.api.triggerAssignment(int.parse(id))).error;
       if (!mounted || active != s || !s.signedIn) return;
       setState(() => error = err);
-      if (err == null) _log(s, retry ? 'delivery.retry' : 'assignment.started');
+      if (err == null) _log(s, label);
     } finally {
       if (mounted) setState(() => working = false);
     }
@@ -231,7 +242,7 @@ class _Terminal extends State<NodeTerminalScreen> {
     final ok = await ConfirmDialog.show(
       context,
       title: label,
-      message: s.api.baseUrl,
+      message: _name(s),
       confirmLabel: label,
     );
     if (!mounted || ok != true || active != s || !s.signedIn) return;
@@ -243,7 +254,19 @@ class _Terminal extends State<NodeTerminalScreen> {
       if (active == s && s.signedIn) error = res.error;
     });
     if (s.signedIn && res.data != null) {
-      _log(s, 'audit.verify · ${res.data!.checkedCount} · ${res.data!.valid}');
+      final l = context.l10n;
+      final r = res.data!;
+      _log(
+        s,
+        r.valid
+            ? l.embassyAuditVerifyOk(r.checkedCount)
+            : r.firstBrokenIdx == null
+                ? l.embassyAuditVerifyFailedGeneric(r.checkedCount)
+                : l.embassyAuditVerifyBroken(
+                    r.firstBrokenIdx!,
+                    r.checkedCount,
+                  ),
+      );
     }
   }
 
@@ -280,9 +303,13 @@ class _Terminal extends State<NodeTerminalScreen> {
           for (final s in sessions.keys)
             ListRow(
               adaptiveTrailing: true,
-              title: s.api.baseUrl,
+              title: _name(s),
               subtitle: s.signedIn
-                  ? '${shortAddress(s.address ?? "")} · ${nodeHealthLabel(l, health[s])}'
+                  ? [
+                      nodeHealthLabel(l, health[s]),
+                      nodeRolesLabel(context, s.roles),
+                      if (names.containsKey(s)) s.api.baseUrl,
+                    ].join(' · ')
                   : l.embassyNodeLoginTitle,
               trailing: Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
@@ -317,7 +344,7 @@ class _Terminal extends State<NodeTerminalScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SelectableText(active.api.baseUrl, style: context.type.h3),
+                SelectableText(_name(active), style: context.type.h3),
                 Wrap(
                   spacing: AppSpacing.x12,
                   children: [
@@ -354,7 +381,7 @@ class _Terminal extends State<NodeTerminalScreen> {
                 for (final s in sessions.keys)
                   if (s.signedIn) ...[
                     const Divider(),
-                    Text(s.api.baseUrl, style: context.type.label),
+                    Text(_name(s), style: context.type.label),
                     if (lines[s]!.isEmpty)
                       Text(
                         t('Olay bekleniyor', 'Waiting for events'),
@@ -363,7 +390,7 @@ class _Terminal extends State<NodeTerminalScreen> {
                     for (final text in lines[s]!.take(12))
                       SelectableText(
                         text,
-                        style: context.type.monoSmall,
+                        style: context.type.small,
                       ),
                   ],
               ],

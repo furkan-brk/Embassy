@@ -73,8 +73,8 @@ const nodeActionLabels = {
   'testTool': ('Aracı test et', 'Test Tool'),
   'updateSettings': ('Ayarları güncelle', 'Update Settings'),
   'testModel': ('Model bağlantısını sına', 'Test Model'),
-  'changeOfficer': ('Officer yetkisini değiştir', 'Change Officer'),
-  'cancelOfficer': ('Officer teklifini iptal et', 'Cancel Officer'),
+  'changeOfficer': ('Yetkili rolünü değiştir', 'Change Officer'),
+  'cancelOfficer': ('Yetkili önerisini iptal et', 'Cancel Officer'),
   'freeze': ('Düğümü dondur', 'Freeze'),
   'updateNode': ('Düğüm kaydını güncelle', 'Update Node'),
   'rotateKey': ('Anahtarı yenile', 'Rotate Key'),
@@ -381,6 +381,7 @@ Future<String> executeNodeAction(
         data: d.typedData!,
         wallet: s.wallet,
         signer: wallet,
+        what: l.embassyProposeModalTitle,
         summary: [
           (l.embassyAgrSignProvider, request.provider),
           (l.embassyAgrTemplate, templateHash),
@@ -392,7 +393,6 @@ Future<String> executeNodeAction(
               isUtc: true,
             ).toIso8601String()
           ),
-          (l.embassyAgrTermsHash, d.termsHash),
         ],
       );
       if (sig == null) throw cancelled;

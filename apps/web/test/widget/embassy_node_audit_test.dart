@@ -436,13 +436,15 @@ void main() {
               .queryParameters,
           containsPair('order', 'desc'),
         );
-        final health = t.getRect(find.text('BİLEŞEN DURUMLARI'));
-        final identity = t.getRect(find.text('DÜĞÜM KİMLİĞİ'));
-        if (width == 375) {
-          expect(identity.top, greaterThan(health.bottom));
-        } else {
-          expect(identity.top, health.top);
-          expect(identity.left, greaterThan(health.right));
+        // Registration details open on request, below health and activity.
+        final openIdentity = find.byWidgetPredicate(
+          (w) => w is AppIconButton && w.tooltip.contains('Düğüm kimliği'),
+        );
+        expect(find.text('Kayıtlı'), findsNothing);
+        await t.ensureVisible(openIdentity);
+        await t.tap(openIdentity);
+        await _frames(t);
+        if (width != 375) {
           expect(
             t.getCenter(find.text('Kurulum durumu')).dy,
             closeTo(t.getCenter(find.text('Kayıtlı')).dy, 1),
@@ -663,7 +665,7 @@ void main() {
             return _j({
               'entries': [
                 _entryJson(4, entryHash: _hash1),
-                _entryJson(5),
+                _entryJson(5, prevHash: 'ee' * 32),
               ],
               'total': 2,
               'integrity': 'hash_chained',
@@ -723,9 +725,25 @@ void main() {
       );
       expect(find.text('Tampered'), findsOneWidget);
       expect(
-        find.textContaining('On-chain audit head disagrees'),
+        find.textContaining('does not match the on-chain record'),
         findsOneWidget,
       );
+
+      // The broken entry opens with the one before it, wherever it is.
+      await t.tap(find.text('Go to the broken entry'));
+      await _frames(t);
+      final read = res.requests.last.url;
+      expect(read.path, '/api/v1/audit');
+      expect(read.queryParameters, containsPair('after', '3'));
+      expect(read.queryParameters, containsPair('limit', '2'));
+      expect(find.text('Hash of entry #4'), findsOneWidget);
+      expect(
+        find.text('Previous hash written in entry #5'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('The chain breaks here'), findsOneWidget);
+      await t.tap(find.text('Close'));
+      await _frames(t);
 
       // Export signed JSONL (default format)
       await t.tap(find.widgetWithText(SecondaryButton, 'Export signed'));

@@ -354,6 +354,7 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
       data: d.typedData!,
       wallet: scope.session.wallet,
       signer: scope.session.address,
+      what: l.embassyProposeModalTitle,
       summary: [
         (l.embassyAgrSignProvider, _selectedPeerLabel()),
         (l.embassyAgrTemplate, _template?.name ?? ''),
@@ -364,7 +365,6 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
             DateTime.fromMillisecondsSinceEpoch(req.validUntil * 1000),
           ),
         ),
-        (l.embassyAgrTermsHash, shortAddress(d.termsHash)),
       ],
     );
     if (sig == null || !mounted) {

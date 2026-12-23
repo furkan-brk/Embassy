@@ -12,7 +12,7 @@ const _queries = {
   'identity': ('Düğüm kimliği', 'Identity'),
   'overview': ('Genel bakış', 'Overview'),
   'settings': ('Ayarlar', 'Settings'),
-  'officers': ('Officer listesi', 'Officers'),
+  'officers': ('Yetkili listesi', 'Officers'),
   'tools': ('Araçlar', 'Tools'),
   'peers': ('Eşleşmeler', 'Peers'),
   'directory': ('Kurum dizini', 'Directory'),

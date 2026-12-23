@@ -15,6 +15,7 @@ import '../../../service/node/node_api_fed.dart';
 import '../../../service/node/node_session.dart';
 import 'embassy_error_note.dart';
 import 'node_design.dart';
+import 'node_names.dart';
 import 'node_role_labels.dart';
 import 'node_scope.dart';
 import 'sign_summary_sheet.dart';
@@ -193,7 +194,8 @@ class NodeAgreementLifecycleBar extends StatelessWidget {
   }
 }
 
-/// Clickable Monad Explorer transaction hash link.
+/// A transaction hash that opens in Monad Explorer. On a chain the explorer does
+/// not know (local Hardhat) it stays plain text.
 class NodeAgreementTxLink extends StatelessWidget {
   const NodeAgreementTxLink({super.key, required this.txHash});
   final String txHash;
@@ -211,6 +213,9 @@ class NodeAgreementTxLink extends StatelessWidget {
     final c = context.colors;
     final l = context.l10n;
     final label = shortAddress(txHash);
+    if (!NodeNames.of(context).hasExplorer) {
+      return SelectableText(txHash, style: context.type.monoSmall);
+    }
     return Tooltip(
       message: l.embassyAgrOpenExplorerTooltip,
       child: AppFocusRing(
@@ -1430,16 +1435,26 @@ Future<NodeAgreement?> runNodeDecision(
     return null;
   }
   final l = context.l10n;
+  final names = NodeNames.of(context);
+  final template = names.template(
+    templateHash: agreement.templateHash,
+    agreementId: agreement.id,
+  );
   final sig = await signNodeTypedData(
     context,
     data: td,
     wallet: scope.session.wallet,
     signer: scope.session.address,
+    what: nodeDecisionLabel(context, decision),
     summary: [
-      (l.embassyAgrSignDecision, nodeDecisionLabel(context, decision)),
-      (l.embassyAgrSignAgreement, shortAddress(agreement.id)),
-      (l.embassyAgrCounterparty, shortAddress(agreement.counterparty)),
-      (l.embassyAgrTermsHash, shortAddress(agreement.termsHash)),
+      (
+        l.embassyAgrCounterparty,
+        names.peer(
+          agreement.counterparty,
+          fallbackName: agreement.counterpartyName,
+        ),
+      ),
+      if (template.isNotEmpty) (l.embassyAgrTemplate, template),
     ],
   );
   if (sig == null ||

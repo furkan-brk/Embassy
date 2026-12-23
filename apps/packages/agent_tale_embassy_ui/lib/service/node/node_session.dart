@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../model/node/node_models.dart';
 import 'node_api.dart';
+import 'node_api_approvals.dart';
 import 'node_api_links_jobs.dart';
 import 'node_session_storage.dart';
 import 'node_wallet.dart';
@@ -79,6 +80,18 @@ class NodeSession extends ChangeNotifier {
     final request = beginPendingRead();
     final result = await api.pendingJobs(summary: true);
     finishPendingRead(request, result.data?.pendingCount);
+  }
+
+  /// Reports waiting for the Officer; null while unknown.
+  final pendingApprovalCount = ValueNotifier<int?>(null);
+  int _approvalRequest = 0;
+
+  Future<void> refreshPendingApprovals() async {
+    final request = ++_approvalRequest;
+    final result = await api.approvals(size: 1);
+    if (!_disposed && request == _approvalRequest) {
+      pendingApprovalCount.value = result.data?.total;
+    }
   }
 
   final NodeWallet wallet;
@@ -263,7 +276,11 @@ class NodeSession extends ChangeNotifier {
 
   void _clear() {
     ++_pendingRequest;
-    if (!_disposed) pendingJobCount.value = null;
+    ++_approvalRequest;
+    if (!_disposed) {
+      pendingJobCount.value = null;
+      pendingApprovalCount.value = null;
+    }
     _generation++;
     busy = false;
     _refreshTimer?.cancel();
@@ -352,6 +369,7 @@ class NodeSession extends ChangeNotifier {
     api.onUnauthorizedError = null;
     _clear();
     pendingJobCount.dispose();
+    pendingApprovalCount.dispose();
     super.dispose();
   }
 }

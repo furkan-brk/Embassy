@@ -11,6 +11,7 @@ import '../../../service/node/node_event_stream.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_agreement_dialogs.dart';
 import '../../widget/node/node_agreement_widgets.dart';
+import '../../widget/node/node_names.dart';
 import '../../widget/node/node_role_labels.dart';
 import '../../widget/node/node_run_widgets.dart';
 import '../../widget/node/node_scope.dart';
@@ -234,6 +235,9 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
     final changeNote = change == null
         ? ''
         : '${(change['change'] is Map ? (change['change'] as Map)['note'] : null) ?? change['reason'] ?? ''}';
+    final names = NodeNames.of(context);
+    final template =
+        names.template(templateHash: a.templateHash, agreementId: a.id);
     final validity = [
       nodeDate(context, a.validFrom),
       nodeDate(context, a.validUntil),
@@ -247,10 +251,16 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
             onBack: widget.onClose ??
                 () => context.backToNodeList('/agreements', const ['status']),
             eyebrow: l.embassyNodeNavAgreements,
-            title: shortAddress(a.counterparty),
-            subtitle: a.isProvider
-                ? l.embassyAgrRoleProvider
-                : l.embassyAgrRoleRequester,
+            title: names.peer(
+              a.counterparty,
+              fallbackName: a.counterpartyName,
+            ),
+            subtitle: [
+              a.isProvider
+                  ? l.embassyAgrRoleProvider
+                  : l.embassyAgrRoleRequester,
+              if (template.isNotEmpty) template,
+            ].join(' · '),
             actions: [if (a.suspended) NodeAgreementStatusPill(a)],
           ),
           if (_error != null) EmbassyErrorNote(_error!),

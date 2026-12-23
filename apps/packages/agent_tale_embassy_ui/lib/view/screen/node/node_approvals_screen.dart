@@ -17,9 +17,6 @@ import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_scope.dart';
 
 /// Events that change the pending approval queue.
-bool isApprovalEvent(NodeEvent e) =>
-    e.type.startsWith('report') || e.type == 'run.finished';
-
 class NodeApprovalsScreen extends StatefulWidget {
   const NodeApprovalsScreen({
     super.key,

@@ -12,7 +12,6 @@ import 'dart:convert';
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
 import 'package:agent_tale_embassy_ui/view/widget/node/node_delivery_path.dart';
-import 'package:agent_tale_embassy_ui/view/widget/node/node_report_table.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -398,11 +397,7 @@ void main() {
       await t.tap(find.text('Refresh'));
       await _frames(t);
       expect(
-        t
-            .widget<NodePaginatedContentViewer>(
-              find.byType(NodePaginatedContentViewer),
-            )
-            .rawContent,
+        t.widget<NodeReportView>(find.byType(NodeReportView)).content,
         contains('visible'),
       );
       expect(
@@ -732,13 +727,14 @@ void main() {
       );
 
       // Verification labels + Risk #6 "Data stays on this node" note visible
-      expect(find.text('Anchor hash verified'), findsOneWidget);
+      expect(find.text('On-chain record verified'), findsOneWidget);
       expect(find.text('Schema valid'), findsOneWidget);
       expect(find.textContaining('Receipt confirmed'), findsOneWidget);
       expect(find.textContaining('Data stays on this node'), findsOneWidget);
 
       expect(savedName, isNull);
-      expect(find.byType(NodePaginatedContentViewer), findsOneWidget);
+      expect(find.byType(NodeReportView), findsOneWidget);
+      expect(find.text('BEV-12'), findsOneWidget);
       expect(
         res.requests.any((r) => r.url.path.endsWith('/download')),
         isFalse,
@@ -848,7 +844,7 @@ void main() {
       await t.tap(find.text('Dispute report'));
       await _frames(t);
       expect(find.text('Digest matches the node'), findsOneWidget);
-      expect(find.text('ManualDispute'), findsOneWidget);
+      expect(find.textContaining('You are signing: '), findsOneWidget);
 
       await t.tap(find.widgetWithText(PrimaryButton, 'Sign with wallet'));
       await _frames(t);
@@ -938,7 +934,7 @@ void main() {
         roles: const {NodeRole.operator},
       );
 
-      expect(find.text('Anchor hash verified'), findsOneWidget);
+      expect(find.text('On-chain record verified'), findsOneWidget);
       expect(find.textContaining('Only an Officer'), findsOneWidget);
       expect(
         find.widgetWithText(PrimaryButton, 'Download report'),

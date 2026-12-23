@@ -952,7 +952,7 @@ void main() {
       await _frames(t);
 
       expect(find.text('Digest matches the node'), findsOneWidget);
-      expect(find.text('JobDecision'), findsOneWidget);
+      expect(find.textContaining('You are signing: '), findsOneWidget);
 
       await t.tap(find.widgetWithText(PrimaryButton, 'Sign with wallet'));
       await _frames(t);
@@ -988,7 +988,7 @@ void main() {
         },
         initialTab: 2,
       );
-      expect(find.textContaining('K-14'), findsWidgets);
+      expect(find.textContaining('Only an Officer can approve'), findsWidgets);
       expect(find.widgetWithText(PrimaryButton, 'Approve'), findsNothing);
     });
 

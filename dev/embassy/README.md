@@ -200,6 +200,17 @@ Agent Tale içinde aşağıdaki adreslerin başına `/embassy` ekleyin. Bağıms
 | 18 | Yerel bilgi tabanı | `/lore` |
 | 19 | Çoklu düğüm terminali | `/terminal` |
 
+## Demo için denetim kaydını bozma
+
+Yalnızca demo düğümünde kullanın. Betik Postgres'teki bir denetim kaydını değiştirir, `restore` eski değeri geri yazar.
+
+```sh
+dev/embassy/demo-audit-tamper.sh break <postgres-konteyneri> <veritabanı> [idx]
+dev/embassy/demo-audit-tamper.sh restore <postgres-konteyneri> <veritabanı>
+```
+
+Panelde **Denetim → Bütünlüğü doğrula → Bozuk kayda git** ile gösterilir. Bütün demo adımları: [DEMO_PROVA.md](../../docs/mimari/embassy/genel/DEMO_PROVA.md).
+
 ## Çoklu düğüm terminali
 
 Agent Tale veya bağımsız panel için ek HTTPS adreslerini Flutter derlemesinde virgülle ayırarak verin.

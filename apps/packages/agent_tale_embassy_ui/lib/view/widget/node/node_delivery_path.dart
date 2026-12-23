@@ -5,20 +5,30 @@ import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../../model/node/node_delivery_models.dart';
+import 'node_agreement_widgets.dart';
 import 'node_approval_widgets.dart';
 import 'node_delivery_widgets.dart';
 import 'node_design.dart';
 import 'node_link_terms.dart';
-import 'node_report_table.dart';
+import 'node_names.dart';
 import 'node_role_labels.dart';
 
 enum DeliveryStepState { done, problem, waiting }
 
 class DeliveryStep {
-  const DeliveryStep(this.title, this.detail, this.state, {this.child});
+  const DeliveryStep(
+    this.title,
+    this.detail,
+    this.state, {
+    this.tx = '',
+    this.child,
+  });
   final String title;
   final String detail;
   final DeliveryStepState state;
+
+  /// The transaction that proves this step.
+  final String tx;
 
   /// The explanation and action of a step that needs someone.
   final Widget? child;
@@ -104,6 +114,11 @@ class DeliveryPath extends StatelessWidget {
                   step.state == DeliveryStepState.problem ? c.error : c.textM,
             ),
           ),
+        if (step.tx.isNotEmpty)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: NodeAgreementTxLink(txHash: step.tx),
+          ),
         if (step.child != null) ...[const Gap(AppSpacing.x12), step.child!],
       ],
     );
@@ -137,7 +152,12 @@ class DeliveryReader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final inbound = item.inbound;
-    final peer = item.address.isEmpty ? '' : shortAddress(item.address);
+    final names = NodeNames.of(context);
+    final org = names.organisation(item.agreement);
+    final peer = item.address.isNotEmpty ? names.peer(item.address) : org;
+    final stamp = item.date == null
+        ? ''
+        : ' · ${deliveryTime(context, item.date, full: true)}';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -149,8 +169,8 @@ class DeliveryReader extends StatelessWidget {
           subtitle: peer.isEmpty
               ? null
               : inbound == null
-                  ? embassyText(context, 'Alıcı $peer', 'To $peer')
-                  : context.l10n.embassyInbSender(peer),
+                  ? embassyText(context, 'Alıcı $peer', 'To $peer') + stamp
+                  : context.l10n.embassyInbSender(peer) + stamp,
           subtitleStyle: context.type.small,
         ),
         const Gap(AppSpacing.x8),
@@ -289,7 +309,6 @@ class DeliveryReport extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = content?.formattedText;
     final format = content?.normalizedFormat ?? '';
-    final table = text == null ? null : ReportTable.parse(text, format);
     return NodePanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -315,15 +334,12 @@ class DeliveryReport extends StatelessWidget {
           ...children,
           if (text != null) ...[
             const Gap(AppSpacing.x12),
-            if (table != null)
-              NodeReportTable(table, pageSize: pageSize)
-            else
-              NodePaginatedContentViewer(
-                rawContent: text,
-                format: format,
-                pageSize: pageSize,
-                framed: false,
-              ),
+            NodeReportView(
+              content: text,
+              format: format,
+              pageSize: pageSize,
+              framed: false,
+            ),
           ],
         ],
       ),
@@ -372,8 +388,9 @@ class NodeOutboxDetail extends StatelessWidget {
         if (e.anchorTx.isNotEmpty)
           DeliveryStep(
             tr('Özet zincire yazıldı', 'Hash written on chain'),
-            shortAddress(e.anchorTx),
+            '',
             DeliveryStepState.done,
+            tx: e.anchorTx,
           ),
         if (e.isDelivered)
           DeliveryStep(
@@ -414,7 +431,7 @@ class NodeOutboxDetail extends StatelessWidget {
           ),
       ],
       facts: [
-        if (message) (tr('Alıcı', 'Recipient'), shortAddress(e.peerWallet)),
+        if (message) (tr('Alıcı', 'Recipient'), item.peer(context)),
         if (e.agreementId.isNotEmpty)
           (l.embassyAgrSignAgreement, shortAddress(e.agreementId)),
         (tr('Deneme', 'Attempts'), attempts),
@@ -430,7 +447,7 @@ class NodeOutboxDetail extends StatelessWidget {
         (l.embassyAgrSignAgreement, e.agreementId),
         (tr('Alıcı', 'Recipient'), e.peerWallet),
         (tr('İçerik özeti', 'Content hash'), e.contentHash),
-        (tr('Zincir işlemi', 'Anchor transaction'), e.anchorTx),
+        (tr('Zincir işlemi', 'On-chain transaction'), e.anchorTx),
       ],
     );
   }
@@ -474,8 +491,6 @@ List<DeliveryStep> inboundDeliverySteps(
   final disputed = r.isDisputed || r.hasManualDispute || r.disputeTx.isNotEmpty;
   final disputeTx =
       r.manualDisputeTx.isNotEmpty ? r.manualDisputeTx : r.disputeTx;
-  String withTx(String text, String tx) =>
-      tx.isEmpty ? text : '$text · ${shortAddress(tx)}';
   final schemaFailed = r.schemaOk == false || r.violations.isNotEmpty;
   final openDecision = schemaFailed ? null : decision;
   return [
@@ -528,21 +543,20 @@ List<DeliveryStep> inboundDeliverySteps(
     if (r.receiptTx.isNotEmpty)
       DeliveryStep(
         tr('Makbuz zincire yazıldı', 'Receipt written on chain'),
-        withTx(l.embassyInbBadgeReceiptOk, r.receiptTx),
+        l.embassyInbBadgeReceiptOk,
         DeliveryStepState.done,
+        tx: r.receiptTx,
       ),
     if (disputed)
       DeliveryStep(
         tr('İtiraz', 'Dispute'),
-        withTx(
-          r.hasManualDispute
-              ? l.embassyInbBadgeManualDispute
-              : disputeTx.isEmpty
-                  ? l.embassyInbStateDisputed
-                  : l.embassyInbBadgeDisputed,
-          disputeTx,
-        ),
+        r.hasManualDispute
+            ? l.embassyInbBadgeManualDispute
+            : disputeTx.isEmpty
+                ? l.embassyInbStateDisputed
+                : l.embassyInbBadgeDisputed,
         disputeTx.isEmpty ? DeliveryStepState.waiting : DeliveryStepState.done,
+        tx: disputeTx,
       )
     else if (r.receiptTx.isEmpty)
       DeliveryStep(
@@ -554,7 +568,7 @@ List<DeliveryStep> inboundDeliverySteps(
     else if (r.canManualDispute)
       DeliveryStep(
         tr('Karar bekleniyor', 'Awaiting a decision'),
-        tr('Officer itiraz edebilir', 'An Officer can dispute it'),
+        tr('Yetkili itiraz edebilir', 'An Officer can dispute it'),
         DeliveryStepState.waiting,
         child: openDecision,
       ),

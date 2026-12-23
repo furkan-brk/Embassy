@@ -17,10 +17,11 @@ import '../../../service/node/node_event_stream.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_agreement_widgets.dart';
 import '../../widget/node/node_approval_widgets.dart';
+import '../../widget/node/node_expandable_section.dart';
+import '../../widget/node/node_names.dart';
 import '../../widget/node/node_role_labels.dart';
 import '../../widget/node/node_run_widgets.dart';
 import '../../widget/node/node_scope.dart';
-import 'node_approvals_screen.dart';
 
 class NodeApprovalDetailScreen extends StatefulWidget {
   const NodeApprovalDetailScreen({
@@ -38,12 +39,11 @@ class NodeApprovalDetailScreen extends StatefulWidget {
 }
 
 class _NodeApprovalDetailScreenState extends State<NodeApprovalDetailScreen> {
-  final _reason = TextEditingController();
+  final _decisionKey = GlobalKey();
   NodeRun? _report;
   NodeTemplate? _template;
   NodeError? _error;
   String _busy = '';
-  String _reasonHint = '';
   String _doneDecision = '';
   NodeRun? _rerunReport;
   NodeLiveRefresher? _live;
@@ -72,7 +72,6 @@ class _NodeApprovalDetailScreenState extends State<NodeApprovalDetailScreen> {
   @override
   void dispose() {
     _live?.cancel();
-    _reason.dispose();
     super.dispose();
   }
 
@@ -109,19 +108,17 @@ class _NodeApprovalDetailScreenState extends State<NodeApprovalDetailScreen> {
     }
   }
 
-  Future<void> _decide(String decision, {bool rerun = false}) async {
+  Future<void> _decide(
+    String decision, {
+    bool rerun = false,
+    String reason = '',
+  }) async {
     final r = _report;
     if (r == null) return;
-    final reason = _reason.text.trim();
-    if (decision != 'approve' && reason.isEmpty) {
-      setState(() => _reasonHint = context.l10n.embassyAppReasonRequired);
-      return;
-    }
     final busyKey = rerun ? 'reject_rerun' : decision;
     setState(() {
       _busy = busyKey;
       _error = null;
-      _reasonHint = '';
       _doneDecision = '';
       _rerunReport = null;
     });
@@ -235,215 +232,232 @@ class _NodeApprovalDetailScreenState extends State<NodeApprovalDetailScreen> {
     final coverage = _template != null && r.rawContent.isNotEmpty
         ? computeTemplateCoverage(_template!, r.rawContent)
         : null;
+    // Coverage only needs the Officer's eye when a field is missing or extra.
+    final coverageClean = coverage != null &&
+        !coverage.parseFailed &&
+        coverage.missingRequiredCount == 0 &&
+        coverage.extraCount == 0;
+    final coverageSection = ModuleSection(
+      label: l.embassyAppCoverageSection,
+      child: NodeTemplateCoverageView(diff: coverage),
+    );
     final model = [r.provider, r.model].where((s) => s.isNotEmpty).join(' · ');
     final onchainId = embassyReportId32(r.id);
+    final name = nodeRunName(context, r);
 
-    return ModulePage(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ModulePageHeader(
-            backLabel: l.embassyAppBackToQueue,
-            onBack: () =>
-                context.backToNodeList('/approvals', const ['page', 'status']),
-            eyebrow: l.embassyNodeNavApprovals,
-            title: shortAddress(r.id),
-            subtitle: r.assignmentId > 0
-                ? l.embassyRunAssignment(r.assignmentId)
-                : null,
-            actions: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: NodeRunStatePill(r),
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ModulePageHeader(
+          backLabel: l.embassyAppBackToQueue,
+          onBack: () =>
+              context.backToNodeList('/approvals', const ['page', 'status']),
+          eyebrow: l.embassyNodeNavApprovals,
+          title: name ?? shortAddress(r.id),
+          subtitle: [
+            if (name != null) shortAddress(r.id),
+            if (r.assignmentId > 0) l.embassyRunAssignment(r.assignmentId),
+          ].join(' · '),
+          actions: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: NodeRunStatePill(r),
+            ),
+          ],
+        ),
+        if (_error != null) EmbassyErrorNote(_error!),
+        if (_doneDecision == 'approve')
+          InlineNote(l.embassyAppApprovedNotice, tone: NoteTone.ok),
+        if (_doneDecision == 'reject')
+          InlineNote(l.embassyAppRejectedNotice, tone: NoteTone.warn),
+        if (_doneDecision == 'reject_rerun') ...[
+          InlineNote(l.embassyAppRerunNotice, tone: NoteTone.ok),
+          if (_rerunReport != null && _rerunReport!.id.isNotEmpty)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextLinkButton(
+                label: l.embassyAppViewRerunCta,
+                onPressed: () => context.pushNode(
+                  '/jobs/${Uri.encodeComponent(_rerunReport!.id)}',
+                ),
+              ),
+            ),
+        ],
+        if (tampered)
+          InlineNote(l.embassyAppTamperWarning, tone: NoteTone.error),
+        if (r.failureReason.isNotEmpty)
+          InlineNote(
+            nodeFailureLabel(context, r.failureReason),
+            tone: NoteTone.error,
+          ),
+        if (r.voidReason.isNotEmpty)
+          InlineNote(r.voidReason, tone: NoteTone.warn),
+        for (final v in r.violations)
+          InlineNote(
+            l.embassyRunViolation(v.kind, v.path),
+            tone: NoteTone.warn,
+          ),
+        ModuleSection(
+          label: l.embassyAppVerificationSection,
+          child: NodeApprovalBadges(report: r),
+        ),
+        if (!coverageClean) coverageSection,
+        ModuleSection(
+          label: l.embassyAppReportSection,
+          child: NodeReportView(
+            content: r.rawContent,
+            format: effectiveReportFormat(r),
+            pageSize: widget.contentPageSize,
+          ),
+        ),
+        NodeExpandableSection(
+          label: l.embassyTechnicalDetails,
+          initiallyOpen: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              KeyValueList(
+                adaptive: true,
+                rows: [
+                  if (r.contentHash.isNotEmpty)
+                    (
+                      l.embassyAppReportHashLabel,
+                      SelectableText(
+                        r.contentHash,
+                        style: context.type.monoSmall,
+                      ),
+                    ),
+                  (
+                    l.embassyAppOnchainReportId,
+                    SelectableText(onchainId, style: context.type.monoSmall),
+                  ),
+                  if (r.agreementId.isNotEmpty)
+                    (
+                      l.embassyAgrSignAgreement,
+                      SelectableText(
+                        r.agreementId,
+                        style: context.type.monoSmall,
+                      ),
+                    ),
+                  (
+                    l.embassyAppFormatLabel,
+                    Text(effectiveReportFormat(r).toUpperCase()),
+                  ),
+                  if (r.templateHash.isNotEmpty)
+                    (
+                      l.embassyAppTemplateHashLabel,
+                      SelectableText(
+                        r.templateHash,
+                        style: context.type.monoSmall,
+                      ),
+                    ),
+                  if (r.traceDigest.isNotEmpty)
+                    (
+                      l.embassyRunTraceDigest,
+                      SelectableText(
+                        r.traceDigest,
+                        style: context.type.monoSmall,
+                      ),
+                    ),
+                  if (r.promptHash.isNotEmpty)
+                    (
+                      l.embassyRunPromptHash,
+                      SelectableText(
+                        r.promptHash,
+                        style: context.type.monoSmall,
+                      ),
+                    ),
+                  if (model.isNotEmpty) (l.embassyRunModel, Text(model)),
+                  (l.embassyRunStarted, Text(nodeDate(context, r.startedAt))),
+                  (l.embassyRunFinished, Text(nodeDate(context, r.finishedAt))),
+                  if (r.rerunOf.isNotEmpty)
+                    (l.embassyRunRerunOf, SelectableText(r.rerunOf)),
+                  if (r.rerunCount > 0)
+                    (l.embassyAppRerunCountLabel, Text('${r.rerunCount}')),
+                  if (r.decisionBy.isNotEmpty)
+                    (
+                      l.embassyAppDecisionByLabel,
+                      SelectableText(
+                        r.decisionBy,
+                        style: context.type.monoSmall,
+                      ),
+                    ),
+                  if (r.anchorTx.isNotEmpty)
+                    (
+                      l.embassyAgrTx,
+                      NodeAgreementTxLink(txHash: r.anchorTx),
+                    ),
+                ],
+              ),
+              if (coverageClean) coverageSection,
+              ModuleSection(
+                label: l.embassyRunTrace,
+                child: NodeRunTrace(calls: r.toolCalls),
+              ),
+              ModuleSection(
+                label: l.embassyAppRawContent,
+                child: NodePaginatedContentViewer(
+                  rawContent: r.rawContent,
+                  format: effectiveReportFormat(r),
+                  pageSize: widget.contentPageSize,
+                ),
               ),
             ],
           ),
-          if (_error != null) EmbassyErrorNote(_error!),
-          if (_doneDecision == 'approve')
-            InlineNote(l.embassyAppApprovedNotice, tone: NoteTone.ok),
-          if (_doneDecision == 'reject')
-            InlineNote(l.embassyAppRejectedNotice, tone: NoteTone.warn),
-          if (_doneDecision == 'reject_rerun') ...[
-            InlineNote(l.embassyAppRerunNotice, tone: NoteTone.ok),
-            if (_rerunReport != null && _rerunReport!.id.isNotEmpty)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextLinkButton(
-                  label: l.embassyAppViewRerunCta,
-                  onPressed: () => context.pushNode(
-                    '/jobs/${Uri.encodeComponent(_rerunReport!.id)}',
+        ),
+      ],
+    );
+    if (!r.pendingApproval) return ModulePage(child: content);
+
+    final decision = NodeDecisionPanel(
+      key: _decisionKey,
+      busy: _busy,
+      enabled: !tampered,
+      organisation: NodeNames.of(context).organisation(r.agreementId),
+      onDecide: _decide,
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        final width = box.maxWidth / MediaQuery.textScalerOf(context).scale(1);
+        // The decision stays in view: beside the report when there is room,
+        // pinned under it otherwise.
+        if (!AppBreakpoints.isDesktop(width)) {
+          return ModulePage(
+            footer: DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(
+                  top: BorderSide(color: context.colors.hairline),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.x12),
+                child: decision,
+              ),
+            ),
+            child: content,
+          );
+        }
+        return ModulePage(
+          scrollable: false,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: SingleChildScrollView(child: content)),
+              const Gap(AppSpacing.x40),
+              SizedBox(
+                width: AppSizing.assistantPanel,
+                child: SingleChildScrollView(
+                  primary: false,
+                  child: ModuleSection(
+                    label: l.embassyAppDecisionSection,
+                    child: decision,
                   ),
                 ),
               ),
-          ],
-          if (tampered)
-            InlineNote(l.embassyAppTamperWarning, tone: NoteTone.error),
-          if (r.failureReason.isNotEmpty)
-            InlineNote(
-              nodeFailureLabel(context, r.failureReason),
-              tone: NoteTone.error,
-            ),
-          if (r.voidReason.isNotEmpty)
-            InlineNote(r.voidReason, tone: NoteTone.warn),
-          for (final v in r.violations)
-            InlineNote(
-              l.embassyRunViolation(v.kind, v.path),
-              tone: NoteTone.warn,
-            ),
-          ModuleSection(
-            label: l.embassyAppVerificationSection,
-            child: NodeApprovalBadges(report: r),
+            ],
           ),
-          ModuleSection(
-            label: l.embassyAppContentSection,
-            child: NodePaginatedContentViewer(
-              rawContent: r.rawContent,
-              format: effectiveReportFormat(r),
-              pageSize: widget.contentPageSize,
-            ),
-          ),
-          ModuleSection(
-            label: l.embassyAppCoverageSection,
-            child: NodeTemplateCoverageView(diff: coverage),
-          ),
-          if (r.pendingApproval)
-            ModuleSection(
-              label: l.embassyAppDecisionSection,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  AppTextField(
-                    controller: _reason,
-                    label: l.embassyAppReasonLabel,
-                    maxLines: 3,
-                    minLines: 1,
-                    enabled: _busy.isEmpty && !tampered,
-                    onChanged: (_) {
-                      if (_reasonHint.isNotEmpty) {
-                        setState(() => _reasonHint = '');
-                      }
-                    },
-                  ),
-                  if (_reasonHint.isNotEmpty) ...[
-                    const Gap(AppSpacing.x8),
-                    InlineNote(_reasonHint, tone: NoteTone.warn),
-                  ],
-                  const Gap(AppSpacing.x12),
-                  Wrap(
-                    spacing: AppSpacing.x12,
-                    runSpacing: AppSpacing.x8,
-                    children: [
-                      PrimaryButton(
-                        label: l.embassyAppApproveCta,
-                        icon: LineIconGlyph.check,
-                        isLoading: _busy == 'approve',
-                        onPressed: _busy.isEmpty && !tampered
-                            ? () => _decide('approve')
-                            : null,
-                      ),
-                      SecondaryButton(
-                        label: l.embassyAppRejectRerunCta,
-                        icon: LineIconGlyph.refresh,
-                        isLoading: _busy == 'reject_rerun',
-                        onPressed: _busy.isEmpty && !tampered
-                            ? () => _decide('reject', rerun: true)
-                            : null,
-                      ),
-                      SecondaryButton(
-                        label: l.embassyAppRejectCta,
-                        icon: LineIconGlyph.close,
-                        isLoading: _busy == 'reject',
-                        onPressed: _busy.isEmpty && !tampered
-                            ? () => _decide('reject')
-                            : null,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ModuleSection(
-            label: l.embassyRunDetails,
-            child: KeyValueList(
-              adaptive: true,
-              rows: [
-                if (r.contentHash.isNotEmpty)
-                  (
-                    l.embassyAppReportHashLabel,
-                    SelectableText(
-                      r.contentHash,
-                      style: context.type.monoSmall,
-                    ),
-                  ),
-                (
-                  l.embassyAppOnchainReportId,
-                  SelectableText(onchainId, style: context.type.monoSmall),
-                ),
-                if (r.agreementId.isNotEmpty)
-                  (
-                    l.embassyAgrSignAgreement,
-                    SelectableText(
-                      r.agreementId,
-                      style: context.type.monoSmall,
-                    ),
-                  ),
-                (
-                  l.embassyAppFormatLabel,
-                  Text(effectiveReportFormat(r).toUpperCase()),
-                ),
-                if (r.templateHash.isNotEmpty)
-                  (
-                    l.embassyAppTemplateHashLabel,
-                    SelectableText(
-                      r.templateHash,
-                      style: context.type.monoSmall,
-                    ),
-                  ),
-                if (r.traceDigest.isNotEmpty)
-                  (
-                    l.embassyRunTraceDigest,
-                    SelectableText(
-                      r.traceDigest,
-                      style: context.type.monoSmall,
-                    ),
-                  ),
-                if (r.promptHash.isNotEmpty)
-                  (
-                    l.embassyRunPromptHash,
-                    SelectableText(
-                      r.promptHash,
-                      style: context.type.monoSmall,
-                    ),
-                  ),
-                if (model.isNotEmpty) (l.embassyRunModel, Text(model)),
-                (l.embassyRunStarted, Text(nodeDate(context, r.startedAt))),
-                (l.embassyRunFinished, Text(nodeDate(context, r.finishedAt))),
-                if (r.rerunOf.isNotEmpty)
-                  (l.embassyRunRerunOf, SelectableText(r.rerunOf)),
-                if (r.rerunCount > 0)
-                  (l.embassyAppRerunCountLabel, Text('${r.rerunCount}')),
-                if (r.decisionBy.isNotEmpty)
-                  (
-                    l.embassyAppDecisionByLabel,
-                    SelectableText(
-                      r.decisionBy,
-                      style: context.type.monoSmall,
-                    ),
-                  ),
-                if (r.anchorTx.isNotEmpty)
-                  (
-                    l.embassyAgrTx,
-                    SelectableText(r.anchorTx, style: context.type.monoSmall),
-                  ),
-              ],
-            ),
-          ),
-          ModuleSection(
-            label: l.embassyRunTrace,
-            child: NodeRunTrace(calls: r.toolCalls),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

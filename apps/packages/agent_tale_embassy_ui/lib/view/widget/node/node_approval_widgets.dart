@@ -10,12 +10,16 @@ import '../../../model/node/node_run_models.dart';
 import '../../../service/node/node_api.dart';
 import '../../../service/node/node_api_approvals.dart';
 import '../../../service/node/node_session.dart';
-import 'node_agreement_widgets.dart';
 import 'node_design.dart';
+import 'node_names.dart';
+import 'node_report_table.dart';
 import 'node_role_labels.dart';
 import 'node_run_widgets.dart';
 import 'node_scope.dart';
 import 'sign_summary_sheet.dart';
+
+bool isApprovalEvent(NodeEvent e) =>
+    e.type.startsWith('report') || e.type == 'run.finished';
 
 String nodeApprovalDecisionLabel(
   BuildContext context,
@@ -44,15 +48,19 @@ class NodeApprovalRow extends StatelessWidget {
     final l = context.l10n;
     final r = report;
     final stamp = r.finishedAt ?? r.startedAt;
+    final name = nodeRunName(context, r);
     return ListRow(
       adaptiveTrailing: true,
-      title: shortAddress(r.id),
+      title: name ?? shortAddress(r.id),
       subtitle: [
-        if (r.agreementId.isNotEmpty) shortAddress(r.agreementId),
+        if (name != null)
+          shortAddress(r.id)
+        else if (r.agreementId.isNotEmpty)
+          shortAddress(r.agreementId),
         if (r.assignmentId > 0) l.embassyRunAssignment(r.assignmentId),
         l.embassyRunToolCalls(r.toolCallCount),
         if (r.format.isNotEmpty) r.format.toUpperCase(),
-        nodeDate(context, stamp),
+        nodeDateTime(context, stamp),
       ].join(' · '),
       trailing: FittedBox(
         fit: BoxFit.scaleDown,
@@ -224,6 +232,168 @@ class _NodePaginatedContentViewerState
   }
 }
 
+/// A report as named values and a table, or as text when it has another shape.
+class NodeReportView extends StatelessWidget {
+  const NodeReportView({
+    super.key,
+    required this.content,
+    this.format = '',
+    this.pageSize = 40,
+    this.framed = true,
+  });
+  final String content;
+  final String format;
+  final int pageSize;
+  final bool framed;
+
+  @override
+  Widget build(BuildContext context) {
+    final report = ReportDocument.parse(content, format);
+    if (report == null) {
+      return NodePaginatedContentViewer(
+        rawContent: content,
+        format: format,
+        pageSize: pageSize,
+        framed: framed,
+      );
+    }
+    final table = report.table;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (report.facts.isNotEmpty)
+          KeyValueList(
+            adaptive: true,
+            rows: [
+              for (final (name, value) in report.facts)
+                (name, SelectableText(value.isEmpty ? '—' : value)),
+            ],
+          ),
+        if (report.facts.isNotEmpty && table != null) const Gap(AppSpacing.x16),
+        if (table != null) NodeReportTable(table, pageSize: pageSize),
+      ],
+    );
+  }
+}
+
+/// The Officer's decision: approve, or reject with a reason. The reason only
+/// appears once "Reject" is chosen.
+class NodeDecisionPanel extends StatefulWidget {
+  const NodeDecisionPanel({
+    super.key,
+    required this.busy,
+    required this.enabled,
+    required this.onDecide,
+    this.organisation = '',
+  });
+
+  /// The decision being sent: `approve`, `reject`, `reject_rerun` or empty.
+  final String busy;
+  final bool enabled;
+  final String organisation;
+  final void Function(String decision, {bool rerun, String reason}) onDecide;
+
+  @override
+  State<NodeDecisionPanel> createState() => _NodeDecisionPanelState();
+}
+
+class _NodeDecisionPanelState extends State<NodeDecisionPanel> {
+  final _reason = TextEditingController();
+  bool _rejecting = false;
+  bool _reasonMissing = false;
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  void _reject({required bool rerun}) {
+    final reason = _reason.text.trim();
+    if (reason.isEmpty) {
+      setState(() => _reasonMissing = true);
+      return;
+    }
+    widget.onDecide('reject', rerun: rerun, reason: reason);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final ready = widget.enabled && widget.busy.isEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!_rejecting)
+          Text(
+            widget.organisation.isEmpty
+                ? l.embassyAppDecisionLede
+                : l.embassyAppDecisionLedeTo(widget.organisation),
+            style: context.type.small,
+          )
+        else ...[
+          AppTextField(
+            controller: _reason,
+            label: l.embassyAppReasonLabel,
+            maxLines: 3,
+            minLines: 1,
+            enabled: ready,
+            onChanged: (_) {
+              if (_reasonMissing) setState(() => _reasonMissing = false);
+            },
+          ),
+          if (_reasonMissing)
+            InlineNote(l.embassyAppReasonRequired, tone: NoteTone.warn),
+        ],
+        const Gap(AppSpacing.x12),
+        Wrap(
+          spacing: AppSpacing.x12,
+          runSpacing: AppSpacing.x8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: _rejecting
+              ? [
+                  SecondaryButton(
+                    label: l.embassyAppRejectCta,
+                    icon: LineIconGlyph.close,
+                    isLoading: widget.busy == 'reject',
+                    onPressed: ready ? () => _reject(rerun: false) : null,
+                  ),
+                  SecondaryButton(
+                    label: l.embassyAppRejectRerunCta,
+                    icon: LineIconGlyph.refresh,
+                    isLoading: widget.busy == 'reject_rerun',
+                    onPressed: ready ? () => _reject(rerun: true) : null,
+                  ),
+                  TextLinkButton(
+                    label: l.embassySignCancel,
+                    onPressed: widget.busy.isEmpty
+                        ? () => setState(() {
+                              _rejecting = false;
+                              _reasonMissing = false;
+                            })
+                        : null,
+                  ),
+                ]
+              : [
+                  PrimaryButton(
+                    label: l.embassyAppApproveCta,
+                    icon: LineIconGlyph.check,
+                    isLoading: widget.busy == 'approve',
+                    onPressed: ready ? () => widget.onDecide('approve') : null,
+                  ),
+                  SecondaryButton(
+                    label: l.embassyAppRejectCta,
+                    icon: LineIconGlyph.close,
+                    onPressed:
+                        ready ? () => setState(() => _rejecting = true) : null,
+                  ),
+                ],
+        ),
+      ],
+    );
+  }
+}
+
 /// Template coverage diff comparing declared JSON Schema fields / CSV columns
 /// against the Officer's report content (`F-UI-13 §3`).
 class NodeTemplateCoverageView extends StatelessWidget {
@@ -373,6 +543,7 @@ Future<NodeApprovalDecisionStep?> runNodeApprovalDecision(
   }
   final l = context.l10n;
   final cleanReason = normalizeApprovalReason(reason);
+  final organisation = NodeNames.of(context).organisation(report.agreementId);
   final sig = await signNodeTypedData(
     context,
     data: td,
@@ -380,17 +551,12 @@ Future<NodeApprovalDecisionStep?> runNodeApprovalDecision(
     signer: scope.session.address,
     who: scope.session.address,
     what: nodeApprovalDecisionLabel(context, decision, rerun: rerun),
-    node: scope.session.nodeAddress,
     summary: [
       (
-        l.embassyAgrSignDecision,
-        nodeApprovalDecisionLabel(context, decision, rerun: rerun),
+        l.embassyAppSignReport,
+        nodeRunName(context, report) ?? shortAddress(report.id),
       ),
-      (l.embassyAppSignReport, shortAddress(report.id)),
-      if (report.agreementId.isNotEmpty)
-        (l.embassyAgrSignAgreement, shortAddress(report.agreementId)),
-      if (report.contentHash.isNotEmpty)
-        (l.embassyAppSignReportHash, shortAddress(report.contentHash)),
+      if (organisation.isNotEmpty) (l.embassyAppRecipient, organisation),
       if (deviceId.isNotEmpty) (l.embassyMobDeviceIdLabel, deviceId),
       if (cleanReason.isNotEmpty) (l.embassyAppSignReason, cleanReason),
     ],

@@ -33,10 +33,13 @@ class ReportTable {
     }
     // Only unwrap when nothing else would be hidden by it.
     if (data is Map && data.length == 1) data = data.values.first;
-    if (data is! List) return null;
+    return data is List ? _fromList(data) : null;
+  }
+
+  static ReportTable? _fromList(List<Object?> data) {
     final columns = <String>[];
     for (final row in data) {
-      if (row is! Map || row.values.any((v) => v is Map || v is List)) {
+      if (row is! Map || row.values.any((v) => _plain(v) == null)) {
         return null;
       }
       for (final key in row.keys) {
@@ -45,9 +48,17 @@ class ReportTable {
     }
     return ReportTable(columns, [
       for (final row in data)
-        [for (final c in columns) '${(row as Map)[c] ?? ''}'],
+        [for (final c in columns) _plain((row as Map)[c])!],
     ]);
   }
+
+  /// A scalar, or a list of scalars joined; null when text would hide structure.
+  static String? _plain(Object? v) => switch (v) {
+        null => '',
+        Map() => null,
+        List() => v.any((e) => e is Map || e is List) ? null : v.join(', '),
+        _ => '$v',
+      };
 
   /// RFC 4180: quoted fields may hold commas, line breaks and doubled quotes.
   static ReportTable? _csv(String text) {
@@ -95,6 +106,43 @@ class ReportTable {
       return null;
     }
     return ReportTable(rows.first, rows.sublist(1));
+  }
+}
+
+/// A whole report as named values plus at most one table. Null when any part
+/// of it would be left out, so the reader then gets the text as it came.
+class ReportDocument {
+  const ReportDocument(this.facts, this.table);
+  final List<(String, String)> facts;
+  final ReportTable? table;
+
+  static ReportDocument? parse(String text, String format) {
+    final whole = ReportTable.parse(text, format);
+    if (whole != null) return ReportDocument(const [], whole);
+    if (format == 'csv') return null;
+    Object? data;
+    try {
+      data = jsonDecode(text);
+    } on FormatException {
+      return null;
+    }
+    if (data is! Map || data.isEmpty) return null;
+    final facts = <(String, String)>[];
+    ReportTable? table;
+    for (final MapEntry(:key, :value) in data.entries) {
+      final plain = ReportTable._plain(value);
+      if (plain != null) {
+        facts.add(('$key', plain));
+      } else if (value is List && table == null) {
+        table = ReportTable._fromList(value);
+        if (table == null || table.columns.length > ReportTable._maxColumns) {
+          return null;
+        }
+      } else {
+        return null;
+      }
+    }
+    return ReportDocument(facts, table);
   }
 }
 

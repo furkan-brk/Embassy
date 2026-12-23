@@ -203,6 +203,17 @@ Future<void> _frames(WidgetTester t) async {
   }
 }
 
+/// Opens the last folded "Technical details" section on screen.
+Future<void> _openTechnical(WidgetTester t) async {
+  final toggle = find.byWidgetPredicate(
+    (w) =>
+        w is AppIconButton && w.tooltip.contains('Technical details'),
+  );
+  await t.ensureVisible(toggle.last);
+  await t.tap(toggle.last);
+  await _frames(t);
+}
+
 Future<({List<http.Request> requests, _FakeWallet wallet, NodeSession session})>
     _pumpWidget(
   WidgetTester t,
@@ -599,8 +610,8 @@ void main() {
       await t.pumpAndSettle();
 
       // Action 1: open report from queue
-      expect(find.text('rep-scn03'), findsOneWidget);
-      await t.tap(find.text('rep-scn03'));
+      expect(find.textContaining('rep-scn03'), findsOneWidget);
+      await t.tap(find.textContaining('rep-scn03'));
       await t.pumpAndSettle();
 
       // Verification labels, content, coverage diff, reportHash & trace all visible
@@ -609,7 +620,10 @@ void main() {
       expect(find.text('Report hash checked'), findsOneWidget);
       expect(find.textContaining('BEV-12'), findsOneWidget);
       expect(find.textContaining('Weekly Stock v2'), findsOneWidget);
-      expect(find.text('extra_note'), findsOneWidget);
+      // Once in the report, once as a field the template does not name.
+      expect(find.text('extra_note'), findsNWidgets(2));
+      expect(find.text(contentHash), findsNothing);
+      await _openTechnical(t);
       expect(find.text(contentHash), findsOneWidget);
       expect(find.text('get_stock_levels'), findsOneWidget);
 
@@ -618,6 +632,9 @@ void main() {
       await t.tap(find.widgetWithText(PrimaryButton, 'Approve'));
       await _frames(t);
       expect(find.text('Digest matches the node'), findsOneWidget);
+      expect(find.text('You are signing: Approve'), findsOneWidget);
+      expect(find.text('ReportApproval'), findsNothing);
+      await _openTechnical(t);
       expect(find.text('ReportApproval'), findsOneWidget);
 
       // Action 3: sign with wallet (<= 3 actions total!)
@@ -628,7 +645,7 @@ void main() {
       final signedJson = jsonDecode(wallet.signedPayloads.single) as Map;
       expect(signedJson['primaryType'], 'ReportApproval');
       expect(find.textContaining('Approval signed'), findsOneWidget);
-      expect(find.text('Anchoring'), findsOneWidget);
+      expect(find.text('Writing to chain'), findsOneWidget);
 
       final submitBody = jsonDecode(requests.last.body) as Map;
       expect(submitBody['decision'], 'approve');
@@ -673,7 +690,9 @@ void main() {
       );
 
       // Without reason, clicking Reject & rerun shows inline prompt & sends no POST
-      await t.ensureVisible(find.text('Reject & rerun'));
+      expect(find.byType(TextField), findsNothing);
+      await t.tap(find.text('Reject'));
+      await t.pumpAndSettle();
       await t.tap(find.text('Reject & rerun'));
       await t.pumpAndSettle();
       expect(
@@ -688,6 +707,7 @@ void main() {
       await t.enterText(find.byType(TextField), 'warehouse breakdown missing');
       await t.tap(find.text('Reject & rerun'));
       await _frames(t);
+      await _openTechnical(t);
       expect(find.text('ReportDecision'), findsOneWidget);
 
       await t.tap(find.widgetWithText(PrimaryButton, 'Sign with wallet'));
@@ -736,8 +756,7 @@ void main() {
       expect(opRes.requests, isEmpty);
     });
 
-    testWidgets(
-        'Large CSV report content paginates cleanly with header preserved',
+    testWidgets('Large CSV report opens as a table that grows on request',
         (t) async {
       final csv = StringBuffer('sku,qty\n');
       for (var i = 1; i <= 50; i++) {
@@ -755,12 +774,13 @@ void main() {
         },
       );
 
-      expect(find.textContaining('ITEM-1,1'), findsOneWidget);
-      expect(find.textContaining('ITEM-16,16'), findsNothing);
-      await t.tap(find.text('Next'));
+      expect(find.text('ITEM-15'), findsOneWidget);
+      expect(find.text('ITEM-16'), findsNothing);
+      await t.ensureVisible(find.text('Show more rows (15/50)'));
+      await t.tap(find.text('Show more rows (15/50)'));
       await t.pumpAndSettle();
-      expect(find.textContaining('sku,qty'), findsOneWidget);
-      expect(find.textContaining('ITEM-16,16'), findsOneWidget);
+      expect(find.text('sku'), findsOneWidget);
+      expect(find.text('ITEM-16'), findsOneWidget);
     });
 
     for (final spec in <(String, Size, Locale)>[

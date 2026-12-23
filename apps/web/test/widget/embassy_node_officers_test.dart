@@ -339,7 +339,7 @@ void main() {
     await t.tap(find.text('Propose Officer'));
     await t.pumpAndSettle();
     expect(
-      find.text('The node Operator wallet cannot be an Officer (ADR-K02).'),
+      find.text('The node’s Operator wallet cannot be an Officer.'),
       findsOneWidget,
     );
 
@@ -394,10 +394,13 @@ void main() {
 
     // Pre-signature summary: Who · What · Target node + verified digest.
     expect(find.text('Signer (Who)'), findsOneWidget);
-    expect(find.text('Action (What)'), findsOneWidget);
+    expect(
+      find.textContaining('You are signing: Grant Officer role'),
+      findsOneWidget,
+    );
     expect(find.text('Target node'), findsOneWidget);
     expect(
-      find.text('Grant Officer role to $_officerAddr'),
+      find.text('You are signing: Grant Officer role to $_officerAddr'),
       findsOneWidget,
     );
     expect(
@@ -415,7 +418,7 @@ void main() {
     expect(h.wallet.signTypedCalls, 1);
     expect(h.putBodies.last['ownerSig'], '0xownersig_fui20');
     expect(h.putBodies.last['deadline'], '1798761600');
-    expect(find.text('Pending on chain (OfficerSet)'), findsOneWidget);
+    expect(find.text('Pending on chain'), findsOneWidget);
     expect(find.textContaining('0xtx_set_officer'), findsOneWidget);
 
     // 3. Finalized OfficerSet arrives over SSE -> pending clears, Officer active.
@@ -440,7 +443,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 100));
     }
     expect(
-      find.text('Revoke Officer role from $_officerAddr'),
+      find.text('You are signing: Revoke Officer role from $_officerAddr'),
       findsOneWidget,
     );
     expect(find.text('Digest matches the node'), findsOneWidget);
@@ -536,7 +539,9 @@ void main() {
     }
 
     expect(
-      find.text('Emergency freeze node (stops all operations)'),
+      find.text(
+        'You are signing: Emergency freeze node (stops all operations)',
+      ),
       findsOneWidget,
     );
     expect(find.text('Digest matches the node'), findsOneWidget);

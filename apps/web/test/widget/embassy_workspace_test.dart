@@ -124,6 +124,9 @@ void main() {
                     'db': 'ok',
                     'llm': 'disabled',
                     'rpc': 'ok',
+                    'peers': 'ok',
+                    'chain_worker': 'ok',
+                    'listener_lag': 'ok',
                   },
                 '/api/v1/setup/status' => {
                     'state': 'registered',
@@ -182,7 +185,21 @@ void main() {
           );
           await t.pumpAndSettle();
 
-          if (route == '/dashboard') expect(find.text('21 ms'), findsOneWidget);
+          if (route == '/dashboard') {
+            // Healthy components stay on one line until asked for.
+            expect(find.text('21 ms'), findsNothing);
+            final show = find.text(
+              t
+                  .element(find.byType(NodeDashboardScreen))
+                  .l10n
+                  .embassyHealthShow,
+            );
+            await t.ensureVisible(show);
+            await t.pumpAndSettle();
+            await t.tap(show);
+            await t.pumpAndSettle();
+            expect(find.text('21 ms'), findsOneWidget);
+          }
           if (screen is NodeAgreementsScreen &&
               screen.initialTab == 1 &&
               scale == 1) {

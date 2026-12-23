@@ -6,9 +6,12 @@
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
+import '../../../model/node/node_models.dart';
 import '../../../model/node/node_ops_models.dart';
 import 'node_design.dart';
+import 'node_link_terms.dart';
 import 'node_role_labels.dart';
+import 'node_run_widgets.dart';
 
 String _formatAuditTime(DateTime? t) {
   if (t == null) return '';
@@ -18,7 +21,8 @@ String _formatAuditTime(DateTime? t) {
       '${two(l.hour)}:${two(l.minute)}:${two(l.second)}';
 }
 
-String _auditLabel(AppLocalizations l, String event) => switch (event) {
+/// Readable name of an audit event such as `RUN_STARTED`.
+String nodeAuditLabel(AppLocalizations l, String event) => switch (event) {
       'LOGIN' => l.embassyAuditLogin,
       'LOGIN_FAILED' => l.embassyAuditLoginFailed,
       'LOGIN_DENIED' => l.embassyAuditLoginDenied,
@@ -93,6 +97,26 @@ String _auditLabel(AppLocalizations l, String event) => switch (event) {
       _ => event,
     };
 
+/// Readable name of a live node event.
+String nodeEventLabel(BuildContext context, NodeEvent e) {
+  String t(String tr, String en) => embassyText(context, tr, en);
+  final l = context.l10n;
+  return switch (e.type) {
+    'delivery.acked' => l.embassyEventReportDelivered,
+    'inbound.verified' => l.embassyEventReportVerified,
+    'inbound.disputed' => l.embassyEventReportDisputed,
+    'agreement.status' => l.embassyEventAgreementStateChanged,
+    'peer.status' => t('Eş durumu değişti', 'Peer status changed'),
+    'link.status' => t('Araç bağlantısı değişti', 'Tool link changed'),
+    'job.status' => t('Uzak iş durumu değişti', 'Remote job status changed'),
+    'node.governance' => l.embassyEventOfficerSet,
+    'audit.integrity' => l.embassyAuditFailed,
+    _ when nodeRunLiveEventLabel(context, e) != e.type =>
+      nodeRunLiveEventLabel(context, e),
+    _ => nodeAuditLabel(l, e.type.toUpperCase().replaceAll('.', '_')),
+  };
+}
+
 /// Show a readable summary. The original event and refs stay in the detail sheet.
 /// When [onSelect] is provided, tapping any row opens its full hash-chain detail.
 /// When [brokenIdx] matches an entry's idx, it is flagged with a tamper badge.
@@ -134,7 +158,7 @@ class NodeAuditList extends StatelessWidget {
     );
     return ListRow(
       key: e.idx > 0 ? ValueKey(e.idx) : null,
-      title: _auditLabel(l, e.eventType),
+      title: nodeAuditLabel(l, e.eventType),
       subtitle: [
         _formatAuditTime(e.ts),
         if (e.actor.isNotEmpty) shortAddress(e.actor),
@@ -166,6 +190,7 @@ Future<void> showNodeAuditEntrySheet(
   BuildContext context,
   NodeAuditEntry entry, {
   bool isBroken = false,
+  NodeAuditEntry? previous,
 }) =>
     showNodeModalDialog<void>(
       context,
@@ -178,7 +203,11 @@ Future<void> showNodeAuditEntrySheet(
           onPressed: () => Navigator.of(ctx).pop(),
         ),
       ],
-      builder: (_) => NodeAuditEntryDetail(entry: entry, isBroken: isBroken),
+      builder: (_) => NodeAuditEntryDetail(
+        entry: entry,
+        isBroken: isBroken,
+        previous: previous,
+      ),
     );
 
 /// Full audit entry inspection view: metadata, payload refs, and hash chain.
@@ -187,10 +216,54 @@ class NodeAuditEntryDetail extends StatelessWidget {
     super.key,
     required this.entry,
     this.isBroken = false,
+    this.previous,
   });
 
   final NodeAuditEntry entry;
   final bool isBroken;
+
+  /// The entry before a broken one; its hash is shown next to the one [entry]
+  /// recorded.
+  final NodeAuditEntry? previous;
+
+  Widget _comparison(BuildContext context, NodeAuditEntry before) {
+    final l = context.l10n;
+    final c = context.colors;
+    final holds = before.entryHash == entry.prevHash;
+    Widget side(String label, String hash) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: context.type.small),
+            const Gap(AppSpacing.x4),
+            SelectableText(
+              hash,
+              style: context.type.mono.copyWith(
+                color: holds ? c.textH : c.error,
+              ),
+            ),
+          ],
+        );
+    final own = side(l.embassyAuditPrevOwnHash(before.idx), before.entryHash);
+    final written = side(
+      l.embassyAuditPrevExpected(entry.idx),
+      entry.prevHash,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // One above the other, so the digits line up.
+        own,
+        const Gap(AppSpacing.x12),
+        written,
+        const Gap(AppSpacing.x12),
+        Text(
+          holds ? l.embassyAuditLinkHolds : l.embassyAuditLinkBroken,
+          style: context.type.body,
+        ),
+        const Gap(AppSpacing.x20),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -202,6 +275,7 @@ class NodeAuditEntryDetail extends StatelessWidget {
         if (isBroken) ...[
           InlineNote(l.embassyAuditDetailBrokenWarning, tone: NoteTone.error),
           const Gap(AppSpacing.x12),
+          if (previous != null) _comparison(context, previous!),
         ],
         KeyValueList(
           adaptive: true,
@@ -262,8 +336,17 @@ class NodeAuditEntryDetail extends StatelessWidget {
 /// Renders the outcome of `POST /api/v1/audit/verify`, including the exact
 /// `firstBrokenIdx` on tampering and any on-chain audit head cross-check.
 class NodeAuditVerifyBanner extends StatelessWidget {
-  const NodeAuditVerifyBanner({super.key, required this.result});
+  const NodeAuditVerifyBanner({
+    super.key,
+    required this.result,
+    this.onOpenBroken,
+    this.opening = false,
+  });
   final NodeAuditVerifyResult result;
+
+  /// Opens the first broken entry, which may be on a page not loaded yet.
+  final VoidCallback? onOpenBroken;
+  final bool opening;
 
   @override
   Widget build(BuildContext context) {
@@ -283,10 +366,35 @@ class NodeAuditVerifyBanner extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          InlineNote(
-            primaryText,
-            tone: r.valid ? NoteTone.ok : NoteTone.error,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              LineIcon(
+                r.valid ? LineIconGlyph.checkCircle : LineIconGlyph.alertCircle,
+                color: r.valid ? context.colors.success : context.colors.error,
+              ),
+              const Gap(AppSpacing.x12),
+              Expanded(
+                child: Text(
+                  primaryText,
+                  style: context.type.h3.copyWith(
+                    color: r.valid ? null : context.colors.error,
+                  ),
+                ),
+              ),
+            ],
           ),
+          if (r.firstBrokenIdx != null && onOpenBroken != null) ...[
+            const Gap(AppSpacing.x12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: PrimaryButton(
+                label: l.embassyAuditGoBroken,
+                isLoading: opening,
+                onPressed: opening ? null : onOpenBroken,
+              ),
+            ),
+          ],
           if (chain != null) ...[
             const Gap(AppSpacing.x8),
             if (chain.error.isNotEmpty)

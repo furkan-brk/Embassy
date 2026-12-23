@@ -15,6 +15,7 @@ import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_delivery_path.dart';
 import '../../widget/node/node_delivery_widgets.dart';
 import '../../widget/node/node_link_terms.dart';
+import '../../widget/node/node_names.dart';
 import '../../widget/node/node_role_labels.dart';
 import '../../widget/node/node_scope.dart';
 
@@ -352,7 +353,7 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
         report: _reportPanel(context, r, isOfficer),
         facts: [
           if (r.sender.isNotEmpty)
-            (l.embassyInbSenderLabel, shortAddress(r.sender)),
+            (l.embassyInbSenderLabel, NodeNames.of(context).peer(r.sender)),
           if (r.agreementId.isNotEmpty)
             (l.embassyAgrSignAgreement, shortAddress(r.agreementId)),
           (l.embassyAppFormatLabel, r.format.toUpperCase()),

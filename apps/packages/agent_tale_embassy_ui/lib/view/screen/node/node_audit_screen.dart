@@ -53,6 +53,7 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
   String _exportFormat = 'jsonl';
   bool _verifying = false;
   NodeAuditVerifyResult? _verifyResult;
+  bool _openingBroken = false;
   bool _exporting = false;
   NodeAuditExport? _exportResult;
   bool _integritySseAlert = false;
@@ -204,6 +205,39 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
     });
   }
 
+  /// Reads the broken entry with the one before it, wherever they are in the
+  /// log.
+  Future<void> _openBroken(int idx) async {
+    if (_openingBroken) return;
+    setState(() {
+      _openingBroken = true;
+      _error = null;
+    });
+    final r = await NodeScope.of(context)
+        .session
+        .api
+        .audit(limit: 2, after: idx > 2 ? idx - 2 : null);
+    if (!mounted) return;
+    setState(() {
+      _openingBroken = false;
+      if (!r.ok) _error = r.error;
+    });
+    if (!r.ok) return;
+    NodeAuditEntry? at(int i) =>
+        r.data!.entries.where((e) => e.idx == i).firstOrNull;
+    final entry = at(idx);
+    if (entry == null) {
+      AppSnackBar.error(context, context.l10n.embassyAuditBrokenMissing(idx));
+      return;
+    }
+    await showNodeAuditEntrySheet(
+      context,
+      entry,
+      isBroken: true,
+      previous: at(idx - 1),
+    );
+  }
+
   Future<void> _exportSigned() async {
     final dates = _validatedDates();
     if (dates == null) return;
@@ -277,11 +311,9 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
             sliver: true,
             entries: _entries,
             brokenIdx: brokenIdx,
-            onSelect: (entry) => showNodeAuditEntrySheet(
-              context,
-              entry,
-              isBroken: brokenIdx != null && entry.idx == brokenIdx,
-            ),
+            onSelect: (entry) => entry.idx == brokenIdx
+                ? _openBroken(entry.idx)
+                : showNodeAuditEntrySheet(context, entry),
           ),
         if (last?.nextAfter != null)
           SliverToBoxAdapter(
@@ -314,6 +346,15 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
           ),
           if (_integritySseAlert)
             InlineNote(l.embassyAuditAlertSse, tone: NoteTone.warn),
+          if (_verifyResult != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.x20),
+              child: NodeAuditVerifyBanner(
+                result: _verifyResult!,
+                opening: _openingBroken,
+                onOpenBroken: () => _openBroken(_verifyResult!.firstBrokenIdx!),
+              ),
+            ),
           NodeExpandableSection(
             initiallyOpen: false,
             compactOnly: true,
@@ -362,10 +403,6 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
                       ),
                     ],
                   ),
-                if (_verifyResult != null) ...[
-                  const Gap(AppSpacing.x12),
-                  NodeAuditVerifyBanner(result: _verifyResult!),
-                ],
                 if (_exportResult != null) ...[
                   const Gap(AppSpacing.x12),
                   NodeAuditExportSummary(export: _exportResult!),

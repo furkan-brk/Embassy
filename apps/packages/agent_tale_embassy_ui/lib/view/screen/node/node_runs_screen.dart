@@ -2,6 +2,8 @@
 // and remote jobs sent to peers in one table (NodeJobsBoard). Runs refresh on
 // live `run.*` / `report.*` / `delivery.*` SSE events and on reconnect.
 // Served at `/jobs`; `/runs` and `/links-jobs?tab=jobs` open the same page.
+import 'dart:async';
+
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
@@ -72,6 +74,7 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
   @override
   void dispose() {
     _live?.cancel();
+    _startPoll?.cancel();
     _formOpen.dispose();
     super.dispose();
   }
@@ -81,6 +84,11 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
   int _request = 0;
   bool _running = false;
   NodeBindResult? _verdict;
+
+  /// The assignment just started and the runs known before it; its new run
+  /// opens as soon as the node lists it.
+  (int, Set<String>)? _starting;
+  Timer? _startPoll;
   Future<void> _trigger(Map<String, dynamic> a, bool dry) async {
     final label = dry
         ? embassyText(context, 'Deneme çalıştırması', 'Dry run')
@@ -93,6 +101,7 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
     );
     if (!mounted || ok != true) return;
     setState(() => _running = true);
+    final known = {for (final r in _runs ?? const <NodeRun>[]) r.id};
     final r = await NodeScope.of(context)
         .session
         .api
@@ -104,8 +113,40 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
       _error = r.error;
     });
     if (r.ok) {
+      if (!dry) {
+        _starting = (a['id'] as int, known);
+        // The live stream usually reports the run first. Without it, look for
+        // up to half a minute.
+        _startPoll?.cancel();
+        _startPoll = Timer.periodic(const Duration(seconds: 3), (timer) {
+          if (_starting == null) return timer.cancel();
+          if (timer.tick >= 10) {
+            timer.cancel();
+            _starting = null;
+          }
+          _load();
+        });
+      }
       await _load();
     }
+  }
+
+  void _openStarted() {
+    final (assignment, known) = _starting ?? (0, const <String>{});
+    final run = _runs
+        ?.where(
+          (r) =>
+              r.assignmentId == assignment &&
+              !r.dryRun &&
+              !known.contains(r.id),
+        )
+        .firstOrNull;
+    if (_starting == null || run == null) return;
+    _starting = null;
+    _startPoll?.cancel();
+    // Leaving the page before the run is listed means it was not wanted.
+    if (ModalRoute.isCurrentOf(context) == false) return;
+    context.pushNode('/jobs/${Uri.encodeComponent(run.id)}');
   }
 
   Future<void> _load() async {
@@ -135,6 +176,7 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
         _runs ??= const [];
       }
     });
+    _openStarted();
   }
 
   @override
@@ -188,6 +230,8 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_error != null) EmbassyErrorNote(_error!, onRetry: _load),
+        if (_starting != null)
+          InlineNote(l.embassyBindRunStarted, tone: NoteTone.info),
         if (noteLine != null)
           ModuleSection(
             label: t('Görevler', 'Assignments'),

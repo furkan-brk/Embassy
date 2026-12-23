@@ -10,6 +10,7 @@ import '../../../service/node/node_session.dart';
 import '../../../service/node/node_wallet.dart';
 import 'embassy_error_note.dart';
 import 'node_design.dart';
+import 'node_expandable_section.dart';
 import 'node_role_labels.dart';
 
 /// Shows the review-before-signing dialog; returns the wallet signature, or
@@ -125,6 +126,7 @@ class _SignSummarySheetState extends State<SignSummarySheet> {
     final contract = '${d.domain.name} v${d.domain.version} · '
         '${shortAddress(d.domain.verifyingContract)}';
     final chain = '${d.domain.chainId}';
+    final what = widget.what?.trim() ?? '';
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.x24),
       child: SingleChildScrollView(
@@ -151,7 +153,10 @@ class _SignSummarySheetState extends State<SignSummarySheet> {
               ],
             ),
             const Gap(AppSpacing.x8),
-            Text(l.embassySignLede, style: context.type.small),
+            Text(
+              what.isEmpty ? l.embassySignLede : l.embassySignStatement(what),
+              style: what.isEmpty ? context.type.small : context.type.body,
+            ),
             const Gap(AppSpacing.x16),
             KeyValueList(
               adaptive: true,
@@ -165,8 +170,6 @@ class _SignSummarySheetState extends State<SignSummarySheet> {
                       style: context.type.monoSmall,
                     ),
                   ),
-                if (widget.what != null && widget.what!.trim().isNotEmpty)
-                  (l.embassySignSummaryWhat, Text(widget.what!)),
                 if (widget.node != null && widget.node!.trim().isNotEmpty)
                   (
                     l.embassySignSummaryNode,
@@ -176,28 +179,39 @@ class _SignSummarySheetState extends State<SignSummarySheet> {
                     ),
                   ),
                 for (final (k, v) in widget.summary) (k, Text(v)),
-                (l.embassySignType, SelectableText(d.primaryType)),
-                for (final f in d.fields)
+              ],
+            ),
+            NodeExpandableSection(
+              label: l.embassyTechnicalDetails,
+              // A mismatch is explained by the fields, so show them.
+              initiallyOpen: !_matches,
+              child: KeyValueList(
+                adaptive: true,
+                keyWidth: 150,
+                rows: [
+                  (l.embassySignType, SelectableText(d.primaryType)),
+                  for (final f in d.fields)
+                    (
+                      f.name,
+                      SelectableText(
+                        _value(d.message[f.name]),
+                        style: context.type.monoSmall,
+                      ),
+                    ),
                   (
-                    f.name,
+                    l.embassySignContract,
+                    SelectableText(contract),
+                  ),
+                  (l.embassySignChain, Text(chain)),
+                  (
+                    l.embassySignDigest,
                     SelectableText(
-                      _value(d.message[f.name]),
+                      _local ?? d.serverDigest,
                       style: context.type.monoSmall,
                     ),
                   ),
-                (
-                  l.embassySignContract,
-                  SelectableText(contract),
-                ),
-                (l.embassySignChain, Text(chain)),
-                (
-                  l.embassySignDigest,
-                  SelectableText(
-                    _local ?? d.serverDigest,
-                    style: context.type.monoSmall,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
             if (d.domain.name == kEmbassyRegistryDomainName)
               InlineNote(l.embassySignNoGasNote, tone: NoteTone.info),

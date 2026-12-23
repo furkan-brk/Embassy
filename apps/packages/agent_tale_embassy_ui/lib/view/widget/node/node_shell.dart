@@ -7,10 +7,12 @@ import '../../../model/node/node_links_jobs_models.dart';
 import '../../../model/node/node_models.dart';
 import '../../../service/node/node_event_stream.dart';
 import '../../../service/node/node_session.dart';
+import 'node_approval_widgets.dart';
 import 'node_chat.dart';
 import 'node_design.dart';
 import 'node_link_terms.dart';
 import 'node_live_status.dart';
+import 'node_names.dart';
 import 'node_notification_bell.dart';
 import 'node_role_labels.dart';
 import 'node_scope.dart';
@@ -28,14 +30,14 @@ class NodePage {
 const kNodePages = [
   NodePage('/dashboard', {NodeRole.owner, NodeRole.operator}),
   NodePage('/tools', {NodeRole.operator, NodeRole.officer}),
-  NodePage('/approvals', {NodeRole.officer}),
   NodePage(
     '/agreements',
     {NodeRole.operator, NodeRole.officer, NodeRole.auditor},
   ),
   NodePage('/jobs', {NodeRole.operator, NodeRole.officer, NodeRole.auditor}),
-  NodePage('/delivery', {NodeRole.operator, NodeRole.officer}),
+  NodePage('/approvals', {NodeRole.officer}),
   NodePage('/links-jobs', {NodeRole.operator, NodeRole.officer}),
+  NodePage('/delivery', {NodeRole.operator, NodeRole.officer}),
   NodePage('/lore', {NodeRole.officer}),
   NodePage('/terminal', {NodeRole.owner, NodeRole.operator}),
   NodePage('/audit', {
@@ -105,6 +107,7 @@ class _NodeShellState extends State<NodeShell> {
   }
 
   NodeLiveRefresher? _live;
+  NodeLiveRefresher? _approvals;
   NodeSession? _session;
   NodeEventStream? _events;
   String? _address;
@@ -117,14 +120,18 @@ class _NodeShellState extends State<NodeShell> {
     final allowed = kNodePages
         .firstWhere((p) => p.path == '/links-jobs')
         .openFor(session.roles);
+    final officer = session.roles.contains(NodeRole.officer);
     if (_session == session &&
         _events == scope.events &&
         _address == session.address &&
-        allowed == (_live != null)) {
+        allowed == (_live != null) &&
+        officer == (_approvals != null)) {
       return;
     }
     _live?.cancel();
     _live = null;
+    _approvals?.cancel();
+    _approvals = null;
     _session = session;
     _address = session.address;
     _events = scope.events;
@@ -136,93 +143,107 @@ class _NodeShellState extends State<NodeShell> {
       );
       session.refreshPendingCount();
     }
+    if (officer) {
+      _approvals = NodeLiveRefresher(
+        stream: scope.events,
+        matches: isApprovalEvent,
+        onRefresh: session.refreshPendingApprovals,
+      );
+      session.refreshPendingApprovals();
+    }
   }
 
   @override
   void dispose() {
     _target.dispose();
     _live?.cancel();
+    _approvals?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return NodeDesign(
-      child: Builder(
-        builder: (context) => LayoutBuilder(
-          builder: (context, b) {
-            final scope = NodeScope.of(context);
-            final width =
-                b.maxWidth / MediaQuery.textScalerOf(context).scale(1);
-            final docked = AppBreakpoints.isDesktop(width);
-            final space = docked && _chatOpen ? AppSizing.assistantPanel : 0.0;
-            final panel = docked ? AppSizing.assistantPanel : b.maxWidth;
-            final page = NodeScope(
-              session: scope.session,
-              events: scope.events,
-              routePrefix: scope.routePrefix,
-              terminalTarget: _target,
-              child: ExcludeFocus(
-                excluding: _chatOpen && !docked,
-                child: _layout(context, width - space),
-              ),
-            );
-            // Beside the page on desktop, over it when narrow; both slide in
-            // from the right edge.
-            return TweenAnimationBuilder<double>(
-              tween: Tween(end: _chatOpen ? 1 : 0),
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : AppAnimations.collapse,
-              curve: Curves.easeOut,
-              builder: (context, shown, chat) => Stack(
-                children: [
-                  Positioned.fill(
-                      right: docked ? panel * shown : 0, child: page,),
-                  Positioned(
-                    top: 0,
-                    bottom: 0,
-                    right: panel * (shown - 1),
-                    width: panel,
-                    child: Visibility(
-                      visible: shown > 0,
-                      maintainState: true,
-                      child: chat!,
+      child: NodeNamesHost(
+        child: Builder(
+          builder: (context) => LayoutBuilder(
+            builder: (context, b) {
+              final scope = NodeScope.of(context);
+              final width =
+                  b.maxWidth / MediaQuery.textScalerOf(context).scale(1);
+              final docked = AppBreakpoints.isDesktop(width);
+              final space =
+                  docked && _chatOpen ? AppSizing.assistantPanel : 0.0;
+              final panel = docked ? AppSizing.assistantPanel : b.maxWidth;
+              final page = NodeScope(
+                session: scope.session,
+                events: scope.events,
+                routePrefix: scope.routePrefix,
+                terminalTarget: _target,
+                child: ExcludeFocus(
+                  excluding: _chatOpen && !docked,
+                  child: _layout(context, width - space),
+                ),
+              );
+              // Beside the page on desktop, over it when narrow; both slide in
+              // from the right edge.
+              return TweenAnimationBuilder<double>(
+                tween: Tween(end: _chatOpen ? 1 : 0),
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : AppAnimations.collapse,
+                curve: Curves.easeOut,
+                builder: (context, shown, chat) => Stack(
+                  children: [
+                    Positioned.fill(
+                      right: docked ? panel * shown : 0,
+                      child: page,
                     ),
-                  ),
-                ],
-              ),
-              child: ValueListenableBuilder<ChatTarget?>(
-                valueListenable: _target,
-                builder: (context, target, _) {
-                  final (session, events) =
-                      target ?? (scope.session, scope.events);
-                  return NodeScope(
-                    session: session,
-                    events: events,
-                    routePrefix: scope.routePrefix,
-                    child: Builder(
-                      builder: (context) {
-                        final current = NodeScope.of(context).session;
-                        return NodeChat(
-                          key: ValueKey(
-                            (
-                              current,
-                              current.address,
-                              current.chatGeneration,
-                              Object.hashAllUnordered(current.roles)
+                    Positioned(
+                      top: 0,
+                      bottom: 0,
+                      right: panel * (shown - 1),
+                      width: panel,
+                      child: Visibility(
+                        visible: shown > 0,
+                        maintainState: true,
+                        child: chat!,
+                      ),
+                    ),
+                  ],
+                ),
+                child: ValueListenableBuilder<ChatTarget?>(
+                  valueListenable: _target,
+                  builder: (context, target, _) {
+                    final (session, events) =
+                        target ?? (scope.session, scope.events);
+                    return NodeScope(
+                      session: session,
+                      events: events,
+                      routePrefix: scope.routePrefix,
+                      child: Builder(
+                        builder: (context) {
+                          final current = NodeScope.of(context).session;
+                          return NodeChat(
+                            key: ValueKey(
+                              (
+                                current,
+                                current.address,
+                                current.chatGeneration,
+                                Object.hashAllUnordered(current.roles)
+                              ),
                             ),
-                          ),
-                          location: widget.location,
-                          onClose: () => setState(() => _chatOpen = false),
-                        );
-                      },
-                    ),
-                  );
-                },
-              ),
-            );
-          },
+                            location: widget.location,
+                            onClose: () => setState(() => _chatOpen = false),
+                          );
+                        },
+                      ),
+                    );
+                  },
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
@@ -248,7 +269,20 @@ class _NodeShellState extends State<NodeShell> {
           (p.path == '/jobs' && location.startsWith('/runs')) ||
           (p.path == '/settings' && location.startsWith('/officers')),
     );
+    final waiting =
+        Listenable.merge([s.pendingJobCount, s.pendingApprovalCount]);
+    String? pendingLabel(String path) => pendingJobLabel(
+          switch (path) {
+            '/links-jobs' => s.pendingJobCount.value,
+            '/approvals' => s.pendingApprovalCount.value,
+            _ => null,
+          },
+        );
     final c = context.colors;
+    final names = NodeNames.of(context);
+    final nodeSide = names.side(context);
+    final nodeId =
+        s.nodeAddress == null ? s.api.baseUrl : shortAddress(s.nodeAddress!);
     final who = '${shortAddress(s.address ?? '')} · '
         '${nodeRolesLabel(context, s.roles)}';
     final side =
@@ -303,7 +337,9 @@ class _NodeShellState extends State<NodeShell> {
                           const Gap(AppSpacing.x16),
                         ] else if (!compact) ...[
                           Text(
-                            l.embassyNodeAppTitle,
+                            names.selfName.isEmpty
+                                ? l.embassyNodeAppTitle
+                                : names.selfName,
                             style: context.type.eyebrow,
                           ),
                           const Gap(AppSpacing.x16),
@@ -388,17 +424,15 @@ class _NodeShellState extends State<NodeShell> {
                     ),
                   ),
                   if (!side)
-                    ValueListenableBuilder<int?>(
-                      valueListenable: s.pendingJobCount,
-                      builder: (context, count, _) => AppTabs(
+                    ListenableBuilder(
+                      listenable: waiting,
+                      builder: (context, _) => AppTabs(
                         revealSelected: true,
                         tabs: [
                           for (final p in pages)
                             AppTab(
                               label: nodePageLabel(context, p.path),
-                              countLabel: p.path == '/links-jobs'
-                                  ? pendingJobLabel(count)
-                                  : null,
+                              countLabel: pendingLabel(p.path),
                             ),
                         ],
                         selected: selected < 0 ? 0 : selected,
@@ -428,6 +462,7 @@ class _NodeShellState extends State<NodeShell> {
           templates: LineIconGlyph.file,
           '/agreements': LineIconGlyph.receipt,
           '/approvals': LineIconGlyph.verified,
+          '/links-jobs': LineIconGlyph.checkCircle,
           '/delivery': LineIconGlyph.send,
         }
       ),
@@ -443,7 +478,6 @@ class _NodeShellState extends State<NodeShell> {
         embassyText(context, 'Federasyon ve denetim', 'Federation & audit'),
         {
           partners: LineIconGlyph.guilds,
-          '/links-jobs': LineIconGlyph.checkCircle,
           '/audit': LineIconGlyph.history,
           '/terminal': LineIconGlyph.terminal,
         }
@@ -487,12 +521,27 @@ class _NodeShellState extends State<NodeShell> {
                       LineIcon(LineIconGlyph.db, color: c.textM, size: 18),
                       const Gap(AppSpacing.x8),
                       Expanded(
-                        child: Text(
-                          s.nodeAddress == null
-                              ? s.api.baseUrl
-                              : shortAddress(s.nodeAddress!),
-                          overflow: TextOverflow.ellipsis,
-                          style: context.type.monoSmall,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (names.selfName.isNotEmpty)
+                              Text(
+                                names.selfName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: context.type.body.copyWith(
+                                  color: c.textH,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            if (nodeSide.isNotEmpty)
+                              Text(nodeSide, style: context.type.small),
+                            Text(
+                              nodeId,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.type.monoSmall,
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -500,9 +549,9 @@ class _NodeShellState extends State<NodeShell> {
                 ),
               ),
               Expanded(
-                child: ValueListenableBuilder<int?>(
-                  valueListenable: s.pendingJobCount,
-                  builder: (context, count, _) => ListView(
+                child: ListenableBuilder(
+                  listenable: waiting,
+                  builder: (context, _) => ListView(
                     padding: const EdgeInsets.all(AppSpacing.x12),
                     children: [
                       for (final (name, items) in groups)
@@ -516,7 +565,7 @@ class _NodeShellState extends State<NodeShell> {
                                 AppSpacing.x8,
                               ),
                               child: Text(
-                                name.toUpperCase(),
+                                context.upper(name),
                                 style: context.type.micro,
                               ),
                             ),
@@ -548,10 +597,10 @@ class _NodeShellState extends State<NodeShell> {
                                         : c.textB,
                                   ),
                                 ),
-                                trailing: item.key == '/links-jobs' &&
-                                        pendingJobLabel(count) != null
-                                    ? Text(pendingJobLabel(count)!)
-                                    : null,
+                                trailing: switch (pendingLabel(item.key)) {
+                                  final label? => Text(label),
+                                  null => null,
+                                },
                                 onTap: () =>
                                     context.goNode(navTarget(item.key)),
                               ),

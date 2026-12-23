@@ -16,6 +16,8 @@ etiketler: [servis, backend, federasyon, temporal, e9]
 
 Ortak Flutter ekranları `apps/packages/agent_tale_embassy_ui` paketindedir. Agent Tale kendi menüsünü korur. Bağımsız sürüm masaüstünde bölümleri solda gösterir. Terminalde her ek düğüm kendi cüzdan oturumunu ve olay akışını kullanır. [Çalıştırma ayarları](../../../dev/embassy/README.md).
 
+Rapor, kurum ve şablon adları kabuktaki `NodeNamesHost` ile bir kez yüklenir, ekranlar `NodeNames.of(context)` ile okur. Raporun çalıştırmadan teslimata yolu `reportPathSteps` ile tek yerde kurulur; Genel bakış ve çalıştırma ayrıntısı aynı adımları gösterir. Türkçe rol adları Sahip, Operatör, Yetkili ve Denetçi'dir. Demo adımları: [Demo provası](../../mimari/embassy/genel/DEMO_PROVA.md).
+
 ## Düğüm paneli ve olaylar
 
 Düğümde bağımsız panel `apps/embassy` ile derlenir. Cüzdan oturumu için `embassy_wallet_only` Google Identity betiğinin başlatılmasını önler. Yerel CanvasKit ile derlemeden sonra `dev/embassy/fingerprint-web.py` çalışır. Hanken varsayılan font olarak da kaydedilir.

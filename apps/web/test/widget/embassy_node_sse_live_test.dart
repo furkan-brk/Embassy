@@ -434,7 +434,8 @@ void main() {
       await t.pump(const Duration(milliseconds: 50));
 
       expect(find.text('Agent turn'), findsOneWidget);
-      expect(find.textContaining('Turn 1'), findsOneWidget);
+      // On the report's path and in the event list.
+      expect(find.textContaining('Turn 1'), findsNWidgets(2));
       expect(find.text('wms_inventory'), findsOneWidget);
 
       // Run completes -> state flips to Pending approval live.
@@ -466,7 +467,7 @@ void main() {
       );
       await t.pump();
       await t.pump(const Duration(milliseconds: 50));
-      expect(find.text('Anchored on chain'), findsOneWidget);
+      expect(find.text('Written to chain'), findsOneWidget);
       expect(find.text('Delivered'), findsOneWidget);
     },
   );

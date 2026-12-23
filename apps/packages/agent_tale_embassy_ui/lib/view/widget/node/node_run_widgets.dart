@@ -14,8 +14,23 @@ import '../../../service/node/node_api_runs.dart';
 import 'embassy_error_note.dart';
 import 'node_agreement_widgets.dart';
 import 'node_design.dart';
+import 'node_names.dart';
 import 'node_role_labels.dart';
 import 'node_scope.dart';
+
+/// Readable name of a run's report, or null when its template is unknown.
+String? nodeRunName(BuildContext context, NodeRun r) =>
+    NodeNames.of(context).report(
+      context,
+      agreementId: r.agreementId,
+      templateHash: r.templateHash,
+      at: r.finishedAt ?? r.startedAt,
+    );
+
+String nodeDateTime(BuildContext context, DateTime? d) => d == null
+    ? '—'
+    : '${nodeDate(context, d)} '
+        '${TimeOfDay.fromDateTime(d.toLocal()).format(context)}';
 
 String nodeRunStateLabel(BuildContext context, String state) {
   final l = context.l10n;
@@ -92,10 +107,12 @@ class NodeRunRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final r = run;
+    final name = nodeRunName(context, r);
     return ListRow(
       adaptiveTrailing: true,
-      title: shortAddress(r.id),
+      title: name ?? shortAddress(r.id),
       subtitle: [
+        if (name != null) shortAddress(r.id),
         l.embassyRunAssignment(r.assignmentId),
         if (r.dryRun) l.embassyRunStateDryRun,
         l.embassyRunToolCalls(r.toolCallCount),
@@ -155,7 +172,7 @@ class NodeRunLiveProgress extends StatelessWidget {
             )
           : null,
       child: events.isEmpty
-          ? InlineNote(l.embassyBindRunStarted, tone: NoteTone.info)
+          ? Text(l.embassyRunLiveEmpty, style: context.type.small)
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -312,6 +329,12 @@ class _NodeBindPanelState extends State<NodeBindPanel> {
         _liveEvents.add(e);
         if (_liveEvents.length > 12) _liveEvents.removeAt(0);
       });
+      final id = e.refs['report_uid'] ?? e.refs['run_id'] ?? '';
+      if (e.type == 'run.started' &&
+          id.isNotEmpty &&
+          ModalRoute.isCurrentOf(context) != false) {
+        context.pushNode('/jobs/${Uri.encodeComponent(id)}');
+      }
     });
   }
 

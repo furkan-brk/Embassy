@@ -12,6 +12,7 @@ import '../../../service/node/node_session.dart';
 import 'node_agreement_widgets.dart';
 import 'node_design.dart';
 import 'node_link_terms.dart';
+import 'node_names.dart';
 import 'node_role_labels.dart';
 import 'node_scope.dart';
 import 'sign_summary_sheet.dart';
@@ -118,6 +119,16 @@ class DeliveryItem {
   String get address => inbound?.sender ?? outbound!.peerWallet;
   String get agreement => inbound?.agreementId ?? outbound!.agreementId;
 
+  /// The organisation on the other side, or a short id.
+  String peer(BuildContext context) {
+    final names = NodeNames.of(context);
+    if (address.isNotEmpty) return names.peer(address);
+    final org = names.organisation(agreement);
+    return org.isNotEmpty
+        ? org
+        : shortAddress(agreement.isNotEmpty ? agreement : id);
+  }
+
   String title(BuildContext context) {
     if (outbound != null && address.isNotEmpty) {
       final number = id.split(':').last;
@@ -127,6 +138,8 @@ class DeliveryItem {
         'Peer message #$number',
       );
     }
+    final name = NodeNames.of(context).template(agreementId: agreement);
+    if (name.isNotEmpty) return name;
     final summary = inbound?.summary.trim() ?? '';
     if (summary.isNotEmpty) return summary;
     final short = shortAddress(id);
@@ -141,6 +154,7 @@ class DeliveryItem {
         address,
         shortAddress(address),
         shortAddress(agreement),
+        peer(context),
         outbound?.reportId ?? '',
         title(context),
         inbound?.format ?? '',
@@ -179,11 +193,6 @@ class NodeDeliveryRow extends StatelessWidget {
     final r = item.inbound;
     final e = item.outbound;
     final l = context.l10n;
-    final peer = item.address.isNotEmpty
-        ? shortAddress(item.address)
-        : item.agreement.isNotEmpty
-            ? shortAddress(item.agreement)
-            : shortAddress(item.id);
     return ListRow(
       selected: selected,
       onTap: onTap,
@@ -196,7 +205,7 @@ class NodeDeliveryRow extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  peer,
+                  item.peer(context),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style:
@@ -447,11 +456,17 @@ Future<NodeDisputeStep?> runNodeManualDispute(
     data: td,
     wallet: scope.session.wallet,
     signer: scope.session.address,
+    what: l.embassyInbDisputeSignAction,
     summary: [
-      (l.embassyAgrSignDecision, l.embassyInbDisputeSignAction),
-      (l.embassyAppSignReport, shortAddress(report.reportId)),
-      if (report.agreementId.isNotEmpty)
-        (l.embassyAgrSignAgreement, shortAddress(report.agreementId)),
+      (
+        l.embassyAppSignReport,
+        NodeNames.of(context).report(
+              context,
+              agreementId: report.agreementId,
+              at: report.receivedAt,
+            ) ??
+            shortAddress(report.reportId),
+      ),
       (l.embassyAppSignReason, cleanReason),
     ],
   );

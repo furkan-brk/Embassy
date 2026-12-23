@@ -662,12 +662,8 @@ Future<NodeJobDecisionStep?> runNodeJobDecision(
     data: td,
     wallet: scope.session.wallet,
     signer: scope.session.address,
+    what: approve ? l.embassyLjApproveAction : l.embassyLjRejectAction,
     summary: [
-      (
-        l.embassyAgrSignDecision,
-        approve ? l.embassyLjApproveAction : l.embassyLjRejectAction,
-      ),
-      if (job.jobId.isNotEmpty) (l.embassyLjSignJob, job.jobId),
       if (toolName.isNotEmpty) (l.embassyLjSignTool, toolName),
       if (job.peer.isNotEmpty)
         (l.embassyLjSignPeer, peerLabel(job.peerName, job.peer)),
