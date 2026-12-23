@@ -5,6 +5,7 @@
 // - Signed export summary (manifest range, head_hash, SHA-256, Ed25519 sig).
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../model/node/node_models.dart';
 import '../../../model/node/node_ops_models.dart';
@@ -115,6 +116,83 @@ String nodeEventLabel(BuildContext context, NodeEvent e) {
       nodeRunLiveEventLabel(context, e),
     _ => nodeAuditLabel(l, e.type.toUpperCase().replaceAll('.', '_')),
   };
+}
+
+/// Minimal icon-only directional sort toggle (`↓↑`) shared by the Dashboard
+/// recent activity section and the Audit records section.
+///
+/// The active direction arrow is highlighted in the theme primary color while
+/// the opposite arrow stays muted; tapping flips newest-first <-> oldest-first.
+class NodeSortOrderToggle extends StatelessWidget {
+  const NodeSortOrderToggle({
+    super.key,
+    required this.newestFirst,
+    required this.onToggle,
+    this.enabled = true,
+  });
+
+  static const Key toggleKey = ValueKey('node-audit-sort-toggle');
+
+  final bool newestFirst;
+  final VoidCallback? onToggle;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final tr = Localizations.localeOf(context).languageCode == 'tr';
+    final label = newestFirst
+        ? (tr
+            ? 'En yeni üstte · Eskiden yeniye sırala'
+            : 'Newest first · Switch to oldest first')
+        : (tr
+            ? 'En eski üstte · Yeniden eskiye sırala'
+            : 'Oldest first · Switch to newest first');
+    final active = enabled ? c.primary : c.textM.withValues(alpha: 0.45);
+    final muted = c.textM.withValues(alpha: enabled ? 0.36 : 0.2);
+
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        enabled: enabled && onToggle != null,
+        label: label,
+        child: Material(
+          color: AppColors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: enabled ? onToggle : null,
+            hoverColor: c.primary.withValues(alpha: 0.08),
+            focusColor: c.primary.withValues(alpha: 0.12),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.x6,
+                vertical: AppSpacing.x4,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  LineIcon(
+                    LineIconGlyph.arrowDown,
+                    size: 14,
+                    color: newestFirst ? active : muted,
+                  ),
+                  LineIcon(
+                    LineIconGlyph.arrowUp,
+                    size: 14,
+                    color: newestFirst ? muted : active,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Show a readable summary. The original event and refs stay in the detail sheet.
@@ -508,8 +586,9 @@ class NodeAuditGrid extends StatelessWidget {
       );
 }
 
-/// Compact dropdown toggle that keeps the audit filter form collapsed by
-/// default across every viewport size until the operator opens it.
+/// Compact dropdown trigger that opens the audit filter form in a floating
+/// overlay popover directly below the button so the audit log list underneath
+/// never shifts vertically when filters are opened or closed.
 class NodeAuditFilterDropdown extends StatefulWidget {
   const NodeAuditFilterDropdown({
     super.key,
@@ -519,9 +598,11 @@ class NodeAuditFilterDropdown extends StatefulWidget {
     this.summary,
     this.clearLabel,
     this.onClear,
+    this.errorText = '',
   });
 
   static const Key triggerKey = ValueKey<String>('node_audit_filters_trigger');
+  static const Key popoverKey = ValueKey<String>('node_audit_filters_popover');
 
   final String label;
   final Widget child;
@@ -529,26 +610,43 @@ class NodeAuditFilterDropdown extends StatefulWidget {
   final String? summary;
   final String? clearLabel;
   final VoidCallback? onClear;
+  final String errorText;
 
   @override
   State<NodeAuditFilterDropdown> createState() =>
-      _NodeAuditFilterDropdownState();
+      NodeAuditFilterDropdownState();
 }
 
-class _NodeAuditFilterDropdownState extends State<NodeAuditFilterDropdown> {
-  bool _open = false;
+class NodeAuditFilterDropdownState extends State<NodeAuditFilterDropdown> {
+  final _overlay = OverlayPortalController();
+  final _link = LayerLink();
+  final _tapGroup = Object();
+  double _popoverWidth = 0;
 
-  void _toggle() => setState(() => _open = !_open);
+  bool get isOpen => _overlay.isShowing;
+
+  void open() {
+    if (_overlay.isShowing) return;
+    setState(_overlay.show);
+  }
+
+  void close() {
+    if (!_overlay.isShowing) return;
+    setState(_overlay.hide);
+  }
+
+  void toggle() => isOpen ? close() : open();
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final material = MaterialLocalizations.of(context);
+    final openNow = _overlay.isShowing;
     final hasActive = widget.activeCount > 0;
 
-    final borderColor = _open ? c.primary : (hasActive ? c.gold : c.border);
-    final fillColor = _open ? c.surface : c.card;
-    final iconColor = _open ? c.primary : (hasActive ? c.gold : c.textM);
+    final borderColor = openNow ? c.primary : (hasActive ? c.gold : c.border);
+    final fillColor = openNow ? c.surface : c.card;
+    final iconColor = openNow ? c.primary : (hasActive ? c.gold : c.textM);
 
     final trigger = AnimatedContainer(
       duration: AppAnimations.fast,
@@ -598,12 +696,12 @@ class _NodeAuditFilterDropdownState extends State<NodeAuditFilterDropdown> {
           ],
           const Gap(AppSpacing.x8),
           AnimatedRotation(
-            turns: _open ? 0.5 : 0.0,
+            turns: openNow ? 0.5 : 0.0,
             duration: AppAnimations.fast,
             child: LineIcon(
               LineIconGlyph.caret,
               size: 14,
-              color: _open ? c.primary : c.textM,
+              color: openNow ? c.primary : c.textM,
             ),
           ),
         ],
@@ -611,58 +709,132 @@ class _NodeAuditFilterDropdownState extends State<NodeAuditFilterDropdown> {
     );
 
     final semanticHint =
-        _open ? material.expandedIconTapHint : material.collapsedIconTapHint;
+        openNow ? material.expandedIconTapHint : material.collapsedIconTapHint;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Wrap(
-          spacing: AppSpacing.x12,
-          runSpacing: AppSpacing.x8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Semantics(
-              button: true,
-              expanded: _open,
-              label: '${widget.label} · $semanticHint',
-              onTap: _toggle,
-              excludeSemantics: true,
-              child: Actions(
-                actions: {
-                  ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
-                    onInvoke: (_) {
-                      _toggle();
-                      return null;
-                    },
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        _popoverWidth = constraints.maxWidth;
+        return CompositedTransformTarget(
+          link: _link,
+          child: OverlayPortal(
+            controller: _overlay,
+            overlayChildBuilder: (overlayCtx) => LayoutBuilder(
+              builder: (_, overlayBox) {
+                final maxW = _popoverWidth > 0
+                    ? _popoverWidth.clamp(0.0, overlayBox.maxWidth)
+                    : overlayBox.maxWidth;
+                final maxH = overlayBox.maxHeight * 0.65;
+                final oc = overlayCtx.colors;
+                return CompositedTransformFollower(
+                  link: _link,
+                  showWhenUnlinked: false,
+                  targetAnchor: Alignment.bottomLeft,
+                  offset: const Offset(0, AppSpacing.x8),
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: TapRegion(
+                      groupId: _tapGroup,
+                      onTapOutside: (_) {
+                        if (ModalRoute.of(context)?.isCurrent == true) {
+                          close();
+                        }
+                      },
+                      child: CallbackShortcuts(
+                        bindings: {
+                          const SingleActivator(LogicalKeyboardKey.escape):
+                              close,
+                        },
+                        child: Container(
+                          key: NodeAuditFilterDropdown.popoverKey,
+                          width: maxW,
+                          constraints: BoxConstraints(maxHeight: maxH),
+                          decoration: BoxDecoration(
+                            color: oc.elevated,
+                            borderRadius: BorderRadius.circular(AppRadius.lg),
+                            border: Border.all(color: oc.border),
+                            boxShadow: AppShadows.float(overlayCtx),
+                          ),
+                          child: Material(
+                            type: MaterialType.transparency,
+                            child: SingleChildScrollView(
+                              padding: const EdgeInsets.all(AppSpacing.x16),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  widget.child,
+                                  if (widget.errorText.isNotEmpty) ...[
+                                    const Gap(AppSpacing.x10),
+                                    InlineNote(
+                                      widget.errorText,
+                                      tone: NoteTone.warn,
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                },
-                child: AppFocusRing(
-                  key: NodeAuditFilterDropdown.triggerKey,
-                  onTap: _toggle,
-                  child: trigger,
+                );
+              },
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: AppSizing.toolbarControl,
+              ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Wrap(
+                  spacing: AppSpacing.x12,
+                  runSpacing: AppSpacing.x8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    TapRegion(
+                      groupId: _tapGroup,
+                      child: Semantics(
+                        button: true,
+                        expanded: openNow,
+                        label: '${widget.label} · $semanticHint',
+                        onTap: toggle,
+                        excludeSemantics: true,
+                        child: Actions(
+                          actions: {
+                            ButtonActivateIntent:
+                                CallbackAction<ButtonActivateIntent>(
+                              onInvoke: (_) {
+                                toggle();
+                                return null;
+                              },
+                            ),
+                          },
+                          child: AppFocusRing(
+                            key: NodeAuditFilterDropdown.triggerKey,
+                            onTap: toggle,
+                            child: trigger,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (hasActive && widget.summary != null)
+                      Text(widget.summary!, style: context.type.small),
+                    if (!openNow &&
+                        hasActive &&
+                        widget.clearLabel != null &&
+                        widget.onClear != null)
+                      TextLinkButton(
+                        label: widget.clearLabel!,
+                        onPressed: widget.onClear,
+                      ),
+                  ],
                 ),
               ),
             ),
-            if (hasActive && widget.summary != null)
-              Text(widget.summary!, style: context.type.small),
-            if (!_open &&
-                hasActive &&
-                widget.clearLabel != null &&
-                widget.onClear != null)
-              TextLinkButton(
-                label: widget.clearLabel!,
-                onPressed: widget.onClear,
-              ),
-          ],
-        ),
-        if (_open) ...[
-          const Gap(AppSpacing.x12),
-          SectionPanel(
-            padding: const EdgeInsets.all(AppSpacing.x16),
-            child: widget.child,
           ),
-        ],
-      ],
+        );
+      },
     );
   }
 }

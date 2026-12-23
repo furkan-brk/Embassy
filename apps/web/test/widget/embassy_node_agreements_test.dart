@@ -807,9 +807,9 @@ void main() {
     );
 
     testWidgets(
-      'Fig 21 4-step Propose modal preserves values on Back and signs draft',
+      'Fig 21 4-step Propose modal keeps one uniform frame, zero desktop scroll, and inline Step 4 signing',
       (t) async {
-        t.view.physicalSize = const Size(1440, 1000);
+        t.view.physicalSize = const Size(1440, 900);
         t.view.devicePixelRatio = 1;
         addTearDown(t.view.reset);
 
@@ -849,14 +849,43 @@ void main() {
         await t.tap(find.text('Propose agreement'));
         await t.pumpAndSettle();
 
+        double bodyMaxScroll() {
+          final bodyView = find.descendant(
+            of: find.byType(NodeProposeWizardContent),
+            matching: find.byType(SingleChildScrollView),
+          );
+          expect(bodyView, findsOneWidget);
+          final scrollable = find.descendant(
+            of: bodyView,
+            matching: find.byType(Scrollable),
+          );
+          return t
+              .state<ScrollableState>(scrollable.first)
+              .position
+              .maxScrollExtent;
+        }
+
+        final initialBarriers = find.byType(ModalBarrier).evaluate().length;
         expect(find.text('Propose a report agreement'), findsOneWidget);
         expect(find.text('STEP 1 OF 4 · TEMPLATE'), findsOneWidget);
+        final step1Size = t.getSize(find.byType(NodeProposeWizardContent));
+        expect(
+          bodyMaxScroll(),
+          0.0,
+          reason: 'Step 1 should fit without scroll',
+        );
 
         await t.tap(find.text('Continue to terms'));
         await t.pumpAndSettle();
         expect(find.text('STEP 2 OF 4 · TERMS'), findsOneWidget);
         expect(find.text('EGRESS PROTECTION'), findsOneWidget);
         expect(find.text('termsHash · computed'), findsOneWidget);
+        expect(t.getSize(find.byType(NodeProposeWizardContent)), step1Size);
+        expect(
+          bodyMaxScroll(),
+          0.0,
+          reason: 'Step 2 should fit without scroll',
+        );
 
         // Edit Maximum runs and verify value is preserved across Back → Next.
         final runsFields = find.byType(TextFormField);
@@ -871,7 +900,7 @@ void main() {
         await t.pumpAndSettle();
         expect(find.text('12'), findsOneWidget);
 
-        // Advance to Step 3 (Review) and sign Step 4.
+        // Advance to Step 3 (Review).
         await t.tap(find.text('Continue to review'));
         await t.pumpAndSettle();
         expect(find.text('STEP 3 OF 4 · REVIEW'), findsOneWidget);
@@ -879,13 +908,50 @@ void main() {
           find.text('The terms hash is the hash of these terms'),
           findsOneWidget,
         );
+        expect(t.getSize(find.byType(NodeProposeWizardContent)), step1Size);
+        expect(
+          bodyMaxScroll(),
+          0.0,
+          reason: 'Step 3 should fit without scroll',
+        );
 
+        // Advance inline to Step 4 (Sign) — NO second popup on top of the modal.
         await t.tap(find.text('Sign and propose'));
         await frames(t);
+        expect(
+          find.byType(ModalBarrier).evaluate().length,
+          initialBarriers,
+        );
+        expect(find.byType(SignSummarySheet), findsNothing);
+        expect(find.text('STEP 4 OF 4 · SIGN'), findsOneWidget);
+        expect(find.text('Digest matches the node'), findsOneWidget);
+        expect(t.getSize(find.byType(NodeProposeWizardContent)), step1Size);
+        expect(
+          bodyMaxScroll(),
+          0.0,
+          reason: 'Step 4 should fit without scroll',
+        );
+        // Raw EIP-712 fields stay behind the shared section.
+        expect(find.text('ProposeAgreement'), findsNothing);
+        await t.tap(
+          find.byWidgetPredicate(
+            (w) =>
+                w is AppIconButton && w.tooltip.contains('Technical details'),
+          ),
+        );
+        await t.pumpAndSettle();
+        expect(find.text('ProposeAgreement'), findsOneWidget);
+
+        // Back from Step 4 returns cleanly to Step 3 without losing draft.
+        await t.tap(find.text('Back'));
+        await t.pumpAndSettle();
+        expect(find.text('STEP 3 OF 4 · REVIEW'), findsOneWidget);
+        await t.tap(find.text('Sign and propose'));
+        await frames(t);
+        expect(find.text('STEP 4 OF 4 · SIGN'), findsOneWidget);
+
         final signWallet = find.text('Sign with wallet');
         expect(signWallet, findsOneWidget);
-        await t.ensureVisible(signWallet);
-        await t.pump();
         await t.tap(signWallet);
         await frames(t);
 
@@ -1144,6 +1210,374 @@ void main() {
         // Desktop sidebar includes Partners and suppresses redundant page tabs.
         expect(find.text('Partners'), findsOneWidget);
         expect(find.byType(AppTabs), findsNothing);
+      },
+    );
+
+    test('diffTemplateFields detects added, removed, and modified fields', () {
+      final v1 = NodeTemplate.fromJson({
+        'templateId': 'wms_stock',
+        'version': 1,
+        'name': 'WMS Stock',
+        'format': 'json',
+        'maxBytes': 32768,
+        'createdAt': 1785542400000,
+        'schema': {
+          r'$schema': 'https://json-schema.org/draft/2020-12/schema',
+          'type': 'object',
+          'required': ['sku', 'qty'],
+          'properties': {
+            'sku': {'type': 'string'},
+            'qty': {'type': 'integer'},
+            'legacy_note': {'type': 'string'},
+          },
+        },
+        'templateHash': embassyCanonHash({
+          'templateId': 'wms_stock',
+          'version': 1,
+          'name': 'WMS Stock',
+          'format': 'json',
+          'maxBytes': 32768,
+          'schema': {
+            r'$schema': 'https://json-schema.org/draft/2020-12/schema',
+            'type': 'object',
+            'required': ['sku', 'qty'],
+            'properties': {
+              'sku': {'type': 'string'},
+              'qty': {'type': 'integer'},
+              'legacy_note': {'type': 'string'},
+            },
+          },
+        }),
+      });
+      final v2 = NodeTemplate.fromJson({
+        'templateId': 'wms_stock',
+        'version': 2,
+        'name': 'WMS Stock v2',
+        'format': 'json',
+        'maxBytes': 65536,
+        'createdAt': 1788220800000,
+        'schema': {
+          r'$schema': 'https://json-schema.org/draft/2020-12/schema',
+          'type': 'object',
+          'required': ['sku', 'warehouse'],
+          'properties': {
+            'sku': {'type': 'string'},
+            'qty': {'type': 'number'},
+            'warehouse': {'type': 'string'},
+          },
+        },
+        'templateHash': embassyCanonHash({
+          'templateId': 'wms_stock',
+          'version': 2,
+          'name': 'WMS Stock v2',
+          'format': 'json',
+          'maxBytes': 65536,
+          'schema': {
+            r'$schema': 'https://json-schema.org/draft/2020-12/schema',
+            'type': 'object',
+            'required': ['sku', 'warehouse'],
+            'properties': {
+              'sku': {'type': 'string'},
+              'qty': {'type': 'number'},
+              'warehouse': {'type': 'string'},
+            },
+          },
+        }),
+      });
+
+      expect(v1.hashVerified, isTrue);
+      expect(v1.createdAt, isNotNull);
+      expect(v2.hashVerified, isTrue);
+
+      final d = diffTemplateFields(v2, v1);
+      expect(d.added, ['warehouse: string*']);
+      expect(d.removed, ['legacy_note: string']);
+      expect(d.changed, hasLength(1));
+      expect(d.changed.single.name, 'qty');
+      expect(d.changed.single.baselineSpec, 'integer*');
+      expect(d.changed.single.selectedSpec, 'number');
+
+      final lineDiff = diffTemplateDefinitionLines(
+        formatTemplateDefinitionText(v2),
+        formatTemplateDefinitionText(v1),
+      );
+      expect(
+        lineDiff.any(
+          (r) =>
+              r.leftKind == TemplateDiffKind.added &&
+              (r.leftText?.contains('"warehouse"') ?? false),
+        ),
+        isTrue,
+      );
+      expect(
+        lineDiff.any(
+          (r) =>
+              r.rightKind == TemplateDiffKind.removed &&
+              (r.rightText?.contains('"legacy_note"') ?? false),
+        ),
+        isTrue,
+      );
+      expect(
+        lineDiff.any(
+          (r) =>
+              r.leftKind == TemplateDiffKind.equal &&
+              r.rightKind == TemplateDiffKind.equal &&
+              (r.leftText?.contains('"sku"') ?? false),
+        ),
+        isTrue,
+      );
+    });
+
+    testWidgets(
+      'Templates Versions modal preserves older versions and opens comparison detail popup on tap',
+      (t) async {
+        t.view.physicalSize = const Size(1440, 960);
+        t.view.devicePixelRatio = 1;
+        addTearDown(t.view.reset);
+
+        Map<String, dynamic> mkTpl(
+          int version,
+          String name,
+          String purpose,
+          int maxBytes,
+          List<Map<String, Object>> cols,
+        ) {
+          final def = <String, dynamic>{
+            'templateId': 'monthly-delivery',
+            'version': version,
+            'name': name,
+            'purpose': purpose,
+            'format': 'csv',
+            'csv': {'columns': cols},
+            'maxBytes': maxBytes,
+          };
+          return {
+            ...def,
+            'templateHash': embassyCanonHash(def),
+            'createdAt': 1785542400000 + version * 86400000,
+          };
+        }
+
+        final v1 = mkTpl(
+          1,
+          'Monthly Delivery',
+          'Initial KPI summary',
+          16384,
+          [
+            {'name': 'month', 'type': 'string', 'required': true},
+            {'name': 'on_time_pct', 'type': 'decimal', 'required': true},
+          ],
+        );
+        final v2 = mkTpl(
+          2,
+          'Monthly Delivery v2',
+          'Added late shipment count',
+          32768,
+          [
+            {'name': 'month', 'type': 'string', 'required': true},
+            {'name': 'on_time_pct', 'type': 'decimal', 'required': true},
+            {'name': 'late_count', 'type': 'integer', 'required': false},
+          ],
+        );
+        final client = MockClient((req) async {
+          if (req.url.path == '/api/v1/templates') {
+            return http.Response(
+              jsonEncode({
+                'templates': [v2],
+              }),
+              200,
+            );
+          }
+          if (req.url.path == '/api/v1/templates/monthly-delivery/versions') {
+            // Backend returns oldest-first; UI displays newest-first.
+            return http.Response(
+              jsonEncode({
+                'versions': [v1, v2],
+              }),
+              200,
+            );
+          }
+          return http.Response(jsonEncode({}), 200);
+        });
+        final api = NodeApi(baseUrl: 'https://node.test', client: client)
+          ..token = 'tok';
+        final session = NodeSession(api: api, wallet: _Wallet())
+          ..roles = {NodeRole.officer};
+        final events = NodeEventStream(
+          api: api,
+          opener: (_, __) => const Stream.empty(),
+        );
+        addTearDown(events.dispose);
+        addTearDown(session.dispose);
+
+        await t.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: NodeDesign(
+              child: NodeScope(
+                session: session,
+                events: events,
+                child: const NodeAgreementsScreen(initialTab: 2),
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+
+        // Open Versions modal.
+        await t.tap(find.text('Versions'));
+        await t.pumpAndSettle();
+
+        expect(find.text('v2 · Monthly Delivery v2'), findsOneWidget);
+        expect(find.text('v1 · Monthly Delivery'), findsOneWidget);
+        expect(find.text('Latest'), findsOneWidget);
+
+        // Tap older v1 row to open the version detail & comparison popup.
+        await t.tap(find.text('v1 · Monthly Delivery'));
+        await t.pumpAndSettle();
+
+        expect(find.byType(NodeTemplateVersionDetail), findsOneWidget);
+        expect(find.text('Older version'), findsOneWidget);
+        expect(find.text('Initial KPI summary'), findsOneWidget);
+        expect(find.text('Added late shipment count'), findsOneWidget);
+        // Field diff highlights `late_count: integer` present in v2 and absent in v1.
+        expect(find.textContaining('late_count: integer'), findsWidgets);
+
+        // Closing detail popup returns cleanly to the versions list.
+        await t.tap(
+          find.descendant(
+            of: find.byType(NodeTemplateVersionDetail),
+            matching: find.text('Close'),
+          ),
+        );
+        await t.pumpAndSettle();
+
+        expect(find.byType(NodeTemplateVersionDetail), findsNothing);
+        expect(find.text('v2 · Monthly Delivery v2'), findsOneWidget);
+        expect(find.text('v1 · Monthly Delivery'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'NodeTemplateEditor omits manual example box, uses themed SecondaryButton, and synthesizes example for preview and save',
+      (t) async {
+        t.view.physicalSize = const Size(1440, 960);
+        t.view.devicePixelRatio = 1;
+        addTearDown(t.view.reset);
+
+        final bodies = <String, Map<String, dynamic>>{};
+        final base = NodeTemplate.fromJson({
+          'templateId': 'weekly-stock',
+          'version': 1,
+          'name': 'Weekly Stock',
+          'purpose': 'Stock rollup',
+          'format': 'json',
+          'maxBytes': 65536,
+          'schema': {
+            r'$schema': 'https://json-schema.org/draft/2020-12/schema',
+            'type': 'object',
+            'required': ['week', 'skus'],
+            'properties': {
+              'week': {'type': 'string'},
+              'skus': {'type': 'integer', 'minimum': 1},
+            },
+          },
+          'templateHash': '0x${'ab' * 32}',
+        });
+
+        final client = MockClient((req) async {
+          if (req.url.path == '/api/v1/templates/workspace') {
+            bodies['preview'] = jsonDecode(req.body) as Map<String, dynamic>;
+            return http.Response(
+              jsonEncode({'version': 2, 'templateHash': '0x${'cd' * 32}'}),
+              200,
+            );
+          }
+          if (req.url.path == '/api/v1/templates' && req.method == 'POST') {
+            bodies['save'] = jsonDecode(req.body) as Map<String, dynamic>;
+            return http.Response(
+              jsonEncode({
+                ...bodies['save']!,
+                'version': 2,
+                'templateHash': '0x${'cd' * 32}',
+              }),
+              200,
+            );
+          }
+          return http.Response(jsonEncode({}), 200);
+        });
+        final api = NodeApi(baseUrl: 'https://node.test', client: client)
+          ..token = 'tok';
+        final session = NodeSession(api: api, wallet: _Wallet())
+          ..roles = {NodeRole.officer};
+        final events = NodeEventStream(
+          api: api,
+          opener: (_, __) => const Stream.empty(),
+        );
+        addTearDown(events.dispose);
+        addTearDown(session.dispose);
+
+        await t.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: NodeDesign(
+              child: NodeScope(
+                session: session,
+                events: events,
+                child: Scaffold(
+                  body: Center(
+                    child: SizedBox(
+                      width: 740,
+                      child: NodeTemplateEditor(base: base),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+
+        // Manual example input box is gone.
+        expect(find.textContaining('Example report'), findsNothing);
+        // Schema heading stays a static label above the textarea (no floating label inside).
+        final schemaField = t.widget<AppTextField>(
+          find.byType(AppTextField).last,
+        );
+        expect(schemaField.label, isNull);
+        expect(find.text('JSON Schema (draft 2020-12)'), findsOneWidget);
+        // Validate & preview action uses themed SecondaryButton right under schema.
+        final previewBtn = find.widgetWithText(
+          SecondaryButton,
+          'Validate example and preview hash',
+        );
+        expect(previewBtn, findsOneWidget);
+        expect(
+          find.widgetWithText(PrimaryButton, 'Save version'),
+          findsOneWidget,
+        );
+
+        await t.tap(previewBtn);
+        await t.pumpAndSettle();
+
+        expect(bodies['preview']?['example'], {'week': 'sample', 'skus': 1});
+        expect(find.textContaining('0x${'cd' * 32}'), findsOneWidget);
+
+        await t.tap(find.widgetWithText(PrimaryButton, 'Save version'));
+        await t.pumpAndSettle();
+
+        expect(bodies['save']?['example'], {'week': 'sample', 'skus': 1});
+        expect(
+          synthesizeCsvExample(const [
+            {'name': 'month', 'type': 'string', 'required': true},
+            {'name': 'qty', 'type': 'int', 'required': true},
+          ]),
+          'month,qty\nsample,1\n',
+        );
       },
     );
   });

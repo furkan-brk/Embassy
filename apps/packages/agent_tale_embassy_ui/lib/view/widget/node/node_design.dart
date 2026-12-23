@@ -264,49 +264,157 @@ class NodePanel extends StatelessWidget {
 }
 
 class NodeMetrics extends StatelessWidget {
-  const NodeMetrics(this.values, {super.key});
+  const NodeMetrics(
+    this.values, {
+    super.key,
+    this.subtitles = const {},
+    this.onTap = const {},
+    this.tones = const {},
+  });
   final Map<String, Object?> values;
+  final Map<String, String> subtitles;
+  final Map<String, VoidCallback> onTap;
+  final Map<String, Color> tones;
+
+  Widget _segment(
+    BuildContext context,
+    MapEntry<String, Object?> item,
+  ) {
+    final c = context.colors;
+    final tap = onTap[item.key];
+    final tone = tones[item.key];
+    final sub = subtitles[item.key];
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.x18,
+        vertical: AppSpacing.x14,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  item.key,
+                  style: context.type.small,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (tap != null) ...[
+                const Gap(AppSpacing.x4),
+                LineIcon(
+                  LineIconGlyph.chevronRight,
+                  size: 12,
+                  color: c.textM,
+                ),
+              ],
+            ],
+          ),
+          const Gap(AppSpacing.x8),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              item.value?.toString() ?? '—',
+              style: tone == null
+                  ? context.type.h1
+                  : context.type.h1.copyWith(color: tone),
+            ),
+          ),
+          if (sub != null && sub.isNotEmpty) ...[
+            const Gap(AppSpacing.x4),
+            Text(
+              sub,
+              style: context.type.small,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ],
+      ),
+    );
+    if (tap == null) return content;
+    return Semantics(
+      button: true,
+      label: '${item.key}: ${item.value ?? '—'}',
+      child: InkWell(
+        onTap: tap,
+        hoverColor: c.primary.withValues(alpha: 0.04),
+        focusColor: c.primary.withValues(alpha: 0.07),
+        child: content,
+      ),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, b) {
-          final w = b.maxWidth / MediaQuery.textScalerOf(context).scale(1);
-          final cols = AppBreakpoints.isMobile(w) ? 2 : values.length;
-          const gap = AppSpacing.x12;
-          return Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.x20),
-            child: Wrap(
-              spacing: gap,
-              runSpacing: gap,
-              children: [
-                for (final item in values.entries)
-                  SizedBox(
-                    width: (b.maxWidth - gap * (cols - 1)) / cols,
-                    child: NodePanel(
-                      padding: AppSpacing.x16,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            item.key,
-                            style: context.type.small,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const Gap(AppSpacing.x8),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              item.value?.toString() ?? '—',
-                              style: context.type.h1,
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final items = values.entries.toList(growable: false);
+    if (items.isEmpty) return const SizedBox.shrink();
+    return LayoutBuilder(
+      builder: (context, b) {
+        final w = b.maxWidth / MediaQuery.textScalerOf(context).scale(1);
+        final mobile = AppBreakpoints.isMobile(w);
+        return Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.x20),
+          child: SizedBox(
+            width: b.maxWidth,
+            child: Material(
+              color: c.elevated,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                side: BorderSide(color: c.hairline),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: mobile
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < items.length; i += 2) ...[
+                          if (i > 0)
+                            Divider(height: AppSpacing.x1, color: c.hairline),
+                          IntrinsicHeight(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(child: _segment(context, items[i])),
+                                if (i + 1 < items.length) ...[
+                                  VerticalDivider(
+                                    width: AppSpacing.x1,
+                                    color: c.hairline,
+                                  ),
+                                  Expanded(
+                                    child: _segment(context, items[i + 1]),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
                         ],
+                      ],
+                    )
+                  : IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (var i = 0; i < items.length; i++) ...[
+                            if (i > 0)
+                              VerticalDivider(
+                                width: AppSpacing.x1,
+                                color: c.hairline,
+                              ),
+                            Expanded(child: _segment(context, items[i])),
+                          ],
+                        ],
                       ),
                     ),
-                  ),
-              ],
             ),
-          );
-        },
-      );
+          ),
+        );
+      },
+    );
+  }
 }

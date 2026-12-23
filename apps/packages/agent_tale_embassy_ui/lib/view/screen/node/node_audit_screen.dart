@@ -38,6 +38,7 @@ class NodeAuditScreen extends StatefulWidget {
 }
 
 class _NodeAuditScreenState extends State<NodeAuditScreen> {
+  final _filtersKey = GlobalKey<NodeAuditFilterDropdownState>();
   final _type = TextEditingController();
   final _actor = TextEditingController();
   final _object = TextEditingController();
@@ -49,6 +50,7 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
   NodeError? _error;
   String _filterError = '';
   bool _loading = false;
+  bool _newestFirst = true;
 
   String _exportFormat = 'jsonl';
   bool _verifying = false;
@@ -152,6 +154,7 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
       _filterError = '';
     });
     final r = await NodeScope.of(context).session.api.audit(
+          descending: _newestFirst,
           limit: widget.pageSize,
           after: reset ? null : _last?.nextAfter,
           type: _type.text.trim().toUpperCase(),
@@ -178,13 +181,26 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
     });
   }
 
+  Future<void> _applyFilters() async {
+    if (_validatedDates() == null) return;
+    _filtersKey.currentState?.close();
+    await _load(reset: true);
+  }
+
   void _clearFilters() {
     _type.clear();
     _actor.clear();
     _object.clear();
     _from.clear();
     _to.clear();
+    _filtersKey.currentState?.close();
     _load(reset: true);
+  }
+
+  Future<void> _toggleSortOrder() async {
+    if (_loading || _exporting) return;
+    setState(() => _newestFirst = !_newestFirst);
+    await _load(reset: true);
   }
 
   Future<void> _verifyIntegrity() async {
@@ -412,11 +428,13 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
           ),
           const Gap(AppSpacing.x20),
           NodeAuditFilterDropdown(
+            key: _filtersKey,
             label: l.embassyAuditFilters,
             activeCount: filters.length,
             summary: filters.isEmpty ? null : summary,
             clearLabel: l.embassyAuditClearFilters,
             onClear: _loading || _exporting ? null : _clearFilters,
+            errorText: _filterError,
             child: NodeAuditGrid(
               children: [
                 for (final (controller, label) in [
@@ -440,7 +458,7 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
                           )
                         : null,
                     onChanged: (_) => setState(() => _filterError = ''),
-                    onSubmitted: (_) => _load(reset: true),
+                    onSubmitted: (_) => _applyFilters(),
                   ),
                 Row(
                   children: [
@@ -448,9 +466,8 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
                       child: SecondaryButton(
                         label: l.embassyAuditApply,
                         expand: true,
-                        onPressed: _loading || _exporting
-                            ? null
-                            : () => _load(reset: true),
+                        onPressed:
+                            _loading || _exporting ? null : _applyFilters,
                       ),
                     ),
                     const Gap(AppSpacing.x8),
@@ -470,7 +487,8 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
             const Gap(AppSpacing.x12),
             InlineNote(l.embassyAuditPending, tone: NoteTone.info),
           ],
-          if (_filterError.isNotEmpty) ...[
+          if (_filterError.isNotEmpty &&
+              _filtersKey.currentState?.isOpen != true) ...[
             const Gap(AppSpacing.x8),
             InlineNote(_filterError, tone: NoteTone.warn),
           ],
@@ -496,12 +514,27 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
                 l.embassyAuditLoadedCount(_entries.length),
                 style: context.type.small,
               );
+              final sortToggle = NodeSortOrderToggle(
+                key: NodeSortOrderToggle.toggleKey,
+                newestFirst: _newestFirst,
+                enabled: !_loading && !_exporting,
+                onToggle: _toggleSortOrder,
+              );
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   ModuleSectionHeader(
                     label: l.embassyAuditRecords,
-                    trailing: stacked || _entries.isEmpty ? null : count,
+                    trailing: stacked || _entries.isEmpty
+                        ? sortToggle
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              count,
+                              const Gap(AppSpacing.x8),
+                              sortToggle,
+                            ],
+                          ),
                   ),
                   if (stacked && _entries.isNotEmpty) ...[
                     const Gap(AppSpacing.x8),

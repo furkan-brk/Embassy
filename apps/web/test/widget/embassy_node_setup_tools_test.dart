@@ -114,14 +114,15 @@ class _Server {
 Future<(NodeSession, _Wallet)> _pumpScreen(
   WidgetTester t,
   _Server server,
-  Widget screen,
-) async {
+  Widget screen, {
+  Set<NodeRole> roles = const {},
+}) async {
   t.view.physicalSize = const Size(1400, 3000);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
   final w = _Wallet();
   final api = NodeApi(baseUrl: 'https://node.test', client: server.client());
-  final session = NodeSession(api: api, wallet: w);
+  final session = NodeSession(api: api, wallet: w)..roles = roles;
   final events =
       NodeEventStream(api: api, opener: (_, __) => const Stream.empty());
   await t.pumpWidget(
@@ -362,14 +363,29 @@ void main() {
             'path': '/orders',
           },
       ];
-    await _pumpScreen(t, server, const NodeToolsScreen());
+    await _pumpScreen(
+      t,
+      server,
+      const NodeToolsScreen(),
+      roles: const {NodeRole.operator},
+    );
+    // Import form stays permanently visible without toggle/discover/close controls.
+    expect(find.text('Preview import'), findsOneWidget);
+    expect(find.text('Import OpenAPI'), findsNothing);
+    expect(find.text('Discover in network'), findsNothing);
+    expect(find.text('Close'), findsNothing);
+
     expect(find.text('customer499'), findsNothing);
     expect(find.text('500 / 500 tools'), findsOneWidget);
-    await t.enterText(find.byType(TextField).first, 'istanbul get /orders');
+    final searchField = find.descendant(
+      of: find.byType(NodeSearchField),
+      matching: find.byType(TextField),
+    );
+    await t.enterText(searchField, 'istanbul get /orders');
     await t.pumpAndSettle();
     expect(find.text('customer499'), findsOneWidget);
     expect(find.text('1 / 500 tools'), findsOneWidget);
-    await t.enterText(find.byType(TextField).first, 'no result');
+    await t.enterText(searchField, 'no result');
     await t.pumpAndSettle();
     expect(find.text('0 / 500 tools'), findsOneWidget);
     await t.tap(find.text('Clear'));
@@ -381,12 +397,28 @@ void main() {
   testWidgets('tools: preview, pick operations and classes, confirm',
       (t) async {
     final server = _Server('registered');
-    await _pumpScreen(t, server, const NodeToolsScreen());
-    await t.enterText(
-      find.byType(TextField).at(0),
-      'https://crm.local/openapi.json',
+    await _pumpScreen(
+      t,
+      server,
+      const NodeToolsScreen(),
+      roles: const {NodeRole.operator},
     );
-    await t.enterText(find.byType(TextField).at(2), 'https://crm.local');
+    final specUrlField = find.byType(TextField).at(0);
+    final baseUriField = find.byType(TextField).at(1);
+    final pasteSpecField = find.byType(TextField).at(2);
+    final specUrlRect = t.getRect(specUrlField);
+    final baseUriRect = t.getRect(baseUriField);
+    final pasteSpecRect = t.getRect(pasteSpecField);
+    expect(specUrlRect.width, lessThanOrEqualTo(400));
+    expect(baseUriRect.width, lessThanOrEqualTo(400));
+    expect(pasteSpecRect.width, lessThanOrEqualTo(720));
+    expect(specUrlRect.top, closeTo(baseUriRect.top, 2));
+    expect(find.text('Import OpenAPI'), findsNothing);
+    expect(find.text('Discover in network'), findsNothing);
+    expect(find.text('Close'), findsNothing);
+
+    await t.enterText(specUrlField, 'https://crm.local/openapi.json');
+    await t.enterText(baseUriField, 'https://crm.local');
     await t.pumpAndSettle();
     await t.tap(find.text('Preview import'));
     await t.pumpAndSettle();

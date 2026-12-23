@@ -1,8 +1,8 @@
 // Node tools (F-UI-06): import an OpenAPI service (by URL or pasted spec)
 // with a preview where the operator picks operations and their data class,
-// approve pending resyncs, propose services found on the network, and manage
-// the catalogue — class, agent access, test call. The Links tab holds the
-// on-chain tool links with peers. Officers see both tabs read-only.
+// approve pending resyncs, and manage the catalogue — class, agent access,
+// test call. The Links tab holds the on-chain tool links with peers.
+// Officers see both tabs read-only.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
@@ -29,7 +29,6 @@ class NodeToolsScreen extends StatefulWidget {
 
 class _NodeToolsScreenState extends State<NodeToolsScreen> {
   late int _tab = widget.initialTab == 1 ? 1 : 0;
-  final _proposeOpen = ValueNotifier<bool>(false);
 
   void _selectTab(int tab) {
     setState(() => _tab = tab);
@@ -60,18 +59,11 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
   final _specUrl = TextEditingController();
   final _spec = TextEditingController();
   final _base = TextEditingController();
-  final _cidrs = TextEditingController();
   NodeResult<NodeToolCatalog>? _catalog;
   NodeImportResult? _preview;
-  List<NodeServiceCandidate>? _candidates;
   NodeError? _error;
   String? _notice;
   bool _importing = false;
-  bool _discovering = false;
-
-  /// Which add-a-service form is open: '', 'import' or 'discover'.
-  String _addMode = '';
-  bool _addModeSet = false;
 
   @override
   void didChangeDependencies() {
@@ -89,8 +81,7 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
 
   @override
   void dispose() {
-    _proposeOpen.dispose();
-    for (final c in [_search, _specUrl, _spec, _base, _cidrs]) {
+    for (final c in [_search, _specUrl, _spec, _base]) {
       c.dispose();
     }
     super.dispose();
@@ -101,8 +92,6 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
     if (!mounted) return;
     setState(() {
       _catalog = r;
-      if (!_addModeSet && r.ok && r.data!.tools.isEmpty) _addMode = 'import';
-      _addModeSet = true;
       if (r.ok && !r.data!.tools.any((t) => t.service == _service)) {
         _service = '';
       }
@@ -136,27 +125,6 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
     } else {
       setState(() => _preview = res);
     }
-  }
-
-  Future<void> _discover() async {
-    setState(() {
-      _discovering = true;
-      _error = null;
-    });
-    final cidrs = [
-      for (final c in _cidrs.text.split(RegExp(r'[,\s]+')))
-        if (c.trim().isNotEmpty) c.trim(),
-    ];
-    final r = await NodeScope.of(context)
-        .session
-        .api
-        .discoverServices(cidrs: cidrs, useDocker: cidrs.isEmpty);
-    if (!mounted) return;
-    setState(() {
-      _discovering = false;
-      if (r.ok) _candidates = r.data;
-    });
-    if (!r.ok) _fail(r.error);
   }
 
   Future<void> _approve(NodePendingDiff d) async {
@@ -202,107 +170,85 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
     );
   }
 
-  void _toggleAdd(String mode) =>
-      setState(() => _addMode = _addMode == mode ? '' : mode);
-
   Widget _importForm(BuildContext context, bool canImport) {
     final l = context.l10n;
     return ModuleSection(
       label: l.embassyToolImport,
-      trailing: TextLinkButton(
-        label: embassyText(context, 'Kapat', 'Close'),
-        onPressed: () => setState(() => _addMode = ''),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AppTextField(
-            controller: _specUrl,
-            label: l.embassyToolSpecUrl,
-            keyboardType: TextInputType.url,
-            onChanged: (_) => setState(() {}),
-          ),
-          const Gap(AppSpacing.x12),
-          AppTextField(
-            controller: _spec,
-            label: l.embassyToolSpecPaste,
-            maxLines: 6,
-            minLines: 2,
-            autocorrect: false,
-            enableSuggestions: false,
-            style: context.type.monoSmall,
-            onChanged: (_) => setState(() {}),
-          ),
-          const Gap(AppSpacing.x12),
-          AppTextField(
-            controller: _base,
-            label: l.embassyToolBaseUri,
-            helper: l.embassyToolBaseHelper,
-            keyboardType: TextInputType.url,
-          ),
-          const Gap(AppSpacing.x12),
-          PrimaryButton(
-            label: l.embassyToolPreview,
-            isLoading: _importing,
-            onPressed: canImport ? _import : null,
-          ),
-          if (_preview != null) ...[
-            const Gap(AppSpacing.x16),
-            NodeImportPreview(
-              result: _preview!,
-              onDone: (n) {
-                setState(() {
-                  _preview = null;
-                  _notice = l.embassyToolImported(n);
-                });
-                _load();
-              },
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _discoverForm(BuildContext context) {
-    final l = context.l10n;
-    return ModuleSection(
-      label: l.embassyToolDiscover,
-      trailing: TextLinkButton(
-        label: embassyText(context, 'Kapat', 'Close'),
-        onPressed: () => setState(() => _addMode = ''),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AppTextField(
-            controller: _cidrs,
-            label: l.embassyToolCidrs,
-            helper: l.embassyToolCidrsHelper,
-          ),
-          const Gap(AppSpacing.x12),
-          SecondaryButton(
-            label: l.embassyToolDiscoverCta,
-            isLoading: _discovering,
-            onPressed: _discovering ? null : _discover,
-          ),
-          if (_candidates != null && _candidates!.isEmpty)
-            InlineNote(l.embassyToolNoCandidates),
-          for (final c in _candidates ?? const <NodeServiceCandidate>[])
-            ListRow(
-              adaptiveTrailing: true,
-              title: c.title.isEmpty ? c.baseUri : c.title,
-              subtitle: '${c.specUrl} · ${c.source}',
-              trailing: TextLinkButton(
-                label: l.embassyToolUseCandidate,
-                onPressed: () => setState(() {
-                  _specUrl.text = c.specUrl;
-                  _base.text = c.baseUri;
-                  _addMode = 'import';
-                }),
-              ),
-            ),
-        ],
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final stacked = AppBreakpoints.isMobile(
+              box.maxWidth / MediaQuery.textScalerOf(context).scale(1),
+            );
+            final specUrlField = AppTextField(
+              controller: _specUrl,
+              label: l.embassyToolSpecUrl,
+              dense: true,
+              keyboardType: TextInputType.url,
+              onChanged: (_) => setState(() {}),
+            );
+            final baseUriField = AppTextField(
+              controller: _base,
+              label: l.embassyToolBaseUri,
+              helper: l.embassyToolBaseHelper,
+              dense: true,
+              keyboardType: TextInputType.url,
+            );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (stacked) ...[
+                  specUrlField,
+                  const Gap(AppSpacing.x12),
+                  baseUriField,
+                ] else
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: specUrlField),
+                      const Gap(AppSpacing.x12),
+                      Expanded(child: baseUriField),
+                    ],
+                  ),
+                const Gap(AppSpacing.x12),
+                AppTextField(
+                  controller: _spec,
+                  label: l.embassyToolSpecPaste,
+                  dense: true,
+                  maxLines: 5,
+                  minLines: 2,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  style: context.type.monoSmall,
+                  onChanged: (_) => setState(() {}),
+                ),
+                const Gap(AppSpacing.x12),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: PrimaryButton(
+                    label: l.embassyToolPreview,
+                    isLoading: _importing,
+                    onPressed: canImport ? _import : null,
+                  ),
+                ),
+                if (_preview != null) ...[
+                  const Gap(AppSpacing.x16),
+                  NodeImportPreview(
+                    result: _preview!,
+                    onDone: (n) {
+                      setState(() {
+                        _preview = null;
+                        _notice = l.embassyToolImported(n);
+                      });
+                      _load();
+                    },
+                  ),
+                ],
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -415,7 +361,6 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
       return ModulePage(
         slivers: [
           NodeToolLinksSection(
-            formOpen: _proposeOpen,
             onTool: (scoped) {
               final name = known(scoped);
               if (name != null) _showTool(name);
@@ -430,12 +375,6 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
               eyebrow: embassyText(context, 'Yerel çalışma', 'Local work'),
               title: l.embassyNodeNavTools,
               subtitle: l.embassyToolsLede,
-              ctaLabel: isOperator
-                  ? embassyText(context, 'Bağlantı öner', 'Propose link')
-                  : null,
-              onCta: isOperator
-                  ? () => _proposeOpen.value = !_proposeOpen.value
-                  : null,
             ),
             tabs,
           ],
@@ -489,26 +428,6 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
                 eyebrow: embassyText(context, 'Yerel çalışma', 'Local work'),
                 title: l.embassyNodeNavTools,
                 subtitle: l.embassyToolsLede,
-                actions: [
-                  if (isOperator)
-                    SecondaryButton(
-                      label: embassyText(
-                        context,
-                        'Ağda keşfet',
-                        'Discover in network',
-                      ),
-                      icon: LineIconGlyph.search,
-                      onPressed: () => _toggleAdd('discover'),
-                    ),
-                ],
-                ctaLabel: isOperator
-                    ? embassyText(
-                        context,
-                        'OpenAPI içe aktar',
-                        'Import OpenAPI',
-                      )
-                    : null,
-                onCta: isOperator ? () => _toggleAdd('import') : null,
               ),
               tabs,
               if (!isOperator)
@@ -522,8 +441,7 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
                 ),
               if (_error != null) EmbassyErrorNote(_error!),
               if (_notice != null) InlineNote(_notice!, tone: NoteTone.ok),
-              if (_addMode == 'import') _importForm(context, canImport),
-              if (_addMode == 'discover') _discoverForm(context),
+              if (isOperator) _importForm(context, canImport),
               if (cat?.data?.pending.isNotEmpty ?? false)
                 ModuleSection(
                   label: l.embassyToolPending,

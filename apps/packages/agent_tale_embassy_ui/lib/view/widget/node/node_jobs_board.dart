@@ -719,8 +719,9 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
                       )
                     : NodeTableNote(
                         l.embassyNodeFilteredEmpty,
-                        action: TextLinkButton(
+                        action: SecondaryButton(
                           label: l.embassyAuditClearFilters,
+                          size: AppButtonSize.compact,
                           onPressed: () => setState(() {
                             _kind = '';
                             _bucket = '';

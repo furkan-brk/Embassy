@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
+import '../../../model/node/node_fed_models.dart';
 import '../../../model/node/node_models.dart';
 import '../../../model/node/node_ops_models.dart';
 import '../../../service/node/node_api.dart';
@@ -38,6 +39,7 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
   Timer? _poll;
   bool _refreshing = false;
   bool _showHealth = false;
+  bool _newestFirst = true;
 
   Future<void> _refresh() async {
     if (_refreshing) return;
@@ -100,8 +102,26 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
         if (mounted) setState(() => _stats = result.data ?? {});
       }),
     );
-    final r = await api.audit(limit: 10, descending: true);
+    final r = await api.audit(limit: 20, descending: _newestFirst);
     if (mounted) setState(() => _audit = r);
+  }
+
+  Future<void> _toggleSortOrder() async {
+    setState(() => _newestFirst = !_newestFirst);
+    await _loadAudit();
+  }
+
+  List<NodeAuditEntry> _orderedEntries(List<NodeAuditEntry> source) {
+    final sorted = source.toList()
+      ..sort((a, b) {
+        final tsA = a.ts?.millisecondsSinceEpoch;
+        final tsB = b.ts?.millisecondsSinceEpoch;
+        final cmp = (tsA != null && tsB != null && tsA != tsB)
+            ? tsA.compareTo(tsB)
+            : a.idx.compareTo(b.idx);
+        return _newestFirst ? -cmp : cmp;
+      });
+    return sorted.take(20).toList(growable: false);
   }
 
   Widget _state<T>(
@@ -144,16 +164,37 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
         ],
       );
     }
-    return NodeHealthList(
-      health: h,
-      latency: NodeApi.map(_stats['latency_ms']),
+    return LayoutBuilder(
+      builder: (context, box) => NodeHealthList(
+        health: h,
+        latency: NodeApi.map(_stats['latency_ms']),
+        columns: AppBreakpoints.isMobile(
+          box.maxWidth / MediaQuery.textScalerOf(context).scale(1),
+        )
+            ? 1
+            : 2,
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    final c = context.colors;
+    final roles = NodeScope.of(context).session.roles;
+    final isOperator = roles.contains(NodeRole.operator);
+    final isOfficer = roles.contains(NodeRole.officer);
     final setup = _setup?.data;
+    final checkedAt = _health?.data?.checkedAt;
+    final disputes = (_stats['disputes'] as num?)?.toInt();
+
+    final metricAgreements =
+        embassyText(context, 'Aktif anlaşmalar', 'Active agreements');
+    final metricTools = l.embassyNodeNavTools;
+    final metricDelivered = embassyText(context, 'Teslim edilen', 'Delivered');
+    final metricReceived = embassyText(context, 'Alınan', 'Received');
+    final metricDisputes = embassyText(context, 'İtirazlı', 'Disputed');
+
     return ModulePage(
       maxWidth: AppSizing.pageMaxWide,
       child: Column(
@@ -167,23 +208,33 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
             subtitle: l.embassyDashLede,
           ),
           Wrap(
-            spacing: AppSpacing.x8,
+            spacing: AppSpacing.x10,
             runSpacing: AppSpacing.x8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              if (NodeScope.of(context)
-                  .session
-                  .roles
-                  .contains(NodeRole.operator))
-                TextLinkButton(
+              if (isOperator)
+                SecondaryButton(
                   label: l.embassyPeerPair,
+                  icon: LineIconGlyph.guilds,
+                  size: AppButtonSize.compact,
                   onPressed: () =>
                       context.selectNodeTab('/agreements', 'partners'),
                 ),
               SecondaryButton(
                 label: l.embassyAppRefresh,
+                icon: LineIconGlyph.refresh,
+                size: AppButtonSize.compact,
                 isLoading: _refreshing,
                 onPressed: _refreshing ? null : _refresh,
               ),
+              if (checkedAt != null)
+                Text(
+                  [
+                    embassyText(context, 'Son kontrol', 'Last check'),
+                    formatNodeLocalDateTime(checkedAt),
+                  ].join(': '),
+                  style: context.type.small,
+                ),
             ],
           ),
           const Gap(AppSpacing.x16),
@@ -192,23 +243,67 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
           const NodeDashboardWork(),
           const Gap(AppSpacing.x28),
           if (_stats.isNotEmpty)
-            NodeMetrics({
-              embassyText(context, 'Aktif anlaşmalar', 'Active agreements'):
-                  _stats['agreements'],
-              l.embassyNodeNavTools: _stats['tools'],
-              embassyText(context, 'Teslim edilen', 'Delivered'):
-                  _stats['delivered'],
-              embassyText(context, 'Alınan', 'Received'): _stats['received'],
-            }),
+            NodeMetrics(
+              {
+                metricAgreements: _stats['agreements'],
+                metricTools: _stats['tools'],
+                metricDelivered: _stats['delivered'],
+                metricReceived: _stats['received'],
+                if (_stats.containsKey('disputes')) metricDisputes: disputes,
+              },
+              subtitles: {
+                metricAgreements: embassyText(
+                  context,
+                  'Zincir üstü aktif',
+                  'Active on chain',
+                ),
+                metricTools:
+                    embassyText(context, 'Katalogda kayıtlı', 'In catalogue'),
+                metricDelivered:
+                    embassyText(context, 'Eşlere iletilen', 'Sent to peers'),
+                metricReceived: embassyText(
+                  context,
+                  'Doğrulanan rapor',
+                  'Verified reports',
+                ),
+                if (_stats.containsKey('disputes'))
+                  metricDisputes: (disputes ?? 0) > 0
+                      ? embassyText(
+                          context,
+                          'İnceleme bekliyor',
+                          'Needs review',
+                        )
+                      : embassyText(context, 'Sorun yok', 'All clear'),
+              },
+              onTap: {
+                if (isOperator || isOfficer)
+                  metricAgreements: () => context.goNode('/agreements'),
+                if (isOperator || isOfficer)
+                  metricTools: () => context.goNode('/tools'),
+                if (isOperator || isOfficer)
+                  metricDelivered: () =>
+                      context.selectNodeTab('/delivery', 'outbox'),
+                if (isOperator || isOfficer)
+                  metricReceived: () =>
+                      context.selectNodeTab('/delivery', 'inbound'),
+                if (isOperator || isOfficer)
+                  metricDisputes: () =>
+                      context.selectNodeTab('/delivery', 'inbound'),
+              },
+              tones: {
+                if (disputes != null && disputes > 0) metricDisputes: c.error,
+              },
+            ),
           ModuleSection(
             label: l.embassyNodeHealth,
             child: _state<NodeHealth>(_health, _loadHealth, _healthView),
           ),
           ModuleSection(
             label: l.embassyDashActivity,
-            trailing: TextLinkButton(
-              label: l.embassyDashAllActivity,
-              onPressed: () => context.goNode('/audit'),
+            trailing: NodeSortOrderToggle(
+              key: NodeSortOrderToggle.toggleKey,
+              newestFirst: _newestFirst,
+              onToggle: _toggleSortOrder,
             ),
             child: _state<NodeAuditPage>(
               _audit,
@@ -216,18 +311,22 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
               (p) => p.entries.isEmpty
                   ? ModuleStateView(
                       kind: ModuleStateKind.empty,
-                      eyebrow: l.embassyDashActivity,
+                      eyebrow: '',
                       message: l.embassyDashNoActivity,
                       showMark: false,
                     )
                   : NodeAuditList(
-                      entries: (p.entries.toList()
-                            ..sort((a, b) => b.idx.compareTo(a.idx)))
-                          .take(10)
-                          .toList(),
+                      entries: _orderedEntries(p.entries),
                       onSelect: (entry) =>
                           showNodeAuditEntrySheet(context, entry),
                     ),
+            ),
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextLinkButton(
+              label: l.embassyDashAllActivity,
+              onPressed: () => context.goNode('/audit'),
             ),
           ),
           LayoutBuilder(

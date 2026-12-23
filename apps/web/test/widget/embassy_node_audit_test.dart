@@ -261,7 +261,7 @@ void main() {
     });
 
     testWidgets(
-        'filters dropdown stays collapsed on desktop and shows summary when collapsed',
+        'filters popover opens without shifting audit records, auto-closes on apply, and closes on outside tap',
         (t) async {
       final result = await _pumpAudit(
         t,
@@ -276,29 +276,46 @@ void main() {
       expect(find.byType(AppTextField), findsNothing);
       expect(find.text('Filtreler'), findsOneWidget);
 
+      final recordsYBefore = t.getTopLeft(find.text('DENETİM KAYITLARI')).dy;
       final trigger = find.byKey(NodeAuditFilterDropdown.triggerKey);
       await t.tap(trigger);
       await _frames(t);
+      expect(find.byKey(NodeAuditFilterDropdown.popoverKey), findsOneWidget);
       expect(find.byType(AppTextField), findsNWidgets(5));
+      // Floating popover must never push the audit list down.
+      expect(
+        t.getTopLeft(find.text('DENETİM KAYITLARI')).dy,
+        recordsYBefore,
+      );
 
+      // Tapping outside closes the popover cleanly.
+      await t.tap(find.text('Denetim'));
+      await _frames(t);
+      expect(find.byType(AppTextField), findsNothing);
+
+      // Reopen, apply filter -> popover closes automatically and shows summary.
+      await t.tap(trigger);
+      await _frames(t);
       await t.enterText(find.byType(TextField).first, 'login');
       await t.tap(find.widgetWithText(SecondaryButton, 'Filtrele'));
       await _frames(t);
       expect(result.requests.last.url.queryParameters['type'], 'LOGIN');
-
-      await t.tap(trigger);
-      await _frames(t);
       expect(find.byType(AppTextField), findsNothing);
       expect(find.text('1'), findsOneWidget);
       expect(find.textContaining('1 etkin filtre'), findsOneWidget);
       expect(find.text('Temizle'), findsOneWidget);
+      expect(
+        t.getTopLeft(find.text('DENETİM KAYITLARI')).dy,
+        recordsYBefore,
+      );
 
       await t.tap(find.text('Temizle'));
       await _frames(t);
       expect(
         result.requests.last.url.queryParameters.keys,
-        unorderedEquals(['limit']),
+        unorderedEquals(['limit', 'order']),
       );
+      expect(result.requests.last.url.queryParameters['order'], 'desc');
       expect(find.textContaining('etkin filtre'), findsNothing);
     });
 
@@ -463,6 +480,154 @@ void main() {
         expect(t.takeException(), isNull);
       });
     }
+
+    testWidgets(
+        'dashboard hides duplicate activity heading, compacts health into 2 columns, and toggles sort order',
+        (t) async {
+      final auditCalls = <String>[];
+      var emptyMode = true;
+      await _pumpAudit(
+        t,
+        (r) async {
+          if (r.url.path == '/health') {
+            return _j({
+              'status': 'ok',
+              'db': 'ok',
+              'rpc': 'ok',
+              'llm': 'ok',
+              'peers': 'ok',
+              'chain_worker': 'ok',
+              'listener_lag': 'ok',
+              'checked_at': 1796000010000,
+            });
+          }
+          if (r.url.path == '/setup/status') {
+            return _j({
+              'state': 'registered',
+              'displayName': 'NovaRetail Inc.',
+              'operatorAddr': _auditorWallet,
+              'keyVersion': 1,
+            });
+          }
+          if (r.url.path == '/api/v1/node/overview') {
+            return _j({
+              'agreements': 3,
+              'tools': 6,
+              'delivered': 4,
+              'received': 2,
+              'disputes': 1,
+              'latency_ms': {'db': 4, 'rpc': 42},
+            });
+          }
+          if (r.url.path == '/api/v1/audit') {
+            final order = r.url.queryParameters['order'] ?? 'asc';
+            auditCalls.add(order);
+            if (emptyMode) {
+              return _j({
+                'integrity': 'hash_chained',
+                'entries': const <Object>[],
+                'total': 0,
+              });
+            }
+            final e1 = _entryJson(
+              1,
+              type: 'LOGIN',
+            );
+            final e2 = _entryJson(
+              2,
+              type: 'REPORT_DISPUTED',
+            );
+            return _j({
+              'integrity': 'hash_chained',
+              'entries': order == 'desc' ? [e2, e1] : [e1, e2],
+              'total': 2,
+            });
+          }
+          return _j({});
+        },
+        dashboard: true,
+        roles: const {NodeRole.owner, NodeRole.operator},
+        locale: const Locale('tr'),
+        size: const Size(1440, 1000),
+      );
+
+      // 1) Empty activity renders SON HAREKETLER heading only once (no duplicate).
+      expect(find.text('SON HAREKETLER'), findsOneWidget);
+      expect(find.text('Henüz kayıt yok.'), findsOneWidget);
+
+      // 2) Health components sit in a compact 2-column grid on desktop.
+      final dbCenter = t.getCenter(find.text('Veritabanı'));
+      final rpcCenter = t.getCenter(find.text('RPC'));
+      expect(dbCenter.dy, closeTo(rpcCenter.dy, 12));
+      expect(rpcCenter.dx, greaterThan(dbCenter.dx));
+
+      // 3) Overview KPI strip spans full width as one unified bar and omits Approvals button.
+      expect(find.text('Aktif anlaşmalar'), findsOneWidget);
+      expect(find.text('İtirazlı'), findsOneWidget);
+      expect(find.widgetWithText(SecondaryButton, 'Onaylar'), findsNothing);
+      final metricsWidth = t.getSize(find.byType(NodeMetrics)).width;
+      expect(metricsWidth, greaterThan(1000));
+
+      // 4) Icon-only sort toggle defaults to newest-first without text clutter and switches to oldest-first.
+      emptyMode = false;
+      await t.tap(find.text('Yenile'));
+      await _frames(t);
+      expect(find.byKey(NodeSortOrderToggle.toggleKey), findsOneWidget);
+      expect(find.text('En yeni üstte'), findsNothing);
+      expect(
+        t.getTopLeft(find.text('Rapora itiraz edildi')).dy,
+        lessThan(t.getTopLeft(find.text('Oturum açıldı')).dy),
+      );
+
+      await t.tap(find.byKey(NodeSortOrderToggle.toggleKey));
+      await _frames(t);
+      expect(auditCalls.last, 'asc');
+      expect(
+        t.getTopLeft(find.text('Oturum açıldı')).dy,
+        lessThan(t.getTopLeft(find.text('Rapora itiraz edildi')).dy),
+      );
+    });
+
+    testWidgets(
+        'audit screen defaults to newest-first and toggles sort order with icon-only toggle',
+        (t) async {
+      final orders = <String>[];
+      await _pumpAudit(
+        t,
+        (r) async {
+          if (r.url.path == '/api/v1/audit') {
+            final order = r.url.queryParameters['order'] ?? 'asc';
+            orders.add(order);
+            final e1 = _entryJson(1, type: 'LOGIN');
+            final e2 = _entryJson(2);
+            return _j({
+              'integrity': 'hash_chained',
+              'entries': order == 'desc' ? [e2, e1] : [e1, e2],
+              'total': 2,
+            });
+          }
+          return _j({});
+        },
+        locale: const Locale('tr'),
+        size: const Size(1440, 960),
+      );
+
+      expect(orders.first, 'desc');
+      final toggle = find.byKey(NodeSortOrderToggle.toggleKey);
+      expect(toggle, findsOneWidget);
+      expect(
+        t.getTopLeft(find.text('Rapor onaylandı')).dy,
+        lessThan(t.getTopLeft(find.text('Oturum açıldı')).dy),
+      );
+
+      await t.tap(toggle);
+      await _frames(t);
+      expect(orders.last, 'asc');
+      expect(
+        t.getTopLeft(find.text('Oturum açıldı')).dy,
+        lessThan(t.getTopLeft(find.text('Rapor onaylandı')).dy),
+      );
+    });
 
     testWidgets('in-memory audit explains why signing is unavailable',
         (t) async {
@@ -644,8 +809,11 @@ void main() {
       await _frames(t);
       expect(
         res.requests.last.url.queryParameters.keys,
-        unorderedEquals(['limit']),
+        unorderedEquals(['limit', 'order']),
       );
+      expect(res.requests.last.url.queryParameters['order'], 'desc');
+      await t.tap(find.byKey(NodeAuditFilterDropdown.triggerKey));
+      await _frames(t);
       for (final field in t.widgetList<TextField>(fields)) {
         expect(field.controller!.text, isEmpty);
       }
