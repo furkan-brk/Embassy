@@ -16,12 +16,12 @@ import '../../../model/node/node_run_models.dart';
 import '../../../service/node/node_api_links_jobs.dart';
 import '../embassy/embassy_shared.dart';
 import 'embassy_error_note.dart';
-import 'node_agreement_widgets.dart';
 import 'node_design.dart';
 import 'node_link_terms.dart';
 import 'node_links_jobs_widgets.dart';
 import 'node_names.dart';
 import 'node_run_widgets.dart';
+import 'node_schedule.dart';
 import 'node_scope.dart';
 import 'node_table.dart';
 
@@ -117,6 +117,7 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
   int _request = 0;
   bool _loading = false;
 
+  bool _filtersOpen = false;
   String _kind = '';
   String _bucket = '';
   String? _selectedPeer;
@@ -456,12 +457,9 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
         ),
         Text(
           [
-            nodeDate(context, r.startedAt),
+            nodeDateTime(context, r.startedAt),
             if (r.startedAt != null && r.finishedAt != null)
-              t(
-                '${r.finishedAt!.difference(r.startedAt!).inSeconds} sn',
-                '${r.finishedAt!.difference(r.startedAt!).inSeconds} s',
-              ),
+              nodeDuration(context, r.finishedAt!.difference(r.startedAt!)),
           ].join(' · '),
         ),
         Align(alignment: Alignment.centerLeft, child: NodeRunStatePill(r)),
@@ -501,9 +499,9 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
         ),
         Text(
           [
-            nodeDate(context, j.createdAt),
+            nodeDateTime(context, j.createdAt),
             if (j.shreddedAt != null)
-              '${t('blob silindi', 'blob deleted')} ${nodeDate(context, j.shreddedAt)}',
+              '${t('blob silindi', 'blob deleted')} ${nodeDateTime(context, j.shreddedAt)}',
           ].join(' · '),
         ),
         Align(
@@ -531,7 +529,11 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
           value: value,
           allLabel: l.embassyAgrFilterAll,
           options: options,
-          onChanged: (v) => setState(() => select(v)),
+          onChanged: (v) => setState(() {
+            // Stays open after the choice is cleared.
+            _filtersOpen = true;
+            select(v);
+          }),
         );
     return NodeFilterBar(
       selects: [
@@ -594,25 +596,27 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
     final open = jobs?.where((j) => j.id == _expandedId).firstOrNull;
     final active = count(NodeJobBucket.running) + count(NodeJobBucket.waiting);
     final failed = count(NodeJobBucket.failed);
+    final filtering = _kind.isNotEmpty || _bucket.isNotEmpty;
 
     return SliverMainAxisGroup(
       slivers: [
         SliverToBoxAdapter(
           child: NodeStatStrip([
-            NodeStat(
-              t('Yerel çalıştırma', 'Local runs'),
-              n(local ? runs?.length : null),
-              caption: local
-                  ? t('Bu düğümdeki ajan görevleri', 'Agent assignments here')
-                  : t('Bu düğüm yürütmez', 'This node does not execute'),
-            ),
-            NodeStat(
-              t('Gönderilen uzak iş', 'Remote jobs sent'),
-              n(remote ? jobs?.length : null),
-              caption: remote && _before != null
-                  ? t('Yüklenen sayfalar', 'Loaded pages')
-                  : t('Karşı taraf araçlarına', 'To peer tools'),
-            ),
+            if (local)
+              NodeStat(
+                t('Yerel çalıştırma', 'Local runs'),
+                n(runs?.length),
+                caption:
+                    t('Bu düğümdeki ajan görevleri', 'Agent assignments here'),
+              ),
+            if (remote)
+              NodeStat(
+                t('Gönderilen uzak iş', 'Remote jobs sent'),
+                n(jobs?.length),
+                caption: _before != null
+                    ? t('Yüklenen sayfalar', 'Loaded pages')
+                    : t('Karşı taraf araçlarına', 'To peer tools'),
+              ),
             NodeStat(
               t('Sürüyor', 'Running'),
               n(ready ? active : null),
@@ -622,6 +626,7 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
             NodeStat(
               t('Başarısız', 'Failed'),
               n(ready ? failed : null),
+              caption: t('Son kayıtlarda', 'In recent records'),
               color: failed > 0 ? c.error : null,
             ),
           ]),
@@ -671,6 +676,16 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
                         : '${shown.length} / ${all.length}',
                     style: context.type.small,
                   ),
+                if (ready && all.isNotEmpty && !filtering)
+                  Semantics(
+                    expanded: _filtersOpen,
+                    child: TextLinkButton(
+                      label: t('Filtrele', 'Filter'),
+                      icon: LineIconGlyph.filter,
+                      onPressed: () =>
+                          setState(() => _filtersOpen = !_filtersOpen),
+                    ),
+                  ),
                 if (remote)
                   TextLinkButton(
                     label: l.embassyAppRefresh,
@@ -681,7 +696,7 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (ready && all.isNotEmpty) ...[
+                if (ready && all.isNotEmpty && (_filtersOpen || filtering)) ...[
                   _filters(context, both),
                   const Gap(AppSpacing.x12),
                 ],

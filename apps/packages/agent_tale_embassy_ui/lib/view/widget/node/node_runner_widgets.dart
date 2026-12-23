@@ -1,15 +1,15 @@
-// Agent runner pieces of the Runs page (F-UI-12): one bound assignment as a
-// section (schedule, agreement, frozen prompt, execution limits, actions) and
-// the "Last runs" table. Follows the design's Agent runner page.
+// Agent runner pieces of the Jobs page (F-UI-12): one bound assignment as a
+// row, with its frozen prompt, execution limits and extra actions on demand.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../../model/node/node_run_models.dart';
-import 'node_agreement_widgets.dart';
 import 'node_design.dart';
 import 'node_link_terms.dart';
+import 'node_names.dart';
 import 'node_role_labels.dart';
 import 'node_run_widgets.dart';
+import 'node_schedule.dart';
 
 DateTime? _date(Object? v) =>
     v is String && v.isNotEmpty && !v.startsWith('0001-')
@@ -33,9 +33,10 @@ String? nodeUntil(BuildContext context, DateTime? at) {
   return tr ? '$parts sonra' : 'in $parts';
 }
 
-/// One bound assignment (an agent on an agreement) as a section.
-class NodeAssignmentSection extends StatelessWidget {
-  const NodeAssignmentSection({
+/// One bound assignment (an agent on an agreement) as a row. The frozen
+/// prompt, limits, dry run and history open under "Details".
+class NodeAssignmentRow extends StatefulWidget {
+  const NodeAssignmentRow({
     super.key,
     required this.assignment,
     required this.running,
@@ -43,6 +44,7 @@ class NodeAssignmentSection extends StatelessWidget {
     required this.onDryRun,
     required this.onRun,
     this.verdict,
+    this.initiallyOpen = false,
   });
 
   final Map<String, dynamic> assignment;
@@ -51,96 +53,131 @@ class NodeAssignmentSection extends StatelessWidget {
   final VoidCallback onDryRun;
   final VoidCallback onRun;
   final NodeBindResult? verdict;
+  final bool initiallyOpen;
+
+  @override
+  State<NodeAssignmentRow> createState() => _NodeAssignmentRowState();
+}
+
+class _NodeAssignmentRowState extends State<NodeAssignmentRow> {
+  late bool _open = widget.initiallyOpen;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     String t(String tr, String en) => embassyText(context, tr, en);
-    final a = assignment;
-    final id = a['id'];
+    final a = widget.assignment;
     final enabled = a['enabled'] == true;
-    final local = a['local'] == true;
     final schedule = (a['schedule'] ?? '').toString().trim();
+    final agreement = (a['agreement_id'] ?? '').toString();
+    final title = (a['agent_title'] ?? '').toString();
+    final names = NodeNames.of(context);
+    final template = names.template(agreementId: agreement);
+    final org = names.organisation(agreement);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListRow(
+          adaptiveTrailing: true,
+          title: title.isEmpty ? t('Görev', 'Assignment') : title,
+          subtitle: [
+            schedule.isEmpty
+                ? t('Elle tetiklenir', 'Manual trigger')
+                : nodeScheduleText(context, schedule),
+            if (template.isNotEmpty) template,
+            if (org.isNotEmpty) org,
+            if (template.isEmpty && org.isEmpty && agreement.isNotEmpty)
+              '${t('Anlaşma', 'Agreement')} ${shortAddress(agreement)}',
+          ].join(' · '),
+          trailing: Wrap(
+            spacing: AppSpacing.x8,
+            runSpacing: AppSpacing.x8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              NodeStatusLabel(
+                label:
+                    enabled ? t('Etkin', 'Enabled') : t('Kapalı', 'Disabled'),
+                color: enabled ? c.success : c.textM,
+                icon: enabled ? LineIconGlyph.checkCircle : null,
+              ),
+              Semantics(
+                expanded: _open,
+                child: TextLinkButton(
+                  label: _open
+                      ? t('Ayrıntıları gizle', 'Hide details')
+                      : t('Ayrıntılar', 'Details'),
+                  onPressed: () => setState(() => _open = !_open),
+                ),
+              ),
+              PrimaryButton(
+                label: t('Şimdi çalıştır', 'Run now'),
+                icon: LineIconGlyph.play,
+                onPressed: widget.running || !enabled ? null : widget.onRun,
+              ),
+            ],
+          ),
+        ),
+        if (_open) _details(context, agreement),
+        if (widget.verdict != null) NodeDryRunVerdict(result: widget.verdict!),
+      ],
+    );
+  }
+
+  Widget _details(BuildContext context, String agreement) {
+    final c = context.colors;
+    String t(String tr, String en) => embassyText(context, tr, en);
+    final a = widget.assignment;
+    final local = a['local'] == true;
     final next = _date(a['next_run_at']);
     final last = _date(a['last_run_at']);
-    final agreement = (a['agreement_id'] ?? '').toString();
+    final until = nodeUntil(context, next);
     final format = (a['format'] ?? '').toString();
     final allow = [
       for (final x in (a['allow_list'] as List?) ?? const []) x.toString(),
     ];
     final prompt = (a['prompt'] ?? '').toString();
     final hash = (a['prompt_hash'] ?? '').toString();
-    final title = (a['agent_title'] ?? '').toString();
-    final until = nodeUntil(context, next);
-
-    return ModuleSection(
-      label: '${title.isEmpty ? t('Görev', 'Assignment') : title} · #$id',
-      trailing: NodeStatusLabel(
-        label: enabled ? t('Etkin', 'Enabled') : t('Kapalı', 'Disabled'),
-        color: enabled ? c.success : c.textM,
-        icon: enabled ? LineIconGlyph.checkCircle : null,
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.x16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            spacing: AppSpacing.x12,
-            runSpacing: AppSpacing.x4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (schedule.isNotEmpty) Text(schedule, style: context.type.mono),
-              Text(
-                [
-                  if (schedule.isEmpty) t('Elle tetiklenir', 'Manual trigger'),
-                  if (next != null)
-                    '${t('Sonraki', 'Next')} ${nodeDate(context, next)}'
-                        '${until == null ? '' : ' · $until'}',
-                  if (last != null)
-                    '${t('Son', 'Last')} ${nodeDate(context, last)}',
-                ].join(' · '),
-                style: context.type.small,
-              ),
-            ],
-          ),
-          if (agreement.isNotEmpty) ...[
-            const Gap(AppSpacing.x4),
-            Text(
-              [
-                '${t('Bağlı anlaşma', 'Bound to')} ${shortAddress(agreement)}',
-                if (format.isNotEmpty) format.toUpperCase(),
-              ].join(' · '),
-              style: context.type.small,
-            ),
-          ],
-          const Gap(AppSpacing.x16),
-          Text(
-            t('Dondurulmuş istem', 'Frozen system prompt').toUpperCase(),
-            style: context.type.label,
-          ),
-          const Gap(AppSpacing.x8),
-          Container(
-            constraints: const BoxConstraints(maxHeight: 220),
-            padding: const EdgeInsets.all(AppSpacing.x12),
-            decoration: BoxDecoration(
-              color: c.surface,
-              border: Border(left: BorderSide(color: c.border2, width: 2)),
-            ),
-            child: SingleChildScrollView(
-              child: SelectableText(
-                prompt.isEmpty ? '—' : prompt,
-                style: context.type.monoSmall,
-              ),
-            ),
-          ),
-          const Gap(AppSpacing.x16),
-          Text(
-            t('Çalışma sınırları', 'Execution limits').toUpperCase(),
-            style: context.type.label,
-          ),
-          const Gap(AppSpacing.x4),
           KeyValueList(
             adaptive: true,
             rows: [
+              (
+                t('Görev', 'Assignment'),
+                Text(
+                  context.l10n
+                      .embassyRunAssignment(int.tryParse('${a['id']}') ?? 0),
+                ),
+              ),
+              if (agreement.isNotEmpty)
+                (
+                  t('Bağlı anlaşma', 'Bound to'),
+                  Text(
+                    [
+                      shortAddress(agreement),
+                      if (format.isNotEmpty) format.toUpperCase(),
+                    ].join(' · '),
+                  ),
+                ),
+              if (next != null)
+                (
+                  t('Sonraki çalışma', 'Next run'),
+                  Text(
+                    [
+                      nodeDateTime(context, next),
+                      if (until != null) until,
+                    ].join(' · '),
+                  ),
+                ),
+              if (last != null)
+                (
+                  t('Son çalışma', 'Last run'),
+                  Text(nodeDateTime(context, last)),
+                ),
               (
                 t('İzinli araçlar', 'Tools allowed'),
                 allow.isEmpty
@@ -171,26 +208,37 @@ class NodeAssignmentSection extends StatelessWidget {
               ),
             ],
           ),
-          if (verdict != null) NodeDryRunVerdict(result: verdict!),
+          const Gap(AppSpacing.x16),
+          Text(
+            t('Dondurulmuş istem', 'Frozen system prompt').toUpperCase(),
+            style: context.type.label,
+          ),
+          const Gap(AppSpacing.x8),
+          Container(
+            constraints: const BoxConstraints(maxHeight: 220),
+            padding: const EdgeInsets.all(AppSpacing.x12),
+            color: c.surface,
+            child: SingleChildScrollView(
+              child: SelectableText(
+                prompt.isEmpty ? '—' : prompt,
+                style: context.type.monoSmall,
+              ),
+            ),
+          ),
           const Gap(AppSpacing.x12),
           Wrap(
             spacing: AppSpacing.x8,
             runSpacing: AppSpacing.x8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              PrimaryButton(
-                label: t('Şimdi çalıştır', 'Run now'),
-                icon: LineIconGlyph.play,
-                onPressed: running || !enabled ? null : onRun,
-              ),
               if (local)
                 SecondaryButton(
                   label: t('Deneme çalıştırması', 'Dry run'),
-                  onPressed: running ? null : onDryRun,
+                  onPressed: widget.running ? null : widget.onDryRun,
                 ),
               TextLinkButton(
                 label: t('Bu görevin geçmişi', 'This assignment’s runs'),
-                onPressed: onHistory,
+                onPressed: widget.onHistory,
               ),
             ],
           ),
