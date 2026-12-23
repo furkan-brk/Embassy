@@ -635,6 +635,35 @@ void main() {
           {AppBreakpoints.isMobile(width) ? 48.0 : kNodeFieldHeight},
           reason: 'width $width',
         );
+        final searchFrame = t.getRect(
+          find.descendant(
+            of: find.byType(NodeSearchField),
+            matching: find.byType(NodeFieldFrame),
+          ),
+        );
+        final searchIcon = t.getRect(
+          find.descendant(
+            of: find.byType(NodeSearchField),
+            matching: find.byType(LineIcon),
+          ),
+        );
+        final searchEditable = t.getRect(find.byType(EditableText));
+        final searchHint = t.getRect(find.text('Name or path'));
+        expect(
+          searchEditable.center.dy,
+          closeTo(searchFrame.center.dy, 1),
+          reason: 'editable centered at width $width',
+        );
+        expect(
+          searchHint.center.dy,
+          closeTo(searchFrame.center.dy, 1),
+          reason: 'hint centered at width $width',
+        );
+        expect(
+          searchHint.center.dy,
+          closeTo(searchIcon.center.dy, 1),
+          reason: 'hint aligned with search icon at width $width',
+        );
         expect(errors, isEmpty, reason: 'width $width: $errors');
       }
     });
