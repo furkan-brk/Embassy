@@ -64,7 +64,7 @@ class _EmbassyNodeAppState extends State<EmbassyNodeApp> {
     final themeCtrl = ThemeController.to;
     return Obx(
       () => MaterialApp.router(
-        onGenerateTitle: (context) => context.l10n.embassyNodeAppTitle,
+        title: BrandProduct.embassyTail.label,
         theme: NodeDesign.themeFor(
           themeCtrl.variant.value.usesParchmentShell
               ? AppColors.light

@@ -507,7 +507,6 @@ class _NodeShellState extends State<NodeShell> {
     // changes the available width across the navigation breakpoint.
     final content = Expanded(key: const ValueKey('node-body'), child: body);
     if (!side) return Row(children: [content]);
-    const brand = 'Embassy';
     final groups = [
       ('', {'/dashboard': LineIconGlyph.grid}),
       (
@@ -559,19 +558,17 @@ class _NodeShellState extends State<NodeShell> {
                   child: AppFocusRing(
                     radius: AppRadius.sm,
                     onTap: () => context.goNode(homeTarget),
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.x4),
-                      child: Row(
-                        children: [
-                          LineIcon(LineIconGlyph.shield, color: c.primary),
-                          const Gap(AppSpacing.x12),
-                          Flexible(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(brand, style: context.type.h3),
-                            ),
+                    child: const Padding(
+                      padding: EdgeInsets.all(AppSpacing.x4),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: BrandWordmark(
+                            product: BrandProduct.embassyTail,
+                            showMark: true,
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),

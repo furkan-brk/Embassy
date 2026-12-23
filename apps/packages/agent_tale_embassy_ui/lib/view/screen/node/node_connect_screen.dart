@@ -47,6 +47,11 @@ class _NodeConnectScreenState extends State<NodeConnectScreen> {
       child: AuthCardFrame(
         contentAlignment: CrossAxisAlignment.start,
         children: [
+          const BrandWordmark(
+            product: BrandProduct.embassyTail,
+            showMark: true,
+          ),
+          const Gap(AppSpacing.x24),
           Text(l.embassyNodeAppTitle, style: context.type.eyebrow),
           const Gap(AppSpacing.x8),
           Text(l.embassyConnectTitle, style: context.type.h2),

@@ -254,9 +254,9 @@ void main() {
           if (width / scale >= AppBreakpoints.tablet) {
             expect(
               find.byWidgetPredicate(
-                (w) => w is LineIcon && w.glyph == LineIconGlyph.shield,
+                (w) => w is BrandMark && w.product == BrandProduct.embassyTail,
               ),
-              findsWidgets,
+              findsOneWidget,
             );
           }
         }
