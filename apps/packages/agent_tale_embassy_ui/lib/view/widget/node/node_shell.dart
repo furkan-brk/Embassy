@@ -9,6 +9,7 @@ import '../../../service/node/node_event_stream.dart';
 import '../../../service/node/node_session.dart';
 import 'node_approval_widgets.dart';
 import 'node_chat.dart';
+import 'node_chat_bubble.dart';
 import 'node_design.dart';
 import 'node_link_terms.dart';
 import 'node_live_status.dart';
@@ -96,7 +97,23 @@ class NodeShell extends StatefulWidget {
 
 class _NodeShellState extends State<NodeShell> {
   final _target = ValueNotifier<ChatTarget?>(null);
+  // Not disposed: a page leaving together with the shell still resets it after
+  // the frame. It holds nothing but its own listeners.
+  final _footer = ValueNotifier<double>(0);
+  final _chatFocus = FocusNode(
+    debugLabel: 'Dungeon Master panel',
+    skipTraversal: true,
+  );
+  final _bubbleFocus = FocusNode(debugLabel: 'Dungeon Master bubble');
   bool _chatOpen = false;
+
+  /// Opens or closes the panel and moves the focus with it.
+  void _showChat(bool open) {
+    setState(() => _chatOpen = open);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) (open ? _chatFocus : _bubbleFocus).requestFocus();
+    });
+  }
 
   @override
   void didUpdateWidget(NodeShell oldWidget) {
@@ -156,6 +173,8 @@ class _NodeShellState extends State<NodeShell> {
   @override
   void dispose() {
     _target.dispose();
+    _chatFocus.dispose();
+    _bubbleFocus.dispose();
     _live?.cancel();
     _approvals?.cancel();
     super.dispose();
@@ -182,7 +201,10 @@ class _NodeShellState extends State<NodeShell> {
                 terminalTarget: _target,
                 child: ExcludeFocus(
                   excluding: _chatOpen && !docked,
-                  child: _layout(context, width - space),
+                  child: PageFloat(
+                    footer: _footer,
+                    child: _layout(context, width - space),
+                  ),
                 ),
               );
               // Beside the page on desktop, over it when narrow; both slide in
@@ -207,9 +229,23 @@ class _NodeShellState extends State<NodeShell> {
                       child: Visibility(
                         visible: shown > 0,
                         maintainState: true,
-                        child: chat!,
+                        child: Focus(focusNode: _chatFocus, child: chat!),
                       ),
                     ),
+                    if (!_chatOpen)
+                      ValueListenableBuilder<double>(
+                        valueListenable: _footer,
+                        builder: (context, footer, bubble) =>
+                            PositionedDirectional(
+                          end: AppSpacing.screenH(b.maxWidth),
+                          bottom: AppSpacing.x24 + footer,
+                          child: bubble!,
+                        ),
+                        child: NodeChatBubble(
+                          focusNode: _bubbleFocus,
+                          onOpen: () => _showChat(true),
+                        ),
+                      ),
                   ],
                 ),
                 child: ValueListenableBuilder<ChatTarget?>(
@@ -234,7 +270,7 @@ class _NodeShellState extends State<NodeShell> {
                               ),
                             ),
                             location: widget.location,
-                            onClose: () => setState(() => _chatOpen = false),
+                            onClose: () => _showChat(false),
                           );
                         },
                       ),
@@ -377,11 +413,20 @@ class _NodeShellState extends State<NodeShell> {
                             hideWhenLive: true,
                           ),
                         const Gap(AppSpacing.x8),
+                        if (!compact) ...[
+                          Expanded(
+                            child: Text(
+                              who,
+                              textAlign: TextAlign.end,
+                              style: context.type.small,
+                            ),
+                          ),
+                          const Gap(AppSpacing.x12),
+                        ],
                         AppIconButton(
                           icon: LineIconGlyph.chat,
                           tooltip: 'Dungeon Master',
-                          onPressed: () =>
-                              setState(() => _chatOpen = !_chatOpen),
+                          onPressed: () => _showChat(!_chatOpen),
                         ),
                         const NodeNotificationBell(),
                         if (compact) ...[
@@ -422,15 +467,7 @@ class _NodeShellState extends State<NodeShell> {
                             ),
                           ),
                         ] else ...[
-                          Expanded(
-                            flex: 2,
-                            child: Text(
-                              who,
-                              textAlign: TextAlign.end,
-                              style: context.type.small,
-                            ),
-                          ),
-                          const Gap(AppSpacing.x12),
+                          const Gap(AppSpacing.x4),
                           TextLinkButton(
                             label: l.embassyNodeSignOut,
                             onPressed: s.signOut,

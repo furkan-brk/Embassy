@@ -16,7 +16,7 @@ etiketler: [servis, backend, federasyon, temporal, e9]
 
 Ortak Flutter ekranları `apps/packages/agent_tale_embassy_ui` paketindedir. Agent Tale kendi menüsünü korur. Bağımsız sürüm masaüstünde bölümleri solda gösterir. Terminalde her ek düğüm kendi cüzdan oturumunu ve olay akışını kullanır. [Çalıştırma ayarları](../../../dev/embassy/README.md).
 
-Rapor, kurum ve şablon adları kabuktaki `NodeNamesHost` ile bir kez yüklenir, ekranlar `NodeNames.of(context)` ile okur. Raporun çalıştırmadan teslimata yolu `reportPathSteps` ile tek yerde kurulur; Genel bakış ve çalıştırma ayrıntısı aynı adımları gösterir. Türkçe rol adları Sahip, Operatör, Yetkili ve Denetçi'dir. Demo adımları: [Demo provası](../../mimari/embassy/genel/DEMO_PROVA.md).
+Rapor, kurum ve şablon adları kabuktaki `NodeNamesHost` ile bir kez yüklenir, ekranlar `NodeNames.of(context)` ile okur. Raporun çalıştırmadan teslimata yolu `reportPathSteps` ile tek yerde kurulur; Genel bakış ve çalıştırma ayrıntısı aynı adımları gösterir. Dungeon Master balonunu `NodeShell` çizer; `PageFloat` sayfaya balon için alt boşluk bıraktırır ve sabit alt çubuğun yüksekliğini kabuğa bildirir. Türkçe rol adları Sahip, Operatör, Yetkili ve Denetçi'dir. Demo adımları: [Demo provası](../../mimari/embassy/genel/DEMO_PROVA.md).
 
 ## Düğüm paneli ve olaylar
 
