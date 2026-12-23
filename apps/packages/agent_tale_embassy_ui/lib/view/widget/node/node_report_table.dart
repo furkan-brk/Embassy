@@ -146,10 +146,39 @@ class ReportDocument {
   }
 }
 
+const _fieldAcronyms = {'id', 'sku', 'url', 'kdv', 'vkn'};
+
+/// `rapor_tarihi` / `unitPrice` as "Rapor tarihi" / "Unit price". Display only:
+/// the signed report keeps its own field names.
+String reportFieldLabel(BuildContext context, String name) {
+  final words = name
+      .replaceAllMapped(RegExp('([a-z0-9])([A-Z])'), (m) => '${m[1]} ${m[2]}')
+      .split(RegExp(r'[_\s-]+'))
+      .where((w) => w.isNotEmpty)
+      .map((w) {
+    final low = w.toLowerCase();
+    if (_fieldAcronyms.contains(low)) return low.toUpperCase();
+    return w.length > 1 && w == w.toUpperCase() ? w : low;
+  }).toList();
+  if (words.isEmpty) return name;
+  final first = words.first;
+  final tr = Localizations.localeOf(context).languageCode == 'tr';
+  final initial = tr && first.startsWith('i') ? 'İ' : first[0].toUpperCase();
+  return ['$initial${first.substring(1)}', ...words.skip(1)].join(' ');
+}
+
 class NodeReportTable extends StatefulWidget {
-  const NodeReportTable(this.table, {super.key, this.pageSize = 40});
+  const NodeReportTable(
+    this.table, {
+    super.key,
+    this.pageSize = 40,
+    this.readableNames = false,
+  });
   final ReportTable table;
   final int pageSize;
+
+  /// Shows column names through [reportFieldLabel].
+  final bool readableNames;
 
   @override
   State<NodeReportTable> createState() => _NodeReportTableState();
@@ -218,7 +247,13 @@ class _NodeReportTableState extends State<NodeReportTable> {
                       TableRow(
                         children: [
                           for (final (i, name) in table.columns.indexed)
-                            cell(name, i, context.type.small),
+                            cell(
+                              widget.readableNames
+                                  ? reportFieldLabel(context, name)
+                                  : name,
+                              i,
+                              context.type.small,
+                            ),
                         ],
                       ),
                       for (final row in rows)

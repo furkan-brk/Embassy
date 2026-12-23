@@ -301,6 +301,13 @@ void main() {
       expect(r.url.path, '/api/v1/runs/r1');
       return j(run('r1', detail: true));
     });
+    // Hashes and the tool trace open on demand.
+    expect(find.text('get_stock'), findsNothing);
+    expect(find.text('0x${'cd' * 32}'), findsNothing);
+    final technical = find.byTooltip('Expand · Technical details');
+    await t.ensureVisible(technical);
+    await t.tap(technical);
+    await t.pumpAndSettle();
     expect(find.text('get_stock'), findsOneWidget);
     expect(
       find.byWidgetPredicate(
@@ -310,6 +317,33 @@ void main() {
     );
     expect(find.text('forbidden_field at rows[3].phone'), findsOneWidget);
     expect(find.text('0x${'cd' * 32}'), findsOneWidget);
+  });
+
+  testWidgets('the report sits beside its path with readable names', (t) async {
+    const summary = '{"rapor_tarihi":"2026-12-23",'
+        '"kalemler":[{"sku":"SKU-401","onerilen":54}]}';
+    await pump(
+      t,
+      const NodeRunDetailScreen(id: 'r1'),
+      (r) async => j(
+        run('r1')
+          ..['format'] = 'json'
+          ..['summary'] = summary
+          ..['outputJson'] = summary,
+      ),
+      locale: const Locale('tr'),
+    );
+    expect(find.text('Rapor tarihi'), findsOneWidget);
+    expect(find.text('Onerilen'), findsOneWidget);
+    expect(find.text('rapor_tarihi'), findsNothing);
+    final path = find.text('Çalıştı');
+    final report = find.text('Rapor tarihi');
+    expect(t.getTopLeft(report).dx, greaterThan(t.getTopLeft(path).dx + 200));
+    t.view.physicalSize = const Size(375, 1200);
+    await t.pumpAndSettle();
+    expect(t.getTopLeft(report).dy, greaterThan(t.getTopLeft(path).dy));
+    expect(t.getTopLeft(report).dx, lessThan(60));
+    expect(t.takeException(), isNull);
   });
 
   test('runs route reads the assignment filter', () {

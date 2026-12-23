@@ -1,6 +1,6 @@
-// One run (F-UI-12, F-UI-18): outcome, why it failed, live SSE turn progress,
-// the value-free tool trace and the hashes an auditor matches against the
-// anchored report.
+// One run (F-UI-12, F-UI-18): the report's path beside the report, why it
+// failed and live SSE turn progress. The value-free tool trace and the hashes
+// an auditor matches against the anchored report sit under technical details.
 import 'dart:async';
 
 import 'package:agent_tale_core/agent_tale_core.dart';
@@ -14,6 +14,8 @@ import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_agreement_widgets.dart';
 import '../../widget/node/node_approval_widgets.dart';
 import '../../widget/node/node_delivery_path.dart';
+import '../../widget/node/node_expandable_section.dart';
+import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_report_path.dart';
 import '../../widget/node/node_report_table.dart';
 import '../../widget/node/node_role_labels.dart';
@@ -108,6 +110,28 @@ class _NodeRunDetailScreenState extends State<NodeRunDetailScreen> {
     }
     final name = nodeRunName(context, r);
     final model = [r.provider, r.model].where((s) => s.isNotEmpty).join(' · ');
+    final steps = reportPathSteps(
+      context,
+      r,
+      last: _liveEvents.lastOrNull,
+      approval: nodeGoToApproval(context, r),
+    );
+    final path = ModuleSection(
+      label: embassyText(context, 'Raporun yolu', 'Report path'),
+      child: DeliveryPath(steps: steps),
+    );
+    final report = r.summary.isEmpty
+        ? null
+        : ModuleSection(
+            label: embassyText(context, 'Rapor', 'Report'),
+            child: ReportDocument.parse(r.summary, r.format) == null
+                ? SelectableText(r.summary)
+                : NodeReportView(
+                    content: r.summary,
+                    format: r.format,
+                    readableNames: true,
+                  ),
+          );
     return ModulePage(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -117,23 +141,9 @@ class _NodeRunDetailScreenState extends State<NodeRunDetailScreen> {
             onBack: () => context.backToNodeList('/jobs', const ['assignment']),
             eyebrow: l.embassyNodeNavRuns,
             title: name ?? shortAddress(r.id),
-            subtitle: [
-              if (name != null) shortAddress(r.id),
-              l.embassyRunAssignment(r.assignmentId),
-            ].join(' · '),
             actions: [NodeRunStatePill(r)],
           ),
           if (_error != null) EmbassyErrorNote(_error!),
-          const Gap(AppSpacing.x20),
-          DeliveryPath(
-            steps: reportPathSteps(
-              context,
-              r,
-              last: _liveEvents.lastOrNull,
-              approval: nodeGoToApproval(context, r),
-            ),
-          ),
-          NodeRunLiveProgress(events: _liveEvents, running: r.running),
           if (r.lastError.isNotEmpty)
             InlineNote(r.lastError, tone: NoteTone.error),
           for (final v in r.violations)
@@ -141,39 +151,84 @@ class _NodeRunDetailScreenState extends State<NodeRunDetailScreen> {
               l.embassyRunViolation(v.kind, v.path),
               tone: NoteTone.warn,
             ),
-          ModuleSection(
-            label: l.embassyRunDetails,
-            child: KeyValueList(
-              adaptive: true,
-              rows: [
-                if (r.agreementId.isNotEmpty)
-                  (l.embassyAgrSignAgreement, SelectableText(r.agreementId)),
-                if (model.isNotEmpty) (l.embassyRunModel, Text(model)),
-                (l.embassyRunStarted, Text(nodeDate(context, r.startedAt))),
-                (l.embassyRunFinished, Text(nodeDate(context, r.finishedAt))),
-                if (r.rerunOf.isNotEmpty)
-                  (l.embassyRunRerunOf, SelectableText(r.rerunOf)),
-                if (r.contentHash.isNotEmpty)
-                  (l.embassyRunContentHash, SelectableText(r.contentHash)),
-                if (r.traceDigest.isNotEmpty)
-                  (l.embassyRunTraceDigest, SelectableText(r.traceDigest)),
-                if (r.promptHash.isNotEmpty)
-                  (l.embassyRunPromptHash, SelectableText(r.promptHash)),
-                if (r.anchorTx.isNotEmpty)
-                  (l.embassyAgrTx, NodeAgreementTxLink(txHash: r.anchorTx)),
+          LayoutBuilder(
+            builder: (context, box) {
+              final narrow = AppBreakpoints.isMedium(
+                box.maxWidth / MediaQuery.textScalerOf(context).scale(1),
+              );
+              if (report == null) return path;
+              if (narrow) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [path, report],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: path),
+                  const Gap(AppSpacing.x40),
+                  Expanded(flex: 2, child: report),
+                ],
+              );
+            },
+          ),
+          NodeRunLiveProgress(events: _liveEvents, running: r.running),
+          NodeExpandableSection(
+            label: l.embassyTechnicalDetails,
+            initiallyOpen: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                KeyValueList(
+                  adaptive: true,
+                  rows: [
+                    (
+                      embassyText(context, 'Rapor kimliği', 'Report ID'),
+                      SelectableText(r.id),
+                    ),
+                    (
+                      embassyText(context, 'Görev', 'Assignment'),
+                      Text(l.embassyRunAssignment(r.assignmentId)),
+                    ),
+                    if (r.agreementId.isNotEmpty)
+                      (
+                        l.embassyAgrSignAgreement,
+                        SelectableText(r.agreementId)
+                      ),
+                    if (model.isNotEmpty) (l.embassyRunModel, Text(model)),
+                    (
+                      l.embassyRunStarted,
+                      Text(nodeDateTime(context, r.startedAt)),
+                    ),
+                    (
+                      l.embassyRunFinished,
+                      Text(nodeDateTime(context, r.finishedAt)),
+                    ),
+                    if (r.rerunOf.isNotEmpty)
+                      (l.embassyRunRerunOf, SelectableText(r.rerunOf)),
+                    if (r.contentHash.isNotEmpty)
+                      (l.embassyRunContentHash, SelectableText(r.contentHash)),
+                    if (r.traceDigest.isNotEmpty)
+                      (l.embassyRunTraceDigest, SelectableText(r.traceDigest)),
+                    if (r.promptHash.isNotEmpty)
+                      (l.embassyRunPromptHash, SelectableText(r.promptHash)),
+                    // The path links the transaction, except when it ends
+                    // before the chain step (tampered, void).
+                    if (r.anchorTx.isNotEmpty &&
+                        !steps.any((s) => s.tx.isNotEmpty))
+                      (l.embassyAgrTx, NodeAgreementTxLink(txHash: r.anchorTx)),
+                  ],
+                ),
+                const Gap(AppSpacing.x20),
+                Text(
+                  l.embassyRunTrace.toUpperCase(),
+                  style: context.type.label,
+                ),
+                const Gap(AppSpacing.x8),
+                NodeRunTrace(calls: r.toolCalls),
               ],
             ),
-          ),
-          if (r.summary.isNotEmpty)
-            ModuleSection(
-              label: l.embassyRunSummary,
-              child: ReportDocument.parse(r.summary, r.format) == null
-                  ? SelectableText(r.summary)
-                  : NodeReportView(content: r.summary, format: r.format),
-            ),
-          ModuleSection(
-            label: l.embassyRunTrace,
-            child: NodeRunTrace(calls: r.toolCalls),
           ),
         ],
       ),

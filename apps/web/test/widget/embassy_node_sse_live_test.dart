@@ -436,6 +436,11 @@ void main() {
       expect(find.text('Agent turn'), findsOneWidget);
       // On the report's path and in the event list.
       expect(find.textContaining('Turn 1'), findsNWidgets(2));
+      expect(find.text('wms_inventory'), findsNothing);
+      final technical = find.byTooltip('Expand · Technical details');
+      await t.ensureVisible(technical);
+      await t.tap(technical);
+      await t.pump();
       expect(find.text('wms_inventory'), findsOneWidget);
 
       // Run completes -> state flips to Pending approval live.

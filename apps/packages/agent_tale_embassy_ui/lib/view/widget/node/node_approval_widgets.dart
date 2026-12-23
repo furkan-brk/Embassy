@@ -240,11 +240,15 @@ class NodeReportView extends StatelessWidget {
     this.format = '',
     this.pageSize = 40,
     this.framed = true,
+    this.readableNames = false,
   });
   final String content;
   final String format;
   final int pageSize;
   final bool framed;
+
+  /// Shows field names through [reportFieldLabel].
+  final bool readableNames;
 
   @override
   Widget build(BuildContext context) {
@@ -266,11 +270,19 @@ class NodeReportView extends StatelessWidget {
             adaptive: true,
             rows: [
               for (final (name, value) in report.facts)
-                (name, SelectableText(value.isEmpty ? '—' : value)),
+                (
+                  readableNames ? reportFieldLabel(context, name) : name,
+                  SelectableText(value.isEmpty ? '—' : value),
+                ),
             ],
           ),
         if (report.facts.isNotEmpty && table != null) const Gap(AppSpacing.x16),
-        if (table != null) NodeReportTable(table, pageSize: pageSize),
+        if (table != null)
+          NodeReportTable(
+            table,
+            pageSize: pageSize,
+            readableNames: readableNames,
+          ),
       ],
     );
   }
