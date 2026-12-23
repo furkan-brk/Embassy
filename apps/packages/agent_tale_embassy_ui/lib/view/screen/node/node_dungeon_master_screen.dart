@@ -1,16 +1,16 @@
-// Guild Master on the node: the platform's full-screen conversation, answered
+// Dungeon Master on the node: the platform's full-screen conversation, answered
 // by the node's own model. The team is made of roles, not store agents, and
 // nothing here starts work on the node.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_guild_ui/model/guild_session_exporter.dart';
 import 'package:agent_tale_guild_ui/model/guild_session_model.dart';
 import 'package:agent_tale_guild_ui/model/guild_suggestion_model.dart';
-import 'package:agent_tale_guild_ui/view/widget/guild/guild_master_parts.dart';
+import 'package:agent_tale_guild_ui/view/widget/guild/dungeon_master_parts.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../model/node/node_models.dart';
-import '../../../service/node/node_api_guild_master.dart';
+import '../../../service/node/node_api_dungeon_master.dart';
 import '../../../service/node/node_session.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_guild_dialogs.dart';
@@ -23,20 +23,21 @@ const _messageMax = 2000;
 /// [GmMentionBar]'s value for "every member".
 const _wholeTeam = 0;
 
-class NodeGuildMasterScreen extends StatefulWidget {
-  const NodeGuildMasterScreen({super.key});
+class NodeDungeonMasterScreen extends StatefulWidget {
+  const NodeDungeonMasterScreen({super.key});
   @override
-  State<NodeGuildMasterScreen> createState() => _NodeGuildMasterScreenState();
+  State<NodeDungeonMasterScreen> createState() =>
+      _NodeDungeonMasterScreenState();
 }
 
-class _NodeGuildMasterScreenState extends State<NodeGuildMasterScreen> {
+class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
   final _input = TextEditingController();
   final _focus = FocusNode();
   final _scroll = ScrollController();
 
   (NodeSession, String?)? _owner;
   List<GuildSessionListItem> _sessions = const [];
-  List<GuildMasterProject> _projects = const [];
+  List<DungeonMasterProject> _projects = const [];
   bool _hasModel = true;
   bool _collapsed = false;
   GmWorkspaceMode _mode = GmWorkspaceMode.chat;
@@ -57,7 +58,7 @@ class _NodeGuildMasterScreenState extends State<NodeGuildMasterScreen> {
 
   NodeSession get _session => _owner!.$1;
   List<SuggestedMember> get _team => _open?.suggestion?.team ?? const [];
-  GuildMasterProject? get _project {
+  DungeonMasterProject? get _project {
     final id = _open != null ? _open!.projectId : _projectId;
     return _projects.where((p) => p.id == id).firstOrNull;
   }
@@ -240,8 +241,8 @@ class _NodeGuildMasterScreenState extends State<NodeGuildMasterScreen> {
     final l = context.l10n;
     final ok = await ConfirmDialog.show(
       context,
-      title: l.guildMasterSessionsDeleteTitle,
-      message: l.guildMasterSessionsDeleteMessage,
+      title: l.dungeonMasterSessionsDeleteTitle,
+      message: l.dungeonMasterSessionsDeleteMessage,
       confirmLabel: l.commonDelete,
       cancelLabel: l.commonCancel,
       isDestructive: true,
@@ -272,7 +273,7 @@ class _NodeGuildMasterScreenState extends State<NodeGuildMasterScreen> {
     }
   }
 
-  Future<void> _editProject([GuildMasterProject? project]) async {
+  Future<void> _editProject([DungeonMasterProject? project]) async {
     final edit = await askGuildProject(context, project);
     if (edit == null || !mounted) return;
     await _change(
@@ -284,7 +285,7 @@ class _NodeGuildMasterScreenState extends State<NodeGuildMasterScreen> {
     );
   }
 
-  Future<void> _deleteProject(GuildMasterProject p) async {
+  Future<void> _deleteProject(DungeonMasterProject p) async {
     final l = context.l10n;
     final ok = await ConfirmDialog.show(
       context,
@@ -448,7 +449,7 @@ class _NodeGuildMasterScreenState extends State<NodeGuildMasterScreen> {
 
   Widget _chat(BuildContext context, bool waiting) {
     final messages = _open?.messages ?? const <GuildSessionMessage>[];
-    // The team sits under Guild Master's newest answer.
+    // The team sits under Dungeon Master's newest answer.
     final teamAt = _team.isEmpty
         ? -1
         : messages.lastIndexWhere(

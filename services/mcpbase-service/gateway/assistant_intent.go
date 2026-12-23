@@ -28,6 +28,7 @@ var chatTopics = []struct {
 }
 var chatMutation = regexp.MustCompile(`(?i)\b(retry|resend|send|cancel|confirm|create|bind|start|trigger|save|add|remove|set|change|revoke|grant|approve|reject|accept|withdraw|download|export|update|freeze|rotate|deregister|dispute|discover|test|pair|delete|attach|import|propose|schedule|edit|connect|enable|disable|publish|archive|restore|resync)\b|yeniden dene|tekrar dene|gönder|iptal et|oluştur|çalıştır($|[ .!])|başlat|bağla($|[ .!])|\bekle|kaldır|değiştir|onayla($|[ .!,?])|reddet|kabul et|kaydet|itiraz et|güncelle|aktar|öner|talep et|kur($|[ .!])|durdur|sil($|[ .!])|dondur|yayınla|hazırla|indir|tetikle|bağlantı kur|yenile|düzenle|eşleştir|izni ver|etkinleştir|devre dışı|dene\b|sına|keşfet|arşivle|geri yükle|eşitle`)
 var chatReadOnly = regexp.MustCompile(`göster|listele|özetle|nedir|neden|kaç |nasıl|hangi |durumu|bekleyen|^(show|list|why|how|what|summarize|check|find|which|is |are |get )`)
+
 // A how-to question names a change without asking for it: explain, never preview.
 var chatHowTo = regexp.MustCompile(`nasıl|nereden|^how (do|does|can|could|should|would|to) |\bhow to\b|^where (do|can|is) `)
 var envelopeIDs = regexp.MustCompile(`(?:peer|report):[a-zA-Z0-9_-]+`)

@@ -686,7 +686,7 @@ erDiagram
   }
 ```
 
-### Guild Master conversations (0016, per wallet)
+### Dungeon Master conversations (0016, per wallet)
 
 ```mermaid
 erDiagram

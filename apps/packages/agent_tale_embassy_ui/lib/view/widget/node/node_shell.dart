@@ -40,7 +40,7 @@ const kNodePages = [
   NodePage('/links-jobs', {NodeRole.operator, NodeRole.officer}),
   NodePage('/delivery', {NodeRole.operator, NodeRole.officer}),
   NodePage('/lore', {NodeRole.officer}),
-  NodePage('/guild-master', {
+  NodePage('/dungeon-master', {
     NodeRole.owner,
     NodeRole.operator,
     NodeRole.officer,
@@ -69,7 +69,7 @@ String nodePageLabel(BuildContext context, String path) {
     '/delivery' => l.embassyNodeNavDelivery,
     '/links-jobs' => l.embassyNodeNavLinksJobs,
     '/lore' => 'Lore',
-    '/guild-master' => l.guildMasterTitle,
+    '/dungeon-master' => l.dungeonMasterTitle,
     '/terminal' => embassyText(context, 'Çoklu düğüm', 'Multi-node'),
     '/audit' => l.embassyNodeNavAudit,
     '/settings' => l.embassyNodeNavSettings,
@@ -239,10 +239,10 @@ class _NodeShellState extends State<NodeShell> {
                         child: Focus(focusNode: _chatFocus, child: chat!),
                       ),
                     ),
-                    // Guild Master has its own composer in that corner; the
+                    // Dungeon Master has its own composer in that corner; the
                     // top bar still opens the Dungeon Master there.
                     if (!_chatOpen &&
-                        !widget.location.startsWith('/guild-master'))
+                        !widget.location.startsWith('/dungeon-master'))
                       ValueListenableBuilder<double>(
                         valueListenable: _footer,
                         builder: (context, footer, bubble) =>
@@ -535,7 +535,7 @@ class _NodeShellState extends State<NodeShell> {
           '/tools': LineIconGlyph.wrench,
           '/jobs': LineIconGlyph.playCircle,
           '/lore': LineIconGlyph.book,
-          '/guild-master': LineIconGlyph.master,
+          '/dungeon-master': LineIconGlyph.master,
         }
       ),
       (

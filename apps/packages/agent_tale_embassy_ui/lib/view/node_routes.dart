@@ -10,7 +10,7 @@ enum NodeDestination {
   dashboard,
   terminal,
   lore,
-  guildMaster,
+  dungeonMaster,
   tools,
   approvals,
   approval,
@@ -89,7 +89,12 @@ List<GoRoute> nodeRoutes({
     route('/dashboard', NodeDestination.dashboard),
     route('/terminal', NodeDestination.terminal),
     route('/lore', NodeDestination.lore),
-    route('/guild-master', NodeDestination.guildMaster),
+    route('/dungeon-master', NodeDestination.dungeonMaster),
+    // The page's address before it was renamed.
+    GoRoute(
+      path: '$prefix/guild-master',
+      redirect: (_, __) => '$prefix/dungeon-master',
+    ),
     route('/tools', NodeDestination.tools),
     route('/approvals', NodeDestination.approvals, [
       route(':id', NodeDestination.approval),

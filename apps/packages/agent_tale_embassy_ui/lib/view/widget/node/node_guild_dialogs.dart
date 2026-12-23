@@ -1,4 +1,4 @@
-// Guild Master's small dialogs on the node: rename, project, move.
+// Dungeon Master's small dialogs on the node: rename, project, move.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_guild_ui/model/guild_session_model.dart';
 import 'package:flutter/material.dart';
@@ -13,9 +13,9 @@ Future<String?> askGuildSessionTitle(BuildContext context, String title) async {
   final l = context.l10n;
   final fields = await _askFields(
     context,
-    title: l.guildMasterSessionsRenameTitle,
+    title: l.dungeonMasterSessionsRenameTitle,
     icon: LineIconGlyph.pencil,
-    fields: [(l.guildMasterSessionsRenameTitle, '', title, _titleMax)],
+    fields: [(l.dungeonMasterSessionsRenameTitle, '', title, _titleMax)],
   );
   return fields == null || fields.first == title ? null : fields.first;
 }
@@ -23,7 +23,7 @@ Future<String?> askGuildSessionTitle(BuildContext context, String title) async {
 /// A new project, or changes to [project]; null when cancelled or unnamed.
 Future<({String name, String instructions})?> askGuildProject(
   BuildContext context,
-  GuildMasterProject? project,
+  DungeonMasterProject? project,
 ) async {
   final l = context.l10n;
   final fields = await _askFields(
@@ -51,7 +51,7 @@ Future<({String name, String instructions})?> askGuildProject(
 /// The chosen project id, 0 for "no project", null when cancelled.
 Future<int?> pickGuildProject(
   BuildContext context,
-  List<GuildMasterProject> projects,
+  List<DungeonMasterProject> projects,
   int? current,
 ) =>
     showAppDialog<int>(

@@ -16,7 +16,7 @@ import (
 
 const gmOtherWallet = "0x00000000000000000000000000000000000000ee"
 
-func gmStore(t *testing.T) *embassydb.GuildMaster {
+func gmStore(t *testing.T) *embassydb.DungeonMaster {
 	t.Helper()
 	db, err := gorm.Open(sqlite.Open("file:"+t.Name()+"?mode=memory&cache=shared"), &gorm.Config{})
 	if err != nil {
@@ -25,13 +25,13 @@ func gmStore(t *testing.T) *embassydb.GuildMaster {
 	if _, err := embassydb.Migrate(context.Background(), db); err != nil {
 		t.Fatal(err)
 	}
-	return embassydb.NewGuildMaster(db)
+	return embassydb.NewDungeonMaster(db)
 }
 
 // gmCall returns the status and the decoded body.
 func gmCall(t *testing.T, dr *DashboardRouter, wallet, method, path, body string) (int, map[string]any) {
 	t.Helper()
-	req := httptest.NewRequest(method, guildMasterPrefix+path, strings.NewReader(body))
+	req := httptest.NewRequest(method, dungeonMasterPrefix+path, strings.NewReader(body))
 	if wallet != "" {
 		req = req.WithContext(WithAuthClaims(req.Context(), &AuthClaims{Wallet: wallet, Role: string(RoleAuditor)}))
 	}
@@ -48,11 +48,11 @@ const gmPlanReply = "Here you go:\n```json\n" + `{"question":"","reply":"Two rol
 "team":[{"type":"Oracle","role":"Stock analyst","reason":"Reads the numbers."},{"type":"oracle","role":"Twice"},{"type":"dragon","role":"No"},{"type":"guardian","role":"Checker"}],
 "plan":[{"title":"Collect"},{"title":"Report","description":"Weekly"}],"risks":["Late data"],"success":["On time"]}` + "\n```"
 
-func TestGuildMasterConversation(t *testing.T) {
+func TestDungeonMasterConversation(t *testing.T) {
 	var system, prompt string
 	replies := []string{}
 	audit := NewMemoryAuditRecorder()
-	dr := NewDashboardRouter(RouterConfig{GuildMaster: gmStore(t), Audit: audit, Assistant: chatStub(func(s, p string) string {
+	dr := NewDashboardRouter(RouterConfig{DungeonMaster: gmStore(t), Audit: audit, Assistant: chatStub(func(s, p string) string {
 		system, prompt = s, p
 		r := replies[0]
 		replies = replies[1:]
@@ -109,7 +109,7 @@ func TestGuildMasterConversation(t *testing.T) {
 
 	// Audit names the event, never the text.
 	raw, err := json.Marshal(audit.Events())
-	if err != nil || strings.Count(string(raw), "GUILD_MASTER_TURN") != 3 || strings.Contains(string(raw), "stock report") {
+	if err != nil || strings.Count(string(raw), "DUNGEON_MASTER_TURN") != 3 || strings.Contains(string(raw), "stock report") {
 		t.Fatalf("audit = %s %v", raw, err)
 	}
 
@@ -142,11 +142,11 @@ func TestGuildMasterConversation(t *testing.T) {
 	}
 }
 
-func TestGuildMasterRefuses(t *testing.T) {
+func TestDungeonMasterRefuses(t *testing.T) {
 	calls := 0
 	stub := chatStub(func(string, string) string { calls++; return `{"reply":"api_key: abc"}` })
 	store := gmStore(t)
-	dr := NewDashboardRouter(RouterConfig{GuildMaster: store, Assistant: stub})
+	dr := NewDashboardRouter(RouterConfig{DungeonMaster: store, Assistant: stub})
 	for _, c := range [][2]string{
 		{"turns", `{"message":""}`},
 		{"turns", `{"message":"password: abc"}`},
@@ -172,7 +172,7 @@ func TestGuildMasterRefuses(t *testing.T) {
 
 	// A second turn of the same wallet is refused while the first one runs.
 	var inner int
-	dr = NewDashboardRouter(RouterConfig{GuildMaster: store, Assistant: chatStub(func(string, string) string {
+	dr = NewDashboardRouter(RouterConfig{DungeonMaster: store, Assistant: chatStub(func(string, string) string {
 		inner, _ = gmCall(t, dr, testAdminWallet, "POST", "turns", `{"message":"second"}`)
 		return `{"reply":"ok"}`
 	})})
@@ -181,7 +181,7 @@ func TestGuildMasterRefuses(t *testing.T) {
 	}
 
 	// No model: history stays readable, sending says why.
-	dr = NewDashboardRouter(RouterConfig{GuildMaster: store})
+	dr = NewDashboardRouter(RouterConfig{DungeonMaster: store})
 	if code, list := gmCall(t, dr, testAdminWallet, "GET", "sessions", ""); code != 200 || list["model"] != false || len(list["sessions"].([]any)) != 1 {
 		t.Fatal(code, list)
 	}

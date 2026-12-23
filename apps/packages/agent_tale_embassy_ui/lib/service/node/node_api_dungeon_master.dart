@@ -1,4 +1,4 @@
-// Guild Master on the node (/api/v1/guild-master): conversations and projects
+// Dungeon Master on the node (/api/v1/dungeon-master): conversations and projects
 // of the signed-in wallet, kept in the node's own database and answered by
 // the node's own model.
 import 'package:agent_tale_guild_ui/model/guild_session_model.dart';
@@ -11,14 +11,14 @@ import 'node_api.dart';
 typedef NodeGuildSessions = ({List<GuildSessionListItem> sessions, bool model});
 
 /// A finished turn: the stored conversation, and the question's options when
-/// Guild Master asked one.
+/// Dungeon Master asked one.
 typedef NodeGuildTurn = ({
   GuildSessionDetail session,
   GuildClarification? clarify,
 });
 
-extension NodeGuildMasterApi on NodeApi {
-  static const _base = '/api/v1/guild-master';
+extension NodeDungeonMasterApi on NodeApi {
+  static const _base = '/api/v1/dungeon-master';
 
   /// The node gives its model 85 s; wait a little longer than that.
   static const _turnTimeout = Duration(seconds: 100);
@@ -59,7 +59,7 @@ extension NodeGuildMasterApi on NodeApi {
   Future<NodeResult<void>> deleteGuildSession(int id) =>
       send('DELETE', '$_base/sessions/$id');
 
-  /// Sends one message. [target] is empty for Guild Master, `team` for every
+  /// Sends one message. [target] is empty for Dungeon Master, `team` for every
   /// member or a character type for one of them.
   Future<NodeResult<NodeGuildTurn>> guildTurn({
     required String message,
@@ -85,10 +85,10 @@ extension NodeGuildMasterApi on NodeApi {
         ),
       );
 
-  Future<NodeResult<List<GuildMasterProject>>> guildProjects() => send(
+  Future<NodeResult<List<DungeonMasterProject>>> guildProjects() => send(
         'GET',
         '$_base/projects',
-        parse: (j) => GuildMasterProject.listFromJson(NodeApi.map(j)),
+        parse: (j) => DungeonMasterProject.listFromJson(NodeApi.map(j)),
       );
 
   /// Creates a project, or replaces the one with [id].

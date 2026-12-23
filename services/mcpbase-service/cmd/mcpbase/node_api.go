@@ -394,14 +394,14 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 	}
 
 	var reads gateway.NotificationReadStore
-	var guildMaster *embassydb.GuildMaster
+	var dungeonMaster *embassydb.DungeonMaster
 	if n.db != nil {
 		reads = embassydb.NewNotificationReads(n.db)
-		guildMaster = embassydb.NewGuildMaster(n.db)
+		dungeonMaster = embassydb.NewDungeonMaster(n.db)
 	}
 	return gateway.NewDashboardRouter(gateway.RouterConfig{
 		NotificationRead: reads,
-		GuildMaster:      guildMaster,
+		DungeonMaster:    dungeonMaster,
 		Assistant:        nodeChatModel(nodeAddr),
 		RequireLivePorts: true,
 		License:          nodelicense.FromEnv(os.Getenv),

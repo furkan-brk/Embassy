@@ -1275,16 +1275,16 @@ paths:
       responses:
         "200":
           description: text/event-stream
-  /api/v1/guild-master/sessions:
+  /api/v1/dungeon-master/sessions:
     get:
-      operationId: guild_master_sessions
+      operationId: dungeon_master_sessions
       summary: Conversations of the calling wallet and whether a chat model is available
       responses:
         "200":
           description: OK
-  /api/v1/guild-master/sessions/{id}:
+  /api/v1/dungeon-master/sessions/{id}:
     get:
-      operationId: guild_master_session
+      operationId: dungeon_master_session
       summary: One conversation with its messages and suggested team
       parameters:
         - name: id
@@ -1297,7 +1297,7 @@ paths:
         "404":
           description: No such record for this wallet
     patch:
-      operationId: guild_master_session_update
+      operationId: dungeon_master_session_update
       summary: Rename, pin or move a conversation (project_id 0 = no project)
       parameters:
         - name: id
@@ -1323,7 +1323,7 @@ paths:
         "404":
           description: No such record for this wallet
     delete:
-      operationId: guild_master_session_delete
+      operationId: dungeon_master_session_delete
       summary: Delete a conversation and its messages
       parameters:
         - name: id
@@ -1335,9 +1335,9 @@ paths:
           description: OK
         "404":
           description: No such record for this wallet
-  /api/v1/guild-master/turns:
+  /api/v1/dungeon-master/turns:
     post:
-      operationId: guild_master_turn
+      operationId: dungeon_master_turn
       summary: Send one message; the local model answers with a question, a team and plan, or team replies. Nothing runs on the node
       requestBody:
         required: true
@@ -1367,15 +1367,15 @@ paths:
           description: The model gave no usable answer
         "503":
           description: No chat model or no database on this node
-  /api/v1/guild-master/projects:
+  /api/v1/dungeon-master/projects:
     get:
-      operationId: guild_master_projects
+      operationId: dungeon_master_projects
       summary: Projects of the calling wallet
       responses:
         "200":
           description: OK
     post:
-      operationId: guild_master_project_create
+      operationId: dungeon_master_project_create
       summary: Create a project
       requestBody:
         required: true
@@ -1395,9 +1395,9 @@ paths:
           description: Invalid field or text that looks like a credential
         "409":
           description: Per-wallet limit reached
-  /api/v1/guild-master/projects/{id}:
+  /api/v1/dungeon-master/projects/{id}:
     patch:
-      operationId: guild_master_project_update
+      operationId: dungeon_master_project_update
       summary: Replace a project name and instructions
       parameters:
         - name: id
@@ -1423,7 +1423,7 @@ paths:
         "404":
           description: No such record for this wallet
     delete:
-      operationId: guild_master_project_delete
+      operationId: dungeon_master_project_delete
       summary: Delete a project and keep its conversations
       parameters:
         - name: id

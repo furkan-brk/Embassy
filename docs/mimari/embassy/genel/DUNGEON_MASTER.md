@@ -18,4 +18,4 @@ B mevcut yerel modelini `EMBASSY_LLM_BASE_URL` ve `EMBASSY_LLM_MODEL` ile kullan
 
 ## API ve denetim
 
-[OpenAPI](api.yaml) sözleşmesindeki `POST /api/v1/assistant/chat` düğüm oturumunu gerektirir. `message` ile sohbet, `catalog: true` ile yetki listesi, `review` ile düzenlenmiş adım doğrulaması yapılır. Bu uç noktadan değişiklik uygulanmaz. Onay sonrasında panel, her işlem için mevcut API yolunu çağırır. Sunucu önerilen işlem adlarını `ASSISTANT_PREVIEW` olarak denetim kaydına ekler. Dungeon Master sohbetleri için kalıcı veri deposu yoktur; [Guild Master](GUILD_MASTER.md) sohbetleri ise düğümde saklanır.
+[OpenAPI](api.yaml) sözleşmesindeki `POST /api/v1/assistant/chat` düğüm oturumunu gerektirir. `message` ile sohbet, `catalog: true` ile yetki listesi, `review` ile düzenlenmiş adım doğrulaması yapılır. Bu uç noktadan değişiklik uygulanmaz. Onay sonrasında panel, her işlem için mevcut API yolunu çağırır. Sunucu önerilen işlem adlarını `ASSISTANT_PREVIEW` olarak denetim kaydına ekler. Bu panelin sohbetleri için kalıcı veri deposu yoktur; [Dungeon Master sayfasının](DUNGEON_MASTER_SAYFASI.md) sohbetleri ise düğümde saklanır.
