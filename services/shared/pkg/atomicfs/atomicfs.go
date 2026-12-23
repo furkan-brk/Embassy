@@ -135,7 +135,7 @@ func ValidName(name string) bool {
 	if name == "" || len(name) > 512 || strings.HasPrefix(name, "/") || strings.Contains(name, "\\") {
 		return false
 	}
-	for _, seg := range strings.Split(name, "/") {
+	for seg := range strings.SplitSeq(name, "/") {
 		if seg == "" || seg == "." || seg == ".." || strings.HasPrefix(seg, TempPrefix) {
 			return false
 		}
