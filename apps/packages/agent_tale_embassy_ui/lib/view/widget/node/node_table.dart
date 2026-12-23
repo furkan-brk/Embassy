@@ -529,6 +529,11 @@ class NodeSearchField extends StatelessWidget {
                   semanticLabel: label,
                   hint: hint,
                   fieldStyle: AppFieldStyle.bare,
+                  style: context.type.body.copyWith(
+                    color: context.colors.textH,
+                    height: 1.35,
+                    leadingDistribution: TextLeadingDistribution.even,
+                  ),
                   textAlignVertical: TextAlignVertical.center,
                   onChanged: onChanged,
                 ),
