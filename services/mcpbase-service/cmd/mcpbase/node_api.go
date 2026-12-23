@@ -393,7 +393,12 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 		})
 	}
 
+	var reads gateway.NotificationReadStore
+	if n.db != nil {
+		reads = embassydb.NewNotificationReads(n.db)
+	}
 	return gateway.NewDashboardRouter(gateway.RouterConfig{
+		NotificationRead: reads,
 		Assistant:        nodeChatModel(nodeAddr),
 		RequireLivePorts: true,
 		License:          nodelicense.FromEnv(os.Getenv),

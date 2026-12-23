@@ -221,7 +221,7 @@ func (n *nodeAPI) startJobs(ctx context.Context, cs *chainSetup, self common.Add
 	}, wake: make(chan struct{}, 1), decisions: &embassyjobs.OfficerDecisions{
 		Registry: cs.reader, Recipient: self, Domain: eip712.BlobDomain(chainID, contract)}}
 	j.engine = &embassyjobs.NodeEngine{A: acts, Preflight: j.preflight, Chain: anchor, JobState: jobsClient.Job, OnChange: func(ctx context.Context, id uint) {
-		n.audit.RecordAudit(ctx, gateway.AuditEvent{EventType: "JOB_STATUS_CHANGED", PayloadRefs: map[string]string{"row_id": fmt.Sprint(id)}})
+		n.audit.RecordAudit(ctx, gateway.AuditEvent{EventType: "JOB_STATUS_CHANGED", PayloadRefs: jobRefs(ctx, n.db, id)})
 	}, Reads: nodeReads{reg: cs.reader, jobs: jobsClient},
 		Signer: vaultBlobSigner{n: n, self: self}}
 	j.links = &embassyjobs.LinksService{DB: n.db, Self: self, Chain: &embassyjobs.NodeLinkChain{Queue: anchor}}
@@ -387,4 +387,15 @@ func jobLimit(name string, fallback int) int {
 		return fallback
 	}
 	return n
+}
+
+// jobRefs identifies a changed job by row, direction and state. A failed read
+// still reports the change.
+func jobRefs(ctx context.Context, db *gorm.DB, id uint) map[string]string {
+	refs := map[string]string{"row_id": fmt.Sprint(id)}
+	var row models.EmbassyJob
+	if err := db.WithContext(ctx).Select("direction", "state").First(&row, id).Error; err == nil {
+		refs["direction"], refs["status"] = row.Direction, row.State
+	}
+	return refs
 }

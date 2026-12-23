@@ -84,7 +84,7 @@ func (dr *DashboardRouter) chat(w http.ResponseWriter, r *http.Request) {
 		lines = append(lines, mode+" "+name+" "+t.fields)
 	}
 	sort.Strings(lines)
-	system := chatGuide + "UTC " + time.Now().UTC().Format(time.RFC3339) + "\n" + strings.Join(lines, "\n")
+	system := chatGuide + chatPageGuide(in.Page) + "UTC " + time.Now().UTC().Format(time.RFC3339) + "\n" + strings.Join(lines, "\n")
 	ctx, cancel := context.WithTimeout(r.Context(), 85*time.Second)
 	defer cancel()
 	turn := string(prompt)
@@ -93,7 +93,7 @@ func (dr *DashboardRouter) chat(w http.ResponseWriter, r *http.Request) {
 	answer := func(reply string, actions []chatAction) {
 		// This endpoint cannot execute a change. A model claiming success
 		// without producing a plan must never look like a receipt.
-		clarify := len(actions) == 0 && chatMutation.MatchString(in.Message)
+		clarify := len(actions) == 0 && chatMutation.MatchString(in.Message) && !chatHowTo.MatchString(strings.ToLower(strings.TrimSpace(in.Message)))
 		if clarify || len(actions) > 0 {
 			reply = ""
 		}

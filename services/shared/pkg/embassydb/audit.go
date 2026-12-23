@@ -217,6 +217,9 @@ func (l *AuditLog) filtered(ctx context.Context, q embassyports.AuditFilter) *go
 	if q.EventType != "" {
 		db = db.Where("event_type = ?", q.EventType)
 	}
+	if len(q.EventTypes) > 0 {
+		db = db.Where("event_type IN ?", q.EventTypes)
+	}
 	if q.Actor != "" {
 		db = db.Where("LOWER(actor) = ?", strings.ToLower(q.Actor))
 	}

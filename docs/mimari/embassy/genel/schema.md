@@ -672,5 +672,19 @@ erDiagram
   embassy_inbound_reports ||--o{ embassy_lore_chunks : "report_id"
 ```
 
-_44 tables · schema version 14 · types as the SQLite test dialect renders them; Postgres types are in the migration files._
+### Notification read state (0015, per wallet)
+
+```mermaid
+erDiagram
+  embassy_notification_cursors {
+    text wallet PK
+    bigint read_through
+  }
+  embassy_notification_reads {
+    text wallet PK
+    bigint audit_idx PK
+  }
+```
+
+_46 tables · schema version 15 · types as the SQLite test dialect renders them; Postgres types are in the migration files._
 <!-- schema:end -->

@@ -117,8 +117,11 @@ class NodePaginatedContentViewer extends StatefulWidget {
     required this.rawContent,
     this.format = '',
     this.pageSize = 40,
+    this.framed = true,
   });
 
+  /// False inside a panel, which already draws the frame.
+  final bool framed;
   final String rawContent;
   final String format;
   final int pageSize;
@@ -203,12 +206,14 @@ class _NodePaginatedContentViewerState
         ),
         const Gap(AppSpacing.x8),
         Container(
-          padding: const EdgeInsets.all(AppSpacing.x12),
-          decoration: BoxDecoration(
-            color: c.card,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: c.border),
-          ),
+          padding: widget.framed ? const EdgeInsets.all(AppSpacing.x12) : null,
+          decoration: widget.framed
+              ? BoxDecoration(
+                  color: c.card,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(color: c.border),
+                )
+              : null,
           child: SelectableText(
             slice.text,
             style: context.type.monoSmall,

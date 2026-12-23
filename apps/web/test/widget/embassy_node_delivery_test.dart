@@ -11,6 +11,8 @@ import 'dart:convert';
 
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
+import 'package:agent_tale_embassy_ui/view/widget/node/node_delivery_path.dart';
+import 'package:agent_tale_embassy_ui/view/widget/node/node_report_table.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -586,9 +588,9 @@ void main() {
       await t.tap(find.text('Report env-dead-01').first);
       await _frames(t);
       expect(find.text('peer dial timeout'), findsOneWidget);
-      expect(find.widgetWithText(SecondaryButton, 'Retry'), findsOneWidget);
+      expect(find.widgetWithText(PrimaryButton, 'Retry'), findsOneWidget);
 
-      await t.tap(find.widgetWithText(SecondaryButton, 'Retry'));
+      await t.tap(find.widgetWithText(PrimaryButton, 'Retry'));
       await _frames(t);
 
       expect(find.text('Envelope re-queued for delivery.'), findsOneWidget);
@@ -639,7 +641,7 @@ void main() {
       );
       expect(find.text('Peer message #42'), findsNWidgets(2));
       expect(find.text('rep-ok'), findsNothing);
-      await t.tap(find.widgetWithText(SecondaryButton, 'Retry'));
+      await t.tap(find.widgetWithText(PrimaryButton, 'Retry'));
       await _frames(t);
       expect(retries, 1);
       expect(find.text('Peer message #42'), findsNothing);
@@ -671,7 +673,7 @@ void main() {
         find.text('Only an Operator can retry dead deliveries.'),
         findsOneWidget,
       );
-      expect(find.widgetWithText(SecondaryButton, 'Retry'), findsNothing);
+      expect(find.widgetWithText(PrimaryButton, 'Retry'), findsNothing);
     });
 
     testWidgets(
@@ -732,7 +734,7 @@ void main() {
       // Verification labels + Risk #6 "Data stays on this node" note visible
       expect(find.text('Anchor hash verified'), findsOneWidget);
       expect(find.text('Schema valid'), findsOneWidget);
-      expect(find.text('Receipt confirmed'), findsOneWidget);
+      expect(find.textContaining('Receipt confirmed'), findsOneWidget);
       expect(find.textContaining('Data stays on this node'), findsOneWidget);
 
       expect(savedName, isNull);
@@ -758,8 +760,8 @@ void main() {
         findsOneWidget,
       );
 
-      await t.ensureVisible(find.byType(ToggleSwitch));
-      await t.tap(find.byType(ToggleSwitch));
+      await t.ensureVisible(find.text('Add to Lore'));
+      await t.tap(find.text('Add to Lore'));
       await _frames(t);
       expect(
         find.textContaining(
@@ -769,7 +771,8 @@ void main() {
       );
       expect(find.text('In local Lore'), findsOneWidget);
 
-      await t.tap(find.byType(ToggleSwitch));
+      await t.ensureVisible(find.text('Remove from Lore'));
+      await t.tap(find.text('Remove from Lore'));
       await _frames(t);
       expect(
         find.textContaining('Removed from local Lore'),
@@ -826,10 +829,8 @@ void main() {
       );
 
       // Download disabled for non-verified report
-      final dlBtn = t.widget<PrimaryButton>(
-        find.widgetWithText(PrimaryButton, 'Download report'),
-      );
-      expect(dlBtn.onPressed, isNull);
+      expect(find.text('Download report'), findsNothing);
+      expect(find.text('Wrong type'), findsOneWidget);
       expect(find.text('Schema failed'), findsOneWidget);
 
       // Empty reason blocked inline
@@ -861,6 +862,64 @@ void main() {
       expect(submitBody['deadline'], 1799000000);
     });
 
+    for (final size in const [Size(375, 812), Size(1280, 900)]) {
+      testWidgets(
+          'Clean report reads as a table at ${size.width}',
+          (t) async {
+        await _pumpWidget(
+          t,
+          const NodeInboundDetailScreen(id: _reportIdOk),
+          (r) async {
+            if (r.url.path.endsWith('/preview')) {
+              return _j({
+                'reportId': _reportIdOk,
+                'format': 'json',
+                'content': [
+                  {'sku': 'BEV-12', 'qty': 4},
+                  {'sku': 'BEV-13', 'qty': 7},
+                ],
+              });
+            }
+            if (r.url.path == '/api/v1/inbound/$_reportIdOk') {
+              return _j(_inboundJson());
+            }
+            return _j(_agreementJson(loreEnabled: true));
+          },
+          size: size,
+          locale: const Locale('tr'),
+        );
+        expect(find.byType(NodeReportTable), findsOneWidget);
+        expect(find.text('BEV-13'), findsOneWidget);
+        expect(find.text('Makbuz zincire yazıldı'), findsOneWidget);
+        // Ids stay out of the way until asked for.
+        expect(find.text(_reportIdOk), findsNothing);
+        await t.ensureVisible(find.text('Teknik ayrıntıları göster'));
+        await t.tap(find.text('Teknik ayrıntıları göster'));
+        await _frames(t);
+        expect(find.text(_reportIdOk), findsOneWidget);
+        expect(t.takeException(), isNull);
+      });
+    }
+
+    test('Report table keeps anything it cannot show faithfully as text', () {
+      expect(ReportTable.parse('[{"a":1,"b":{"c":2}}]', 'json'), isNull);
+      expect(
+        ReportTable.parse('{"total":2,"rows":[{"a":1,"b":2}]}', 'json'),
+        isNull,
+      );
+      expect(ReportTable.parse('not json', 'json'), isNull);
+      expect(ReportTable.parse('a,b\n1\n', 'csv'), isNull);
+      final wrapped = ReportTable.parse('{"rows":[{"a":1},{"b":2}]}', 'json')!;
+      expect(wrapped.columns, ['a', 'b']);
+      expect(wrapped.rows, [
+        ['1', ''],
+        ['', '2'],
+      ]);
+      final csv =
+          ReportTable.parse('a,b\r\n"x, y","say ""hi"""\r\n', 'csv')!;
+      expect(csv.rows.single, ['x, y', 'say "hi"']);
+    });
+
     testWidgets(
         'Operator viewing Inbound detail sees badges but no Officer actions',
         (t) async {
@@ -885,7 +944,8 @@ void main() {
         find.widgetWithText(PrimaryButton, 'Download report'),
         findsNothing,
       );
-      expect(find.byType(ToggleSwitch), findsNothing);
+      expect(find.text('Add to Lore'), findsNothing);
+      expect(find.text('Dispute report'), findsNothing);
       expect(
         res.requests.any(
           (r) =>

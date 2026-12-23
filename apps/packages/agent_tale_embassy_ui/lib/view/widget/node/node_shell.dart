@@ -11,6 +11,7 @@ import 'node_chat.dart';
 import 'node_design.dart';
 import 'node_link_terms.dart';
 import 'node_live_status.dart';
+import 'node_notification_bell.dart';
 import 'node_role_labels.dart';
 import 'node_scope.dart';
 
@@ -155,62 +156,71 @@ class _NodeShellState extends State<NodeShell> {
                 b.maxWidth / MediaQuery.textScalerOf(context).scale(1);
             final docked = AppBreakpoints.isDesktop(width);
             final space = docked && _chatOpen ? AppSizing.assistantPanel : 0.0;
-            return Stack(
-              children: [
-                Positioned.fill(
-                  right: space,
-                  child: NodeScope(
-                    session: scope.session,
-                    events: scope.events,
-                    routePrefix: scope.routePrefix,
-                    terminalTarget: _target,
-                    child: ExcludeFocus(
-                      excluding: _chatOpen && !docked,
-                      child: _layout(context, width - space),
+            final panel = docked ? AppSizing.assistantPanel : b.maxWidth;
+            final page = NodeScope(
+              session: scope.session,
+              events: scope.events,
+              routePrefix: scope.routePrefix,
+              terminalTarget: _target,
+              child: ExcludeFocus(
+                excluding: _chatOpen && !docked,
+                child: _layout(context, width - space),
+              ),
+            );
+            // Beside the page on desktop, over it when narrow; both slide in
+            // from the right edge.
+            return TweenAnimationBuilder<double>(
+              tween: Tween(end: _chatOpen ? 1 : 0),
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : AppAnimations.collapse,
+              curve: Curves.easeOut,
+              builder: (context, shown, chat) => Stack(
+                children: [
+                  Positioned.fill(
+                      right: docked ? panel * shown : 0, child: page,),
+                  Positioned(
+                    top: 0,
+                    bottom: 0,
+                    right: panel * (shown - 1),
+                    width: panel,
+                    child: Visibility(
+                      visible: shown > 0,
+                      maintainState: true,
+                      child: chat!,
                     ),
                   ),
-                ),
-                Positioned(
-                  top: 0,
-                  bottom: 0,
-                  right: 0,
-                  width: docked ? AppSizing.assistantPanel : b.maxWidth,
-                  child: Visibility(
-                    visible: _chatOpen,
-                    maintainState: true,
-                    child: ValueListenableBuilder<ChatTarget?>(
-                      valueListenable: _target,
-                      builder: (context, target, _) {
-                        final (session, events) =
-                            target ?? (scope.session, scope.events);
-                        return NodeScope(
-                          session: session,
-                          events: events,
-                          routePrefix: scope.routePrefix,
-                          child: Builder(
-                            builder: (context) {
-                              final current = NodeScope.of(context).session;
-                              return NodeChat(
-                                key: ValueKey(
-                                  (
-                                    current,
-                                    current.address,
-                                    current.chatGeneration,
-                                    Object.hashAllUnordered(current.roles)
-                                  ),
-                                ),
-                                location: widget.location,
-                                onClose: () =>
-                                    setState(() => _chatOpen = false),
-                              );
-                            },
+                ],
+              ),
+              child: ValueListenableBuilder<ChatTarget?>(
+                valueListenable: _target,
+                builder: (context, target, _) {
+                  final (session, events) =
+                      target ?? (scope.session, scope.events);
+                  return NodeScope(
+                    session: session,
+                    events: events,
+                    routePrefix: scope.routePrefix,
+                    child: Builder(
+                      builder: (context) {
+                        final current = NodeScope.of(context).session;
+                        return NodeChat(
+                          key: ValueKey(
+                            (
+                              current,
+                              current.address,
+                              current.chatGeneration,
+                              Object.hashAllUnordered(current.roles)
+                            ),
                           ),
+                          location: widget.location,
+                          onClose: () => setState(() => _chatOpen = false),
                         );
                       },
                     ),
-                  ),
-                ),
-              ],
+                  );
+                },
+              ),
             );
           },
         ),
@@ -320,6 +330,7 @@ class _NodeShellState extends State<NodeShell> {
                           onPressed: () =>
                               setState(() => _chatOpen = !_chatOpen),
                         ),
+                        const NodeNotificationBell(),
                         if (compact) ...[
                           if (trailing != null) Flexible(child: trailing),
                           AppIconButton(

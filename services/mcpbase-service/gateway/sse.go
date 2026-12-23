@@ -109,6 +109,11 @@ var auditToSSEType = map[string]string{
 	AuditEventDeliveryBlocked:          SSEEventDeliveryDead,
 	AuditEventDeliveryDead:             SSEEventDeliveryDead,
 	AuditEventReportVerified:           SSEEventInboundVerified,
+	"REPORT_RECEIVED":                  SSEEventInboundVerified, // what the node writes for every inbound outcome
+	"PEER_PAIR_REQUESTED":              SSEEventPeerStatus,
+	"AGREEMENT_RECEIVED":               SSEEventAgreementStatus,
+	"AGREEMENT_WITHDRAWN":              SSEEventAgreementStatus,
+	"AGREEMENT_CANCEL_REQUESTED":       SSEEventAgreementStatus,
 	AuditEventReportDisputed:           SSEEventInboundDisputed,
 	AuditEventReportSchemaViolation:    SSEEventInboundDisputed,
 	AuditEventAgreementProposed:        SSEEventAgreementStatus,

@@ -1,0 +1,205 @@
+// Report rows as a table: a JSON list of flat objects (or an object holding
+// one such list) and CSV. Anything else stays with the text viewer.
+import 'dart:convert';
+
+import 'package:agent_tale_core/agent_tale_core.dart';
+import 'package:flutter/material.dart';
+
+import 'node_link_terms.dart';
+
+class ReportTable {
+  const ReportTable(this.columns, this.rows);
+  final List<String> columns;
+  final List<List<String>> rows;
+
+  static const _maxColumns = 12;
+
+  static ReportTable? parse(String text, String format) {
+    final table = format == 'csv' ? _csv(text) : _json(text);
+    return table == null ||
+            table.rows.isEmpty ||
+            table.columns.length < 2 ||
+            table.columns.length > _maxColumns
+        ? null
+        : table;
+  }
+
+  static ReportTable? _json(String text) {
+    Object? data;
+    try {
+      data = jsonDecode(text);
+    } on FormatException {
+      return null;
+    }
+    // Only unwrap when nothing else would be hidden by it.
+    if (data is Map && data.length == 1) data = data.values.first;
+    if (data is! List) return null;
+    final columns = <String>[];
+    for (final row in data) {
+      if (row is! Map || row.values.any((v) => v is Map || v is List)) {
+        return null;
+      }
+      for (final key in row.keys) {
+        if (!columns.contains('$key')) columns.add('$key');
+      }
+    }
+    return ReportTable(columns, [
+      for (final row in data)
+        [for (final c in columns) '${(row as Map)[c] ?? ''}'],
+    ]);
+  }
+
+  /// RFC 4180: quoted fields may hold commas, line breaks and doubled quotes.
+  static ReportTable? _csv(String text) {
+    final rows = <List<String>>[];
+    var row = <String>[];
+    final field = StringBuffer();
+    var quoted = false;
+    void endField() {
+      row.add(field.toString());
+      field.clear();
+    }
+
+    void endRow() {
+      endField();
+      if (row.length > 1 || row.first.isNotEmpty) rows.add(row);
+      row = [];
+    }
+
+    for (var i = 0; i < text.length; i++) {
+      final ch = text[i];
+      if (quoted) {
+        if (ch != '"') {
+          field.write(ch);
+        } else if (i + 1 < text.length && text[i + 1] == '"') {
+          field.write('"');
+          i++;
+        } else {
+          quoted = false;
+        }
+      } else if (ch == '"' && field.isEmpty) {
+        quoted = true;
+      } else if (ch == ',') {
+        endField();
+      } else if (ch == '\n') {
+        endRow();
+      } else if (ch != '\r') {
+        field.write(ch);
+      }
+    }
+    if (field.isNotEmpty || row.isNotEmpty) endRow();
+    // A ragged file is shown as it came, not squeezed into columns.
+    if (quoted ||
+        rows.length < 2 ||
+        rows.any((r) => r.length != rows.first.length)) {
+      return null;
+    }
+    return ReportTable(rows.first, rows.sublist(1));
+  }
+}
+
+class NodeReportTable extends StatefulWidget {
+  const NodeReportTable(this.table, {super.key, this.pageSize = 40});
+  final ReportTable table;
+  final int pageSize;
+
+  @override
+  State<NodeReportTable> createState() => _NodeReportTableState();
+}
+
+class _NodeReportTableState extends State<NodeReportTable> {
+  final _scroll = ScrollController();
+  late int _shown = widget.pageSize;
+
+  @override
+  void didUpdateWidget(NodeReportTable old) {
+    super.didUpdateWidget(old);
+    if (old.table != widget.table) _shown = widget.pageSize;
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final table = widget.table;
+    final rows = table.rows.take(_shown).toList();
+    final numeric = [
+      for (var i = 0; i < table.columns.length; i++)
+        table.rows.every((r) => r[i].isEmpty || num.tryParse(r[i]) != null),
+    ];
+    Widget cell(String text, int i, TextStyle style) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            i == 0 ? 0 : AppSpacing.x12,
+            AppSpacing.x10,
+            i == table.columns.length - 1 ? 0 : AppSpacing.x12,
+            AppSpacing.x10,
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: Text(
+              text,
+              textAlign: numeric[i] ? TextAlign.end : TextAlign.start,
+              style: style,
+            ),
+          ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LayoutBuilder(
+          builder: (context, box) => Scrollbar(
+            controller: _scroll,
+            child: SingleChildScrollView(
+              controller: _scroll,
+              scrollDirection: Axis.horizontal,
+              child: SelectionArea(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minWidth: box.maxWidth),
+                  child: Table(
+                    defaultColumnWidth: const IntrinsicColumnWidth(flex: 1),
+                    defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+                    border: TableBorder(
+                      horizontalInside: BorderSide(color: c.hairline),
+                    ),
+                    children: [
+                      TableRow(
+                        children: [
+                          for (final (i, name) in table.columns.indexed)
+                            cell(name, i, context.type.small),
+                        ],
+                      ),
+                      for (final row in rows)
+                        TableRow(
+                          children: [
+                            for (final (i, value) in row.indexed)
+                              cell(value, i, context.type.body),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (table.rows.length > _shown)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextLinkButton(
+              label: embassyText(
+                context,
+                'Daha fazla satır göster ($_shown/${table.rows.length})',
+                'Show more rows ($_shown/${table.rows.length})',
+              ),
+              onPressed: () => setState(() => _shown += widget.pageSize),
+            ),
+          ),
+      ],
+    );
+  }
+}
