@@ -51,7 +51,7 @@ today; the existing code in the last column is what the owner wires next.
 | IPeerAPI | `embassyfed.Service` (`embassyfed/service.go`) | — | — |
 | IRunTrigger | mock only | all | `mcpbase-service/embassy.Runner` |
 | IDraftValidator | mock only | all | `shared/pkg/llm.ValidateReportJSON/CSV`, `canon.ReportContentHash` |
-| ILoreIngestion | mock only | all | `lore-service` HTTP adapter (F-EXE-10) |
+| ILoreIngestion | `embassyfed.Service` (`embassyfed/local_lore.go`) | — | the index is local to the requester node; it does not need `lore-service` |
 | IApprovalQueue | mock only | all | `mcpbase-service/embassy` approval (`approval.go`) |
 | IOutboxService | `embassy.OutboxPort` (`mcpbase-service/embassy/outbox_port.go`) | — | — |
 | IInboundEnvelope | mock only | HandleInboundEnvelope | `embassyfed` `report.deliver` handler (`reports.go`) |
@@ -61,7 +61,7 @@ today; the existing code in the last column is what the owner wires next.
 | IFinalizedEvents | `chaintq.EventBus` (`shared/pkg/chaintq/eventbus.go`) | — | `GetCheckpoint` reads `Listener.LastProcessed` when `EventBus.Checkpoint` is set |
 | IAuditLog | `embassydb.AuditPort` (`shared/pkg/embassydb/audit_port.go`) | — | — |
 | IRepository | `embassydb.Repository` (`shared/pkg/embassydb/repo.go`) | — | — |
-| IKeyringVault | `keyring.Vault` (`shared/pkg/keyring/keyring.go`) | RotateKeys → `ErrNotImplemented` (needs the passphrase to re-seal and an `updateNode` chain task) | — |
+| IKeyringVault | `keyring.Vault` (`shared/pkg/keyring/keyring.go`) | — (`RotateKeys` in `keyring/rotation.go`) | — |
 | IFileStore | `atomicfs.Store` | — | — |
 | IBlobStore | `embassyblob.Store.Ports()` | — | — |
 

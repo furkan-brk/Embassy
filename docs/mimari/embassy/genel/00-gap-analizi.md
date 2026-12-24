@@ -146,3 +146,9 @@ Kararlar ADR-K19'da. Kodun hepsi düğümde (`mcpbase-service`) çalışıyor; p
 SDD portları: `IAgreement` (`embassyfed.AgreementPort`), `IFederation` (düğüm `federationPort`), `IChainAnchorService` (`chaintq.AnchorPort`) ve `IChainRegistry.SubmitLinkOrJob` (`chaintq.ChainRegistryPort`) bağlı. `IChainRegistry`'nin anlaşma/kayıt yazımları bilerek `ErrNotImplemented` (ADR-K19 §2.5).
 
 **Koşulmadı:** iki Hardhat düğümünde link + iş uçtan uca (yalnız sahte zincirle iki düğüm simülasyonu), Monad testnet, dashboard ekranları (EPIC 8).
+
+## 11. Güncelleme — 24 Aralık 2026
+
+Yukarıdaki tablolar 24 Kasım – 2 Aralık durumunu gösterir ve artık güncellenmiyor. RAD ve SDD'ye göre güncel durum: [RAD_SDD_UYUM.md](RAD_SDD_UYUM.md).
+
+2 Aralık'tan sonra kapananlar: düğüm paneli, mobil onay, doğrulanmış raporların Lore'a eklenmesi, anahtar yenileme, bağlantı ve iş ekranları, Monad testnet'e kontrat yayını (18 Aralık). Testnet'te tam rapor akışı ve başarı ölçütlerinin çoğu hâlâ açık.
