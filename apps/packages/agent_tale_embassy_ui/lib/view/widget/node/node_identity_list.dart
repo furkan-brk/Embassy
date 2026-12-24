@@ -232,7 +232,9 @@ class _NodeIdentityListState extends State<NodeIdentityList> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(l.embassyDashState, style: context.type.small),
+                  Flexible(
+                    child: Text(l.embassyDashState, style: context.type.small),
+                  ),
                   const Gap(AppSpacing.x8),
                   Flexible(
                     child: NodeStatusLabel(
@@ -247,7 +249,10 @@ class _NodeIdentityListState extends State<NodeIdentityList> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(l.embassySetupKeyVersion, style: context.type.small),
+                    Flexible(
+                      child: Text(l.embassySetupKeyVersion,
+                          style: context.type.small),
+                    ),
                     const Gap(AppSpacing.x8),
                     Text(
                       widget.setup.keyVersion.toString(),
