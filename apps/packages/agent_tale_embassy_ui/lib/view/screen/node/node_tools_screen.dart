@@ -1,7 +1,7 @@
-// Node tools (F-UI-06): import an OpenAPI service (by URL or pasted spec)
-// with a preview where the operator picks operations and their data class,
-// approve pending resyncs, and manage the catalogue — class, agent access,
-// test call. The Links tab holds the on-chain tool links with peers.
+// Node tools (F-UI-06): the catalogue first; "Import a service" opens the
+// OpenAPI form (by URL or pasted spec) with a preview where the operator picks
+// operations and their data class. Operators also approve pending resyncs and
+// manage the catalogue: class, agent access, test call. The Links tab holds the on-chain tool links with peers.
 // Officers see both tabs read-only.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
@@ -64,6 +64,8 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
   NodeError? _error;
   String? _notice;
   bool _importing = false;
+  bool _importOpen = false;
+  final _linkFormOpen = ValueNotifier<bool>(false);
 
   @override
   void didChangeDependencies() {
@@ -84,6 +86,7 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
     for (final c in [_search, _specUrl, _spec, _base]) {
       c.dispose();
     }
+    _linkFormOpen.dispose();
     super.dispose();
   }
 
@@ -120,7 +123,10 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
     if (!r.ok) return _fail(r.error);
     final res = r.data!;
     if (res.isResync) {
-      setState(() => _notice = context.l10n.embassyToolResyncQueued);
+      setState(() {
+        _importOpen = false;
+        _notice = context.l10n.embassyToolResyncQueued;
+      });
       _load();
     } else {
       setState(() => _preview = res);
@@ -174,6 +180,10 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
     final l = context.l10n;
     return ModuleSection(
       label: l.embassyToolImport,
+      trailing: TextLinkButton(
+        label: embassyText(context, 'Kapat', 'Close'),
+        onPressed: () => setState(() => _importOpen = false),
+      ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),
         child: LayoutBuilder(
@@ -239,6 +249,7 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
                     onDone: (n) {
                       setState(() {
                         _preview = null;
+                        _importOpen = false;
                         _notice = l.embassyToolImported(n);
                       });
                       _load();
@@ -361,6 +372,7 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
       return ModulePage(
         slivers: [
           NodeToolLinksSection(
+            formOpen: _linkFormOpen,
             onTool: (scoped) {
               final name = known(scoped);
               if (name != null) _showTool(name);
@@ -375,6 +387,14 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
               eyebrow: embassyText(context, 'Yerel çalışma', 'Local work'),
               title: l.embassyNodeNavTools,
               subtitle: l.embassyToolsLede,
+              actions: [
+                if (isOperator)
+                  PrimaryButton(
+                    label: l.embassyProposeTitle,
+                    icon: LineIconGlyph.plus,
+                    onPressed: () => _linkFormOpen.value = !_linkFormOpen.value,
+                  ),
+              ],
             ),
             tabs,
           ],
@@ -428,6 +448,20 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
                 eyebrow: embassyText(context, 'Yerel çalışma', 'Local work'),
                 title: l.embassyNodeNavTools,
                 subtitle: l.embassyToolsLede,
+                actions: [
+                  TextLinkButton(
+                    label: l.embassyAppRefresh,
+                    icon: LineIconGlyph.refresh,
+                    onPressed: _load,
+                  ),
+                  if (isOperator)
+                    PrimaryButton(
+                      label: l.embassyToolImport,
+                      icon: LineIconGlyph.plus,
+                      onPressed: () =>
+                          setState(() => _importOpen = !_importOpen),
+                    ),
+                ],
               ),
               tabs,
               if (!isOperator)
@@ -441,7 +475,7 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
                 ),
               if (_error != null) EmbassyErrorNote(_error!),
               if (_notice != null) InlineNote(_notice!, tone: NoteTone.ok),
-              if (isOperator) _importForm(context, canImport),
+              if (isOperator && _importOpen) _importForm(context, canImport),
               if (cat?.data?.pending.isNotEmpty ?? false)
                 ModuleSection(
                   label: l.embassyToolPending,
@@ -466,18 +500,8 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
                     ],
                   ),
                 ),
-              ModuleSection(
-                label: l.embassyToolCatalog,
-                trailing: catalogReady
-                    ? Text(
-                        embassyText(
-                          context,
-                          '${tools.length} araç · ${services.length} servis',
-                          '${tools.length} tools · ${services.length} services',
-                        ),
-                        style: context.type.small,
-                      )
-                    : null,
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.x20),
                 child: cat == null
                     ? const ModuleStateView(
                         kind: ModuleStateKind.loading,
@@ -500,10 +524,16 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
                                   Semantics(
                                     liveRegion: true,
                                     child: Text(
-                                      l.embassyToolResults(
-                                        filtered.length,
-                                        tools.length,
-                                      ),
+                                      hasFilters
+                                          ? l.embassyToolResults(
+                                              filtered.length,
+                                              tools.length,
+                                            )
+                                          : embassyText(
+                                              context,
+                                              '${tools.length} araç · ${services.length} servis',
+                                              '${tools.length} tools · ${services.length} services',
+                                            ),
                                       style: context.type.small,
                                     ),
                                   ),

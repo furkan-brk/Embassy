@@ -25,9 +25,13 @@ import 'node_table.dart';
 class NodeToolLinksSection extends StatefulWidget {
   const NodeToolLinksSection({
     super.key,
+    required this.formOpen,
     this.onTool,
     this.knowsTool,
   });
+
+  /// Propose form toggle, owned by the page header button.
+  final ValueNotifier<bool> formOpen;
 
   /// A scoped tool name was tapped (filters the catalogue).
   final ValueChanged<String>? onTool;
@@ -142,6 +146,7 @@ class _NodeToolLinksSectionState extends State<NodeToolLinksSection> {
         _capabilities = null;
         _proposePeer.clear();
         _proposeTools.clear();
+        widget.formOpen.value = false;
         _linksNotice = (res.data?.pending ?? false)
             ? l.embassyPendingOnChain
             : l.embassyLinkSent;
@@ -237,6 +242,10 @@ class _NodeToolLinksSectionState extends State<NodeToolLinksSection> {
     final l = context.l10n;
     return ModuleSection(
       label: l.embassyProposeTitle,
+      trailing: TextLinkButton(
+        label: embassyText(context, 'Kapat', 'Close'),
+        onPressed: () => widget.formOpen.value = false,
+      ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),
         child: Column(
@@ -438,7 +447,12 @@ class _NodeToolLinksSectionState extends State<NodeToolLinksSection> {
                         isLoading: busy,
                         onPressed: busy ? null : () => _actOnLink(link, a),
                       )
-                    else if (a == LinkAction.reject || a == LinkAction.revoke)
+                    else if (a == LinkAction.revoke)
+                      TextLinkButton(
+                        label: nodeLinkActionLabel(context, a),
+                        onPressed: busy ? null : () => _actOnLink(link, a),
+                      )
+                    else if (a == LinkAction.reject)
                       DestructiveButton(
                         label: nodeLinkActionLabel(context, a),
                         isLoading: busy,
@@ -470,7 +484,14 @@ class _NodeToolLinksSectionState extends State<NodeToolLinksSection> {
     final self = view?.self ?? '';
     return SliverMainAxisGroup(
       slivers: [
-        if (isOperator) SliverToBoxAdapter(child: _proposeSection(context)),
+        if (isOperator)
+          SliverToBoxAdapter(
+            child: ValueListenableBuilder<bool>(
+              valueListenable: widget.formOpen,
+              builder: (context, open, _) =>
+                  open ? _proposeSection(context) : const SizedBox.shrink(),
+            ),
+          ),
         SliverToBoxAdapter(
           child: ModuleSection(
             label: l.embassyLjTabLinks,

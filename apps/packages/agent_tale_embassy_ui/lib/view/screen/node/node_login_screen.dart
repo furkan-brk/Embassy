@@ -123,6 +123,11 @@ class _NodeLoginScreenState extends State<NodeLoginScreen> {
       child: AuthCardFrame(
         contentAlignment: CrossAxisAlignment.start,
         children: [
+          const BrandWordmark(
+            product: BrandProduct.embassyTail,
+            showMark: true,
+          ),
+          const Gap(AppSpacing.x24),
           Text(l.embassyNodeLoginEyebrow, style: context.type.eyebrow),
           const Gap(AppSpacing.x8),
           Text(l.embassyNodeLoginTitle, style: context.type.h2),

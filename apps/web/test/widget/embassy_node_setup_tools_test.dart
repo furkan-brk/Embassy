@@ -369,14 +369,14 @@ void main() {
       const NodeToolsScreen(),
       roles: const {NodeRole.operator},
     );
-    // Import form stays permanently visible without toggle/discover/close controls.
-    expect(find.text('Preview import'), findsOneWidget);
+    // The page opens on the catalogue; the import form waits for its button.
+    expect(find.text('Preview import'), findsNothing);
     expect(find.text('Import OpenAPI'), findsNothing);
     expect(find.text('Discover in network'), findsNothing);
     expect(find.text('Close'), findsNothing);
 
     expect(find.text('customer499'), findsNothing);
-    expect(find.text('500 / 500 tools'), findsOneWidget);
+    expect(find.text('500 tools · 1 services'), findsOneWidget);
     final searchField = find.descendant(
       of: find.byType(NodeSearchField),
       matching: find.byType(TextField),
@@ -390,7 +390,7 @@ void main() {
     expect(find.text('0 / 500 tools'), findsOneWidget);
     await t.tap(find.text('Clear'));
     await t.pumpAndSettle();
-    expect(find.text('500 / 500 tools'), findsOneWidget);
+    expect(find.text('500 tools · 1 services'), findsOneWidget);
     expect(server.requests, hasLength(1));
   });
 
@@ -403,6 +403,8 @@ void main() {
       const NodeToolsScreen(),
       roles: const {NodeRole.operator},
     );
+    await t.tap(find.widgetWithText(PrimaryButton, 'Import a service'));
+    await t.pumpAndSettle();
     final specUrlField = find.byType(TextField).at(0);
     final baseUriField = find.byType(TextField).at(1);
     final pasteSpecField = find.byType(TextField).at(2);
@@ -415,7 +417,7 @@ void main() {
     expect(specUrlRect.top, closeTo(baseUriRect.top, 2));
     expect(find.text('Import OpenAPI'), findsNothing);
     expect(find.text('Discover in network'), findsNothing);
-    expect(find.text('Close'), findsNothing);
+    expect(find.text('Close'), findsOneWidget);
 
     await t.enterText(specUrlField, 'https://crm.local/openapi.json');
     await t.enterText(baseUriField, 'https://crm.local');
@@ -443,5 +445,6 @@ void main() {
       'classes': {'listOrders': 'internal'},
     });
     expect(find.text('1 tools imported.'), findsOneWidget);
+    expect(find.text('Preview import'), findsNothing);
   });
 }

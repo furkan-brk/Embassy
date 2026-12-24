@@ -49,12 +49,13 @@ func schemaGroups(t *testing.T) []docGroup {
 	for _, m := range migs {
 		body := m.SQL
 		fileTitle := map[int]string{
-			2: "Chain projection (0002, finalized read model)",
-			3: "Federation jobs and links (0003, adopted from AutoMigrate)",
-			5: "Federation messaging (0005, peer messages and pending terms)",
-			7: "Federation closeout (0007, cancellation requests)",
-			8: "Node directory (0008, finalized registry nodes)",
+			2:  "Chain projection (0002, finalized read model)",
+			3:  "Federation jobs and links (0003, adopted from AutoMigrate)",
+			5:  "Federation messaging (0005, peer messages and pending terms)",
+			7:  "Federation closeout (0007, cancellation requests)",
+			8:  "Node directory (0008, finalized registry nodes)",
 			15: "Notification read state (0015, per wallet)",
+			16: "Guild Master conversations (0016, per wallet)",
 		}[m.Version]
 		if fileTitle != "" {
 			groups = append(groups, docGroup{title: fileTitle})

@@ -27,6 +27,8 @@ dependencies:
   url_launcher: ^6.3.1
   agent_tale_core:
     path: ../agent_tale_core
+  agent_tale_guild_ui:
+    path: ../agent_tale_guild_ui
 
 dev_dependencies:
   flutter_test:

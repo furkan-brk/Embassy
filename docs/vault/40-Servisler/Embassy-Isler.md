@@ -16,7 +16,7 @@ etiketler: [servis, backend, federasyon, temporal, e9]
 
 Ortak Flutter ekranları `apps/packages/agent_tale_embassy_ui` paketindedir. Agent Tale kendi menüsünü korur. Bağımsız sürüm masaüstünde bölümleri solda gösterir. Terminalde her ek düğüm kendi cüzdan oturumunu ve olay akışını kullanır. [Çalıştırma ayarları](../../../dev/embassy/README.md).
 
-Rapor, kurum ve şablon adları kabuktaki `NodeNamesHost` ile bir kez yüklenir, ekranlar `NodeNames.of(context)` ile okur. Raporun çalıştırmadan teslimata yolu `reportPathSteps` ile tek yerde kurulur; Genel bakış ve çalıştırma ayrıntısı aynı adımları gösterir. Dungeon Master balonunu `NodeShell` çizer; `PageFloat` sayfaya balon için alt boşluk bıraktırır ve sabit alt çubuğun yüksekliğini kabuğa bildirir. Türkçe rol adları Sahip, Operatör, Yetkili ve Denetçi'dir. Demo adımları: [Demo provası](../../mimari/embassy/genel/DEMO_PROVA.md).
+Rapor, kurum ve şablon adları kabuktaki `NodeNamesHost` ile bir kez yüklenir, ekranlar `NodeNames.of(context)` ile okur. Raporun çalıştırmadan teslimata yolu `reportPathSteps` ile tek yerde kurulur; Genel bakış ve çalıştırma ayrıntısı aynı adımları gösterir. Dungeon Master balonunu `NodeShell` çizer; `PageFloat` sayfaya balon için alt boşluk bıraktırır ve sabit alt çubuğun yüksekliğini kabuğa bildirir. Türkçe rol adları Sahip, Operatör, Yetkili ve Denetçi'dir. Zamanlama UTC'dir; `nodeScheduleText` izleyenin yerel saatine çevirir. Demo adımları: [Demo provası](../../mimari/embassy/genel/DEMO_PROVA.md). Tasarım gerekçeleri: [Neden böyle?](../../mimari/embassy/genel/NEDEN_BOYLE.md).
 
 ## Düğüm paneli ve olaylar
 
@@ -27,6 +27,8 @@ Düğümde bağımsız panel `apps/embassy` ile derlenir. Cüzdan oturumu için 
 ## Düğüm ayarları
 
 `/settings` ve `/embassy/settings` aynı ekranı açar. `tab` değeri `model`, `data`, `notifications`, `identity`, `roles` veya `devices` olabilir. Dar alanda parametresiz adres bölüm listesini, geniş alanda dil modelini açar. Yetki yönetiminden dönüş `?tab=roles` bölümünedir.
+
+Bölümler `node_settings_rows.dart` satırlarıyla kurulur: solda ad ve açıklama, sağda 360 piksellik alan; dar ekranda alan adın altına iner. Bölüm başlığının altında çalışan model ve sağlık durumu yazar. Yeniden başlatma bekleyen alanın altında hâlâ kullanılan değer görünür.
 
 `NodeSettingsDraft` tek bölümün değişikliklerini tutar. Operator, `PUT /api/v1/settings` ile yalnız değişen alanları yazar. Owner yapılandırmayı okuyabilir. Düğüm yeniden başladığında `savedOverrides` diskte kalır. Panel bekleyen değişiklikleri bulmak için kayıtlı değerleri çalışan ayarlarla karşılaştırır. Kimlik, yetki ve cihaz işlemlerinin kendi istekleri ve onayları vardır.
 

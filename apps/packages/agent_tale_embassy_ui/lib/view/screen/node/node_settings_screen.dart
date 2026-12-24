@@ -12,9 +12,9 @@ import '../../node_routes.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_devices_widgets.dart';
 import '../../widget/node/node_registry_settings.dart';
-import '../../widget/node/node_role_labels.dart';
 import '../../widget/node/node_scope.dart';
 import '../../widget/node/node_settings_forms.dart';
+import '../../widget/node/node_settings_rows.dart';
 import '../../widget/node/node_settings_widgets.dart';
 
 class NodeSettingsScreen extends StatefulWidget {
@@ -32,12 +32,15 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
   NodeResult<NodeSettingsSnapshot>? _settings;
   NodeResult<NodeIdentitySummary>? _identity;
   NodeResult<List<NodeOfficerEntry>>? _officers;
+  NodeHealthState? _modelHealth;
   StreamSubscription<NodeEvent>? _events;
   StreamSubscription<void>? _reconnect;
   NodeSettingsGuard? _guard;
   Future<bool>? _dialog;
   int _identityRequest = 0, _officerRequest = 0;
   final _scroll = ScrollController();
+
+  static const _maxWidth = 960.0, _menuWidth = 168.0, _menuGap = AppSpacing.x48;
 
   bool get _canEdit =>
       NodeScope.of(context).session.roles.contains(NodeRole.operator);
@@ -56,6 +59,7 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
         .listen((_) => _refreshGovernance());
     _reconnect = stream.reconnected.listen((_) => _refreshGovernance());
     _loadIdentity();
+    _loadHealth();
     _openSection();
   }
 
@@ -176,6 +180,12 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
     if (_section == SettingsSection.roles) _loadOfficers();
   }
 
+  /// Only colours the "in use now" line, so a failure just leaves it out.
+  Future<void> _loadHealth() async {
+    final result = await NodeScope.of(context).session.api.health();
+    if (mounted) setState(() => _modelHealth = result.data?.components['llm']);
+  }
+
   Future<void> _loadIdentity() async {
     final id = ++_identityRequest;
     final result = await NodeScope.of(context).session.api.nodeIdentity();
@@ -218,44 +228,79 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final tab in SettingsSection.values) ...[
-          if (tab == SettingsSection.identity) const Gap(AppSpacing.x24),
-          ListRow(
-            key: ValueKey('settings-${tab.name}'),
-            selected: split && tab == _section,
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.x12,
-              vertical: AppSpacing.x16,
-            ),
-            onTap: () {
-              if (!split || tab != _section) _select(tab);
-            },
-            trailing: !split || tab == _section
-                ? LineIcon(LineIconGlyph.chevronRight, size: 16, color: c.textM)
-                : null,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _label(tab),
-                  style: context.type.body.copyWith(
-                    color: split && tab == _section ? c.primaryText : c.textH,
-                    fontWeight: split && tab == _section
-                        ? FontWeight.w700
-                        : FontWeight.w500,
-                  ),
+          if (tab == SettingsSection.identity) const Gap(AppSpacing.x20),
+          if (split)
+            Semantics(
+              button: true,
+              selected: tab == _section,
+              child: AppFocusRing(
+                key: ValueKey('settings-${tab.name}'),
+                radius: AppRadius.sm,
+                onTap: () {
+                  if (tab != _section) _select(tab);
+                },
+                // Fill the row so the whole line is the tap target.
+                child: Container(
+                  width: double.infinity,
+                  color: AppColors.transparent,
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.x10),
+                  child: _menuLabel(tab, selected: tab == _section),
                 ),
-                if (_settings?.data?.pending(tab) == true)
-                  Text(
-                    context.l10n.embassySettingsWaiting,
-                    style: context.type.small.copyWith(color: c.warning),
-                  ),
-              ],
+              ),
+            )
+          else
+            ListRow(
+              key: ValueKey('settings-${tab.name}'),
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.x16),
+              onTap: () => _select(tab),
+              trailing: LineIcon(
+                LineIconGlyph.chevronRight,
+                size: 16,
+                color: c.textM,
+              ),
+              child: _menuLabel(tab),
             ),
-          ),
         ],
       ],
     );
   }
+
+  Widget _menuLabel(SettingsSection tab, {bool? selected}) {
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          _label(tab),
+          style: context.type.body.copyWith(
+            color: switch (selected) {
+              true => c.primaryText,
+              false => c.textB,
+              null => c.textH,
+            },
+            fontWeight: switch (selected) {
+              true => FontWeight.w700,
+              false => FontWeight.w400,
+              null => FontWeight.w600,
+            },
+          ),
+        ),
+        if (_settings?.data?.pending(tab) == true)
+          Text(
+            context.l10n.embassySettingsWaiting,
+            style: context.type.small.copyWith(color: c.warning),
+          ),
+      ],
+    );
+  }
+
+  Widget? _refresh() => _section == SettingsSection.identity
+      ? NodeSettingAction(
+          label: context.l10n.embassyAppRefresh,
+          color: context.colors.textB,
+          onPressed: _loadIdentity,
+        )
+      : null;
 
   Widget _state(NodeError? error, VoidCallback retry) {
     final l = context.l10n;
@@ -302,16 +347,22 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
         );
       default:
         if (d == null) return _state(_settings?.error, _loadSettings);
-        return Column(
+        final theme = Theme.of(context);
+        final fill = theme.inputDecorationTheme.fillColor;
+        final disabledFill = context.colors.card2;
+        final form = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (!_canEdit)
-              InlineNote(l.embassySettingsReadOnlyOwner, tone: NoteTone.info),
-            NodeSettingsChanges(draft: d),
+            if (!_canEdit) ...[
+              NodeSettingNote(l.embassySettingsReadOnlyOwner),
+              const Gap(AppSpacing.x16),
+            ],
+            NodeSettingsStatus(draft: d),
             if (_section == SettingsSection.model)
               ModelSettingsForm(
                 draft: d,
                 enabled: _canEdit,
+                health: _modelHealth,
                 onTest: () => d.test(scope.session.api, l),
               )
             else if (_section == SettingsSection.data)
@@ -320,23 +371,71 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
               NotificationSettingsForm(draft: d, enabled: _canEdit),
           ],
         );
+        // Locked text fields get the same fill as a locked dropdown.
+        return Theme(
+          data: theme.copyWith(
+            inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+              fillColor: WidgetStateColor.resolveWith(
+                (states) => states.contains(WidgetState.disabled)
+                    ? disabledFill
+                    : fill ?? context.colors.card,
+              ),
+            ),
+          ),
+          child: form,
+        );
     }
   }
 
-  Widget _actions(NodeSettingsDraft d) {
+  Widget _actions(NodeSettingsDraft d, bool split) {
     final l = context.l10n;
-    return FormActionBar(
-      secondary: TextLinkButton(
-        label: l.embassySettingsReset,
-        onPressed: d.busy ? null : d.reset,
-      ),
-      primary: PrimaryButton(
-        label: l.embassySettingsSave,
-        icon: LineIconGlyph.save,
-        isLoading: d.saving,
-        onPressed: d.busy || (d.section == SettingsSection.model && d.blocked)
-            ? null
-            : () => _save(d),
+    final hint = Text(
+      l.embassySettingsUnsavedHint,
+      style: context.type.body.copyWith(color: context.colors.textM),
+    );
+    final buttons = Wrap(
+      alignment: WrapAlignment.end,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: AppSpacing.x12,
+      runSpacing: AppSpacing.x8,
+      children: [
+        TextLinkButton(
+          label: l.embassySettingsReset,
+          onPressed: d.busy ? null : d.reset,
+        ),
+        PrimaryButton(
+          label: l.embassySettingsSave,
+          isLoading: d.saving,
+          onPressed: d.busy || (d.section == SettingsSection.model && d.blocked)
+              ? null
+              : () => _save(d),
+        ),
+      ],
+    );
+    return Padding(
+      // Lines up with the open section, not with the menu beside it.
+      padding: EdgeInsets.only(left: split ? _menuWidth + _menuGap : 0),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.x12),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: context.colors.hairline)),
+        ),
+        child: split
+            ? Row(
+                children: [
+                  Expanded(child: hint),
+                  const Gap(AppSpacing.x16),
+                  buttons,
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  hint,
+                  const Gap(AppSpacing.x8),
+                  Align(alignment: Alignment.centerRight, child: buttons),
+                ],
+              ),
       ),
     );
   }
@@ -356,38 +455,53 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
             final back = !split && showDetail;
             return ModulePage(
               controller: _scroll,
+              maxWidth: _maxWidth,
               // Keep the scroll subtree mounted when a keystroke reveals the footer.
               footer: (_canEdit && d != null && d.dirty)
-                  ? _actions(d)
+                  ? _actions(d, split)
                   : const SizedBox.shrink(),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   ModulePageHeader(
-                    eyebrow: [
-                      name.isEmpty ? l.embassyNodeAppTitle : name,
-                      nodeRolesLabel(
-                        context,
-                        NodeScope.of(context).session.roles,
-                      ),
-                    ].join('  ·  '),
-                    title: l.embassySettingsTitle,
+                    eyebrow: '',
+                    title: back ? _label(_section) : l.embassySettingsTitle,
+                    titleStyle: back ? context.type.h2 : null,
+                    subtitle: back
+                        ? null
+                        : (name.isEmpty ? l.embassyNodeAppTitle : name),
+                    subtitleStyle: context.type.body.copyWith(
+                      color: context.colors.textM,
+                    ),
                     backLabel: back ? l.embassySettingsBackToSettings : null,
                     onBack: back ? () => _select(null) : null,
                   ),
-                  const Gap(AppSpacing.x24),
+                  Gap(split ? AppSpacing.x36 : AppSpacing.x20),
                   if (split)
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        SizedBox(width: 220, child: _menu(true)),
-                        const Gap(AppSpacing.x32),
-                        Expanded(child: _detail(d)),
+                        SizedBox(width: _menuWidth, child: _menu(true)),
+                        const Gap(_menuGap),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              NodeSettingsTitle(
+                                _label(_section),
+                                trailing: _refresh(),
+                              ),
+                              _detail(d),
+                            ],
+                          ),
+                        ),
                       ],
                     )
-                  else if (showDetail)
-                    _detail(d)
-                  else
+                  else if (showDetail) ...[
+                    _detail(d),
+                    if (_refresh() case final refresh?)
+                      Align(alignment: Alignment.centerLeft, child: refresh),
+                  ] else
                     _menu(false),
                 ],
               ),

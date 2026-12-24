@@ -139,7 +139,14 @@ void main() {
       requests.map((r) => r.url.path),
       containsAll(['/api/v1/runs', '/api/v1/assignments']),
     );
-    expect(find.text('Bu düğümde yerel çalıştırma kapalı'), findsOneWidget);
+    expect(
+      find.textContaining('Bu düğüm diğer düğümlerden rapor talep eder.'),
+      findsOneWidget,
+    );
+    // What this node never does takes no room.
+    expect(find.text('YEREL ÇALIŞTIRMA'), findsNothing);
+    expect(find.text('GÖREVLER'), findsNothing);
+    expect(find.byType(NodeAssignmentRow), findsNothing);
     expect(find.text('Teslimatları görüntüle'), findsOneWidget);
     expect(find.text('Tekrar dene'), findsNothing);
     expect(find.text('Henüz çalıştırma yok.'), findsNothing);
@@ -160,7 +167,7 @@ void main() {
     );
     expect(requests.single.url.path, '/api/v1/runs');
     expect(
-      find.text('Local execution is disabled on this node'),
+      find.textContaining('This node requests reports from other nodes.'),
       findsOneWidget,
     );
     expect(find.text('View deliveries'), findsNothing);
@@ -177,7 +184,10 @@ void main() {
     });
     // Both the local runs and the remote jobs section report the outage.
     expect(find.textContaining('503'), findsWidgets);
-    expect(find.text('Local execution is disabled on this node'), findsNothing);
+    expect(
+      find.textContaining('This node requests reports from other nodes.'),
+      findsNothing,
+    );
   });
 
   test('run parsing: zero times are absent, trace and violations read', () {
@@ -301,6 +311,13 @@ void main() {
       expect(r.url.path, '/api/v1/runs/r1');
       return j(run('r1', detail: true));
     });
+    // Hashes and the tool trace open on demand.
+    expect(find.text('get_stock'), findsNothing);
+    expect(find.text('0x${'cd' * 32}'), findsNothing);
+    final technical = find.byTooltip('Expand · Technical details');
+    await t.ensureVisible(technical);
+    await t.tap(technical);
+    await t.pumpAndSettle();
     expect(find.text('get_stock'), findsOneWidget);
     expect(
       find.byWidgetPredicate(
@@ -310,6 +327,130 @@ void main() {
     );
     expect(find.text('forbidden_field at rows[3].phone'), findsOneWidget);
     expect(find.text('0x${'cd' * 32}'), findsOneWidget);
+  });
+
+  testWidgets('an assignment is one row; its limits open under Details',
+      (t) async {
+    await pump(
+      t,
+      const NodeRunsScreen(),
+      (r) async => j({
+        'executionEnabled': true,
+        'runs': [
+          run('0x1111aaaa')..['finishedAt'] = '2026-12-02T10:55:00Z',
+        ],
+        'assignments': [
+          {
+            'id': 7,
+            'agent_title': 'Stock agent',
+            'enabled': true,
+            'schedule': '0 8 * * *',
+            'agreement_id': _agreementId,
+            'allow_list': ['get_stock'],
+            'max_turns': 8,
+            'prompt': 'Read the stock.',
+            'prompt_version': 3,
+          },
+        ],
+      }),
+    );
+    expect(find.widgetWithText(PrimaryButton, 'Run now'), findsOneWidget);
+    expect(find.textContaining('0 8 * * *'), findsNothing);
+    expect(find.textContaining('Every day'), findsOneWidget);
+    // 24 h 55 min, not 89700 s.
+    expect(find.textContaining('24 h 55 min'), findsOneWidget);
+    expect(find.text('Read the stock.'), findsNothing);
+    await t.tap(find.text('Details'));
+    await t.pumpAndSettle();
+    expect(find.text('Read the stock.'), findsOneWidget);
+    expect(find.text('8 turns'), findsOneWidget);
+    await t.tap(find.text('Hide details'));
+    await t.pumpAndSettle();
+    expect(find.text('Read the stock.'), findsNothing);
+  });
+
+  testWidgets('schedules read in the viewer’s zone, durations in words',
+      (t) async {
+    late BuildContext context;
+    await pump(
+      t,
+      Builder(
+        builder: (c) {
+          context = c;
+          return const SizedBox.shrink();
+        },
+      ),
+      (_) async => j({}),
+      locale: const Locale('tr'),
+    );
+    String at(String cron, {int hours = 3}) =>
+        nodeScheduleText(context, cron, offset: Duration(hours: hours));
+    expect(at('0 8 * * *'), 'Her gün 11:00');
+    expect(at('30 22 * * *'), 'Her gün 01:30');
+    // 22:30 UTC on Monday is already Tuesday in Istanbul.
+    expect(at('30 22 * * 1'), 'Her Salı 01:30');
+    expect(at('0 1 * * 0', hours: -5), 'Her Cumartesi 20:00');
+    expect(at('0 6 * * 1-5'), 'Hafta içi her gün 09:00');
+    expect(at('0 6 * * 0,1'), 'Her Pazartesi, Pazar 09:00');
+    for (final raw in [
+      '*/15 * * * *',
+      '0 8 1 * *',
+      '0 8 * 1 *',
+      '0 8 * * MON',
+      '0 8 * * 5-1',
+      '61 8 * * *',
+      '@daily',
+    ]) {
+      expect(at(raw), '$raw · UTC', reason: raw);
+    }
+    String d(int s) => nodeDuration(context, Duration(seconds: s));
+    expect([
+      d(0),
+      d(42),
+      d(100),
+      d(120),
+      d(3600),
+      d(89700),
+    ], [
+      '0 sn',
+      '42 sn',
+      '1 dk 40 sn',
+      '2 dk',
+      '1 sa',
+      '24 sa 55 dk',
+    ]);
+    String name(String s) => reportFieldLabel(context, s);
+    expect(
+      [name('rapor_tarihi'), name('sku'), name('iadeSayisi'), name('onerilen')],
+      ['Rapor tarihi', 'SKU', 'İade sayisi', 'Onerilen'],
+    );
+  });
+
+  testWidgets('the report sits beside its path with readable names', (t) async {
+    const summary = '{"rapor_tarihi":"2026-12-23",'
+        '"kalemler":[{"sku":"SKU-401","onerilen":54}]}';
+    await pump(
+      t,
+      const NodeRunDetailScreen(id: 'r1'),
+      (r) async => j(
+        run('r1')
+          ..['format'] = 'json'
+          ..['summary'] = summary
+          ..['outputJson'] = summary,
+      ),
+      locale: const Locale('tr'),
+    );
+    expect(find.text('Rapor tarihi'), findsOneWidget);
+    expect(find.text('Onerilen'), findsOneWidget);
+    expect(find.text('rapor_tarihi'), findsNothing);
+    final path = find.text('Çalıştı');
+    final report = find.text('Rapor tarihi');
+    expect(t.getTopLeft(report).dx, greaterThan(t.getTopLeft(path).dx + 200));
+    t.view.physicalSize = const Size(375, 1200);
+    await t.pumpAndSettle();
+    expect(t.getTopLeft(report).dy, greaterThan(t.getTopLeft(path).dy));
+    expect(t.getTopLeft(report).dx, lessThan(60));
+    expect(t.takeException(), isNull);
   });
 
   test('runs route reads the assignment filter', () {
@@ -366,6 +507,9 @@ void main() {
     expect(find.text('Local agent'), findsWidgets);
     expect(find.text('Remote tool'), findsWidgets);
 
+    expect(find.byType(AppDropdown<String>), findsNothing);
+    await t.tap(find.text('Filter'));
+    await t.pumpAndSettle();
     await t.tap(find.byType(AppDropdown<String>).first);
     await t.pumpAndSettle();
     await t.tap(
@@ -376,6 +520,8 @@ void main() {
     );
     await t.pumpAndSettle();
     expect(ids(), ['job-5']);
+    // Filters in use cannot be hidden.
+    expect(find.text('Filter'), findsNothing);
 
     t.view.physicalSize = const Size(360, 800);
     await t.pumpAndSettle();

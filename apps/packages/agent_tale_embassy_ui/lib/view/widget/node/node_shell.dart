@@ -41,6 +41,12 @@ const kNodePages = [
   NodePage('/policies', {NodeRole.operator}),
   NodePage('/delivery', {NodeRole.operator, NodeRole.officer}),
   NodePage('/lore', {NodeRole.officer}),
+  NodePage('/guild-master', {
+    NodeRole.owner,
+    NodeRole.operator,
+    NodeRole.officer,
+    NodeRole.auditor,
+  }),
   NodePage('/terminal', {NodeRole.owner, NodeRole.operator}),
   NodePage('/audit', {
     NodeRole.owner,
@@ -65,6 +71,7 @@ String nodePageLabel(BuildContext context, String path) {
     '/links-jobs' => l.embassyNodeNavLinksJobs,
     '/policies' => l.embassyTabPolicies,
     '/lore' => 'Lore',
+    '/guild-master' => l.guildMasterTitle,
     '/terminal' => embassyText(context, 'Çoklu düğüm', 'Multi-node'),
     '/audit' => l.embassyNodeNavAudit,
     '/settings' => l.embassyNodeNavSettings,
@@ -234,7 +241,10 @@ class _NodeShellState extends State<NodeShell> {
                         child: Focus(focusNode: _chatFocus, child: chat!),
                       ),
                     ),
-                    if (!_chatOpen)
+                    // Guild Master has its own composer in that corner; the
+                    // top bar still opens the Dungeon Master there.
+                    if (!_chatOpen &&
+                        !widget.location.startsWith('/guild-master'))
                       ValueListenableBuilder<double>(
                         valueListenable: _footer,
                         builder: (context, footer, bubble) =>
@@ -509,7 +519,6 @@ class _NodeShellState extends State<NodeShell> {
     // changes the available width across the navigation breakpoint.
     final content = Expanded(key: const ValueKey('node-body'), child: body);
     if (!side) return Row(children: [content]);
-    const brand = 'Embassy';
     final groups = [
       ('', {'/dashboard': LineIconGlyph.grid}),
       (
@@ -528,6 +537,7 @@ class _NodeShellState extends State<NodeShell> {
           '/tools': LineIconGlyph.wrench,
           '/jobs': LineIconGlyph.playCircle,
           '/lore': LineIconGlyph.book,
+          '/guild-master': LineIconGlyph.master,
         }
       ),
       (
@@ -562,19 +572,17 @@ class _NodeShellState extends State<NodeShell> {
                   child: AppFocusRing(
                     radius: AppRadius.sm,
                     onTap: () => context.goNode(homeTarget),
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.x4),
-                      child: Row(
-                        children: [
-                          LineIcon(LineIconGlyph.shield, color: c.primary),
-                          const Gap(AppSpacing.x12),
-                          Flexible(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(brand, style: context.type.h3),
-                            ),
+                    child: const Padding(
+                      padding: EdgeInsets.all(AppSpacing.x4),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: BrandWordmark(
+                            product: BrandProduct.embassyTail,
+                            showMark: true,
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
