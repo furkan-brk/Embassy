@@ -36,12 +36,43 @@ class DeliveryStep {
 
 /// Vertical path of steps joined by a hairline.
 class DeliveryPath extends StatelessWidget {
-  const DeliveryPath({super.key, required this.steps});
+  const DeliveryPath({super.key, required this.steps, this.compact = false});
   final List<DeliveryStep> steps;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final iconSize = compact ? _iconCompact : _icon;
+    final horizontal = compact && steps.length >= 2 && steps.length <= 4;
+    if (horizontal) {
+      final children = [
+        for (final step in steps)
+          if (step.child != null) step.child!,
+      ];
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, step) in steps.indexed) ...[
+                  if (i > 0) const Gap(AppSpacing.x12),
+                  Expanded(
+                    child: _stepCard(context, step, i, iconSize),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          for (final child in children) ...[
+            const Gap(AppSpacing.x16),
+            child,
+          ],
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -50,20 +81,22 @@ class DeliveryPath extends StatelessWidget {
             children: [
               if (i < steps.length - 1)
                 Positioned(
-                  left: _icon / 2 - 0.5,
-                  top: _icon + AppSpacing.x4,
+                  left: iconSize / 2 - 0.5,
+                  top: iconSize + AppSpacing.x4,
                   bottom: AppSpacing.x4,
                   child: VerticalDivider(width: 1, color: c.border),
                 ),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _marker(c, step.state),
-                  const Gap(AppSpacing.x16),
+                  _marker(c, step.state, iconSize),
+                  Gap(compact ? AppSpacing.x12 : AppSpacing.x16),
                   Expanded(
                     child: Padding(
                       padding: EdgeInsets.only(
-                        bottom: i < steps.length - 1 ? AppSpacing.x20 : 0,
+                        bottom: i < steps.length - 1
+                            ? (compact ? AppSpacing.x10 : AppSpacing.x20)
+                            : 0,
                       ),
                       child: _body(context, step),
                     ),
@@ -77,6 +110,7 @@ class DeliveryPath extends StatelessWidget {
   }
 
   static const _icon = 22.0;
+  static const _iconCompact = 18.0;
 
   static Color _color(AppColors c, DeliveryStepState state) => switch (state) {
         DeliveryStepState.done => c.success,
@@ -84,42 +118,114 @@ class DeliveryPath extends StatelessWidget {
         DeliveryStepState.waiting => c.textM,
       };
 
-  Widget _marker(AppColors c, DeliveryStepState state) => ExcludeSemantics(
+  Widget _marker(AppColors c, DeliveryStepState state, double size) =>
+      ExcludeSemantics(
         child: LineIcon(
           switch (state) {
             DeliveryStepState.done => LineIconGlyph.checkCircle,
             DeliveryStepState.problem => LineIconGlyph.alertCircle,
             DeliveryStepState.waiting => LineIconGlyph.clock,
           },
-          size: _icon,
+          size: size,
           color: _color(c, state),
         ),
       );
 
-  Widget _body(BuildContext context, DeliveryStep step) {
+  Widget _stepCard(
+    BuildContext context,
+    DeliveryStep step,
+    int index,
+    double iconSize,
+  ) {
     final c = context.colors;
+    final titleStyle = context.type.body.copyWith(
+      color: c.textH,
+      fontWeight: FontWeight.w600,
+    );
+    final detail = step.detail.isNotEmpty
+        ? step.detail
+        : step.tx.isNotEmpty
+            ? ''
+            : switch (step.state) {
+                DeliveryStepState.done =>
+                  embassyText(context, 'Tamamlandı', 'Completed'),
+                DeliveryStepState.waiting =>
+                  embassyText(context, 'Bekliyor', 'Pending'),
+                DeliveryStepState.problem =>
+                  embassyText(context, 'Sorun', 'Issue'),
+              };
+    final detailStyle = context.type.small.copyWith(
+      color: step.state == DeliveryStepState.problem ? c.error : c.textM,
+    );
+    return Container(
+      key: ValueKey('delivery-step-card-$index'),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.x16,
+        vertical: AppSpacing.x14,
+      ),
+      decoration: BoxDecoration(
+        color: c.elevated,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: c.hairline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.x2),
+                child: _marker(c, step.state, iconSize),
+              ),
+              const Gap(AppSpacing.x8),
+              Expanded(child: Text(step.title, style: titleStyle)),
+            ],
+          ),
+          if (detail.isNotEmpty || step.tx.isNotEmpty) ...[
+            const Gap(AppSpacing.x6),
+            Padding(
+              padding: const EdgeInsets.only(left: AppSpacing.x26),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (detail.isNotEmpty) Text(detail, style: detailStyle),
+                  if (step.tx.isNotEmpty) NodeAgreementTxLink(txHash: step.tx),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _body(
+    BuildContext context,
+    DeliveryStep step, {
+    bool includeChild = true,
+  }) {
+    final c = context.colors;
+    final titleStyle =
+        context.type.body.copyWith(color: c.textH, fontWeight: FontWeight.w600);
+    final detailStyle =
+        (compact ? context.type.small : context.type.body).copyWith(
+      color: step.state == DeliveryStepState.problem ? c.error : c.textM,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          step.title,
-          style: context.type.body
-              .copyWith(color: c.textH, fontWeight: FontWeight.w600),
-        ),
-        if (step.detail.isNotEmpty)
-          Text(
-            step.detail,
-            style: context.type.body.copyWith(
-              color:
-                  step.state == DeliveryStepState.problem ? c.error : c.textM,
-            ),
-          ),
+        Text(step.title, style: titleStyle),
+        if (step.detail.isNotEmpty) Text(step.detail, style: detailStyle),
         if (step.tx.isNotEmpty)
           Align(
             alignment: Alignment.centerLeft,
             child: NodeAgreementTxLink(txHash: step.tx),
           ),
-        if (step.child != null) ...[const Gap(AppSpacing.x12), step.child!],
+        if (includeChild && step.child != null) ...[
+          Gap(compact ? AppSpacing.x8 : AppSpacing.x12),
+          step.child!,
+        ],
       ],
     );
   }
@@ -136,6 +242,7 @@ class DeliveryReader extends StatelessWidget {
     this.report,
     this.backLabel,
     this.onBack,
+    this.compact = false,
   });
 
   final DeliveryItem item;
@@ -148,6 +255,7 @@ class DeliveryReader extends StatelessWidget {
   final Widget? report;
   final String? backLabel;
   final VoidCallback? onBack;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -158,37 +266,59 @@ class DeliveryReader extends StatelessWidget {
     final stamp = item.date == null
         ? ''
         : ' · ${deliveryTime(context, item.date, full: true)}';
+    final subtitle = peer.isEmpty
+        ? null
+        : inbound == null
+            ? embassyText(context, 'Alıcı $peer', 'To $peer') + stamp
+            : context.l10n.embassyInbSender(peer) + stamp;
+    final pill = inbound == null
+        ? NodeOutboxStatePill(item.outbound!)
+        : NodeInboundStatePill(inbound);
+    final sectionGap = compact ? AppSpacing.x20 : AppSpacing.x28;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ModulePageHeader(
-          backLabel: backLabel,
-          onBack: onBack,
-          eyebrow: '',
-          title: item.title(context),
-          subtitle: peer.isEmpty
-              ? null
-              : inbound == null
-                  ? embassyText(context, 'Alıcı $peer', 'To $peer') + stamp
-                  : context.l10n.embassyInbSender(peer) + stamp,
-          subtitleStyle: context.type.small,
-        ),
-        const Gap(AppSpacing.x8),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: inbound == null
-              ? NodeOutboxStatePill(item.outbound!)
-              : NodeInboundStatePill(inbound),
-        ),
+        if (compact && backLabel == null) ...[
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  item.title(context),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.type.h2,
+                ),
+              ),
+              const Gap(AppSpacing.x12),
+              pill,
+            ],
+          ),
+          if (subtitle != null) ...[
+            const Gap(AppSpacing.x4),
+            Text(subtitle, style: context.type.small),
+          ],
+        ] else ...[
+          ModulePageHeader(
+            backLabel: backLabel,
+            onBack: onBack,
+            eyebrow: '',
+            title: item.title(context),
+            subtitle: subtitle,
+            subtitleStyle: context.type.small,
+          ),
+          const Gap(AppSpacing.x8),
+          Align(alignment: Alignment.centerLeft, child: pill),
+        ],
         ...notes,
-        const Gap(AppSpacing.x28),
-        DeliveryPath(steps: steps),
-        if (report != null) ...[const Gap(AppSpacing.x28), report!],
-        const Gap(AppSpacing.x28),
+        Gap(sectionGap),
+        DeliveryPath(steps: steps, compact: compact),
+        if (report != null) ...[Gap(sectionGap), report!],
+        Gap(sectionGap),
         const HairlineRule(),
         const Gap(AppSpacing.x16),
-        DeliveryFacts(facts),
-        const Gap(AppSpacing.x8),
+        DeliveryFacts(facts, compact: compact),
+        Gap(compact ? AppSpacing.x12 : AppSpacing.x8),
         DeliveryTechnicalDetails(rows: technical),
       ],
     );
@@ -197,20 +327,22 @@ class DeliveryReader extends StatelessWidget {
 
 /// Short facts side by side; two per row when narrow.
 class DeliveryFacts extends StatelessWidget {
-  const DeliveryFacts(this.facts, {super.key});
+  const DeliveryFacts(this.facts, {super.key, this.compact = false});
   final List<(String, String)> facts;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (context, box) {
           final room = box.maxWidth / MediaQuery.textScalerOf(context).scale(1);
-          final columns =
-              AppBreakpoints.isMobile(room) ? 2 : (room ~/ 190).clamp(2, 4);
-          final width =
-              (box.maxWidth - AppSpacing.x20 * (columns - 1)) / columns;
+          final gap = compact ? AppSpacing.x24 : AppSpacing.x20;
+          final columns = AppBreakpoints.isMobile(room)
+              ? 2
+              : (room ~/ (compact ? 150 : 190)).clamp(2, compact ? 5 : 4);
+          final width = (box.maxWidth - gap * (columns - 1)) / columns;
           return Wrap(
-            spacing: AppSpacing.x20,
-            runSpacing: AppSpacing.x16,
+            spacing: gap,
+            runSpacing: compact ? AppSpacing.x12 : AppSpacing.x16,
             children: [
               for (final (label, value) in facts)
                 SizedBox(
@@ -219,7 +351,7 @@ class DeliveryFacts extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(label, style: context.type.small),
-                      const Gap(AppSpacing.x2),
+                      const Gap(AppSpacing.x4),
                       Text(
                         value,
                         style: context.type.body.copyWith(
@@ -297,6 +429,7 @@ class DeliveryReport extends StatelessWidget {
     this.children = const [],
     this.content,
     this.pageSize = 40,
+    this.compact = false,
   });
   final List<Widget> actions;
 
@@ -304,12 +437,14 @@ class DeliveryReport extends StatelessWidget {
   final List<Widget> children;
   final NodeInboundDownload? content;
   final int pageSize;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final text = content?.formattedText;
     final format = content?.normalizedFormat ?? '';
     return NodePanel(
+      padding: compact ? AppSpacing.x18 : AppSpacing.x20,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -332,7 +467,7 @@ class DeliveryReport extends StatelessWidget {
             ],
           ),
           ...children,
-          if (text != null) ...[
+          if (text != null && text.isNotEmpty) ...[
             const Gap(AppSpacing.x12),
             NodeReportView(
               content: text,
@@ -355,11 +490,13 @@ class NodeOutboxDetail extends StatelessWidget {
     required this.canRetry,
     required this.retrying,
     required this.onRetry,
+    this.compact = false,
   });
   final DeliveryItem item;
   final bool canRetry;
   final bool retrying;
   final VoidCallback onRetry;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -377,6 +514,7 @@ class NodeOutboxDetail extends StatelessWidget {
           );
     return DeliveryReader(
       item: item,
+      compact: compact,
       steps: [
         DeliveryStep(
           message
