@@ -18,7 +18,6 @@ import 'screen/node/node_dashboard_screen.dart';
 import 'screen/node/node_delivery_screen.dart';
 import 'screen/node/node_guild_master_screen.dart';
 import 'screen/node/node_inbound_detail_screen.dart';
-import 'screen/node/node_links_jobs_screen.dart';
 import 'screen/node/node_login_screen.dart';
 import 'screen/node/node_lore_screen.dart';
 import 'screen/node/node_officers_screen.dart';
@@ -38,6 +37,9 @@ bool nodeRouteAllowed(String path, Set<NodeRole> roles) {
   if (path.startsWith('/setup')) return roles.contains(NodeRole.owner);
   if (path.startsWith('/officers')) {
     return roles.contains(NodeRole.owner) || roles.contains(NodeRole.operator);
+  }
+  if (path.startsWith('/approvals/')) {
+    return roles.contains(NodeRole.officer);
   }
   if (path.startsWith('/outbox') ||
       path.startsWith('/inbound') ||
@@ -89,6 +91,7 @@ Widget buildNodeScreen(NodeDestination destination, GoRouterState state) {
     NodeDestination.approvals => NodeApprovalsScreen(
         initialStatus: status,
         initialPage: page > 0 ? page : 1,
+        initialTab: tab == 'jobs' ? 1 : 0,
       ),
     NodeDestination.approval =>
       NodeApprovalDetailScreen(key: ValueKey(id), id: id),
@@ -124,7 +127,6 @@ Widget buildNodeScreen(NodeDestination destination, GoRouterState state) {
       ),
     NodeDestination.report =>
       NodeInboundDetailScreen(key: ValueKey(id), id: id),
-    NodeDestination.linksJobs => const NodeLinksJobsScreen(),
     NodeDestination.policies => const NodePoliciesScreen(),
     NodeDestination.settings => NodeSettingsScreen(tab: tab),
     NodeDestination.officers => const NodeOfficersScreen(),

@@ -206,8 +206,7 @@ Future<void> _frames(WidgetTester t) async {
 /// Opens the last folded "Technical details" section on screen.
 Future<void> _openTechnical(WidgetTester t) async {
   final toggle = find.byWidgetPredicate(
-    (w) =>
-        w is AppIconButton && w.tooltip.contains('Technical details'),
+    (w) => w is AppIconButton && w.tooltip.contains('Technical details'),
   );
   await t.ensureVisible(toggle.last);
   await t.tap(toggle.last);
@@ -449,6 +448,10 @@ void main() {
       );
       expect(
         nodeRedirect(signed({NodeRole.operator}), '/approvals'),
+        isNull,
+      );
+      expect(
+        nodeRedirect(signed({NodeRole.operator}), '/approvals/rep-1'),
         '/dashboard',
       );
       expect(

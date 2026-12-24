@@ -202,10 +202,10 @@ Future<({List<http.Request> requests, _FakeWallet wallet, NodeSession session})>
           events: events,
           child: withShell
               ? NodeShell(
-                  location: '/links-jobs',
-                  child: screen ?? const NodeLinksJobsScreen(),
+                  location: '/approvals',
+                  child: screen ?? const NodeApprovalsScreen(initialTab: 1),
                 )
-              : screen ?? const NodeLinksJobsScreen(),
+              : screen ?? const NodeApprovalsScreen(initialTab: 1),
         ),
       ),
     ),
@@ -306,12 +306,21 @@ void main() {
       // Tools (catalogue + tool links) opens read-only to the Officer.
       expect(nodeRouteAllowed('/tools', const {NodeRole.officer}), isTrue);
       expect(nodeRouteAllowed('/tools', const {NodeRole.auditor}), isFalse);
-      for (final path in ['/links-jobs', '/links']) {
+      for (final path in ['/approvals', '/links-jobs', '/links']) {
         expect(nodeRouteAllowed(path, const {NodeRole.operator}), isTrue);
         expect(nodeRouteAllowed(path, const {NodeRole.officer}), isTrue);
         expect(nodeRouteAllowed(path, const {NodeRole.owner}), isFalse);
         expect(nodeRouteAllowed(path, const {NodeRole.auditor}), isFalse);
       }
+      // Report approval details stay strictly Officer-only.
+      expect(
+        nodeRouteAllowed('/approvals/rep-1', const {NodeRole.officer}),
+        isTrue,
+      );
+      expect(
+        nodeRouteAllowed('/approvals/rep-1', const {NodeRole.operator}),
+        isFalse,
+      );
       // Policies is a dedicated Operator-only page.
       expect(nodeRouteAllowed('/policies', const {NodeRole.operator}), isTrue);
       expect(nodeRouteAllowed('/policies', const {NodeRole.officer}), isFalse);
@@ -330,7 +339,7 @@ void main() {
         ('/links-jobs', 'tools?tab=links'),
         ('/links-jobs?tab=links', 'tools?tab=links'),
         ('/links-jobs?tab=jobs', 'jobs?'),
-        ('/links-jobs?tab=inbox', 'linksJobs?tab=inbox'),
+        ('/links-jobs?tab=inbox', 'approvals?tab=jobs'),
         ('/links-jobs?tab=policies', 'policies?'),
         ('/policies', 'policies?'),
       ]) {
@@ -348,7 +357,7 @@ void main() {
     });
 
     testWidgets(
-        'clicking Job approvals in sidebar opens /links-jobs?tab=inbox and highlights it',
+        'unified Approvals sidebar item hosts Report and Job approvals while Policies stays standalone',
         (t) async {
       t.view.physicalSize = const Size(1440, 900);
       t.view.devicePixelRatio = 1;
@@ -390,23 +399,34 @@ void main() {
       );
       await _frames(t);
 
-      final navTile = find.widgetWithText(ListTile, 'İş onayları');
+      // Job approvals no longer has a separate sidebar entry; it lives under Approvals.
+      expect(find.widgetWithText(ListTile, 'İş onayları'), findsNothing);
+      final navTile = find.widgetWithText(ListTile, 'Onaylar');
       expect(navTile, findsOneWidget);
       await t.tap(navTile);
       await _frames(t);
 
       expect(
         router.routeInformationProvider.value.uri.toString(),
-        '/links-jobs?tab=inbox',
+        '/approvals',
       );
-      expect(find.byType(NodeLinksJobsScreen), findsOneWidget);
+      expect(find.byType(NodeApprovalsScreen), findsOneWidget);
       expect(t.widget<ListTile>(navTile).selected, isTrue);
       expect(
         t.widget<ListTile>(find.widgetWithText(ListTile, 'Araçlar')).selected,
         isFalse,
       );
-      // Policies is no longer an in-page tab under Job approvals; it has its own sidebar entry.
-      expect(find.byType(AppTabs), findsNothing);
+
+      // Switching to the Job approvals tab inside Approvals updates the URL & mounts the inbox.
+      await t.tap(find.text('İş onayları'));
+      await _frames(t);
+      expect(
+        router.routeInformationProvider.value.uri.toString(),
+        '/approvals?tab=jobs',
+      );
+      expect(find.byType(NodeJobApprovalsView), findsOneWidget);
+      expect(t.widget<ListTile>(navTile).selected, isTrue);
+
       final policiesTile = find.widgetWithText(ListTile, 'Politikalar');
       expect(policiesTile, findsOneWidget);
       await t.tap(policiesTile);

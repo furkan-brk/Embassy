@@ -846,6 +846,10 @@ void main() {
         );
         await t.pumpAndSettle();
 
+        // Detail preview card formats runs with `/` instead of a middot.
+        expect(find.text('3 / 8 used'), findsOneWidget);
+        expect(find.textContaining('· 3 used'), findsNothing);
+
         await t.tap(find.text('Propose agreement'));
         await t.pumpAndSettle();
 
@@ -886,6 +890,37 @@ void main() {
           0.0,
           reason: 'Step 2 should fit without scroll',
         );
+
+        // All 3 top-row Step 2 inputs share identical width & height.
+        final topFields = find.descendant(
+          of: find.byType(NodeProposeWizardContent),
+          matching: find.byType(AppTextField),
+        );
+        expect(topFields, findsNWidgets(3));
+        final r0 = t.getRect(topFields.at(0));
+        final r1 = t.getRect(topFields.at(1));
+        final r2 = t.getRect(topFields.at(2));
+        expect(r0.width, closeTo(r1.width, 1));
+        expect(r1.width, closeTo(r2.width, 1));
+        expect(r0.height, closeTo(r1.height, 0.5));
+        expect(r1.height, closeTo(r2.height, 0.5));
+
+        // Advanced egress fields pin their labels onto the border frame.
+        await t.tap(find.text('Advanced egress limits'));
+        await t.pumpAndSettle();
+        final allStep2Fields = find.descendant(
+          of: find.byType(NodeProposeWizardContent),
+          matching: find.byType(AppTextField),
+        );
+        expect(allStep2Fields, findsNWidgets(7));
+        for (var i = 3; i < 7; i++) {
+          expect(
+            t.widget<AppTextField>(allStep2Fields.at(i)).floatingLabelBehavior,
+            FloatingLabelBehavior.always,
+          );
+        }
+        await t.tap(find.text('Advanced egress limits'));
+        await t.pumpAndSettle();
 
         // Edit Maximum runs and verify value is preserved across Back → Next.
         final runsFields = find.byType(TextFormField);
