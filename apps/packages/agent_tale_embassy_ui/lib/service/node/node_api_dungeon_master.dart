@@ -1,8 +1,8 @@
 // Dungeon Master on the node (/api/v1/dungeon-master): conversations and projects
 // of the signed-in wallet, kept in the node's own database and answered by
 // the node's own model.
-import 'package:agent_tale_guild_ui/model/guild_session_model.dart';
-import 'package:agent_tale_guild_ui/model/guild_suggestion_model.dart';
+import 'package:agent_tale_core/dungeon_master/guild_session_model.dart';
+import 'package:agent_tale_core/dungeon_master/guild_suggestion_model.dart';
 
 import '../../model/node/node_models.dart';
 import 'node_api.dart';

@@ -23,8 +23,6 @@ dependencies:
     path: ../packages/agent_tale_embassy_ui
 
 dev_dependencies:
-  agent_tale_guild_ui:
-    path: ../packages/agent_tale_guild_ui
   go_router: ^14.2.0
   http: ^1.2.2
   flutter_test:

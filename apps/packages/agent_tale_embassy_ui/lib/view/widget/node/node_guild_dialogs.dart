@@ -1,6 +1,6 @@
 // Dungeon Master's small dialogs on the node: rename, project, move.
 import 'package:agent_tale_core/agent_tale_core.dart';
-import 'package:agent_tale_guild_ui/model/guild_session_model.dart';
+import 'package:agent_tale_core/dungeon_master/guild_session_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 

@@ -2,10 +2,10 @@
 // by the node's own model. The team is made of roles, not store agents, and
 // nothing here starts work on the node.
 import 'package:agent_tale_core/agent_tale_core.dart';
-import 'package:agent_tale_guild_ui/model/guild_session_exporter.dart';
-import 'package:agent_tale_guild_ui/model/guild_session_model.dart';
-import 'package:agent_tale_guild_ui/model/guild_suggestion_model.dart';
-import 'package:agent_tale_guild_ui/view/widget/guild/dungeon_master_parts.dart';
+import 'package:agent_tale_core/dungeon_master/dungeon_master_parts.dart';
+import 'package:agent_tale_core/dungeon_master/guild_session_exporter.dart';
+import 'package:agent_tale_core/dungeon_master/guild_session_model.dart';
+import 'package:agent_tale_core/dungeon_master/guild_suggestion_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
