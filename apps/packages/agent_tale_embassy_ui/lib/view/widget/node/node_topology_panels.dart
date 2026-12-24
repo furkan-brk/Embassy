@@ -91,7 +91,7 @@ class NodeTopologySidebar extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${graph.nodes.length}',
+                  graph.nodes.length.toString(),
                   style: context.type.monoSmall.copyWith(color: c.textM),
                 ),
                 if (onCollapse != null) ...[
