@@ -16,11 +16,9 @@ String maskNodeAddress(String value) {
 class NodeIdentityList extends StatefulWidget {
   const NodeIdentityList({super.key, required this.setup, required this.stack});
 
-  static ValueKey<String> revealToggleKey(String field) =>
-      ValueKey<String>('identity-reveal-$field');
+  static ValueKey<String> revealToggleKey(String field) => ValueKey<String>('identity-reveal-$field');
 
-  static ValueKey<String> copyKey(String field) =>
-      ValueKey<String>('identity-copy-$field');
+  static ValueKey<String> copyKey(String field) => ValueKey<String>('identity-copy-$field');
 
   final SetupStatus setup;
   final bool stack;
@@ -207,8 +205,7 @@ class _NodeIdentityListState extends State<NodeIdentityList> {
     final (stateLabel, stateColor, stateIcon) = _stateVisual(l, c);
     final wallets = <(String, String, String)>[
       ('operator', l.embassySetupOperator, widget.setup.operatorAddr),
-      if (widget.setup.ownerAddr.isNotEmpty)
-        ('owner', l.embassySetupOwner, widget.setup.ownerAddr),
+      if (widget.setup.ownerAddr.isNotEmpty) ('owner', l.embassySetupOwner, widget.setup.ownerAddr),
     ];
 
     return Column(
@@ -250,8 +247,10 @@ class _NodeIdentityListState extends State<NodeIdentityList> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Flexible(
-                      child: Text(l.embassySetupKeyVersion,
-                          style: context.type.small),
+                      child: Text(
+                        l.embassySetupKeyVersion,
+                        style: context.type.small,
+                      ),
                     ),
                     const Gap(AppSpacing.x8),
                     Text(
@@ -271,9 +270,7 @@ class _NodeIdentityListState extends State<NodeIdentityList> {
           builder: (context, constraints) {
             const gap = AppSpacing.x10;
             final cols = widget.stack || wallets.length <= 1 ? 1 : 2;
-            final itemWidth = cols == 1
-                ? constraints.maxWidth
-                : (constraints.maxWidth - gap) / 2;
+            final itemWidth = cols == 1 ? constraints.maxWidth : (constraints.maxWidth - gap) / 2;
             return Wrap(
               spacing: gap,
               runSpacing: gap,
