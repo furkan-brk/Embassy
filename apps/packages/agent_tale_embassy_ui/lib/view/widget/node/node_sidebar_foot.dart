@@ -115,6 +115,8 @@ class _NodeSidebarFootState extends State<NodeSidebarFoot> {
     return MenuAnchor(
       controller: _menu,
       childFocusNode: _profileFocus,
+      // Opens upwards from the foot, clear of the profile row.
+      alignmentOffset: const Offset(0, AppSpacing.x12),
       onOpen: () => setState(() => _open = true),
       onClose: () {
         if (mounted) setState(() => _open = false);

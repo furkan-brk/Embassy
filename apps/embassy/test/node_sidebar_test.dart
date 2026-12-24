@@ -121,6 +121,19 @@ void main() {
     await t.tap(find.text('0x49ba…f11d'));
     await t.pumpAndSettle();
     expect(find.text(_address), findsOneWidget);
+    // The menu opens above the profile and leaves it readable.
+    final signOut = find.ancestor(
+      of: find.text('Düğümden çık'),
+      matching: find.byType(ShellControl),
+    );
+    final face = find.ancestor(
+      of: find.text('0x49ba…f11d'),
+      matching: find.byType(ShellControl),
+    );
+    expect(
+      t.getRect(signOut).bottom + AppSpacing.x6,
+      lessThanOrEqualTo(t.getRect(face).top),
+    );
     await t.tap(find.text('Düğümden çık'));
     await t.pumpAndSettle();
     expect(session.signedIn, isFalse);
@@ -156,8 +169,25 @@ void main() {
     expect(t.getSize(find.byType(NodeSidebar)).width, AppSizing.navRail);
     expect(find.text('0x49ba…f11d'), findsNothing);
     expect(_settings, findsOneWidget);
-    // The waiting approvals stay visible as a badge.
-    expect(find.widgetWithText(ShellCountPill, '3'), findsOneWidget);
+    // Every page icon sits in the middle of the rail.
+    final icons = find.descendant(
+      of: find.descendant(
+        of: find.byType(NodeSidebar),
+        matching: find.byType(ListView),
+      ),
+      matching: find.byType(LineIcon),
+    );
+    expect(icons, findsWidgets);
+    for (final e in icons.evaluate()) {
+      expect(
+        t.getCenter(find.byElementPredicate((x) => x == e)).dx,
+        closeTo(AppSizing.navRail / 2, 0.5),
+      );
+    }
+    // The waiting approvals stay visible as a badge beside the icon.
+    final pill = find.widgetWithText(ShellCountPill, '3');
+    expect(pill, findsOneWidget);
+    expect(t.getCenter(pill).dx, greaterThan(AppSizing.navRail / 2 + 8));
 
     // A fresh app reads the stored choice.
     await _pump(t);

@@ -220,7 +220,7 @@ void main() {
     final node = _Node();
     await _pump(t, node);
     // The sidebar entry; the page's own composer replaces the bubble.
-    expect(find.widgetWithText(ListTile, 'Dungeon Master'), findsOneWidget);
+    expect(find.widgetWithText(ShellControl, 'Dungeon Master'), findsOneWidget);
     expect(find.byType(NodeChatBubble), findsNothing);
     expect(find.byTooltip('Dungeon Master'), findsOneWidget);
 
