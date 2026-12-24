@@ -245,6 +245,7 @@ class NodeSidebar extends StatelessWidget {
       builder: (context, s) => AnimatedContainer(
         duration: AppAnimations.hoverDuration,
         curve: AppAnimations.hoverCurve,
+        width: double.infinity,
         constraints: const BoxConstraints(minHeight: kShellRowHeight),
         padding: EdgeInsets.symmetric(
           horizontal: collapsed ? 0 : AppSpacing.x12,
@@ -266,7 +267,7 @@ class NodeSidebar extends StatelessWidget {
                     if (count != null)
                       Positioned(
                         top: 0,
-                        right: AppSpacing.x4,
+                        right: AppSpacing.x2,
                         child: ShellCountPill(text: count),
                       ),
                   ],
