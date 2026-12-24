@@ -202,10 +202,10 @@ Future<({List<http.Request> requests, _FakeWallet wallet, NodeSession session})>
           events: events,
           child: withShell
               ? NodeShell(
-                  location: '/links-jobs',
-                  child: screen ?? const NodeLinksJobsScreen(),
+                  location: '/approvals',
+                  child: screen ?? const NodeApprovalsScreen(initialTab: 1),
                 )
-              : screen ?? const NodeLinksJobsScreen(),
+              : screen ?? const NodeApprovalsScreen(initialTab: 1),
         ),
       ),
     ),
@@ -306,12 +306,21 @@ void main() {
       // Tools (catalogue + tool links) opens read-only to the Officer.
       expect(nodeRouteAllowed('/tools', const {NodeRole.officer}), isTrue);
       expect(nodeRouteAllowed('/tools', const {NodeRole.auditor}), isFalse);
-      for (final path in ['/links-jobs', '/links']) {
+      for (final path in ['/approvals', '/links-jobs', '/links']) {
         expect(nodeRouteAllowed(path, const {NodeRole.operator}), isTrue);
         expect(nodeRouteAllowed(path, const {NodeRole.officer}), isTrue);
         expect(nodeRouteAllowed(path, const {NodeRole.owner}), isFalse);
         expect(nodeRouteAllowed(path, const {NodeRole.auditor}), isFalse);
       }
+      // Report approval details stay strictly Officer-only.
+      expect(
+        nodeRouteAllowed('/approvals/rep-1', const {NodeRole.officer}),
+        isTrue,
+      );
+      expect(
+        nodeRouteAllowed('/approvals/rep-1', const {NodeRole.operator}),
+        isFalse,
+      );
       // Policies is a dedicated Operator-only page.
       expect(nodeRouteAllowed('/policies', const {NodeRole.operator}), isTrue);
       expect(nodeRouteAllowed('/policies', const {NodeRole.officer}), isFalse);
@@ -330,7 +339,7 @@ void main() {
         ('/links-jobs', 'tools?tab=links'),
         ('/links-jobs?tab=links', 'tools?tab=links'),
         ('/links-jobs?tab=jobs', 'jobs?'),
-        ('/links-jobs?tab=inbox', 'linksJobs?tab=inbox'),
+        ('/links-jobs?tab=inbox', 'approvals?tab=jobs'),
         ('/links-jobs?tab=policies', 'policies?'),
         ('/policies', 'policies?'),
       ]) {
@@ -348,7 +357,7 @@ void main() {
     });
 
     testWidgets(
-        'clicking Job approvals in sidebar opens /links-jobs?tab=inbox and highlights it',
+        'unified Approvals sidebar item hosts Report and Job approvals while Policies stays standalone',
         (t) async {
       t.view.physicalSize = const Size(1440, 900);
       t.view.devicePixelRatio = 1;
@@ -390,23 +399,34 @@ void main() {
       );
       await _frames(t);
 
-      final navTile = find.widgetWithText(ListTile, 'İş onayları');
+      // Job approvals no longer has a separate sidebar entry; it lives under Approvals.
+      expect(find.widgetWithText(ListTile, 'İş onayları'), findsNothing);
+      final navTile = find.widgetWithText(ListTile, 'Onaylar');
       expect(navTile, findsOneWidget);
       await t.tap(navTile);
       await _frames(t);
 
       expect(
         router.routeInformationProvider.value.uri.toString(),
-        '/links-jobs?tab=inbox',
+        '/approvals',
       );
-      expect(find.byType(NodeLinksJobsScreen), findsOneWidget);
+      expect(find.byType(NodeApprovalsScreen), findsOneWidget);
       expect(t.widget<ListTile>(navTile).selected, isTrue);
       expect(
         t.widget<ListTile>(find.widgetWithText(ListTile, 'Araçlar')).selected,
         isFalse,
       );
-      // Policies is no longer an in-page tab under Job approvals; it has its own sidebar entry.
-      expect(find.byType(AppTabs), findsNothing);
+
+      // Switching to the Job approvals tab inside Approvals updates the URL & mounts the inbox.
+      await t.tap(find.text('İş onayları'));
+      await _frames(t);
+      expect(
+        router.routeInformationProvider.value.uri.toString(),
+        '/approvals?tab=jobs',
+      );
+      expect(find.byType(NodeJobApprovalsView), findsOneWidget);
+      expect(t.widget<ListTile>(navTile).selected, isTrue);
+
       final policiesTile = find.widgetWithText(ListTile, 'Politikalar');
       expect(policiesTile, findsOneWidget);
       await t.tap(policiesTile);
@@ -846,11 +866,31 @@ void main() {
       final peerRect = t.getRect(find.byType(EmbassyField).at(0));
       final toolRect = t.getRect(find.byType(EmbassyField).at(1));
       final modeRect = t.getRect(find.byType(EmbassyDropdown<String>));
-      expect(peerRect.width, lessThanOrEqualTo(240));
-      expect(toolRect.width, lessThanOrEqualTo(220));
-      expect(modeRect.width, lessThanOrEqualTo(210));
+      expect(peerRect.width, lessThanOrEqualTo(220));
+      expect(peerRect.width, closeTo(toolRect.width, 0.5));
+      expect(toolRect.width, closeTo(modeRect.width, 0.5));
       expect(peerRect.center.dy, closeTo(toolRect.center.dy, 2));
       expect(peerRect.center.dy, closeTo(modeRect.center.dy, 2));
+      final headerRefresh = find.descendant(
+        of: find.byType(ModulePageHeader),
+        matching: find.widgetWithText(TextLinkButton, 'Refresh'),
+      );
+      expect(headerRefresh, findsOneWidget);
+      expect(
+        t.widget<TextLinkButton>(headerRefresh).icon,
+        LineIconGlyph.refresh,
+      );
+      final getsBefore = app.requests
+          .where((r) => r.method == 'GET' && r.url.path == '/api/v1/policies')
+          .length;
+      await t.tap(headerRefresh);
+      await _frames(t);
+      expect(
+        app.requests
+            .where((r) => r.method == 'GET' && r.url.path == '/api/v1/policies')
+            .length,
+        getsBefore + 1,
+      );
       await t.tap(find.text('tools/echo'));
       await _frames(t);
       await t.tap(find.text('Save rule'));
@@ -900,6 +940,45 @@ void main() {
       expect(find.textContaining('Warehouse B'), findsWidgets);
       expect(find.text('wms/stock_read'), findsOneWidget);
       expect(find.text('erp/sku_lookup'), findsOneWidget);
+
+      // Refresh sits in the page header next to Propose a link with refresh icon.
+      final headerRefresh = find.descendant(
+        of: find.byType(ModulePageHeader),
+        matching: find.widgetWithText(TextLinkButton, 'Refresh'),
+      );
+      expect(headerRefresh, findsOneWidget);
+      expect(
+        t.widget<TextLinkButton>(headerRefresh).icon,
+        LineIconGlyph.refresh,
+      );
+      final linksCtaRect = t.getRect(
+        find.descendant(
+          of: find.byType(ModulePageHeader),
+          matching: find.byType(PrimaryButton),
+        ),
+      );
+      final linksRefreshRect = t.getRect(headerRefresh);
+      final loadsBeforeRefresh = linkLoads;
+      await t.tap(headerRefresh);
+      await _frames(t);
+      expect(linkLoads, loadsBeforeRefresh + 1);
+
+      // Switching to Catalogue keeps the primary CTA the exact same size and
+      // keeps Refresh at the same horizontal position.
+      await t.tap(find.text('Catalogue'));
+      await _frames(t);
+      final catalogCtaRect = t.getRect(
+        find.descendant(
+          of: find.byType(ModulePageHeader),
+          matching: find.byType(PrimaryButton),
+        ),
+      );
+      final catalogRefreshRect = t.getRect(headerRefresh);
+      expect(catalogCtaRect.width, closeTo(linksCtaRect.width, 0.5));
+      expect(catalogCtaRect.height, closeTo(linksCtaRect.height, 0.5));
+      expect(catalogRefreshRect.left, closeTo(linksRefreshRect.left, 0.5));
+      await t.tap(find.text('Links'));
+      await _frames(t);
 
       // Removing a link is a quiet action behind a confirmation.
       expect(find.widgetWithText(TextLinkButton, 'Revoke'), findsOneWidget);

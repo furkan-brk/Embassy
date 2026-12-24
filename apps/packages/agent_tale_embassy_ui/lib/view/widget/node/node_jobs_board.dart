@@ -83,6 +83,7 @@ class NodeJobsBoard extends StatefulWidget {
     required this.showRemote,
     required this.formOpen,
     required this.onOpenRun,
+    this.refreshTrigger,
     this.assignments,
     this.filtered = false,
   });
@@ -97,6 +98,9 @@ class NodeJobsBoard extends StatefulWidget {
   /// Send form toggle, owned by the page header button.
   final ValueNotifier<bool> formOpen;
   final void Function(NodeRun) onOpenRun;
+
+  /// Optional refresh trigger, owned by the page header Refresh button.
+  final Listenable? refreshTrigger;
   final Widget? assignments;
 
   /// The page shows one assignment: remote jobs are hidden.
@@ -140,6 +144,25 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
   bool _dirtyLinks = false;
   bool _dirtyJobs = false;
 
+  void _onRefreshTrigger() {
+    if (_remote) _loadJobs();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.refreshTrigger?.addListener(_onRefreshTrigger);
+  }
+
+  @override
+  void didUpdateWidget(covariant NodeJobsBoard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshTrigger != widget.refreshTrigger) {
+      oldWidget.refreshTrigger?.removeListener(_onRefreshTrigger);
+      widget.refreshTrigger?.addListener(_onRefreshTrigger);
+    }
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -158,6 +181,7 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
 
   @override
   void dispose() {
+    widget.refreshTrigger?.removeListener(_onRefreshTrigger);
     _sub?.cancel();
     _reconnectSub?.cancel();
     _debounce?.cancel();
@@ -665,34 +689,30 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
         SliverToBoxAdapter(
           child: ModuleSection(
             label: t('İş geçmişi', 'Job history'),
-            trailing: Wrap(
-              spacing: AppSpacing.x12,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (ready && all.isNotEmpty)
-                  Text(
-                    shown.length == all.length
-                        ? '${all.length}'
-                        : '${shown.length} / ${all.length}',
-                    style: context.type.small,
-                  ),
-                if (ready && all.isNotEmpty && !filtering)
-                  Semantics(
-                    expanded: _filtersOpen,
-                    child: TextLinkButton(
-                      label: t('Filtrele', 'Filter'),
-                      icon: LineIconGlyph.filter,
-                      onPressed: () =>
-                          setState(() => _filtersOpen = !_filtersOpen),
-                    ),
-                  ),
-                if (remote)
-                  TextLinkButton(
-                    label: l.embassyAppRefresh,
-                    onPressed: _loadJobs,
-                  ),
-              ],
-            ),
+            trailing: ready && all.isNotEmpty
+                ? Wrap(
+                    spacing: AppSpacing.x12,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        shown.length == all.length
+                            ? '${all.length}'
+                            : '${shown.length} / ${all.length}',
+                        style: context.type.small,
+                      ),
+                      if (!filtering)
+                        Semantics(
+                          expanded: _filtersOpen,
+                          child: TextLinkButton(
+                            label: t('Filtrele', 'Filter'),
+                            icon: LineIconGlyph.filter,
+                            onPressed: () =>
+                                setState(() => _filtersOpen = !_filtersOpen),
+                          ),
+                        ),
+                    ],
+                  )
+                : null,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

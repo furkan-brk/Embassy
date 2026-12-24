@@ -402,6 +402,9 @@ void main() {
             expect(first.bottom, lessThan(t.getTopLeft(fields.at(1)).dy));
           }
           if (width >= 1024 && scale == 1) {
+            final format = t.getRect(find.byType(NodeSelect));
+            expect(format.height, kNodeFieldHeightCompact);
+            expect(format.center.dy, closeTo(verify.center.dy, 1));
             expect(verify.center.dy, closeTo(export.center.dy, 1));
             expect(first.top, t.getTopLeft(fields.at(2)).dy);
             expect(t.getTopLeft(fields.at(3)).dy, t.getTopLeft(fields.last).dy);

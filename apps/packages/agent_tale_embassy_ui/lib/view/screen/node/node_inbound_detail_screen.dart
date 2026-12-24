@@ -334,6 +334,7 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
     return _frame(
       child: DeliveryReader(
         item: DeliveryItem.received(r),
+        compact: widget.embedded,
         backLabel: widget.embedded ? null : l.embassyInbBackToList,
         onBack: () => context.backToNodeList('/inbound', const ['status']),
         notes: [
@@ -395,16 +396,21 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
           child: Text(text, style: context.type.small),
         );
     if (!isOfficer) {
-      return DeliveryReport(children: [small(l.embassyInbDownloadOfficerOnly)]);
+      return DeliveryReport(
+        compact: widget.embedded,
+        children: [small(l.embassyInbDownloadOfficerOnly)],
+      );
     }
     if (!r.canDownload) {
       return DeliveryReport(
+        compact: widget.embedded,
         children: [small(l.embassyInbDownloadVerifiedOnly)],
       );
     }
     // Lore must be allowed on the agreement before a report can be added.
     final loreOff = _agreementLoreEnabled == false && !r.inLore;
     return DeliveryReport(
+      compact: widget.embedded,
       pageSize: widget.contentPageSize,
       content: _content,
       actions: [
@@ -446,33 +452,44 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
 
   Widget _disputeForm(NodeInboundReport r) {
     final l = context.l10n;
+    final field = AppTextField(
+      controller: _reason,
+      label: l.embassyInbDisputeReasonLabel,
+      errorText: _reasonHint.isEmpty ? null : _reasonHint,
+      dense: widget.embedded,
+      maxLines: widget.embedded ? 1 : 3,
+      minLines: 1,
+      enabled: !_disputing,
+      onChanged: (_) {
+        if (_reasonHint.isNotEmpty) setState(() => _reasonHint = '');
+      },
+    );
+    final button = DestructiveButton(
+      label: l.embassyInbDisputeCta,
+      size: widget.embedded ? AppButtonSize.compact : AppButtonSize.normal,
+      isLoading: _disputing,
+      onPressed: _disputing ? null : _dispute,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (r.receiptTx.isEmpty) ...[
           Text(l.embassyInbDisputeReceiptHint, style: context.type.small),
-          const Gap(AppSpacing.x8),
+          const Gap(AppSpacing.x6),
         ],
-        AppTextField(
-          controller: _reason,
-          label: l.embassyInbDisputeReasonLabel,
-          errorText: _reasonHint.isEmpty ? null : _reasonHint,
-          maxLines: 3,
-          minLines: 1,
-          enabled: !_disputing,
-          onChanged: (_) {
-            if (_reasonHint.isNotEmpty) setState(() => _reasonHint = '');
-          },
-        ),
-        const Gap(AppSpacing.x12),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: DestructiveButton(
-            label: l.embassyInbDisputeCta,
-            isLoading: _disputing,
-            onPressed: _disputing ? null : _dispute,
-          ),
-        ),
+        if (widget.embedded)
+          Row(
+            children: [
+              Expanded(child: field),
+              const Gap(AppSpacing.x10),
+              button,
+            ],
+          )
+        else ...[
+          field,
+          const Gap(AppSpacing.x12),
+          Align(alignment: Alignment.centerLeft, child: button),
+        ],
       ],
     );
   }

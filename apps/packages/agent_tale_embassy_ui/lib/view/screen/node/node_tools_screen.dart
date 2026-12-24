@@ -66,6 +66,7 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
   bool _importing = false;
   bool _importOpen = false;
   final _linkFormOpen = ValueNotifier<bool>(false);
+  final _linksRefresh = ValueNotifier<int>(0);
 
   @override
   void didChangeDependencies() {
@@ -87,6 +88,7 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
       c.dispose();
     }
     _linkFormOpen.dispose();
+    _linksRefresh.dispose();
     super.dispose();
   }
 
@@ -321,6 +323,30 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
     );
   }
 
+  Widget _primaryAction(BuildContext context) {
+    final l = context.l10n;
+    // Keep both tab CTAs the same width so switching tabs never shifts the
+    // Refresh link or changes the primary button size.
+    return IntrinsicWidth(
+      child: IndexedStack(
+        index: _tab,
+        sizing: StackFit.passthrough,
+        children: [
+          PrimaryButton(
+            label: l.embassyToolImport,
+            icon: LineIconGlyph.plus,
+            onPressed: () => setState(() => _importOpen = !_importOpen),
+          ),
+          PrimaryButton(
+            label: l.embassyProposeTitle,
+            icon: LineIconGlyph.plus,
+            onPressed: () => _linkFormOpen.value = !_linkFormOpen.value,
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
@@ -373,6 +399,7 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
         slivers: [
           NodeToolLinksSection(
             formOpen: _linkFormOpen,
+            refreshTrigger: _linksRefresh,
             onTool: (scoped) {
               final name = known(scoped);
               if (name != null) _showTool(name);
@@ -388,12 +415,12 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
               title: l.embassyNodeNavTools,
               subtitle: l.embassyToolsLede,
               actions: [
-                if (isOperator)
-                  PrimaryButton(
-                    label: l.embassyProposeTitle,
-                    icon: LineIconGlyph.plus,
-                    onPressed: () => _linkFormOpen.value = !_linkFormOpen.value,
-                  ),
+                TextLinkButton(
+                  label: l.embassyAppRefresh,
+                  icon: LineIconGlyph.refresh,
+                  onPressed: () => _linksRefresh.value++,
+                ),
+                if (isOperator) _primaryAction(context),
               ],
             ),
             tabs,
@@ -454,13 +481,7 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
                     icon: LineIconGlyph.refresh,
                     onPressed: _load,
                   ),
-                  if (isOperator)
-                    PrimaryButton(
-                      label: l.embassyToolImport,
-                      icon: LineIconGlyph.plus,
-                      onPressed: () =>
-                          setState(() => _importOpen = !_importOpen),
-                    ),
+                  if (isOperator) _primaryAction(context),
                 ],
               ),
               tabs,

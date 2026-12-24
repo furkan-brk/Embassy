@@ -36,8 +36,7 @@ const kNodePages = [
     {NodeRole.operator, NodeRole.officer, NodeRole.auditor},
   ),
   NodePage('/jobs', {NodeRole.operator, NodeRole.officer, NodeRole.auditor}),
-  NodePage('/approvals', {NodeRole.officer}),
-  NodePage('/links-jobs', {NodeRole.operator, NodeRole.officer}),
+  NodePage('/approvals', {NodeRole.officer, NodeRole.operator}),
   NodePage('/policies', {NodeRole.operator}),
   NodePage('/delivery', {NodeRole.operator, NodeRole.officer}),
   NodePage('/lore', {NodeRole.officer}),
@@ -62,13 +61,12 @@ String nodePageLabel(BuildContext context, String path) {
   return switch (path) {
     '/dashboard' => l.embassyNodeNavDashboard,
     '/tools' => l.embassyNodeNavTools,
-    '/approvals' => l.embassyNodeNavApprovals,
+    '/approvals' => embassyText(context, 'Onaylar', 'Approvals'),
     '/agreements?tab=templates' => l.embassyAgrTabTemplates,
     '/agreements?tab=partners' => l.embassyAgrTabPartners,
     '/agreements' => l.embassyNodeNavAgreements,
     '/jobs' || '/runs' => l.embassyNodeNavRuns,
     '/delivery' => l.embassyNodeNavDelivery,
-    '/links-jobs' => l.embassyNodeNavLinksJobs,
     '/policies' => l.embassyTabPolicies,
     '/lore' => 'Lore',
     '/dungeon-master' => l.dungeonMasterTitle,
@@ -144,7 +142,7 @@ class _NodeShellState extends State<NodeShell> {
     final scope = NodeScope.of(context);
     final session = scope.session;
     final allowed = kNodePages
-        .firstWhere((p) => p.path == '/links-jobs')
+        .firstWhere((p) => p.path == '/approvals')
         .openFor(session.roles);
     final officer = session.roles.contains(NodeRole.officer);
     if (_session == session &&
@@ -313,7 +311,6 @@ class _NodeShellState extends State<NodeShell> {
           (p.path == '/delivery' &&
               (location.startsWith('/outbox') ||
                   location.startsWith('/inbound'))) ||
-          (p.path == '/links-jobs' && location.startsWith('/links')) ||
           (p.path == '/jobs' && location.startsWith('/runs')) ||
           (p.path == '/settings' && location.startsWith('/officers')),
     );
@@ -321,8 +318,10 @@ class _NodeShellState extends State<NodeShell> {
         Listenable.merge([s.pendingJobCount, s.pendingApprovalCount]);
     String? pendingLabel(String path) => pendingJobLabel(
           switch (path) {
-            '/links-jobs' => s.pendingJobCount.value,
-            '/approvals' => s.pendingApprovalCount.value,
+            '/approvals' => (s.roles.contains(NodeRole.officer)
+                    ? (s.pendingApprovalCount.value ?? 0)
+                    : 0) +
+                (s.pendingJobCount.value ?? 0),
             _ => null,
           },
         );
@@ -350,8 +349,7 @@ class _NodeShellState extends State<NodeShell> {
     bool visible(String path) =>
         (path != partners || canReadNodePeers(s.roles)) &&
         pages.any((p) => p.path == norm(path));
-    String navTarget(String path) =>
-        path == '/links-jobs' ? '/links-jobs?tab=inbox' : path;
+    String navTarget(String path) => path;
     final homeTarget = visible('/dashboard')
         ? '/dashboard'
         : (pages.isNotEmpty ? navTarget(pages.first.path) : '/dashboard');
@@ -527,7 +525,6 @@ class _NodeShellState extends State<NodeShell> {
           templates: LineIconGlyph.file,
           '/agreements': LineIconGlyph.receipt,
           '/approvals': LineIconGlyph.verified,
-          '/links-jobs': LineIconGlyph.checkCircle,
           '/delivery': LineIconGlyph.send,
         }
       ),

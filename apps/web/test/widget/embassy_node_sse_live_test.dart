@@ -536,6 +536,12 @@ void main() {
       );
 
       expect(find.text('Pending'), findsOneWidget);
+      final pairFields = find.byType(AppTextField);
+      expect(pairFields, findsNWidgets(2));
+      final firstFieldRect = t.getRect(pairFields.at(0));
+      final secondFieldRect = t.getRect(pairFields.at(1));
+      expect(firstFieldRect.width, closeTo(secondFieldRect.width, 0.5));
+      expect(firstFieldRect.height, closeTo(secondFieldRect.height, 0.5));
 
       trust = 'trusted';
       sse.add(utf8.encode(_sseFrame(id: '50', event: 'peer.status')));

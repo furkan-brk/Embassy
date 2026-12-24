@@ -146,10 +146,6 @@ class _NodePoliciesScreenState extends State<NodePoliciesScreen> {
         SliverToBoxAdapter(
           child: ModuleSection(
             label: l.embassyPolicyAddTitle,
-            trailing: TextLinkButton(
-              label: l.embassyAppRefresh,
-              onPressed: _loadingPolicies || _writing ? null : _loadPolicies,
-            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -161,13 +157,14 @@ class _NodePoliciesScreenState extends State<NodePoliciesScreen> {
                     double cap(double preferred) => mobile
                         ? box.maxWidth
                         : preferred.clamp(0, box.maxWidth);
+                    final fieldWidth = cap(220);
                     return Wrap(
                       spacing: AppSpacing.x12,
                       runSpacing: AppSpacing.x12,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         SizedBox(
-                          width: cap(240),
+                          width: fieldWidth,
                           child: EmbassyField(
                             controller: _policyPeer,
                             label: l.embassyPolicyPeerLabel,
@@ -176,7 +173,7 @@ class _NodePoliciesScreenState extends State<NodePoliciesScreen> {
                           ),
                         ),
                         SizedBox(
-                          width: cap(220),
+                          width: fieldWidth,
                           child: EmbassyField(
                             controller: _policyTool,
                             label: l.embassyPolicyToolLabel,
@@ -185,7 +182,7 @@ class _NodePoliciesScreenState extends State<NodePoliciesScreen> {
                           ),
                         ),
                         SizedBox(
-                          width: cap(210),
+                          width: fieldWidth,
                           child: EmbassyDropdown<String>(
                             label: l.embassyPolicyModeLabel,
                             value: _mode,
@@ -263,6 +260,13 @@ class _NodePoliciesScreenState extends State<NodePoliciesScreen> {
         eyebrow: l.embassyNodeAppTitle,
         title: l.embassyTabPolicies,
         subtitle: l.embassyPoliciesBlurb,
+        actions: [
+          TextLinkButton(
+            label: l.embassyAppRefresh,
+            icon: LineIconGlyph.refresh,
+            onPressed: _loadingPolicies || _writing ? null : _loadPolicies,
+          ),
+        ],
       ),
     );
   }

@@ -23,7 +23,6 @@ enum NodeDestination {
   delivery,
   inbound,
   report,
-  linksJobs,
   policies,
   jobs,
   settings,
@@ -59,7 +58,7 @@ List<GoRoute> nodeRoutes({
         '' || 'links' => '$prefix/tools?tab=links',
         'jobs' => '$prefix/jobs',
         'policies' => '$prefix/policies',
-        _ => null,
+        _ => '$prefix/approvals?tab=jobs',
       };
   GoRoute route(
     String path,
@@ -116,10 +115,10 @@ List<GoRoute> nodeRoutes({
     route('/inbound', NodeDestination.inbound, [
       route(':id', NodeDestination.report),
     ]),
-    // Tool links live on the Tools page, sent jobs on Jobs, and per-peer
-    // rules on Policies; the old Links & jobs addresses keep working.
-    route('/links-jobs', NodeDestination.linksJobs, const [], linksRedirect),
-    route('/links', NodeDestination.linksJobs, const [], linksRedirect),
+    // Tool links live on Tools, sent jobs on Jobs, policies on Policies, and
+    // inbound job approvals under Approvals; old links-jobs URLs redirect.
+    GoRoute(path: '$prefix/links-jobs', redirect: linksRedirect),
+    GoRoute(path: '$prefix/links', redirect: linksRedirect),
     route('/policies', NodeDestination.policies),
     route('/jobs', NodeDestination.jobs, [
       route(':id', NodeDestination.run),

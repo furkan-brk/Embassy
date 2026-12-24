@@ -244,28 +244,22 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
           ModuleSection(
             label: l.embassyPeerPair,
             topGap: AppSpacing.x16,
-            child: Wrap(
-              spacing: AppSpacing.x12,
-              runSpacing: AppSpacing.x8,
-              crossAxisAlignment: WrapCrossAlignment.end,
-              children: [
-                SizedBox(
-                  width: 380,
-                  child: AppTextField(
-                    controller: _wallet,
-                    label: l.embassyPeerWallet,
-                    dense: true,
-                  ),
-                ),
-                SizedBox(
-                  width: 300,
-                  child: AppTextField(
-                    controller: _endpoint,
-                    label: l.embassyPeerEndpoint,
-                    dense: true,
-                  ),
-                ),
-                PrimaryButton(
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final stacked = AppBreakpoints.isMobile(
+                  box.maxWidth / MediaQuery.textScalerOf(context).scale(1),
+                );
+                final walletField = AppTextField(
+                  controller: _wallet,
+                  label: l.embassyPeerWallet,
+                  dense: true,
+                );
+                final endpointField = AppTextField(
+                  controller: _endpoint,
+                  label: l.embassyPeerEndpoint,
+                  dense: true,
+                );
+                final pairButton = PrimaryButton(
                   label: l.embassyPeerPairThis,
                   isLoading: _busy.startsWith('pair:'),
                   onPressed: _busy.isNotEmpty
@@ -276,8 +270,29 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
                             _review(w, endpoint: _endpoint.text.trim());
                           }
                         },
-                ),
-              ],
+                );
+                if (stacked) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      walletField,
+                      const Gap(AppSpacing.x8),
+                      endpointField,
+                      const Gap(AppSpacing.x8),
+                      Align(alignment: Alignment.centerLeft, child: pairButton),
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: walletField),
+                    const Gap(AppSpacing.x12),
+                    Expanded(child: endpointField),
+                    const Gap(AppSpacing.x12),
+                    pairButton,
+                  ],
+                );
+              },
             ),
           ),
         ModuleSection(
