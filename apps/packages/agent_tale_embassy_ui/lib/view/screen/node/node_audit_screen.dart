@@ -17,6 +17,7 @@ import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_audit_list.dart';
 import '../../widget/node/node_expandable_section.dart';
 import '../../widget/node/node_scope.dart';
+import '../../widget/node/node_table.dart';
 import 'node_inbound_detail_screen.dart';
 
 class NodeAuditScreen extends StatefulWidget {
@@ -396,16 +397,18 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
                         expand: true,
                         onPressed: _verifying ? null : _verifyIntegrity,
                       ),
-                      AppDropdown<String>(
+                      NodeSelect(
                         label: l.embassyAuditExportFormat,
                         value: _exportFormat,
-                        dense: false,
+                        compact: true,
                         items: [
                           for (final f in kAuditExportFormats)
                             AppDropdownItem(f, _formatLabel(context, f)),
                         ],
                         onChanged: (v) {
-                          if (v != null) setState(() => _exportFormat = v);
+                          if (v.isNotEmpty) {
+                            setState(() => _exportFormat = v);
+                          }
                         },
                       ),
                       SecondaryButton(

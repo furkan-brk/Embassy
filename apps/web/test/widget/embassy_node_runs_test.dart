@@ -150,6 +150,29 @@ void main() {
     expect(find.text('Teslimatları görüntüle'), findsOneWidget);
     expect(find.text('Tekrar dene'), findsNothing);
     expect(find.text('Henüz çalıştırma yok.'), findsNothing);
+    final headerRefresh = find.descendant(
+      of: find.byType(ModulePageHeader),
+      matching: find.widgetWithText(TextLinkButton, 'Yenile'),
+    );
+    expect(headerRefresh, findsOneWidget);
+    expect(
+      t.widget<TextLinkButton>(headerRefresh).icon,
+      LineIconGlyph.refresh,
+    );
+    final runsBefore =
+        requests.where((r) => r.url.path == '/api/v1/runs').length;
+    final jobsBefore =
+        requests.where((r) => r.url.path == '/api/v1/jobs').length;
+    await t.tap(headerRefresh);
+    await t.pumpAndSettle();
+    expect(
+      requests.where((r) => r.url.path == '/api/v1/runs').length,
+      runsBefore + 1,
+    );
+    expect(
+      requests.where((r) => r.url.path == '/api/v1/jobs').length,
+      jobsBefore + 1,
+    );
     t.view.physicalSize = const Size(375, 812);
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);

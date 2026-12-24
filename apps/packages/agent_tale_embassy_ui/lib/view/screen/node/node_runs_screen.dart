@@ -70,12 +70,19 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
   }
 
   late final _formOpen = ValueNotifier<bool>(widget.openSendForm);
+  final _jobsRefresh = ValueNotifier<int>(0);
+
+  void _refreshAll() {
+    _load();
+    _jobsRefresh.value++;
+  }
 
   @override
   void dispose() {
     _live?.cancel();
     _startPoll?.cancel();
     _formOpen.dispose();
+    _jobsRefresh.dispose();
     super.dispose();
   }
 
@@ -269,6 +276,7 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
           showRemote: showRemote,
           filtered: widget.assignment > 0,
           formOpen: _formOpen,
+          refreshTrigger: _jobsRefresh,
           assignments: assignments,
           onOpenRun: (r) => context.pushNode(
             context.nodeListPath(
@@ -303,6 +311,11 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
                   label: l.embassyAuditClearFilters,
                   onPressed: () => context.goNode('/jobs'),
                 ),
+              TextLinkButton(
+                label: l.embassyAppRefresh,
+                icon: LineIconGlyph.refresh,
+                onPressed: _refreshAll,
+              ),
               if (_executionEnabled && isOperator)
                 SecondaryButton(
                   label: t('Yeni görev bağla', 'Bind new assignment'),

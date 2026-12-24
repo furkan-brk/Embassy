@@ -451,6 +451,64 @@ void main() {
       expect(find.byType(NodeOutboxDetail), findsOneWidget);
     });
 
+    testWidgets(
+      'Desktop split detail pane fits without vertical scroll and equal step card sizes',
+      (t) async {
+        final pending = _inboundJson(
+          status: 'disputed',
+          receiptTx: '',
+          disputeTx: '0xdispute1111111111111111111111111111111111',
+        )
+          ..remove('receivedAt')
+          ..remove('schemaOk');
+        await _pumpWidget(
+          t,
+          const NodeDeliveryScreen(),
+          (r) async {
+            if (r.url.path.endsWith('/inbound')) {
+              return _j({
+                'reports': [pending],
+              });
+            }
+            if (r.url.path.endsWith('/inbound/$_reportIdOk')) {
+              return _j(pending);
+            }
+            if (r.url.path.endsWith('/agreements/$_agreementId')) {
+              return _j(_agreementJson(loreEnabled: true));
+            }
+            return _j({'envelopes': []});
+          },
+          size: const Size(1440, 960),
+          locale: const Locale('tr'),
+        );
+        final readerScroll =
+            find.byKey(const ValueKey('reader-1-$_reportIdOk'));
+        expect(readerScroll, findsOneWidget);
+        final scrollable = find.descendant(
+          of: readerScroll,
+          matching: find.byType(Scrollable),
+        );
+        expect(
+          t.state<ScrollableState>(scrollable.first).position.maxScrollExtent,
+          0.0,
+          reason: 'Delivery detail pane should fit cleanly without scroll',
+        );
+        final c0 =
+            t.getRect(find.byKey(const ValueKey('delivery-step-card-0')));
+        final c1 =
+            t.getRect(find.byKey(const ValueKey('delivery-step-card-1')));
+        final c2 =
+            t.getRect(find.byKey(const ValueKey('delivery-step-card-2')));
+        expect(c0.height, closeTo(c1.height, 0.5));
+        expect(c1.height, closeTo(c2.height, 0.5));
+        expect(c0.top, closeTo(c1.top, 0.5));
+        expect(c1.top, closeTo(c2.top, 0.5));
+        expect(c0.width, closeTo(c1.width, 1));
+        expect(c1.width, closeTo(c2.width, 1));
+        expect(find.text('Teknik ayrıntıları göster'), findsOneWidget);
+      },
+    );
+
     testWidgets('Mobile inbox and outbox start at the same height', (t) async {
       await _pumpWidget(
         t,

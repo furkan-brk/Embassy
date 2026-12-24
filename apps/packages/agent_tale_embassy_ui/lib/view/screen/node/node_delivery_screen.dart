@@ -312,7 +312,6 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ModulePageHeader(eyebrow: '', title: l.embassyNodeNavDelivery),
-        const Gap(AppSpacing.x16),
         _metrics(context),
         ConstrainedBox(
           constraints:
@@ -357,7 +356,7 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
             ],
           ),
         ),
-        const Gap(AppSpacing.x12),
+        const Gap(AppSpacing.x8),
         PageToolbar(
           search: AppTextField(
             key: ValueKey(lore ? 'lore-query' : 'delivery-query-$_tab'),
@@ -417,7 +416,7 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
               ),
           ],
         ),
-        const Gap(AppSpacing.x12),
+        const Gap(AppSpacing.x8),
         if (lore)
           InlineNote(l.embassyInbLoreDataStaysNote, tone: NoteTone.info),
         if (!_incoming && dead > 0)
@@ -520,7 +519,12 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
     ];
   }
 
-  Widget _reader(BuildContext context, DeliveryItem item, bool canRetry) {
+  Widget _reader(
+    BuildContext context,
+    DeliveryItem item,
+    bool canRetry, {
+    bool compact = false,
+  }) {
     if (item.inbound != null) {
       return NodeInboundDetailScreen(
         key: ValueKey((item.id, item.status, item.inbound!.anchoredHash)),
@@ -533,6 +537,7 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
       canRetry: canRetry,
       retrying: _retryingId.isNotEmpty,
       onRetry: () => _retryEnvelope(item.outbound!),
+      compact: compact,
     );
   }
 
@@ -655,16 +660,21 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
                                 key: ValueKey('reader-$_tab-${item.id}'),
                                 primary: false,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.x32,
-                                  vertical: AppSpacing.x28,
+                                  horizontal: AppSpacing.x28,
+                                  vertical: AppSpacing.x24,
                                 ),
                                 child: Align(
                                   alignment: Alignment.topLeft,
                                   child: ConstrainedBox(
                                     constraints: const BoxConstraints(
-                                      maxWidth: AppSizing.chatColumnMax,
+                                      maxWidth: AppSizing.pageMax,
                                     ),
-                                    child: _reader(context, item, canRetry),
+                                    child: _reader(
+                                      context,
+                                      item,
+                                      canRetry,
+                                      compact: true,
+                                    ),
                                   ),
                                 ),
                               ),

@@ -672,11 +672,14 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
           hint: l.embassyProposeValidUntilHint,
           dense: true,
           onChanged: (_) => setState(() => _invalid = false),
-          suffixIcon: AppIconButton(
-            icon: LineIconGlyph.clock,
-            size: AppIconButtonSize.sm,
-            tooltip: l.embassyProposePickDateTooltip,
-            onPressed: _pickValidUntilDate,
+          suffixIcon: Padding(
+            padding: const EdgeInsetsDirectional.only(end: AppSpacing.x4),
+            child: AppIconButton(
+              icon: LineIconGlyph.clock,
+              size: AppIconButtonSize.sm,
+              tooltip: l.embassyProposePickDateTooltip,
+              onPressed: _pickValidUntilDate,
+            ),
           ),
         ),
       ],
@@ -738,11 +741,11 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(flex: 3, child: dateField),
+                Expanded(child: dateField),
                 const Gap(AppSpacing.x12),
-                Expanded(flex: 2, child: runsField),
+                Expanded(child: runsField),
                 const Gap(AppSpacing.x12),
-                Expanded(flex: 3, child: scheduleField),
+                Expanded(child: scheduleField),
               ],
             );
           },
@@ -886,6 +889,7 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
                       child: AppTextField(
                         controller: _maxBytes,
                         label: l.embassyCondMaxBytes,
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
                         dense: true,
                         keyboardType: TextInputType.number,
                         onChanged: (_) => _syncAdvancedConditions(),
@@ -896,6 +900,7 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
                       child: AppTextField(
                         controller: _minGroup,
                         label: l.embassyCondMinGroup,
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
                         dense: true,
                         keyboardType: TextInputType.number,
                         onChanged: (_) => _syncAdvancedConditions(),
@@ -910,6 +915,7 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
                       child: AppTextField(
                         controller: _forbidden,
                         label: l.embassyCondForbidden,
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
                         dense: true,
                         onChanged: (_) => _syncAdvancedConditions(),
                       ),
@@ -919,6 +925,7 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
                       child: AppTextField(
                         controller: _tools,
                         label: l.embassyCondTools,
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
                         dense: true,
                         onChanged: (_) => _syncAdvancedConditions(),
                       ),

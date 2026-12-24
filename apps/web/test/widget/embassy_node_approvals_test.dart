@@ -448,6 +448,10 @@ void main() {
       );
       expect(
         nodeRedirect(signed({NodeRole.operator}), '/approvals'),
+        isNull,
+      );
+      expect(
+        nodeRedirect(signed({NodeRole.operator}), '/approvals/rep-1'),
         '/dashboard',
       );
       expect(

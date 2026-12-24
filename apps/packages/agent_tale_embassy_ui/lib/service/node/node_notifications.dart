@@ -227,7 +227,7 @@ NotificationItem nodeNotificationItem(
         },
         who,
         status == 'waiting_approval' && operates
-            ? '/links-jobs?tab=inbox'
+            ? '/approvals?tab=jobs'
             : '/jobs',
       ),
     'agreement' => (
