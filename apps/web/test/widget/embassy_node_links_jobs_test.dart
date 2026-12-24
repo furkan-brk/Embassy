@@ -866,11 +866,31 @@ void main() {
       final peerRect = t.getRect(find.byType(EmbassyField).at(0));
       final toolRect = t.getRect(find.byType(EmbassyField).at(1));
       final modeRect = t.getRect(find.byType(EmbassyDropdown<String>));
-      expect(peerRect.width, lessThanOrEqualTo(240));
-      expect(toolRect.width, lessThanOrEqualTo(220));
-      expect(modeRect.width, lessThanOrEqualTo(210));
+      expect(peerRect.width, lessThanOrEqualTo(220));
+      expect(peerRect.width, closeTo(toolRect.width, 0.5));
+      expect(toolRect.width, closeTo(modeRect.width, 0.5));
       expect(peerRect.center.dy, closeTo(toolRect.center.dy, 2));
       expect(peerRect.center.dy, closeTo(modeRect.center.dy, 2));
+      final headerRefresh = find.descendant(
+        of: find.byType(ModulePageHeader),
+        matching: find.widgetWithText(TextLinkButton, 'Refresh'),
+      );
+      expect(headerRefresh, findsOneWidget);
+      expect(
+        t.widget<TextLinkButton>(headerRefresh).icon,
+        LineIconGlyph.refresh,
+      );
+      final getsBefore = app.requests
+          .where((r) => r.method == 'GET' && r.url.path == '/api/v1/policies')
+          .length;
+      await t.tap(headerRefresh);
+      await _frames(t);
+      expect(
+        app.requests
+            .where((r) => r.method == 'GET' && r.url.path == '/api/v1/policies')
+            .length,
+        getsBefore + 1,
+      );
       await t.tap(find.text('tools/echo'));
       await _frames(t);
       await t.tap(find.text('Save rule'));
@@ -920,6 +940,45 @@ void main() {
       expect(find.textContaining('Warehouse B'), findsWidgets);
       expect(find.text('wms/stock_read'), findsOneWidget);
       expect(find.text('erp/sku_lookup'), findsOneWidget);
+
+      // Refresh sits in the page header next to Propose a link with refresh icon.
+      final headerRefresh = find.descendant(
+        of: find.byType(ModulePageHeader),
+        matching: find.widgetWithText(TextLinkButton, 'Refresh'),
+      );
+      expect(headerRefresh, findsOneWidget);
+      expect(
+        t.widget<TextLinkButton>(headerRefresh).icon,
+        LineIconGlyph.refresh,
+      );
+      final linksCtaRect = t.getRect(
+        find.descendant(
+          of: find.byType(ModulePageHeader),
+          matching: find.byType(PrimaryButton),
+        ),
+      );
+      final linksRefreshRect = t.getRect(headerRefresh);
+      final loadsBeforeRefresh = linkLoads;
+      await t.tap(headerRefresh);
+      await _frames(t);
+      expect(linkLoads, loadsBeforeRefresh + 1);
+
+      // Switching to Catalogue keeps the primary CTA the exact same size and
+      // keeps Refresh at the same horizontal position.
+      await t.tap(find.text('Catalogue'));
+      await _frames(t);
+      final catalogCtaRect = t.getRect(
+        find.descendant(
+          of: find.byType(ModulePageHeader),
+          matching: find.byType(PrimaryButton),
+        ),
+      );
+      final catalogRefreshRect = t.getRect(headerRefresh);
+      expect(catalogCtaRect.width, closeTo(linksCtaRect.width, 0.5));
+      expect(catalogCtaRect.height, closeTo(linksCtaRect.height, 0.5));
+      expect(catalogRefreshRect.left, closeTo(linksRefreshRect.left, 0.5));
+      await t.tap(find.text('Links'));
+      await _frames(t);
 
       // Removing a link is a quiet action behind a confirmation.
       expect(find.widgetWithText(TextLinkButton, 'Revoke'), findsOneWidget);

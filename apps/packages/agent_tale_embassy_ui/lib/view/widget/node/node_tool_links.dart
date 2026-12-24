@@ -26,12 +26,16 @@ class NodeToolLinksSection extends StatefulWidget {
   const NodeToolLinksSection({
     super.key,
     required this.formOpen,
+    this.refreshTrigger,
     this.onTool,
     this.knowsTool,
   });
 
   /// Propose form toggle, owned by the page header button.
   final ValueNotifier<bool> formOpen;
+
+  /// Optional refresh trigger, owned by the page header Refresh button.
+  final Listenable? refreshTrigger;
 
   /// A scoped tool name was tapped (filters the catalogue).
   final ValueChanged<String>? onTool;
@@ -85,6 +89,21 @@ class _NodeToolLinksSectionState extends State<NodeToolLinksSection> {
   Timer? _debounce;
 
   @override
+  void initState() {
+    super.initState();
+    widget.refreshTrigger?.addListener(_loadLinks);
+  }
+
+  @override
+  void didUpdateWidget(covariant NodeToolLinksSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshTrigger != widget.refreshTrigger) {
+      oldWidget.refreshTrigger?.removeListener(_loadLinks);
+      widget.refreshTrigger?.addListener(_loadLinks);
+    }
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_sub != null) return;
@@ -100,6 +119,7 @@ class _NodeToolLinksSectionState extends State<NodeToolLinksSection> {
 
   @override
   void dispose() {
+    widget.refreshTrigger?.removeListener(_loadLinks);
     _sub?.cancel();
     _reconnectSub?.cancel();
     _debounce?.cancel();
@@ -495,18 +515,9 @@ class _NodeToolLinksSectionState extends State<NodeToolLinksSection> {
         SliverToBoxAdapter(
           child: ModuleSection(
             label: l.embassyLjTabLinks,
-            trailing: Wrap(
-              spacing: AppSpacing.x12,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (list != null && list.isNotEmpty)
-                  Text(list.length.toString(), style: context.type.small),
-                TextLinkButton(
-                  label: l.embassyAppRefresh,
-                  onPressed: _loadLinks,
-                ),
-              ],
-            ),
+            trailing: list != null && list.isNotEmpty
+                ? Text(list.length.toString(), style: context.type.small)
+                : null,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
