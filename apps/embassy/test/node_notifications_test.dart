@@ -103,7 +103,7 @@ void main() {
     );
     expect(
       _item('job', '', {'row_id': '3', 'status': 'waiting_approval'}).link,
-      '/embassy/links-jobs?tab=inbox',
+      '/embassy/approvals?tab=jobs',
     );
     // /jobs/:id is a local run, not a remote job.
     expect(

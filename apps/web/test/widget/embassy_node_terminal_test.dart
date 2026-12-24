@@ -291,7 +291,10 @@ void main() {
             wallet: _nodeA,
             peers: [
               NodePeer(
-                  wallet: _nodeB, displayName: 'B', trust: PeerTrust.trusted),
+                wallet: _nodeB,
+                displayName: 'B',
+                trust: PeerTrust.trusted,
+              ),
             ],
           ),
         ],
