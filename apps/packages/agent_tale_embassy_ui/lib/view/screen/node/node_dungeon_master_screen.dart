@@ -15,6 +15,7 @@ import '../../../service/node/node_session.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_guild_dialogs.dart';
 import '../../widget/node/node_link_terms.dart';
+import '../../widget/node/node_names.dart';
 import '../../widget/node/node_scope.dart';
 
 /// Longest message the node accepts.
@@ -363,6 +364,73 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
         ),
       );
 
+  /// Goals to plan, picked by this node's side of its agreements. Dungeon
+  /// Master only advises here, so none of them asks it to run something.
+  List<String> _starters(BuildContext context) {
+    String t(String tr, String en) => embassyText(context, tr, en);
+    final names = NodeNames.of(context);
+    final requester = [
+      t(
+        'Ortağımızdan haftalık stok raporu almayı planla',
+        'Plan how to get a weekly stock report from our partner',
+      ),
+      t(
+        'Yeni bir anlaşma teklifini hazırlayacak ekip kur',
+        'Build a team to prepare a new agreement proposal',
+      ),
+      t(
+        'Gelen raporları kontrol edecek bir ekip kur',
+        'Build a team to check the reports we receive',
+      ),
+      t(
+        'Geciken teslimatlar için bir takip planı hazırla',
+        'Make a follow-up plan for late deliveries',
+      ),
+    ];
+    final provider = [
+      t(
+        'Ortağımıza haftalık stok raporu sunmayı planla',
+        'Plan how to provide our partner a weekly stock report',
+      ),
+      t(
+        'Raporları onaydan önce inceleyecek ekip kur',
+        'Build a team to review reports before approval',
+      ),
+      t(
+        'Gelen anlaşma tekliflerini değerlendirecek ekip kur',
+        'Build a team to assess incoming agreement proposals',
+      ),
+      t(
+        'Hangi verilerin paylaşılacağını belirleyecek ekip kur',
+        'Build a team to decide which data we share',
+      ),
+    ];
+    return switch ((names.requests, names.provides)) {
+      (true, true) => [...requester.take(2), ...provider.take(2)],
+      (true, false) => requester,
+      (false, true) => provider,
+      // No agreement yet, or this wallet's roles cannot read them.
+      (false, false) => [
+          t(
+            'İlk ortağımızı seçmek için bir plan hazırla',
+            'Make a plan for choosing our first partner',
+          ),
+          t(
+            'İlk rapor şablonumuzu tasarlayacak ekip kur',
+            'Build a team to design our first report template',
+          ),
+          t(
+            'Raporlar için bir onay süreci planla',
+            'Plan an approval process for reports',
+          ),
+          t(
+            'Bizi denetime hazırlayacak bir ekip kur',
+            'Build a team to get us ready for an audit',
+          ),
+        ],
+    };
+  }
+
   Widget? _notice(BuildContext context) {
     if (_error case final error?) return EmbassyErrorNote(error);
     if (_hasModel) return null;
@@ -434,6 +502,16 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
                                 ? (_) => _send()
                                 : null,
                             notice: _notice(context),
+                            examples: _starters(context),
+                            subtitle: embassyText(
+                              context,
+                              'Ortaklarınızla yürüttüğünüz raporlar, '
+                                  'anlaşmalar ve onaylar için ekip ve plan '
+                                  'hazırlayın.',
+                              'Prepare a team and a plan for the reports, '
+                                  'agreements and approvals you run with your '
+                                  'partners.',
+                            ),
                           )
                         : _chat(context, waiting),
               ),

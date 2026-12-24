@@ -101,11 +101,13 @@ class NodeNames {
     ].join(' · ');
   }
 
+  /// Whether this node requests, or provides, in any agreement it can read.
+  bool get requests => agreements.values.any((a) => a.isRequester);
+  bool get provides => agreements.values.any((a) => a.isProvider);
+
   /// This node's side of its agreements; empty before the first one.
   String side(BuildContext context) {
     final l = context.l10n;
-    final requests = agreements.values.any((a) => a.isRequester);
-    final provides = agreements.values.any((a) => a.isProvider);
     return requests && provides
         ? l.embassyNodeSideBoth
         : requests

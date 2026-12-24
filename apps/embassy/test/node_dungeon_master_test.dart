@@ -18,8 +18,11 @@ const _advice = 'Pazartesi stoklarına bak.';
 
 /// A node with one stored conversation at most, answering in a fixed order.
 class _Node {
-  _Node({this.model = true});
+  _Node({this.model = true, this.sides = const []});
   final bool model;
+
+  /// This node's side in each of its agreements.
+  final List<String> sides;
   final requests = <(String, Map<String, dynamic>)>[];
   final messages = <Map<String, dynamic>>[];
   bool team = false;
@@ -81,6 +84,14 @@ class _Node {
           status,
           headers: {'content-type': 'application/json; charset=utf-8'},
         );
+    if (r.url.path == '/api/v1/agreements') {
+      return json({
+        'agreements': [
+          for (final (i, side) in sides.indexed)
+            {'agreement_id': '0x0$i', 'local_role': side, 'status': 'active'},
+        ],
+      });
+    }
     if (!r.url.path.startsWith('/api/v1/dungeon-master/')) return json({}, 404);
     requests.add(('${r.method} $path', body));
     switch ('${r.method} $path') {
@@ -216,11 +227,61 @@ void main() {
     expect(find.byType(NodeDungeonMasterScreen), findsOneWidget);
   });
 
+  const asks = 'Ortağımızdan haftalık stok raporu almayı planla';
+  const late = 'Geciken teslimatlar için bir takip planı hazırla';
+  const gives = 'Ortağımıza haftalık stok raporu sunmayı planla';
+  const shares = 'Hangi verilerin paylaşılacağını belirleyecek ekip kur';
+  const first = 'İlk ortağımızı seçmek için bir plan hazırla';
+  for (final (sides, shown) in [
+    (['requester'], {asks, late}),
+    (['provider'], {gives, shares}),
+    (['requester', 'provider'], {asks, gives}),
+    (<String>[], {first}),
+  ]) {
+    testWidgets('starters for the sides $sides', (t) async {
+      final node = _Node(sides: sides);
+      await _pump(t, node);
+      for (final text in [asks, late, gives, shares, first]) {
+        expect(
+          find.text(text),
+          shown.contains(text) ? findsOneWidget : findsNothing,
+          reason: text,
+        );
+      }
+      expect(find.textContaining('Rakip analizi'), findsNothing);
+      expect(find.textContaining('Takım dizilimlerini'), findsNothing);
+      expect(
+        find.textContaining('Ortaklarınızla yürüttüğünüz'),
+        findsOneWidget,
+      );
+
+      // A starter only fills the box.
+      await t.tap(find.text(shown.first));
+      await t.pumpAndSettle();
+      final box = t.widget<EditableText>(find.byType(EditableText).last);
+      expect(box.controller.text, shown.first);
+      expect(node.requests.where((r) => r.$1 == 'POST turns'), isEmpty);
+    });
+  }
+
+  for (final (width, scale) in [(320.0, 1.0), (375.0, 1.3)]) {
+    testWidgets('starters fit $width px at text scale $scale', (t) async {
+      await _pump(
+        t,
+        _Node(sides: ['provider']),
+        width: width,
+        textScale: scale,
+      );
+      expect(find.text(shares), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
+
   testWidgets('question, team, team reply and pin', (t) async {
     final node = _Node();
     await _pump(t, node);
     // The sidebar entry; the page's own composer replaces the bubble.
-    expect(find.widgetWithText(ListTile, 'Dungeon Master'), findsOneWidget);
+    expect(find.widgetWithText(ShellControl, 'Dungeon Master'), findsOneWidget);
     expect(find.byType(NodeChatBubble), findsNothing);
     expect(find.byTooltip('Dungeon Master'), findsOneWidget);
 

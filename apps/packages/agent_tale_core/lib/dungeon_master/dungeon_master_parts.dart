@@ -2454,12 +2454,20 @@ class GmEmptyChatPrompt extends StatefulWidget {
   /// Shown above the composer: why sending is off, or what went wrong.
   final Widget? notice;
 
+  /// Starter prompts; null shows the platform's own four.
+  final List<String>? examples;
+
+  /// Line under the headline; null shows the platform's own.
+  final String? subtitle;
+
   const GmEmptyChatPrompt({
     super.key,
     this.controller,
     this.onSelectPrompt,
     this.onSend,
     this.notice,
+    this.examples,
+    this.subtitle,
   });
 
   @override
@@ -2498,12 +2506,13 @@ class _GmEmptyChatPromptState extends State<GmEmptyChatPrompt> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final examples = [
-      context.l10n.gmExample1,
-      context.l10n.gmExample2,
-      context.l10n.gmExample3,
-      context.l10n.gmExample4,
-    ];
+    final examples = widget.examples ??
+        [
+          context.l10n.gmExample1,
+          context.l10n.gmExample2,
+          context.l10n.gmExample3,
+          context.l10n.gmExample4,
+        ];
 
     return Center(
       child: ConstrainedBox(
@@ -2547,13 +2556,13 @@ class _GmEmptyChatPromptState extends State<GmEmptyChatPrompt> {
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 520),
                 child: Text(
-                  context.l10n.gmEmptyChatSubtitle,
+                  widget.subtitle ?? context.l10n.gmEmptyChatSubtitle,
                   textAlign: TextAlign.center,
                   style: context.text.bodyMedium!.copyWith(color: c.textM),
                 ),
               ),
               const Gap(AppSpacing.x28),
-              // 4 quick starter prompt chips in a responsive grid
+              // Quick starter prompt chips in a responsive grid
               LayoutBuilder(
                 builder: (context, constraints) {
                   final isNarrow = constraints.maxWidth < 600;
