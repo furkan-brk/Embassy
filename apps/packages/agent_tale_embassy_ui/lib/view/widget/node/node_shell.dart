@@ -1,5 +1,5 @@
-// Top bar of the signed-in node app: the pages this wallet's roles open,
-// live-updates state, the wallet and sign-out.
+// Frame of the signed-in node app: the pages this wallet's roles open (side
+// menu on desktop, tabs otherwise), live-updates state and the assistant.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
@@ -17,6 +17,8 @@ import 'node_names.dart';
 import 'node_notification_bell.dart';
 import 'node_role_labels.dart';
 import 'node_scope.dart';
+import 'node_sidebar.dart';
+import 'node_sidebar_foot.dart';
 
 /// A page in the node app and the roles that open it (same matrix as the
 /// gateway's rbac.go; the node enforces it, this only hides dead links).
@@ -113,6 +115,29 @@ class _NodeShellState extends State<NodeShell> {
   );
   final _bubbleFocus = FocusNode(debugLabel: 'Dungeon Master bubble');
   bool _chatOpen = false;
+
+  static const _collapsedKey = 'node_sidebar_collapsed_v1';
+
+  /// Null until the stored choice is read or the user makes one.
+  bool? _collapsed;
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreCollapsed();
+  }
+
+  Future<void> _restoreCollapsed() async {
+    final stored = await LocalKvStore.instance.getString(_collapsedKey);
+    if (!mounted || _collapsed != null || stored != 'true') return;
+    setState(() => _collapsed = true);
+  }
+
+  void _toggleCollapsed() {
+    final next = !(_collapsed ?? false);
+    setState(() => _collapsed = next);
+    LocalKvStore.instance.setString(_collapsedKey, '$next');
+  }
 
   /// Opens or closes the panel and moves the focus with it.
   void _showChat(bool open) {
@@ -423,7 +448,10 @@ class _NodeShellState extends State<NodeShell> {
                             hideWhenLive: true,
                           ),
                         const Gap(AppSpacing.x8),
-                        if (!compact) ...[
+                        // The menu's profile carries these when it is shown.
+                        if (side && !compact)
+                          const Spacer()
+                        else if (!compact) ...[
                           Expanded(
                             child: Text(
                               who,
@@ -441,47 +469,51 @@ class _NodeShellState extends State<NodeShell> {
                         const NodeNotificationBell(),
                         if (compact) ...[
                           if (trailing != null) Flexible(child: trailing),
-                          AppIconButton(
-                            icon: LineIconGlyph.user,
-                            tooltip: l.embassyNodeAccount,
-                            size: AppIconButtonSize.lg,
-                            onPressed: () => AppSheet.show<void>(
-                              context,
-                              builder: (ctx) => AppSheet(
-                                title: l.embassyNodeAccount,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    SelectableText(
-                                      s.address ?? '',
-                                      style: context.type.mono,
-                                    ),
-                                    Text(
-                                      nodeRolesLabel(
-                                        context,
-                                        s.roles,
+                          if (!side)
+                            AppIconButton(
+                              icon: LineIconGlyph.user,
+                              tooltip: l.embassyNodeAccount,
+                              size: AppIconButtonSize.lg,
+                              onPressed: () => AppSheet.show<void>(
+                                context,
+                                builder: (ctx) => AppSheet(
+                                  title: l.embassyNodeAccount,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      SelectableText(
+                                        s.address ?? '',
+                                        style: context.type.mono,
                                       ),
-                                      style: context.type.body,
-                                    ),
-                                    const Gap(AppSpacing.x16),
-                                    TextLinkButton(
-                                      label: l.embassyNodeSignOut,
-                                      onPressed: () {
-                                        Navigator.pop(ctx);
-                                        s.signOut();
-                                      },
-                                    ),
-                                  ],
+                                      Text(
+                                        nodeRolesLabel(
+                                          context,
+                                          s.roles,
+                                        ),
+                                        style: context.type.body,
+                                      ),
+                                      const Gap(AppSpacing.x16),
+                                      TextLinkButton(
+                                        label: l.embassyNodeSignOut,
+                                        onPressed: () {
+                                          Navigator.pop(ctx);
+                                          s.signOut();
+                                        },
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
                         ] else ...[
-                          const Gap(AppSpacing.x4),
-                          TextLinkButton(
-                            label: l.embassyNodeSignOut,
-                            onPressed: s.signOut,
-                          ),
+                          if (!side) ...[
+                            const Gap(AppSpacing.x4),
+                            TextLinkButton(
+                              label: l.embassyNodeSignOut,
+                              onPressed: s.signOut,
+                            ),
+                          ],
                           if (trailing != null) Flexible(child: trailing),
                         ],
                       ],
@@ -546,147 +578,45 @@ class _NodeShellState extends State<NodeShell> {
           '/terminal': LineIconGlyph.terminal,
         }
       ),
-      (
-        embassyText(context, 'Düğüm', 'Node'),
-        {'/settings': LineIconGlyph.settings}
-      ),
     ];
     return Row(
       children: [
-        Container(
-          width: 236,
-          decoration: BoxDecoration(
-            color: c.surface,
-            border: Border(right: BorderSide(color: c.hairline)),
-          ),
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(AppSpacing.x16),
-                child: Semantics(
-                  button: true,
-                  label: nodePageLabel(context, '/dashboard'),
-                  child: AppFocusRing(
-                    radius: AppRadius.sm,
-                    onTap: () => context.goNode(homeTarget),
-                    child: const Padding(
-                      padding: EdgeInsets.all(AppSpacing.x4),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: BrandWordmark(
-                            product: BrandProduct.embassyTail,
-                            showMark: true,
-                          ),
+        NodeSidebar(
+          groups: [
+            for (final (title, items) in groups)
+              if (items.keys.any(visible))
+                (
+                  title: title,
+                  items: [
+                    for (final item in items.entries)
+                      if (visible(item.key))
+                        NodeNavItem(
+                          path: item.key,
+                          label: nodePageLabel(context, item.key),
+                          icon: item.value,
                         ),
-                      ),
-                    ),
-                  ),
+                  ],
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.x12),
-                child: NodePanel(
-                  padding: AppSpacing.x12,
-                  child: Row(
-                    children: [
-                      LineIcon(LineIconGlyph.db, color: c.textM, size: 18),
-                      const Gap(AppSpacing.x8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (names.selfName.isNotEmpty)
-                              Text(
-                                names.selfName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: context.type.body.copyWith(
-                                  color: c.textH,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            if (nodeSide.isNotEmpty)
-                              Text(nodeSide, style: context.type.small),
-                            Text(
-                              nodeId,
-                              overflow: TextOverflow.ellipsis,
-                              style: context.type.monoSmall,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              Expanded(
-                child: ListenableBuilder(
-                  listenable: waiting,
-                  builder: (context, _) => ListView(
-                    padding: const EdgeInsets.all(AppSpacing.x12),
-                    children: [
-                      for (final (name, items) in groups)
-                        if (items.keys.any(visible)) ...[
-                          if (name.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                AppSpacing.x12,
-                                AppSpacing.x20,
-                                AppSpacing.x4,
-                                AppSpacing.x8,
-                              ),
-                              child: Text(
-                                context.upper(name),
-                                style: context.type.micro,
-                              ),
-                            ),
-                          for (final item in items.entries)
-                            if (visible(item.key))
-                              ListTile(
-                                dense: true,
-                                visualDensity: VisualDensity.compact,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius:
-                                      BorderRadius.circular(AppRadius.sm),
-                                ),
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.x12,
-                                ),
-                                selected: active == item.key,
-                                selectedColor: c.primaryText,
-                                selectedTileColor:
-                                    c.primary.withValues(alpha: 0.09),
-                                leading: LineIcon(item.value, size: 19),
-                                minLeadingWidth: 18,
-                                horizontalTitleGap: 10,
-                                title: Text(
-                                  nodePageLabel(context, item.key),
-                                  style: context.type.small.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                    color: active == item.key
-                                        ? c.primaryText
-                                        : c.textB,
-                                  ),
-                                ),
-                                trailing: switch (pendingLabel(item.key)) {
-                                  final label? => Text(label),
-                                  null => null,
-                                },
-                                onTap: () =>
-                                    context.goNode(navTarget(item.key)),
-                              ),
-                        ],
-                    ],
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(AppSpacing.x16),
-                child: Text(who, style: context.type.small),
-              ),
-            ],
+          ],
+          active: active,
+          collapsed: _collapsed ?? false,
+          homeLabel: nodePageLabel(context, '/dashboard'),
+          nodeName: names.selfName,
+          nodeSide: nodeSide,
+          nodeId: nodeId,
+          waiting: waiting,
+          pendingLabel: pendingLabel,
+          onHome: () => context.goNode(homeTarget),
+          onNavigate: (path) => context.goNode(navTarget(path)),
+          foot: NodeSidebarFoot(
+            address: s.address ?? '',
+            roles: nodeRolesLabel(context, s.roles),
+            collapsed: _collapsed ?? false,
+            settingsSelected: active == '/settings',
+            onSettings:
+                visible('/settings') ? () => context.goNode('/settings') : null,
+            onSignOut: s.signOut,
+            onToggleCollapsed: _toggleCollapsed,
           ),
         ),
         content,

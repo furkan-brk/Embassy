@@ -121,10 +121,10 @@ void main() {
     await _pump(t, 1440);
     final chat = t.getCenter(find.byTooltip('Dungeon Master'));
     final bell = t.getCenter(find.byType(NodeNotificationBell));
-    final out = t.getRect(find.text('Sign out'));
     expect(chat.dx, greaterThan(1200));
     expect(bell.dx, greaterThan(chat.dx));
-    expect(out.left, greaterThan(bell.dx));
+    // Signing out moved to the profile at the foot of the menu.
+    expect(find.text('Sign out'), findsNothing);
   });
 
   testWidgets('closing the shell on a page with a footer is clean', (t) async {

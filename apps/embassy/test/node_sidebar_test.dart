@@ -1,0 +1,196 @@
+// The standalone node menu: profile and settings at its foot, and the rail.
+import 'package:agent_tale_core/agent_tale_core.dart';
+import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
+import 'package:agent_tale_embassy_ui/view/widget/node/node_sidebar.dart';
+import 'package:agent_tale_embassy_ui/view/widget/node/node_sidebar_foot.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+const _address = '0x49ba00000000000000000000000000000000f11d';
+
+Future<(NodeSession, GoRouter)> _pump(
+  WidgetTester t, {
+  Set<NodeRole> roles = const {NodeRole.owner, NodeRole.operator},
+  double width = 1440,
+  double textScale = 1,
+  String location = '/audit',
+}) async {
+  GoogleFonts.config.allowRuntimeFetching = false;
+  t.view.physicalSize = Size(width, 900);
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  final api = NodeApi(
+    baseUrl: 'https://node.test',
+    client: MockClient(
+      (r) async => r.url.path == '/api/v1/jobs/approvals/pending'
+          ? http.Response('{"pending_count": 3}', 200)
+          : http.Response('{}', 404),
+    ),
+  )..token = 'test';
+  final session = NodeSession(api: api)
+    ..address = _address
+    ..roles = roles;
+  final events = NodeEventStream(
+    api: api,
+    opener: (_, __) => const Stream.empty(),
+    delay: (_) async {},
+  );
+  final router = GoRouter(
+    initialLocation: location,
+    routes: [
+      ShellRoute(
+        builder: (_, state, child) =>
+            NodeShell(location: state.uri.path, child: child),
+        routes: [
+          for (final p in [...kNodePages.map((p) => p.path), '/officers'])
+            GoRoute(path: p, builder: (_, __) => const SizedBox.expand()),
+        ],
+      ),
+    ],
+  );
+  addTearDown(() {
+    router.dispose();
+    events.dispose();
+    session.dispose();
+    api.close();
+  });
+  await t.pumpWidget(
+    MaterialApp.router(
+      key: UniqueKey(),
+      theme: NodeDesign.themeFor(AppColors.dark),
+      locale: const Locale('tr'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      routerConfig: router,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(textScale)),
+        child: NodeScope(
+          session: session,
+          events: events,
+          child: Scaffold(body: child),
+        ),
+      ),
+    ),
+  );
+  await t.pumpAndSettle();
+  return (session, router);
+}
+
+final _settings = find.byWidgetPredicate(
+  (w) => w is ShellIconButton && w.icon == LineIconGlyph.settings,
+);
+
+void main() {
+  setUp(LocalKvStore.instance.clear);
+
+  testWidgets('settings sits beside the profile and opens the page', (t) async {
+    final (_, router) = await _pump(t);
+    final profile = t.getRect(find.text('0x49ba…f11d'));
+    final gear = t.getRect(_settings);
+    expect(gear.left, greaterThan(profile.right));
+    expect(gear.top, lessThan(profile.bottom));
+    expect(find.text('Ayarlar'), findsNothing);
+    expect(t.widget<ShellIconButton>(_settings).selected, isFalse);
+
+    await t.tap(_settings);
+    await t.pumpAndSettle();
+    expect(router.state.uri.path, '/settings');
+    expect(t.widget<ShellIconButton>(_settings).selected, isTrue);
+
+    router.go('/officers');
+    await t.pumpAndSettle();
+    expect(t.widget<ShellIconButton>(_settings).selected, isTrue);
+  });
+
+  testWidgets('settings is hidden from roles that cannot open it', (t) async {
+    await _pump(t, roles: {NodeRole.auditor});
+    expect(find.byType(NodeSidebarFoot), findsOneWidget);
+    expect(_settings, findsNothing);
+  });
+
+  testWidgets('the profile menu shows the address and signs out', (t) async {
+    final (session, _) = await _pump(t);
+    expect(find.text(_address), findsNothing);
+    expect(find.text('Düğümden çık'), findsNothing);
+    await t.tap(find.text('0x49ba…f11d'));
+    await t.pumpAndSettle();
+    expect(find.text(_address), findsOneWidget);
+    await t.tap(find.text('Düğümden çık'));
+    await t.pumpAndSettle();
+    expect(session.signedIn, isFalse);
+  });
+
+  testWidgets('the profile menu works from the keyboard', (t) async {
+    final (session, _) = await _pump(t);
+    final face = find.ancestor(
+      of: find.text('0x49ba…f11d'),
+      matching: find.byType(ShellControl),
+    );
+    t.widget<ShellControl>(face).focusNode!.requestFocus();
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(find.text('Düğümden çık'), findsNothing);
+    t.widget<ShellControl>(face).focusNode!.requestFocus();
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    expect(session.signedIn, isFalse);
+  });
+
+  testWidgets('collapses to the rail, keeps the choice, expands', (t) async {
+    await _pump(t);
+    expect(t.getSize(find.byType(NodeSidebar)).width, NodeSidebar.width);
+    await t.tap(find.text('Menüyü daralt'));
+    await t.pumpAndSettle();
+    expect(t.getSize(find.byType(NodeSidebar)).width, AppSizing.navRail);
+    expect(find.text('0x49ba…f11d'), findsNothing);
+    expect(_settings, findsOneWidget);
+    // The waiting approvals stay visible as a badge.
+    expect(find.widgetWithText(ShellCountPill, '3'), findsOneWidget);
+
+    // A fresh app reads the stored choice.
+    await _pump(t);
+    expect(t.getSize(find.byType(NodeSidebar)).width, AppSizing.navRail);
+    await t.tap(find.byTooltip('Menüyü genişlet'));
+    await t.pumpAndSettle();
+    expect(t.getSize(find.byType(NodeSidebar)).width, NodeSidebar.width);
+  });
+
+  testWidgets('holds with large text, open and collapsed', (t) async {
+    for (final scale in [1.0, 1.3]) {
+      for (final width in [1340.0, 1440.0]) {
+        await LocalKvStore.instance.clear();
+        await _pump(
+          t,
+          width: width,
+          textScale: scale,
+          roles: NodeRole.values.toSet(),
+        );
+        expect(t.takeException(), isNull);
+        // One account entry: no second one in the top bar.
+        expect(find.byTooltip('Düğüm hesabı'), findsNothing);
+        await t.tap(find.text('Menüyü daralt'));
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+      }
+    }
+  });
+
+  testWidgets('narrow screens keep the account button and tabs', (t) async {
+    await _pump(t, width: 390);
+    expect(find.byType(NodeSidebar), findsNothing);
+    expect(find.byTooltip('Düğüm hesabı'), findsOneWidget);
+    expect(find.text('Ayarlar'), findsOneWidget);
+  });
+}
