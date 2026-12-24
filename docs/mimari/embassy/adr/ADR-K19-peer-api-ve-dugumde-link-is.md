@@ -1,8 +1,10 @@
 # ADR-K19: Peer API v1 as built; tool links and remote jobs on the node, without Temporal
 
 ```
-Status   : PROPOSED — 2 December 2026 (EPIC 5 closeout). Becomes accepted
-           if the team raises no objection (S0 default rule, F-FND-09 §6).
+Status   : ACCEPTED — 24 December 2026, by the S0 default rule (F-FND-09 §6):
+           proposed on 2 December 2026 (EPIC 5 closeout) and no objection is
+           recorded in the repository. If the team objects, the ADR is
+           updated and the decision reopened.
 Recorder : Furkan Berk
 Related  : plan §6.4, §6.5, §8 EPIC 5; ADR-K02, ADR-K06, ADR-K10,
            ADR-K13, ADR-K16, ADR-K18; SDD §3.2.3, §4.3 Tables 18–22, 29
@@ -98,5 +100,5 @@ The SDD's byte-typed `officerSig` parameter cannot carry the deadline of the EIP
 - Open items:
   - vault-based key for row content
   - a separate Officer role for inbound job approval (today the `RoleOfficer` route)
-  - jobs and links screens in the dashboard (EPIC 8)
-  - an end-to-end run of links and jobs on two Hardhat nodes, and on Monad testnet
+  - an end-to-end run of links and jobs on Monad testnet
+- Closed since: the jobs and links screens in the dashboard, and the run on two Hardhat nodes (v3.264).
