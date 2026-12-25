@@ -217,7 +217,6 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
                 action: isOperator && widget.assignment == 0
                     ? SecondaryButton(
                         label: t('Anlaşmalara git', 'Go to agreements'),
-                        icon: LineIconGlyph.arrowRight,
                         size: AppButtonSize.compact,
                         onPressed: () => context.goNode('/agreements'),
                       )
@@ -337,7 +336,6 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
                 alignment: Alignment.centerLeft,
                 child: TextLinkButton(
                   label: l.embassyRunViewDelivery,
-                  icon: LineIconGlyph.arrowRight,
                   flush: true,
                   onPressed: () => context.goNode('/delivery?tab=inbound'),
                 ),

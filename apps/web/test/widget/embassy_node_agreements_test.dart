@@ -869,6 +869,16 @@ void main() {
               .maxScrollExtent;
         }
 
+        // Step buttons say where they lead; they carry no arrow.
+        void expectNoIcon(String label) => expect(
+              t
+                  .widget<PrimaryButton>(
+                    find.widgetWithText(PrimaryButton, label),
+                  )
+                  .icon,
+              isNull,
+            );
+
         final initialBarriers = find.byType(ModalBarrier).evaluate().length;
         expect(find.text('Propose a report agreement'), findsOneWidget);
         expect(find.text('STEP 1 OF 4 · TEMPLATE'), findsOneWidget);
@@ -879,6 +889,7 @@ void main() {
           reason: 'Step 1 should fit without scroll',
         );
 
+        expectNoIcon('Continue to terms');
         await t.tap(find.text('Continue to terms'));
         await t.pumpAndSettle();
         expect(find.text('STEP 2 OF 4 · TERMS'), findsOneWidget);
@@ -936,6 +947,7 @@ void main() {
         expect(find.text('12'), findsOneWidget);
 
         // Advance to Step 3 (Review).
+        expectNoIcon('Continue to review');
         await t.tap(find.text('Continue to review'));
         await t.pumpAndSettle();
         expect(find.text('STEP 3 OF 4 · REVIEW'), findsOneWidget);
@@ -951,7 +963,8 @@ void main() {
         );
 
         // Advance inline to Step 4 (Sign) — NO second popup on top of the modal.
-        await t.tap(find.text('Sign and propose'));
+        expectNoIcon('Continue to signing');
+        await t.tap(find.text('Continue to signing'));
         await frames(t);
         expect(
           find.byType(ModalBarrier).evaluate().length,
@@ -981,11 +994,11 @@ void main() {
         await t.tap(find.text('Back'));
         await t.pumpAndSettle();
         expect(find.text('STEP 3 OF 4 · REVIEW'), findsOneWidget);
-        await t.tap(find.text('Sign and propose'));
+        await t.tap(find.text('Continue to signing'));
         await frames(t);
         expect(find.text('STEP 4 OF 4 · SIGN'), findsOneWidget);
 
-        final signWallet = find.text('Sign with wallet');
+        final signWallet = find.text('Sign and propose');
         expect(signWallet, findsOneWidget);
         await t.tap(signWallet);
         await frames(t);

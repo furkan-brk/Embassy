@@ -1317,7 +1317,6 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
           context,
           primary: PrimaryButton(
             label: l.embassyProposeContinueTerms,
-            icon: LineIconGlyph.chevronRight,
             size: AppButtonSize.compact,
             onPressed: canContinue ? () => setState(() => _step = 1) : null,
           ),
@@ -1332,7 +1331,6 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
           ),
           primary: PrimaryButton(
             label: l.embassyProposeContinueReview,
-            icon: LineIconGlyph.chevronRight,
             size: AppButtonSize.compact,
             isLoading: _busy,
             onPressed: _busy ? null : _buildDraft,
@@ -1348,8 +1346,7 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
             onPressed: _busy ? null : () => setState(() => _step = 1),
           ),
           primary: PrimaryButton(
-            label: l.embassyProposeSign,
-            icon: LineIconGlyph.chevronRight,
+            label: l.embassyProposeContinueSign,
             size: AppButtonSize.compact,
             onPressed: _checksOk && hasTypedData && !_busy
                 ? () => setState(() {
@@ -1375,7 +1372,7 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
                     }),
           ),
           primary: PrimaryButton(
-            label: l.embassySignCta,
+            label: l.embassyProposeSign,
             icon: LineIconGlyph.pencil,
             size: AppButtonSize.compact,
             isLoading: _busy,
