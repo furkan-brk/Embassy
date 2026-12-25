@@ -1,7 +1,7 @@
 // The round Dungeon Master button floating over every node page.
 import 'package:agent_tale_core/tokens/ui.dart';
 import 'package:agent_tale_core/widgets/app_focus_ring.dart';
-import 'package:agent_tale_core/widgets/line_icon.dart';
+import 'package:agent_tale_core/widgets/brand_mark.dart';
 import 'package:flutter/material.dart';
 
 class NodeChatBubble extends StatelessWidget {
@@ -33,7 +33,7 @@ class NodeChatBubble extends StatelessWidget {
               shape: BoxShape.circle,
               boxShadow: AppShadows.float(context),
             ),
-            child: LineIcon(LineIconGlyph.chat, size: 24, color: c.onPrimary),
+            child: const DungeonMasterMark(),
           ),
         ),
       ),

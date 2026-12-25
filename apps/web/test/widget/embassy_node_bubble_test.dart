@@ -76,6 +76,10 @@ void main() {
       final spot = t.getRect(_bubble);
       expect(spot.right, closeTo(width, 40));
       expect(spot.bottom, closeTo(800, 40));
+      expect(
+        find.descendant(of: _bubble, matching: find.byType(DungeonMasterMark)),
+        findsOneWidget,
+      );
 
       await t.tap(_bubble);
       await t.pumpAndSettle();
