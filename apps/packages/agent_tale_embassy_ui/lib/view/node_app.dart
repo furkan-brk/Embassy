@@ -98,6 +98,7 @@ Widget buildNodeScreen(NodeDestination destination, GoRouterState state) {
     NodeDestination.audit => const NodeAuditScreen(),
     NodeDestination.agreements => NodeAgreementsScreen(
         initialStatus: status,
+        initialPartner: query['partner'] ?? '',
         initialTab: switch (tab) { 'partners' => 1, 'templates' => 2, _ => 0 },
       ),
     NodeDestination.propose => const NodeProposeScreen(),

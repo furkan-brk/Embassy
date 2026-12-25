@@ -3,6 +3,7 @@
 // on that step. The report, the facts and the raw ids follow.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../model/node/node_delivery_models.dart';
 import 'node_agreement_widgets.dart';
@@ -248,7 +249,7 @@ class DeliveryReader extends StatelessWidget {
   final DeliveryItem item;
   final List<DeliveryStep> steps;
   final List<(String, String)> facts;
-  final List<(String, String)> technical;
+  final DeliveryTechnical technical;
 
   /// Outcome of the last action on this item.
   final List<Widget> notes;
@@ -319,7 +320,7 @@ class DeliveryReader extends StatelessWidget {
         const Gap(AppSpacing.x16),
         DeliveryFacts(facts, compact: compact),
         Gap(compact ? AppSpacing.x12 : AppSpacing.x8),
-        DeliveryTechnicalDetails(rows: technical),
+        DeliveryTechnicalDetails(technical),
       ],
     );
   }
@@ -367,10 +368,27 @@ class DeliveryFacts extends StatelessWidget {
       );
 }
 
-/// Full ids, hashes and transactions behind one link; copyable.
+/// The raw values of a delivery, grouped the same way for received and sent
+/// items. Rows without a value are left out.
+class DeliveryTechnical {
+  const DeliveryTechnical({
+    this.ids = const [],
+    this.hashes = const [],
+    this.transactions = const [],
+    this.hashNote,
+  });
+  final List<(String, String)> ids;
+  final List<(String, String)> hashes;
+  final List<(String, String)> transactions;
+
+  /// Whether the hashes agree; received reports only.
+  final Widget? hashNote;
+}
+
+/// Ids, hashes and transactions behind one link; short, copyable.
 class DeliveryTechnicalDetails extends StatefulWidget {
-  const DeliveryTechnicalDetails({super.key, required this.rows});
-  final List<(String, String)> rows;
+  const DeliveryTechnicalDetails(this.data, {super.key});
+  final DeliveryTechnical data;
 
   @override
   State<DeliveryTechnicalDetails> createState() =>
@@ -405,20 +423,94 @@ class _DeliveryTechnicalDetailsState extends State<DeliveryTechnicalDetails> {
               ),
             ),
           ),
-          if (_open)
-            KeyValueList(
-              adaptive: true,
-              rows: [
-                for (final (label, value) in widget.rows)
-                  if (value.isNotEmpty)
-                    (
-                      label,
-                      SelectableText(value, style: context.type.monoSmall)
-                    ),
-              ],
+          if (_open) ...[
+            _group(context, context.l10n.embassyTechIds, widget.data.ids),
+            _group(
+              context,
+              context.l10n.embassyTechHashes,
+              widget.data.hashes,
+              note: widget.data.hashNote,
             ),
+            _group(
+              context,
+              context.l10n.embassyTechTransactions,
+              widget.data.transactions,
+              transactions: true,
+            ),
+          ],
         ],
       );
+
+  Widget _group(
+    BuildContext context,
+    String label,
+    List<(String, String)> all, {
+    Widget? note,
+    bool transactions = false,
+  }) {
+    final rows = all.where((r) => r.$2.isNotEmpty).toList();
+    if (rows.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.x16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(context.upper(label), style: context.type.label),
+          const Gap(AppSpacing.x4),
+          KeyValueList(
+            adaptive: true,
+            centered: true,
+            rows: [
+              for (final (label, value) in rows)
+                (label, _value(context, label, value, transactions)),
+            ],
+          ),
+          if (note != null) ...[
+            const Gap(AppSpacing.x8),
+            Align(alignment: Alignment.centerLeft, child: note),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _value(
+    BuildContext context,
+    String label,
+    String value,
+    bool transaction,
+  ) =>
+      Row(
+        children: [
+          Flexible(
+            child: transaction
+                ? NodeAgreementTxLink(txHash: value)
+                : Tooltip(
+                    message: value,
+                    child: Text(
+                      shortAddress(value),
+                      style: context.type.monoSmall,
+                    ),
+                  ),
+          ),
+          const Gap(AppSpacing.x4),
+          AppIconButton(
+            icon: LineIconGlyph.copy,
+            tooltip: context.l10n.embassyCopyValue(label),
+            size: AppIconButtonSize.sm,
+            onPressed: () => _copy(value),
+          ),
+        ],
+      );
+
+  Future<void> _copy(String value) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: value));
+      if (mounted) AppSnackBar.success(context, context.l10n.embassyCopied);
+    } on Exception {
+      if (mounted) AppSnackBar.error(context, context.l10n.embassyCopyError);
+    }
+  }
 }
 
 /// The report itself: the page's one raised surface.
@@ -579,14 +671,18 @@ class NodeOutboxDetail extends StatelessWidget {
             deliveryTime(context, item.date, full: true),
           ),
       ],
-      technical: [
-        (tr('İleti kimliği', 'Envelope ID'), e.envelopeId),
-        (l.embassyAppSignReport, e.reportId),
-        (l.embassyAgrSignAgreement, e.agreementId),
-        (tr('Alıcı', 'Recipient'), e.peerWallet),
-        (tr('İçerik özeti', 'Content hash'), e.contentHash),
-        (tr('Zincir işlemi', 'On-chain transaction'), e.anchorTx),
-      ],
+      technical: DeliveryTechnical(
+        ids: [
+          (tr('İleti kimliği', 'Envelope ID'), e.envelopeId),
+          (l.embassyAppSignReport, e.reportId),
+          (l.embassyAgrSignAgreement, e.agreementId),
+          (tr('Alıcı', 'Recipient'), item.address),
+        ],
+        hashes: [(tr('İçerik özeti', 'Content hash'), e.contentHash)],
+        transactions: [
+          (tr('Özet kaydı', 'Hash record'), e.anchorTx),
+        ],
+      ),
     );
   }
 

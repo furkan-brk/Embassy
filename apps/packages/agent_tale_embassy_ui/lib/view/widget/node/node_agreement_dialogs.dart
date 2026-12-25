@@ -41,6 +41,7 @@ Future<NodeAgreement?> showNodeProposeAgreementDialog(
   BuildContext context, {
   DateTime Function()? now,
   String? initialTemplateHash,
+  String? initialProvider,
 }) {
   final scope = NodeScope.of(context);
   return showAppDialog<NodeAgreement>(
@@ -52,6 +53,7 @@ Future<NodeAgreement?> showNodeProposeAgreementDialog(
       child: NodeProposeWizardContent(
         now: now,
         initialTemplateHash: initialTemplateHash,
+        initialProvider: initialProvider,
         isDialog: true,
         onCancel: () => Navigator.of(ctx).pop(),
         onCreated: (agreement) => Navigator.of(ctx).pop(agreement),
@@ -178,6 +180,7 @@ class NodeProposeWizardContent extends StatefulWidget {
     super.key,
     this.now,
     this.initialTemplateHash,
+    this.initialProvider,
     this.isDialog = false,
     this.onCancel,
     this.onCreated,
@@ -186,6 +189,9 @@ class NodeProposeWizardContent extends StatefulWidget {
   /// Test seam for current time when computing default and validating dates.
   final DateTime Function()? now;
   final String? initialTemplateHash;
+
+  /// Partner wallet selected at first; ignored when it is not trusted.
+  final String? initialProvider;
   final bool isDialog;
   final VoidCallback? onCancel;
   final ValueChanged<NodeAgreement>? onCreated;
@@ -262,7 +268,11 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
       _error = p.error ?? t.error;
       _peers = trusted;
       _templates = tpls;
-      _provider ??= trusted.isNotEmpty ? trusted.first.wallet : null;
+      _provider ??= (trusted
+                  .where((x) => sameHex(x.wallet, widget.initialProvider ?? ''))
+                  .firstOrNull ??
+              trusted.firstOrNull)
+          ?.wallet;
       _template ??= preferred ??
           tpls.where((x) => x.hashVerified).firstOrNull ??
           (tpls.isNotEmpty ? tpls.first : null);

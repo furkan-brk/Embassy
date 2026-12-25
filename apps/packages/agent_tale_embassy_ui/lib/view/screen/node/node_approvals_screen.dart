@@ -238,8 +238,8 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
                     ? l.embassyOfficerInbox
                     : embassyText(
                         context,
-                        'Bekleyen gelen iş onaylarını inceleyin.',
-                        'Review pending incoming job approvals.',
+                        'Karşı düğüm bir aracınızı çalıştırmak istiyor. Kararı Yetkili verir.',
+                        'A peer node wants to run one of your tools. An Officer decides.',
                       ))
                 : switch (_status) {
                     'approved' => l.embassyApprovedLede,
