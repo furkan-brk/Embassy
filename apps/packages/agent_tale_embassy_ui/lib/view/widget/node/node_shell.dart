@@ -295,7 +295,7 @@ class _NodeShellState extends State<NodeShell> {
                       child: Builder(
                         builder: (context) {
                           final current = NodeScope.of(context).session;
-                          return NodeChat(
+                          final chat = NodeChat(
                             key: ValueKey(
                               (
                                 current,
@@ -307,6 +307,10 @@ class _NodeShellState extends State<NodeShell> {
                             location: widget.location,
                             onClose: () => _showChat(false),
                           );
+                          // Inside Agent Tale the panel is part of the page.
+                          return scope.routePrefix.isEmpty
+                              ? NodeDesign.shell(child: chat)
+                              : chat;
                         },
                       ),
                     );
@@ -341,15 +345,13 @@ class _NodeShellState extends State<NodeShell> {
     );
     final waiting =
         Listenable.merge([s.pendingJobCount, s.pendingApprovalCount]);
-    String? pendingLabel(String path) => pendingJobLabel(
-          switch (path) {
-            '/approvals' => (s.roles.contains(NodeRole.officer)
-                    ? (s.pendingApprovalCount.value ?? 0)
-                    : 0) +
-                (s.pendingJobCount.value ?? 0),
-            _ => null,
-          },
-        );
+    int? pendingCount(String path) => switch (path) {
+          '/approvals' => (s.roles.contains(NodeRole.officer)
+                  ? (s.pendingApprovalCount.value ?? 0)
+                  : 0) +
+              (s.pendingJobCount.value ?? 0),
+          _ => null,
+        };
     final c = context.colors;
     final names = NodeNames.of(context);
     final nodeSide = names.side(context);
@@ -528,7 +530,7 @@ class _NodeShellState extends State<NodeShell> {
                           for (final p in pages)
                             AppTab(
                               label: nodePageLabel(context, p.path),
-                              countLabel: pendingLabel(p.path),
+                              countLabel: pendingJobLabel(pendingCount(p.path)),
                             ),
                         ],
                         selected: selected < 0 ? 0 : selected,
@@ -547,8 +549,37 @@ class _NodeShellState extends State<NodeShell> {
     );
     // Keep the terminal and its active session mounted when docking chat
     // changes the available width across the navigation breakpoint.
-    final content = Expanded(key: const ValueKey('node-body'), child: body);
-    if (!side) return Row(children: [content]);
+    // The page sits in a rounded frame on the shell, as in Agent Tale. The
+    // docked chat closes the right edge; without it a gap does.
+    final edge = c.shellPageEdge;
+    final content = Expanded(
+      key: const ValueKey('node-body'),
+      child: Padding(
+        padding: side
+            ? EdgeInsets.fromLTRB(
+                0,
+                AppSizing.shellPageGap,
+                _chatOpen ? 0 : AppSizing.shellPageGap,
+                AppSizing.shellPageGap,
+              )
+            : EdgeInsets.zero,
+        child: Material(
+          color: c.bg,
+          clipBehavior: side ? Clip.antiAlias : Clip.none,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(side ? AppRadius.lg : 0),
+            side:
+                side && edge.a > 0 ? BorderSide(color: edge) : BorderSide.none,
+          ),
+          child: body,
+        ),
+      ),
+    );
+    Widget onShell(List<Widget> children) => ColoredBox(
+          color: side ? c.shellBg : c.bg,
+          child: Row(children: children),
+        );
+    if (!side) return onShell([content]);
     final groups = [
       ('', {'/dashboard': LineIconGlyph.grid}),
       (
@@ -579,8 +610,8 @@ class _NodeShellState extends State<NodeShell> {
         }
       ),
     ];
-    return Row(
-      children: [
+    return onShell(
+      [
         NodeSidebar(
           groups: [
             for (final (title, items) in groups)
@@ -605,7 +636,7 @@ class _NodeShellState extends State<NodeShell> {
           nodeSide: nodeSide,
           nodeId: nodeId,
           waiting: waiting,
-          pendingLabel: pendingLabel,
+          pendingCount: pendingCount,
           onHome: () => context.goNode(homeTarget),
           onNavigate: (path) => context.goNode(navTarget(path)),
           foot: NodeSidebarFoot(

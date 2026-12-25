@@ -161,6 +161,13 @@ void main() {
             'state': 'registered',
             'displayName': 'Merkez',
           },
+          '/api/v1/node/overview': {
+            'agreements': 2,
+            'tools': 6,
+            'delivered': 3,
+            'received': 2,
+            'disputes': 0,
+          },
           '/api/v1/approvals': {
             'items': [_run('r-new', 'pending_approval')],
             'total': 2,
@@ -180,6 +187,7 @@ void main() {
         size: Size(width, 1800),
       );
       expect(find.text('Every component is healthy'), findsOneWidget);
+      expect(find.text('Active agreements'), findsOneWidget);
       // Waiting work is counted in the menu, pairing lives on Partners.
       expect(find.text('WAITING FOR YOU'), findsNothing);
       expect(find.text('LATEST REPORT'), findsNothing);

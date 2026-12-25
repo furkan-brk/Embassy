@@ -3,8 +3,8 @@
     "short_name": "Embassy Tail",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0B1020",
-    "theme_color": "#0B1020",
+    "background_color": "#0B1D36",
+    "theme_color": "#0B1D36",
     "description": "Embassy node dashboard — your organisation's node: agreements, tools, jobs, reports and audit.",
     "prefer_related_applications": false,
     "icons": [

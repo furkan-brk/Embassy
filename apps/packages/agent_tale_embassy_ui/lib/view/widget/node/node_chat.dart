@@ -274,14 +274,18 @@ class _NodeChatState extends State<NodeChat> {
     final s = NodeScope.of(context).session;
     final c = context.colors;
     final signedIn = s.signedIn;
+    // On its own panel the column is part of the shell and keeps the shell
+    // palette it sits in; inside Agent Tale it is a surface of the page.
+    final onShell = NodeScope.of(context).routePrefix.isEmpty;
     return Theme(
-      data: _columnTheme(context),
+      data: onShell ? Theme.of(context) : _columnTheme(context),
       child: Material(
-        color: c.surface,
+        color: onShell ? c.shellBg : c.surface,
         child: DecoratedBox(
           position: DecorationPosition.foreground,
           decoration: BoxDecoration(
-            border: Border(left: BorderSide(color: c.hairline)),
+            border:
+                onShell ? null : Border(left: BorderSide(color: c.hairline)),
           ),
           child: LayoutBuilder(
             builder: (context, box) => ShellAssistantColumn(
