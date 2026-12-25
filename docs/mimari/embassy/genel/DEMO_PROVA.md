@@ -10,7 +10,7 @@ Durum: **hazır**, **düzeltilecek** ya da **videoya kalacak**.
 | 00:30 | iki kurum | Genel bakış (A ve B yan yana) | Kurum adları, sayılar, hep açık duran bileşen durumları, son hareketler | | |
 | 01:30 | Ayşe (A, Yetkili) | Şablonlar → Yeni anlaşma | Ne imzaladığını söyleyen imza özeti, işlem bağlantısı | | |
 | 03:00 | Mehmet (B, Yetkili) | Anlaşmalar → öneri | Koşullar doğrulandı, kabul imzası | | |
-| 04:00 | Selin (B, Operatör) | Anlaşma → ajan bağlama | Deneme çalıştırması geçti | | |
+| 04:00 | Selin (B, Operatör) | Anlaşma → ajan bağlama | Deneme sürerken "İzle" açık; bitince "Deneme çalıştırması geçti" | | |
 | 05:00 | Selin | İşler → Şimdi çalıştır | Canlı ayrıntı kendiliğinden açılır: geçen süre ve adım | | |
 | 06:30 | Mehmet (telefon) | Onay | En çok üç dokunuş | | |
 | 07:30 | Ayşe | Teslimat → Gelen | Rapor tablo olarak, zincir kaydı doğrulandı | | |

@@ -801,13 +801,11 @@ void main() {
       );
       // Details are read on the job's own page only.
       expect(app.requests.where((r) => r.url.path.endsWith('/12')), isEmpty);
-      expect(find.text('Loaded records'), findsOneWidget);
-      expect(find.text('1+'), findsWidgets);
+      expect(find.text('1+ records'), findsOneWidget);
       await t.ensureVisible(find.text('Load more'));
       await t.tap(find.text('Load more'));
       await _frames(t);
-      expect(find.text('Loaded records'), findsNothing);
-      expect(find.text('1+'), findsNothing);
+      expect(find.text('1 running · 2 records'), findsOneWidget);
     });
 
     testWidgets('a remote job page shows its result', (t) async {

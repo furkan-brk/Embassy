@@ -139,6 +139,11 @@ class NodeRun {
   bool get running => state == 'running';
   bool get pendingApproval => state == 'pending_approval';
 
+  /// The local model did not fit in memory, so it never answered.
+  bool get outOfMemory =>
+      failureReason == 'model_error' &&
+      lastError.toLowerCase().contains('out of memory');
+
   /// Officer-only raw report body: prefers structured [outputJson] when set,
   /// otherwise [summary] (which holds the canonical report text on agreement
   /// reports in `embassy.Report`).
@@ -209,6 +214,17 @@ class NodeBindResult {
   final String cron;
   final bool enabled;
   final NodeRun? dryRun;
+
+  /// The same binding once its dry run moved on to [run].
+  NodeBindResult withDryRun(NodeRun run) => NodeBindResult(
+        assignmentId: assignmentId,
+        agreementId: agreementId,
+        allowList: allowList,
+        maxTurns: maxTurns,
+        cron: cron,
+        enabled: run.state == 'dry_run',
+        dryRun: run,
+      );
 
   factory NodeBindResult.fromJson(Map<String, dynamic> j) => NodeBindResult(
         assignmentId: _i(j, 'assignmentId'),

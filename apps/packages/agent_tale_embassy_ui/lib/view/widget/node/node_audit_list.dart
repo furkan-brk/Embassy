@@ -96,6 +96,7 @@ String nodeAuditLabel(AppLocalizations l, String event) => switch (event) {
       'DEVICE_REGISTERED' => l.embassyEventDeviceRegistered,
       'DEVICE_REVOKED' => l.embassyEventDeviceRevoked,
       'AGENT_BOUND' => l.embassyEventAgentBound,
+      'AGENT_UNBOUND' => l.embassyEventAgentUnbound,
       'AGREEMENT_CANCEL_REQUESTED' => l.embassyEventAgreementCancelRequested,
       'AGREEMENT_LORE_SET' => l.embassyEventAgreementLoreSet,
       'AGREEMENT_RECEIVED' => l.embassyEventAgreementReceived,
@@ -273,10 +274,10 @@ class NodeAuditList extends StatelessWidget {
     );
     return ListRow(
       key: e.idx > 0 ? ValueKey(e.idx) : null,
-      title: e.eventType == 'HEALTH_ALERT' &&
-              e.refs['alarm_state'] == 'resolved'
-          ? l.embassyAuditHealthResolved
-          : nodeAuditLabel(l, e.eventType),
+      title:
+          e.eventType == 'HEALTH_ALERT' && e.refs['alarm_state'] == 'resolved'
+              ? l.embassyAuditHealthResolved
+              : nodeAuditLabel(l, e.eventType),
       subtitle: [
         _formatAuditTime(e.ts),
         if (e.actor.isNotEmpty) shortAddress(e.actor),

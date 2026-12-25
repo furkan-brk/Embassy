@@ -101,9 +101,7 @@ List<DeliveryStep> reportPathSteps(
     return [
       problem(
         l.embassyRunStateFailed,
-        r.failureReason.isEmpty
-            ? r.lastError
-            : nodeFailureLabel(context, r.failureReason),
+        r.failureReason.isEmpty ? r.lastError : nodeRunFailure(context, r),
       ),
     ];
   }

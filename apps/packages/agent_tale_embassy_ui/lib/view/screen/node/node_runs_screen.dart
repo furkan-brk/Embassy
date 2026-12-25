@@ -104,6 +104,7 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
   void dispose() {
     _live?.cancel();
     _startPoll?.cancel();
+    _runPoll?.cancel();
     _jobsRefresh.dispose();
     super.dispose();
   }
@@ -112,35 +113,32 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
   bool _executionEnabled = true;
   int _request = 0;
   bool _running = false;
-  bool _dryRunning = false;
 
   /// Why the last run could not start; a list refresh does not clear it.
   NodeError? _triggerError;
-  NodeBindResult? _verdict;
 
   /// The assignment just started and the runs known before it; its new run
   /// opens as soon as the node lists it.
   (int, Set<String>)? _starting;
   Timer? _startPoll;
+  Timer? _runPoll;
+
   Future<void> _trigger(Map<String, dynamic> a, bool dry) async {
-    final label = dry
-        ? embassyText(context, 'Deneme çalıştırması', 'Dry run')
-        : embassyText(context, 'Şimdi çalıştır', 'Run now');
-    final ok = await ConfirmDialog.show(
-      context,
-      title: label,
-      message: [
-        if ('${a['agent_title'] ?? ''}'.isNotEmpty) a['agent_title'],
-        '#${a['id']}',
-      ].join(' · '),
-      confirmLabel: label,
-    );
-    if (!mounted || ok != true) return;
+    // A dry run sends nothing, so only a real run asks first.
+    if (!dry) {
+      final label = embassyText(context, 'Şimdi çalıştır', 'Run now');
+      final ok = await ConfirmDialog.show(
+        context,
+        title: label,
+        message: _name(a),
+        confirmLabel: label,
+        cancelLabel: context.l10n.commonCancel,
+      );
+      if (!mounted || !ok) return;
+    }
     setState(() {
       _running = true;
-      _dryRunning = dry;
       _triggerError = null;
-      _verdict = null;
     });
     final known = {for (final r in _runs ?? const <NodeRun>[]) r.id};
     final r = await NodeScope.of(context)
@@ -150,8 +148,6 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
     if (!mounted) return;
     setState(() {
       _running = false;
-      _dryRunning = false;
-      _verdict = dry ? r.data : null;
       _triggerError = r.error;
     });
     if (r.ok) {
@@ -172,6 +168,50 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
       await _load();
     }
   }
+
+  String _name(Map<String, dynamic> a) => [
+        if ('${a['agent_title'] ?? ''}'.isNotEmpty) a['agent_title'],
+        '#${a['id']}',
+      ].join(' · ');
+
+  Future<void> _remove(Map<String, dynamic> a) async {
+    String t(String tr, String en) => embassyText(context, tr, en);
+    final ok = await ConfirmDialog.show(
+      context,
+      title: t('Görevi sil', 'Remove assignment'),
+      message: '${_name(a)}\n\n${t(
+        'Görev bir daha çalışmaz. Geçmişi ve denetim kaydı kalır.',
+        'It will not run again. Its history and audit entries stay.',
+      )}',
+      confirmLabel: t('Sil', 'Remove'),
+      cancelLabel: context.l10n.commonCancel,
+      isDestructive: true,
+    );
+    if (!mounted || !ok) return;
+    setState(() {
+      _running = true;
+      _triggerError = null;
+    });
+    final r = await NodeScope.of(context)
+        .session
+        .api
+        .removeAssignment(a['id'] as int);
+    if (!mounted) return;
+    setState(() {
+      _running = false;
+      _triggerError = r.error;
+    });
+    if (!r.ok) return;
+    AppSnackBar.success(context, t('Görev silindi', 'Assignment removed'));
+    await _load();
+  }
+
+  void _openRun(NodeRun r) => context.pushNode(
+        context.nodeListPath(
+          '/jobs/${Uri.encodeComponent(r.id)}',
+          {if (widget.assignment > 0) 'assignment': '${widget.assignment}'},
+        ),
+      );
 
   void _openStarted() {
     final (assignment, known) = _starting ?? (0, const <String>{});
@@ -206,7 +246,6 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
       _items = _executionEnabled ? a?.data?.items ?? [] : [];
       if (!_executionEnabled) {
         _runs = const [];
-        _verdict = null;
         return;
       }
       if (r.ok) {
@@ -219,6 +258,11 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
       }
     });
     _openStarted();
+    // Covers a broken live stream while something runs.
+    _runPoll?.cancel();
+    if (_runs?.any((r) => r.running) ?? false) {
+      _runPoll = Timer(const Duration(seconds: 5), _load);
+    }
   }
 
   @override
@@ -267,7 +311,6 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
       children: [
         if (_error != null) EmbassyErrorNote(_error!, onRetry: _load),
         if (_triggerError != null) EmbassyErrorNote(_triggerError!),
-        if (_dryRunning) InlineNote(l.embassyDryRunning, tone: NoteTone.info),
         if (_starting != null)
           InlineNote(l.embassyBindRunStarted, tone: NoteTone.info),
         if (noteLine != null || items.isNotEmpty)
@@ -292,11 +335,20 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
                         NodeAssignmentRow(
                           key: ValueKey('asn-${a['id']}'),
                           assignment: a,
-                          running: _running,
+                          runs: [
+                            for (final r in _runs ?? const <NodeRun>[])
+                              if (r.assignmentId == a['id']) r,
+                          ],
+                          busy: _running,
+                          showId: items
+                                  .where(
+                                    (x) => x['agent_title'] == a['agent_title'],
+                                  )
+                                  .length >
+                              1,
                           initiallyOpen: widget.assignment > 0,
-                          verdict: _verdict?.assignmentId == a['id']
-                              ? _verdict
-                              : null,
+                          onOpenRun: _openRun,
+                          onRemove: () => _remove(a),
                           onHistory: () =>
                               context.goNode('/jobs?assignment=${a['id']}'),
                           onDryRun: () => _trigger(a, true),
@@ -319,14 +371,7 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
           onOpenJob: (j) => context.goNode('/jobs/remote/${j.id}'),
           refreshTrigger: _jobsRefresh,
           assignments: assignments,
-          onOpenRun: (r) => context.pushNode(
-            context.nodeListPath(
-              '/jobs/${Uri.encodeComponent(r.id)}',
-              {
-                if (widget.assignment > 0) 'assignment': '${widget.assignment}',
-              },
-            ),
-          ),
+          onOpenRun: _openRun,
         ),
       ],
       child: Column(
@@ -343,8 +388,8 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
                         'Remote jobs sent to peer nodes’ tools.',
                       )
                     : t(
-                        'Ajan görevleri, yerel çalıştırmalar ve eşlere gönderilen uzak işler.',
-                        'Agent assignments, local runs and remote jobs sent to peers.',
+                        'Görevler bu düğümde rapor üretir. Uzak iş, bir ortağın aracını çağırır.',
+                        'Assignments produce reports on this node. A remote job calls a partner’s tool.',
                       ),
             actions: [
               if (widget.assignment > 0)
@@ -359,12 +404,15 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
               ),
               if (_executionEnabled && isOperator)
                 SecondaryButton(
-                  label: t('Yeni görev bağla', 'Bind new assignment'),
+                  label: t(
+                    'Anlaşmadan görev oluştur',
+                    'New assignment from agreement',
+                  ),
                   icon: LineIconGlyph.link,
                   onPressed: () => context.goNode('/agreements'),
                 ),
               if (showRemote && isOperator && widget.assignment == 0)
-                SecondaryButton(
+                TextLinkButton(
                   label: t('Uzak iş gönder', 'Send remote job'),
                   icon: LineIconGlyph.send,
                   onPressed: _sendRemote,

@@ -14,6 +14,7 @@ import '../../../service/node/node_api_runs.dart';
 import 'embassy_error_note.dart';
 import 'node_agreement_widgets.dart';
 import 'node_design.dart';
+import 'node_link_terms.dart';
 import 'node_names.dart';
 import 'node_role_labels.dart';
 import 'node_scope.dart';
@@ -77,6 +78,15 @@ String nodeFailureLabel(BuildContext context, String reason) {
   };
 }
 
+/// Why [run] failed, in one sentence; empty when it did not.
+String nodeRunFailure(BuildContext context, NodeRun run) => run.outOfMemory
+    ? embassyText(
+        context,
+        'Model belleğe sığmadı, yüklenemedi.',
+        'The model did not fit in memory and could not load.',
+      )
+    : nodeFailureLabel(context, run.failureReason);
+
 class NodeRunStatePill extends StatelessWidget {
   const NodeRunStatePill(this.run, {super.key});
   final NodeRun run;
@@ -117,8 +127,7 @@ class NodeRunRow extends StatelessWidget {
         if (r.dryRun) l.embassyRunStateDryRun,
         l.embassyRunToolCalls(r.toolCallCount),
         nodeDate(context, r.startedAt),
-        if (r.failureReason.isNotEmpty)
-          nodeFailureLabel(context, r.failureReason),
+        if (r.failureReason.isNotEmpty) nodeRunFailure(context, r),
       ].join(' · '),
       trailing: NodeRunStatePill(r),
       onTap: onTap,
@@ -263,6 +272,20 @@ class NodeDryRunVerdict extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final run = result.dryRun;
+    if (run != null && run.running) {
+      return Row(
+        children: [
+          Expanded(
+            child: InlineNote(l.embassyDryRunning, tone: NoteTone.info),
+          ),
+          TextLinkButton(
+            label: embassyText(context, 'İzle', 'Watch'),
+            onPressed: () =>
+                context.pushNode('/jobs/${Uri.encodeComponent(run.id)}'),
+          ),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -274,7 +297,7 @@ class NodeDryRunVerdict extends StatelessWidget {
         ),
         if (run != null && run.failureReason.isNotEmpty)
           InlineNote(
-            nodeFailureLabel(context, run.failureReason),
+            nodeRunFailure(context, run),
             tone: NoteTone.error,
           ),
         if (run != null)
@@ -381,6 +404,24 @@ class _NodeBindPanelState extends State<NodeBindPanel> {
       _error = r.error;
       if (r.ok) _result = r.data;
     });
+    await _followDryRun();
+  }
+
+  /// Keeps the verdict up to date; leaving the page does not stop the run.
+  Future<void> _followDryRun() async {
+    final started = _result;
+    if (started == null || !(started.dryRun?.running ?? false)) return;
+    setState(() => _busy = 'dry');
+    final r = await NodeScope.of(context)
+        .session
+        .api
+        .dryRunVerdict(started, keepGoing: () => mounted);
+    if (!mounted) return;
+    setState(() {
+      _busy = '';
+      _error = r.error;
+      if (r.ok) _result = r.data;
+    });
   }
 
   Future<void> _trigger({required bool dry}) async {
@@ -403,6 +444,7 @@ class _NodeBindPanelState extends State<NodeBindPanel> {
       if (r.ok && dry && r.data != null) _result = r.data;
       if (r.ok && !dry) _started = true;
     });
+    if (dry && r.ok) await _followDryRun();
   }
 
   @override

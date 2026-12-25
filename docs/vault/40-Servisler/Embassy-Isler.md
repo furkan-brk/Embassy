@@ -24,6 +24,14 @@ Düğümde bağımsız panel `apps/embassy` ile derlenir. Cüzdan oturumu için 
 
 Çalıştırma olaylarının HTTP örneği `services/mcpbase-service/cmd/mcpbase/testdata/runner.sse` dosyasındadır. Go testi üretilen olayları bu örnekle karşılaştırır. Flutter testi parçalı akışı okuyarak son olay kimliğini doğrular. İmzalı ret ve tekrar çalıştırmada `report` eski raporu, `rerun` yeni çalıştırmayı gösterir.
 
+## Görev satırı ve arka plan denemesi
+
+İşler sayfasında görevin sıradaki adımını `nodeAssignmentStep` atamadan ve son çalıştırmalarından çıkarır. Satırda tek durum ve tek ana düğme vardır.
+
+Panel deneme isteğine `background: true` ekler. Düğüm, çalıştırma kaydı oluşunca yanıt verir; panel sonucu `dryRunVerdict` ile `GET /runs/{id}` üzerinden izler. Alan gönderilmezse düğüm sonucu bekler. Eski düğüm alanı yok sayar, yeni panel iki yanıtı da okur. Deneme, isteğin iptalinden etkilenmez (`context.WithoutCancel`), ama düğüm yeniden başlarsa yarıda kalır.
+
+`DELETE /api/v1/assignments/{id}` yalnız yerel görevi siler (Operatör). Süren çalıştırma veya onay bekleyen rapor varsa 409 döner. Olay `AGENT_UNBOUND`. Denemesi hiç geçmemiş görev varken aynı anlaşma yeniden bağlanırsa eski görevin yerine geçer; o sırada denemesi sürüyorsa 409 döner. Silinen görevin numarası, raporu durduğu sürece yeniden kullanılmaz.
+
 ## Düğüm ayarları
 
 `/settings` ve `/embassy/settings` aynı ekranı açar. `tab` değeri `model`, `data`, `notifications`, `identity`, `roles` veya `devices` olabilir. Dar alanda parametresiz adres bölüm listesini, geniş alanda dil modelini açar. Yetki yönetiminden dönüş `?tab=roles` bölümünedir.

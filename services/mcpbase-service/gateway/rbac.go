@@ -469,6 +469,7 @@ var DefaultRouteMatrix = []RoutePermission{
 	// ASSIGNMENTS & RUNS (§6.1: Admin/Operator binds & triggers)
 	{Method: http.MethodPost, Pattern: "/api/v1/agreements/{id}/assignments", AllowedRoles: []Role{RoleOperator}},
 	{Method: http.MethodPost, Pattern: "/api/v1/assignments/{id}/trigger", AllowedRoles: []Role{RoleOperator}},
+	{Method: http.MethodDelete, Pattern: "/api/v1/assignments/{id}", AllowedRoles: []Role{RoleOperator}},
 	{Method: http.MethodGet, Pattern: "/api/v1/runs", AllowedRoles: []Role{RoleOperator, RoleOfficer, RoleAuditor}},
 	{Method: http.MethodGet, Pattern: "/api/v1/runs/{id}", AllowedRoles: []Role{RoleOperator, RoleOfficer, RoleAuditor}},
 

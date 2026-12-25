@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"sort"
 	"strings"
 	"unicode"
@@ -29,6 +30,9 @@ var (
 	ErrRerunLimit = errors.New("embassy: rerun limit reached")
 	// ErrAssignmentNotFound: no assignment with that id.
 	ErrAssignmentNotFound = errors.New("embassy: assignment not found")
+	// ErrAssignmentBusy: the assignment has a run in progress, or a report
+	// that still waits for the Officer.
+	ErrAssignmentBusy = errors.New("embassy: assignment is busy")
 )
 
 // MaxReruns caps reject-and-rerun per report chain (F-EXE-09).
@@ -79,6 +83,9 @@ type BindRequest struct {
 	MaxTurns    int      `json:"max_turns"`
 	Cron        string   `json:"cron"`
 	Title       string   `json:"title"`
+	// Background returns as soon as the dry run has started; its verdict is
+	// read from the run. The default waits for the verdict.
+	Background bool `json:"background"`
 }
 
 // BindResult is the bound assignment and its mandatory dry run.
@@ -245,48 +252,165 @@ func (r *Runner) BindAgent(ctx context.Context, src BindSource, req BindRequest)
 	}
 	prompt, promptHash := BuildAgreementPrompt(bc)
 
-	assignments, err := r.store.LoadAssignments()
-	if err != nil {
-		return BindResult{}, err
-	}
-	id := localIDBase
-	for _, a := range assignments {
-		if a.ID >= id {
-			id = a.ID + 1
-		}
-	}
 	title := strings.TrimSpace(req.Title)
 	if title == "" {
 		title = "Agreement " + bc.AgreementID
 	}
 	a := Assignment{
-		ID: id, AgentTitle: oneLine(title, 120), Prompt: prompt, PromptVersion: 1, MaxTurns: turns,
+		AgentTitle: oneLine(title, 120), Prompt: prompt, PromptVersion: 1, MaxTurns: turns,
 		Schedule: cron, Enabled: false, Local: true, AgreementID: bc.AgreementID, AllowList: allow,
 		PromptHash: promptHash, Format: bc.Format, OutputSchema: bc.Schema, CSV: bc.CSV,
 		Egress: bc.Egress, CloudLLM: bc.CloudLLM, TemplateHash: bc.TemplateHash, UpdatedAt: r.now(),
 	}
-	if err := r.store.SaveAssignments(append(assignments, a)); err != nil {
+	if a, err = r.addLocalAssignment(a); err != nil {
 		return BindResult{}, err
 	}
 	r.audit(ctx, "AGENT_BOUND", map[string]string{"assignment_id": fmt.Sprint(a.ID), "agreement_id": a.AgreementID, "prompt_hash": promptHash})
-	return r.dryRun(ctx, a)
+	if req.Background {
+		return r.startDryRun(ctx, a)
+	}
+	return r.dryRun(ctx, a, nil)
+}
+
+// addLocalAssignment stores a under the next free local id. Ids found in old
+// reports are skipped too, so a removed assignment's history never shows up
+// under a new one. A binding of the same agreement whose dry run never passed
+// is replaced, so trying again does not leave a second task; it refuses while
+// that dry run is still going.
+func (r *Runner) addLocalAssignment(a Assignment) (Assignment, error) {
+	r.asgMu.Lock()
+	defer r.asgMu.Unlock()
+	all, err := r.store.LoadAssignments()
+	if err != nil {
+		return a, err
+	}
+	for i, x := range all {
+		if !x.Local || x.Enabled || x.DryRunUID != "" || x.AgreementID != a.AgreementID {
+			continue
+		}
+		if r.busy(x.ID) {
+			return a, fmt.Errorf("%w: its dry run is in progress", ErrAssignmentBusy)
+		}
+		a.ID = x.ID
+		all[i] = a
+		return a, r.store.SaveAssignments(all)
+	}
+	reports, err := r.store.ListReports(nil)
+	if err != nil {
+		return a, err
+	}
+	a.ID = localIDBase
+	for _, x := range all {
+		a.ID = max(a.ID, x.ID+1)
+	}
+	for _, x := range reports {
+		a.ID = max(a.ID, x.AssignmentID+1)
+	}
+	return a, r.store.SaveAssignments(append(all, a))
+}
+
+// RemoveAssignment deletes a local assignment (F-EXE-02). Its reports and
+// audit entries stay. It refuses while a run is in progress or a report waits
+// for the Officer: reject-and-rerun still needs the assignment then.
+func (r *Runner) RemoveAssignment(ctx context.Context, id uint, actor string) error {
+	a, err := r.assignment(id)
+	if err != nil {
+		return err
+	}
+	if !a.Local {
+		return fmt.Errorf("%w: a platform assignment is removed on the platform", ErrInvalidBinding)
+	}
+	// Holding the slot keeps a new run from starting until the row is gone.
+	release, ok := r.tryAcquire(id)
+	if !ok {
+		return fmt.Errorf("%w: a run is in progress", ErrAssignmentBusy)
+	}
+	defer release()
+	waiting, err := r.store.ListReports(func(x Report) bool {
+		return x.AssignmentID == id && x.State == StateReportPendingApproval
+	})
+	if err != nil {
+		return err
+	}
+	if len(waiting) > 0 {
+		return fmt.Errorf("%w: a report waits for approval", ErrAssignmentBusy)
+	}
+	r.asgMu.Lock()
+	defer r.asgMu.Unlock()
+	all, err := r.store.LoadAssignments()
+	if err != nil {
+		return err
+	}
+	kept := make([]Assignment, 0, len(all))
+	for _, x := range all {
+		if x.ID != id {
+			kept = append(kept, x)
+		}
+	}
+	if err := r.store.SaveAssignments(kept); err != nil {
+		return err
+	}
+	r.audit(ctx, "AGENT_UNBOUND", map[string]string{"assignment_id": fmt.Sprint(id), "agreement_id": a.AgreementID, "actor": actor})
+	return nil
 }
 
 // DryRun repeats the mandatory dry run of a local assignment (after a
 // failed one, or after the catalogue changed).
 func (r *Runner) DryRun(ctx context.Context, assignmentID uint) (BindResult, error) {
-	a, err := r.assignment(assignmentID)
+	a, err := r.localAssignment(assignmentID)
 	if err != nil {
 		return BindResult{}, err
 	}
-	if !a.Local {
-		return BindResult{}, fmt.Errorf("%w: only a bound (local) assignment has a dry run", ErrInvalidBinding)
-	}
-	return r.dryRun(ctx, a)
+	return r.dryRun(ctx, a, nil)
 }
 
-func (r *Runner) dryRun(ctx context.Context, a Assignment) (BindResult, error) {
-	rep, err := r.run(ctx, a, runOptions{dryRun: true})
+// StartDryRun is DryRun in the background: it returns once the run is stored.
+func (r *Runner) StartDryRun(ctx context.Context, assignmentID uint) (BindResult, error) {
+	a, err := r.localAssignment(assignmentID)
+	if err != nil {
+		return BindResult{}, err
+	}
+	return r.startDryRun(ctx, a)
+}
+
+func (r *Runner) localAssignment(assignmentID uint) (Assignment, error) {
+	a, err := r.assignment(assignmentID)
+	if err != nil {
+		return Assignment{}, err
+	}
+	if !a.Local {
+		return Assignment{}, fmt.Errorf("%w: only a bound (local) assignment has a dry run", ErrInvalidBinding)
+	}
+	return a, nil
+}
+
+// startDryRun answers with the running report, or with the reason the dry run
+// could not start.
+func (r *Runner) startDryRun(ctx context.Context, a Assignment) (BindResult, error) {
+	if r.busy(a.ID) {
+		return BindResult{Assignment: a}, fmt.Errorf("%w: a run is in progress", ErrAssignmentBusy)
+	}
+	started := make(chan Report, 1)
+	done := make(chan error, 1)
+	go func() {
+		_, err := r.dryRun(ctx, a, func(rep Report) { started <- rep })
+		if err != nil {
+			log.Printf("embassy: dry run of assignment %d: %v", a.ID, err)
+		}
+		done <- err
+	}()
+	select {
+	case rep := <-started:
+		return BindResult{Assignment: a, DryRun: rep}, nil
+	case err := <-done:
+		return BindResult{Assignment: a}, err
+	}
+}
+
+// dryRun runs a to its verdict. The caller's request may end first (a closed
+// page, a client timeout), which must not fail the run.
+func (r *Runner) dryRun(ctx context.Context, a Assignment, onStart func(Report)) (BindResult, error) {
+	rep, err := r.run(context.WithoutCancel(ctx), a, runOptions{dryRun: true, onStart: onStart})
 	if err != nil {
 		return BindResult{Assignment: a}, err
 	}
@@ -320,6 +444,8 @@ func (r *Runner) assignment(id uint) (Assignment, error) {
 }
 
 func (r *Runner) updateAssignment(id uint, fn func(*Assignment)) error {
+	r.asgMu.Lock()
+	defer r.asgMu.Unlock()
 	all, err := r.store.LoadAssignments()
 	if err != nil {
 		return err

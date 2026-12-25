@@ -135,7 +135,7 @@ void main() {
     // An Officer cannot read assignments, so the page claims nothing on them.
     await _pump(t, roles: {NodeRole.officer}, location: '/jobs');
     expect(find.byType(EmbassyErrorNote), findsOneWidget);
-    expect(find.text('Yerel ajan'), findsOneWidget);
+    expect(find.text('Rapor'), findsOneWidget);
     expect(find.text('Bağlı ajan görevi yok.'), findsNothing);
   });
 

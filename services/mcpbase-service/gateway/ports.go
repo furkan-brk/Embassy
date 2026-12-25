@@ -85,6 +85,7 @@ type AgreementPort interface {
 type ExecutionPort interface {
 	CreateAssignment(ctx context.Context, actor, agreementID string, req map[string]any) (map[string]any, error)
 	TriggerAssignment(ctx context.Context, actor, assignmentID string, req map[string]any) (map[string]any, error)
+	RemoveAssignment(ctx context.Context, actor, assignmentID string) (map[string]any, error)
 	ListRuns(ctx context.Context, assignmentID string) (map[string]any, error)
 	GetRun(ctx context.Context, runID string) (map[string]any, error)
 }
@@ -398,6 +399,10 @@ func (m *MockPorts) CreateAssignment(_ context.Context, _, agreementID string, _
 
 func (m *MockPorts) TriggerAssignment(_ context.Context, _, assignmentID string, req map[string]any) (map[string]any, error) {
 	return map[string]any{"runId": "run-001", "assignmentId": assignmentID, "mode": req["mode"]}, nil
+}
+
+func (m *MockPorts) RemoveAssignment(_ context.Context, _, assignmentID string) (map[string]any, error) {
+	return map[string]any{"assignmentId": assignmentID, "removed": true}, nil
 }
 
 func (m *MockPorts) ListRuns(_ context.Context, assignmentID string) (map[string]any, error) {

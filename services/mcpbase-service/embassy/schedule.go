@@ -53,7 +53,6 @@ func (r *Runner) tickSchedule(ctx context.Context) {
 	// due-ness in local time would make that display lie about when a run
 	// actually fires.
 	now := r.now()
-	changed := false
 
 	for i := range assignments {
 		a := &assignments[i]
@@ -70,15 +69,20 @@ func (r *Runner) tickSchedule(ctx context.Context) {
 		// the moment the embassy notices it.
 		if a.NextRunAt == nil {
 			next := sched.Next(now)
-			a.NextRunAt = &next
-			changed = true
+			r.planNext(a.ID, a.Schedule, nil, next)
 			continue
 		}
 		if a.NextRunAt.After(now) {
 			continue
 		}
 
-		if _, err := r.RunAssignment(ctx, *a); err != nil {
+		// An earlier run of this pass can take minutes; the assignment may be
+		// gone or changed by now.
+		cur, err := r.assignment(a.ID)
+		if err != nil || !cur.Enabled || cur.Schedule != a.Schedule {
+			continue
+		}
+		if _, err := r.RunAssignment(ctx, cur); err != nil {
 			// NextRunAt still advances below: a skipped or persistently
 			// failing assignment must not retry on every tick forever, it
 			// gets its next scheduled slot like a successful run would.
@@ -89,16 +93,24 @@ func (r *Runner) tickSchedule(ctx context.Context) {
 			}
 		}
 		lastRun := now
-		next := sched.Next(now)
-		a.LastRunAt = &lastRun
-		a.NextRunAt = &next
-		changed = true
+		r.planNext(a.ID, a.Schedule, &lastRun, sched.Next(now))
 	}
+}
 
-	if changed {
-		if err := r.store.SaveAssignments(assignments); err != nil {
-			log.Printf("embassy: schedule tick: persist run state: %v", err)
+// planNext writes one assignment's run state. It never writes the pass's own
+// snapshot back: an assignment bound, enabled or removed meanwhile would be
+// undone.
+func (r *Runner) planNext(id uint, schedule string, lastRun *time.Time, next time.Time) {
+	err := r.updateAssignment(id, func(x *Assignment) {
+		if lastRun != nil {
+			x.LastRunAt = lastRun
 		}
+		if x.Schedule == schedule {
+			x.NextRunAt = &next
+		}
+	})
+	if err != nil && !errors.Is(err, ErrAssignmentNotFound) {
+		log.Printf("embassy: schedule tick: persist run state: %v", err)
 	}
 }
 

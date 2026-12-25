@@ -89,6 +89,9 @@ type Runner struct {
 	slotMu sync.Mutex
 	slots  map[uint]*runSlot
 
+	// asgMu covers every read-change-write of the assignment snapshot.
+	asgMu sync.Mutex
+
 	activeMu sync.Mutex
 	active   map[string]activeRun
 }
@@ -205,6 +208,8 @@ type runOptions struct {
 	dryRun     bool
 	rerunOf    *Report
 	officerMsg string
+	// onStart gets the report once its running marker is stored.
+	onStart func(Report)
 }
 
 func (r *Runner) run(ctx context.Context, a Assignment, opt runOptions) (Report, error) {
@@ -281,6 +286,38 @@ func (r *Runner) acquire(id uint) (func(), bool) {
 	}, true
 }
 
+// busy reports whether a run of the assignment is in progress or queued.
+func (r *Runner) busy(id uint) bool {
+	r.slotMu.Lock()
+	defer r.slotMu.Unlock()
+	s := r.slots[id]
+	return s != nil && s.waiting > 0
+}
+
+// tryAcquire takes the slot only when nothing runs or waits.
+func (r *Runner) tryAcquire(id uint) (func(), bool) {
+	r.slotMu.Lock()
+	defer r.slotMu.Unlock()
+	if r.slots == nil {
+		r.slots = map[uint]*runSlot{}
+	}
+	s := r.slots[id]
+	if s == nil {
+		s = &runSlot{}
+		r.slots[id] = s
+	}
+	if s.waiting > 0 || !s.mu.TryLock() {
+		return nil, false
+	}
+	s.waiting++
+	return func() {
+		s.mu.Unlock()
+		r.slotMu.Lock()
+		s.waiting--
+		r.slotMu.Unlock()
+	}, true
+}
+
 // execute runs a to completion and persists the resulting report.
 func (r *Runner) execute(ctx context.Context, a Assignment, opt runOptions) (Report, error) {
 	report := Report{
@@ -309,6 +346,9 @@ func (r *Runner) execute(ctx context.Context, a Assignment, opt runOptions) (Rep
 		return report, fmt.Errorf("embassy: save run start: %w", err)
 	}
 	r.auditRun(ctx, report, "RUN_STARTED", 0)
+	if opt.onStart != nil {
+		opt.onStart(report)
+	}
 	report.RerunNote = opt.officerMsg
 
 	maxTurns := r.maxTurns
@@ -789,6 +829,8 @@ func (r *Runner) syncOnce(ctx context.Context, client *PlatformClient, runnerVer
 		log.Printf("embassy: sync failed: %v", err)
 		return
 	}
+	r.asgMu.Lock()
+	defer r.asgMu.Unlock()
 	existing, err := r.store.LoadAssignments()
 	if err != nil {
 		// Losing run state is better than losing the sync itself; the next

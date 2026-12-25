@@ -698,6 +698,11 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 		dr.respond(w, r, http.StatusOK, res, err)
 		return
 	}
+	if id, ok := extractSingleParam("/api/v1/assignments/{id}", cleanPath); ok && method == http.MethodDelete {
+		res, err := dr.ports.Execution.RemoveAssignment(r.Context(), actor, id)
+		dr.respond(w, r, http.StatusOK, res, err)
+		return
+	}
 	if cleanPath == "/api/v1/runs" && method == http.MethodGet {
 		res, err := dr.ports.Execution.ListRuns(r.Context(), r.URL.Query().Get("assignment"))
 		dr.respond(w, r, http.StatusOK, res, err)
