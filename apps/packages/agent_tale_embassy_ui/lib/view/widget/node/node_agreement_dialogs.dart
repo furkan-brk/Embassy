@@ -4,8 +4,7 @@
 //   preservation when moving back.
 // - Image 3: "Review incoming agreement" Provider Officer decision modal with
 //   local hash verification, feasibility warnings, TERMS_MISMATCH safety lock,
-//   optional rejection reason, inline change-request terms form, and EIP-712
-//   signing.
+//   a reject and a change-request step, and EIP-712 signing.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
@@ -16,6 +15,7 @@ import '../../../service/node/node_session.dart';
 import '../../../service/node/node_wallet.dart';
 import 'embassy_error_note.dart';
 import 'node_agreement_widgets.dart';
+import 'node_delivery_path.dart';
 import 'node_design.dart';
 import 'node_expandable_section.dart';
 import 'node_role_labels.dart';
@@ -64,7 +64,7 @@ Future<NodeAgreement?> showNodeProposeAgreementDialog(
 
 /// Opens the Image 3 "Review incoming agreement" modal dialog for a Provider
 /// Officer. Returns the updated [NodeAgreement] after Accept / Reject /
-/// Request changes, or null if dismissed ("Decide later").
+/// Request changes, or null if closed without a decision.
 Future<NodeAgreement?> showNodeReviewIncomingDialog(
   BuildContext context, {
   required NodeAgreement agreement,
@@ -1674,8 +1674,12 @@ class NodeReviewIncomingContent extends StatefulWidget {
       _NodeReviewIncomingContentState();
 }
 
+/// Which decision's fields are open; accepting has none.
+enum _ReviewStep { overview, reject, change }
+
 class _NodeReviewIncomingContentState extends State<NodeReviewIncomingContent> {
   final TextEditingController _reason = TextEditingController();
+  final FocusNode _reasonFocus = FocusNode();
   late final TextEditingController _changeRuns = TextEditingController(
     text: widget.agreement.maxRuns > 0 ? '${widget.agreement.maxRuns}' : '',
   );
@@ -1684,13 +1688,14 @@ class _NodeReviewIncomingContentState extends State<NodeReviewIncomingContent> {
         ? ''
         : formatNodeIsoDate(widget.agreement.validUntil),
   );
-  bool _showChangeForm = false;
+  _ReviewStep _step = _ReviewStep.overview;
   String _busy = '';
   NodeError? _error;
 
   @override
   void dispose() {
     _reason.dispose();
+    _reasonFocus.dispose();
     _changeRuns.dispose();
     _changeValidUntil.dispose();
     super.dispose();
@@ -1729,55 +1734,170 @@ class _NodeReviewIncomingContentState extends State<NodeReviewIncomingContent> {
     }
   }
 
-  Widget _kvRow(BuildContext context, String label, String value) {
-    final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.x10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: context.type.small),
-          const Gap(AppSpacing.x12),
-          Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              style: context.text.bodyMedium!.copyWith(
-                color: c.textH,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+  void _openReject() {
+    setState(() => _step = _ReviewStep.reject);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _reasonFocus.requestFocus();
+    });
   }
 
-  Widget _verifyItem(BuildContext context, String label, bool ok) {
-    final c = context.colors;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+  void _cancelStep() => setState(() {
+        _step = _ReviewStep.overview;
+        // A reason typed for a rejection must not travel with an acceptance.
+        _reason.clear();
+        _error = null;
+      });
+
+  Widget _stepFields(BuildContext context, bool enabled) {
+    final l = context.l10n;
+    if (_step == _ReviewStep.reject) {
+      return AppTextField(
+        controller: _reason,
+        label: l.embassyReviewRejectLabel,
+        hint: l.embassyReviewRejectHint,
+        enabled: enabled,
+        focusNode: _reasonFocus,
+        minLines: 1,
+        maxLines: 3,
+      );
+    }
+    final until = AppTextField(
+      controller: _changeValidUntil,
+      label: l.embassyProposeValidUntilLabel,
+      hint: l.embassyProposeValidUntilHint,
+      enabled: enabled,
+    );
+    final runs = AppTextField(
+      controller: _changeRuns,
+      label: l.embassyAgrSignMaxRuns,
+      keyboardType: TextInputType.number,
+      enabled: enabled,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        LineIcon(
-          ok ? LineIconGlyph.check : LineIconGlyph.close,
-          size: 14,
-          color: ok ? c.success : c.error,
+        LayoutBuilder(
+          builder: (context, box) => _stacked(context, box)
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [until, const Gap(AppSpacing.x12), runs],
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: until),
+                    const Gap(AppSpacing.x12),
+                    Expanded(child: runs),
+                  ],
+                ),
         ),
-        const Gap(AppSpacing.x6),
-        Text(
-          label,
-          style: context.type.small.copyWith(
-            color: ok ? c.textH : c.error,
-            fontWeight: FontWeight.w500,
-          ),
+        const Gap(AppSpacing.x12),
+        AppTextField(
+          controller: _reason,
+          label: l.embassyAgrChangeNote,
+          enabled: enabled,
+          minLines: 1,
+          maxLines: 3,
         ),
       ],
     );
   }
 
+  /// The dialog is narrower than the mobile breakpoint even on a desktop, so
+  /// the switch follows the room the buttons need, text size included.
+  bool _stacked(BuildContext context, BoxConstraints box) =>
+      box.maxWidth / MediaQuery.textScalerOf(context).scale(1) <
+      AppSpacing.x120 * 4;
+
+  Widget _footer(BuildContext context, bool canAct) => LayoutBuilder(
+        builder: (context, box) {
+          final stacked = _stacked(context, box);
+          final buttons = _footerButtons(context, canAct, stacked);
+          if (stacked) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, b) in buttons.reversed.indexed) ...[
+                  if (i > 0) const Gap(AppSpacing.x8),
+                  b,
+                ],
+              ],
+            );
+          }
+          return Row(
+            children: [
+              buttons.first,
+              const Spacer(),
+              for (final (i, b) in buttons.skip(1).indexed) ...[
+                if (i > 0) const Gap(AppSpacing.x8),
+                b,
+              ],
+            ],
+          );
+        },
+      );
+
+  /// Leading button first, the main action last.
+  List<Widget> _footerButtons(
+    BuildContext context,
+    bool canAct,
+    bool expand,
+  ) {
+    final l = context.l10n;
+    if (_step == _ReviewStep.overview) {
+      return [
+        SecondaryButton(
+          label: l.embassyAgrReject,
+          color: canAct ? context.colors.error : context.colors.textM,
+          size: AppButtonSize.compact,
+          expand: expand,
+          onPressed: canAct ? _openReject : null,
+        ),
+        SecondaryButton(
+          label: l.embassyAgrChange,
+          color: canAct ? null : context.colors.textM,
+          size: AppButtonSize.compact,
+          expand: expand,
+          onPressed:
+              canAct ? () => setState(() => _step = _ReviewStep.change) : null,
+        ),
+        PrimaryButton(
+          label: l.embassyReviewSignAccept,
+          size: AppButtonSize.compact,
+          expand: expand,
+          isLoading: _busy == 'accept',
+          onPressed: canAct ? () => _decide('accept') : null,
+        ),
+      ];
+    }
+    return [
+      SecondaryButton(
+        label: l.embassyReviewCancelStep,
+        size: AppButtonSize.compact,
+        expand: expand,
+        onPressed: _busy.isEmpty ? _cancelStep : null,
+      ),
+      if (_step == _ReviewStep.reject)
+        DestructiveButton(
+          label: l.embassyAgrReject,
+          size: AppButtonSize.compact,
+          expand: expand,
+          isLoading: _busy == 'reject',
+          onPressed: canAct ? () => _decide('reject') : null,
+        )
+      else
+        PrimaryButton(
+          label: l.embassyReviewSendChange,
+          size: AppButtonSize.compact,
+          expand: expand,
+          isLoading: _busy == 'change_request',
+          onPressed: canAct ? () => _decide('change_request') : null,
+        ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final l = context.l10n;
     final a = widget.agreement;
     final locked = a.hasTermsMismatch;
@@ -1793,75 +1913,38 @@ class _NodeReviewIncomingContentState extends State<NodeReviewIncomingContent> {
       directory: widget.directoryByWallet,
     );
     final tpl = nodeResolveTemplate(a, widget.templatesByHash);
-    final tplTitle = nodeAgreementTemplateTitle(a, tpl);
-    final tplFormat = nodeAgreementFormatLabel(
-      context,
-      tpl?.format.isNotEmpty == true ? tpl!.format : a.templateFormat,
-    );
     final templateHashOk =
         tpl != null ? tpl.hashVerified : a.templateHash.isNotEmpty;
-    final termsHashOk = !locked;
-    final txFound = a.proposeTx.isNotEmpty;
-    final whenLabel = formatNodeUtcTimestamp(a.proposedAt ?? a.validFrom);
+    final policy = nodeConditionsPolicyParts(context, a.conditions);
 
-    final proposedByCard = Container(
-      padding: const EdgeInsets.all(AppSpacing.x14),
-      decoration: BoxDecoration(
-        color: c.bg,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: c.hairline),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(l.embassyReviewProposedBy, style: context.type.monoCaps),
-          const Gap(AppSpacing.x8),
-          Text(
-            proposerName,
-            style: context.text.bodyMedium!.copyWith(
-              color: c.textH,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const Gap(AppSpacing.x4),
-          Text(shortAddress(proposerWallet), style: context.type.monoSmall),
-        ],
-      ),
-    );
-
-    final tplMetaLine = '$tplFormat · ${shortAddress(a.templateHash)}';
-    final templateCard = Container(
-      padding: const EdgeInsets.all(AppSpacing.x14),
-      decoration: BoxDecoration(
-        color: c.bg,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: c.hairline),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(l.embassyReviewTemplateCard, style: context.type.monoCaps),
-          const Gap(AppSpacing.x8),
-          Text(
-            tplTitle,
-            style: context.text.bodyMedium!.copyWith(
-              color: c.textH,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const Gap(AppSpacing.x4),
-          Text(tplMetaLine, style: context.type.monoSmall),
-        ],
-      ),
-    );
+    final warnings = <Widget>[
+      if (locked)
+        InlineNote(
+          a.termsMismatch.isNotEmpty
+              ? '${l.embassyAgrMismatch(a.termsMismatch)} ${l.embassyReviewHashMismatchLock}'
+              : l.embassyReviewHashMismatchLock,
+          tone: NoteTone.error,
+        ),
+      if (!templateHashOk)
+        InlineNote(l.embassyReviewTemplateMismatch, tone: NoteTone.error),
+      if (a.proposeTx.isEmpty)
+        InlineNote(l.embassyReviewTxPendingOnMonad, tone: NoteTone.warn),
+      for (final issue in a.feasibility) InlineNote(issue, tone: NoteTone.warn),
+      if (_error != null) EmbassyErrorNote(_error!),
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
-            NodeAgreementStatusPill(a),
-            const Spacer(),
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(l.embassyReviewTitle, style: context.type.h3),
+              ),
+            ),
+            const Gap(AppSpacing.x12),
             AppIconButton(
               icon: LineIconGlyph.close,
               tooltip: l.embassyProposeCloseTooltip,
@@ -1869,227 +1952,64 @@ class _NodeReviewIncomingContentState extends State<NodeReviewIncomingContent> {
             ),
           ],
         ),
-        const Gap(AppSpacing.x10),
-        Text(
-          l.embassyReviewTitle(nodeAgreementShortId(a.id)),
-          style: context.type.h3,
-        ),
         const Gap(AppSpacing.x4),
-        Text(
-          l.embassyReviewSubtitle(proposerName, whenLabel),
-          style: context.type.small,
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: NodeAgreementStatusPill(a),
         ),
         const Gap(AppSpacing.x16),
-        LayoutBuilder(
-          builder: (context, box) {
-            if (AppBreakpoints.isMobile(box.maxWidth)) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+        KeyValueList(
+          adaptive: true,
+          rows: [
+            (l.embassyReviewProposedBy, Text(proposerName)),
+            (
+              l.embassyReviewTemplateCard,
+              Text(nodeAgreementTemplateTitle(a, tpl)),
+            ),
+            if (a.proposedAt != null)
+              (
+                l.embassyReviewProposedOn,
+                Text(formatNodeUtcTimestamp(a.proposedAt)),
+              ),
+            (
+              l.embassyProposeValidUntilLabel,
+              Text(formatNodeIsoDate(a.validUntil)),
+            ),
+            (l.embassyAgrSignMaxRuns, Text(a.maxRuns.toString())),
+            if (a.schedule.isNotEmpty) (l.embassyAgrSchedule, Text(a.schedule)),
+            (
+              l.embassyReviewEgressPolicy,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  proposedByCard,
-                  const Gap(AppSpacing.x12),
-                  templateCard,
+                  for (final rule in policy.isEmpty ? const ['—'] : policy)
+                    Text(rule),
                 ],
-              );
-            }
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: proposedByCard),
-                const Gap(AppSpacing.x12),
-                Expanded(child: templateCard),
-              ],
-            );
-          },
-        ),
-        const Gap(AppSpacing.x16),
-        _kvRow(
-          context,
-          l.embassyProposeValidUntilLabel,
-          formatNodeIsoDate(a.validUntil),
-        ),
-        _kvRow(context, l.embassyAgrSignMaxRuns, a.maxRuns.toString()),
-        if (a.schedule.isNotEmpty)
-          _kvRow(context, l.embassyAgrSchedule, a.schedule),
-        _kvRow(
-          context,
-          l.embassyReviewEgressPolicy,
-          nodeConditionsPolicySummary(context, a.conditions),
-        ),
-        const Gap(AppSpacing.x6),
-        Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.x14,
-            vertical: AppSpacing.x10,
-          ),
-          decoration: BoxDecoration(
-            color: (locked ? c.error : c.success).withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(
-              color: (locked ? c.error : c.success).withValues(alpha: 0.25),
-            ),
-          ),
-          child: Wrap(
-            spacing: AppSpacing.x14,
-            runSpacing: AppSpacing.x8,
-            children: [
-              _verifyItem(
-                context,
-                l.embassyReviewTemplateHashMatches,
-                templateHashOk,
               ),
-              _verifyItem(
-                context,
-                l.embassyReviewTermsHashMatches,
-                termsHashOk,
-              ),
-              _verifyItem(
-                context,
-                txFound
-                    ? l.embassyReviewTxFoundOnMonad
-                    : l.embassyReviewTxPendingOnMonad,
-                txFound,
-              ),
-            ],
-          ),
-        ),
-        if (locked) ...[
-          const Gap(AppSpacing.x12),
-          InlineNote(
-            a.termsMismatch.isNotEmpty
-                ? '${l.embassyAgrMismatch(a.termsMismatch)} ${l.embassyReviewHashMismatchLock}'
-                : l.embassyReviewHashMismatchLock,
-            tone: NoteTone.error,
-          ),
-        ],
-        if (a.feasibility.isNotEmpty) ...[
-          const Gap(AppSpacing.x12),
-          for (final issue in a.feasibility)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.x6),
-              child: InlineNote(issue, tone: NoteTone.warn),
-            ),
-        ],
-        if (_error != null) ...[
-          const Gap(AppSpacing.x12),
-          EmbassyErrorNote(_error!),
-        ],
-        const Gap(AppSpacing.x14),
-        Text(
-          l.embassyReviewRejectLabel,
-          style: context.text.bodySmall!.copyWith(
-            color: c.textH,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const Gap(AppSpacing.x6),
-        AppTextField(
-          controller: _reason,
-          hint: l.embassyReviewRejectHint,
-          enabled: !locked && _busy.isEmpty,
-          minLines: 1,
-          maxLines: 3,
-        ),
-        if (_showChangeForm) ...[
-          const Gap(AppSpacing.x12),
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.x14),
-            decoration: BoxDecoration(
-              color: c.bg,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: c.hairline),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  l.embassyReviewChangeFormTitle,
-                  style: context.type.monoCaps,
-                ),
-                const Gap(AppSpacing.x10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: AppTextField(
-                        controller: _changeValidUntil,
-                        label: l.embassyProposeValidUntilLabel,
-                        hint: l.embassyProposeValidUntilHint,
-                        enabled: canAct,
-                      ),
-                    ),
-                    const Gap(AppSpacing.x12),
-                    Expanded(
-                      child: AppTextField(
-                        controller: _changeRuns,
-                        label: l.embassyProposeMaxRuns,
-                        keyboardType: TextInputType.number,
-                        enabled: canAct,
-                      ),
-                    ),
-                  ],
-                ),
-                const Gap(AppSpacing.x10),
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: SecondaryButton(
-                    label: l.embassyReviewSendChange,
-                    size: AppButtonSize.compact,
-                    isLoading: _busy == 'change_request',
-                    onPressed: canAct ? () => _decide('change_request') : null,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-        const Gap(AppSpacing.x20),
-        Wrap(
-          spacing: AppSpacing.x10,
-          runSpacing: AppSpacing.x10,
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Wrap(
-              spacing: AppSpacing.x8,
-              runSpacing: AppSpacing.x8,
-              children: [
-                SecondaryButton(
-                  label: l.embassyAgrReject,
-                  icon: LineIconGlyph.close,
-                  color: c.error,
-                  size: AppButtonSize.compact,
-                  isLoading: _busy == 'reject',
-                  onPressed: canAct ? () => _decide('reject') : null,
-                ),
-                SecondaryButton(
-                  label: l.embassyAgrChange,
-                  size: AppButtonSize.compact,
-                  onPressed: canAct
-                      ? () => setState(() => _showChangeForm = !_showChangeForm)
-                      : null,
-                ),
-              ],
-            ),
-            Wrap(
-              spacing: AppSpacing.x8,
-              runSpacing: AppSpacing.x8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                TextLinkButton(
-                  label: l.embassyReviewDecideLater,
-                  onPressed: _busy.isEmpty ? widget.onClose : null,
-                ),
-                PrimaryButton(
-                  label: l.embassyReviewSignAccept,
-                  icon: LineIconGlyph.pencil,
-                  size: AppButtonSize.compact,
-                  isLoading: _busy == 'accept',
-                  onPressed: canAct ? () => _decide('accept') : null,
-                ),
-              ],
             ),
           ],
         ),
+        const Gap(AppSpacing.x8),
+        DeliveryTechnicalDetails(
+          DeliveryTechnical(
+            ids: [
+              (l.embassyAgrSignAgreement, a.id),
+              (l.embassyReviewProposedBy, proposerWallet),
+            ],
+            hashes: [
+              (l.embassyReviewTemplateCard, a.templateHash),
+              (l.embassyAgrTermsHash, a.termsHash),
+            ],
+            transactions: [(l.embassyAgrTxProposed, a.proposeTx)],
+          ),
+        ),
+        ...warnings,
+        if (_step != _ReviewStep.overview) ...[
+          const Gap(AppSpacing.x16),
+          _stepFields(context, canAct),
+        ],
+        const Gap(AppSpacing.x20),
+        _footer(context, canAct),
       ],
     );
   }

@@ -81,8 +81,14 @@ String nodeAgreementConditionsSummary(
 }
 
 String nodeConditionsPolicySummary(BuildContext context, NodeConditions c) {
+  final parts = nodeConditionsPolicyParts(context, c);
+  return parts.isEmpty ? '—' : parts.join(' · ');
+}
+
+/// The egress rules in force, one short phrase each.
+List<String> nodeConditionsPolicyParts(BuildContext context, NodeConditions c) {
   final l = context.l10n;
-  final parts = <String>[
+  return [
     if (c.localLlmOnly)
       l.embassyAgrCondLocalShort
     else if (c.cloudLlm)
@@ -90,7 +96,6 @@ String nodeConditionsPolicySummary(BuildContext context, NodeConditions c) {
     if (c.humanApproval) l.embassyAgrCondApprovalShort,
     if (c.noPii) l.embassyAgrCondNoPiiShort,
   ];
-  return parts.isEmpty ? '—' : parts.join(' · ');
 }
 
 String nodeResolvePeerLabel(

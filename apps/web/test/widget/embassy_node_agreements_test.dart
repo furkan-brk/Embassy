@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -1067,13 +1068,13 @@ void main() {
         );
         await t.pumpAndSettle();
 
-        expect(find.text('Review incoming agreement ag-0009'), findsOneWidget);
+        expect(find.text('Review incoming agreement'), findsOneWidget);
         expect(
           find.textContaining('TERMS_MISMATCH detected'),
           findsOneWidget,
         );
         final acceptBtn = t.widget<PrimaryButton>(
-          find.widgetWithText(PrimaryButton, 'Sign & accept agreement'),
+          find.widgetWithText(PrimaryButton, 'Sign and accept'),
         );
         final rejectBtn = t.widget<SecondaryButton>(
           find.widgetWithText(SecondaryButton, 'Reject'),
@@ -1134,16 +1135,29 @@ void main() {
         );
         await t.pumpAndSettle();
 
-        expect(find.text('templateHash matches'), findsOneWidget);
-        expect(find.text('termsHash matches'), findsOneWidget);
-        expect(find.text('Proposal tx found on Monad'), findsOneWidget);
         expect(find.text('missing tool get_stock'), findsOneWidget);
+        // Nothing to report: no hash or transaction notes, no dotted lines.
+        expect(find.textContaining('hash'), findsNothing);
+        expect(find.text('Proposal tx pending'), findsNothing);
+        expect(find.textContaining(' · '), findsNothing);
+        expect(find.byType(AppTextField), findsNothing);
+
+        // The raw values stay one click away.
+        await t.tap(find.text('Show technical details'));
+        await t.pumpAndSettle();
+        expect(find.text('Terms hash'), findsOneWidget);
+        await t.tap(find.text('Hide technical details'));
+        await t.pumpAndSettle();
 
         await t.tap(find.text('Ask for changes'));
         await t.pumpAndSettle();
-        expect(find.text('Proposed term changes'), findsOneWidget);
+        expect(find.byType(AppTextField), findsNWidgets(3));
+        expect(find.text('Send change request'), findsOneWidget);
+        expect(find.text('Sign and accept'), findsNothing);
+        await t.tap(find.text('Cancel'));
+        await t.pumpAndSettle();
 
-        await t.tap(find.text('Sign & accept agreement'));
+        await t.tap(find.text('Sign and accept'));
         await frames(t);
         final signWallet2 = find.text('Sign with wallet');
         expect(signWallet2, findsOneWidget);
@@ -1157,6 +1171,160 @@ void main() {
         expect(wallet2.signed, isNotNull);
       },
     );
+
+    Future<void> pumpReview(
+      WidgetTester t, {
+      required double width,
+      double textScale = 1,
+      Locale locale = const Locale('en'),
+      List<http.Request>? recorded,
+    }) async {
+      // The test font is far wider than the panel's own.
+      await (FontLoader('packages/agent_tale_embassy_ui/Hanken')
+            ..addFont(
+              rootBundle.load(
+                'packages/agent_tale_embassy_ui/assets/fonts/Hanken.ttf',
+              ),
+            ))
+          .load();
+      t.view.physicalSize = Size(width, 1400);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final api = NodeApi(
+        baseUrl: 'https://node.test',
+        client: buildRichClient(recorded: recorded),
+      )..token = 'tok';
+      final session = NodeSession(api: api, wallet: _Wallet())
+        ..roles = {NodeRole.officer}
+        ..address = '0x9999999999999999999999999999999999999999';
+      final events = NodeEventStream(
+        api: api,
+        opener: (_, __) => const Stream.empty(),
+      );
+      addTearDown(events.dispose);
+      addTearDown(session.dispose);
+      await t.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          locale: locale,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
+          ),
+          home: NodeDesign(
+            child: NodeScope(
+              session: session,
+              events: events,
+              child: Scaffold(
+                body: Builder(
+                  builder: (context) => TextButton(
+                    onPressed: () => showNodeReviewIncomingDialog(
+                      context,
+                      agreement: NodeAgreement.fromJson({
+                        ...agreementJson(),
+                        'agreement_id': _agreementId,
+                        'template_hash': tplHash,
+                        'propose_tx': '0x7c1a${'0' * 60}',
+                      }),
+                    ),
+                    child: const Text('open'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.tap(find.text('open'));
+      await t.pumpAndSettle();
+    }
+
+    for (final (lang, width) in [
+      ('en', 1440.0),
+      ('tr', 1440.0),
+      ('en', 570.0),
+      ('tr', 570.0),
+    ]) {
+      testWidgets(
+          'Review dialog keeps its buttons on one line ($lang, $width px)',
+          (t) async {
+        await pumpReview(t, width: width, locale: Locale(lang));
+        final l = lookupAppLocalizations(Locale(lang));
+        final reject = t.getRect(
+          find.widgetWithText(OutlinedButton, l.embassyAgrReject),
+        );
+        final change = t.getRect(
+          find.widgetWithText(OutlinedButton, l.embassyAgrChange),
+        );
+        final accept = t.getRect(
+          find.widgetWithText(FilledButton, l.embassyReviewSignAccept),
+        );
+        final rows = t.getRect(find.byType(KeyValueList));
+        expect([change.top, accept.top], everyElement(reject.top));
+        expect([change.height, accept.height], everyElement(reject.height));
+        expect(reject.left, rows.left);
+        expect(accept.right, rows.right);
+        expect(change.left, greaterThan(reject.right));
+      });
+    }
+
+    for (final (width, scale) in [(375.0, 1.0), (375.0, 2.0), (1440.0, 2.0)]) {
+      testWidgets('Review dialog stacks its buttons at $width px, x$scale text',
+          (t) async {
+        await pumpReview(
+          t,
+          width: width,
+          textScale: scale,
+          locale: const Locale('tr'),
+        );
+        final l = lookupAppLocalizations(const Locale('tr'));
+        final accept = find.widgetWithText(
+          FilledButton,
+          l.embassyReviewSignAccept,
+        );
+        final reject = find.widgetWithText(OutlinedButton, l.embassyAgrReject);
+        expect(t.getTopLeft(accept).dy, lessThan(t.getTopLeft(reject).dy));
+        expect(t.getSize(accept).width, t.getSize(reject).width);
+        expect(t.takeException(), isNull);
+      });
+    }
+
+    testWidgets('Review dialog asks for the reason before it rejects',
+        (t) async {
+      final sent = <http.Request>[];
+      await pumpReview(t, width: 1440, recorded: sent);
+
+      // A reason typed and then cancelled is gone when the step reopens.
+      await t.tap(find.text('Reject'));
+      await t.pumpAndSettle();
+      final field = t.widget<EditableText>(find.byType(EditableText));
+      expect(field.focusNode.hasFocus, isTrue);
+      await t.enterText(find.byType(EditableText), 'too many runs');
+      await t.tap(find.text('Cancel'));
+      await t.pumpAndSettle();
+      expect(find.byType(EditableText), findsNothing);
+      await t.tap(find.text('Reject'));
+      await t.pumpAndSettle();
+      expect(find.text('too many runs'), findsNothing);
+      expect(sent.where((r) => r.method == 'POST'), isEmpty);
+
+      await t.enterText(find.byType(EditableText), 'wrong template');
+      await t.tap(find.widgetWithText(DestructiveButton, 'Reject'));
+      await frames(t);
+      final sign = find.text('Sign with wallet');
+      await t.ensureVisible(sign);
+      await t.pump();
+      await t.tap(sign);
+      await frames(t);
+      final decision = sent.lastWhere((r) => r.url.path.endsWith('/decision'));
+      final body = jsonDecode(decision.body) as Map<String, dynamic>;
+      expect(body['decision'], 'reject');
+      expect(body['reason'], 'wrong template');
+      expect(body['officer_sig'], isNotNull);
+    });
 
     testWidgets(
       'Templates tab promotes New template to page header CTA without floating duplicate',
