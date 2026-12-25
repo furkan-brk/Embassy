@@ -8,6 +8,17 @@ Demo, katalogdan üretilen `embassy-two-node` profiliyle kalkar (`dev/deployment
 - **ollama**: yerel model. Hiçbir portu host'a açılmaz. Ollama varsayılan olarak araç çağrısını destekleyen `qwen2.5:1.5b` modelini indirir ve düğümün `EMBASSY_LLM_MODEL` takma adıyla sunar. `OLLAMA_PULL_MODEL` indirilecek modeli seçer.
 - **hardhat** (isteğe bağlı): yerel zincir.
 
+### Üçüncü düğüm (node-c)
+
+`embassy-node-c-prod`, modelsiz ve araçsız ikinci bir talep düğümüdür (Ege Market). Kendi veritabanı, tüneli ve eş portu (9445) vardır; A ile aynı sunucuda ayrı bir compose projesi olarak çalışır.
+
+1. `go run ./tools/render --profile embassy-node-c-prod --out dev/deployment/out-embassy-c`
+2. Sertifikayı A ve B ile aynı CA'dan üretin: `EMBASSY_DEVCA_NODES=node-c bash dev/embassy/certs/gen.sh -extra-hosts <sunucu-ip>`. Sunucuya yalnız `ca.pem`, `node-c.pem` ve `node-c-key.pem` gider; `ca-key.pem` gitmez.
+3. `prod.example.env` içindeki `EMBASSY_C_*` alanlarını ayrı bir env dosyasında doldurun. `EMBASSY_DEV_DIR`, `certs/` klasörünü içeren dizindir.
+4. `cloudflared tunnel create embassy-node-c` ile tüneli açın ve ayarı `cloudflared/node-c.example.yml` dosyasından üretin.
+5. DNS kayıtlarını açın. `~/.cloudflared/config.yml` içinde başka bir `tunnel:` varsa `route dns` komut satırındaki adı değil onu kullanır ve adres 1033 verir. Bu yüzden yalnız `tunnel: <c-tünel-id>` yazan bir dosyayı `--config` ile verin.
+6. Panelden kasayı kurun, anahtarları oluşturun ve düğümü bir kez yeniden başlatın; eş bağlantısı ancak bundan sonra açılır.
+
 ### Çalıştırmalar ekranını doğrulama
 
 Operatör oturumunda `GET /api/v1/runs` ve `GET /api/v1/assignments` iki
