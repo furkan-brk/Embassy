@@ -149,50 +149,59 @@ const _healthy = {
 
 void main() {
   for (final width in [375.0, 768.0, 1440.0]) {
-    testWidgets('dashboard shows waiting work and the latest report at $width',
-        (t) async {
-      await _pump(
+    testWidgets('dashboard keeps to the node itself at $width', (t) async {
+      final node = await _pump(
         t,
         {
-          '/api/v1/health': _healthy,
+          '/api/v1/health': {
+            ..._healthy,
+            'checked_at': '2026-12-25T10:00:00Z',
+          },
+          '/api/v1/setup/status': {
+            'state': 'registered',
+            'displayName': 'Merkez',
+          },
           '/api/v1/approvals': {
             'items': [_run('r-new', 'pending_approval')],
             'total': 2,
           },
-          '/api/v1/runs': {
-            'runs': [_run('r-new', 'pending_approval')],
+          '/api/v1/audit': {
+            'entries': [
+              for (var i = 12; i > 0; i--)
+                {
+                  'idx': i,
+                  'type': 'RUN_STARTED',
+                  'ts': 1798000000000 + i * 1000,
+                },
+            ],
           },
-          '/api/v1/inbound': {'reports': <Object>[]},
-          '/api/v1/outbox': {'items': <Object>[]},
         },
         at: '/dashboard',
         size: Size(width, 1800),
       );
-      expect(find.text('2 reports to approve'), findsOneWidget);
-      expect(find.text('Waiting for the Officer’s decision.'), findsOneWidget);
       expect(find.text('Every component is healthy'), findsOneWidget);
+      // Waiting work is counted in the menu, pairing lives on Partners.
+      expect(find.text('WAITING FOR YOU'), findsNothing);
+      expect(find.text('LATEST REPORT'), findsNothing);
+      expect(find.text('Pair with a node'), findsNothing);
+      expect(
+        t.widget<NodeAuditList>(find.byType(NodeAuditList)).entries,
+        hasLength(8),
+      );
+      for (final path in ['runs', 'inbound', 'outbox']) {
+        expect(node.calls, isNot(contains('GET /api/v1/$path')));
+      }
+      final identity = t.getTopLeft(find.byType(NodeIdentityList));
+      final health = t.getTopLeft(find.text('Every component is healthy'));
+      if (width == 1440) {
+        expect(health.dx, greaterThan(identity.dx));
+        expect((health.dy - identity.dy).abs(), lessThan(40));
+      } else {
+        expect(health.dy, greaterThan(identity.dy));
+      }
       expect(t.takeException(), isNull);
-
-      await t.ensureVisible(find.text('Go to approval'));
-      await t.tap(find.text('Go to approval'));
-      await _frames(t);
-      expect(find.text('approval r-new'), findsOneWidget);
     });
   }
-
-  testWidgets('an Owner dashboard asks only for what the role may read',
-      (t) async {
-    final node = await _pump(
-      t,
-      {'/api/v1/health': _healthy},
-      at: '/dashboard',
-      roles: const {NodeRole.owner},
-    );
-    expect(find.text('Nothing is waiting for you.'), findsOneWidget);
-    for (final path in ['runs', 'inbound', 'outbox', 'approvals']) {
-      expect(node.calls, isNot(contains('GET /api/v1/$path')));
-    }
-  });
 
   testWidgets('a component problem opens the component list', (t) async {
     await _pump(

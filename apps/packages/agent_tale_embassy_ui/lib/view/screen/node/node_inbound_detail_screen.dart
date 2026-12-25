@@ -14,6 +14,7 @@ import '../../../service/node/node_event_stream.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_delivery_path.dart';
 import '../../widget/node/node_delivery_widgets.dart';
+import '../../widget/node/node_design.dart';
 import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_names.dart';
 import '../../widget/node/node_role_labels.dart';
@@ -369,19 +370,46 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
               r.inLore ? l.embassyInbBadgeInLore : l.embassyInbBadgeNotInLore,
             ),
         ],
-        technical: [
-          (l.embassyAppSignReport, r.reportId),
-          (l.embassyAgrSignAgreement, r.agreementId),
-          (l.embassyInbSenderLabel, r.sender),
-          (l.embassyInbReceivedHashLabel, r.receivedHash),
-          (l.embassyInbRecomputedHashLabel, r.recomputedHash),
-          (l.embassyInbAnchoredHashLabel, r.anchoredHash),
-          (l.embassyInbReceiptTxLabel, r.receiptTx),
-          (l.embassyInbDisputeTxLabel, r.disputeTx),
-          (l.embassyInbManualDisputeTxLabel, r.manualDisputeTx),
-        ],
+        technical: DeliveryTechnical(
+          ids: [
+            (l.embassyAppSignReport, r.reportId),
+            (l.embassyAgrSignAgreement, r.agreementId),
+            (l.embassyInbSenderLabel, r.sender),
+          ],
+          hashes: [
+            (l.embassyInbReceivedHashLabel, r.receivedHash),
+            (l.embassyInbRecomputedHashLabel, r.recomputedHash),
+            (l.embassyInbAnchoredHashLabel, r.anchoredHash),
+          ],
+          hashNote: _hashNote(context, r),
+          transactions: [
+            (l.embassyInbReceiptTxLabel, r.receiptTx),
+            (l.embassyInbDisputeTxLabel, r.disputeTx),
+            (l.embassyInbManualDisputeTxLabel, r.manualDisputeTx),
+          ],
+        ),
       ),
     );
+  }
+
+  /// Whether the received, recomputed and on-chain hashes agree.
+  Widget _hashNote(BuildContext context, NodeInboundReport r) {
+    final l = context.l10n;
+    final c = context.colors;
+    final (label, color, icon) = switch (r.hashesMatch) {
+      true => (
+          l.embassyTechHashesMatch,
+          c.success,
+          LineIconGlyph.checkCircle,
+        ),
+      false => (
+          l.embassyTechHashesDiffer,
+          c.error,
+          LineIconGlyph.alertCircle,
+        ),
+      null => (l.embassyInbBadgeHashPending, c.textM, LineIconGlyph.clock),
+    };
+    return NodeStatusLabel(label: label, color: color, icon: icon);
   }
 
   Widget _reportPanel(

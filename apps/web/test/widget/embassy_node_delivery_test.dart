@@ -13,6 +13,7 @@ import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
 import 'package:agent_tale_embassy_ui/view/widget/node/node_delivery_path.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -948,7 +949,31 @@ void main() {
         await t.ensureVisible(find.text('Teknik ayrıntıları göster'));
         await t.tap(find.text('Teknik ayrıntıları göster'));
         await _frames(t);
-        expect(find.text(_reportIdOk), findsOneWidget);
+        for (final group in ['KİMLİKLER', 'ÖZETLER', 'ZİNCİR İŞLEMLERİ']) {
+          expect(find.text(group), findsOneWidget);
+        }
+        expect(find.text('Özetler eşleşiyor'), findsOneWidget);
+        expect(find.byTooltip(_reportIdOk), findsOneWidget);
+        // Values are short on screen and whole on the clipboard.
+        String? copied;
+        t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          (call) async {
+            if (call.method == 'Clipboard.setData') {
+              copied = (call.arguments as Map)['text'] as String;
+            }
+            return null;
+          },
+        );
+        addTearDown(
+          () => t.binding.defaultBinaryMessenger
+              .setMockMethodCallHandler(SystemChannels.platform, null),
+        );
+        final copy = find.byTooltip('Rapor bilgisini kopyala');
+        await t.ensureVisible(copy);
+        await t.tap(copy);
+        await _frames(t);
+        expect(copied, _reportIdOk);
         expect(t.takeException(), isNull);
       });
     }

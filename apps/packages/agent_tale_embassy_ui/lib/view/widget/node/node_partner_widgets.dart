@@ -13,6 +13,7 @@ import '../../../service/node/node_event_stream.dart';
 import 'embassy_error_note.dart';
 import 'node_design.dart';
 import 'node_link_terms.dart';
+import 'node_partner_dialogs.dart';
 import 'node_role_labels.dart';
 import 'node_scope.dart';
 
@@ -35,26 +36,54 @@ Color nodeTrustColor(AppColors c, PeerTrust t) => switch (t) {
     };
 
 /// Peers and the Registry directory. Operators pair, confirm and revoke;
-/// Officers read.
+/// Officers propose agreements; both see how many agreements a partner has.
 class NodePartnersPanel extends StatefulWidget {
-  const NodePartnersPanel({super.key, required this.canManage});
+  const NodePartnersPanel({
+    super.key,
+    required this.canManage,
+    this.addTrigger,
+    this.onPropose,
+    this.onOpenAgreements,
+  });
   final bool canManage;
+
+  /// The page header owns the "Add partner" button and fires this.
+  final Listenable? addTrigger;
+
+  /// Starts a proposal with a trusted partner; null hides the action.
+  final ValueChanged<NodePeer>? onPropose;
+
+  /// Lists the agreements of one partner.
+  final ValueChanged<NodePeer>? onOpenAgreements;
 
   @override
   State<NodePartnersPanel> createState() => _NodePartnersPanelState();
 }
 
 class _NodePartnersPanelState extends State<NodePartnersPanel> {
-  final _wallet = TextEditingController();
-  final _endpoint = TextEditingController();
-  // Peer endpoint inside the pair dialog; owned here (not by _review) so the
-  // dialog's closing animation never sees a disposed controller.
-  final _dialogEndpoint = TextEditingController();
   List<NodePeer>? _peers;
   NodeDirectory? _dir;
+  // Null while unknown: a failed read must not look like "no agreements".
+  List<NodeAgreement>? _agreements;
   NodeError? _error;
   String _busy = '';
+  NodePairRequest _draft = (wallet: '', endpoint: '');
   NodeLiveRefresher? _live;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.addTrigger?.addListener(_add);
+  }
+
+  @override
+  void didUpdateWidget(NodePartnersPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.addTrigger != widget.addTrigger) {
+      oldWidget.addTrigger?.removeListener(_add);
+      widget.addTrigger?.addListener(_add);
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -62,7 +91,8 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
     if (_live == null) {
       _live = NodeLiveRefresher(
         stream: NodeScope.of(context).events,
-        matches: (e) => e.type.startsWith('peer'),
+        matches: (e) =>
+            e.type.startsWith('peer') || e.type.startsWith('agreement'),
         onRefresh: _load,
       );
       _load();
@@ -71,162 +101,201 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
 
   @override
   void dispose() {
+    widget.addTrigger?.removeListener(_add);
     _live?.cancel();
-    _wallet.dispose();
-    _endpoint.dispose();
-    _dialogEndpoint.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
     final api = NodeScope.of(context).session.api;
-    final p = await api.peers();
-    final d = await api.directory();
+    final (p, d, a) = await (
+      api.peers(),
+      api.directory(),
+      api.agreements(),
+    ).wait;
     if (!mounted) return;
     setState(() {
       _error = p.error ?? d.error;
       _peers = p.data ?? const [];
       _dir = d.data;
+      _agreements = a.data;
     });
   }
 
-  Future<void> _act(String key, Future<NodeResult<void>> Function() f) async {
+  Future<bool> _act(String key, Future<NodeResult<void>> Function() f) async {
     setState(() {
       _busy = key;
       _error = null;
     });
     final r = await f();
-    if (!mounted) return;
+    if (!mounted) return r.ok;
     setState(() {
       _busy = '';
       _error = r.error;
     });
     if (r.ok) await _load();
+    return r.ok;
   }
 
-  Future<void> _review(
-    String wallet, {
-    String endpoint = '',
-    bool incoming = false,
-  }) async {
-    final l = context.l10n;
-    String t(String tr, String en) => embassyText(context, tr, en);
-    final entry = _dir?.nodes.where((n) => sameHex(n.node, wallet)).firstOrNull;
-    final fingerprint = entry?.fingerprint;
-    final blocked =
-        entry != null && (entry.self || entry.frozen || entry.compromised);
-    final api = NodeScope.of(context).session.api;
-    final keyLabel = 'SHA-256 · v${entry?.keyVersion}\n$fingerprint';
-    var compared = false;
-    // The Registry only carries the blob endpoint: an outbound pair needs the
-    // peer's own federation endpoint (the node answers 400 without it).
-    final endpointCtrl = _dialogEndpoint..text = endpoint;
-    bool endpointOk() {
-      final u = Uri.tryParse(endpointCtrl.text.trim());
-      return u != null &&
-          (u.scheme == 'https' || u.scheme == 'http') &&
-          u.host.isNotEmpty;
-    }
+  Future<void> _add() async {
+    if (!widget.canManage || !mounted || _busy.isNotEmpty) return;
+    // The dialog compares the address with the directory.
+    if (_dir == null) await _load();
+    if (mounted) await _pair();
+  }
 
-    final confirm = await showAppDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, update) {
-          return AppDialog(
-            title: incoming ? l.embassyPeerConfirm : l.embassyPeerPair,
-            maxWidth: 540,
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (entry != null) Text(entry.label, style: context.type.h3),
-                SelectableText(wallet, style: context.type.monoSmall),
-                if (incoming && endpoint.isNotEmpty) SelectableText(endpoint),
-                if (!incoming && !blocked) ...[
-                  const Gap(AppSpacing.x12),
-                  AppTextField(
-                    controller: endpointCtrl,
-                    label: l.embassyPeerEndpoint,
-                    helper: t(
-                      'Karşı düğümün eş (federasyon) adresi; ondan alın.',
-                      "The peer's federation endpoint; ask the peer for it.",
-                    ),
-                    dense: true,
-                    keyboardType: TextInputType.url,
-                    onChanged: (_) => update(() {}),
-                  ),
-                ],
-                const Gap(AppSpacing.x12),
-                if (blocked)
-                  InlineNote(
-                    t(
-                      'Bu düğümle eşleşme yapılamıyor.',
-                      'This node is unavailable for pairing.',
-                    ),
-                    tone: NoteTone.error,
-                  )
-                else if (fingerprint != null) ...[
-                  Text(
-                    t(
-                      'Monad dizinindeki şifreleme anahtarı',
-                      'Encryption key from the Monad directory',
-                    ),
-                    style: context.type.label,
-                  ),
-                  SelectableText(keyLabel, style: context.type.monoSmall),
-                  if (_dir!.stale)
-                    InlineNote(
-                      l.embassyPeerDirectoryStale(_dir!.ageSeconds),
-                      tone: NoteTone.warn,
-                    ),
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: compared,
-                    onChanged: (value) =>
-                        update(() => compared = value == true),
-                    title: Text(
-                      t(
-                        'Anahtar parmak izini karşı tarafla başka bir kanaldan doğruladım.',
-                        'I verified the key fingerprint with the peer over a separate channel.',
-                      ),
-                    ),
-                  ),
-                ] else
-                  InlineNote(
-                    t(
-                      'Dizinden anahtar okunamadı. Cüzdan adresini karşı tarafla doğrulayın.',
-                      'Directory key unavailable. Verify the wallet address with the peer.',
-                    ),
-                    tone: NoteTone.warn,
-                  ),
-              ],
+  Future<void> _pair([String? wallet]) async {
+    final api = NodeScope.of(context).session.api;
+    final request = await showNodePairDialog(
+      context,
+      directory: _dir,
+      wallet: wallet,
+      draft: wallet == null ? _draft : (wallet: '', endpoint: ''),
+    );
+    if (!mounted || request == null || _busy.isNotEmpty) return;
+    final ok = await _act(
+      'pair:${request.wallet}',
+      () => api.pairPeer(request.wallet, endpoint: request.endpoint),
+    );
+    // A failed pairing keeps what was typed for the next try.
+    if (wallet == null) _draft = ok ? (wallet: '', endpoint: '') : request;
+  }
+
+  Future<void> _confirm(NodePeer peer) async {
+    final api = NodeScope.of(context).session.api;
+    final request = await showNodePairDialog(
+      context,
+      directory: _dir,
+      wallet: peer.wallet,
+      draft: (wallet: peer.wallet, endpoint: peer.endpoint),
+      incoming: true,
+    );
+    if (!mounted || request == null || _busy.isNotEmpty) return;
+    await _act('c:${peer.wallet}', () => api.confirmPeer(peer.wallet));
+  }
+
+  Future<void> _revoke(NodePeer peer) async {
+    final api = NodeScope.of(context).session.api;
+    setState(() => _busy = 'r:${peer.wallet}');
+    final r = await api.agreements(counterparty: peer.wallet);
+    if (!mounted) return;
+    setState(() => _busy = '');
+    // The same agreements the node suspends (embassyfed suspendAgreements).
+    final open = r.data
+        ?.where(
+          (a) =>
+              !a.suspended && (a.status == 'proposed' || a.status == 'active'),
+        )
+        .length;
+    if (!await confirmNodePeerRevoke(context, peer: peer, open: open)) return;
+    if (!mounted || _busy.isNotEmpty) return;
+    await _act('r:${peer.wallet}', () => api.revokePeer(peer.wallet));
+  }
+
+  Widget? _agreementCount(BuildContext context, NodePeer peer) {
+    final all = _agreements;
+    if (all == null) return null;
+    final l = context.l10n;
+    final count = all.where((a) => sameHex(a.counterparty, peer.wallet)).length;
+    if (count > 0 && widget.onOpenAgreements != null) {
+      return TextLinkButton(
+        label: l.embassyAgrCount(count),
+        onPressed: () => widget.onOpenAgreements!(peer),
+      );
+    }
+    if (count == 0 && peer.trust != PeerTrust.trusted) return null;
+    return Text(
+      count == 0 ? l.embassyPeerNoAgreements : l.embassyAgrCount(count),
+      style: context.type.small,
+    );
+  }
+
+  Widget _peerRow(BuildContext context, NodePeer p) {
+    final l = context.l10n;
+    final api = NodeScope.of(context).session.api;
+    final idle = _busy.isEmpty;
+    final trusted = p.trust == PeerTrust.trusted;
+    final count = _agreementCount(context, p);
+    return ListRow(
+      key: ValueKey('peer-${p.wallet}'),
+      adaptiveTrailing: true,
+      title: p.label,
+      subtitle: [
+        shortAddress(p.wallet),
+        if (p.endpoint.isNotEmpty) p.endpoint,
+        if (p.awaitingUs) l.embassyPeerAwaiting,
+      ].join(' · '),
+      trailing: Wrap(
+        spacing: AppSpacing.x8,
+        runSpacing: AppSpacing.x6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (!trusted)
+            NodeStatusLabel(
+              label: nodeTrustLabel(context, p.trust),
+              color: nodeTrustColor(context.colors, p.trust),
             ),
-            actions: [
-              DialogAction(
-                label: l.commonCancel,
-                onPressed: () => Navigator.pop(ctx),
-              ),
-              DialogAction(
-                label: incoming ? l.embassyPeerConfirm : l.embassyPeerPairThis,
-                isPrimary: true,
-                onPressed: blocked ||
-                        (fingerprint != null && !compared) ||
-                        (!incoming && !endpointOk())
-                    ? null
-                    : () => Navigator.pop(ctx, true),
-              ),
-            ],
-          );
-        },
+          if (count != null) count,
+          if (widget.canManage && p.awaitingUs) ...[
+            TextLinkButton(
+              label: l.embassyPeerConfirm,
+              onPressed: idle ? () => _confirm(p) : null,
+            ),
+            TextLinkButton(
+              label: l.embassyPeerDecline,
+              onPressed: idle
+                  ? () => _act(
+                        'd:${p.wallet}',
+                        () => api.confirmPeer(p.wallet, accept: false),
+                      )
+                  : null,
+            ),
+          ],
+          if (trusted && widget.onPropose != null)
+            SecondaryButton(
+              label: l.embassyAgrProposeCta,
+              size: AppButtonSize.compact,
+              onPressed: idle ? () => widget.onPropose!(p) : null,
+            ),
+          if (trusted && widget.canManage)
+            TextLinkButton(
+              label: l.embassyPeerRevoke,
+              onPressed: idle ? () => _revoke(p) : null,
+            ),
+        ],
       ),
     );
-    final peerEndpoint = endpointCtrl.text.trim();
-    if (!mounted || confirm != true || _busy.isNotEmpty) return;
-    await _act(
-      incoming ? 'c:$wallet' : 'pair:$wallet',
-      () => incoming
-          ? api.confirmPeer(wallet)
-          : api.pairPeer(wallet, endpoint: peerEndpoint),
+  }
+
+  Widget _directoryRow(BuildContext context, NodeDirectoryEntry n) {
+    final l = context.l10n;
+    final trust = n.trust;
+    final canPair =
+        widget.canManage && !n.frozen && !n.compromised && !_dir!.stale;
+    return ListRow(
+      adaptiveTrailing: true,
+      title: n.label,
+      subtitle: [
+        shortAddress(n.node),
+        if (n.self) l.embassyPeerSelf,
+        if (n.compromised) l.embassyPeerCompromised,
+        if (n.frozen) l.embassyPeerFrozen,
+      ].join(' · '),
+      trailing: n.self
+          ? null
+          : trust != null
+              ? NodeStatusLabel(
+                  label: nodeTrustLabel(context, trust),
+                  color: trust == PeerTrust.trusted
+                      ? context.colors.textM
+                      : nodeTrustColor(context.colors, trust),
+                )
+              : canPair
+                  ? TextLinkButton(
+                      label: l.embassyPeerPairThis,
+                      onPressed: _busy.isEmpty ? () => _pair(n.node) : null,
+                    )
+                  : null,
     );
   }
 
@@ -235,68 +304,13 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
     final l = context.l10n;
     final peers = _peers;
     final dir = _dir;
-    final api = NodeScope.of(context).session.api;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_error != null) EmbassyErrorNote(_error!, onRetry: _load),
-        if (widget.canManage)
-          ModuleSection(
-            label: l.embassyPeerPair,
-            topGap: AppSpacing.x16,
-            child: LayoutBuilder(
-              builder: (context, box) {
-                final stacked = AppBreakpoints.isMobile(
-                  box.maxWidth / MediaQuery.textScalerOf(context).scale(1),
-                );
-                final walletField = AppTextField(
-                  controller: _wallet,
-                  label: l.embassyPeerWallet,
-                  dense: true,
-                );
-                final endpointField = AppTextField(
-                  controller: _endpoint,
-                  label: l.embassyPeerEndpoint,
-                  dense: true,
-                );
-                final pairButton = PrimaryButton(
-                  label: l.embassyPeerPairThis,
-                  isLoading: _busy.startsWith('pair:'),
-                  onPressed: _busy.isNotEmpty
-                      ? null
-                      : () {
-                          final w = _wallet.text.trim();
-                          if (w.isNotEmpty) {
-                            _review(w, endpoint: _endpoint.text.trim());
-                          }
-                        },
-                );
-                if (stacked) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      walletField,
-                      const Gap(AppSpacing.x8),
-                      endpointField,
-                      const Gap(AppSpacing.x8),
-                      Align(alignment: Alignment.centerLeft, child: pairButton),
-                    ],
-                  );
-                }
-                return Row(
-                  children: [
-                    Expanded(child: walletField),
-                    const Gap(AppSpacing.x12),
-                    Expanded(child: endpointField),
-                    const Gap(AppSpacing.x12),
-                    pairButton,
-                  ],
-                );
-              },
-            ),
-          ),
         ModuleSection(
           label: l.embassyAgrTabPartners,
+          topGap: AppSpacing.x16,
           child: peers == null
               ? const ModuleStateView(
                   kind: ModuleStateKind.loading,
@@ -308,65 +322,7 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
                       : const SizedBox.shrink()
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (final p in peers)
-                          ListRow(
-                            adaptiveTrailing: true,
-                            title: p.label,
-                            subtitle: [
-                              shortAddress(p.wallet),
-                              if (p.endpoint.isNotEmpty) p.endpoint,
-                              if (p.awaitingUs) l.embassyPeerAwaiting,
-                            ].join(' · '),
-                            trailing: Wrap(
-                              spacing: AppSpacing.x8,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                if (p.trust != PeerTrust.trusted)
-                                  NodeStatusLabel(
-                                    label: nodeTrustLabel(context, p.trust),
-                                    color:
-                                        nodeTrustColor(context.colors, p.trust),
-                                  ),
-                                if (widget.canManage && p.awaitingUs) ...[
-                                  TextLinkButton(
-                                    label: l.embassyPeerConfirm,
-                                    onPressed: _busy.isNotEmpty
-                                        ? null
-                                        : () => _review(
-                                              p.wallet,
-                                              endpoint: p.endpoint,
-                                              incoming: true,
-                                            ),
-                                  ),
-                                  TextLinkButton(
-                                    label: l.embassyPeerDecline,
-                                    onPressed: _busy.isNotEmpty
-                                        ? null
-                                        : () => _act(
-                                              'd:${p.wallet}',
-                                              () => api.confirmPeer(
-                                                p.wallet,
-                                                accept: false,
-                                              ),
-                                            ),
-                                  ),
-                                ],
-                                if (widget.canManage &&
-                                    p.trust == PeerTrust.trusted)
-                                  TextLinkButton(
-                                    label: l.embassyPeerRevoke,
-                                    onPressed: _busy.isNotEmpty
-                                        ? null
-                                        : () => _act(
-                                              'r:${p.wallet}',
-                                              () => api.revokePeer(p.wallet),
-                                            ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                      ],
+                      children: [for (final p in peers) _peerRow(context, p)],
                     ),
         ),
         if (dir != null)
@@ -380,37 +336,7 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
                     l.embassyPeerDirectoryStale(dir.ageSeconds),
                     tone: NoteTone.warn,
                   ),
-                for (final n in dir.nodes)
-                  ListRow(
-                    adaptiveTrailing: true,
-                    title: n.label,
-                    subtitle: [
-                      shortAddress(n.node),
-                      if (n.self) l.embassyPeerSelf,
-                      if (n.compromised) l.embassyPeerCompromised,
-                      if (n.frozen) l.embassyPeerFrozen,
-                    ].join(' · '),
-                    trailing: n.self
-                        ? null
-                        : n.trust != null
-                            ? NodeStatusLabel(
-                                label: nodeTrustLabel(context, n.trust!),
-                                color: n.trust == PeerTrust.trusted
-                                    ? context.colors.textM
-                                    : nodeTrustColor(context.colors, n.trust!),
-                              )
-                            : (widget.canManage &&
-                                    !n.frozen &&
-                                    !n.compromised &&
-                                    !dir.stale)
-                                ? TextLinkButton(
-                                    label: l.embassyPeerPairThis,
-                                    onPressed: _busy.isNotEmpty
-                                        ? null
-                                        : () => _review(n.node),
-                                  )
-                                : null,
-                  ),
+                for (final n in dir.nodes) _directoryRow(context, n),
               ],
             ),
           ),

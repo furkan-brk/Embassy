@@ -219,7 +219,10 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
               title: l.embassyNodeNavAgreements,
               backLabel: l.embassyNodeNavAgreements,
               onBack: widget.onClose ??
-                  () => context.backToNodeList('/agreements', const ['status']),
+                  () => context.backToNodeList(
+                        '/agreements',
+                        const ['status', 'partner'],
+                      ),
             ),
             _error != null
                 ? EmbassyErrorNote(_error!, onRetry: _load)
@@ -249,7 +252,8 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
           ModulePageHeader(
             backLabel: l.embassyNodeNavAgreements,
             onBack: widget.onClose ??
-                () => context.backToNodeList('/agreements', const ['status']),
+                () => context
+                    .backToNodeList('/agreements', const ['status', 'partner']),
             eyebrow: l.embassyNodeNavAgreements,
             title: names.peer(
               a.counterparty,

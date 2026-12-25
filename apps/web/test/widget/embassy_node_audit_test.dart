@@ -456,17 +456,21 @@ void main() {
               .queryParameters,
           containsPair('order', 'desc'),
         );
-        // Node identity is permanently visible above health, with sensitive
+        // Node identity is permanently visible beside health (above it when
+        // there is no room for two columns), with sensitive
         // wallets masked by default and toggled via eye buttons.
         final identityToggle = find.byWidgetPredicate(
           (w) => w is AppIconButton && w.tooltip.contains('Düğüm kimliği'),
         );
         expect(identityToggle, findsNothing);
         expect(find.text('Kayıtlı'), findsOneWidget);
-        expect(
-          t.getBottomLeft(find.text('Kurulum durumu')).dy,
-          lessThan(t.getTopLeft(find.text('Veritabanı')).dy),
-        );
+        final identity = t.getRect(find.byType(NodeIdentityList));
+        final health = t.getRect(find.byType(NodeHealthList));
+        if (identity.left == health.left) {
+          expect(identity.bottom, lessThan(health.top));
+        } else {
+          expect(identity.right, lessThan(health.left));
+        }
         if (width != 375) {
           expect(
             t.getCenter(find.text('Kurulum durumu')).dy,

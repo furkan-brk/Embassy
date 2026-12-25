@@ -13,7 +13,6 @@ import '../../../service/node/node_api.dart';
 import '../../../service/node/node_api_ops.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_audit_list.dart';
-import '../../widget/node/node_dashboard_work.dart';
 import '../../widget/node/node_design.dart';
 import '../../widget/node/node_health_list.dart';
 import '../../widget/node/node_identity_list.dart';
@@ -28,6 +27,9 @@ class NodeDashboardScreen extends StatefulWidget {
 }
 
 class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
+  /// The dashboard shows the latest entries; the rest is on the audit page.
+  static const _activityRows = 8;
+
   NodeResult<NodeHealth>? _health;
   NodeResult<SetupStatus>? _setup;
   NodeResult<NodeAuditPage>? _audit;
@@ -101,7 +103,7 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
         if (mounted) setState(() => _stats = result.data ?? {});
       }),
     );
-    final r = await api.audit(limit: 20, descending: _newestFirst);
+    final r = await api.audit(limit: _activityRows, descending: _newestFirst);
     if (mounted) setState(() => _audit = r);
   }
 
@@ -120,7 +122,7 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
             : a.idx.compareTo(b.idx);
         return _newestFirst ? -cmp : cmp;
       });
-    return sorted.take(20).toList(growable: false);
+    return sorted.take(_activityRows).toList(growable: false);
   }
 
   Widget _state<T>(
@@ -176,6 +178,45 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
     );
   }
 
+  Widget _identitySection(AppLocalizations l) => ModuleSection(
+        label: l.embassyDashNodeIdentity,
+        child: _state<SetupStatus>(
+          _setup,
+          _loadSetup,
+          (s) => LayoutBuilder(
+            builder: (context, box) => NodeIdentityList(
+              setup: s,
+              stack: AppBreakpoints.isMobile(
+                box.maxWidth / MediaQuery.textScalerOf(context).scale(1),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  Widget _healthSection(AppLocalizations l) {
+    final checkedAt = _health?.data?.checkedAt;
+    return ModuleSection(
+      label: l.embassyNodeHealth,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _state<NodeHealth>(_health, _loadHealth, _healthView),
+          if (checkedAt != null) ...[
+            const Gap(AppSpacing.x8),
+            Text(
+              [
+                embassyText(context, 'Son kontrol', 'Last check'),
+                formatNodeLocalDateTime(checkedAt),
+              ].join(': '),
+              style: context.type.small,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
@@ -184,7 +225,6 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
     final isOperator = roles.contains(NodeRole.operator);
     final isOfficer = roles.contains(NodeRole.officer);
     final setup = _setup?.data;
-    final checkedAt = _health?.data?.checkedAt;
     final disputes = (_stats['disputes'] as num?)?.toInt();
 
     final metricAgreements =
@@ -205,20 +245,7 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
                 ? setup!.displayName
                 : l.embassyNodeNavDashboard,
             subtitle: l.embassyDashLede,
-          ),
-          Wrap(
-            spacing: AppSpacing.x10,
-            runSpacing: AppSpacing.x8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (isOperator)
-                SecondaryButton(
-                  label: l.embassyPeerPair,
-                  icon: LineIconGlyph.guilds,
-                  size: AppButtonSize.compact,
-                  onPressed: () =>
-                      context.selectNodeTab('/agreements', 'partners'),
-                ),
+            actions: [
               SecondaryButton(
                 label: l.embassyAppRefresh,
                 icon: LineIconGlyph.refresh,
@@ -226,21 +253,11 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
                 isLoading: _refreshing,
                 onPressed: _refreshing ? null : _refresh,
               ),
-              if (checkedAt != null)
-                Text(
-                  [
-                    embassyText(context, 'Son kontrol', 'Last check'),
-                    formatNodeLocalDateTime(checkedAt),
-                  ].join(': '),
-                  style: context.type.small,
-                ),
             ],
           ),
-          const Gap(AppSpacing.x16),
+          const Gap(AppSpacing.x20),
           if (setup != null && setup.state != SetupState.registered)
             InlineNote(l.embassyDashNotRegistered, tone: NoteTone.warn),
-          const NodeDashboardWork(),
-          const Gap(AppSpacing.x28),
           if (_stats.isNotEmpty)
             NodeMetrics(
               {
@@ -293,24 +310,25 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
                 if (disputes != null && disputes > 0) metricDisputes: c.error,
               },
             ),
-          ModuleSection(
-            label: l.embassyDashNodeIdentity,
-            child: _state<SetupStatus>(
-              _setup,
-              _loadSetup,
-              (s) => LayoutBuilder(
-                builder: (context, box) => NodeIdentityList(
-                  setup: s,
-                  stack: AppBreakpoints.isMobile(
-                    box.maxWidth / MediaQuery.textScalerOf(context).scale(1),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          ModuleSection(
-            label: l.embassyNodeHealth,
-            child: _state<NodeHealth>(_health, _loadHealth, _healthView),
+          LayoutBuilder(
+            builder: (context, box) {
+              final room =
+                  box.maxWidth / MediaQuery.textScalerOf(context).scale(1);
+              if (AppBreakpoints.isMedium(room)) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [_identitySection(l), _healthSection(l)],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: _identitySection(l)),
+                  const Gap(AppSpacing.x40),
+                  Expanded(child: _healthSection(l)),
+                ],
+              );
+            },
           ),
           ModuleSection(
             label: l.embassyDashActivity,

@@ -25,8 +25,12 @@ class NodeAgreementsScreen extends StatefulWidget {
     super.key,
     this.initialTab = 0,
     this.initialStatus = '',
+    this.initialPartner = '',
   });
   final String initialStatus;
+
+  /// Wallet of the partner whose agreements are listed; empty lists all.
+  final String initialPartner;
   final int initialTab;
 
   @override
@@ -40,6 +44,7 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
       ? widget.initialStatus
       : '';
   late String _status = _validStatus;
+  late String _partner = widget.initialPartner;
 
   List<NodeAgreement>? _list;
   NodeError? _error;
@@ -54,6 +59,7 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
   String _localNodeLabel = '';
   bool _metaLoaded = false;
   final ValueNotifier<int> _newTemplateTrigger = ValueNotifier<int>(0);
+  final ValueNotifier<int> _addPartnerTrigger = ValueNotifier<int>(0);
 
   NodeLiveRefresher? _live;
 
@@ -61,9 +67,13 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
   void didUpdateWidget(NodeAgreementsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.initialTab != oldWidget.initialTab) _tab = widget.initialTab;
-    if (widget.initialStatus != oldWidget.initialStatus &&
-        _status != _validStatus) {
-      _status = _validStatus;
+    final statusMoved = widget.initialStatus != oldWidget.initialStatus &&
+        _status != _validStatus;
+    final partnerMoved = widget.initialPartner != oldWidget.initialPartner &&
+        _partner != widget.initialPartner;
+    if (statusMoved) _status = _validStatus;
+    if (partnerMoved) _partner = widget.initialPartner;
+    if (statusMoved || partnerMoved) {
       _list = null;
       _loadAgreements();
     }
@@ -89,6 +99,7 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
   void dispose() {
     _live?.cancel();
     _newTemplateTrigger.dispose();
+    _addPartnerTrigger.dispose();
     super.dispose();
   }
 
@@ -105,9 +116,12 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
 
   Future<void> _loadAgreements() async {
     final status = _status;
-    final r =
-        await NodeScope.of(context).session.api.agreements(status: _status);
-    if (!mounted || status != _status) return;
+    final partner = _partner;
+    final r = await NodeScope.of(context)
+        .session
+        .api
+        .agreements(status: status, counterparty: partner);
+    if (!mounted || status != _status || partner != _partner) return;
     setState(() {
       _error = r.error;
       _list = r.data ?? _list ?? const [];
@@ -167,18 +181,39 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
     setState(() => _reports = repRes.data!);
   }
 
-  Future<void> _openProposeModal({String? initialTemplateHash}) async {
+  Map<String, String> get _filters => {'status': _status, 'partner': _partner};
+
+  /// Lists the agreements of [wallet] in every state; empty lists all.
+  void _showPartner(String wallet) {
+    setState(() {
+      _tab = 0;
+      _partner = wallet;
+      if (wallet.isNotEmpty) _status = '';
+      _list = null;
+      _actionError = null;
+    });
+    context.selectNodeList('/agreements', _filters);
+    _loadAgreements();
+  }
+
+  Future<void> _openProposeModal({
+    String? initialTemplateHash,
+    String? initialProvider,
+  }) async {
     final created = await showNodeProposeAgreementDialog(
       context,
       initialTemplateHash: initialTemplateHash,
+      initialProvider: initialProvider ?? (_partner.isEmpty ? null : _partner),
     );
     if (!mounted || created == null) return;
     setState(() {
       _tab = 0;
       _selected = created.id;
       _actionError = null;
+      // The new agreement must be in the list it is selected in.
+      if (!sameHex(created.counterparty, _partner)) _partner = '';
     });
-    context.selectNodeList('/agreements', {'status': _status});
+    context.selectNodeList('/agreements', _filters);
     await _loadAgreements();
   }
 
@@ -223,7 +258,7 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
     context.pushNode(
       context.nodeListPath(
         '/agreements/${Uri.encodeComponent(agreement.id)}',
-        {'status': _status},
+        _filters,
       ),
     );
   }
@@ -244,7 +279,7 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
           _list = null;
           _actionError = null;
         });
-        context.selectNodeList('/agreements', {'status': _status});
+        context.selectNodeList('/agreements', _filters);
         _loadAgreements();
       },
       onSelect: (a) => setState(() {
@@ -283,6 +318,30 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
         if (_actionError != null) ...[
           const Gap(AppSpacing.x12),
           EmbassyErrorNote(_actionError!),
+        ],
+        if (_partner.isNotEmpty) ...[
+          const Gap(AppSpacing.x16),
+          Wrap(
+            spacing: AppSpacing.x12,
+            runSpacing: AppSpacing.x4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                context.l10n.embassyAgrWithPartner(
+                  nodeResolvePeerLabel(
+                    _partner,
+                    peers: _peersByWallet,
+                    directory: _directoryByWallet,
+                  ),
+                ),
+                style: context.type.h3,
+              ),
+              TextLinkButton(
+                label: context.l10n.embassyAgrAllPartners,
+                onPressed: () => _showPartner(''),
+              ),
+            ],
+          ),
         ],
         const Gap(AppSpacing.x16),
         LayoutBuilder(
@@ -342,13 +401,13 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
         ),
       _ => (l.embassyAgrHeroTitle, l.embassyAgrHeroSubtitle),
     };
-    final (String? ctaLabel, VoidCallback? onCta) = !officer
-        ? (null, null)
-        : switch (activeTab) {
-            0 => (l.embassyAgrProposeCta, _openProposeModal),
-            2 => (l.embassyTplNew, () => _newTemplateTrigger.value++),
-            _ => (null, null),
-          };
+    final operator = roles.contains(NodeRole.operator);
+    final (String? ctaLabel, VoidCallback? onCta) = switch (activeTab) {
+      0 when officer => (l.embassyAgrProposeCta, _openProposeModal),
+      1 when operator => (l.embassyPeerAdd, () => _addPartnerTrigger.value++),
+      2 when officer => (l.embassyTplNew, () => _newTemplateTrigger.value++),
+      _ => (null, null),
+    };
     final routePrefix = NodeScope.of(context).routePrefix;
     return LayoutBuilder(
       builder: (context, box) {
@@ -381,6 +440,8 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
                   selected: tabs.indexOf(activeTab),
                   onChanged: (index) {
                     final i = tabs[index];
+                    // The partner filter belongs to one visit of the list.
+                    if (_partner.isNotEmpty) _showPartner('');
                     setState(() => _tab = i);
                     context.selectNodeList('/agreements', {
                       'tab': const ['', 'partners', 'templates'][i],
@@ -391,7 +452,13 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
               ],
               switch (activeTab) {
                 1 => NodePartnersPanel(
-                    canManage: roles.contains(NodeRole.operator),
+                    canManage: operator,
+                    addTrigger: _addPartnerTrigger,
+                    onPropose: officer
+                        ? (peer) =>
+                            _openProposeModal(initialProvider: peer.wallet)
+                        : null,
+                    onOpenAgreements: (peer) => _showPartner(peer.wallet),
                   ),
                 2 => NodeTemplatesPanel(
                     canEdit: officer,
