@@ -537,6 +537,15 @@ void main() {
       expect(parseNodeIsoDateEndOfDayUtc('2027-02-30'), isNull);
       expect(parseNodeIsoDateEndOfDayUtc('not-a-date'), isNull);
 
+      // The end of the chosen day in UTC reads back as that day, whatever the
+      // viewer's timezone.
+      final end = DateTime.fromMillisecondsSinceEpoch(
+        parseNodeIsoDateEndOfDayUtc('2027-01-24')! * 1000,
+      );
+      expect(nodeValidUntilDay(end), DateTime(2027, 1, 24));
+      expect(formatNodeIsoDate(nodeValidUntilDay(end)), '2027-01-24');
+      expect(nodeValidUntilDay(null), isNull);
+
       final h1 = computeDraftTermsHashPreview(
         requester: '0x1111111111111111111111111111111111111111',
         provider: '0x2222222222222222222222222222222222222222',
@@ -937,6 +946,7 @@ void main() {
         // Edit Maximum runs and verify value is preserved across Back → Next.
         final runsFields = find.byType(TextFormField);
         await t.enterText(runsFields.at(1), '12');
+        await t.enterText(runsFields.at(0), '2030-01-24');
         await t.pump();
 
         await t.tap(find.text('Back'));
@@ -952,6 +962,7 @@ void main() {
         await t.tap(find.text('Continue to review'));
         await t.pumpAndSettle();
         expect(find.text('STEP 3 OF 4 · REVIEW'), findsOneWidget);
+        expect(find.text('2030-01-24'), findsOneWidget);
         expect(
           find.text('The terms hash is the hash of these terms'),
           findsOneWidget,
@@ -974,6 +985,7 @@ void main() {
         expect(find.byType(SignSummarySheet), findsNothing);
         expect(find.text('STEP 4 OF 4 · SIGN'), findsOneWidget);
         expect(find.text('Digest matches the node'), findsOneWidget);
+        expect(find.text('2030-01-24'), findsOneWidget);
         expect(t.getSize(find.byType(NodeProposeWizardContent)), step1Size);
         expect(
           bodyMaxScroll(),
@@ -1010,6 +1022,7 @@ void main() {
         expect(proposePost, hasLength(1));
         final body = jsonDecode(proposePost.single.body) as Map;
         expect(body['max_runs'], 12);
+        expect(body['valid_until'], parseNodeIsoDateEndOfDayUtc('2030-01-24'));
         expect(body['officer_sig'], '0xofficersig');
       },
     );
@@ -1325,6 +1338,80 @@ void main() {
       expect(body['reason'], 'wrong template');
       expect(body['officer_sig'], isNotNull);
     });
+
+    for (final edited in [false, true]) {
+      testWidgets(
+        'a change request ${edited ? 'sends the edited end date' : 'leaves an untouched end date out'}',
+        (t) async {
+          t.view.physicalSize = const Size(1440, 1400);
+          t.view.devicePixelRatio = 1;
+          addTearDown(t.view.reset);
+
+          final recorded = <http.Request>[];
+          final api = NodeApi(
+            baseUrl: 'https://node.test',
+            client: buildRichClient(recorded: recorded),
+          )..token = 'tok';
+          final session = NodeSession(api: api, wallet: _Wallet())
+            ..roles = {NodeRole.officer}
+            ..address = '0x9999999999999999999999999999999999999999';
+          final events = NodeEventStream(
+            api: api,
+            opener: (_, __) => const Stream.empty(),
+          );
+          addTearDown(events.dispose);
+          addTearDown(session.dispose);
+
+          await t.pumpWidget(
+            MaterialApp(
+              theme: AppTheme.lightTheme,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: NodeDesign(
+                child: NodeScope(
+                  session: session,
+                  events: events,
+                  child: Scaffold(
+                    body: SingleChildScrollView(
+                      child: NodeReviewIncomingContent(
+                        agreement: NodeAgreement.fromJson({
+                          ...agreementJson(),
+                          'agreement_id': _agreementId,
+                          'template_hash': tplHash,
+                          // 2027-01-31 23:59:59 UTC.
+                          'valid_until': 1801439999000,
+                        }),
+                        onClose: () {},
+                        onDecided: (_) {},
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await t.pumpAndSettle();
+          expect(find.text('2027-01-31'), findsOneWidget);
+
+          await t.tap(find.text('Ask for changes'));
+          await t.pumpAndSettle();
+          final until = find.widgetWithText(TextFormField, '2027-01-31');
+          expect(until, findsOneWidget);
+          if (edited) await t.enterText(until, '2027-02-15');
+          await t.tap(find.text('Send change request'));
+          await frames(t);
+
+          final post = recorded.firstWhere(
+            (r) => r.method == 'POST' && r.url.path.contains(_agreementId),
+          );
+          final change = (jsonDecode(post.body) as Map)['change'] as Map?;
+          expect(
+            change?['valid_until'],
+            edited ? parseNodeIsoDateEndOfDayUtc('2027-02-15') : isNull,
+          );
+        },
+      );
+    }
 
     testWidgets(
       'Templates tab promotes New template to page header CTA without floating duplicate',

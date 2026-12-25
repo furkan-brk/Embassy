@@ -397,10 +397,14 @@ class NodeAgreementTable extends StatelessWidget {
     final l = context.l10n;
     if (a.chainProposed) return l.embassyAgrAwaitingAcceptance;
     if (a.isFulfilled || a.effectiveStatus == 'expired') {
-      return l.embassyAgrEndedDate(formatNodeIsoDate(a.validUntil));
+      return l.embassyAgrEndedDate(
+        formatNodeIsoDate(nodeValidUntilDay(a.validUntil)),
+      );
     }
     if (a.schedule.isNotEmpty) return a.schedule;
-    return l.embassyAgrUntil(formatNodeIsoDate(a.validUntil));
+    return l.embassyAgrUntil(
+      formatNodeIsoDate(nodeValidUntilDay(a.validUntil)),
+    );
   }
 
   Widget _headerBar(BuildContext context) {
@@ -1052,7 +1056,9 @@ class NodeAgreementInspectorCard extends StatelessWidget {
           _metaRow(
             context,
             l.embassyAgrValidity,
-            l.embassyAgrUntil(formatNodeIsoDate(a.validUntil)),
+            l.embassyAgrUntil(
+              formatNodeIsoDate(nodeValidUntilDay(a.validUntil)),
+            ),
           ),
           _metaRow(
             context,
@@ -1256,7 +1262,7 @@ class NodeAgreementRow extends StatelessWidget {
       subtitle: [
         side,
         l.embassyAgrRuns(a.runsConfirmed, a.maxRuns),
-        l.embassyAgrUntil(nodeDate(context, a.validUntil)),
+        l.embassyAgrUntil(nodeDate(context, nodeValidUntilDay(a.validUntil))),
       ].join(' · '),
       trailing: NodeAgreementStatusPill(a),
       onTap: onTap,

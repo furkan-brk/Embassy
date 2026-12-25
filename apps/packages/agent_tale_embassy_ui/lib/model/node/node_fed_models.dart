@@ -309,6 +309,15 @@ String formatNodeIsoDate(DateTime? d) {
   return '$y-$m-$day';
 }
 
+/// The calendar day an agreement's `validUntil` names. The end is stored as
+/// 23:59:59 UTC of the chosen day, so the day is read in UTC; the viewer's
+/// clock would show the next one east of Greenwich.
+DateTime? nodeValidUntilDay(DateTime? validUntil) {
+  if (validUntil == null) return null;
+  final utc = validUntil.toUtc();
+  return DateTime(utc.year, utc.month, utc.day);
+}
+
 /// Formats [d] as `MM-DD` (local calendar date) for compact event timelines.
 String formatNodeShortMonthDay(DateTime? d) {
   if (d == null) return '—';
