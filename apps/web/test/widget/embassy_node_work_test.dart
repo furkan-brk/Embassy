@@ -149,12 +149,19 @@ const _healthy = {
 
 void main() {
   for (final width in [375.0, 768.0, 1440.0]) {
-    testWidgets('dashboard shows waiting work and the latest report at $width',
+    testWidgets('dashboard omits waiting work and latest report at $width',
         (t) async {
-      await _pump(
+      final node = await _pump(
         t,
         {
           '/api/v1/health': _healthy,
+          '/api/v1/node/overview': {
+            'agreements': 2,
+            'tools': 6,
+            'delivered': 3,
+            'received': 2,
+            'disputes': 0,
+          },
           '/api/v1/approvals': {
             'items': [_run('r-new', 'pending_approval')],
             'total': 2,
@@ -168,15 +175,16 @@ void main() {
         at: '/dashboard',
         size: Size(width, 1800),
       );
-      expect(find.text('2 reports to approve'), findsOneWidget);
-      expect(find.text('Waiting for the Officer’s decision.'), findsOneWidget);
       expect(find.text('Every component is healthy'), findsOneWidget);
+      expect(find.text('Active agreements'), findsOneWidget);
+      expect(find.text('Waiting for you'), findsNothing);
+      expect(find.text('Latest report'), findsNothing);
+      expect(find.text('2 reports to approve'), findsNothing);
+      expect(find.text('Waiting for the Officer’s decision.'), findsNothing);
+      for (final path in ['runs', 'inbound', 'outbox']) {
+        expect(node.calls, isNot(contains('GET /api/v1/$path')));
+      }
       expect(t.takeException(), isNull);
-
-      await t.ensureVisible(find.text('Go to approval'));
-      await t.tap(find.text('Go to approval'));
-      await _frames(t);
-      expect(find.text('approval r-new'), findsOneWidget);
     });
   }
 
@@ -188,7 +196,8 @@ void main() {
       at: '/dashboard',
       roles: const {NodeRole.owner},
     );
-    expect(find.text('Nothing is waiting for you.'), findsOneWidget);
+    expect(find.text('Every component is healthy'), findsOneWidget);
+    expect(find.text('Nothing is waiting for you.'), findsNothing);
     for (final path in ['runs', 'inbound', 'outbox', 'approvals']) {
       expect(node.calls, isNot(contains('GET /api/v1/$path')));
     }

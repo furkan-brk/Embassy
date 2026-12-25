@@ -13,7 +13,6 @@ import '../../../service/node/node_api.dart';
 import '../../../service/node/node_api_ops.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_audit_list.dart';
-import '../../widget/node/node_dashboard_work.dart';
 import '../../widget/node/node_design.dart';
 import '../../widget/node/node_health_list.dart';
 import '../../widget/node/node_identity_list.dart';
@@ -236,11 +235,11 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
                 ),
             ],
           ),
-          const Gap(AppSpacing.x16),
-          if (setup != null && setup.state != SetupState.registered)
+          const Gap(AppSpacing.x20),
+          if (setup != null && setup.state != SetupState.registered) ...[
             InlineNote(l.embassyDashNotRegistered, tone: NoteTone.warn),
-          const NodeDashboardWork(),
-          const Gap(AppSpacing.x28),
+            const Gap(AppSpacing.x16),
+          ],
           if (_stats.isNotEmpty)
             NodeMetrics(
               {
