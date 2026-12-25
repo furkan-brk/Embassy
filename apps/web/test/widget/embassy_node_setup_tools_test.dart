@@ -383,7 +383,7 @@ void main() {
     expect(find.text('Close'), findsNothing);
 
     expect(find.text('customer499'), findsNothing);
-    expect(find.text('500 tools · 1 services'), findsOneWidget);
+    expect(find.textContaining('500 tools'), findsNothing);
     final searchField = find.descendant(
       of: find.byType(NodeSearchField),
       matching: find.byType(TextField),
@@ -397,7 +397,7 @@ void main() {
     expect(find.text('0 / 500 tools'), findsOneWidget);
     await t.tap(find.text('Clear'));
     await t.pumpAndSettle();
-    expect(find.text('500 tools · 1 services'), findsOneWidget);
+    expect(find.textContaining('500 tools'), findsNothing);
     expect(server.requests, hasLength(1));
   });
 

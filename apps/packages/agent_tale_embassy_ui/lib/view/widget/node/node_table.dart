@@ -470,7 +470,7 @@ class _NodeFieldFrameState extends State<NodeFieldFrame> {
   }
 }
 
-/// Label above a [NodeFieldFrame] child, the same for search and select.
+/// Label above a [NodeFieldFrame] child.
 class NodeLabeledField extends StatelessWidget {
   const NodeLabeledField({
     super.key,
@@ -492,18 +492,19 @@ class NodeLabeledField extends StatelessWidget {
       );
 }
 
-/// Search box in the shared frame, magnifier on the left.
+/// Search box in the shared frame, magnifier on the left. The hint says what
+/// it searches; [semanticLabel] names it for screen readers only.
 class NodeSearchField extends StatelessWidget {
   const NodeSearchField({
     super.key,
     required this.controller,
-    required this.label,
+    required this.semanticLabel,
     this.hint,
     this.onChanged,
     this.width,
   });
   final TextEditingController controller;
-  final String label;
+  final String semanticLabel;
   final String? hint;
   final ValueChanged<String>? onChanged;
 
@@ -513,30 +514,28 @@ class NodeSearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
         width: width,
-        child: NodeLabeledField(
-          label: label,
-          child: NodeFieldFrame(
-            leading: LineIcon(
-              LineIconGlyph.search,
-              size: 16,
-              color: context.colors.textM,
-            ),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: MergeSemantics(
-                child: AppTextField(
-                  controller: controller,
-                  semanticLabel: label,
-                  hint: hint,
-                  fieldStyle: AppFieldStyle.bare,
-                  style: context.type.body.copyWith(
-                    color: context.colors.textH,
-                    height: 1.35,
-                    leadingDistribution: TextLeadingDistribution.even,
-                  ),
-                  textAlignVertical: TextAlignVertical.center,
-                  onChanged: onChanged,
+        child: NodeFieldFrame(
+          leading: LineIcon(
+            LineIconGlyph.search,
+            size: 16,
+            color: context.colors.textM,
+          ),
+          // Align does the centring. TextAlignVertical.center would push the
+          // text 4 px down under the compact density of desktop browsers.
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: MergeSemantics(
+              child: AppTextField(
+                controller: controller,
+                semanticLabel: semanticLabel,
+                hint: hint,
+                fieldStyle: AppFieldStyle.bare,
+                style: context.type.body.copyWith(
+                  color: context.colors.textH,
+                  height: 1.35,
+                  leadingDistribution: TextLeadingDistribution.even,
                 ),
+                onChanged: onChanged,
               ),
             ),
           ),

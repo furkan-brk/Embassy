@@ -349,7 +349,7 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
     return NodeFilterBar(
       search: NodeSearchField(
         controller: _search,
-        label: embassyText(context, 'Ara', 'Search'),
+        semanticLabel: embassyText(context, 'Ara', 'Search'),
         hint: l.embassyToolSearch,
         onChanged: (_) => setState(() {}),
       ),
@@ -617,23 +617,19 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   _filters(context, services, hasFilters),
-                                  const Gap(AppSpacing.x12),
-                                  Semantics(
-                                    liveRegion: true,
-                                    child: Text(
-                                      hasFilters
-                                          ? l.embassyToolResults(
-                                              filtered.length,
-                                              tools.length,
-                                            )
-                                          : embassyText(
-                                              context,
-                                              '${tools.length} araç · ${services.length} servis',
-                                              '${tools.length} tools · ${services.length} services',
-                                            ),
-                                      style: context.type.small,
+                                  if (hasFilters) ...[
+                                    const Gap(AppSpacing.x12),
+                                    Semantics(
+                                      liveRegion: true,
+                                      child: Text(
+                                        l.embassyToolResults(
+                                          filtered.length,
+                                          tools.length,
+                                        ),
+                                        style: context.type.small,
+                                      ),
                                     ),
-                                  ),
+                                  ],
                                   if (filtered.isEmpty)
                                     InlineNote(l.embassyNodeFilteredEmpty),
                                   const Gap(AppSpacing.x8),

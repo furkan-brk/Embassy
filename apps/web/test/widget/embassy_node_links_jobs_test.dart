@@ -561,7 +561,10 @@ void main() {
                 ),
                 child: NodeDesign(
                   child: NodeFilterBar(
-                    search: NodeSearchField(controller: query, label: 'Search'),
+                    search: NodeSearchField(
+                      controller: query,
+                      semanticLabel: 'Search',
+                    ),
                     selects: [
                       NodeFilterSelect(
                         label: 'Class',
@@ -629,7 +632,7 @@ void main() {
                 child: NodeFilterBar(
                   search: NodeSearchField(
                     controller: search,
-                    label: 'Search',
+                    semanticLabel: 'Search',
                     hint: 'Name or path',
                   ),
                   selects: [

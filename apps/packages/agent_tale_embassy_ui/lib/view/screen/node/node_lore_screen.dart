@@ -184,10 +184,11 @@ class _NodeLoreScreenState extends State<NodeLoreScreen> {
               ),
             ],
           ),
+          const Gap(AppSpacing.x20),
           NodeFilterBar(
             search: NodeSearchField(
               controller: _query,
-              label: l.embassyInbLoreSearchSection,
+              semanticLabel: l.embassyInbLoreSearchSection,
               hint: _t(
                 'Dizindeki rapor parçalarında ara',
                 'Search chunks of indexed reports',
