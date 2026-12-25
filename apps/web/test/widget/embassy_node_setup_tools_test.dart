@@ -1,4 +1,5 @@
 // Node setup wizard, dashboard routing and tool import (F-UI-04..06).
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -41,6 +42,10 @@ class _Server {
   List<Map<String, Object>> tools = [];
   final requests = <http.Request>[];
 
+  /// Answers to tool PATCHes and catalogue GETs, held until completed.
+  Future<http.Response> Function(http.Request)? onPatch;
+  Future<http.Response> Function()? onTools;
+
   Map<String, Object?> status() => {
         'state': state,
         'vaultUnlocked': unlocked,
@@ -51,6 +56,8 @@ class _Server {
   http.Client client() => MockClient((req) async {
         requests.add(req);
         final p = req.url.path;
+        if (req.method == 'PATCH' && onPatch != null) return onPatch!(req);
+        if (p == '/api/v1/mcp/tools' && onTools != null) return onTools!();
         http.Response j(Object o, [int s = 200]) => http.Response(
               jsonEncode(o),
               s,
@@ -446,5 +453,166 @@ void main() {
     });
     expect(find.text('1 tools imported.'), findsOneWidget);
     expect(find.text('Preview import'), findsNothing);
+  });
+
+  group('catalogue edits show before the node answers', () {
+    Map<String, Object> tool(
+      String id, {
+      bool agent = false,
+      String cls = 'internal',
+    }) =>
+        {
+          'id': id,
+          'name': id,
+          'service': 'crm',
+          'data_class': cls,
+          'agent_enabled': agent,
+        };
+    http.Response json(Object o, [int s = 200]) => http.Response(
+          jsonEncode(o),
+          s,
+          headers: const {'content-type': 'application/json; charset=utf-8'},
+        );
+
+    late _Server server;
+    late List<(Map, Completer<http.Response>)> patches;
+    Iterable<http.Request> gets() =>
+        server.requests.where((r) => r.method == 'GET');
+    bool on(WidgetTester t, [int i = 0]) =>
+        t.widget<ToggleSwitch>(find.byType(ToggleSwitch).at(i)).value;
+    Future<void> tapSwitch(WidgetTester t, [int i = 0]) async {
+      await t.tap(find.byType(ToggleSwitch).at(i));
+      await t.pump();
+    }
+
+    Future<void> answer(WidgetTester t, int i, http.Response r) async {
+      patches[i].$2.complete(r);
+      await t.pumpAndSettle();
+    }
+
+    Future<void> open(WidgetTester t, List<Map<String, Object>> tools) async {
+      patches = [];
+      server = _Server('registered')
+        ..tools = tools
+        ..onPatch = (req) {
+          final c = Completer<http.Response>();
+          patches.add((jsonDecode(req.body) as Map, c));
+          return c.future;
+        };
+      await _pumpScreen(
+        t,
+        server,
+        const NodeToolsScreen(),
+        roles: const {NodeRole.operator},
+      );
+    }
+
+    testWidgets('switch flips at once and saves without a reload', (t) async {
+      await open(t, [tool('a')]);
+      await tapSwitch(t);
+      expect(on(t), isTrue);
+      expect(find.text('Allowed'), findsOneWidget);
+      expect(patches.single.$1, {'agent_enabled': true});
+      await answer(t, 0, json(tool('a', agent: true)));
+      expect(on(t), isTrue);
+      expect(gets(), hasLength(1));
+    });
+
+    testWidgets('a failed save goes back, says so and reloads', (t) async {
+      await open(t, [tool('a')]);
+      await tapSwitch(t);
+      await answer(t, 0, json({'code': 'INTERNAL'}, 500));
+      expect(on(t), isFalse);
+      expect(find.byType(EmbassyErrorNote), findsOneWidget);
+      expect(gets(), hasLength(2));
+      await tapSwitch(t);
+      expect(find.byType(EmbassyErrorNote), findsNothing);
+      await answer(t, 1, json(tool('a', agent: true)));
+      expect(on(t), isTrue);
+    });
+
+    testWidgets('a failed reload after a failed save keeps the list',
+        (t) async {
+      await open(t, [tool('a')]);
+      server.onTools = () async => json({'code': 'INTERNAL'}, 500);
+      await tapSwitch(t);
+      await answer(t, 0, json({'code': 'INTERNAL'}, 500));
+      expect(on(t), isFalse);
+      expect(find.byType(EmbassyErrorNote), findsOneWidget);
+    });
+
+    testWidgets('quick clicks are sent in order, only the last one waits',
+        (t) async {
+      await open(t, [tool('a'), tool('b')]);
+      await tapSwitch(t);
+      await tapSwitch(t);
+      expect(on(t), isFalse);
+      await tapSwitch(t, 1); // Another tool does not wait.
+      expect(patches, hasLength(2));
+      await answer(t, 0, json(tool('a', agent: true)));
+      expect(on(t), isFalse);
+      expect(patches, hasLength(3));
+      expect(patches[2].$1, {'agent_enabled': false});
+      await tapSwitch(t);
+      await tapSwitch(t);
+      await answer(t, 2, json(tool('a')));
+      expect(on(t), isFalse);
+      expect(patches, hasLength(3)); // Back to the saved value: nothing sent.
+      await answer(t, 1, json(tool('b', agent: true)));
+      expect(on(t, 1), isTrue);
+    });
+
+    testWidgets('a refresh that started before the save cannot undo it',
+        (t) async {
+      await open(t, [tool('a')]);
+      final stale = Completer<http.Response>();
+      server.onTools = () => stale.future;
+      await tapSwitch(t);
+      await t.tap(find.text('Refresh'));
+      await t.pump();
+      await answer(t, 0, json(tool('a', agent: true)));
+      server.onTools = () async => json({
+            'tools': [tool('a', agent: true)],
+          });
+      stale.complete(
+        json({
+          'tools': [tool('a')],
+        }),
+      );
+      await t.pump();
+      expect(on(t), isTrue);
+      await t.pumpAndSettle();
+      expect(on(t), isTrue);
+      expect(gets(), hasLength(3));
+    });
+
+    testWidgets('a queued choice is still sent after leaving the page',
+        (t) async {
+      await open(t, [tool('a')]);
+      await tapSwitch(t);
+      await tapSwitch(t);
+      await t.pumpWidget(const SizedBox());
+      await answer(t, 0, json(tool('a', agent: true)));
+      expect(patches[1].$1, {'agent_enabled': false});
+      await answer(t, 1, json(tool('a')));
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('Confidential takes the tool from agents at once', (t) async {
+      await open(t, [tool('a', agent: true)]);
+      t
+          .widget<NodeDataClassDropdown>(find.byType(NodeDataClassDropdown))
+          .onChanged!('confidential');
+      await t.pump();
+      expect(on(t), isFalse);
+      expect(
+        t.widget<ToggleSwitch>(find.byType(ToggleSwitch)).onChanged,
+        isNull,
+      );
+      expect(find.text('Blocked'), findsOneWidget);
+      await answer(t, 0, json(tool('a', cls: 'confidential')));
+      expect(on(t), isFalse);
+      expect(gets(), hasLength(1));
+    });
   });
 }
