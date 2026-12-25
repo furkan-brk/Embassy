@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -536,6 +537,15 @@ void main() {
       expect(parseNodeIsoDateEndOfDayUtc('2027-02-30'), isNull);
       expect(parseNodeIsoDateEndOfDayUtc('not-a-date'), isNull);
 
+      // The end of the chosen day in UTC reads back as that day, whatever the
+      // viewer's timezone.
+      final end = DateTime.fromMillisecondsSinceEpoch(
+        parseNodeIsoDateEndOfDayUtc('2027-01-24')! * 1000,
+      );
+      expect(nodeValidUntilDay(end), DateTime(2027, 1, 24));
+      expect(formatNodeIsoDate(nodeValidUntilDay(end)), '2027-01-24');
+      expect(nodeValidUntilDay(null), isNull);
+
       final h1 = computeDraftTermsHashPreview(
         requester: '0x1111111111111111111111111111111111111111',
         provider: '0x2222222222222222222222222222222222222222',
@@ -936,6 +946,7 @@ void main() {
         // Edit Maximum runs and verify value is preserved across Back → Next.
         final runsFields = find.byType(TextFormField);
         await t.enterText(runsFields.at(1), '12');
+        await t.enterText(runsFields.at(0), '2030-01-24');
         await t.pump();
 
         await t.tap(find.text('Back'));
@@ -951,6 +962,7 @@ void main() {
         await t.tap(find.text('Continue to review'));
         await t.pumpAndSettle();
         expect(find.text('STEP 3 OF 4 · REVIEW'), findsOneWidget);
+        expect(find.text('2030-01-24'), findsOneWidget);
         expect(
           find.text('The terms hash is the hash of these terms'),
           findsOneWidget,
@@ -973,6 +985,7 @@ void main() {
         expect(find.byType(SignSummarySheet), findsNothing);
         expect(find.text('STEP 4 OF 4 · SIGN'), findsOneWidget);
         expect(find.text('Digest matches the node'), findsOneWidget);
+        expect(find.text('2030-01-24'), findsOneWidget);
         expect(t.getSize(find.byType(NodeProposeWizardContent)), step1Size);
         expect(
           bodyMaxScroll(),
@@ -1009,6 +1022,7 @@ void main() {
         expect(proposePost, hasLength(1));
         final body = jsonDecode(proposePost.single.body) as Map;
         expect(body['max_runs'], 12);
+        expect(body['valid_until'], parseNodeIsoDateEndOfDayUtc('2030-01-24'));
         expect(body['officer_sig'], '0xofficersig');
       },
     );
@@ -1067,13 +1081,13 @@ void main() {
         );
         await t.pumpAndSettle();
 
-        expect(find.text('Review incoming agreement ag-0009'), findsOneWidget);
+        expect(find.text('Review incoming agreement'), findsOneWidget);
         expect(
           find.textContaining('TERMS_MISMATCH detected'),
           findsOneWidget,
         );
         final acceptBtn = t.widget<PrimaryButton>(
-          find.widgetWithText(PrimaryButton, 'Sign & accept agreement'),
+          find.widgetWithText(PrimaryButton, 'Sign and accept'),
         );
         final rejectBtn = t.widget<SecondaryButton>(
           find.widgetWithText(SecondaryButton, 'Reject'),
@@ -1134,16 +1148,29 @@ void main() {
         );
         await t.pumpAndSettle();
 
-        expect(find.text('templateHash matches'), findsOneWidget);
-        expect(find.text('termsHash matches'), findsOneWidget);
-        expect(find.text('Proposal tx found on Monad'), findsOneWidget);
         expect(find.text('missing tool get_stock'), findsOneWidget);
+        // Nothing to report: no hash or transaction notes, no dotted lines.
+        expect(find.textContaining('hash'), findsNothing);
+        expect(find.text('Proposal tx pending'), findsNothing);
+        expect(find.textContaining(' · '), findsNothing);
+        expect(find.byType(AppTextField), findsNothing);
+
+        // The raw values stay one click away.
+        await t.tap(find.text('Show technical details'));
+        await t.pumpAndSettle();
+        expect(find.text('Terms hash'), findsOneWidget);
+        await t.tap(find.text('Hide technical details'));
+        await t.pumpAndSettle();
 
         await t.tap(find.text('Ask for changes'));
         await t.pumpAndSettle();
-        expect(find.text('Proposed term changes'), findsOneWidget);
+        expect(find.byType(AppTextField), findsNWidgets(3));
+        expect(find.text('Send change request'), findsOneWidget);
+        expect(find.text('Sign and accept'), findsNothing);
+        await t.tap(find.text('Cancel'));
+        await t.pumpAndSettle();
 
-        await t.tap(find.text('Sign & accept agreement'));
+        await t.tap(find.text('Sign and accept'));
         await frames(t);
         final signWallet2 = find.text('Sign with wallet');
         expect(signWallet2, findsOneWidget);
@@ -1157,6 +1184,234 @@ void main() {
         expect(wallet2.signed, isNotNull);
       },
     );
+
+    Future<void> pumpReview(
+      WidgetTester t, {
+      required double width,
+      double textScale = 1,
+      Locale locale = const Locale('en'),
+      List<http.Request>? recorded,
+    }) async {
+      // The test font is far wider than the panel's own.
+      await (FontLoader('packages/agent_tale_embassy_ui/Hanken')
+            ..addFont(
+              rootBundle.load(
+                'packages/agent_tale_embassy_ui/assets/fonts/Hanken.ttf',
+              ),
+            ))
+          .load();
+      t.view.physicalSize = Size(width, 1400);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final api = NodeApi(
+        baseUrl: 'https://node.test',
+        client: buildRichClient(recorded: recorded),
+      )..token = 'tok';
+      final session = NodeSession(api: api, wallet: _Wallet())
+        ..roles = {NodeRole.officer}
+        ..address = '0x9999999999999999999999999999999999999999';
+      final events = NodeEventStream(
+        api: api,
+        opener: (_, __) => const Stream.empty(),
+      );
+      addTearDown(events.dispose);
+      addTearDown(session.dispose);
+      await t.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          locale: locale,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
+          ),
+          home: NodeDesign(
+            child: NodeScope(
+              session: session,
+              events: events,
+              child: Scaffold(
+                body: Builder(
+                  builder: (context) => TextButton(
+                    onPressed: () => showNodeReviewIncomingDialog(
+                      context,
+                      agreement: NodeAgreement.fromJson({
+                        ...agreementJson(),
+                        'agreement_id': _agreementId,
+                        'template_hash': tplHash,
+                        'propose_tx': '0x7c1a${'0' * 60}',
+                      }),
+                    ),
+                    child: const Text('open'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.tap(find.text('open'));
+      await t.pumpAndSettle();
+    }
+
+    for (final (lang, width) in [
+      ('en', 1440.0),
+      ('tr', 1440.0),
+      ('en', 570.0),
+      ('tr', 570.0),
+    ]) {
+      testWidgets(
+          'Review dialog keeps its buttons on one line ($lang, $width px)',
+          (t) async {
+        await pumpReview(t, width: width, locale: Locale(lang));
+        final l = lookupAppLocalizations(Locale(lang));
+        final reject = t.getRect(
+          find.widgetWithText(OutlinedButton, l.embassyAgrReject),
+        );
+        final change = t.getRect(
+          find.widgetWithText(OutlinedButton, l.embassyAgrChange),
+        );
+        final accept = t.getRect(
+          find.widgetWithText(FilledButton, l.embassyReviewSignAccept),
+        );
+        final rows = t.getRect(find.byType(KeyValueList));
+        expect([change.top, accept.top], everyElement(reject.top));
+        expect([change.height, accept.height], everyElement(reject.height));
+        expect(reject.left, rows.left);
+        expect(accept.right, rows.right);
+        expect(change.left, greaterThan(reject.right));
+      });
+    }
+
+    for (final (width, scale) in [(375.0, 1.0), (375.0, 2.0), (1440.0, 2.0)]) {
+      testWidgets('Review dialog stacks its buttons at $width px, x$scale text',
+          (t) async {
+        await pumpReview(
+          t,
+          width: width,
+          textScale: scale,
+          locale: const Locale('tr'),
+        );
+        final l = lookupAppLocalizations(const Locale('tr'));
+        final accept = find.widgetWithText(
+          FilledButton,
+          l.embassyReviewSignAccept,
+        );
+        final reject = find.widgetWithText(OutlinedButton, l.embassyAgrReject);
+        expect(t.getTopLeft(accept).dy, lessThan(t.getTopLeft(reject).dy));
+        expect(t.getSize(accept).width, t.getSize(reject).width);
+        expect(t.takeException(), isNull);
+      });
+    }
+
+    testWidgets('Review dialog asks for the reason before it rejects',
+        (t) async {
+      final sent = <http.Request>[];
+      await pumpReview(t, width: 1440, recorded: sent);
+
+      // A reason typed and then cancelled is gone when the step reopens.
+      await t.tap(find.text('Reject'));
+      await t.pumpAndSettle();
+      final field = t.widget<EditableText>(find.byType(EditableText));
+      expect(field.focusNode.hasFocus, isTrue);
+      await t.enterText(find.byType(EditableText), 'too many runs');
+      await t.tap(find.text('Cancel'));
+      await t.pumpAndSettle();
+      expect(find.byType(EditableText), findsNothing);
+      await t.tap(find.text('Reject'));
+      await t.pumpAndSettle();
+      expect(find.text('too many runs'), findsNothing);
+      expect(sent.where((r) => r.method == 'POST'), isEmpty);
+
+      await t.enterText(find.byType(EditableText), 'wrong template');
+      await t.tap(find.widgetWithText(DestructiveButton, 'Reject'));
+      await frames(t);
+      final sign = find.text('Sign with wallet');
+      await t.ensureVisible(sign);
+      await t.pump();
+      await t.tap(sign);
+      await frames(t);
+      final decision = sent.lastWhere((r) => r.url.path.endsWith('/decision'));
+      final body = jsonDecode(decision.body) as Map<String, dynamic>;
+      expect(body['decision'], 'reject');
+      expect(body['reason'], 'wrong template');
+      expect(body['officer_sig'], isNotNull);
+    });
+
+    for (final edited in [false, true]) {
+      testWidgets(
+        'a change request ${edited ? 'sends the edited end date' : 'leaves an untouched end date out'}',
+        (t) async {
+          t.view.physicalSize = const Size(1440, 1400);
+          t.view.devicePixelRatio = 1;
+          addTearDown(t.view.reset);
+
+          final recorded = <http.Request>[];
+          final api = NodeApi(
+            baseUrl: 'https://node.test',
+            client: buildRichClient(recorded: recorded),
+          )..token = 'tok';
+          final session = NodeSession(api: api, wallet: _Wallet())
+            ..roles = {NodeRole.officer}
+            ..address = '0x9999999999999999999999999999999999999999';
+          final events = NodeEventStream(
+            api: api,
+            opener: (_, __) => const Stream.empty(),
+          );
+          addTearDown(events.dispose);
+          addTearDown(session.dispose);
+
+          await t.pumpWidget(
+            MaterialApp(
+              theme: AppTheme.lightTheme,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: NodeDesign(
+                child: NodeScope(
+                  session: session,
+                  events: events,
+                  child: Scaffold(
+                    body: SingleChildScrollView(
+                      child: NodeReviewIncomingContent(
+                        agreement: NodeAgreement.fromJson({
+                          ...agreementJson(),
+                          'agreement_id': _agreementId,
+                          'template_hash': tplHash,
+                          // 2027-01-31 23:59:59 UTC.
+                          'valid_until': 1801439999000,
+                        }),
+                        onClose: () {},
+                        onDecided: (_) {},
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await t.pumpAndSettle();
+          expect(find.text('2027-01-31'), findsOneWidget);
+
+          await t.tap(find.text('Ask for changes'));
+          await t.pumpAndSettle();
+          final until = find.widgetWithText(TextFormField, '2027-01-31');
+          expect(until, findsOneWidget);
+          if (edited) await t.enterText(until, '2027-02-15');
+          await t.tap(find.text('Send change request'));
+          await frames(t);
+
+          final post = recorded.firstWhere(
+            (r) => r.method == 'POST' && r.url.path.contains(_agreementId),
+          );
+          final change = (jsonDecode(post.body) as Map)['change'] as Map?;
+          expect(
+            change?['valid_until'],
+            edited ? parseNodeIsoDateEndOfDayUtc('2027-02-15') : isNull,
+          );
+        },
+      );
+    }
 
     testWidgets(
       'Templates tab promotes New template to page header CTA without floating duplicate',
@@ -1628,5 +1883,121 @@ void main() {
         );
       },
     );
+  });
+
+  group('inspector card layout', () {
+    Future<void> pumpCard(
+      WidgetTester t, {
+      required double width,
+      double scale = 1,
+      String role = 'provider',
+      String status = 'proposed',
+    }) async {
+      t.view.physicalSize = Size(width, 1600);
+      t.view.devicePixelRatio = 1;
+      t.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(t.view.reset);
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await t.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: NodeDesign(
+            child: Scaffold(
+              body: SingleChildScrollView(
+                child: NodeAgreementInspectorCard(
+                  agreement: NodeAgreement(
+                    id: _agreementId,
+                    localRole: role,
+                    status: status,
+                    requester: '0x1111111111111111111111111111111111111111',
+                    requesterName: 'Kuzey Logistics Warehousing and Transport',
+                    provider: '0x2222222222222222222222222222222222222222',
+                    providerName: 'NovaRetail Stores and Distribution Inc.',
+                    templateName: 'Weekly stock replenishment report',
+                    templateHash: '0x3a21${'0' * 56}f020',
+                    termsHash: '0xad5b${'0' * 56}1b4e',
+                    validUntil: DateTime(2027, 1, 20),
+                    proposedAt: DateTime(2026, 12, 20),
+                    maxRuns: 8,
+                    proposeTx: '0xe4dd${'0' * 56}0a7d',
+                    decisionTx:
+                        status == 'active' ? '0x5e3c${'0' * 56}7c42' : '',
+                  ),
+                  localNodeLabel: 'NovaRetail panel',
+                  isOfficer: true,
+                  onReviewIncoming: () {},
+                  onCancelMutual: () {},
+                  onWithdraw: () {},
+                  onOpenFullDetail: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+    }
+
+    for (final (width, scale) in [
+      (420.0, 1.0),
+      (360.0, 1.0),
+      (360.0, 1.3),
+      (768.0, 1.0),
+    ]) {
+      testWidgets('one left and one right edge at $width x$scale', (t) async {
+        await pumpCard(t, width: width, scale: scale);
+
+        // The proposal hash also names its timeline event, further down.
+        final tx = find.text('0xe4dd…0a7d').first;
+        final hashes = [find.text('0x3a21…f020'), find.text('0xad5b…1b4e')];
+        for (final h in hashes) {
+          // SelectableText keeps 3px for the caret after its last glyph.
+          expect(t.getRect(h).right - 3, closeTo(t.getRect(tx).right, 0.6));
+        }
+
+        final icons = [
+          for (final e in find
+              .byWidgetPredicate(
+                (w) =>
+                    w is LineIcon &&
+                    (w.glyph == LineIconGlyph.externalLink ||
+                        w.glyph == LineIconGlyph.copy),
+              )
+              .evaluate())
+            t.getCenter(find.byWidget(e.widget)).dx,
+        ];
+        expect(icons, hasLength(4));
+        for (final x in icons) {
+          expect(x, closeTo(icons.first, 0.6));
+        }
+
+        final left = t.getRect(find.text('ON MONAD')).left;
+        for (final label in [
+          'Proposer',
+          'templateHash',
+          'termsHash',
+          'Full details & agent binding',
+        ]) {
+          expect(
+            t.getRect(find.text(label)).left,
+            closeTo(left, 0.6),
+            reason: label,
+          );
+        }
+        final right = t.getRect(find.text('0 / 8 used')).right;
+        expect(t.getRect(find.text('12-20')).right, closeTo(right, 0.6));
+        expect(find.text('Review & decide'), findsOneWidget);
+      });
+    }
+
+    testWidgets('an active agreement keeps both transactions', (t) async {
+      await pumpCard(t, width: 360, role: 'requester', status: 'active');
+      expect(find.byType(NodeAgreementTxLink), findsNWidgets(2));
+      expect(find.byType(NodeHashCopyRow), findsNWidgets(2));
+      expect(find.text('Cancel by mutual consent'), findsOneWidget);
+    });
   });
 }

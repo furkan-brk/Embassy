@@ -133,7 +133,7 @@ class GmTitleBar extends StatelessWidget {
                 ),
                 const Gap(AppSpacing.x8),
               ],
-              LineIcon(LineIconGlyph.master, color: c.gold),
+              const DungeonMasterMark.plain(),
               const Gap(AppSpacing.x8),
               if (!isUltraNarrow || onModeChanged == null)
                 Expanded(
@@ -1906,13 +1906,13 @@ class GmAiMessage extends StatelessWidget {
                   : null,
             ),
             alignment: Alignment.center,
-            child: LineIcon(
-              isAttributedAgent ? LineIconGlyph.bot : LineIconGlyph.master,
-              size: 19,
-              color: isAttributedAgent
-                  ? _accentFor(characterType ?? '')
-                  : c.onPrimary,
-            ),
+            child: isAttributedAgent
+                ? LineIcon(
+                    LineIconGlyph.bot,
+                    size: 19,
+                    color: _accentFor(characterType ?? ''),
+                  )
+                : const DungeonMasterMark(size: 24),
           ),
           const Gap(AppSpacing.x12),
           Expanded(
@@ -2537,11 +2537,7 @@ class _GmEmptyChatPromptState extends State<GmEmptyChatPrompt> {
                   borderRadius: BorderRadius.circular(AppRadius.lg),
                 ),
                 alignment: Alignment.center,
-                child: LineIcon(
-                  LineIconGlyph.master,
-                  size: 26,
-                  color: c.onPrimary,
-                ),
+                child: const DungeonMasterMark(size: 36),
               ),
               const Gap(AppSpacing.x16),
               Text(
