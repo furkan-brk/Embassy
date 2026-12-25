@@ -189,7 +189,7 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if dr.livePorts != nil && !dr.livePorts.routeAvailable(cleanPath) {
-		// RBAC has already checked the caller. Only these two reads have
+		// RBAC has already checked the caller. Only these three reads have
 		// an empty requester view. Never fall through to the mock ports.
 		if dr.requesterOnly && method == http.MethodGet {
 			switch cleanPath {
@@ -205,6 +205,11 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 				return
 			case "/api/v1/assignments":
 				writeJSON(w, http.StatusOK, map[string]any{"assignments": []any{}, "executionEnabled": false})
+				return
+			case "/api/v1/approvals":
+				writeJSON(w, http.StatusOK, map[string]any{
+					"items": []any{}, "total": 0, "hasMore": false, "executionEnabled": false,
+				})
 				return
 			}
 		}

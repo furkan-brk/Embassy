@@ -161,6 +161,26 @@ func TestChangeRequest_StoredForRequester(t *testing.T) {
 	}
 }
 
+// A revoked B but the notice was lost: B still trusts A. A's new request must
+// be answered, not left pending.
+func TestPairing_RepairAfterLostRevokeNotice(t *testing.T) {
+	ctx := context.Background()
+	a, b, _, _ := newPair(t)
+	pairNodes(t, a, b)
+	peerB := b.key.addr.Hex()
+	if err := a.db.Model(&PeerLink{}).Where("peer_wallet = ?", addr(peerB)).Update("trust_state", TrustRevoked).Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.svc.Pair(ctx, "op-a", peerB, b.srv.URL); err != nil {
+		t.Fatal(err)
+	}
+	pump(t, a, b)
+	pump(t, a, b)
+	if p, _ := a.svc.Peer(ctx, peerB); p.TrustState != TrustTrusted {
+		t.Fatalf("A stays %s", p.TrustState)
+	}
+}
+
 func TestPairing_OutboundRequestExpiresAfter24h(t *testing.T) {
 	ctx := context.Background()
 	a, b, _, clk := newPair(t)

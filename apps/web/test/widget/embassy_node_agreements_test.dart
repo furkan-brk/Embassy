@@ -213,6 +213,9 @@ void main() {
       expect([p.canAccept, p.canReject, p.canWithdraw], [true, true, false]);
       final active = NodeAgreement.fromJson(agreementJson(status: 'active'));
       expect([active.canAccept, active.canRequestCancel], [false, true]);
+      final held =
+          NodeAgreement.fromJson({...agreementJson(), 'suspended': true});
+      expect([held.canAccept, held.canReject], [false, true]);
     });
 
     test('directory entries read the nested node record', () {

@@ -478,7 +478,7 @@ class NodeAgreementTable extends StatelessWidget {
       tpl?.format.isNotEmpty == true ? tpl!.format : a.templateFormat,
     );
     final txShort = a.latestTx.isNotEmpty
-        ? '${context.l10n.embassyAgrTx.toLowerCase()} ${shortAddress(a.latestTx)}'
+        ? '${context.l10n.embassyAgrTx} ${shortAddress(a.latestTx)}'
         : '';
     final runsLabel = '${a.runsConfirmed} / ${a.maxRuns}';
 
@@ -992,6 +992,7 @@ class NodeAgreementInspectorCard extends StatelessWidget {
       if (isOfficer &&
           a.isProvider &&
           a.chainProposed &&
+          !a.suspended &&
           onReviewIncoming != null)
         PrimaryButton(
           label: l.embassyAgrReviewDecide,

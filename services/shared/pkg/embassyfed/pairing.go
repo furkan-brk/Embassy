@@ -103,7 +103,13 @@ func (s *Service) onPairRequest(ctx context.Context, m embassyports.PeerMessage)
 		return "", err
 	}
 	if prev != nil && prev.TrustState == TrustTrusted {
-		return "", nil // already paired; idempotent
+		// We still trust the sender, but it asks again: it revoked us and the
+		// notice never arrived. Answer, or its request stays pending forever.
+		if _, err := Enqueue(s.cfg.DB.WithContext(ctx), prev.PeerWallet, prev.Endpoint, kindPairAccept, struct{}{}); err != nil {
+			return "", err
+		}
+		s.notify()
+		return "", nil
 	}
 	link, err := s.registryLink(ctx, m.FromNode)
 	if err != nil {

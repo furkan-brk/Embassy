@@ -491,7 +491,9 @@ class NodeAgreement {
   bool get hasTermsMismatch =>
       termsMismatch.isNotEmpty || (terms != null && !termsVerified);
 
-  bool get canAccept => isProvider && chainProposed && !hasTermsMismatch;
+  /// The node refuses to accept a suspended agreement; rejecting stays open.
+  bool get canAccept =>
+      isProvider && chainProposed && !suspended && !hasTermsMismatch;
   bool get canReject => isProvider && chainProposed && !hasTermsMismatch;
   bool get canChangeRequest => isProvider && chainProposed && !hasTermsMismatch;
   bool get canWithdraw => isRequester && chainProposed;
