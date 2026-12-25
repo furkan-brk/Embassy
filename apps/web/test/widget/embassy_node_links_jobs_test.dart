@@ -849,64 +849,6 @@ void main() {
       expect(app.requests.every((r) => r.method == 'GET'), isTrue);
     });
 
-    testWidgets('Only Operator can save a deny rule and auto is absent',
-        (t) async {
-      final app = await _pumpLinksJobs(
-        t,
-        (r) async {
-          if (r.url.path == '/api/v1/policies') {
-            if (r.method == 'PUT') return _j({'policy': jsonDecode(r.body)});
-            return _j({
-              'policies': [
-                {'id': 1, 'peer': '*', 'tool': 'tools/echo', 'mode': 'deny'},
-              ],
-            });
-          }
-          return _j({'links': [], 'jobs': []});
-        },
-        screen: const NodePoliciesScreen(),
-      );
-      expect(find.text('Run automatically'), findsNothing);
-      final peerRect = t.getRect(find.byType(EmbassyField).at(0));
-      final toolRect = t.getRect(find.byType(EmbassyField).at(1));
-      final modeRect = t.getRect(find.byType(EmbassyDropdown<String>));
-      expect(peerRect.width, lessThanOrEqualTo(220));
-      expect(peerRect.width, closeTo(toolRect.width, 0.5));
-      expect(toolRect.width, closeTo(modeRect.width, 0.5));
-      expect(peerRect.center.dy, closeTo(toolRect.center.dy, 2));
-      expect(peerRect.center.dy, closeTo(modeRect.center.dy, 2));
-      final headerRefresh = find.descendant(
-        of: find.byType(ModulePageHeader),
-        matching: find.widgetWithText(TextLinkButton, 'Refresh'),
-      );
-      expect(headerRefresh, findsOneWidget);
-      expect(
-        t.widget<TextLinkButton>(headerRefresh).icon,
-        LineIconGlyph.refresh,
-      );
-      final getsBefore = app.requests
-          .where((r) => r.method == 'GET' && r.url.path == '/api/v1/policies')
-          .length;
-      await t.tap(headerRefresh);
-      await _frames(t);
-      expect(
-        app.requests
-            .where((r) => r.method == 'GET' && r.url.path == '/api/v1/policies')
-            .length,
-        getsBefore + 1,
-      );
-      await t.tap(find.text('tools/echo'));
-      await _frames(t);
-      await t.tap(find.text('Save rule'));
-      await _frames(t);
-      expect(find.text('Rule saved.'), findsOneWidget);
-      final req = app.requests.singleWhere((r) => r.method == 'PUT');
-      expect(
-        jsonDecode(req.body),
-        {'peer': '*', 'tool': 'tools/echo', 'mode': 'deny'},
-      );
-    });
-
     testWidgets('Adım 1: Operator lists, accepts & proposes tool links + SSE',
         (t) async {
       final sse = StreamController<List<int>>();

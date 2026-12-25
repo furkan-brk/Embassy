@@ -111,6 +111,8 @@ export 'view/widget/node/node_names.dart';
 export 'view/widget/node/node_officers_widgets.dart';
 export 'view/widget/node/node_partner_dialogs.dart';
 export 'view/widget/node/node_partner_widgets.dart';
+export 'view/widget/node/node_policy_dialogs.dart';
+export 'view/widget/node/node_policy_widgets.dart';
 export 'view/widget/node/node_report_path.dart';
 export 'view/widget/node/node_report_table.dart';
 export 'view/widget/node/node_run_widgets.dart';
