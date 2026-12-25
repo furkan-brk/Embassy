@@ -529,7 +529,7 @@ void main() {
       );
     });
 
-    test('explorer URL, ISO date parser, and live termsHash preview', () {
+    test('explorer URL, and ISO date parser', () {
       expect(
         monadExplorerTxUrl('0x5e3c7c42'),
         '$kMonadExplorerBaseUrl/tx/0x5e3c7c42',
@@ -548,30 +548,6 @@ void main() {
       expect(nodeValidUntilDay(end), DateTime(2027, 1, 24));
       expect(formatNodeIsoDate(nodeValidUntilDay(end)), '2027-01-24');
       expect(nodeValidUntilDay(null), isNull);
-
-      final h1 = computeDraftTermsHashPreview(
-        requester: '0x1111111111111111111111111111111111111111',
-        provider: '0x2222222222222222222222222222222222222222',
-        templateHash:
-            '0x35178276f234c68dd4a045a9595a931562969bc80cad206d3637b421da80ba68',
-        validUntil: 1797592000,
-        maxRuns: 8,
-        schedule: '0 6 * * 1',
-        conditions: const NodeConditions(),
-      );
-      final h2 = computeDraftTermsHashPreview(
-        requester: '0x1111111111111111111111111111111111111111',
-        provider: '0x2222222222222222222222222222222222222222',
-        templateHash:
-            '0x35178276f234c68dd4a045a9595a931562969bc80cad206d3637b421da80ba68',
-        validUntil: 1797592000,
-        maxRuns: 12,
-        schedule: '0 6 * * 1',
-        conditions: const NodeConditions(),
-      );
-      expect(h1, startsWith('0x'));
-      expect(h1.length, 66);
-      expect(h1, isNot(equals(h2)));
     });
   });
 
@@ -882,6 +858,37 @@ void main() {
               .maxScrollExtent;
         }
 
+        // The step bar alone names the step, and marks it for screen readers.
+        void expectStep(String label) {
+          expect(find.textContaining('STEP '), findsNothing);
+          expect(
+            find.ancestor(
+              of: find.text(label),
+              matching: find.byWidgetPredicate(
+                (w) => w is Semantics && w.properties.selected == true,
+              ),
+            ),
+            findsOneWidget,
+          );
+          // Closing is the header's X; the footer has no second way out.
+          expect(find.byTooltip('Close'), findsOneWidget);
+          expect(
+            find.descendant(
+              of: find.byType(NodeProposeWizardContent),
+              matching: find.text('Cancel'),
+            ),
+            findsNothing,
+          );
+          // Hashes stay behind Technical details.
+          expect(
+            find.descendant(
+              of: find.byType(NodeProposeWizardContent),
+              matching: find.textContaining('Hash'),
+            ),
+            findsNothing,
+          );
+        }
+
         // Step buttons say where they lead; they carry no arrow.
         void expectNoIcon(String label) => expect(
               t
@@ -894,7 +901,7 @@ void main() {
 
         final initialBarriers = find.byType(ModalBarrier).evaluate().length;
         expect(find.text('Propose a report agreement'), findsOneWidget);
-        expect(find.text('STEP 1 OF 4 · TEMPLATE'), findsOneWidget);
+        expectStep('Template');
         final step1Size = t.getSize(find.byType(NodeProposeWizardContent));
         expect(
           bodyMaxScroll(),
@@ -905,9 +912,8 @@ void main() {
         expectNoIcon('Continue to terms');
         await t.tap(find.text('Continue to terms'));
         await t.pumpAndSettle();
-        expect(find.text('STEP 2 OF 4 · TERMS'), findsOneWidget);
+        expectStep('Terms');
         expect(find.text('EGRESS PROTECTION'), findsOneWidget);
-        expect(find.text('termsHash · computed'), findsOneWidget);
         expect(t.getSize(find.byType(NodeProposeWizardContent)), step1Size);
         expect(
           bodyMaxScroll(),
@@ -929,21 +935,41 @@ void main() {
         expect(r0.height, closeTo(r1.height, 0.5));
         expect(r1.height, closeTo(r2.height, 0.5));
 
-        // Advanced egress fields pin their labels onto the border frame.
-        await t.tap(find.text('Advanced egress limits'));
+        // The protections share the fields' left edge, one under the other.
+        final boxes = find.byType(Checkbox);
+        expect(boxes, findsNWidgets(3));
+        for (var i = 0; i < 3; i++) {
+          final box = t.getRect(boxes.at(i));
+          expect(box.center.dx - Checkbox.width / 2, closeTo(r0.left, 0.5));
+        }
+
+        // The limits are a section of their own, closed at first.
+        final limits = find.byWidgetPredicate(
+          (w) =>
+              w is AppIconButton &&
+              w.tooltip.contains('Advanced egress limits'),
+        );
+        expect(t.getRect(limits).right, closeTo(r2.right, 0.5));
+        await t.tap(limits);
         await t.pumpAndSettle();
         final allStep2Fields = find.descendant(
           of: find.byType(NodeProposeWizardContent),
           matching: find.byType(AppTextField),
         );
         expect(allStep2Fields, findsNWidgets(7));
-        for (var i = 3; i < 7; i++) {
-          expect(
-            t.widget<AppTextField>(allStep2Fields.at(i)).floatingLabelBehavior,
-            FloatingLabelBehavior.always,
-          );
+        expect(find.byType(Checkbox), findsNWidgets(4));
+        final limitFields = [
+          for (var i = 3; i < 7; i++) t.getRect(allStep2Fields.at(i)),
+        ];
+        for (final i in [0, 2]) {
+          expect(limitFields[i].left, closeTo(r0.left, 0.5));
+          expect(limitFields[i + 1].right, closeTo(r2.right, 0.5));
+          expect(limitFields[i].top, closeTo(limitFields[i + 1].top, 0.5));
+          expect(limitFields[i].width, closeTo(limitFields[i + 1].width, 0.5));
         }
-        await t.tap(find.text('Advanced egress limits'));
+        await t.enterText(allStep2Fields.at(4), '7');
+        await t.ensureVisible(limits);
+        await t.tap(limits);
         await t.pumpAndSettle();
 
         // Edit Maximum runs and verify value is preserved across Back → Next.
@@ -954,7 +980,7 @@ void main() {
 
         await t.tap(find.text('Back'));
         await t.pumpAndSettle();
-        expect(find.text('STEP 1 OF 4 · TEMPLATE'), findsOneWidget);
+        expectStep('Template');
 
         await t.tap(find.text('Continue to terms'));
         await t.pumpAndSettle();
@@ -964,7 +990,7 @@ void main() {
         expectNoIcon('Continue to review');
         await t.tap(find.text('Continue to review'));
         await t.pumpAndSettle();
-        expect(find.text('STEP 3 OF 4 · REVIEW'), findsOneWidget);
+        expectStep('Review');
         expect(find.text('2030-01-24'), findsOneWidget);
         expect(
           find.text('The terms hash is the hash of these terms'),
@@ -986,7 +1012,7 @@ void main() {
           initialBarriers,
         );
         expect(find.byType(SignSummarySheet), findsNothing);
-        expect(find.text('STEP 4 OF 4 · SIGN'), findsOneWidget);
+        expectStep('Sign');
         expect(find.text('Digest matches the node'), findsOneWidget);
         expect(find.text('2030-01-24'), findsOneWidget);
         expect(t.getSize(find.byType(NodeProposeWizardContent)), step1Size);
@@ -1009,10 +1035,10 @@ void main() {
         // Back from Step 4 returns cleanly to Step 3 without losing draft.
         await t.tap(find.text('Back'));
         await t.pumpAndSettle();
-        expect(find.text('STEP 3 OF 4 · REVIEW'), findsOneWidget);
+        expectStep('Review');
         await t.tap(find.text('Continue to signing'));
         await frames(t);
-        expect(find.text('STEP 4 OF 4 · SIGN'), findsOneWidget);
+        expectStep('Sign');
 
         final signWallet = find.text('Sign and propose');
         expect(signWallet, findsOneWidget);
