@@ -7,7 +7,7 @@ Durum: **hazır**, **düzeltilecek** ya da **videoya kalacak**.
 
 | Süre | Kim | Ekran | Jüri ne görmeli | Süre / tıklama | Durum |
 | --- | --- | --- | --- | --- | --- |
-| 00:30 | iki kurum | Genel bakış (A ve B yan yana) | Kurum adları, "Seni bekleyenler", son raporun yolu | | |
+| 00:30 | iki kurum | Genel bakış (A ve B yan yana) | Kurum adları, sayılar, hep açık duran bileşen durumları, son hareketler | | |
 | 01:30 | Ayşe (A, Yetkili) | Şablonlar → Yeni anlaşma | Ne imzaladığını söyleyen imza özeti, işlem bağlantısı | | |
 | 03:00 | Mehmet (B, Yetkili) | Anlaşmalar → öneri | Koşullar doğrulandı, kabul imzası | | |
 | 04:00 | Selin (B, Operatör) | Anlaşma → ajan bağlama | Deneme çalıştırması geçti | | |

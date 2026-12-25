@@ -1,5 +1,5 @@
-// Owner & Officer governance screen (F-UI-20, ADR-K01, ADR-K02):
-// - Node identity, Registry metadata, Monad Testnet one-click switch, Owner key backup note
+// Owner & Officer section of Settings (F-UI-20, ADR-K01, ADR-K02):
+// - Node status, Owner wallet, Monad Testnet one-click switch, Owner key backup note
 // - Pending Officer changes (Admin proposes -> awaiting_owner_sig -> Owner EIP-712 SetOfficer -> pending_chain -> OfficerSet active)
 // - Add / Remove Officer flows with Who / What / Which node pre-signature summary
 // - Emergency Freeze Node (Owner-only double confirmation + FreezeNode EIP-712 signature)
@@ -14,23 +14,21 @@ import '../../../service/node/node_api.dart';
 import '../../../service/node/node_api_officers.dart';
 import '../../../service/node/node_api_settings.dart';
 import '../../../service/node/node_event_stream.dart';
-import '../../widget/node/embassy_error_note.dart';
-import '../../widget/node/node_design.dart';
-import '../../widget/node/node_officers_widgets.dart';
-import '../../widget/node/node_scope.dart';
-import '../../widget/node/sign_summary_sheet.dart';
+import 'embassy_error_note.dart';
+import 'node_design.dart';
+import 'node_link_terms.dart';
+import 'node_officers_widgets.dart';
+import 'node_scope.dart';
+import 'sign_summary_sheet.dart';
 
-class NodeOfficersScreen extends StatefulWidget {
-  const NodeOfficersScreen({super.key, this.onBackToSettings});
-
-  /// Optional override for the back-to-settings action (defaults to `/settings`).
-  final VoidCallback? onBackToSettings;
+class NodeOfficersPanel extends StatefulWidget {
+  const NodeOfficersPanel({super.key});
 
   @override
-  State<NodeOfficersScreen> createState() => _NodeOfficersScreenState();
+  State<NodeOfficersPanel> createState() => _NodeOfficersPanelState();
 }
 
-class _NodeOfficersScreenState extends State<NodeOfficersScreen> {
+class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
   final _walletInput = TextEditingController();
 
   NodeResult<NodeIdentitySummary>? _identity;
@@ -300,64 +298,29 @@ class _NodeOfficersScreenState extends State<NodeOfficersScreen> {
     await _loadAll();
   }
 
-  void _backToSettings() {
-    final cb = widget.onBackToSettings;
-    if (cb != null) {
-      cb();
-      return;
-    }
-    context.goNode('/settings?tab=roles');
-  }
-
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     final idRes = _identity;
-    final offRes = _officers;
-    return ModulePage(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ModulePageHeader(
-            eyebrow: l.embassyNodeNavSettings,
-            title: l.embassyOfficersTitle,
-            subtitle: l.embassyOfficersLede,
-            actions: [
-              SecondaryButton(
-                label: l.embassyOfficersRefresh,
-                icon: LineIconGlyph.refresh,
-                size: AppButtonSize.compact,
-                onPressed: _busy ? null : _loadAll,
-              ),
-              SecondaryButton(
-                label: l.embassySettingsBackToSettings,
-                icon: LineIconGlyph.arrowL,
-                size: AppButtonSize.compact,
-                onPressed: _backToSettings,
-              ),
-            ],
-          ),
-          if (idRes == null && offRes == null)
-            ModuleStateView(
-              kind: ModuleStateKind.loading,
-              eyebrow: l.embassyOfficersTitle,
-              skeletonRows: 4,
-            )
-          else if (idRes != null && !idRes.ok)
-            ModuleStateView(
-              kind: ModuleStateKind.error,
-              eyebrow: l.embassyOfficersTitle,
-              message: idRes.error?.message.isNotEmpty == true
-                  ? idRes.error!.message
-                  : l.embassySettingsLoadError,
-              actionLabel: l.embassySettingsRetry,
-              onAction: _loadAll,
-            )
-          else
-            _body(context),
-        ],
-      ),
-    );
+    if (idRes == null && _officers == null) {
+      return const ModuleStateView(
+        kind: ModuleStateKind.loading,
+        eyebrow: '',
+        skeletonRows: 4,
+      );
+    }
+    if (idRes != null && !idRes.ok) {
+      return ModuleStateView(
+        kind: ModuleStateKind.error,
+        eyebrow: '',
+        message: idRes.error?.message.isNotEmpty == true
+            ? idRes.error!.message
+            : l.embassySettingsLoadError,
+        actionLabel: l.embassySettingsRetry,
+        onAction: _loadAll,
+      );
+    }
+    return _body(context);
   }
 
   Widget _body(BuildContext context) => LayoutBuilder(
@@ -390,7 +353,7 @@ class _NodeOfficersScreenState extends State<NodeOfficersScreen> {
                 ),
               if (_actionError != null) EmbassyErrorNote(_actionError!),
               FormSection(
-                label: l.embassyDashIdentity,
+                label: embassyText(context, 'Sahip', 'Owner'),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -423,27 +386,6 @@ class _NodeOfficersScreenState extends State<NodeOfficersScreen> {
                               style: context.type.monoSmall,
                             ),
                           ),
-                        if (id != null && id.operatorAddr.isNotEmpty)
-                          (
-                            l.embassySetupOperator,
-                            SelectableText(
-                              id.operatorAddr,
-                              style: context.type.monoSmall,
-                            ),
-                          ),
-                        if (id != null && id.registryAddress.isNotEmpty)
-                          (
-                            l.embassyOfficersRegistryLabel,
-                            SelectableText(
-                              id.registryAddress,
-                              style: context.type.monoSmall,
-                            ),
-                          ),
-                        if (id != null && id.chainId > 0)
-                          (
-                            l.embassyOfficersChainLabel,
-                            Text(id.chainId.toString())
-                          ),
                       ],
                     ),
                     const Gap(AppSpacing.x12),
@@ -460,6 +402,11 @@ class _NodeOfficersScreenState extends State<NodeOfficersScreen> {
                     ),
                   ],
                 ),
+              ),
+              FormSection(
+                label: embassyText(context, 'Yetkililer', 'Officers'),
+                description: l.embassySettingsOfficersDesc,
+                child: _finalizedOfficersBody(context),
               ),
               FormSection(
                 label: l.embassyOfficersPendingSection,
@@ -523,11 +470,6 @@ class _NodeOfficersScreenState extends State<NodeOfficersScreen> {
                   ),
                 ),
               FormSection(
-                label: l.embassySettingsSectionOfficers,
-                description: l.embassySettingsOfficersDesc,
-                child: _finalizedOfficersBody(context),
-              ),
-              FormSection(
                 label: l.embassyOfficersFreezeSection,
                 description: l.embassyOfficersFreezeDesc,
                 child: Column(
@@ -565,12 +507,21 @@ class _NodeOfficersScreenState extends State<NodeOfficersScreen> {
     }
     if (!res.ok) {
       if (res.statusCode == 503 || res.error?.code == 'SERVICE_UNAVAILABLE') {
-        return InlineNote(
-          l.embassySettingsOfficersUnavailable,
-          tone: NoteTone.info,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            InlineNote(
+              l.embassySettingsOfficersUnavailable,
+              tone: NoteTone.info,
+            ),
+            TextLinkButton(
+              label: l.embassySettingsRetry,
+              onPressed: _loadAll,
+            ),
+          ],
         );
       }
-      return EmbassyErrorNote(res.error!);
+      return EmbassyErrorNote(res.error!, onRetry: _loadAll);
     }
     if (_finalized.isEmpty) {
       return ModuleStateView(

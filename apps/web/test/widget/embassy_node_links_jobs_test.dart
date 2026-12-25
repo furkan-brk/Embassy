@@ -779,58 +779,85 @@ void main() {
       expect(result.requests.last.url.queryParameters['direction'], 'in');
     });
 
-    testWidgets('Runs page remote jobs load details on demand, page and cancel',
+    testWidgets('Jobs page reads older remote jobs and says what it counted',
         (t) async {
       final open = {..._outboundCompletedJob(id: 10), 'state': 'open'}
         ..remove('result');
-      var cancelled = false;
       final app = await _pumpLinksJobs(
         t,
-        (r) async {
-          switch (r.url.path) {
-            case '/api/v1/links':
-              return _j({'links': []});
-            case '/api/v1/jobs':
-              if (r.url.queryParameters['before'] == '12') {
-                return _j({
+        (r) async => switch (r.url.path) {
+          '/api/v1/links' => _j({'links': []}),
+          '/api/v1/jobs' => r.url.queryParameters['before'] == '12'
+              ? _j({
                   'jobs': [open],
-                });
-              }
-              return _j({
-                'jobs': [_outboundCompletedJob()..remove('result')],
-                'next_before': 12,
-              });
-            case '/api/v1/jobs/12':
-              return _j({'job': _outboundCompletedJob()});
-            case '/api/v1/jobs/10':
-              return _j({'job': open});
-            case '/api/v1/jobs/10/cancel':
-              cancelled = true;
-              return _j({'status': 'open'});
-            default:
-              return _j({}, 404);
-          }
+                })
+              : _j({
+                  'jobs': [_outboundCompletedJob()..remove('result')],
+                  'next_before': 12,
+                }),
+          _ => _j({}, 404),
         },
-        screen: const NodeRunsScreen(openSendForm: true),
+        screen: const NodeRunsScreen(),
       );
+      // Details are read on the job's own page only.
       expect(app.requests.where((r) => r.url.path.endsWith('/12')), isEmpty);
-      await t.tap(find.text('job-9002'));
-      await _frames(t);
-      final output = find.byTooltip('Expand · Job output');
-      await t.ensureVisible(output);
-      await t.tap(output);
-      await _frames(t);
-      expect(find.textContaining('42'), findsWidgets);
+      expect(find.text('Loaded records'), findsOneWidget);
+      expect(find.text('1+'), findsWidgets);
       await t.ensureVisible(find.text('Load more'));
       await t.tap(find.text('Load more'));
       await _frames(t);
-      await t.tap(find.text('job-9002').last);
-      await _frames(t);
+      expect(find.text('Loaded records'), findsNothing);
+      expect(find.text('1+'), findsNothing);
+    });
+
+    testWidgets('a remote job page shows its result', (t) async {
+      await _pumpLinksJobs(
+        t,
+        (r) async => r.url.path == '/api/v1/jobs/12'
+            ? _j({'job': _outboundCompletedJob()})
+            : _j({}, 404),
+        screen: const NodeRemoteJobScreen(id: 12),
+      );
+      expect(find.textContaining('"qty": 42'), findsOneWidget);
+      expect(find.text('Cancel job'), findsNothing);
+    });
+
+    testWidgets('a remote job page cancels an open job once', (t) async {
+      var cancels = 0;
+      final open = {..._outboundCompletedJob(id: 10), 'state': 'open'}
+        ..remove('result');
+      await _pumpLinksJobs(
+        t,
+        (r) async {
+          if (r.url.path == '/api/v1/jobs/10/cancel') {
+            cancels++;
+            return _j({'status': 'open'});
+          }
+          return r.url.path == '/api/v1/jobs/10'
+              ? _j({'job': open})
+              : _j({}, 404);
+        },
+        screen: const NodeRemoteJobScreen(id: 10),
+      );
       await t.tap(find.text('Cancel job'));
       await _frames(t);
       await t.tap(find.text('Cancel job').last);
       await _frames(t);
-      expect(cancelled, isTrue);
+      expect(cancels, 1);
+      // Waiting for the chain: a second cancel is not offered.
+      expect(
+        find.widgetWithText(DestructiveButton, 'Cancel job'),
+        findsNothing,
+      );
+    });
+
+    testWidgets('a remote job that cannot be read offers a retry', (t) async {
+      await _pumpLinksJobs(
+        t,
+        (r) async => _j({'code': 'NOT_FOUND'}, 404),
+        screen: const NodeRemoteJobScreen(id: 99),
+      );
+      expect(find.byType(EmbassyErrorNote), findsOneWidget);
     });
 
     testWidgets('a policy read failure can be retried without writing',
@@ -1008,8 +1035,9 @@ void main() {
     });
 
     testWidgets(
-        'Adım 1: Operator dispatches a remote job from Runs and inspects output',
+        'Adım 1: Operator dispatches a remote job from Jobs; an error keeps the form',
         (t) async {
+      var refuse = true;
       final res = await _pumpLinksJobs(
         t,
         (r) async {
@@ -1025,6 +1053,7 @@ void main() {
             });
           }
           if (r.url.path == '/api/v1/jobs' && r.method == 'POST') {
+            if (refuse) return _j({'code': 'RATE_LIMITED'}, 429);
             return _j({'jobId': '9003', 'status': 'submitted'});
           }
           return _j({'code': 'NOT_FOUND'}, 404);
@@ -1034,8 +1063,17 @@ void main() {
 
       // Submit a remote job with JSON args
       await t.enterText(find.byType(TextField), '{"warehouse":"IST"}');
-      await t.tap(find.widgetWithText(PrimaryButton, 'Send job'));
+      final dialog = find.byType(NodeSendJobDialog);
+      final send = find.descendant(of: dialog, matching: find.text('Send job'));
+      await t.tap(send);
       await _frames(t);
+      expect(dialog, findsOneWidget);
+      expect(find.text('{"warehouse":"IST"}'), findsOneWidget);
+      refuse = false;
+      await t.tap(send);
+      await _frames(t);
+      expect(dialog, findsNothing);
+      expect(find.byType(SnackBar), findsOneWidget);
 
       final createReq = res.requests.firstWhere(
         (r) => r.method == 'POST' && r.url.path == '/api/v1/jobs',
@@ -1044,17 +1082,6 @@ void main() {
       expect(body['peer'], _peerWallet);
       expect(body['tool'], 'wms/stock_read');
       expect((body['args'] as Map)['warehouse'], 'IST');
-
-      // Expand completed job to inspect result output
-      await t.ensureVisible(find.text('wms/stock_read').last);
-      await t.tap(find.text('wms/stock_read').last);
-      await _frames(t);
-      expect(find.textContaining('"qty": 42'), findsNothing);
-      final showOutput = find.byTooltip('Expand · Job output');
-      await t.ensureVisible(showOutput);
-      await t.tap(showOutput);
-      await _frames(t);
-      expect(find.textContaining('"qty": 42'), findsOneWidget);
     });
 
     testWidgets(

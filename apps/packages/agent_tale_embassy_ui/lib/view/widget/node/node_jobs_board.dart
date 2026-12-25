@@ -1,8 +1,8 @@
 // Jobs board (F-UI-12, F-UI-16, F-FED-12..15): local agent runs and the
 // remote tool jobs this node sent to peers in one table, newest first, with
-// a stat strip, kind/state filters, the send form and each remote job's
-// detail. Remote data is refreshed by `link.*` / `job.*` SSE events; local
-// runs come from the screen. Inbound job approvals stay on Links.
+// a stat strip and kind/state filters. A row opens its own page. Remote data
+// is refreshed by `job.*` SSE events; local runs come from the screen. Inbound
+// job approvals stay on Approvals.
 import 'dart:async';
 
 import 'package:agent_tale_core/agent_tale_core.dart';
@@ -18,7 +18,6 @@ import '../embassy/embassy_shared.dart';
 import 'embassy_error_note.dart';
 import 'node_design.dart';
 import 'node_link_terms.dart';
-import 'node_links_jobs_widgets.dart';
 import 'node_names.dart';
 import 'node_run_widgets.dart';
 import 'node_schedule.dart';
@@ -73,16 +72,15 @@ List<NodeJobItem> nodeJobItems(List<NodeRun> runs, List<EmbassyJob> jobs) => [
     ]..sort((a, b) => (b.at ?? DateTime(0)).compareTo(a.at ?? DateTime(0)));
 
 /// Sliver group of the Jobs page: stat strip, [assignments] (the screen's
-/// local assignment sections), the send form, filters, the merged table, the
-/// opened remote job's detail and "Load more".
+/// local assignment sections), filters, the merged table and "Load more".
 class NodeJobsBoard extends StatefulWidget {
   const NodeJobsBoard({
     super.key,
     required this.runs,
     required this.localEnabled,
     required this.showRemote,
-    required this.formOpen,
     required this.onOpenRun,
+    required this.onOpenJob,
     this.refreshTrigger,
     this.assignments,
     this.filtered = false,
@@ -95,11 +93,10 @@ class NodeJobsBoard extends StatefulWidget {
   /// Remote jobs need the Operator or Officer role.
   final bool showRemote;
 
-  /// Send form toggle, owned by the page header button.
-  final ValueNotifier<bool> formOpen;
   final void Function(NodeRun) onOpenRun;
+  final void Function(EmbassyJob) onOpenJob;
 
-  /// Optional refresh trigger, owned by the page header Refresh button.
+  /// Fires when the page wants the remote jobs read again.
   final Listenable? refreshTrigger;
   final Widget? assignments;
 
@@ -111,9 +108,6 @@ class NodeJobsBoard extends StatefulWidget {
 }
 
 class _NodeJobsBoardState extends State<NodeJobsBoard> {
-  EmbassyLinks? _links;
-  NodeError? _linksError;
-
   List<EmbassyJob>? _rows;
   NodeError? _error;
   int? _before;
@@ -124,25 +118,10 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
   bool _filtersOpen = false;
   String _kind = '';
   String _bucket = '';
-  String? _selectedPeer;
-  String? _selectedTool;
-  final _manualTool = TextEditingController();
-  final _args = TextEditingController();
-  String? _toolError;
-  String? _argsError;
-  bool _submitting = false;
-  String _notice = '';
-
-  int? _expandedId;
-  EmbassyJob? _detail;
-  int? _loadingDetail;
-  int? _cancelling;
 
   StreamSubscription<NodeEvent>? _sub;
   StreamSubscription<void>? _reconnectSub;
   Timer? _debounce;
-  bool _dirtyLinks = false;
-  bool _dirtyJobs = false;
 
   void _onRefreshTrigger() {
     if (_remote) _loadJobs();
@@ -161,21 +140,23 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
       oldWidget.refreshTrigger?.removeListener(_onRefreshTrigger);
       widget.refreshTrigger?.addListener(_onRefreshTrigger);
     }
+    // Clearing the assignment filter brings the remote jobs in.
+    _startRemote();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _startRemote();
+  }
+
+  void _startRemote() {
     if (_sub != null || !_remote) return;
     final stream = NodeScope.of(context).events;
     _sub = stream.events.listen((e) {
-      final links = isLinkEvent(e);
-      final jobs = isJobEvent(e);
-      if (links || jobs) _schedule(links: links, jobs: jobs);
+      if (isJobEvent(e)) _schedule();
     });
-    _reconnectSub =
-        stream.reconnected.listen((_) => _schedule(links: true, jobs: true));
-    _loadLinks();
+    _reconnectSub = stream.reconnected.listen((_) => _schedule());
     _loadJobs();
   }
 
@@ -185,32 +166,14 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
     _sub?.cancel();
     _reconnectSub?.cancel();
     _debounce?.cancel();
-    _manualTool.dispose();
-    _args.dispose();
     super.dispose();
   }
 
   bool get _remote => widget.showRemote && !widget.filtered;
 
-  void _schedule({bool links = false, bool jobs = false}) {
-    _dirtyLinks = _dirtyLinks || links;
-    _dirtyJobs = _dirtyJobs || jobs;
+  void _schedule() {
     _debounce?.cancel();
-    _debounce = Timer(const Duration(seconds: 1), () {
-      if (_dirtyLinks) _loadLinks();
-      if (_dirtyJobs) _loadJobs();
-      _dirtyLinks = false;
-      _dirtyJobs = false;
-    });
-  }
-
-  Future<void> _loadLinks() async {
-    final res = await NodeScope.of(context).session.api.links();
-    if (!mounted) return;
-    setState(() {
-      _linksError = res.error;
-      if (res.ok) _links = res.data ?? const EmbassyLinks();
-    });
+    _debounce = Timer(const Duration(seconds: 1), _loadJobs);
   }
 
   Future<void> _loadJobs({bool more = false}) async {
@@ -248,195 +211,10 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
           _before = cursor;
           _pages = more ? _pages + 1 : i;
           _rows = rows.values.toList(growable: false);
-          if (!rows.containsKey(_expandedId)) {
-            _expandedId = null;
-            _detail = null;
-          }
         });
         break;
       }
     }
-    if (!more && _expandedId != null) await _fetchJob(_expandedId!);
-  }
-
-  Future<void> _fetchJob(int id) async {
-    setState(() {
-      _loadingDetail = id;
-      _detail = null;
-      _error = null;
-    });
-    final res = await NodeScope.of(context).session.api.job(id);
-    if (!mounted || _expandedId != id) return;
-    setState(() {
-      _loadingDetail = null;
-      _detail = res.data;
-      _error = res.error;
-    });
-  }
-
-  void _toggle(EmbassyJob j) {
-    setState(() {
-      _expandedId = _expandedId == j.id ? null : j.id;
-      _detail = null;
-      _loadingDetail = null;
-    });
-    if (_expandedId != null) _fetchJob(j.id);
-  }
-
-  Future<void> _cancelJob(EmbassyJob job) async {
-    final l = context.l10n;
-    final ok = await ConfirmDialog.show(
-      context,
-      title: l.embassyCancelJob,
-      message: '${job.tool} · ${job.peer}',
-      confirmLabel: l.embassyCancelJob,
-      cancelLabel: l.commonCancel,
-      isDestructive: true,
-    );
-    if (!mounted || !ok) return;
-    setState(() {
-      _cancelling = job.id;
-      _notice = '';
-    });
-    final result = await NodeScope.of(context).session.api.cancelJob(job.id);
-    if (!mounted) return;
-    setState(() {
-      _cancelling = null;
-      _error = result.error;
-      if (result.ok) {
-        _notice = result.data == 'cancelled'
-            ? l.embassyJobCancelled
-            : l.embassyPendingOnChain;
-      }
-    });
-    if (result.ok) await _loadJobs();
-  }
-
-  Future<void> _submit(List<EmbassyLink> sendable) async {
-    final l = context.l10n;
-    EmbassyLink? link;
-    for (final item in sendable) {
-      if (item.peer == _selectedPeer) {
-        link = item;
-        break;
-      }
-    }
-    link ??= sendable.isNotEmpty ? sendable.first : null;
-    if (link == null) return;
-    final scoped = link.effectiveTools ?? const <String>[];
-    final tool = scoped.isNotEmpty
-        ? (_selectedTool ?? scoped.first)
-        : _manualTool.text.trim();
-    final parsed = parseJobArgs(_args.text);
-    setState(() {
-      _error = null;
-      _notice = '';
-      _toolError = isToolRef(tool) ? null : l.embassyToolInvalid;
-      _argsError = switch (parsed.issue) {
-        null => null,
-        ArgsIssue.notJson => l.embassyArgsNotJson,
-        ArgsIssue.notObject => l.embassyArgsNotObject,
-      };
-    });
-    if (_toolError != null || parsed.args == null) return;
-    setState(() => _submitting = true);
-    final res = await NodeScope.of(context).session.api.createJob(
-          peer: link.peer,
-          tool: tool,
-          args: parsed.args!,
-        );
-    if (!mounted) return;
-    setState(() {
-      _submitting = false;
-      _error = res.error;
-      if (res.ok) {
-        _args.clear();
-        _notice = l.embassyJobSubmitted;
-        widget.formOpen.value = false;
-      }
-    });
-    if (res.ok) await _loadJobs();
-  }
-
-  Widget _form(BuildContext context) {
-    final l = context.l10n;
-    final sendable = sendableLinks(_links?.links ?? const <EmbassyLink>[]);
-    if (_linksError != null) {
-      return EmbassyErrorNote(_linksError!, onRetry: _loadLinks);
-    }
-    if (_links == null) return const AppSpinner();
-    if (sendable.isEmpty) {
-      return InlineNote(l.embassyNoSendablePeers, tone: NoteTone.info);
-    }
-    EmbassyLink? active;
-    for (final item in sendable) {
-      if (item.peer == _selectedPeer) {
-        active = item;
-        break;
-      }
-    }
-    active ??= sendable.first;
-    final scoped = active.effectiveTools ?? const <String>[];
-    final picked = scoped.contains(_selectedTool)
-        ? _selectedTool
-        : (scoped.isNotEmpty ? scoped.first : null);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        EmbassyDropdown<String>(
-          label: l.embassyPeerLabel,
-          value: active.peer,
-          items: [for (final s in sendable) s.peer],
-          itemLabel: (addr) {
-            final match = sendable.firstWhere(
-              (e) => e.peer == addr,
-              orElse: () => EmbassyLink(peer: addr),
-            );
-            return peerLabel(match.peerName, match.peer);
-          },
-          onChanged: (v) => setState(() {
-            _selectedPeer = v;
-            _selectedTool = null;
-          }),
-        ),
-        const Gap(AppSpacing.x12),
-        if (scoped.isNotEmpty)
-          EmbassyDropdown<String>(
-            label: l.embassyToolLabel,
-            value: picked,
-            items: scoped,
-            itemLabel: (t) => t,
-            mono: true,
-            onChanged: (v) => setState(() => _selectedTool = v),
-          )
-        else
-          EmbassyField(
-            controller: _manualTool,
-            label: l.embassyToolLabel,
-            errorText: _toolError,
-            enabled: !_submitting,
-          ),
-        const Gap(AppSpacing.x12),
-        EmbassyField(
-          controller: _args,
-          label: l.embassyArgsLabel,
-          errorText: _argsError,
-          maxLines: 3,
-          enabled: !_submitting,
-        ),
-        const Gap(AppSpacing.x12),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: PrimaryButton(
-            label: l.embassySendAction,
-            icon: LineIconGlyph.send,
-            isLoading: _submitting,
-            onPressed: _submitting ? null : () => _submit(sendable),
-          ),
-        ),
-        const Gap(AppSpacing.x16),
-      ],
-    );
   }
 
   NodeTableRow _localRow(BuildContext context, NodeRun r) {
@@ -501,12 +279,11 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
       'auto' ||
       'link' =>
         t('Bağlantı kuralıyla otomatik', 'Auto by link'),
-      final who => '${t('Onaylayan', 'Approved by')} ${shortAddress(who)}',
+      final who => '${t('Karar veren', 'Decided by')} ${shortAddress(who)}',
     };
     return NodeTableRow(
       key: ValueKey('job-${j.id}'),
-      selected: _expandedId == j.id,
-      onTap: () => _toggle(j),
+      onTap: () => widget.onOpenJob(j),
       cells: [
         NodeCellText(
           t('Uzak araç', 'Remote tool'),
@@ -525,7 +302,7 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
           [
             nodeDateTime(context, j.createdAt),
             if (j.shreddedAt != null)
-              '${t('blob silindi', 'blob deleted')} ${nodeDateTime(context, j.shreddedAt)}',
+              '${t('veri silindi', 'data deleted')} ${nodeDateTime(context, j.shreddedAt)}',
           ].join(' · '),
         ),
         Align(
@@ -605,7 +382,9 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
     final remote = _remote;
     final local = widget.localEnabled;
     final runs = local ? widget.runs : const <NodeRun>[];
-    final jobs = remote ? _rows : const <EmbassyJob>[];
+    // When the remote jobs cannot be read, the local runs still show.
+    final remoteFailed = remote && _rows == null && _error != null;
+    final jobs = remote && !remoteFailed ? _rows : const <EmbassyJob>[];
     final ready = runs != null && jobs != null;
     final all = ready ? nodeJobItems(runs, jobs) : const <NodeJobItem>[];
     final both = local && remote;
@@ -616,8 +395,10 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
           i,
     ];
     int count(NodeJobBucket b) => all.where((i) => i.bucket == b).length;
-    String n(int? v) => v == null ? '—' : v.toString();
-    final open = jobs?.where((j) => j.id == _expandedId).firstOrNull;
+    // Older remote jobs wait behind "Load more", so the figures are a minimum.
+    final partial = remote && _before != null;
+    String n(int? v, {bool all = false}) =>
+        v == null ? '—' : '$v${partial && !all ? '+' : ''}';
     final active = count(NodeJobBucket.running) + count(NodeJobBucket.waiting);
     final failed = count(NodeJobBucket.failed);
     final filtering = _kind.isNotEmpty || _bucket.isNotEmpty;
@@ -629,63 +410,36 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
             if (local)
               NodeStat(
                 t('Yerel çalıştırma', 'Local runs'),
-                n(runs?.length),
+                n(runs?.length, all: true),
                 caption:
                     t('Bu düğümdeki ajan görevleri', 'Agent assignments here'),
               ),
             if (remote)
               NodeStat(
                 t('Gönderilen uzak iş', 'Remote jobs sent'),
-                n(jobs?.length),
-                caption: _before != null
-                    ? t('Yüklenen sayfalar', 'Loaded pages')
+                n(remoteFailed ? null : jobs?.length),
+                caption: partial
+                    ? t('Yüklenen kayıtlar', 'Loaded records')
                     : t('Karşı taraf araçlarına', 'To peer tools'),
               ),
             NodeStat(
               t('Sürüyor', 'Running'),
-              n(ready ? active : null),
+              n(ready && !remoteFailed ? active : null),
               caption:
                   t('Onay bekleyenler dahil', 'Including awaiting approval'),
             ),
             NodeStat(
               t('Başarısız', 'Failed'),
-              n(ready ? failed : null),
-              caption: t('Son kayıtlarda', 'In recent records'),
-              color: failed > 0 ? c.error : null,
+              n(ready && !remoteFailed ? failed : null),
+              caption: partial
+                  ? t('Yüklenen kayıtlarda', 'In loaded records')
+                  : t('Tüm kayıtlarda', 'In all records'),
+              color: failed > 0 && !remoteFailed ? c.error : null,
             ),
           ]),
         ),
         if (widget.assignments != null)
           SliverToBoxAdapter(child: widget.assignments!),
-        if (remote && isOperator)
-          SliverToBoxAdapter(
-            child: ValueListenableBuilder<bool>(
-              valueListenable: widget.formOpen,
-              builder: (context, formOpen, _) => !formOpen
-                  ? const SizedBox.shrink()
-                  : ModuleSection(
-                      label: t('Uzak iş gönder', 'Send remote job'),
-                      trailing: TextLinkButton(
-                        label: t('Kapat', 'Close'),
-                        onPressed: () => widget.formOpen.value = false,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            t(
-                              'Yük şifreli gider; zincire yalnız hash yazılır.',
-                              'The payload travels encrypted; only hashes go on chain.',
-                            ),
-                            style: context.type.small,
-                          ),
-                          const Gap(AppSpacing.x12),
-                          _form(context),
-                        ],
-                      ),
-                    ),
-            ),
-          ),
         SliverToBoxAdapter(
           child: ModuleSection(
             label: t('İş geçmişi', 'Job history'),
@@ -720,7 +474,6 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
                   _filters(context, both),
                   const Gap(AppSpacing.x12),
                 ],
-                if (_notice.isNotEmpty) InlineNote(_notice, tone: NoteTone.ok),
                 if (_error != null)
                   EmbassyErrorNote(_error!, onRetry: _loadJobs),
               ],
@@ -732,62 +485,44 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
             items: shown,
             placeholder: !ready
                 ? (_error == null ? const NodeTableSkeleton() : null)
-                : all.isEmpty
-                    ? NodeTableNote(
-                        widget.filtered
-                            ? l.embassyNodeFilteredEmpty
-                            : t('Henüz iş yok.', 'No jobs yet.'),
-                        hint: widget.filtered
-                            ? null
-                            : [
-                                if (local)
-                                  t(
-                                    'Zamanlanmış bir görev çalışınca burada görünür.',
-                                    'A scheduled assignment shows up here when it runs.',
-                                  ),
-                                if (remote && isOperator)
-                                  t(
-                                    'Karşı tarafın aracına iş göndermek için “Uzak iş gönder”i kullanın.',
-                                    'Use “Send remote job” to call a peer’s tool.',
-                                  ),
-                              ].join(' '),
-                      )
-                    : NodeTableNote(
-                        l.embassyNodeFilteredEmpty,
-                        action: SecondaryButton(
-                          label: l.embassyAuditClearFilters,
-                          size: AppButtonSize.compact,
-                          onPressed: () => setState(() {
-                            _kind = '';
-                            _bucket = '';
-                          }),
-                        ),
-                      ),
+                : all.isEmpty && remoteFailed
+                    ? null
+                    : all.isEmpty
+                        ? NodeTableNote(
+                            widget.filtered
+                                ? l.embassyNodeFilteredEmpty
+                                : t('Henüz iş yok.', 'No jobs yet.'),
+                            hint: widget.filtered
+                                ? null
+                                : [
+                                    if (local)
+                                      t(
+                                        'Zamanlanmış bir görev çalışınca burada görünür.',
+                                        'A scheduled assignment shows up here when it runs.',
+                                      ),
+                                    if (remote && isOperator)
+                                      t(
+                                        'Karşı tarafın aracına iş göndermek için “Uzak iş gönder”i kullanın.',
+                                        'Use “Send remote job” to call a peer’s tool.',
+                                      ),
+                                  ].join(' '),
+                          )
+                        : NodeTableNote(
+                            l.embassyNodeFilteredEmpty,
+                            action: SecondaryButton(
+                              label: l.embassyAuditClearFilters,
+                              size: AppButtonSize.compact,
+                              onPressed: () => setState(() {
+                                _kind = '';
+                                _bucket = '';
+                              }),
+                            ),
+                          ),
             rowBuilder: (i) => i.isLocal
                 ? _localRow(context, i.run!)
                 : _remoteRow(context, i.job!),
           ),
         ),
-        if (open != null)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.x12),
-              child: NodeJobRow(
-                key: ValueKey('job-detail-${open.id}'),
-                job: _detail?.id == open.id ? _detail! : open,
-                expanded: true,
-                loading: _loadingDetail == open.id,
-                detailLoaded: _detail?.id == open.id,
-                onCancel: isOperator &&
-                        _cancelling == null &&
-                        _detail?.id == open.id &&
-                        _detail!.canCancel
-                    ? () => _cancelJob(_detail!)
-                    : null,
-                onToggle: () => _toggle(open),
-              ),
-            ),
-          ),
         if (remote && _before != null)
           SliverToBoxAdapter(
             child: Padding(

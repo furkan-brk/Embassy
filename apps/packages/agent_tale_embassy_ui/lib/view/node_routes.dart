@@ -20,13 +20,14 @@ enum NodeDestination {
   agreement,
   runs,
   run,
+  remoteJob,
   delivery,
   inbound,
   report,
   policies,
   jobs,
   settings,
-  officers,
+  profile,
 }
 
 /// Each router owns its settings guard, including when the screen is deferred.
@@ -121,6 +122,7 @@ List<GoRoute> nodeRoutes({
     GoRoute(path: '$prefix/links', redirect: linksRedirect),
     route('/policies', NodeDestination.policies),
     route('/jobs', NodeDestination.jobs, [
+      route('remote/:id', NodeDestination.remoteJob),
       route(':id', NodeDestination.run),
     ]),
     route(
@@ -129,6 +131,11 @@ List<GoRoute> nodeRoutes({
       const [],
       (_, state) => settings.changeTab?.call(state.uri.queryParameters['tab']),
     ),
-    route('/officers', NodeDestination.officers),
+    route('/profile', NodeDestination.profile),
+    // Officers moved into Settings.
+    GoRoute(
+      path: '$prefix/officers',
+      redirect: (_, __) => '$prefix/settings?tab=roles',
+    ),
   ];
 }

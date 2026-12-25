@@ -238,7 +238,9 @@ Future<void> _pumpOfficers(
       home: NodeScope(
         session: h.session,
         events: h.events,
-        child: const Scaffold(body: NodeOfficersScreen()),
+        child: const Scaffold(
+          body: SingleChildScrollView(child: NodeOfficersPanel()),
+        ),
       ),
     ),
   );

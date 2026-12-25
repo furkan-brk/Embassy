@@ -16,6 +16,7 @@ import '../../widget/node/node_jobs_board.dart';
 import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_runner_widgets.dart';
 import '../../widget/node/node_scope.dart';
+import '../../widget/node/node_send_job_dialog.dart';
 import '../../widget/node/node_table.dart';
 
 bool isRunEvent(NodeEvent e) =>
@@ -38,7 +39,7 @@ class NodeRunsScreen extends StatefulWidget {
   });
   final int assignment;
 
-  /// Opens the remote job send form on first build (`?tab=send`).
+  /// Opens the remote job dialog on first build (`?tab=send`).
   final bool openSendForm;
 
   @override
@@ -60,17 +61,39 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
         onRefresh: _load,
       );
       _load();
+      if (widget.openSendForm) _openFromAddress();
     }
+  }
+
+  /// `?tab=send` opens the dialog, also while this page is already showing.
+  void _openFromAddress() {
+    if (!NodeScope.of(context).session.has(NodeRole.operator)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await _sendRemote();
+      // Drop the tab, so the same address opens the dialog again.
+      if (mounted && widget.openSendForm) context.selectNodeTab('/jobs', '');
+    });
   }
 
   @override
   void didUpdateWidget(NodeRunsScreen old) {
     super.didUpdateWidget(old);
     if (old.assignment != widget.assignment) _load();
+    if (widget.openSendForm && !old.openSendForm) _openFromAddress();
   }
 
-  late final _formOpen = ValueNotifier<bool>(widget.openSendForm);
   final _jobsRefresh = ValueNotifier<int>(0);
+
+  Future<void> _sendRemote() async {
+    final sent = await NodeSendJobDialog.show(
+      context,
+      NodeScope.of(context).session.api,
+    );
+    if (!sent || !mounted) return;
+    AppSnackBar.success(context, context.l10n.embassyJobSubmitted);
+    _jobsRefresh.value++;
+  }
 
   void _refreshAll() {
     _load();
@@ -81,7 +104,6 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
   void dispose() {
     _live?.cancel();
     _startPoll?.cancel();
-    _formOpen.dispose();
     _jobsRefresh.dispose();
     super.dispose();
   }
@@ -90,6 +112,10 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
   bool _executionEnabled = true;
   int _request = 0;
   bool _running = false;
+  bool _dryRunning = false;
+
+  /// Why the last run could not start; a list refresh does not clear it.
+  NodeError? _triggerError;
   NodeBindResult? _verdict;
 
   /// The assignment just started and the runs known before it; its new run
@@ -103,11 +129,19 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
     final ok = await ConfirmDialog.show(
       context,
       title: label,
-      message: '${a['agent_title']} · #${a['id']}',
+      message: [
+        if ('${a['agent_title'] ?? ''}'.isNotEmpty) a['agent_title'],
+        '#${a['id']}',
+      ].join(' · '),
       confirmLabel: label,
     );
     if (!mounted || ok != true) return;
-    setState(() => _running = true);
+    setState(() {
+      _running = true;
+      _dryRunning = dry;
+      _triggerError = null;
+      _verdict = null;
+    });
     final known = {for (final r in _runs ?? const <NodeRun>[]) r.id};
     final r = await NodeScope.of(context)
         .session
@@ -116,8 +150,9 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
     if (!mounted) return;
     setState(() {
       _running = false;
+      _dryRunning = false;
       _verdict = dry ? r.data : null;
-      _error = r.error;
+      _triggerError = r.error;
     });
     if (r.ok) {
       if (!dry) {
@@ -202,31 +237,37 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
 
     // A requester node runs nothing here: one line says so, above the figures.
     final requester = !_executionEnabled && _error == null;
-    final noteLine =
-        _executionEnabled && items.isEmpty && _error == null && _runs != null
-            ? NodeTableNote(
-                widget.assignment > 0
-                    ? l.embassyNodeFilteredEmpty
-                    : t('Bağlı ajan görevi yok.', 'No agent assignment bound.'),
-                hint: widget.assignment > 0
-                    ? null
-                    : t(
-                        'Bir anlaşmayı ajan görevine bağlayınca burada zamanlaması ve sınırlarıyla görünür.',
-                        'Bind an agreement to an agent assignment to see its schedule and limits here.',
-                      ),
-                action: isOperator && widget.assignment == 0
-                    ? SecondaryButton(
-                        label: t('Anlaşmalara git', 'Go to agreements'),
-                        size: AppButtonSize.compact,
-                        onPressed: () => context.goNode('/agreements'),
-                      )
-                    : null,
-              )
-            : null;
+    // Only an Operator can read the assignments; others get no "none" line.
+    final noteLine = isOperator &&
+            _executionEnabled &&
+            items.isEmpty &&
+            _error == null &&
+            _runs != null
+        ? NodeTableNote(
+            widget.assignment > 0
+                ? l.embassyNodeFilteredEmpty
+                : t('Bağlı ajan görevi yok.', 'No agent assignment bound.'),
+            hint: widget.assignment > 0
+                ? null
+                : t(
+                    'Bir anlaşmayı ajan görevine bağlayınca burada zamanlaması ve sınırlarıyla görünür.',
+                    'Bind an agreement to an agent assignment to see its schedule and limits here.',
+                  ),
+            action: widget.assignment == 0
+                ? SecondaryButton(
+                    label: t('Anlaşmalara git', 'Go to agreements'),
+                    size: AppButtonSize.compact,
+                    onPressed: () => context.goNode('/agreements'),
+                  )
+                : null,
+          )
+        : null;
     final assignments = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_error != null) EmbassyErrorNote(_error!, onRetry: _load),
+        if (_triggerError != null) EmbassyErrorNote(_triggerError!),
+        if (_dryRunning) InlineNote(l.embassyDryRunning, tone: NoteTone.info),
         if (_starting != null)
           InlineNote(l.embassyBindRunStarted, tone: NoteTone.info),
         if (noteLine != null || items.isNotEmpty)
@@ -274,7 +315,8 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
           localEnabled: _executionEnabled,
           showRemote: showRemote,
           filtered: widget.assignment > 0,
-          formOpen: _formOpen,
+          // `go`, not `push`: the address bar then names the job.
+          onOpenJob: (j) => context.goNode('/jobs/remote/${j.id}'),
           refreshTrigger: _jobsRefresh,
           assignments: assignments,
           onOpenRun: (r) => context.pushNode(
@@ -325,7 +367,7 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
                 SecondaryButton(
                   label: t('Uzak iş gönder', 'Send remote job'),
                   icon: LineIconGlyph.send,
-                  onPressed: () => _formOpen.value = !_formOpen.value,
+                  onPressed: _sendRemote,
                 ),
             ],
           ),

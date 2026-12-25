@@ -186,7 +186,7 @@ void main() {
         at: '/dashboard',
         size: Size(width, 1800),
       );
-      expect(find.text('Every component is healthy'), findsOneWidget);
+      expect(find.byType(NodeHealthList), findsOneWidget);
       expect(find.text('Active agreements'), findsOneWidget);
       // Waiting work is counted in the menu, pairing lives on Partners.
       expect(find.text('WAITING FOR YOU'), findsNothing);
@@ -200,7 +200,7 @@ void main() {
         expect(node.calls, isNot(contains('GET /api/v1/$path')));
       }
       final identity = t.getTopLeft(find.byType(NodeIdentityList));
-      final health = t.getTopLeft(find.text('Every component is healthy'));
+      final health = t.getTopLeft(find.byType(NodeHealthList));
       if (width == 1440) {
         expect(health.dx, greaterThan(identity.dx));
         expect((health.dy - identity.dy).abs(), lessThan(40));
@@ -223,14 +223,14 @@ void main() {
       at: '/dashboard',
       roles: const {NodeRole.owner},
     );
-    expect(find.text('Every component is healthy'), findsOneWidget);
+    expect(find.byType(NodeHealthList), findsOneWidget);
     expect(find.text('Nothing is waiting for you.'), findsNothing);
     for (final path in ['runs', 'inbound', 'outbox', 'approvals']) {
       expect(node.calls, isNot(contains('GET /api/v1/$path')));
     }
   });
 
-  testWidgets('a component problem opens the component list', (t) async {
+  testWidgets('a component problem shows in the component list', (t) async {
     await _pump(
       t,
       {
@@ -239,7 +239,6 @@ void main() {
       at: '/dashboard',
       roles: const {NodeRole.owner},
     );
-    expect(find.text('Every component is healthy'), findsNothing);
     expect(find.text('Database'), findsOneWidget);
   });
 

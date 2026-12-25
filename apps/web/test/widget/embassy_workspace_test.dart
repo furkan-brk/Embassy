@@ -186,18 +186,7 @@ void main() {
           await t.pumpAndSettle();
 
           if (route == '/dashboard') {
-            // Healthy components stay on one line until asked for.
-            expect(find.text('21 ms'), findsNothing);
-            final show = find.text(
-              t
-                  .element(find.byType(NodeDashboardScreen))
-                  .l10n
-                  .embassyHealthShow,
-            );
-            await t.ensureVisible(show);
-            await t.pumpAndSettle();
-            await t.tap(show);
-            await t.pumpAndSettle();
+            // The component list is always open.
             expect(find.text('21 ms'), findsOneWidget);
           }
           if (screen is NodeAgreementsScreen &&

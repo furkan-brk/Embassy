@@ -13,9 +13,7 @@ import '../../../service/node/node_api.dart';
 import '../../../service/node/node_api_links_jobs.dart';
 import '../../../service/node/node_session.dart';
 import '../embassy/embassy_shared.dart';
-import 'node_agreement_widgets.dart';
 import 'node_design.dart';
-import 'node_expandable_section.dart';
 import 'node_link_terms.dart';
 import 'node_scope.dart';
 import 'sign_summary_sheet.dart';
@@ -289,136 +287,6 @@ class _NodeLinkScopeDialogState extends State<NodeLinkScopeDialog> {
           isPrimary: true,
           onPressed: _submit,
         ),
-      ],
-    );
-  }
-}
-
-/// One remote job row (outbound or inbound) with expandable result/error detail.
-class NodeJobRow extends StatelessWidget {
-  const NodeJobRow({
-    super.key,
-    required this.job,
-    required this.expanded,
-    required this.onToggle,
-    this.onCancel,
-    this.loading = false,
-    this.detailLoaded = false,
-  });
-
-  final EmbassyJob job;
-  final bool expanded;
-  final VoidCallback onToggle;
-  final VoidCallback? onCancel;
-  final bool loading, detailLoaded;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    final c = context.colors;
-    final j = job;
-    final dir =
-        j.direction == 'in' ? l.embassyLjDirectionIn : l.embassyLjDirectionOut;
-    final meta = [
-      dir,
-      if (j.peer.isNotEmpty) peerLabel(j.peerName, j.peer),
-      if (j.jobId.isNotEmpty) '#${j.jobId}',
-      if (j.createdAt != null) nodeDate(context, j.createdAt),
-    ].join(' · ');
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ListRow(
-          adaptiveTrailing: true,
-          title: j.tool.isNotEmpty ? j.tool : '#${j.id}',
-          subtitle: meta,
-          trailing: NodeStatusLabel(
-            label: jobStateLabel(context, j.state),
-            color: embassyStateColor(context, j.state),
-          ),
-          onTap: onToggle,
-        ),
-        if (expanded)
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.x12),
-            decoration: BoxDecoration(
-              color: c.surface,
-              border: Border(bottom: BorderSide(color: c.hairline)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                KeyValueList(
-                  adaptive: true,
-                  rows: [
-                    if (j.jobId.isNotEmpty) (l.embassyLjSignJob, Text(j.jobId)),
-                    if (j.peer.isNotEmpty)
-                      (
-                        l.embassyLjSignPeer,
-                        SelectableText(j.peer, style: context.type.monoSmall),
-                      ),
-                    if (j.reasonCode > 0)
-                      (
-                        l.embassyLjSignReasonCode,
-                        Text(reasonCodeLabel(context, j.reasonCode)),
-                      ),
-                    if (j.decidedBy.isNotEmpty)
-                      (
-                        l.embassyAppDecisionByLabel,
-                        SelectableText(
-                          j.decidedBy,
-                          style: context.type.monoSmall,
-                        ),
-                      ),
-                    if (j.createTxHash.isNotEmpty)
-                      (
-                        l.embassyAgrTx,
-                        SelectableText(
-                          j.createTxHash,
-                          style: context.type.monoSmall,
-                        ),
-                      ),
-                  ],
-                ),
-                if (j.error.isNotEmpty) ...[
-                  const Gap(AppSpacing.x8),
-                  InlineNote(j.error, tone: NoteTone.error),
-                ],
-                if (loading)
-                  Text(l.embassyResultLoading)
-                else if (detailLoaded &&
-                    j.direction == 'out' &&
-                    j.state == 'completed')
-                  Text(
-                    j.result == null
-                        ? l.embassyResultShredded
-                        : j.result!.ok
-                            ? l.embassyResultOk
-                            : l.embassyResultFailed(j.result!.error),
-                  ),
-                if (onCancel != null)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: DestructiveButton(
-                      label: l.embassyCancelJob,
-                      onPressed: onCancel,
-                    ),
-                  ),
-                if (j.result?.output != null) ...[
-                  const Gap(AppSpacing.x8),
-                  NodeExpandableSection(
-                    label: l.embassyJobResults,
-                    initiallyOpen: false,
-                    child: SelectableText(
-                      prettyJson(j.result!.output),
-                      style: context.type.monoSmall,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
       ],
     );
   }

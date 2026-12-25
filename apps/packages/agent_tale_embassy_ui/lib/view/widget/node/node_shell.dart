@@ -75,6 +75,7 @@ String nodePageLabel(BuildContext context, String path) {
     '/terminal' => embassyText(context, 'Çoklu düğüm', 'Multi-node'),
     '/audit' => l.embassyNodeNavAudit,
     '/settings' => l.embassyNodeNavSettings,
+    '/profile' => l.embassyProfileTitle,
     _ => path,
   };
 }
@@ -340,8 +341,7 @@ class _NodeShellState extends State<NodeShell> {
           (p.path == '/delivery' &&
               (location.startsWith('/outbox') ||
                   location.startsWith('/inbound'))) ||
-          (p.path == '/jobs' && location.startsWith('/runs')) ||
-          (p.path == '/settings' && location.startsWith('/officers')),
+          (p.path == '/jobs' && location.startsWith('/runs')),
     );
     final waiting =
         Listenable.merge([s.pendingJobCount, s.pendingApprovalCount]);
@@ -363,7 +363,13 @@ class _NodeShellState extends State<NodeShell> {
         scope.routePrefix.isEmpty && AppBreakpoints.isDesktop(available);
     const templates = '/agreements?tab=templates';
     const partners = '/agreements?tab=partners';
-    final current = selected < 0 ? '/dashboard' : pages[selected].path;
+    // The profile belongs to no menu entry.
+    final onProfile = location == '/profile';
+    final current = onProfile
+        ? location
+        : selected < 0
+            ? '/dashboard'
+            : pages[selected].path;
     final active = current == '/agreements'
         ? (widget.templatesSelected
             ? templates
@@ -476,44 +482,14 @@ class _NodeShellState extends State<NodeShell> {
                               icon: LineIconGlyph.user,
                               tooltip: l.embassyNodeAccount,
                               size: AppIconButtonSize.lg,
-                              onPressed: () => AppSheet.show<void>(
-                                context,
-                                builder: (ctx) => AppSheet(
-                                  title: l.embassyNodeAccount,
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      SelectableText(
-                                        s.address ?? '',
-                                        style: context.type.mono,
-                                      ),
-                                      Text(
-                                        nodeRolesLabel(
-                                          context,
-                                          s.roles,
-                                        ),
-                                        style: context.type.body,
-                                      ),
-                                      const Gap(AppSpacing.x16),
-                                      TextLinkButton(
-                                        label: l.embassyNodeSignOut,
-                                        onPressed: () {
-                                          Navigator.pop(ctx);
-                                          s.signOut();
-                                        },
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
+                              onPressed: () => context.goNode('/profile'),
                             ),
                         ] else ...[
                           if (!side) ...[
                             const Gap(AppSpacing.x4),
                             TextLinkButton(
-                              label: l.embassyNodeSignOut,
-                              onPressed: s.signOut,
+                              label: l.embassyProfileTitle,
+                              onPressed: () => context.goNode('/profile'),
                             ),
                           ],
                           if (trailing != null) Flexible(child: trailing),
@@ -533,7 +509,8 @@ class _NodeShellState extends State<NodeShell> {
                               countLabel: pendingJobLabel(pendingCount(p.path)),
                             ),
                         ],
-                        selected: selected < 0 ? 0 : selected,
+                        selected:
+                            onProfile ? -1 : (selected < 0 ? 0 : selected),
                         onChanged: (i) =>
                             context.goNode(navTarget(pages[i].path)),
                       ),
@@ -646,7 +623,8 @@ class _NodeShellState extends State<NodeShell> {
             settingsSelected: active == '/settings',
             onSettings:
                 visible('/settings') ? () => context.goNode('/settings') : null,
-            onSignOut: s.signOut,
+            profileSelected: onProfile,
+            onProfile: () => context.goNode('/profile'),
             onToggleCollapsed: _toggleCollapsed,
           ),
         ),
