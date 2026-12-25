@@ -17,6 +17,30 @@ import '../../widget/node/node_table.dart';
 import '../../widget/node/node_tool_links.dart';
 import '../../widget/node/node_tool_widgets.dart';
 
+/// Operator changes to one tool that the node has not confirmed yet.
+class _ToolEdit {
+  const _ToolEdit({this.dataClass, this.agentEnabled});
+  final String? dataClass;
+  final bool? agentEnabled;
+
+  bool get isEmpty => dataClass == null && agentEnabled == null;
+
+  /// Making a tool Confidential also takes it away from agents, as the node
+  /// does.
+  _ToolEdit merge({String? cls, bool? agent}) => _ToolEdit(
+        dataClass: cls ?? dataClass,
+        agentEnabled: cls == 'confidential' ? false : agent ?? agentEnabled,
+      );
+
+  _ToolEdit changesFrom(NodeTool t) => _ToolEdit(
+        dataClass: dataClass == t.dataClass ? null : dataClass,
+        agentEnabled: agentEnabled == t.agentEnabled ? null : agentEnabled,
+      );
+
+  NodeTool applyTo(NodeTool t) =>
+      t.copyWith(dataClass: dataClass, agentEnabled: agentEnabled);
+}
+
 class NodeToolsScreen extends StatefulWidget {
   const NodeToolsScreen({super.key, this.initialTab = 0});
 
@@ -92,9 +116,27 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  /// Edits show at once: the row is the saved tool plus the edit being sent
+  /// plus the edit waiting behind it.
+  final _sending = <String, _ToolEdit>{};
+  final _queued = <String, _ToolEdit>{};
+  int _saves = 0;
+  int _loads = 0;
+
+  NodeTool _shown(NodeTool t) {
+    final sent = _sending[t.id]?.applyTo(t) ?? t;
+    return _queued[t.id]?.applyTo(sent) ?? sent;
+  }
+
+  /// [keepList] leaves the current list in place when the reload fails.
+  Future<void> _load({bool keepList = false}) async {
+    final load = ++_loads;
+    final saves = _saves;
     final r = await NodeScope.of(context).session.api.tools();
-    if (!mounted) return;
+    if (!mounted || load != _loads) return;
+    // A save finished meanwhile, so this answer may predate it.
+    if (saves != _saves) return _load(keepList: keepList);
+    if (!r.ok && keepList && (_catalog?.ok ?? false)) return;
     setState(() {
       _catalog = r;
       if (r.ok && !r.data!.tools.any((t) => t.service == _service)) {
@@ -142,14 +184,46 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
     _load();
   }
 
-  Future<void> _update(NodeTool t, {String? cls, bool? agent}) async {
-    final r = await NodeScope.of(context)
-        .session
-        .api
-        .updateTool(t.id, dataClass: cls, agentEnabled: agent);
-    if (!mounted) return;
-    if (!r.ok) return _fail(r.error);
-    _load();
+  void _update(NodeTool t, {String? cls, bool? agent}) {
+    setState(() {
+      _error = null;
+      _queued[t.id] =
+          (_queued[t.id] ?? const _ToolEdit()).merge(cls: cls, agent: agent);
+    });
+    if (!_sending.containsKey(t.id)) _save(t.id);
+  }
+
+  /// Sends one tool's edits in order. Clicks made while a request is running
+  /// collapse into the latest choice, which still goes out if the page closes.
+  Future<void> _save(String id) async {
+    final api = NodeScope.of(context).session.api;
+    while (true) {
+      final saved = _catalog?.data?.tools.where((t) => t.id == id).firstOrNull;
+      final queued = _queued.remove(id);
+      final edit = saved == null ? queued : queued?.changesFrom(saved);
+      if (edit == null || edit.isEmpty) return;
+      _sending[id] = edit;
+      final r = await api.updateTool(
+        id,
+        dataClass: edit.dataClass,
+        agentEnabled: edit.agentEnabled,
+      );
+      _sending.remove(id);
+      if (!r.ok) {
+        _queued.remove(id);
+        if (!mounted) return;
+        _fail(r.error);
+        // After a timeout the node may still have applied the change.
+        _load(keepList: true);
+        return;
+      }
+      _saves++;
+      final catalog = _catalog?.data;
+      if (catalog != null) {
+        _catalog = NodeResult.ok(catalog.withTool(r.data!));
+      }
+      if (mounted) setState(() {});
+    }
   }
 
   NodeTool? _selected;
@@ -351,7 +425,9 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final cat = _catalog;
-    final tools = cat?.data?.tools ?? const <NodeTool>[];
+    final tools = [
+      for (final t in cat?.data?.tools ?? const <NodeTool>[]) _shown(t),
+    ];
     final services = tools
         .map((t) => t.service)
         .where((s) => s.isNotEmpty)

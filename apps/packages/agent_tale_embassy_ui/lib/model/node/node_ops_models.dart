@@ -299,6 +299,19 @@ class NodeTool {
 
   bool get confidential => dataClass == 'confidential';
 
+  NodeTool copyWith({String? dataClass, bool? agentEnabled}) => NodeTool(
+        id: id,
+        name: name,
+        service: service,
+        method: method,
+        path: path,
+        description: description,
+        dataClass: dataClass ?? this.dataClass,
+        classSource: classSource,
+        agentEnabled: agentEnabled ?? this.agentEnabled,
+        inputSchema: inputSchema,
+      );
+
   bool matchesCatalog(
     String query, {
     String service = '',
@@ -382,6 +395,13 @@ class NodeToolCatalog {
   final List<NodeTool> tools;
   final List<String> services;
   final List<NodePendingDiff> pending;
+
+  /// The same catalogue with the entry of [tool]'s id replaced.
+  NodeToolCatalog withTool(NodeTool tool) => NodeToolCatalog(
+        tools: [for (final t in tools) t.id == tool.id ? tool : t],
+        services: services,
+        pending: pending,
+      );
 
   factory NodeToolCatalog.fromJson(Map<String, dynamic> j) {
     final pending = <NodePendingDiff>[];
