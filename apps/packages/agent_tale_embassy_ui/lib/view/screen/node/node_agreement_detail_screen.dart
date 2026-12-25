@@ -243,7 +243,7 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
         names.template(templateHash: a.templateHash, agreementId: a.id);
     final validity = [
       nodeDate(context, a.validFrom),
-      nodeDate(context, a.validUntil),
+      nodeDate(context, nodeValidUntilDay(a.validUntil)),
     ].join(' – ');
     return ModulePage(
       child: Column(

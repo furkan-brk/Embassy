@@ -299,8 +299,9 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
     final now = _clock();
     final currentSec = parseNodeIsoDateEndOfDayUtc(_validUntil.text);
     final initial = currentSec != null
-        ? DateTime.fromMillisecondsSinceEpoch(currentSec * 1000, isUtc: true)
-            .toLocal()
+        ? nodeValidUntilDay(
+            DateTime.fromMillisecondsSinceEpoch(currentSec * 1000),
+          )!
         : now.add(const Duration(days: 30));
     final first = DateTime(now.year, now.month, now.day + 1);
     final last = DateTime(now.year + 5, 12, 31);
@@ -1026,7 +1027,9 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
           l.embassyAgrSignValidUntil,
           Text(
             formatNodeIsoDate(
-              DateTime.fromMillisecondsSinceEpoch(req.validUntil * 1000),
+              nodeValidUntilDay(
+                DateTime.fromMillisecondsSinceEpoch(req.validUntil * 1000),
+              ),
             ),
           ),
         ),
@@ -1173,7 +1176,9 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
           l.embassyAgrSignValidUntil,
           Text(
             formatNodeIsoDate(
-              DateTime.fromMillisecondsSinceEpoch(req.validUntil * 1000),
+              nodeValidUntilDay(
+                DateTime.fromMillisecondsSinceEpoch(req.validUntil * 1000),
+              ),
             ),
           ),
           labelWidth: 112,
@@ -1679,11 +1684,11 @@ class _NodeReviewIncomingContentState extends State<NodeReviewIncomingContent> {
   late final TextEditingController _changeRuns = TextEditingController(
     text: widget.agreement.maxRuns > 0 ? '${widget.agreement.maxRuns}' : '',
   );
-  late final TextEditingController _changeValidUntil = TextEditingController(
-    text: widget.agreement.validUntil == null
-        ? ''
-        : formatNodeIsoDate(widget.agreement.validUntil),
-  );
+  late final String _proposedValidUntil = widget.agreement.validUntil == null
+      ? ''
+      : formatNodeIsoDate(nodeValidUntilDay(widget.agreement.validUntil));
+  late final TextEditingController _changeValidUntil =
+      TextEditingController(text: _proposedValidUntil);
   bool _showChangeForm = false;
   String _busy = '';
   NodeError? _error;
@@ -1711,7 +1716,10 @@ class _NodeReviewIncomingContentState extends State<NodeReviewIncomingContent> {
       change = {
         if (reason.isNotEmpty) 'note': reason,
         if (runs != null && runs > 0 && runs != a.maxRuns) 'max_runs': runs,
-        if (untilSec != null && untilSec > 0) 'valid_until': untilSec,
+        if (untilSec != null &&
+            untilSec > 0 &&
+            _changeValidUntil.text.trim() != _proposedValidUntil)
+          'valid_until': untilSec,
       };
     }
     final updated = await runNodeDecision(
@@ -1906,7 +1914,7 @@ class _NodeReviewIncomingContentState extends State<NodeReviewIncomingContent> {
         _kvRow(
           context,
           l.embassyProposeValidUntilLabel,
-          formatNodeIsoDate(a.validUntil),
+          formatNodeIsoDate(nodeValidUntilDay(a.validUntil)),
         ),
         _kvRow(context, l.embassyAgrSignMaxRuns, a.maxRuns.toString()),
         if (a.schedule.isNotEmpty)
