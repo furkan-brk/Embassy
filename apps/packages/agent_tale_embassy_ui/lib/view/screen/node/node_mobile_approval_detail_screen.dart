@@ -200,7 +200,7 @@ class _NodeMobileApprovalDetailScreenState
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ModulePageHeader(
-            eyebrow: l.embassyMobEyebrow,
+            eyebrow: '',
             title: l.embassyMobReviewTitle,
             subtitle: shortAddress(widget.id),
             actions: [

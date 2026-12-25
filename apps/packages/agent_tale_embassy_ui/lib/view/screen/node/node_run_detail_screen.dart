@@ -92,7 +92,7 @@ class _NodeRunDetailScreenState extends State<NodeRunDetailScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ModulePageHeader(
-              eyebrow: l.embassyNodeAppTitle,
+              eyebrow: '',
               title: l.embassyNodeNavRuns,
               backLabel: l.embassyNodeNavRuns,
               onBack: () =>
@@ -139,7 +139,7 @@ class _NodeRunDetailScreenState extends State<NodeRunDetailScreen> {
           ModulePageHeader(
             backLabel: l.embassyNodeNavRuns,
             onBack: () => context.backToNodeList('/jobs', const ['assignment']),
-            eyebrow: l.embassyNodeNavRuns,
+            eyebrow: '',
             title: name ?? shortAddress(r.id),
             actions: [NodeRunStatePill(r)],
           ),

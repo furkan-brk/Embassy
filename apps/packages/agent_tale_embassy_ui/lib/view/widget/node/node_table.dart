@@ -68,7 +68,7 @@ class NodeStatStrip extends StatelessWidget {
           ),
         );
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.x24),
+      padding: const EdgeInsets.only(top: AppSpacing.x20),
       child: LayoutBuilder(
         builder: (context, box) {
           final w = box.maxWidth / MediaQuery.textScalerOf(context).scale(1);

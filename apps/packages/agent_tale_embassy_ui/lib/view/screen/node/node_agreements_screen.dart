@@ -343,7 +343,7 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
             ],
           ),
         ],
-        const Gap(AppSpacing.x16),
+        const Gap(AppSpacing.x20),
         LayoutBuilder(
           builder: (context, box) {
             final scaled =
@@ -421,7 +421,7 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ModulePageHeader(
-                eyebrow: l.embassyAgrEyebrow,
+                eyebrow: '',
                 title: title,
                 subtitle: subtitle,
                 ctaLabel: ctaLabel,

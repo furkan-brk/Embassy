@@ -203,7 +203,7 @@ class _NodeSetupScreenState extends State<NodeSetupScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ModulePageHeader(
-            eyebrow: l.embassyNodeAppTitle,
+            eyebrow: '',
             title: l.embassySetupTitle,
             subtitle: l.embassySetupLede,
           ),

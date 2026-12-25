@@ -311,7 +311,15 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ModulePageHeader(eyebrow: '', title: l.embassyNodeNavDelivery),
+        ModulePageHeader(
+          eyebrow: '',
+          title: l.embassyNodeNavDelivery,
+          subtitle: tr(
+            'Eş düğümlerden gelen ve giden rapor teslimatları.',
+            'Inbound and outbound report deliveries with peer nodes.',
+          ),
+        ),
+        const Gap(AppSpacing.x20),
         _metrics(context),
         ConstrainedBox(
           constraints:
@@ -610,14 +618,15 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
           }
           return ModulePage(
             key: PageStorageKey('mobile-$_tab-$lore'),
-            fullWidth: true,
+            maxWidth: AppSizing.pageMaxWide,
             slivers: _list(context, items, false, lore),
             child: header,
           );
         }
         return ModulePage(
-          fullWidth: true,
+          maxWidth: AppSizing.pageMaxWide,
           scrollable: false,
+          bottomPadding: AppSpacing.x16,
           child: LayoutBuilder(
             builder: (context, space) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -661,7 +670,7 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
                                 primary: false,
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: AppSpacing.x28,
-                                  vertical: AppSpacing.x24,
+                                  vertical: AppSpacing.x16,
                                 ),
                                 child: Align(
                                   alignment: Alignment.topLeft,

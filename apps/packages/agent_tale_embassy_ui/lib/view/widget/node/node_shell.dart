@@ -402,16 +402,7 @@ class _NodeShellState extends State<NodeShell> {
                         const EdgeInsets.symmetric(vertical: AppSpacing.x4),
                     child: Row(
                       children: [
-                        if (side) ...[
-                          Text(
-                            nodePageLabel(
-                              context,
-                              active,
-                            ),
-                            style: context.type.label,
-                          ),
-                          const Gap(AppSpacing.x16),
-                        ] else if (!compact) ...[
+                        if (!side && !compact) ...[
                           Semantics(
                             button: true,
                             label: nodePageLabel(context, '/dashboard'),

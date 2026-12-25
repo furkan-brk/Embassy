@@ -314,7 +314,7 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
           children: [
             if (!widget.embedded)
               ModulePageHeader(
-                eyebrow: l.embassyNodeAppTitle,
+                eyebrow: '',
                 title: l.embassyInbBackToList,
                 backLabel: l.embassyInbBackToList,
                 onBack: () =>

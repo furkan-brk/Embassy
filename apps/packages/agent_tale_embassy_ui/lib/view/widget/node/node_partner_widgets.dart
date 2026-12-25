@@ -310,7 +310,7 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
         if (_error != null) EmbassyErrorNote(_error!, onRetry: _load),
         ModuleSection(
           label: l.embassyAgrTabPartners,
-          topGap: AppSpacing.x16,
+          topGap: AppSpacing.x20,
           child: peers == null
               ? const ModuleStateView(
                   kind: ModuleStateKind.loading,
@@ -544,7 +544,7 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
         if (_error != null) EmbassyErrorNote(_error!, onRetry: _load),
         ModuleSection(
           label: l.embassyAgrTabTemplates,
-          topGap: AppSpacing.x16,
+          topGap: AppSpacing.x20,
           trailing: widget.canEdit && widget.showCreateButton
               ? SecondaryButton(
                   label: l.embassyTplNew,

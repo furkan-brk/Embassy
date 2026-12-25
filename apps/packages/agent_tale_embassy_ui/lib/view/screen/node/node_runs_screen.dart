@@ -268,6 +268,7 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
     );
 
     return ModulePage(
+      maxWidth: AppSizing.pageMaxWide,
       slivers: [
         NodeJobsBoard(
           runs: _runs,
@@ -291,7 +292,7 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ModulePageHeader(
-            eyebrow: t('Yerel çalışma', 'Local work'),
+            eyebrow: '',
             title: l.embassyNodeNavRuns,
             subtitle: widget.assignment > 0
                 ? l.embassyRunAssignment(widget.assignment)

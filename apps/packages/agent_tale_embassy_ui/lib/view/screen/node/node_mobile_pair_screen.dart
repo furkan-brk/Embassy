@@ -128,7 +128,7 @@ class _NodeMobilePairScreenState extends State<NodeMobilePairScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ModulePageHeader(
-            eyebrow: l.embassyMobEyebrow,
+            eyebrow: '',
             title: l.embassyMobPairTitle,
             subtitle: l.embassyMobPairLede,
           ),

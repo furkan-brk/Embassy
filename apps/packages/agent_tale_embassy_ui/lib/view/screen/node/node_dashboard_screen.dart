@@ -39,7 +39,6 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
   Timer? _debounce;
   Timer? _poll;
   bool _refreshing = false;
-  bool _showHealth = false;
   bool _newestFirst = true;
 
   Future<void> _refresh() async {
@@ -140,43 +139,17 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
     return r.ok ? ok(r.data as T) : EmbassyErrorNote(r.error!, onRetry: retry);
   }
 
-  /// One line while nothing is wrong; the component list otherwise.
-  Widget _healthView(NodeHealth h) {
-    final l = context.l10n;
-    final fine = h.alarms.isEmpty &&
-        h.components.values.every(
-          (s) => s == NodeHealthState.ok || s == NodeHealthState.disabled,
-        );
-    if (fine && !_showHealth) {
-      return Wrap(
-        spacing: AppSpacing.x16,
-        runSpacing: AppSpacing.x4,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          NodeStatusLabel(
-            label: l.embassyHealthAllOk,
-            color: context.colors.success,
-            icon: LineIconGlyph.checkCircle,
-          ),
-          TextLinkButton(
-            label: l.embassyHealthShow,
-            onPressed: () => setState(() => _showHealth = true),
-          ),
-        ],
+  /// Component health list, always expanded on the dashboard.
+  Widget _healthView(NodeHealth h) => LayoutBuilder(
+        builder: (context, box) {
+          final room = box.maxWidth / MediaQuery.textScalerOf(context).scale(1);
+          return NodeHealthList(
+            health: h,
+            latency: NodeApi.map(_stats['latency_ms']),
+            columns: room >= AppSizing.inlinePickListMax * 2 ? 2 : 1,
+          );
+        },
       );
-    }
-    return LayoutBuilder(
-      builder: (context, box) => NodeHealthList(
-        health: h,
-        latency: NodeApi.map(_stats['latency_ms']),
-        columns: AppBreakpoints.isMobile(
-          box.maxWidth / MediaQuery.textScalerOf(context).scale(1),
-        )
-            ? 1
-            : 2,
-      ),
-    );
-  }
 
   Widget _identitySection(AppLocalizations l) => ModuleSection(
         label: l.embassyDashNodeIdentity,
@@ -240,7 +213,7 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ModulePageHeader(
-            eyebrow: l.embassyNodeAppTitle,
+            eyebrow: '',
             title: (setup?.displayName.isNotEmpty ?? false)
                 ? setup!.displayName
                 : l.embassyNodeNavDashboard,

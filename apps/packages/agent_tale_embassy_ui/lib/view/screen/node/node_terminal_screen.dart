@@ -559,7 +559,7 @@ class _Terminal extends State<NodeTerminalScreen> {
           );
 
     return ModulePage(
-      fullWidth: true,
+      maxWidth: AppSizing.pageMaxWide,
       scrollable: false,
       bottomPadding: AppSpacing.x16,
       child: LayoutBuilder(
@@ -646,70 +646,96 @@ class _Terminal extends State<NodeTerminalScreen> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Compact top workspace header with standard Embassy controls.
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: AppSpacing.x12,
-                runSpacing: AppSpacing.x8,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: space.maxHeight * .45),
+                child: SingleChildScrollView(
+                  primary: false,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        t('Çoklu düğüm haritası', 'Multi-node map'),
-                        style: context.type.h2,
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.end,
+                        spacing: AppSpacing.x20,
+                        runSpacing: AppSpacing.x12,
+                        children: [
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              maxWidth: AppSizing.ledeMax,
+                            ),
+                            child: Semantics(
+                              header: true,
+                              container: true,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    t('Çoklu düğüm haritası', 'Multi-node map'),
+                                    style: context.type.h1,
+                                  ),
+                                  const Gap(AppSpacing.x8),
+                                  Text(
+                                    summaryText,
+                                    style: context.type.lede
+                                        .copyWith(color: c.textB),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          Wrap(
+                            spacing: AppSpacing.x8,
+                            runSpacing: AppSpacing.x8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              if (isDesktop && !_leftOpen)
+                                SecondaryButton(
+                                  label: t('Düğümler', 'Nodes'),
+                                  icon: LineIconGlyph.layers,
+                                  size: AppButtonSize.compact,
+                                  onPressed: () =>
+                                      setState(() => _leftOpen = true),
+                                ),
+                              TextLinkButton(
+                                label: l.embassyAppRefresh,
+                                icon: LineIconGlyph.refresh,
+                                onPressed: _refreshAll,
+                              ),
+                              SecondaryButton(
+                                label: t('Oto yerleşim', 'Auto-layout'),
+                                icon: LineIconGlyph.grid,
+                                size: AppButtonSize.compact,
+                                onPressed: _resetLayout,
+                              ),
+                              PrimaryButton(
+                                label: t('Düğüm ekle', 'Add node'),
+                                icon: LineIconGlyph.plus,
+                                size: AppButtonSize.compact,
+                                onPressed: _promptAddNode,
+                              ),
+                              if (!isNarrow && !_rightOpen)
+                                SecondaryButton(
+                                  label: t('Denetçi', 'Inspector'),
+                                  icon: LineIconGlyph.sliders,
+                                  size: AppButtonSize.compact,
+                                  onPressed: () =>
+                                      setState(() => _rightOpen = true),
+                                ),
+                            ],
+                          ),
+                        ],
                       ),
-                      const Gap(AppSpacing.x2),
-                      Text(summaryText, style: context.type.small),
+                      if (error != null) ...[
+                        const Gap(AppSpacing.x8),
+                        EmbassyErrorNote(error!),
+                      ],
                     ],
                   ),
-                  Wrap(
-                    spacing: AppSpacing.x8,
-                    runSpacing: AppSpacing.x8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      if (isDesktop && !_leftOpen)
-                        SecondaryButton(
-                          label: t('Düğümler', 'Nodes'),
-                          icon: LineIconGlyph.layers,
-                          size: AppButtonSize.compact,
-                          onPressed: () => setState(() => _leftOpen = true),
-                        ),
-                      TextLinkButton(
-                        label: l.embassyAppRefresh,
-                        icon: LineIconGlyph.refresh,
-                        onPressed: _refreshAll,
-                      ),
-                      SecondaryButton(
-                        label: t('Oto yerleşim', 'Auto-layout'),
-                        icon: LineIconGlyph.grid,
-                        size: AppButtonSize.compact,
-                        onPressed: _resetLayout,
-                      ),
-                      PrimaryButton(
-                        label: t('Düğüm ekle', 'Add node'),
-                        icon: LineIconGlyph.plus,
-                        size: AppButtonSize.compact,
-                        onPressed: _promptAddNode,
-                      ),
-                      if (!isNarrow && !_rightOpen)
-                        SecondaryButton(
-                          label: t('Denetçi', 'Inspector'),
-                          icon: LineIconGlyph.sliders,
-                          size: AppButtonSize.compact,
-                          onPressed: () => setState(() => _rightOpen = true),
-                        ),
-                    ],
-                  ),
-                ],
+                ),
               ),
-              if (error != null) ...[
-                const Gap(AppSpacing.x8),
-                EmbassyErrorNote(error!),
-              ],
-              const Gap(AppSpacing.x12),
+              const Gap(AppSpacing.x20),
               if (isNarrow) ...[
                 AppTabs(
                   revealSelected: true,

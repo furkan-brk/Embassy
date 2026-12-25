@@ -319,7 +319,7 @@ class _NodeOfficersScreenState extends State<NodeOfficersScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ModulePageHeader(
-            eyebrow: l.embassyNodeNavSettings,
+            eyebrow: '',
             title: l.embassyOfficersTitle,
             subtitle: l.embassyOfficersLede,
             actions: [

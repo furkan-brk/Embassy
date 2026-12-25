@@ -10,12 +10,14 @@ class NodeExpandableSection extends StatefulWidget {
     this.initiallyOpen = true,
     this.compactOnly = false,
     this.maintainState = false,
+    this.topGap = AppSpacing.x28,
   });
   final String label;
   final Widget child;
   final bool initiallyOpen;
   final bool compactOnly;
   final bool maintainState;
+  final double topGap;
 
   @override
   State<NodeExpandableSection> createState() => _NodeExpandableSectionState();
@@ -34,6 +36,7 @@ class _NodeExpandableSectionState extends State<NodeExpandableSection> {
             );
         return ModuleSection(
           label: widget.label,
+          topGap: widget.topGap,
           trailing: !collapsible
               ? null
               : Semantics(

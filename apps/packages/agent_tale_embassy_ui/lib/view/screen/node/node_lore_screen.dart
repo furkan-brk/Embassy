@@ -163,11 +163,12 @@ class _NodeLoreScreenState extends State<NodeLoreScreen> {
     final visible = _tab == 0 ? indexed : open;
 
     return ModulePage(
+      maxWidth: AppSizing.pageMaxWide,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ModulePageHeader(
-            eyebrow: _t('Yerel çalışma', 'Local work'),
+            eyebrow: '',
             title: 'Lore',
             subtitle: l.embassyInbLoreDataStaysNote,
             actions: [

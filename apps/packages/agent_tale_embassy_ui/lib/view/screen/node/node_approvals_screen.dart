@@ -205,13 +205,15 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
 
     if (!isOfficer && (!widget.showPairDeviceAction || !isOperator)) {
       return ModulePage(
+        maxWidth: AppSizing.pageMaxWide,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ModulePageHeader(
-              eyebrow: l.embassyNodeAppTitle,
+              eyebrow: '',
               title: title,
             ),
+            const Gap(AppSpacing.x20),
             InlineNote(l.embassyAppOfficerOnly, tone: NoteTone.error),
           ],
         ),
@@ -227,11 +229,12 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
     ];
 
     return ModulePage(
+      maxWidth: AppSizing.pageMaxWide,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ModulePageHeader(
-            eyebrow: l.embassyNodeAppTitle,
+            eyebrow: '',
             title: title,
             // One line, the same for every filter: a longer lede would push the
             // tabs down when the filter changes.
@@ -284,6 +287,7 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
                 ),
             ],
           ),
+          const Gap(AppSpacing.x20),
           if (widget.showPairDeviceAction && isOfficer) ...[
             ValueListenableBuilder<int?>(
               valueListenable: session.pendingJobCount,
