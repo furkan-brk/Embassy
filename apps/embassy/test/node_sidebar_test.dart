@@ -19,6 +19,7 @@ Future<(NodeSession, GoRouter)> _pump(
   double width = 1440,
   double textScale = 1,
   String location = '/audit',
+  AppColors colors = AppColors.dark,
 }) async {
   GoogleFonts.config.allowRuntimeFetching = false;
   t.view.physicalSize = Size(width, 900);
@@ -62,7 +63,7 @@ Future<(NodeSession, GoRouter)> _pump(
   await t.pumpWidget(
     MaterialApp.router(
       key: UniqueKey(),
-      theme: NodeDesign.themeFor(AppColors.dark),
+      theme: NodeDesign.themeFor(colors),
       locale: const Locale('tr'),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -121,6 +122,19 @@ void main() {
     await t.tap(find.text('0x49ba…f11d'));
     await t.pumpAndSettle();
     expect(find.text(_address), findsOneWidget);
+    // The menu opens above the profile and leaves it readable.
+    final signOut = find.ancestor(
+      of: find.text('Düğümden çık'),
+      matching: find.byType(ShellControl),
+    );
+    final face = find.ancestor(
+      of: find.text('0x49ba…f11d'),
+      matching: find.byType(ShellControl),
+    );
+    expect(
+      t.getRect(signOut).bottom + AppSpacing.x6,
+      lessThanOrEqualTo(t.getRect(face).top),
+    );
     await t.tap(find.text('Düğümden çık'));
     await t.pumpAndSettle();
     expect(session.signedIn, isFalse);
@@ -156,8 +170,29 @@ void main() {
     expect(t.getSize(find.byType(NodeSidebar)).width, AppSizing.navRail);
     expect(find.text('0x49ba…f11d'), findsNothing);
     expect(_settings, findsOneWidget);
-    // The waiting approvals stay visible as a badge.
-    expect(find.widgetWithText(ShellCountPill, '3'), findsOneWidget);
+    // Every page icon sits in the middle of the rail.
+    final icons = find.descendant(
+      of: find.byType(ShellNavTile),
+      matching: find.byType(LineIcon),
+    );
+    expect(icons, findsWidgets);
+    for (final e in icons.evaluate()) {
+      expect(
+        t.getCenter(find.byElementPredicate((x) => x == e)).dx,
+        closeTo(AppSizing.navRail / 2, 0.5),
+      );
+    }
+    // The waiting approvals stay visible as a dot, and are read out.
+    expect(
+      t
+          .widget<ShellNavTile>(
+            find.byWidgetPredicate(
+              (w) => w is ShellNavTile && w.icon == LineIconGlyph.verified,
+            ),
+          )
+          .badgeCount,
+      3,
+    );
 
     // A fresh app reads the stored choice.
     await _pump(t);
@@ -184,6 +219,48 @@ void main() {
         await t.pumpAndSettle();
         expect(t.takeException(), isNull);
       }
+    }
+  });
+
+  testWidgets('menu, page frame and chat take the shell palette', (t) async {
+    for (final colors in [AppColors.midnight, AppColors.light]) {
+      await _pump(t, colors: colors);
+      // The count keeps its own height inside the taller menu row.
+      expect(t.getSize(find.byType(ShellNavBadge)).height, lessThan(24));
+      Color bg(Finder f) => t.element(f).colors.bg;
+      expect(bg(find.byType(NodeSidebarFoot)), colors.shellBg);
+      final frame = t.widget<Material>(
+        find
+            .descendant(
+              of: find.byKey(const ValueKey('node-body')),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(frame.color, colors.bg);
+      expect(
+        (frame.shape! as RoundedRectangleBorder).borderRadius,
+        BorderRadius.circular(AppRadius.lg),
+      );
+      expect(find.textContaining('Tail', findRichText: true), findsNothing);
+      // Only bundled fonts: the node's CSP blocks Google Fonts.
+      for (final text in t.widgetList<RichText>(find.byType(RichText))) {
+        text.text.visitChildren((s) {
+          if (s is TextSpan && (s.text ?? '').isNotEmpty) {
+            expect(
+              s.style?.fontFamily ?? text.text.style?.fontFamily,
+              startsWith('packages/agent_tale_embassy_ui/'),
+              reason: s.text,
+            );
+          }
+          return true;
+        });
+      }
+      await t.tap(find.byTooltip('Dungeon Master'));
+      await t.pumpAndSettle();
+      final column = t.element(find.byType(ShellAssistantColumn)).colors;
+      expect(column.shellBg, colors.shellBg);
+      expect(column.bg, colors.shellBg);
     }
   });
 

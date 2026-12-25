@@ -400,8 +400,8 @@ void main() {
       await _frames(t);
 
       // Job approvals no longer has a separate sidebar entry; it lives under Approvals.
-      expect(find.widgetWithText(ListTile, 'İş onayları'), findsNothing);
-      final navTile = find.widgetWithText(ListTile, 'Onaylar');
+      expect(find.widgetWithText(ShellControl, 'İş onayları'), findsNothing);
+      final navTile = find.widgetWithText(ShellControl, 'Onaylar');
       expect(navTile, findsOneWidget);
       await t.tap(navTile);
       await _frames(t);
@@ -411,9 +411,11 @@ void main() {
         '/approvals',
       );
       expect(find.byType(NodeApprovalsScreen), findsOneWidget);
-      expect(t.widget<ListTile>(navTile).selected, isTrue);
+      expect(t.widget<ShellControl>(navTile).selected, isTrue);
       expect(
-        t.widget<ListTile>(find.widgetWithText(ListTile, 'Araçlar')).selected,
+        t
+            .widget<ShellControl>(find.widgetWithText(ShellControl, 'Araçlar'))
+            .selected,
         isFalse,
       );
 
@@ -425,9 +427,9 @@ void main() {
         '/approvals?tab=jobs',
       );
       expect(find.byType(NodeJobApprovalsView), findsOneWidget);
-      expect(t.widget<ListTile>(navTile).selected, isTrue);
+      expect(t.widget<ShellControl>(navTile).selected, isTrue);
 
-      final policiesTile = find.widgetWithText(ListTile, 'Politikalar');
+      final policiesTile = find.widgetWithText(ShellControl, 'Politikalar');
       expect(policiesTile, findsOneWidget);
       await t.tap(policiesTile);
       await _frames(t);
@@ -436,8 +438,8 @@ void main() {
         '/policies',
       );
       expect(find.byType(NodePoliciesScreen), findsOneWidget);
-      expect(t.widget<ListTile>(policiesTile).selected, isTrue);
-      expect(t.widget<ListTile>(navTile).selected, isFalse);
+      expect(t.widget<ShellControl>(policiesTile).selected, isTrue);
+      expect(t.widget<ShellControl>(navTile).selected, isFalse);
 
       // Clicking the top-left Embassy logo/brand returns to Overview (/dashboard).
       await t.tap(find.byType(BrandWordmark));
@@ -449,7 +451,8 @@ void main() {
       expect(find.byType(NodeDashboardScreen), findsOneWidget);
       expect(
         t
-            .widget<ListTile>(find.widgetWithText(ListTile, 'Genel bakış'))
+            .widget<ShellControl>(
+                find.widgetWithText(ShellControl, 'Genel bakış'))
             .selected,
         isTrue,
       );
@@ -533,8 +536,8 @@ void main() {
           child: NodeAgreementsScreen(initialTab: 1),
         ),
       );
-      expect(find.widgetWithText(ListTile, 'Partners'), findsNothing);
-      expect(find.widgetWithText(ListTile, 'Templates'), findsOneWidget);
+      expect(find.widgetWithText(ShellControl, 'Partners'), findsNothing);
+      expect(find.widgetWithText(ShellControl, 'Templates'), findsOneWidget);
     });
 
     testWidgets('filters keep keyboard focus and spoken labels at 200% text',

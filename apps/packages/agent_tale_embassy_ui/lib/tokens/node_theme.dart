@@ -1,9 +1,19 @@
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
+/// Agent Tale's palette with the fonts this package bundles.
 class NodeDesign extends StatelessWidget {
-  const NodeDesign({super.key, required this.child});
+  const NodeDesign({super.key, required this.child}) : shell = false;
+
+  /// For widgets on the shell (side menu, Dungeon Master panel): the content
+  /// tokens read the shell colours, as in Agent Tale's own ShellScope.
+  const NodeDesign.shell({super.key, required this.child}) : shell = true;
+
   final Widget child;
+  final bool shell;
+
+  // One built theme per palette instance.
+  static final _shellThemes = Expando<ThemeData>('nodeShellTheme');
 
   static const _family = 'packages/agent_tale_embassy_ui/Hanken';
   static const _fallback = ['packages/agent_tale_embassy_ui/HankenExt'];
@@ -23,30 +33,11 @@ class NodeDesign extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final c = theme.brightness == Brightness.light
-        ? context.colors.copyWith(
-            bg: const Color(0xfff6f2e9),
-            surface: const Color(0xfffbf8f0),
-            card: const Color(0xfffbf8f0),
-            card2: const Color(0xfff0eadd),
-            elevated: const Color(0xfffdfaf3),
-            hairline: const Color(0xffded8ca),
-            border: const Color(0xffd8d0be),
-            border2: const Color(0xffc2b8a3),
-            borderStrong: const Color(0xff8f8470),
-            primary: const Color(0xffb23322),
-            primaryHover: const Color(0xff972a1d),
-            primaryText: const Color(0xffa22d1e),
-            onPrimary: Colors.white,
-            focusRing: const Color(0xffb23322),
-            gold: const Color(0xffb23322),
-            textH: const Color(0xff251f19),
-            textB: const Color(0xff40392f),
-            textM: const Color(0xff706758),
-            shadow: const Color(0x14251f19),
-          )
-        : context.colors;
+    final base = context.colors;
+    final theme = shell
+        ? _shellThemes[base] ??= themeFor(base.shellScoped)
+        : Theme.of(context);
+    final c = shell ? theme.extension<AppColors>()! : base;
     final type = theme.textTheme.apply(
       fontFamily: _family,
       fontFamilyFallback: _fallback,
