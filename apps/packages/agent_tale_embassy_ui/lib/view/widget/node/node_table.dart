@@ -560,15 +560,16 @@ class NodeSelect extends StatelessWidget {
   final bool compact;
 
   @override
-  Widget build(BuildContext context) => NodeFieldFrame(
-        height: compact ? kNodeFieldHeightCompact : kNodeFieldHeight,
-        child: AppDropdown<String>(
-          label: label,
-          value: value,
-          items: items,
-          fieldStyle: AppFieldStyle.bare,
-          onChanged: onChanged == null ? null : (v) => onChanged!(v ?? ''),
+  Widget build(BuildContext context) => AppDropdown<String>(
+        label: label,
+        value: value,
+        items: items,
+        fieldStyle: AppFieldStyle.bare,
+        frameBuilder: (_, select) => NodeFieldFrame(
+          height: compact ? kNodeFieldHeightCompact : kNodeFieldHeight,
+          child: select,
         ),
+        onChanged: onChanged == null ? null : (v) => onChanged!(v ?? ''),
       );
 }
 

@@ -1080,7 +1080,6 @@ class NodeAgreementInspectorCard extends StatelessWidget {
               if (onOpenFullDetail != null)
                 TextLinkButton(
                   label: l.embassyAgrOpenFullDetail,
-                  icon: LineIconGlyph.arrowRight,
                   onPressed: onOpenFullDetail,
                 ),
             ],
