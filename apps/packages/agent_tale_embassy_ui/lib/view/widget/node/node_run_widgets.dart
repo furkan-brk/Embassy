@@ -204,7 +204,7 @@ class NodeRunLiveProgress extends StatelessWidget {
                         ),
                       if ((e.refs['tool'] ?? '').isNotEmpty) e.refs['tool']!,
                       if ((e.refs['status'] ?? '').isNotEmpty)
-                        e.refs['status']!,
+                        nodeRunStateLabel(context, e.refs['status']!),
                       if (e.ts != null) nodeDate(context, e.ts),
                     ].join(' · '),
                   ),

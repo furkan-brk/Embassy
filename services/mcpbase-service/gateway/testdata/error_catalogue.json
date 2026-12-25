@@ -234,10 +234,10 @@
   {
     "code": "LLM_UNREACHABLE",
     "http_status": 503,
-    "message_en": "LLM runtime is unreachable.",
-    "next_step_en": "Check Ollama at Settings \u003e LLM.",
-    "message_tr": "Yerel LLM çalışma zamanına ulaşılamıyor.",
-    "next_step_tr": "Ayarlar \u003e LLM bölümünden Ollama durumunu kontrol edin."
+    "message_en": "The local model did not respond.",
+    "next_step_en": "It may be stopped or out of memory. Check Settings \u003e LLM.",
+    "message_tr": "Yerel model yanıt vermedi.",
+    "next_step_tr": "Model kapalı olabilir veya bellek yetmemiş olabilir. Ayarlar \u003e LLM bölümünden durumu kontrol edin."
   },
   {
     "code": "METHOD_NOT_ALLOWED",

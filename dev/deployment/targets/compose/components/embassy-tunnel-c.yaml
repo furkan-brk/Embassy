@@ -1,0 +1,18 @@
+# Cloudflare tunnel connector for node C (prod demo). Publishes the
+# node's dashboard API from the
+# docker network, so no host port has to be opened. The directory holds the
+# locally-managed tunnel's config.yml and credentials JSON (never committed):
+#   cloudflared tunnel create embassy-node-c
+#   dev/embassy/cloudflared/node-c.example.yml -> $EMBASSY_C_TUNNEL_DIR/config.yml
+service:
+  image: cloudflare/cloudflared:${CLOUDFLARED_VERSION:-2026.12.2}
+  container_name: embassy_tunnel_c
+  command: ["tunnel", "--no-autoupdate", "--config", "/etc/cloudflared/config.yml", "run"]
+  volumes:
+  - ${EMBASSY_C_TUNNEL_DIR:?set EMBASSY_C_TUNNEL_DIR}:/etc/cloudflared:ro
+  depends_on:
+    embassy-node-c:
+      condition: service_healthy
+  networks:
+    peer-net: {}
+  restart: unless-stopped

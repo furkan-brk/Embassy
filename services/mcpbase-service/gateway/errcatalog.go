@@ -242,10 +242,10 @@ var defaultCatalog = map[string]CatalogEntry{
 	ErrCodeLLMUnreachable: {
 		Code:       ErrCodeLLMUnreachable,
 		HTTPStatus: http.StatusServiceUnavailable,
-		MessageEN:  "LLM runtime is unreachable.",
-		NextStepEN: "Check Ollama at Settings > LLM.",
-		MessageTR:  "Yerel LLM çalışma zamanına ulaşılamıyor.",
-		NextStepTR: "Ayarlar > LLM bölümünden Ollama durumunu kontrol edin.",
+		MessageEN:  "The local model did not respond.",
+		NextStepEN: "It may be stopped or out of memory. Check Settings > LLM.",
+		MessageTR:  "Yerel model yanıt vermedi.",
+		NextStepTR: "Model kapalı olabilir veya bellek yetmemiş olabilir. Ayarlar > LLM bölümünden durumu kontrol edin.",
 	},
 	ErrCodeSSRFBlocked: {
 		Code:       ErrCodeSSRFBlocked,

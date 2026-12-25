@@ -476,6 +476,34 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('a dry run shows its report to an Officer', (t) async {
+    const summary = '{"sku":"SKU-403","onerilen":70}';
+    var asked = false;
+    await pump(
+      t,
+      const NodeRunDetailScreen(id: 'dry-1'),
+      (r) async {
+        final full = r.url.path == '/api/v1/approvals/dry-1';
+        asked = asked || full;
+        return j(
+          run('dry-1', state: 'dry_run')
+            ..['lastError'] = 'repaired output on retry 1'
+            ..['format'] = 'json'
+            ..['summary'] = full ? summary : '',
+        );
+      },
+      roles: {NodeRole.officer},
+      locale: const Locale('tr'),
+    );
+    expect(asked, isTrue);
+    expect(
+      find.textContaining(RegExp('deneme raporu', caseSensitive: false)),
+      findsOneWidget,
+    );
+    expect(find.text('Onerilen'), findsOneWidget);
+    expect(find.textContaining('repaired output'), findsNothing);
+  });
+
   test('runs route reads the assignment filter', () {
     expect(isRunEvent(const NodeEvent(id: '1', type: 'run.finished')), isTrue);
     expect(

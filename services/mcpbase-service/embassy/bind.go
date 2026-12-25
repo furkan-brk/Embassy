@@ -249,11 +249,19 @@ func (r *Runner) BindAgent(ctx context.Context, src BindSource, req BindRequest)
 	if err != nil {
 		return BindResult{}, err
 	}
-	id := localIDBase
-	for _, a := range assignments {
+	// A binding whose dry run never passed is replaced, so trying again does
+	// not leave a second task for the same agreement.
+	id, replace := localIDBase, -1
+	for i, a := range assignments {
 		if a.ID >= id {
 			id = a.ID + 1
 		}
+		if a.Local && !a.Enabled && a.DryRunUID == "" && a.AgreementID == bc.AgreementID {
+			replace = i
+		}
+	}
+	if replace >= 0 {
+		id = assignments[replace].ID
 	}
 	title := strings.TrimSpace(req.Title)
 	if title == "" {
@@ -265,7 +273,12 @@ func (r *Runner) BindAgent(ctx context.Context, src BindSource, req BindRequest)
 		PromptHash: promptHash, Format: bc.Format, OutputSchema: bc.Schema, CSV: bc.CSV,
 		Egress: bc.Egress, CloudLLM: bc.CloudLLM, TemplateHash: bc.TemplateHash, UpdatedAt: r.now(),
 	}
-	if err := r.store.SaveAssignments(append(assignments, a)); err != nil {
+	if replace >= 0 {
+		assignments[replace] = a
+	} else {
+		assignments = append(assignments, a)
+	}
+	if err := r.store.SaveAssignments(assignments); err != nil {
 		return BindResult{}, err
 	}
 	r.audit(ctx, "AGENT_BOUND", map[string]string{"assignment_id": fmt.Sprint(a.ID), "agreement_id": a.AgreementID, "prompt_hash": promptHash})
