@@ -1716,4 +1716,120 @@ void main() {
       },
     );
   });
+
+  group('inspector card layout', () {
+    Future<void> pumpCard(
+      WidgetTester t, {
+      required double width,
+      double scale = 1,
+      String role = 'provider',
+      String status = 'proposed',
+    }) async {
+      t.view.physicalSize = Size(width, 1600);
+      t.view.devicePixelRatio = 1;
+      t.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(t.view.reset);
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await t.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: NodeDesign(
+            child: Scaffold(
+              body: SingleChildScrollView(
+                child: NodeAgreementInspectorCard(
+                  agreement: NodeAgreement(
+                    id: _agreementId,
+                    localRole: role,
+                    status: status,
+                    requester: '0x1111111111111111111111111111111111111111',
+                    requesterName: 'Kuzey Logistics Warehousing and Transport',
+                    provider: '0x2222222222222222222222222222222222222222',
+                    providerName: 'NovaRetail Stores and Distribution Inc.',
+                    templateName: 'Weekly stock replenishment report',
+                    templateHash: '0x3a21${'0' * 56}f020',
+                    termsHash: '0xad5b${'0' * 56}1b4e',
+                    validUntil: DateTime(2027, 1, 20),
+                    proposedAt: DateTime(2026, 12, 20),
+                    maxRuns: 8,
+                    proposeTx: '0xe4dd${'0' * 56}0a7d',
+                    decisionTx:
+                        status == 'active' ? '0x5e3c${'0' * 56}7c42' : '',
+                  ),
+                  localNodeLabel: 'NovaRetail panel',
+                  isOfficer: true,
+                  onReviewIncoming: () {},
+                  onCancelMutual: () {},
+                  onWithdraw: () {},
+                  onOpenFullDetail: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+    }
+
+    for (final (width, scale) in [
+      (420.0, 1.0),
+      (360.0, 1.0),
+      (360.0, 1.3),
+      (768.0, 1.0),
+    ]) {
+      testWidgets('one left and one right edge at $width x$scale', (t) async {
+        await pumpCard(t, width: width, scale: scale);
+
+        // The proposal hash also names its timeline event, further down.
+        final tx = find.text('0xe4dd…0a7d').first;
+        final hashes = [find.text('0x3a21…f020'), find.text('0xad5b…1b4e')];
+        for (final h in hashes) {
+          // SelectableText keeps 3px for the caret after its last glyph.
+          expect(t.getRect(h).right - 3, closeTo(t.getRect(tx).right, 0.6));
+        }
+
+        final icons = [
+          for (final e in find
+              .byWidgetPredicate(
+                (w) =>
+                    w is LineIcon &&
+                    (w.glyph == LineIconGlyph.externalLink ||
+                        w.glyph == LineIconGlyph.copy),
+              )
+              .evaluate())
+            t.getCenter(find.byWidget(e.widget)).dx,
+        ];
+        expect(icons, hasLength(4));
+        for (final x in icons) {
+          expect(x, closeTo(icons.first, 0.6));
+        }
+
+        final left = t.getRect(find.text('ON MONAD')).left;
+        for (final label in [
+          'Proposer',
+          'templateHash',
+          'termsHash',
+          'Full details & agent binding',
+        ]) {
+          expect(
+            t.getRect(find.text(label)).left,
+            closeTo(left, 0.6),
+            reason: label,
+          );
+        }
+        final right = t.getRect(find.text('0 / 8 used')).right;
+        expect(t.getRect(find.text('12-20')).right, closeTo(right, 0.6));
+        expect(find.text('Review & decide'), findsOneWidget);
+      });
+    }
+
+    testWidgets('an active agreement keeps both transactions', (t) async {
+      await pumpCard(t, width: 360, role: 'requester', status: 'active');
+      expect(find.byType(NodeAgreementTxLink), findsNWidgets(2));
+      expect(find.byType(NodeHashCopyRow), findsNWidgets(2));
+      expect(find.text('Cancel by mutual consent'), findsOneWidget);
+    });
+  });
 }

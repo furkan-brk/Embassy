@@ -2,6 +2,8 @@
 // Fig 20 table & inspector card, conditions editor, propose review checks,
 // and the signed Officer decision (the node returns typed data, the wallet
 // signs it here).
+import 'dart:math' as math;
+
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -197,8 +199,12 @@ class NodeAgreementLifecycleBar extends StatelessWidget {
 /// A transaction hash that opens in Monad Explorer. On a chain the explorer does
 /// not know (local Hardhat) it stays plain text.
 class NodeAgreementTxLink extends StatelessWidget {
-  const NodeAgreementTxLink({super.key, required this.txHash});
+  const NodeAgreementTxLink({super.key, required this.txHash, this.iconSlot});
   final String txHash;
+
+  /// Width reserved for the icon at the end of the row, so hashes stacked in a
+  /// column end on one line. Null keeps the small icon right after the text.
+  final double? iconSlot;
 
   Future<void> _open(BuildContext context) async {
     final url = monadExplorerTxUrl(txHash);
@@ -213,8 +219,18 @@ class NodeAgreementTxLink extends StatelessWidget {
     final c = context.colors;
     final l = context.l10n;
     final label = shortAddress(txHash);
+    final slot = iconSlot;
     if (!NodeNames.of(context).hasExplorer) {
-      return SelectableText(txHash, style: context.type.monoSmall);
+      final plain = SelectableText(
+        txHash,
+        textAlign: slot == null ? null : TextAlign.end,
+        style: context.type.monoSmall,
+      );
+      if (slot == null) return plain;
+      return Padding(
+        padding: EdgeInsets.only(right: slot + _selectableGap),
+        child: plain,
+      );
     }
     return Tooltip(
       message: l.embassyAgrOpenExplorerTooltip,
@@ -237,13 +253,29 @@ class NodeAgreementTxLink extends StatelessWidget {
               ),
             ),
             const Gap(AppSpacing.x4),
-            LineIcon(LineIconGlyph.externalLink, size: 12, color: c.textM),
+            if (slot == null)
+              LineIcon(LineIconGlyph.externalLink, size: 12, color: c.textM)
+            else
+              SizedBox.square(
+                dimension: slot,
+                child: Center(
+                  child: LineIcon(
+                    LineIconGlyph.externalLink,
+                    size: AppIconButtonSize.sm.icon,
+                    color: c.textM,
+                  ),
+                ),
+              ),
           ],
         ),
       ),
     );
   }
 }
+
+/// [SelectableText] keeps 3px after its text for the caret; with this gap it
+/// ends where a plain text followed by [AppSpacing.x4] does.
+const _selectableGap = AppSpacing.x1;
 
 /// Displays a short hash alongside a copy-to-clipboard button.
 class NodeHashCopyRow extends StatelessWidget {
@@ -269,30 +301,64 @@ class NodeHashCopyRow extends StatelessWidget {
     final c = context.colors;
     final l = context.l10n;
     final display = hash.isEmpty ? '—' : shortAddress(hash);
-    return Row(
-      children: [
-        Text(label, style: context.type.small),
-        const Spacer(),
-        Flexible(
-          child: SelectableText(
-            display,
-            maxLines: 1,
-            style: context.type.monoSmall.copyWith(color: c.textH),
+    return _InspectorRow(
+      label: label,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: SelectableText(
+              display,
+              maxLines: 1,
+              style: context.type.monoSmall.copyWith(color: c.textH),
+            ),
           ),
-        ),
-        if (hash.isNotEmpty) ...[
-          const Gap(AppSpacing.x4),
-          AppIconButton(
-            icon: LineIconGlyph.copy,
-            size: AppIconButtonSize.sm,
-            tooltip: l.embassyAgrCopyHashTooltip,
-            onPressed: () => _copy(context),
-          ),
+          const Gap(_selectableGap),
+          if (hash.isEmpty)
+            Gap(AppIconButtonSize.sm.box)
+          else
+            AppIconButton(
+              icon: LineIconGlyph.copy,
+              size: AppIconButtonSize.sm,
+              tooltip: l.embassyAgrCopyHashTooltip,
+              onPressed: () => _copy(context),
+            ),
         ],
-      ],
+      ),
     );
   }
 }
+
+/// One label/value line of the inspector card: the label on the left edge, the
+/// value on the right one, every line at least as tall as its icon button.
+class _InspectorRow extends StatelessWidget {
+  const _InspectorRow({required this.label, required this.child});
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+        constraints: BoxConstraints(minHeight: AppIconButtonSize.sm.box),
+        child: Row(
+          children: [
+            Text(label, style: context.type.small),
+            const Gap(AppSpacing.x12),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerRight,
+                heightFactor: 1,
+                child: child,
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+/// Height of one line of [style] at the current text scale.
+double _lineHeight(BuildContext context, TextStyle style) =>
+    MediaQuery.textScalerOf(context).scale(style.fontSize!) *
+    (style.height ?? 1);
 
 /// Fig 20 Agreements table card (header with count + compact status dropdown,
 /// 6-column table on desktop/tablet, responsive stacked cards on mobile).
@@ -786,30 +852,31 @@ class NodeAgreementInspectorCard extends StatelessWidget {
   final VoidCallback? onWithdraw;
   final VoidCallback? onOpenFullDetail;
 
-  Widget _metaRow(BuildContext context, String label, String value) {
-    final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.x10),
-      child: Row(
-        children: [
-          Text(label, style: context.type.small),
-          const Gap(AppSpacing.x12),
-          Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: context.text.bodyMedium!.copyWith(
-                color: c.textH,
-                fontWeight: FontWeight.w600,
-              ),
+  Widget _metaRow(BuildContext context, String label, String value) =>
+      _InspectorRow(
+        label: label,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.x2),
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: context.text.bodyMedium!.copyWith(
+              color: context.colors.textH,
+              fontWeight: FontWeight.w600,
             ),
           ),
-        ],
-      ),
-    );
-  }
+        ),
+      );
+
+  Widget _txRow(String label, String txHash) => _InspectorRow(
+        label: label,
+        child: NodeAgreementTxLink(
+          txHash: txHash,
+          iconSlot: AppIconButtonSize.sm.box,
+        ),
+      );
 
   List<_TimelineItem> _timelineItems(BuildContext context) {
     final l = context.l10n;
@@ -916,7 +983,43 @@ class NodeAgreementInspectorCard extends StatelessWidget {
           );
     final timeline = _timelineItems(context);
 
+    final actions = <Widget>[
+      if (isOfficer &&
+          a.isProvider &&
+          a.chainProposed &&
+          onReviewIncoming != null)
+        PrimaryButton(
+          label: l.embassyAgrReviewDecide,
+          size: AppButtonSize.compact,
+          onPressed: onReviewIncoming,
+        ),
+      if (isOfficer && a.canRequestCancel && onCancelMutual != null)
+        SecondaryButton(
+          label: l.embassyAgrCancelMutual,
+          color: c.error,
+          size: AppButtonSize.compact,
+          isLoading: busyAction == 'request_cancellation',
+          onPressed: busyAction.isEmpty ? onCancelMutual : null,
+        ),
+      if (isOfficer && a.canWithdraw && onWithdraw != null)
+        SecondaryButton(
+          label: l.embassyAgrWithdraw,
+          size: AppButtonSize.compact,
+          isLoading: busyAction == 'withdraw',
+          onPressed: busyAction.isEmpty ? onWithdraw : null,
+        ),
+    ];
+
     final headingTitle = '${nodeAgreementShortId(a.id)} · $tplName';
+    final headingStyle = context.text.titleMedium!.copyWith(
+      color: c.textH,
+      fontWeight: FontWeight.w700,
+    );
+    // Centres the title's first line on the button beside it.
+    final headingInset = math.max(
+      0.0,
+      (AppIconButtonSize.sm.box - _lineHeight(context, headingStyle)) / 2,
+    );
 
     return NodePanel(
       child: Column(
@@ -926,24 +1029,23 @@ class NodeAgreementInspectorCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Text(
-                  headingTitle,
-                  style: context.text.titleMedium!.copyWith(
-                    color: c.textH,
-                    fontWeight: FontWeight.w700,
-                  ),
+                child: Padding(
+                  padding: EdgeInsets.only(top: headingInset),
+                  child: Text(headingTitle, style: headingStyle),
                 ),
               ),
-              if (onOpenFullDetail != null)
+              if (onOpenFullDetail != null) ...[
+                const Gap(AppSpacing.x8),
                 AppIconButton(
                   icon: LineIconGlyph.externalLink,
                   size: AppIconButtonSize.sm,
                   tooltip: l.embassyAgrOpenFullDetail,
                   onPressed: onOpenFullDetail,
                 ),
+              ],
             ],
           ),
-          const Gap(AppSpacing.x16),
+          const Gap(AppSpacing.x12),
           _metaRow(context, l.embassyAgrProposer, requesterBase),
           _metaRow(context, l.embassyAgrProviderLabel, providerBase),
           _metaRow(
@@ -958,67 +1060,29 @@ class NodeAgreementInspectorCard extends StatelessWidget {
             l.embassyAgrSignMaxRuns,
             l.embassyAgrMaxRunsUsed(a.maxRuns, a.runsConfirmed),
           ),
+          const Gap(AppSpacing.x12),
+          Divider(height: 1, color: c.hairline),
+          const Gap(AppSpacing.x16),
+          Text(l.embassyAgrOnMonad, style: context.type.monoCaps),
           const Gap(AppSpacing.x8),
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.x14),
-            decoration: BoxDecoration(
-              color: c.bg,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: c.hairline),
+          if (a.proposeTx.isNotEmpty)
+            _txRow(l.embassyAgrTxProposed, a.proposeTx),
+          if (a.decisionTx.isNotEmpty)
+            _txRow(
+              a.effectiveStatus == 'rejected'
+                  ? l.embassyAgrTxDecision
+                  : l.embassyAgrTxAccepted,
+              a.decisionTx,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(l.embassyAgrOnMonad, style: context.type.monoCaps),
-                const Gap(AppSpacing.x10),
-                if (a.proposeTx.isNotEmpty) ...[
-                  Row(
-                    children: [
-                      Text(l.embassyAgrTxProposed, style: context.type.small),
-                      const Spacer(),
-                      Flexible(child: NodeAgreementTxLink(txHash: a.proposeTx)),
-                    ],
-                  ),
-                  const Gap(AppSpacing.x8),
-                ],
-                if (a.decisionTx.isNotEmpty) ...[
-                  Row(
-                    children: [
-                      Text(
-                        a.effectiveStatus == 'rejected'
-                            ? l.embassyAgrTxDecision
-                            : l.embassyAgrTxAccepted,
-                        style: context.type.small,
-                      ),
-                      const Spacer(),
-                      Flexible(
-                        child: NodeAgreementTxLink(txHash: a.decisionTx),
-                      ),
-                    ],
-                  ),
-                  const Gap(AppSpacing.x8),
-                ],
-                if (a.cancelTx.isNotEmpty) ...[
-                  Row(
-                    children: [
-                      Text(l.embassyAgrTxCancelled, style: context.type.small),
-                      const Spacer(),
-                      Flexible(child: NodeAgreementTxLink(txHash: a.cancelTx)),
-                    ],
-                  ),
-                  const Gap(AppSpacing.x8),
-                ],
-                NodeHashCopyRow(
-                  label: l.embassyAgrTemplateHash,
-                  hash: a.templateHash,
-                ),
-                const Gap(AppSpacing.x6),
-                NodeHashCopyRow(
-                  label: l.embassyAgrTermsHashCode,
-                  hash: a.termsHash,
-                ),
-              ],
-            ),
+          if (a.cancelTx.isNotEmpty)
+            _txRow(l.embassyAgrTxCancelled, a.cancelTx),
+          NodeHashCopyRow(
+            label: l.embassyAgrTemplateHash,
+            hash: a.templateHash,
+          ),
+          NodeHashCopyRow(
+            label: l.embassyAgrTermsHashCode,
+            hash: a.termsHash,
           ),
           if (a.hasTermsMismatch) ...[
             const Gap(AppSpacing.x12),
@@ -1039,6 +1103,8 @@ class NodeAgreementInspectorCard extends StatelessWidget {
               tone: NoteTone.warn,
             ),
           ],
+          const Gap(AppSpacing.x12),
+          Divider(height: 1, color: c.hairline),
           const Gap(AppSpacing.x16),
           if (timeline.isEmpty)
             Text(l.embassyAgrTimelineEmpty, style: context.type.small)
@@ -1053,43 +1119,23 @@ class NodeAgreementInspectorCard extends StatelessWidget {
                   ),
               ],
             ),
-          const Gap(AppSpacing.x16),
-          Wrap(
-            spacing: AppSpacing.x10,
-            runSpacing: AppSpacing.x8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (isOfficer &&
-                  a.isProvider &&
-                  a.chainProposed &&
-                  onReviewIncoming != null)
-                PrimaryButton(
-                  label: l.embassyAgrReviewDecide,
-                  size: AppButtonSize.compact,
-                  onPressed: onReviewIncoming,
-                ),
-              if (isOfficer && a.canRequestCancel && onCancelMutual != null)
-                SecondaryButton(
-                  label: l.embassyAgrCancelMutual,
-                  color: c.error,
-                  size: AppButtonSize.compact,
-                  isLoading: busyAction == 'request_cancellation',
-                  onPressed: busyAction.isEmpty ? onCancelMutual : null,
-                ),
-              if (isOfficer && a.canWithdraw && onWithdraw != null)
-                SecondaryButton(
-                  label: l.embassyAgrWithdraw,
-                  size: AppButtonSize.compact,
-                  isLoading: busyAction == 'withdraw',
-                  onPressed: busyAction.isEmpty ? onWithdraw : null,
-                ),
-              if (onOpenFullDetail != null)
-                TextLinkButton(
-                  label: l.embassyAgrOpenFullDetail,
-                  onPressed: onOpenFullDetail,
-                ),
-            ],
-          ),
+          if (actions.isNotEmpty) ...[
+            const Gap(AppSpacing.x16),
+            Wrap(
+              spacing: AppSpacing.x10,
+              runSpacing: AppSpacing.x8,
+              children: actions,
+            ),
+          ],
+          if (onOpenFullDetail != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextLinkButton(
+                label: l.embassyAgrOpenFullDetail,
+                flush: true,
+                onPressed: onOpenFullDetail,
+              ),
+            ),
         ],
       ),
     );
@@ -1125,13 +1171,22 @@ class _TimelineRow extends StatelessWidget {
       _TimelineTone.warn => (LineIconGlyph.alertCircle, c.warning),
       _TimelineTone.error => (LineIconGlyph.alert, c.error),
     };
+    final titleStyle = context.text.bodyMedium!.copyWith(
+      color: c.textH,
+      fontWeight: FontWeight.w600,
+    );
+    // The icon and the date centre on the title's first line.
+    final line = _lineHeight(context, titleStyle);
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Column(
             children: [
-              LineIcon(glyph, size: 17, color: color),
+              SizedBox(
+                height: line,
+                child: Center(child: LineIcon(glyph, size: 17, color: color)),
+              ),
               if (hasNext)
                 Expanded(
                   child: Container(
@@ -1155,10 +1210,7 @@ class _TimelineRow extends StatelessWidget {
                       children: [
                         Text(
                           item.title,
-                          style: context.text.bodyMedium!.copyWith(
-                            color: c.textH,
-                            fontWeight: FontWeight.w600,
-                          ),
+                          style: titleStyle,
                         ),
                         if (item.subtitle.isNotEmpty) ...[
                           const Gap(AppSpacing.x2),
@@ -1171,7 +1223,13 @@ class _TimelineRow extends StatelessWidget {
                     ),
                   ),
                   const Gap(AppSpacing.x8),
-                  Text(item.dateLabel, style: context.type.monoSmall),
+                  SizedBox(
+                    height: line,
+                    child: Center(
+                      child:
+                          Text(item.dateLabel, style: context.type.monoSmall),
+                    ),
+                  ),
                 ],
               ),
             ),
