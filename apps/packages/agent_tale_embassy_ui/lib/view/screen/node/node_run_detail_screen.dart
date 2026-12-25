@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 
 import '../../../model/node/node_models.dart';
 import '../../../model/node/node_run_models.dart';
+import '../../../service/node/node_api_approvals.dart';
 import '../../../service/node/node_api_runs.dart';
 import '../../../service/node/node_event_stream.dart';
 import '../../widget/node/embassy_error_note.dart';
@@ -33,6 +34,9 @@ class NodeRunDetailScreen extends StatefulWidget {
 
 class _NodeRunDetailScreenState extends State<NodeRunDetailScreen> {
   NodeRun? _run;
+
+  /// The dry run with its report text. Only Officers may read report content.
+  NodeRun? _dryReport;
   NodeError? _error;
   final List<NodeEvent> _liveEvents = [];
   NodeLiveRefresher? _live;
@@ -70,10 +74,19 @@ class _NodeRunDetailScreenState extends State<NodeRunDetailScreen> {
   }
 
   Future<void> _load() async {
-    final r = await NodeScope.of(context).session.api.run(widget.id);
+    final session = NodeScope.of(context).session;
+    final r = await session.api.run(widget.id);
+    NodeRun? dry;
+    if ((r.data?.dryRun ?? false) &&
+        !r.data!.running &&
+        !r.data!.failed &&
+        session.has(NodeRole.officer)) {
+      dry = (await session.api.approval(widget.id)).data;
+    }
     if (!mounted) return;
     setState(() {
       if (r.ok) _run = r.data;
+      _dryReport = dry;
       _error = r.error;
     });
     _poll?.cancel();
@@ -120,15 +133,19 @@ class _NodeRunDetailScreenState extends State<NodeRunDetailScreen> {
       label: embassyText(context, 'Raporun yolu', 'Report path'),
       child: DeliveryPath(steps: steps),
     );
-    final report = r.summary.isEmpty
+    final content = r.summary.isEmpty ? _dryReport?.summary ?? '' : r.summary;
+    final format = r.format.isEmpty ? _dryReport?.format ?? '' : r.format;
+    final report = content.isEmpty
         ? null
         : ModuleSection(
-            label: embassyText(context, 'Rapor', 'Report'),
-            child: ReportDocument.parse(r.summary, r.format) == null
-                ? SelectableText(r.summary)
+            label: r.dryRun
+                ? embassyText(context, 'Deneme raporu', 'Dry-run report')
+                : embassyText(context, 'Rapor', 'Report'),
+            child: ReportDocument.parse(content, format) == null
+                ? SelectableText(content)
                 : NodeReportView(
-                    content: r.summary,
-                    format: r.format,
+                    content: content,
+                    format: format,
                     readableNames: true,
                   ),
           );
@@ -144,8 +161,28 @@ class _NodeRunDetailScreenState extends State<NodeRunDetailScreen> {
             actions: [NodeRunStatePill(r)],
           ),
           if (_error != null) EmbassyErrorNote(_error!),
+          // On a run that did not fail this is a note, such as a repaired output.
           if (r.lastError.isNotEmpty)
-            InlineNote(r.lastError, tone: NoteTone.error),
+            r.lastError.startsWith('repaired output')
+                ? InlineNote(
+                    embassyText(
+                      context,
+                      'Model ilk yanıtı bir kez düzeltti; rapor kurallara uygun.',
+                      'The model corrected its first answer once; the report passes the rules.',
+                    ),
+                  )
+                : InlineNote(
+                    r.lastError,
+                    tone: r.failed ? NoteTone.error : NoteTone.warn,
+                  ),
+          if (r.dryRun && !r.running && !r.failed && content.isEmpty)
+            InlineNote(
+              embassyText(
+                context,
+                'Rapor içeriğini yalnız Yetkili görebilir.',
+                'Only an Officer can see the report content.',
+              ),
+            ),
           for (final v in r.violations)
             InlineNote(
               l.embassyRunViolation(v.kind, v.path),

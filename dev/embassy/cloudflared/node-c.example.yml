@@ -1,0 +1,18 @@
+# config.yml for the embassy-node-c tunnel container (host A = VDS).
+# Copy to $EMBASSY_C_TUNNEL_DIR/config.yml next to <tunnel-id>.json.
+tunnel: <tunnel-id>
+credentials-file: /etc/cloudflared/<tunnel-id>.json
+ingress:
+  # Node C dashboard API + standalone panel (TLS from the dev CA).
+  - hostname: node-c.agenttale.com.tr
+    service: https://embassy-node-c:8443
+    originRequest:
+      noTLSVerify: true
+  # Blob endpoint (registered as https://blob-c.agenttale.com.tr): peers fetch
+  # sealed job content from /v1/blobs/*; Cloudflare's public certificate is fine,
+  # the peer HTTP client trusts the system roots plus the dev CA.
+  - hostname: blob-c.agenttale.com.tr
+    service: https://embassy-node-c:8098
+    originRequest:
+      noTLSVerify: true
+  - service: http_status:404

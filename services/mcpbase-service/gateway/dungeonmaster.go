@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"net/http"
 	"slices"
 	"strconv"
@@ -346,6 +347,7 @@ func (dr *DashboardRouter) dungeonMasterTurn(w http.ResponseWriter, r *http.Requ
 	for attempt := 0; attempt < 2 && !ok; attempt++ {
 		raw, err := dr.assistant.Complete(turnCtx, system, prompt)
 		if err != nil {
+			log.Printf("dungeon master: model call failed: %v", err)
 			WriteCatalogError(w, r, ErrCodeLLMUnreachable)
 			return
 		}

@@ -1587,7 +1587,7 @@ AUTH_FAILED             401   Authentication failed.                            
 WALLET_BLOCKED          429   Too many attempts.                                Try again in 15 minutes.
 ROLE_MISSING            403   This wallet has no role on this node.             Ask the Administrator.
 RPC_UNREACHABLE         503   Blockchain RPC is unreachable.                    Check RPC URL in Settings.
-LLM_UNREACHABLE         503   LLM runtime is unreachable.                       Check Ollama at Settings > LLM.
+LLM_UNREACHABLE         503   The local model did not respond.                  Stopped or out of memory; check Settings > LLM.
 SSRF_BLOCKED            400   Target address is not allow-listed.               Add the range in Settings.
 SPEC_PARSE              422   Specification could not be parsed (line N).       Fix the spec and re-import.
 PEER_UNTRUSTED          409   Peer is not trusted.                              Pair the peer first.

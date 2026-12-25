@@ -347,10 +347,10 @@ class EmbassyErrorCatalogue {
     codeLlmUnreachable: EmbassyErrorEntry(
       code: codeLlmUnreachable,
       httpStatus: 503,
-      messageEn: 'LLM runtime is unreachable.',
-      nextStepEn: 'Check Ollama at Settings > LLM.',
-      messageTr: 'Yerel LLM çalışma zamanına ulaşılamıyor.',
-      nextStepTr: 'Ayarlar > LLM bölümünden Ollama durumunu kontrol edin.',
+      messageEn: 'The local model did not respond.',
+      nextStepEn: 'It may be stopped or out of memory. Check Settings > LLM.',
+      messageTr: 'Yerel model yanıt vermedi.',
+      nextStepTr: 'Model kapalı olabilir veya bellek yetmemiş olabilir. Ayarlar > LLM bölümünden durumu kontrol edin.',
     ),
     codeNotFound: EmbassyErrorEntry(
       code: codeNotFound,

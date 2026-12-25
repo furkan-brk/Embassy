@@ -5,11 +5,14 @@
 // - Image 3: "Review incoming agreement" Provider Officer decision modal with
 //   local hash verification, feasibility warnings, TERMS_MISMATCH safety lock,
 //   a reject and a change-request step, and EIP-712 signing.
+import 'dart:async';
+
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../../model/node/node_fed_models.dart';
 import '../../../model/node/node_models.dart';
+import '../../../model/node/node_typed_data.dart';
 import '../../../service/node/node_api_fed.dart';
 import '../../../service/node/node_session.dart';
 import '../../../service/node/node_wallet.dart';
@@ -20,6 +23,7 @@ import 'node_design.dart';
 import 'node_expandable_section.dart';
 import 'node_role_labels.dart';
 import 'node_scope.dart';
+import 'sign_summary_sheet.dart';
 
 /// Parses `YYYY-MM-DD` into Unix seconds at 23:59:59 UTC of that calendar day.
 /// Returns null if the string is malformed or not a real calendar date.
@@ -1544,8 +1548,15 @@ class _NodeReviewIncomingContentState extends State<NodeReviewIncomingContent> {
   String _busy = '';
   NodeError? _error;
 
+  /// The decision waiting for its signature; shown over [_step], which keeps
+  /// its fields for the way back.
+  ({NodeTypedData data, Completer<String?> result})? _signing;
+
   @override
   void dispose() {
+    // Closed while signing: nothing is sent.
+    final result = _signing?.result;
+    if (result != null && !result.isCompleted) result.complete(null);
     _reason.dispose();
     _reasonFocus.dispose();
     _changeRuns.dispose();
@@ -1581,12 +1592,29 @@ class _NodeReviewIncomingContentState extends State<NodeReviewIncomingContent> {
       reason: reason,
       change: change,
       onError: (e) => _error = e,
+      sign: _signHere,
     );
     if (!mounted) return;
-    setState(() => _busy = '');
     if (updated != null) {
+      // The signing step stays up while the dialog closes.
       widget.onDecided(updated);
+      return;
     }
+    setState(() {
+      _busy = '';
+      _signing = null;
+    });
+  }
+
+  /// Shows the signature review in this dialog; null when the user goes back.
+  Future<String?> _signHere(NodeTypedData data) {
+    final result = Completer<String?>();
+    setState(() => _signing = (data: data, result: result));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // The buttons sit at the end of the scroll; the review starts at the top.
+      if (mounted) Scrollable.maybeOf(context)?.position.jumpTo(0);
+    });
+    return result.future;
   }
 
   void _openReject() {
@@ -1764,6 +1792,23 @@ class _NodeReviewIncomingContentState extends State<NodeReviewIncomingContent> {
       directory: widget.directoryByWallet,
     );
     final tpl = nodeResolveTemplate(a, widget.templatesByHash);
+    final signing = _signing;
+    if (signing != null) {
+      final session = NodeScope.of(context).session;
+      return SignSummarySheet.step(
+        data: signing.data,
+        wallet: session.wallet,
+        signer: session.address,
+        what: nodeDecisionLabel(context, _busy),
+        summary: [
+          (l.embassyAgrCounterparty, proposerName),
+          (l.embassyAgrTemplate, nodeAgreementTemplateTitle(a, tpl)),
+        ],
+        onSigned: signing.result.complete,
+        onBack: () => signing.result.complete(null),
+        onClose: widget.onClose,
+      );
+    }
     final templateHashOk =
         tpl != null ? tpl.hashVerified : a.templateHash.isNotEmpty;
     final policy = nodeConditionsPolicyParts(context, a.conditions);

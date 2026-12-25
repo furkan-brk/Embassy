@@ -12,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../model/node/node_delivery_models.dart';
 import '../../../model/node/node_fed_models.dart';
 import '../../../model/node/node_models.dart';
+import '../../../model/node/node_typed_data.dart';
 import '../../../service/node/node_api.dart';
 import '../../../service/node/node_api_fed.dart';
 import '../../../service/node/node_session.dart';
@@ -1462,6 +1463,9 @@ String nodeDecisionLabel(BuildContext context, String decision) {
 /// check it names this agreement and these terms, let the wallet sign it
 /// in the review sheet, send the signature. Returns the updated agreement,
 /// or null (cancelled, or [onError] was called).
+///
+/// The review opens as a dialog; a caller that is a dialog itself passes
+/// [sign] to show it as its own step instead (null when cancelled).
 Future<NodeAgreement?> runNodeDecision(
   BuildContext context, {
   required NodeAgreement agreement,
@@ -1469,6 +1473,7 @@ Future<NodeAgreement?> runNodeDecision(
   String reason = '',
   Map<String, dynamic>? change,
   required ValueChanged<NodeError> onError,
+  Future<String?> Function(NodeTypedData data)? sign,
 }) async {
   final scope = NodeScope.of(context);
   final api = scope.session.api;
@@ -1507,23 +1512,25 @@ Future<NodeAgreement?> runNodeDecision(
     templateHash: agreement.templateHash,
     agreementId: agreement.id,
   );
-  final sig = await signNodeTypedData(
-    context,
-    data: td,
-    wallet: scope.session.wallet,
-    signer: scope.session.address,
-    what: nodeDecisionLabel(context, decision),
-    summary: [
-      (
-        l.embassyAgrCounterparty,
-        names.peer(
-          agreement.counterparty,
-          fallbackName: agreement.counterpartyName,
-        ),
-      ),
-      if (template.isNotEmpty) (l.embassyAgrTemplate, template),
-    ],
-  );
+  final sig = await (sign != null
+      ? sign(td)
+      : signNodeTypedData(
+          context,
+          data: td,
+          wallet: scope.session.wallet,
+          signer: scope.session.address,
+          what: nodeDecisionLabel(context, decision),
+          summary: [
+            (
+              l.embassyAgrCounterparty,
+              names.peer(
+                agreement.counterparty,
+                fallbackName: agreement.counterpartyName,
+              ),
+            ),
+            if (template.isNotEmpty) (l.embassyAgrTemplate, template),
+          ],
+        ));
   if (sig == null ||
       !context.mounted ||
       generation != scope.session.chatGeneration) {

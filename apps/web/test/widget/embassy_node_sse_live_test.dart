@@ -457,7 +457,8 @@ void main() {
       await t.pump();
       await t.pump(const Duration(milliseconds: 50));
       expect(find.text('Run finished'), findsOneWidget);
-      expect(find.text('Waiting for approval'), findsOneWidget);
+      // The run's own state and the finished event's status.
+      expect(find.text('Waiting for approval'), findsNWidgets(2));
 
       // Post-run delivery anchor transition STILL updates live.
       runState = 'delivered';
@@ -473,7 +474,7 @@ void main() {
       await t.pump();
       await t.pump(const Duration(milliseconds: 50));
       expect(find.text('Written to chain'), findsOneWidget);
-      expect(find.text('Delivered'), findsOneWidget);
+      expect(find.text('Delivered'), findsNWidgets(2));
     },
   );
 
