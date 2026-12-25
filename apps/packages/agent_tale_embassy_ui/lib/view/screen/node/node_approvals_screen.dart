@@ -233,19 +233,10 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
           ModulePageHeader(
             eyebrow: l.embassyNodeAppTitle,
             title: title,
-            subtitle: activeTab == 1
-                ? (isOfficer
-                    ? l.embassyOfficerInbox
-                    : embassyText(
-                        context,
-                        'Karşı düğüm bir aracınızı çalıştırmak istiyor. Kararı Yetkili verir.',
-                        'A peer node wants to run one of your tools. An Officer decides.',
-                      ))
-                : switch (_status) {
-                    'approved' => l.embassyApprovedLede,
-                    'rejected' => l.embassyRejectedLede,
-                    _ => l.embassyAppQueueLede,
-                  },
+            // One line, the same for every filter: a longer lede would push the
+            // tabs down when the filter changes.
+            subtitle:
+                activeTab == 1 ? l.embassyOfficerInbox : l.embassyAppQueueLede,
             actions: [
               if (activeTab == 0 && page != null && page.total > 0)
                 NodeStatusLabel(
