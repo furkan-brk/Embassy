@@ -199,9 +199,28 @@ void main() {
       } else {
         expect(health.dy, greaterThan(identity.dy));
       }
+      expect(find.text('Waiting for you'), findsNothing);
+      expect(find.text('Latest report'), findsNothing);
+      expect(find.text('2 reports to approve'), findsNothing);
+      expect(find.text('Waiting for the Officer’s decision.'), findsNothing);
       expect(t.takeException(), isNull);
     });
   }
+
+  testWidgets('an Owner dashboard asks only for what the role may read',
+      (t) async {
+    final node = await _pump(
+      t,
+      {'/api/v1/health': _healthy},
+      at: '/dashboard',
+      roles: const {NodeRole.owner},
+    );
+    expect(find.text('Every component is healthy'), findsOneWidget);
+    expect(find.text('Nothing is waiting for you.'), findsNothing);
+    for (final path in ['runs', 'inbound', 'outbox', 'approvals']) {
+      expect(node.calls, isNot(contains('GET /api/v1/$path')));
+    }
+  });
 
   testWidgets('a component problem opens the component list', (t) async {
     await _pump(
