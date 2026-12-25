@@ -297,9 +297,7 @@ class NodeHashCopyRow extends StatelessWidget {
     if (hash.isEmpty) return;
     await Clipboard.setData(ClipboardData(text: hash));
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(context.l10n.embassyAgrCopied)),
-    );
+    AppSnackBar.success(context, context.l10n.embassyAgrCopied);
   }
 
   @override
