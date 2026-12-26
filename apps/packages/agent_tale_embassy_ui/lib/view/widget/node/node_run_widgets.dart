@@ -229,6 +229,21 @@ class NodeRunTrace extends StatelessWidget {
   const NodeRunTrace({super.key, required this.calls});
   final List<NodeToolCall> calls;
 
+  /// The node's error kinds in words; an unknown kind stays as it is.
+  static String _callError(BuildContext context, String kind) => switch (kind) {
+        '' || 'error' => context.l10n.embassyRunCallError,
+        'denied' => embassyText(context, 'İzin verilmedi', 'Not allowed'),
+        'unknown_tool' => embassyText(context, 'Araç yok', 'Unknown tool'),
+        'bad_args' =>
+          embassyText(context, 'Geçersiz parametre', 'Invalid arguments'),
+        'timeout' => embassyText(context, 'Zaman aşımı', 'Timed out'),
+        'ssrf_blocked' =>
+          embassyText(context, 'Adres engellendi', 'Address blocked'),
+        'upstream_error' =>
+          embassyText(context, 'Araç yanıt vermedi', 'Tool did not answer'),
+        _ => kind,
+      };
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
@@ -257,8 +272,7 @@ class NodeRunTrace extends StatelessWidget {
             ].join(' · '),
             trailing: call.isError || call.err.isNotEmpty
                 ? NodeStatusLabel(
-                    label:
-                        call.err.isNotEmpty ? call.err : l.embassyRunCallError,
+                    label: _callError(context, call.err),
                     color: c.error,
                     icon: LineIconGlyph.alertCircle,
                   )
