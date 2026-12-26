@@ -2122,6 +2122,15 @@ void main() {
         await t.pumpAndSettle();
 
         expect(bodies['save']?['example'], {'week': 'sample', 'skus': 1});
+        for (final p in [
+          r'^[0-9]{4}-[0-9]{2}-[0-9]{2}$',
+          r'^SKU-[0-9]+$',
+          r'^(TR|EN)\d{3,5}\.?$',
+          r'^(?:[a-z]+-)?[A-Z\d]{2}$',
+        ]) {
+          expect(exampleForPattern(p), matches(RegExp(p)), reason: p);
+        }
+        expect(exampleForPattern(r'^(?=a)[^x]+$'), isNull);
         expect(
           synthesizeCsvExample(const [
             {'name': 'month', 'type': 'string', 'required': true},

@@ -1627,6 +1627,11 @@ Object? synthesizeJsonSchemaExample(Object? rawSchema, {int depth = 0}) {
       if (fmt == 'email') return 'sample@example.com';
       if (fmt == 'uri' || fmt == 'url') return 'https://example.com';
       if (fmt == 'uuid') return '00000000-0000-4000-8000-000000000000';
+      final pattern = rawSchema['pattern'];
+      if (pattern is String) {
+        final match = exampleForPattern(pattern);
+        if (match != null) return match;
+      }
       var s = 'sample';
       final minLen = (rawSchema['minLength'] as num?)?.toInt() ?? 0;
       if (minLen > s.length) s = s.padRight(minLen, 'x');
@@ -1635,6 +1640,120 @@ Object? synthesizeJsonSchemaExample(Object? rawSchema, {int depth = 0}) {
         s = s.substring(0, maxLen);
       }
       return s;
+  }
+}
+
+/// A short text matching [pattern], or null when the pattern uses something
+/// beyond literals, classes, groups and repeats (the node then says why the
+/// example failed, and the schema can carry its own `examples`).
+String? exampleForPattern(String pattern) {
+  final reader = _PatternReader(pattern);
+  try {
+    final text = reader.alternatives();
+    return reader.done && RegExp(pattern).hasMatch(text) ? text : null;
+  } on FormatException {
+    return null;
+  }
+}
+
+class _PatternReader {
+  _PatternReader(this.source);
+  final String source;
+  int _at = 0;
+
+  bool get done => _at >= source.length;
+  String? get _peek => done ? null : source[_at];
+
+  String _next() {
+    if (done) throw const FormatException('unexpected end of pattern');
+    return source[_at++];
+  }
+
+  /// The first branch of `a|b|c`; the others are read and dropped.
+  String alternatives() {
+    final first = _sequence();
+    while (_peek == '|') {
+      _at++;
+      _sequence();
+    }
+    return first;
+  }
+
+  String _sequence() {
+    final out = StringBuffer();
+    while (!done && _peek != '|' && _peek != ')') {
+      final piece = _atom();
+      out.write(piece * _repeat());
+    }
+    return out.toString();
+  }
+
+  String _atom() {
+    final c = _next();
+    switch (c) {
+      case '^' || r'$':
+        return '';
+      case '.':
+        return 'a';
+      case r'\':
+        return _escape(_next());
+      case '[':
+        return _class();
+      case '(':
+        if (_peek == '?') {
+          _at++;
+          if (_next() != ':') throw const FormatException('lookaround');
+        }
+        final inner = alternatives();
+        if (_next() != ')') throw const FormatException('open group');
+        return inner;
+      default:
+        return c;
+    }
+  }
+
+  String _escape(String c) => switch (c) {
+        'd' => '0',
+        'w' => 'a',
+        's' => ' ',
+        _ when RegExp('[A-Za-z0-9]').hasMatch(c) =>
+          throw const FormatException('escape'),
+        _ => c,
+      };
+
+  /// The first member of a character class.
+  String _class() {
+    if (_peek == '^') throw const FormatException('negated class');
+    var first = _next();
+    if (first == r'\') first = _escape(_next());
+    while (_peek != ']') {
+      if (_next() == r'\') _next();
+    }
+    _at++;
+    return first;
+  }
+
+  int _repeat() {
+    var count = 1;
+    switch (_peek) {
+      case '*' || '?':
+        _at++;
+        count = 0;
+      case '+':
+        _at++;
+      case '{':
+        final end = source.indexOf('}', _at);
+        final min = end < 0
+            ? null
+            : int.tryParse(source.substring(_at + 1, end).split(',').first);
+        if (min == null || min > 1000) throw const FormatException('repeat');
+        _at = end + 1;
+        count = min;
+      default:
+        return 1;
+    }
+    if (_peek == '?') _at++;
+    return count;
   }
 }
 

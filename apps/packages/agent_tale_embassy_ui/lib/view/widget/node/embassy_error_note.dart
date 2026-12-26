@@ -83,6 +83,15 @@ class EmbassyErrorNote extends StatelessWidget {
               padding: const EdgeInsets.only(left: InlineNote.textIndent),
               child: Text(next, style: context.type.small),
             ),
+          if (error.detail.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(
+                left: AppSpacing.x14,
+                top: AppSpacing.x4,
+              ),
+              child:
+                  SelectableText(error.detail, style: context.type.monoSmall),
+            ),
           if (meta.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(
