@@ -16,6 +16,7 @@ import '../../../service/node/node_api_links_jobs.dart';
 import '../embassy/embassy_shared.dart';
 import 'embassy_error_note.dart';
 import 'node_design.dart';
+import 'node_feedback.dart';
 import 'node_link_terms.dart';
 import 'node_links_jobs_widgets.dart';
 import 'node_scope.dart';
@@ -82,7 +83,6 @@ class _NodeToolLinksSectionState extends State<NodeToolLinksSection> {
   String? _toolsError;
   bool _proposing = false;
   String _busyLinkKey = '';
-  String _linksNotice = '';
 
   StreamSubscription<NodeEvent>? _sub;
   StreamSubscription<void>? _reconnectSub;
@@ -131,10 +131,14 @@ class _NodeToolLinksSectionState extends State<NodeToolLinksSection> {
   Future<void> _loadLinks() async {
     final res = await NodeScope.of(context).session.api.links();
     if (!mounted) return;
+    final previous = _linksError;
     setState(() {
       _linksError = res.error;
       if (res.ok) _links = res.data ?? const EmbassyLinks();
     });
+    if (_links != null) {
+      showEmbassyRefreshError(context, res.error, previous: previous);
+    }
   }
 
   Future<void> _proposeLink() async {
@@ -144,8 +148,6 @@ class _NodeToolLinksSectionState extends State<NodeToolLinksSection> {
     setState(() {
       _peerError = isPeerAddress(peer) ? null : l.embassyAddressInvalid;
       _toolsError = scopeIssueText(context, scope);
-      _linksError = null;
-      _linksNotice = '';
     });
     if (_peerError != null || _toolsError != null) return;
     final editor = _termsKey.currentState;
@@ -160,19 +162,25 @@ class _NodeToolLinksSectionState extends State<NodeToolLinksSection> {
     if (!mounted) return;
     setState(() {
       _proposing = false;
-      _linksError = res.error;
       if (res.ok) {
         _checkedPeer = '';
         _capabilities = null;
         _proposePeer.clear();
         _proposeTools.clear();
         widget.formOpen.value = false;
-        _linksNotice = (res.data?.pending ?? false)
-            ? l.embassyPendingOnChain
-            : l.embassyLinkSent;
       }
     });
-    if (res.ok) await _loadLinks();
+    await _announce(res);
+  }
+
+  /// Says how a link change went and rereads the list.
+  Future<void> _announce(NodeResult<EmbassyLinkOpResult> res) async {
+    if (!res.ok) return showEmbassyError(context, res.error!);
+    final l = context.l10n;
+    (res.data?.pending ?? false)
+        ? AppSnackBar.info(context, l.embassyPendingOnChain)
+        : AppSnackBar.success(context, l.embassyLinkSent);
+    await _loadLinks();
   }
 
   Future<void> _actOnLink(EmbassyLink link, LinkAction action) async {
@@ -196,11 +204,7 @@ class _NodeToolLinksSectionState extends State<NodeToolLinksSection> {
         isDestructive: true,
       );
       if (!ok || !mounted) return;
-      setState(() {
-        _busyLinkKey = key;
-        _linksError = null;
-        _linksNotice = '';
-      });
+      setState(() => _busyLinkKey = key);
       final res = action == LinkAction.reject
           ? await api.decideLink(
               peer: link.peer,
@@ -209,17 +213,8 @@ class _NodeToolLinksSectionState extends State<NodeToolLinksSection> {
             )
           : await api.revokeLink(peer: link.peer, direction: link.direction);
       if (!mounted) return;
-      setState(() {
-        _busyLinkKey = '';
-        _linksError = res.error;
-        if (res.ok) {
-          _linksNotice = (res.data?.pending ?? false)
-              ? l.embassyPendingOnChain
-              : l.embassyLinkSent;
-        }
-      });
-      if (res.ok) await _loadLinks();
-      return;
+      setState(() => _busyLinkKey = '');
+      return _announce(res);
     }
 
     final choice = await showAppDialog<
@@ -229,11 +224,7 @@ class _NodeToolLinksSectionState extends State<NodeToolLinksSection> {
     );
     if (choice == null || !mounted) return;
     final tools = choice.tools;
-    setState(() {
-      _busyLinkKey = key;
-      _linksError = null;
-      _linksNotice = '';
-    });
+    setState(() => _busyLinkKey = key);
     final res = action == LinkAction.attachScope
         ? await api.attachScope(link, choice.kind, tools)
         : action == LinkAction.grant
@@ -246,16 +237,8 @@ class _NodeToolLinksSectionState extends State<NodeToolLinksSection> {
                 direction: link.direction,
               );
     if (!mounted) return;
-    setState(() {
-      _busyLinkKey = '';
-      _linksError = res.error;
-      if (res.ok) {
-        _linksNotice = (res.data?.pending ?? false)
-            ? l.embassyPendingOnChain
-            : l.embassyLinkSent;
-      }
-    });
-    if (res.ok) await _loadLinks();
+    setState(() => _busyLinkKey = '');
+    await _announce(res);
   }
 
   Widget _proposeSection(BuildContext context) {
@@ -532,11 +515,7 @@ class _NodeToolLinksSectionState extends State<NodeToolLinksSection> {
                   const Gap(AppSpacing.x8),
                   InlineNote(l.embassyLjOperatorOnlyWrite, tone: NoteTone.info),
                 ],
-                if (_linksNotice.isNotEmpty) ...[
-                  const Gap(AppSpacing.x8),
-                  InlineNote(_linksNotice, tone: NoteTone.ok),
-                ],
-                if (_linksError != null) ...[
+                if (_linksError != null && list == null) ...[
                   const Gap(AppSpacing.x8),
                   EmbassyErrorNote(_linksError!, onRetry: _loadLinks),
                 ],

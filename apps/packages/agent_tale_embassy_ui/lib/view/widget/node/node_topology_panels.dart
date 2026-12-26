@@ -133,7 +133,10 @@ class NodeTopologySidebar extends StatelessWidget {
                     padding: const EdgeInsets.all(AppSpacing.x12),
                     child: Align(
                       alignment: Alignment.topLeft,
-                      child: InlineNote(l.embassyNodeFilteredEmpty),
+                      child: ModuleStateView.inline(
+                        kind: ModuleStateKind.empty,
+                        message: l.embassyNodeFilteredEmpty,
+                      ),
                     ),
                   )
                 : ListView(
@@ -929,8 +932,9 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
         ],
         if (edge.agreements.isEmpty && edge.links.isEmpty) ...[
           const Gap(AppSpacing.x12),
-          InlineNote(
-            t(
+          ModuleStateView.inline(
+            kind: ModuleStateKind.empty,
+            message: t(
               'Bu düğümler arasında aktif anlaşma veya araç bağlantısı bulunmuyor.',
               'No active agreements or tool links between these nodes yet.',
             ),

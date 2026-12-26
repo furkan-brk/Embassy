@@ -15,6 +15,7 @@ import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_delivery_path.dart';
 import '../../widget/node/node_delivery_widgets.dart';
 import '../../widget/node/node_design.dart';
+import '../../widget/node/node_feedback.dart';
 import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_role_labels.dart';
 import '../../widget/node/node_scope.dart';
@@ -74,7 +75,6 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
   List<NodeOutboxEnvelope>? _outbox;
   NodeError? _outboxError;
   String _retryingId = '';
-  bool _retriedNotice = false;
 
   List<NodeInboundReport>? _inbound;
   NodeError? _inboundError;
@@ -157,41 +157,42 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
     final version = ++_outVersion;
     final res = await NodeScope.of(context).session.api.outbox();
     if (!mounted || version != _outVersion) return;
+    final previous = _outboxError;
     setState(() {
       _outboxError = res.error;
       if (res.ok) _outbox = res.data ?? const [];
     });
+    if (_outbox != null) {
+      showEmbassyRefreshError(context, res.error, previous: previous);
+    }
   }
 
   Future<void> _loadInbound() async {
     final version = ++_inVersion;
     final res = await NodeScope.of(context).session.api.inboundReports();
     if (!mounted || version != _inVersion) return;
+    final previous = _inboundError;
     setState(() {
       _inboundError = res.error;
       if (res.ok) _inbound = res.data ?? const [];
     });
+    if (_inbound != null) {
+      showEmbassyRefreshError(context, res.error, previous: previous);
+    }
   }
 
   Future<void> _retryEnvelope(NodeOutboxEnvelope env) async {
-    setState(() {
-      _retryingId = env.envelopeId;
-      _outboxError = null;
-      _retriedNotice = false;
-    });
+    setState(() => _retryingId = env.envelopeId);
     final res =
         await NodeScope.of(context).session.api.retryOutbox(env.envelopeId);
     if (!mounted) return;
     if (!res.ok) {
-      setState(() {
-        _retryingId = '';
-        _outboxError = res.error;
-      });
+      setState(() => _retryingId = '');
+      showEmbassyError(context, res.error!);
       return;
     }
     setState(() {
       _retryingId = '';
-      _retriedNotice = true;
       _outbox = [
         for (final item in _outbox ?? const <NodeOutboxEnvelope>[])
           item.envelopeId == env.envelopeId
@@ -204,6 +205,7 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
               : item,
       ];
     });
+    AppSnackBar.success(context, context.l10n.embassyOutboxRetryQueued);
     await _loadOutbox();
   }
 
@@ -404,7 +406,11 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
               SecondaryButton(
                 label: l.embassyAppRefresh,
                 icon: LineIconGlyph.refresh,
-                onPressed: _incoming ? _loadInbound : _loadOutbox,
+                onPressed: () {
+                  // Asked for by hand: a repeated failure shows again.
+                  _inboundError = _outboxError = null;
+                  _incoming ? _loadInbound() : _loadOutbox();
+                },
               ),
             ],
             if (_incoming && officer && (!compact || lore))
@@ -421,8 +427,6 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
           InlineNote(l.embassyInbLoreDataStaysNote, tone: NoteTone.info),
         if (!_incoming && dead > 0)
           InlineNote(l.embassyOutboxDeadAlert(dead), tone: NoteTone.error),
-        if (!_incoming && _retriedNotice)
-          InlineNote(l.embassyOutboxRetryQueued, tone: NoteTone.ok),
       ],
     );
   }
@@ -437,8 +441,8 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
     final error = lore
         ? _loreError
         : _incoming
-            ? _inboundError
-            : _outboxError;
+            ? (_inbound == null ? _inboundError : null)
+            : (_outbox == null ? _outboxError : null);
     final loading = lore
         ? _searchingLore
         : _incoming
@@ -596,12 +600,6 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
                       icon: LineIconGlyph.arrowL,
                       onPressed: close,
                     ),
-                    if (_outboxError != null) EmbassyErrorNote(_outboxError!),
-                    if (_retriedNotice)
-                      InlineNote(
-                        context.l10n.embassyOutboxRetryQueued,
-                        tone: NoteTone.ok,
-                      ),
                     _reader(context, chosen, canRetry),
                   ],
                 ),

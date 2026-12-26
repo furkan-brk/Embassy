@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import '../../../controller/node_settings_draft.dart';
 import '../../../model/node/node_models.dart';
 import '../../../model/node/node_settings_models.dart';
-import 'embassy_error_note.dart';
 import 'node_health_list.dart';
 import 'node_settings_rows.dart';
 import 'node_settings_widgets.dart';
@@ -374,7 +373,7 @@ class NodeSettingLive extends StatelessWidget {
         );
 }
 
-/// Outcome of the last save, above the rows of the open section.
+/// Says that a saved value waits for a restart, above the open section's rows.
 class NodeSettingsStatus extends StatelessWidget {
   const NodeSettingsStatus({super.key, required this.draft});
   final NodeSettingsDraft draft;
@@ -385,11 +384,8 @@ class NodeSettingsStatus extends StatelessWidget {
     final c = context.colors;
     final pending = draft.snapshot.pending(draft.section);
     final notes = [
-      if (draft.saveError case final error?) EmbassyErrorNote(error),
       if (pending)
-        NodeSettingNote(l.embassySettingsRestartNotice, color: c.warning)
-      else if (draft.saved)
-        NodeSettingNote(l.embassySettingsSavedBanner, color: c.success),
+        NodeSettingNote(l.embassySettingsRestartNotice, color: c.warning),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

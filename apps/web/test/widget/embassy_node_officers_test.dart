@@ -330,25 +330,33 @@ void main() {
     // Operator cannot freeze.
     expect(find.text('Freeze node'), findsNothing);
     expect(
-      find.textContaining('Only the bound Owner wallet can sign an emergency'),
+      find.textContaining('Only the Owner can freeze the node.'),
       findsOneWidget,
     );
 
-    // Validation catches Operator address as Officer.
-    final field = find.widgetWithText(AppTextField, 'Officer wallet address');
-    await t.ensureVisible(field);
-    await t.enterText(field, _nodeAddr);
+    // An empty pending list takes no space; the network row is Owner-only.
+    expect(find.text('Awaiting Owner signature'), findsNothing);
+    expect(find.text('Add Monad Testnet to wallet'), findsNothing);
+
+    // The dialog catches the Operator address and stays open.
     await t.tap(find.text('Propose Officer'));
+    await t.pumpAndSettle();
+    final field = find.widgetWithText(AppTextField, 'Officer wallet address');
+    await t.enterText(field, _nodeAddr);
+    await t.tap(find.text('Send proposal'));
     await t.pumpAndSettle();
     expect(
       find.text('The node’s Operator wallet cannot be an Officer.'),
       findsOneWidget,
     );
 
+    expect(h.putBodies, isEmpty);
+
     // Propose valid Officer wallet -> persists awaiting_owner_sig, no wallet sign.
     await t.enterText(field, _officerAddr);
-    await t.tap(find.text('Propose Officer'));
+    await t.tap(find.text('Send proposal'));
     await t.pumpAndSettle();
+    expect(find.byType(NodeAddOfficerDialog), findsNothing);
 
     expect(h.wallet.signTypedCalls, 0);
     expect(h.putBodies.last['officer'], _officerAddr);
@@ -363,7 +371,8 @@ void main() {
     await t.pumpAndSettle();
 
     expect(h.putBodies.last['cancelProposal'], isTrue);
-    expect(find.text('No pending Officer changes.'), findsOneWidget);
+    expect(find.text('Awaiting Owner signature'), findsNothing);
+    expect(find.text(_officerAddr), findsNothing);
   });
 
   testWidgets(
@@ -380,14 +389,14 @@ void main() {
     addTearDown(h.dispose);
     await _pumpOfficers(t, h);
 
-    // 1. One-click Add Monad Testnet updates network status pill.
+    // 1. The network row goes away once the wallet is on Monad Testnet.
     await t.tap(find.text('Add Monad Testnet to wallet'));
     await t.pumpAndSettle();
     expect(h.wallet.switchCalls, 1);
-    expect(find.text('Wallet on Monad Testnet'), findsOneWidget);
+    expect(find.text('Add Monad Testnet to wallet'), findsNothing);
 
     // 2. Owner reviews Admin proposal and signs SetOfficer (add).
-    final reviewBtn = find.text('Review & sign (Owner)');
+    final reviewBtn = find.text('Review & sign');
     await t.ensureVisible(reviewBtn);
     await t.tap(reviewBtn);
     for (var i = 0; i < 6; i++) {
@@ -456,6 +465,45 @@ void main() {
     }
     expect(h.putBodies.last['active'], isFalse);
     expect(h.putBodies.last['ownerSig'], '0xownersig_fui20');
+  });
+
+  testWidgets('Owner adds an Officer from the dialog and signs right away',
+      (t) async {
+    final h = _OfficersHarness(
+      roles: {NodeRole.owner},
+      wallet: _TestWallet()..activeChainId = kMonadTestnetChainId,
+    );
+    addTearDown(h.dispose);
+    await _pumpOfficers(t, h);
+    expect(find.text('Add Monad Testnet to wallet'), findsNothing);
+
+    await t.tap(find.text('Add Officer'));
+    await t.pumpAndSettle();
+    await t.enterText(
+      find.widgetWithText(AppTextField, 'Officer wallet address'),
+      _officerAddr,
+    );
+    await t.tap(find.text('Review & sign'));
+    for (var i = 0; i < 6; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    await t.tap(find.text('Sign with wallet'));
+    for (var i = 0; i < 6; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(h.putBodies.last['officer'], _officerAddr);
+    expect(h.putBodies.last['ownerSig'], '0xownersig_fui20');
+    expect(find.text('Pending on chain'), findsOneWidget);
+  });
+
+  testWidgets('a frozen node only shows the note and the list', (t) async {
+    final h = _OfficersHarness(roles: {NodeRole.owner})..frozen = true;
+    addTearDown(h.dispose);
+    await _pumpOfficers(t, h);
+    expect(find.textContaining('permanently frozen'), findsOneWidget);
+    expect(find.text('This node is not registered on chain.'), findsNothing);
+    expect(find.text('Add Officer'), findsNothing);
+    expect(find.text('Freeze node'), findsNothing);
   });
 
   testWidgets(

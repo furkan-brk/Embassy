@@ -10,6 +10,7 @@ import '../../../model/node/node_settings_models.dart';
 import '../../../service/node/node_api_settings.dart';
 import '../../node_routes.dart';
 import '../../widget/node/node_devices_widgets.dart';
+import '../../widget/node/node_feedback.dart';
 import '../../widget/node/node_officers_panel.dart';
 import '../../widget/node/node_registry_settings.dart';
 import '../../widget/node/node_scope.dart';
@@ -189,9 +190,14 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
     if (!mounted || _draft != d) return;
     if (ok) {
       setState(() => _settings = NodeResult.ok(d.snapshot));
-      if (_scroll.hasClients) _scroll.jumpTo(0);
-    } else if (d.saveError != null && _scroll.hasClients) {
-      _scroll.jumpTo(0);
+      if (d.snapshot.pending(d.section)) {
+        // The restart notice at the top says it was saved.
+        if (_scroll.hasClients) _scroll.jumpTo(0);
+      } else {
+        AppSnackBar.success(context, context.l10n.embassySettingsSavedBanner);
+      }
+    } else if (d.saveError case final error?) {
+      showEmbassyError(context, error);
     }
   }
 

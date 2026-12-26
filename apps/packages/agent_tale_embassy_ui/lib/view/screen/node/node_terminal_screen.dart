@@ -22,9 +22,9 @@ import '../../../service/node/node_api_runs.dart';
 import '../../../service/node/node_api_settings.dart';
 import '../../../service/node/node_event_stream.dart';
 import '../../../service/node/node_session.dart';
-import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_audit_list.dart';
 import '../../widget/node/node_design.dart';
+import '../../widget/node/node_feedback.dart';
 import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_scope.dart';
 import '../../widget/node/node_topology_canvas.dart';
@@ -82,7 +82,6 @@ class _Terminal extends State<NodeTerminalScreen> {
   int _mobileTab = 0; // 0 = map, 1 = nodes, 2 = inspector
   Size _canvasViewport = Size.zero;
 
-  NodeError? error;
   bool working = false;
 
   String _cleanOrigin(NodeSession s) =>
@@ -230,11 +229,10 @@ class _Terminal extends State<NodeTerminalScreen> {
       active = s;
       _selectedNodeId = _sessionNodeId(s);
       _selectedEdgeId = null;
-      error = null;
     });
     final err = await s.signIn();
     if (!mounted) return;
-    if (active == s) setState(() => error = err);
+    if (active == s && err != null) showEmbassyError(context, err);
     if (s.signedIn) _refresh(s);
   }
 
@@ -254,7 +252,6 @@ class _Terminal extends State<NodeTerminalScreen> {
       _selectedNodeId = _sessionNodeId(added);
       _selectedEdgeId = null;
       _rightOpen = true;
-      error = null;
     });
     NodeScope.of(context).terminalTarget?.value = (added, sessions[added]!);
     _fitSoon();
@@ -290,8 +287,7 @@ class _Terminal extends State<NodeTerminalScreen> {
         final r = await s.api.outbox();
         if (!mounted || active != s) return;
         if (!r.ok) {
-          setState(() => error = r.error);
-          return;
+          return showEmbassyError(context, r.error!);
         }
         for (final entry in r.data!) {
           if (entry.status == 'dead') {
@@ -304,8 +300,7 @@ class _Terminal extends State<NodeTerminalScreen> {
         final r = await s.api.assignments();
         if (!mounted || active != s) return;
         if (!r.ok) {
-          setState(() => error = r.error);
-          return;
+          return showEmbassyError(context, r.error!);
         }
         executionEnabled = r.data!.executionEnabled;
         for (final item in r.data!.items) {
@@ -346,7 +341,10 @@ class _Terminal extends State<NodeTerminalScreen> {
             if (!executionEnabled)
               InlineNote(ctx.l10n.embassyRunDisabled)
             else if (available.isEmpty)
-              InlineNote(emptyMessage)
+              ModuleStateView.inline(
+                kind: ModuleStateKind.empty,
+                message: emptyMessage,
+              )
             else
               for (final item in available.entries)
                 ListRow(
@@ -372,8 +370,8 @@ class _Terminal extends State<NodeTerminalScreen> {
           ? (await s.api.retryOutbox(id)).error
           : (await s.api.triggerAssignment(int.parse(id))).error;
       if (!mounted || active != s || !s.signedIn) return;
-      setState(() => error = err);
-      if (err == null) _log(s, label);
+      if (err != null) return showEmbassyError(context, err);
+      _log(s, label);
     } finally {
       if (mounted) setState(() => working = false);
     }
@@ -393,10 +391,10 @@ class _Terminal extends State<NodeTerminalScreen> {
     setState(() => working = true);
     final res = await s.api.verifyAudit();
     if (!mounted) return;
-    setState(() {
-      working = false;
-      if (active == s && s.signedIn) error = res.error;
-    });
+    setState(() => working = false);
+    if (!res.ok && active == s && s.signedIn) {
+      showEmbassyError(context, res.error!);
+    }
     if (s.signedIn && res.data != null) {
       final l = context.l10n;
       final r = res.data!;
@@ -456,7 +454,6 @@ class _Terminal extends State<NodeTerminalScreen> {
     setState(() {
       _selectedNodeId = id;
       _selectedEdgeId = null;
-      error = null;
     });
     if (centerOnMap && _canvasViewport.width > 0) {
       final scale = _viewCtrl.value.storage[0];
@@ -705,10 +702,6 @@ class _Terminal extends State<NodeTerminalScreen> {
                   ),
                 ],
               ),
-              if (error != null) ...[
-                const Gap(AppSpacing.x8),
-                EmbassyErrorNote(error!),
-              ],
               const Gap(AppSpacing.x12),
               if (isNarrow) ...[
                 AppTabs(

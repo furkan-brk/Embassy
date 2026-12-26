@@ -16,6 +16,7 @@ import '../../widget/node/node_agreement_widgets.dart';
 import '../../widget/node/node_approval_widgets.dart';
 import '../../widget/node/node_delivery_path.dart';
 import '../../widget/node/node_expandable_section.dart';
+import '../../widget/node/node_feedback.dart';
 import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_report_path.dart';
 import '../../widget/node/node_report_table.dart';
@@ -84,11 +85,15 @@ class _NodeRunDetailScreenState extends State<NodeRunDetailScreen> {
       dry = (await session.api.approval(widget.id)).data;
     }
     if (!mounted) return;
+    final previous = _error;
     setState(() {
       if (r.ok) _run = r.data;
       _dryReport = dry;
       _error = r.error;
     });
+    if (_run != null) {
+      showEmbassyRefreshError(context, r.error, previous: previous);
+    }
     _poll?.cancel();
     if (_run?.running ?? false) {
       _poll = Timer(const Duration(seconds: 5), _load);
@@ -160,7 +165,6 @@ class _NodeRunDetailScreenState extends State<NodeRunDetailScreen> {
             title: name ?? shortAddress(r.id),
             actions: [NodeRunStatePill(r)],
           ),
-          if (_error != null) EmbassyErrorNote(_error!),
           // On a run that did not fail this is a note, such as a repaired output.
           if (r.lastError.isNotEmpty)
             r.lastError.startsWith('repaired output')

@@ -9,6 +9,7 @@ import '../../../model/node/node_models.dart';
 import '../../../service/node/node_api_ops.dart';
 import '../../../service/node/node_wallet.dart';
 import '../../widget/node/embassy_error_note.dart';
+import '../../widget/node/node_feedback.dart';
 import '../../widget/node/node_link_terms.dart' show embassyText;
 import '../../widget/node/node_scope.dart';
 
@@ -20,7 +21,6 @@ class NodeLoginScreen extends StatefulWidget {
 }
 
 class _NodeLoginScreenState extends State<NodeLoginScreen> {
-  NodeError? _error;
   String? _message;
   int? _chainId;
   bool _wrongChain = false;
@@ -29,7 +29,6 @@ class _NodeLoginScreenState extends State<NodeLoginScreen> {
   bool _started = false;
   final _pass = TextEditingController();
   bool _unlocking = false;
-  NodeError? _unlockError;
 
   @override
   void dispose() {
@@ -47,20 +46,17 @@ class _NodeLoginScreenState extends State<NodeLoginScreen> {
   Future<void> _unlock() async {
     final pass = _pass.text;
     if (pass.isEmpty) return;
-    setState(() {
-      _unlocking = true;
-      _unlockError = null;
-    });
+    setState(() => _unlocking = true);
     final r = await NodeScope.of(context).session.api.setupUnlock(pass);
     if (!mounted) return;
     setState(() {
       _unlocking = false;
-      _unlockError = r.error;
       if (r.data != null) {
         _setup = r.data;
         _pass.clear();
       }
     });
+    if (!r.ok) showEmbassyError(context, r.error!);
   }
 
   @override
@@ -95,22 +91,19 @@ class _NodeLoginScreenState extends State<NodeLoginScreen> {
   }
 
   Future<void> _switch() async {
-    await NodeScope.of(context).session.wallet.switchToMonad();
+    await switchWalletToMonad(context, NodeScope.of(context).session.wallet);
     if (mounted) await _checkChain();
   }
 
   Future<void> _signIn() async {
-    setState(() => _error = null);
     final err = await NodeScope.of(context).session.signIn(
       onMessage: (message) {
         if (mounted) setState(() => _message = message);
       },
     );
     if (!mounted) return;
-    setState(() {
-      _message = null;
-      _error = err;
-    });
+    setState(() => _message = null);
+    if (err != null) showEmbassyError(context, err);
   }
 
   @override
@@ -185,7 +178,6 @@ class _NodeLoginScreenState extends State<NodeLoginScreen> {
               dense: true,
               onSubmitted: (_) => _unlock(),
             ),
-            if (_unlockError != null) EmbassyErrorNote(_unlockError!),
             const Gap(AppSpacing.x8),
             SecondaryButton(
               label: embassyText(context, 'Kasayı aç', 'Unlock vault'),
@@ -198,7 +190,6 @@ class _NodeLoginScreenState extends State<NodeLoginScreen> {
             SelectableText(_message!, style: context.type.monoSmall),
             const Gap(AppSpacing.x12),
           ],
-          if (_error != null) EmbassyErrorNote(_error!),
           const Gap(AppSpacing.x16),
           PrimaryButton(
             label: l.embassyNodeLoginCta,

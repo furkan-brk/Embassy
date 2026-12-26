@@ -11,6 +11,7 @@ import '../../../service/node/node_event_stream.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_agreement_dialogs.dart';
 import '../../widget/node/node_agreement_widgets.dart';
+import '../../widget/node/node_feedback.dart';
 import '../../widget/node/node_names.dart';
 import '../../widget/node/node_role_labels.dart';
 import '../../widget/node/node_run_widgets.dart';
@@ -31,7 +32,6 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
   NodeAgreement? _a;
   NodeError? _error;
   String _busy = '';
-  bool _done = false;
   NodeLiveRefresher? _live;
 
   bool _matchesAgreementEvent(NodeEvent e) {
@@ -68,20 +68,21 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
   Future<void> _load() async {
     final r = await NodeScope.of(context).session.api.agreement(widget.id);
     if (!mounted) return;
+    final previous = _error;
     setState(() {
       if (r.ok) _a = r.data;
-      _error = r.ok ? null : r.error;
+      _error = r.error;
     });
+    if (_a != null) {
+      showEmbassyRefreshError(context, r.error, previous: previous);
+    }
   }
 
   Future<void> _decide(String decision) async {
     final a = _a;
     if (a == null) return;
-    setState(() {
-      _busy = decision;
-      _error = null;
-      _done = false;
-    });
+    NodeError? error;
+    setState(() => _busy = decision);
     final reason = _reason.text.trim();
     final updated = await runNodeDecision(
       context,
@@ -91,16 +92,17 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
       change: decision == 'change_request' && reason.isNotEmpty
           ? {'note': reason}
           : null,
-      onError: (e) => _error = e,
+      onError: (e) => error = e,
     );
     if (!mounted) return;
     setState(() {
       _busy = '';
-      if (updated != null) {
-        _a = updated;
-        _done = true;
-      }
+      if (updated != null) _a = updated;
     });
+    if (error case final e?) showEmbassyError(context, e);
+    if (updated != null) {
+      AppSnackBar.success(context, context.l10n.embassyAgrDecisionSent);
+    }
   }
 
   List<Widget> _actions(BuildContext context, NodeAgreement a) {
@@ -190,10 +192,11 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
                               agreement: a,
                             );
                             if (!mounted || updated == null) return;
-                            setState(() {
-                              _a = updated;
-                              _done = true;
-                            });
+                            setState(() => _a = updated);
+                            AppSnackBar.success(
+                              this.context,
+                              l.embassyAgrDecisionSent,
+                            );
                           }
                         : null,
                   ),
@@ -267,8 +270,6 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
             ].join(' · '),
             actions: [if (a.suspended) NodeAgreementStatusPill(a)],
           ),
-          if (_error != null) EmbassyErrorNote(_error!),
-          if (_done) InlineNote(l.embassyAgrDecisionSent, tone: NoteTone.ok),
           InlineNote(
             a.termsVerified
                 ? l.embassyAgrTermsVerified
