@@ -1,0 +1,10 @@
+# solidity-coverage output
+coverage/
+coverage.json
+# hardhat-gas-reporter text output
+gas-report.txt
+# non-testnet deployment files written by deploy-embassy.js (deployments.json is ignored at repo root)
+deployments.*.json
+# local deployment files under deployments/ (monad_testnet.json is committed)
+deployments/hardhat.json
+deployments/localhost.json

@@ -1,0 +1,18 @@
+service:
+  build:
+    context: ${LOCAL_AI_DIR:-../../../dev/embassy/local-ai}
+    dockerfile: Dockerfile
+  environment:
+  - EMBASSY_LLM_MODEL=${EMBASSY_A_CHAT_MODEL:-phi-3.5-mini}
+  - LOCAL_AI_MODE=ollama
+  - OLLAMA_PULL_MODEL=${EMBASSY_A_PULL_MODEL:-qwen2.5:1.5b}
+  - OLLAMA_KEEP_ALIVE=${OLLAMA_KEEP_ALIVE:-5m}
+  volumes:
+  - ollama_a_data:/root/.ollama
+  networks:
+    # Model pull only. Never join B's default or provider networks.
+    chat-a-download: {}
+    net-a:
+      aliases: [ollama]
+  restart: unless-stopped
+  mem_limit: ${LOCAL_AI_MEM_LIMIT:-8g}

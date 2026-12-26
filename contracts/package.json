@@ -1,0 +1,30 @@
+{
+  "name": "agent-tale-contracts",
+  "version": "1.0.0",
+  "description": "Agent Tale smart contracts — Monad testnet",
+  "license": "Apache-2.0",
+  "private": true,
+  "scripts": {
+    "compile":      "npx hardhat compile",
+    "test":         "npx hardhat test",
+    "deploy":       "npx hardhat run scripts/deploy.js --network monad_testnet",
+    "deploy:local": "npx hardhat run scripts/deploy.js --network localhost",
+    "node":         "npx hardhat node",
+    "coverage":     "npx hardhat coverage",
+    "coverage:check": "node scripts/check-coverage.js",
+    "gas:embassy":  "npx hardhat run scripts/measure-embassy-gas.js",
+    "deploy:embassy":       "npx hardhat run scripts/deploy-embassy.js --network monad_testnet",
+    "deploy:embassy:local": "npx hardhat run scripts/deploy-embassy.js --network localhost",
+    "smoke:embassy":        "npx hardhat run scripts/smoke-embassy.js --network monad_testnet",
+    "smoke:embassy:local":  "npx hardhat run scripts/smoke-embassy.js --network localhost"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "hardhat": "^2.22.0"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts": "^5.0.2",
+    "dotenv": "^16.4.5",
+    "ethers": "^6.11.1"
+  }
+}

@@ -1,0 +1,42 @@
+service:
+  build:
+    context: ${LOCAL_AI_DIR:-../../../dev/embassy/local-ai}
+    dockerfile: Dockerfile
+  container_name: agent_tale_local_ai
+  hostname: ollama
+  environment:
+  - EMBASSY_LLM_MODEL=${EMBASSY_LLM_MODEL:-phi-3.5-mini}
+  - LOCAL_AI_MODE=${LOCAL_AI_MODE:-auto}
+  - OLLAMA_PULL_MODEL=${OLLAMA_PULL_MODEL:-qwen2.5:1.5b}
+  # How long the model stays in memory after a call (Ollama default 5m: the
+  # next call reloads it, ~45 s on CPU). The demo keeps it loaded.
+  - OLLAMA_KEEP_ALIVE=${OLLAMA_KEEP_ALIVE:-5m}
+  - FOUNDRY_HOST_URL=${FOUNDRY_HOST_URL:-http://host.docker.internal:5272}
+  # No ports published: AI layer is strictly internal to the compose network
+  # (reachable by mcpbase/embassy containers at http://ollama:11434/v1).
+  expose:
+  - "11434"
+  volumes:
+  - ollama_data:/root/.ollama
+  extra_hosts:
+  - host.docker.internal:host-gateway
+  healthcheck:
+    test:
+    - CMD-SHELL
+    - curl -sf http://127.0.0.1:11434/v1/models >/dev/null || curl -sf http://127.0.0.1:11434/api/tags >/dev/null
+    interval: 10s
+    timeout: 5s
+    retries: 30
+    start_period: 120s
+  networks:
+    # default: model download. net-b: the two-node demo's provider network,
+    # where embassy-node-b reaches it as http://ollama:11434/v1.
+    default: {}
+    net-b:
+      aliases:
+      - ollama
+      - local-ai
+  restart: unless-stopped
+  # Cap the model runtime so a large model cannot starve the node services on
+  # a small on-prem host; raise LOCAL_AI_MEM_LIMIT for bigger models.
+  mem_limit: ${LOCAL_AI_MEM_LIMIT:-8g}

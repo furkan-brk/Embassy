@@ -1,0 +1,18 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  language:
+    strict-casts: true
+  errors:
+    deprecated_member_use: ignore
+
+linter:
+  rules:
+    - unnecessary_parenthesis
+    - use_colored_box
+    - prefer_final_locals
+    - unnecessary_await_in_return
+    - require_trailing_commas
+    - directives_ordering
+    - avoid_redundant_argument_values
+    - use_decorated_box

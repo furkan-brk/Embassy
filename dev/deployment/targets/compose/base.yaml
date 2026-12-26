@@ -1,0 +1,50 @@
+# Top-level compose keys the renderer copies verbatim into every
+# compose.generated.yaml. Per-service blocks live in components/<id>.yaml.
+#
+# `name:` is pinned so the project stays "agent-tale" regardless of which
+# directory `docker compose -f` is invoked from — without it the project name
+# would follow the file's parent dir and detach the existing
+# agent-tale_postgres_data volume (data loss).
+name: agent-tale
+
+volumes:
+  postgres_data: {}
+  uploads_data: {}
+  minio_data: {}
+  opensearch_data: {}
+  # embassyjobs disk fallback for sent blobs when MINIO_ENDPOINT is empty (E9 #17).
+  embassy_blobs: {}
+  # Local AI (Ollama / Phi-3.5 Mini) model weights cache (F-EXE-01 / F-FND-08).
+  ollama_data: {}
+  ollama_a_data: {}
+  # Two-node Embassy demo (embassy-two-node profile, F-FND-08).
+  embassy_wms_data: {}
+  embassy_node_a_data: {}
+  embassy_node_b_data: {}
+  embassy_node_c_data: {}
+  # Two-machine prod demo: each node's own Postgres (embassy-node-*-prod).
+  embassy_db_a_data: {}
+  embassy_db_b_data: {}
+  embassy_db_c_data: {}
+  embassy_hardhat_node_modules: {}
+  embassy_chain_contracts: {}
+
+networks:
+  default: {}
+  # Control plane between the stdiorunner and its docker-socket-proxy. Internal:
+  # no route to the internet or the host, and no other service joins it.
+  stdio_control:
+    internal: true
+  # Two-node Embassy demo (F-FND-08): each company's node and its upstreams
+  # live on their own internal network; nodes meet only on peer-net, and the
+  # optional chain on chain-net. Compose drops networks no service uses, so
+  # other profiles are unaffected.
+  net-a:
+    internal: true
+  chat-a-download: {}
+  net-b:
+    internal: true
+  net-c:
+    internal: true
+  peer-net: {}
+  chain-net: {}

@@ -1,0 +1,44 @@
+# Optional local chain for the two-node demo (compose profile "chain"),
+# F-CHN-08 / R2 plan B. One container: start `hardhat node`, wait until it
+# answers, run scripts/deploy-embassy-local.js (Embassy contracts at fixed
+# addresses), publish the deployed addresses to the shared volume
+# (/deployments/embassy-chain.json + embassy-chain.env, read by the nodes via
+# EMBASSY_CONTRACTS_FILE), then keep serving. Healthy = addresses published.
+# The chain lives in memory: a restart is a new chain (`docker compose down -v`).
+service:
+  profiles: ["chain"]
+  image: node:20-alpine
+  container_name: embassy_hardhat
+  working_dir: /contracts
+  environment:
+  - HARDHAT_RPC_URL=http://127.0.0.1:8545
+  - EMBASSY_DEPLOYMENTS_DIR=/deployments
+  command:
+  - sh
+  - -c
+  - |
+    set -e
+    npm ci --no-audit --no-fund
+    rm -f /deployments/embassy-chain.json /deployments/embassy-chain.env
+    npx hardhat node --hostname 0.0.0.0 &
+    node_pid=$$!
+    until wget -qO- --header 'Content-Type: application/json' --post-data '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}' http://127.0.0.1:8545 >/dev/null 2>&1; do sleep 1; done
+    npx hardhat run scripts/deploy-embassy-local.js --network localhost
+    wait $$node_pid
+  volumes:
+  - ${CONTRACTS_DIR:-../../../contracts}:/contracts
+  - embassy_hardhat_node_modules:/contracts/node_modules
+  - embassy_chain_contracts:/deployments
+  ports:
+  - 127.0.0.1:${EMBASSY_HARDHAT_PORT:-8545}:8545
+  networks:
+    chain-net:
+      aliases:
+      - hardhat
+  healthcheck:
+    test: ["CMD-SHELL", "test -s /deployments/embassy-chain.json"]
+    interval: 5s
+    timeout: 5s
+    retries: 60
+    start_period: 60s
+  restart: unless-stopped
