@@ -891,6 +891,6 @@ func claimInt64(v any) (int64, bool) {
 func writeJSON(w http.ResponseWriter, status int, payload any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.WriteHeader(status)
+	w.WriteHeader(clientStatus(status))
 	_ = json.NewEncoder(w).Encode(payload)
 }

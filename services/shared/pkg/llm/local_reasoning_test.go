@@ -59,3 +59,48 @@ func checkReasoningField(t *testing.T, call string, body map[string]any, want st
 		t.Fatalf("%s sent reasoning_effort=%v, want %q", call, v, want)
 	}
 }
+
+// A node caller's JSON schema reaches the model, and a runtime that refuses it
+// still answers without one.
+func TestLocalTextSendsResponseFormat(t *testing.T) {
+	refuse := false
+	var formats []any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		formats = append(formats, body["response_format"])
+		if refuse && body["response_format"] != nil {
+			http.Error(w, `{"error":{"message":"unsupported"}}`, http.StatusBadRequest)
+			return
+		}
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"{}"},"finish_reason":"stop"}]}`))
+	}))
+	defer srv.Close()
+	model, err := NewNodeLocalText(srv.URL+"/v1", "qwen3.5:4b", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := WithJSONSchema(context.Background(), "x", json.RawMessage(`{"type":"object"}`), true)
+	for _, c := range []struct {
+		ctx    context.Context
+		refuse bool
+		want   []bool
+	}{
+		{context.Background(), false, []bool{false}},
+		{ctx, false, []bool{true}},
+		{ctx, true, []bool{true, false}},
+	} {
+		formats, refuse = nil, c.refuse
+		if _, err := model.Complete(c.ctx, "s", "p"); err != nil {
+			t.Fatal(err)
+		}
+		if len(formats) != len(c.want) {
+			t.Fatalf("calls = %v, want %v", formats, c.want)
+		}
+		for i, sent := range c.want {
+			if (formats[i] != nil) != sent {
+				t.Fatalf("calls = %v, want %v", formats, c.want)
+			}
+		}
+	}
+}

@@ -61,6 +61,7 @@ func TestErrCatalog_AllEntriesValidAndLocalized(t *testing.T) {
 		ErrCodeRoleMissing,
 		ErrCodeRPCUnreachable,
 		ErrCodeLLMUnreachable,
+		ErrCodeLLMBadAnswer,
 		ErrCodeSSRFBlocked,
 		ErrCodeSpecParse,
 		ErrCodePeerUntrusted,

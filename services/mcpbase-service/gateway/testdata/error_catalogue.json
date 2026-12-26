@@ -232,6 +232,14 @@
     "next_step_tr": "Bağlantı listesini yenileyip gösterilen adımı tekrar deneyin."
   },
   {
+    "code": "LLM_BAD_ANSWER",
+    "http_status": 503,
+    "message_en": "The local model gave no usable answer.",
+    "next_step_en": "Send the message again. If it keeps happening, word it differently.",
+    "message_tr": "Yerel model kullanılabilir bir yanıt vermedi.",
+    "next_step_tr": "Mesajı yeniden gönderin. Sürerse farklı bir ifadeyle deneyin."
+  },
+  {
     "code": "LLM_UNREACHABLE",
     "http_status": 503,
     "message_en": "The local model did not respond.",

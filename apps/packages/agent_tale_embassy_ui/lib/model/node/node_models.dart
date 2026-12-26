@@ -57,7 +57,10 @@ class NodeError {
   /// Operator-facing context of some 4xx (e.g. a spec line), never a value.
   final String detail;
 
-  bool get isTransport => status == 0;
+  /// True also for a 5xx whose body is not the node's (a proxy or tunnel
+  /// error page): the node itself always answers with a code.
+  bool get isTransport =>
+      status == 0 || (status >= 500 && code.isEmpty && message.isEmpty);
 
   factory NodeError.fromJson(
     int status,

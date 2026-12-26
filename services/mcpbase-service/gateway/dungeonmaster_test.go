@@ -1,10 +1,13 @@
 package gateway
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -12,6 +15,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/agenttale/shared/pkg/embassydb"
+	"github.com/agenttale/shared/pkg/llm"
 )
 
 const gmOtherWallet = "0x00000000000000000000000000000000000000ee"
@@ -98,7 +102,7 @@ func TestDungeonMasterConversation(t *testing.T) {
 
 	// Two unusable answers fail the turn and save nothing.
 	replies = []string{"no json", `{"reply":""}`}
-	if code, _ := gmCall(t, dr, testAdminWallet, "POST", "turns", `{"session_id":`+id+`,"message":"Again"}`); code != 502 || len(replies) != 0 {
+	if code, _ := gmCall(t, dr, testAdminWallet, "POST", "turns", `{"session_id":`+id+`,"message":"Again"}`); code != 503 || len(replies) != 0 {
 		t.Fatal(code, replies)
 	}
 	code, list := gmCall(t, dr, testAdminWallet, "GET", "sessions", "")
@@ -163,7 +167,7 @@ func TestDungeonMasterRefuses(t *testing.T) {
 		t.Fatal(code, calls)
 	}
 	// A reply that looks like a credential is never stored.
-	if code, _ := gmCall(t, dr, testAdminWallet, "POST", "turns", `{"message":"hi"}`); code != 502 {
+	if code, _ := gmCall(t, dr, testAdminWallet, "POST", "turns", `{"message":"hi"}`); code != 503 {
 		t.Fatal(code)
 	}
 	if rows, _ := store.Sessions(context.Background(), testAdminWallet); len(rows) != 0 {
@@ -190,5 +194,65 @@ func TestDungeonMasterRefuses(t *testing.T) {
 	}
 	if code, _ := gmCall(t, NewDashboardRouter(RouterConfig{}), testAdminWallet, "GET", "sessions", ""); code != 503 {
 		t.Fatal(code)
+	}
+}
+
+type schemaStub func(schema string) string
+
+func (f schemaStub) Complete(ctx context.Context, _, _ string) (string, error) {
+	rf, _ := llm.ResponseFormatFromContext(ctx)
+	return f(string(rf.EffectiveSchema())), nil
+}
+
+// A small model leaves the speaker of a reply empty unless a schema names the
+// members, and the panel must learn why a turn failed.
+func TestDungeonMasterTeamAnswer(t *testing.T) {
+	var schemas []string
+	answer := gmPlanReply
+	dr := NewDashboardRouter(RouterConfig{DungeonMaster: gmStore(t), Assistant: schemaStub(func(s string) string {
+		schemas = append(schemas, s)
+		return answer
+	})})
+	turn := func(body string) (int, map[string]any) { return gmCall(t, dr, testAdminWallet, "POST", "turns", body) }
+	_, s := turn(`{"message":"I want a stock report"}`)
+	if len(schemas) != 1 || !strings.Contains(schemas[0], `"enum":["wizard"`) || !strings.Contains(schemas[0], `"question"`) {
+		t.Fatal(schemas)
+	}
+	ask := fmt.Sprintf(`{"session_id":%.0f,"message":"Any advice?","target":"team"}`, s["id"])
+
+	answer = `{"oracle":"Watch Mondays.","guardian":"Check twice."}`
+	code, s := turn(ask)
+	msgs := s["messages"].([]any)
+	if code != 200 || len(msgs) != 5 || msgs[3].(map[string]any)["agent_title"] != "Oracle" || !strings.Contains(schemas[1], `"required":["guardian","oracle"]`) {
+		t.Fatal(code, s, schemas[1])
+	}
+
+	// One member missing: the others are still shown.
+	answer = `{"oracle":"","guardian":"Check twice."}`
+	if code, s = turn(ask); code != 200 || len(s["messages"].([]any)) != 7 {
+		t.Fatal(code, s)
+	}
+
+	var logged bytes.Buffer
+	log.SetOutput(&logged)
+	defer log.SetOutput(os.Stderr)
+	answer = `{"replies":[{"type":"","text":"Nobody said this."}]}`
+	code, s = turn(ask)
+	if code != 503 || s["code"] != ErrCodeLLMBadAnswer || s["next_step"] == "" {
+		t.Fatal(code, s)
+	}
+	if !strings.Contains(logged.String(), "no reply names a team member") || strings.Contains(logged.String(), "Nobody said") {
+		t.Fatal(logged.String())
+	}
+}
+
+// Cloudflare replaces the body of a 502 or 504, so the node never sends one.
+func TestCatalogErrorsKeepTheirBodyBehindCloudflare(t *testing.T) {
+	for _, code := range []string{ErrCodeUpstreamFailed, ErrCodeUpstreamTimeout, ErrCodeTxAmbiguous} {
+		rec := httptest.NewRecorder()
+		WriteCatalogError(rec, httptest.NewRequest("GET", "/", nil), code)
+		if rec.Code != 503 || !strings.Contains(rec.Body.String(), code) {
+			t.Errorf("%s = %d %s", code, rec.Code, rec.Body)
+		}
 	}
 }

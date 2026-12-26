@@ -52,6 +52,7 @@ class EmbassyErrorCatalogue {
   static const String codeRoleMissing = 'ROLE_MISSING';
   static const String codeRpcUnreachable = 'RPC_UNREACHABLE';
   static const String codeLlmUnreachable = 'LLM_UNREACHABLE';
+  static const String codeLlmBadAnswer = 'LLM_BAD_ANSWER';
   static const String codeSsrfBlocked = 'SSRF_BLOCKED';
   static const String codeSpecParse = 'SPEC_PARSE';
   static const String codePeerUntrusted = 'PEER_UNTRUSTED';
@@ -344,13 +345,24 @@ class EmbassyErrorCatalogue {
       nextStepTr:
           'İstek kimliği (request_id) ile düğüm kayıtlarını kontrol edin.',
     ),
+    codeLlmBadAnswer: EmbassyErrorEntry(
+      code: codeLlmBadAnswer,
+      httpStatus: 503,
+      messageEn: 'The local model gave no usable answer.',
+      nextStepEn:
+          'Send the message again. If it keeps happening, word it differently.',
+      messageTr: 'Yerel model kullanılabilir bir yanıt vermedi.',
+      nextStepTr:
+          'Mesajı yeniden gönderin. Sürerse farklı bir ifadeyle deneyin.',
+    ),
     codeLlmUnreachable: EmbassyErrorEntry(
       code: codeLlmUnreachable,
       httpStatus: 503,
       messageEn: 'The local model did not respond.',
       nextStepEn: 'It may be stopped or out of memory. Check Settings > LLM.',
       messageTr: 'Yerel model yanıt vermedi.',
-      nextStepTr: 'Model kapalı olabilir veya bellek yetmemiş olabilir. Ayarlar > LLM bölümünden durumu kontrol edin.',
+      nextStepTr:
+          'Model kapalı olabilir veya bellek yetmemiş olabilir. Ayarlar > LLM bölümünden durumu kontrol edin.',
     ),
     codeNotFound: EmbassyErrorEntry(
       code: codeNotFound,

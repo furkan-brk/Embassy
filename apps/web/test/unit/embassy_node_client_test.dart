@@ -676,6 +676,17 @@ void main() {
     expect(r.error!.isTransport, isTrue);
   });
 
+  test('a proxy error page counts as unreachable, a node error does not',
+      () async {
+    Future<NodeError> failWith(String body) async => (await NodeApi(
+          baseUrl: 'https://node.test',
+          client: MockClient((_) async => http.Response(body, 502)),
+        ).health())
+            .error!;
+    expect((await failWith('<html>502</html>')).isTransport, isTrue);
+    expect((await failWith('{"code":"INTERNAL"}')).isTransport, isFalse);
+  });
+
   // Keep timers from leaking between tests.
   tearDownAll(() => Timer.run(() {}));
 }

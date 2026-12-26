@@ -112,10 +112,10 @@ class _Node {
         if (fail) {
           return json(
             {
-              'code': 'UPSTREAM_FAILED',
+              'code': 'LLM_BAD_ANSWER',
               'message': 'Model yanıtsız.',
             },
-            502,
+            503,
           );
         }
         _say('user', body['message'] as String);
@@ -320,7 +320,13 @@ void main() {
     final node = _Node()..fail = true;
     await _pump(t, node);
     await _say(t, 'Stok raporu istiyorum');
-    expect(find.textContaining('Model yanıtsız.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.textContaining('Model yanıtsız.'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Stok raporu istiyorum'), findsOneWidget);
     node.fail = false;
     await _say(t, 'Stok raporu istiyorum');

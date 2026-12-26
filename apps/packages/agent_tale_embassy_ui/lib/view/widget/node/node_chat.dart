@@ -6,11 +6,11 @@ import 'package:flutter/material.dart';
 import '../../../model/node/node_models.dart';
 import '../../../service/node/node_api.dart';
 import '../../../service/node/node_api_delivery.dart';
-import 'embassy_error_note.dart';
 import 'node_chat_actions.dart';
 import 'node_chat_editor.dart';
 import 'node_chat_result.dart';
 import 'node_design.dart';
+import 'node_feedback.dart';
 import 'node_link_terms.dart';
 import 'node_role_labels.dart';
 import 'node_scope.dart';
@@ -30,7 +30,6 @@ class _NodeChatState extends State<NodeChat> {
   final history = <String>[];
   List<NodeChatAction> plan = [];
   bool busy = false;
-  NodeError? error;
   String t(String tr, String en) => embassyText(context, tr, en);
   @override
   void dispose() {
@@ -77,11 +76,8 @@ class _NodeChatState extends State<NodeChat> {
     );
     if (!mounted || session.chatGeneration != generation) return;
     if (!response.ok) {
-      update(() {
-        busy = false;
-        error = response.error;
-      });
-      return;
+      setState(() => busy = false);
+      return showEmbassyError(context, response.error!);
     }
     setState(() => busy = false);
     final step = await editChatStep(
@@ -110,7 +106,6 @@ class _NodeChatState extends State<NodeChat> {
     update(() {
       input.clear();
       busy = true;
-      error = null;
       plan = [];
       append(text, user: true, remember: false);
     });
@@ -130,6 +125,7 @@ class _NodeChatState extends State<NodeChat> {
       parse: NodeApi.map,
     );
     if (!mounted || generation != s.chatGeneration) return;
+    NodeError? error;
     final previews = <String, String>{};
     if (res.ok && res.data?['results'] is List) {
       for (final row in res.data!['results'] as List) {
@@ -209,6 +205,7 @@ class _NodeChatState extends State<NodeChat> {
         error = const NodeError(status: 200, code: NodeApi.badResponse);
       }
     });
+    if (error case final e?) showEmbassyError(context, e);
   }
 
   Future<void> confirm() async {
@@ -219,7 +216,6 @@ class _NodeChatState extends State<NodeChat> {
     final steps = plan;
     update(() {
       busy = true;
-      error = null;
       plan = [];
     });
     for (var i = 0; i < steps.length; i++) {
@@ -234,13 +230,16 @@ class _NodeChatState extends State<NodeChat> {
       } catch (e) {
         if (!mounted || generation != s.chatGeneration) return;
         update(() {
-          error = e is NodeError
-              ? e
-              : const NodeError(status: 400, code: 'BAD_REQUEST');
           append(
             '$label\n${t("Durduruldu. Kalan işlemler başlatılmadı.", "Stopped. Remaining steps were not started.")}',
           );
         });
+        showEmbassyError(
+          context,
+          e is NodeError
+              ? e
+              : const NodeError(status: 400, code: 'BAD_REQUEST'),
+        );
         break;
       }
     }
@@ -387,7 +386,6 @@ class _NodeChatState extends State<NodeChat> {
             label: t('Dungeon Master yazıyor', 'Dungeon Master is typing'),
             child: const ChatBubble(role: ChatRole.agent, child: TypingDots()),
           ),
-        if (error != null) EmbassyErrorNote(error!),
         if (plan.isNotEmpty) _proposal(context),
       ],
     );

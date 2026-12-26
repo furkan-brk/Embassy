@@ -30,6 +30,7 @@ const (
 	ErrCodeRoleMissing        = "ROLE_MISSING"
 	ErrCodeRPCUnreachable     = "RPC_UNREACHABLE"
 	ErrCodeLLMUnreachable     = "LLM_UNREACHABLE"
+	ErrCodeLLMBadAnswer       = "LLM_BAD_ANSWER"
 	ErrCodeSSRFBlocked        = "SSRF_BLOCKED"
 	ErrCodeSpecParse          = "SPEC_PARSE"
 	ErrCodePeerUntrusted      = "PEER_UNTRUSTED"
@@ -246,6 +247,14 @@ var defaultCatalog = map[string]CatalogEntry{
 		NextStepEN: "It may be stopped or out of memory. Check Settings > LLM.",
 		MessageTR:  "Yerel model yanıt vermedi.",
 		NextStepTR: "Model kapalı olabilir veya bellek yetmemiş olabilir. Ayarlar > LLM bölümünden durumu kontrol edin.",
+	},
+	ErrCodeLLMBadAnswer: {
+		Code:       ErrCodeLLMBadAnswer,
+		HTTPStatus: http.StatusServiceUnavailable,
+		MessageEN:  "The local model gave no usable answer.",
+		NextStepEN: "Send the message again. If it keeps happening, word it differently.",
+		MessageTR:  "Yerel model kullanılabilir bir yanıt vermedi.",
+		NextStepTR: "Mesajı yeniden gönderin. Sürerse farklı bir ifadeyle deneyin.",
 	},
 	ErrCodeSSRFBlocked: {
 		Code:       ErrCodeSSRFBlocked,
@@ -1042,6 +1051,17 @@ func LookupError(code, lang, requestID string) (int, ErrorBody) {
 	}
 }
 
+// clientStatus is the status a node response goes out with. Cloudflare, which
+// the panels sit behind, swaps the body of an origin's 502 or 504 for its own
+// page, so the reason and next step would be lost. Those go out as 503; the
+// catalogue code in the body still says what happened.
+func clientStatus(status int) int {
+	if status == http.StatusBadGateway || status == http.StatusGatewayTimeout {
+		return http.StatusServiceUnavailable
+	}
+	return status
+}
+
 // WriteCatalogError writes a standardized JSON error response for the given
 // catalogue code, pulling the request ID and language preference from r.
 func WriteCatalogError(w http.ResponseWriter, r *http.Request, code string) {
@@ -1053,7 +1073,7 @@ func WriteCatalogError(w http.ResponseWriter, r *http.Request, code string) {
 	status, body := LookupError(code, lang, reqID)
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.WriteHeader(status)
+	w.WriteHeader(clientStatus(status))
 	_ = json.NewEncoder(w).Encode(body)
 }
 
@@ -1067,7 +1087,7 @@ func writeCatalogErrorDetail(w http.ResponseWriter, r *http.Request, code, detai
 	body.Detail = detail
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.WriteHeader(status)
+	w.WriteHeader(clientStatus(status))
 	_ = json.NewEncoder(w).Encode(body)
 }
 
