@@ -14,6 +14,12 @@ import 'node_detail_row.dart';
 import 'node_names.dart';
 import 'node_role_labels.dart';
 
+typedef NodeFileSaver = void Function(
+  String filename,
+  String content,
+  String mimeType,
+);
+
 enum DeliveryStepState { done, problem, waiting }
 
 class DeliveryStep {
@@ -442,133 +448,6 @@ class DeliveryReport extends StatelessWidget {
             ),
         ],
       ),
-    );
-  }
-}
-
-/// A sent report or peer message.
-class NodeOutboxDetail extends StatelessWidget {
-  const NodeOutboxDetail({
-    super.key,
-    required this.item,
-    required this.canRetry,
-    required this.retrying,
-    required this.onRetry,
-    this.compact = false,
-  });
-  final DeliveryItem item;
-  final bool canRetry;
-  final bool retrying;
-  final VoidCallback onRetry;
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final e = item.outbound!;
-    final l = context.l10n;
-
-    final message = e.peerWallet.isNotEmpty;
-    // A report's finishedAt is the end of its run, not of its delivery.
-    final first = message ? e.startedAt : e.finishedAt ?? e.startedAt;
-    final attempts = '${e.attempts}/${e.maxAttempts}';
-    final next = e.nextAttemptAt == null
-        ? l.embassyOutboxDueNow
-        : l.embassyOutboxNextAttempt(
-            deliveryTime(context, e.nextAttemptAt, full: true),
-          );
-    return DeliveryReader(
-      item: item,
-      compact: compact,
-      steps: [
-        DeliveryStep(
-          message ? context.l10n.embassyDeliveryPathMessageQueued : context.l10n.embassyDeliveryPathReportPrepared,
-          first == null ? '' : deliveryTime(context, first, full: true),
-          DeliveryStepState.done,
-        ),
-        if (e.anchorTx.isNotEmpty)
-          DeliveryStep(
-            context.l10n.embassyDeliveryPathHashWrittenOnChain,
-            '',
-            DeliveryStepState.done,
-            tx: e.anchorTx,
-          ),
-        if (e.isDelivered)
-          DeliveryStep(
-            context.l10n.embassyDeliveryPathReceivedByThePeerNode,
-            message && e.finishedAt != null ? deliveryTime(context, e.finishedAt, full: true) : '',
-            DeliveryStepState.done,
-          )
-        else if (e.isDead)
-          DeliveryStep(
-            context.l10n.embassyNotificationsNotDelivered,
-            context.l10n.embassyDeliveryNoRetry(attempts),
-            DeliveryStepState.problem,
-            child: _retry(context, e),
-          )
-        else if (e.isPending || e.isDelivering)
-          DeliveryStep(
-            context.l10n.embassyNodeNavDelivery,
-            [
-              context.l10n.embassyDeliveryAttemptCount(attempts),
-              if (e.isPending) next,
-            ].join(' · '),
-            DeliveryStepState.waiting,
-            child: e.lastError.isEmpty ? null : _error(context, e),
-          )
-        else
-          DeliveryStep(
-            context.l10n.embassyNodeNavDelivery,
-            nodeOutboxStatusLabel(context, e.status),
-            e.status == 'tampered' ? DeliveryStepState.problem : DeliveryStepState.waiting,
-            child: e.lastError.isEmpty ? null : _error(context, e),
-          ),
-      ],
-      checksLabel: l.embassyNodeNavDelivery,
-      facts: [
-        // The recipient and the last activity are already under the title.
-        if (e.agreementId.isNotEmpty)
-          NodeDetailRow(
-            label: l.embassyAgrSignAgreement,
-            value: shortAddress(e.agreementId),
-          ),
-        NodeDetailRow(label: l.embassyDeliveryPathAttempts, value: attempts),
-      ],
-      technical: DeliveryTechnical(
-        ids: [
-          (context.l10n.embassyDeliveryPathEnvelopeID, e.envelopeId),
-          (l.embassyAppSignReport, e.reportId),
-          (l.embassyAgrSignAgreement, e.agreementId),
-          (context.l10n.embassyAppRecipient, item.address),
-        ],
-        hashes: [(context.l10n.embassyRunContentHash, e.contentHash)],
-        transactions: [
-          (context.l10n.embassyDeliveryPathHashRecord, e.anchorTx),
-        ],
-      ),
-    );
-  }
-
-  Widget _error(BuildContext context, NodeOutboxEnvelope e) => SelectableText(e.lastError, style: context.type.body);
-
-  Widget _retry(BuildContext context, NodeOutboxEnvelope e) {
-    final l = context.l10n;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (e.lastError.isNotEmpty) ...[
-          _error(context, e),
-          const Gap(AppSpacing.x12),
-        ],
-        if (canRetry)
-          PrimaryButton(
-            label: l.embassyOutboxRetryCta,
-            icon: LineIconGlyph.refresh,
-            isLoading: retrying,
-            onPressed: retrying ? null : onRetry,
-          )
-        else
-          Text(l.embassyOutboxOperatorOnlyRetry, style: context.type.small),
-      ],
     );
   }
 }

@@ -49,6 +49,8 @@ class NodeOutboxEnvelope {
     required this.reportId,
     required this.status,
     this.peerWallet = '',
+    this.kind = '',
+    this.format = '',
     this.agreementId = '',
     this.assignmentId = 0,
     this.attempts = 0,
@@ -65,6 +67,13 @@ class NodeOutboxEnvelope {
   final String reportId;
   final String peerWallet;
 
+  /// What a peer message is, such as `agreement.terms`; empty for a report and
+  /// on nodes that do not send it.
+  final String kind;
+
+  /// Format of a report; empty for a peer message.
+  final String format;
+
   /// Canonical status: `pending`, `delivering`, `delivered`, `dead`.
   final String status;
   final String agreementId;
@@ -78,6 +87,7 @@ class NodeOutboxEnvelope {
   final DateTime? startedAt;
   final DateTime? finishedAt;
 
+  bool get isMessage => peerWallet.isNotEmpty;
   bool get isPending => status == 'pending';
   bool get isDelivering => status == 'delivering';
   bool get isDelivered => status == 'delivered';
@@ -94,6 +104,8 @@ class NodeOutboxEnvelope {
         envelopeId: envelopeId,
         reportId: reportId,
         peerWallet: peerWallet,
+        kind: kind,
+        format: format,
         status: status ?? this.status,
         agreementId: agreementId,
         assignmentId: assignmentId,
@@ -127,6 +139,8 @@ class NodeOutboxEnvelope {
       envelopeId: id,
       reportId: peerWallet.isEmpty ? repId : '',
       peerWallet: peerWallet,
+      kind: _s(j, 'kind'),
+      format: _s(j, 'format'),
       status: normalizeOutboxStatus(rawStatus),
       agreementId: _s(j, 'agreementId').isNotEmpty
           ? _s(j, 'agreementId')

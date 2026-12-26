@@ -60,9 +60,12 @@ func TestDashboardPeerOutbox(t *testing.T) {
 					t.Fatalf("%s: %d %s", path, rec.Code, rec.Body)
 				}
 			}
+			agreement := "0x" + strings.Repeat("ab", 32)
+			payload := `{"peer":"p","endpoint":"https://private-endpoint","envelope":{"message_id":"m","kind":"agreement.change_request",` +
+				`"body":{"agreement_id":"` + agreement + `","reason":"private-reason"}}}`
 			for id, topic := range map[uint]string{42: embassyfed.TopicPeerSend, 43: models.TopicAgentCreated} {
 				row := models.OutboxEvent{ID: id, Topic: topic, AggregateID: testNodeAddr,
-					Payload: "private-body", LastError: "private-endpoint", State: models.OutboxStateDead, Attempts: 12}
+					Payload: payload, LastError: "private-endpoint", State: models.OutboxStateDead, Attempts: 12}
 				if err := db.Create(&row).Error; err != nil {
 					t.Fatal(err)
 				}
@@ -85,6 +88,9 @@ func TestDashboardPeerOutbox(t *testing.T) {
 			if peer["envelopeId"] != "peer:42" || peer["status"] != "dead" || peer["peerWallet"] != testNodeAddr {
 				t.Fatalf("peer metadata: %v", peer)
 			}
+			if peer["kind"] != "agreement.change_request" || peer["agreementId"] != agreement {
+				t.Fatalf("peer subject: %v", peer)
+			}
 			retry := func(id string, want int) {
 				t.Helper()
 				res := postJSON(t, h, "/api/v1/outbox/peer%3A"+id+"/retry", nil, token)
@@ -97,7 +103,7 @@ func TestDashboardPeerOutbox(t *testing.T) {
 			retry("42", http.StatusBadRequest)
 			var row models.OutboxEvent
 			if err := db.First(&row, 42).Error; err != nil || row.State != models.OutboxStatePending ||
-				row.Attempts != 0 || row.LastError != "" || row.Payload != "private-body" || wakes != 1 {
+				row.Attempts != 0 || row.LastError != "" || row.Payload != payload || wakes != 1 {
 				t.Fatalf("requeue state=%s attempts=%d wakes=%d err=%v", row.State, row.Attempts, wakes, err)
 			}
 			if err := db.First(&models.OutboxEvent{}, "id = ? AND state = ?", 43, models.OutboxStateDead).Error; err != nil {

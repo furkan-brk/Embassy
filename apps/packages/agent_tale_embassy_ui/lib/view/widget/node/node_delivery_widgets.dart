@@ -27,6 +27,21 @@ String nodeOutboxStatusLabel(BuildContext context, String status) {
   };
 }
 
+/// What a sent peer message is; null for a kind this panel does not know.
+String? nodePeerMessageLabel(BuildContext context, String kind) {
+  final l = context.l10n;
+  return switch (kind) {
+    'agreement.terms' => l.embassyDeliveryMessageAgreementTerms,
+    'agreement.change_request' => l.embassyDeliveryMessageChangeRequest,
+    'agreement.terms_mismatch' => l.embassyDeliveryMessageTermsMismatch,
+    'pair.request' => l.embassyDeliveryMessagePairRequest,
+    'pair.accept' => l.embassyDeliveryMessagePairAccept,
+    'pair.reject' => l.embassyDeliveryMessagePairReject,
+    'pair.revoke' => l.embassyDeliveryMessagePairRevoke,
+    _ => null,
+  };
+}
+
 Color nodeOutboxStatusColor(AppColors c, String status) =>
     switch (normalizeOutboxStatus(status)) {
       'delivered' => c.success,
@@ -129,7 +144,9 @@ class DeliveryItem {
   }
 
   String title(BuildContext context) {
-    if (outbound != null && address.isNotEmpty) {
+    if (outbound case final e? when e.isMessage) {
+      final label = nodePeerMessageLabel(context, e.kind);
+      if (label != null) return label;
       final number = id.split(':').last;
       return context.l10n.embassyDeliveryPeerMessageNumber(number);
     }
@@ -152,7 +169,7 @@ class DeliveryItem {
         peer(context),
         outbound?.reportId ?? '',
         title(context),
-        inbound?.format ?? '',
+        inbound?.format ?? outbound!.format,
       ].any((field) => field.toLowerCase().contains(query));
 
   static int newestFirst(DeliveryItem a, DeliveryItem b) {
@@ -231,10 +248,14 @@ class NodeDeliveryRow extends StatelessWidget {
                   Text(l.embassyInbBadgeInLore, style: context.type.small),
               ] else if (e != null) ...[
                 NodeOutboxStatePill(e),
-                Text(
-                  l.embassyOutboxAttempts(e.attempts, e.maxAttempts),
-                  style: context.type.small,
-                ),
+                if (e.format.isNotEmpty)
+                  Text(e.format.toUpperCase(), style: context.type.small),
+                // A first try that arrived has nothing to add.
+                if (!e.isDelivered || e.attempts > 1)
+                  Text(
+                    l.embassyOutboxAttempts(e.attempts, e.maxAttempts),
+                    style: context.type.small,
+                  ),
               ],
             ],
           ),

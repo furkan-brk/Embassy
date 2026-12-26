@@ -421,6 +421,12 @@ func (p *embassyDeliveryPort) ListOutbox(ctx context.Context) (map[string]any, e
 				"startedAt":   row.CreatedAt,
 				"finishedAt":  row.DeliveredAt,
 			}
+			if row.Kind != "" {
+				e["kind"] = row.Kind
+			}
+			if row.AgreementID != "" {
+				e["agreementId"] = row.AgreementID
+			}
 			if row.State == models.OutboxStatePending {
 				e["nextAttemptAt"] = row.NextAttemptAt
 			}

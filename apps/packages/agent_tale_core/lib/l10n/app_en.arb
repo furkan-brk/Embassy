@@ -8392,6 +8392,15 @@
   "embassyDeliveryPathWrongType": "Wrong type",
   "embassyDeliveryPathRequiredFieldMissing": "Required field missing",
   "embassyDeliveryPathNotAnAllowedValue": "Not an allowed value",
+  "embassyDeliveryMessageAgreementTerms": "Agreement proposal",
+  "embassyDeliveryMessageChangeRequest": "Change request",
+  "embassyDeliveryMessageTermsMismatch": "Terms mismatch",
+  "embassyDeliveryMessagePairRequest": "Pairing request",
+  "embassyDeliveryMessagePairAccept": "Pairing accepted",
+  "embassyDeliveryMessagePairReject": "Pairing rejected",
+  "embassyDeliveryMessagePairRevoke": "Pairing revoked",
+  "embassyDeliveryDownloaded": "Downloaded {filename}.",
+  "@embassyDeliveryDownloaded": {"placeholders": {"filename": {"type": "String"}}},
   "embassyDeliveryPeerMessageNumber": "Peer message #{number}",
   "@embassyDeliveryPeerMessageNumber": {
     "placeholders": {

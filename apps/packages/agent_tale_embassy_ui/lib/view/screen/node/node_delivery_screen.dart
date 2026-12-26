@@ -13,10 +13,10 @@ import '../../../model/node/node_delivery_models.dart';
 import '../../../model/node/node_models.dart';
 import '../../../service/node/node_api_delivery.dart';
 import '../../widget/node/embassy_error_note.dart';
-import '../../widget/node/node_delivery_path.dart';
 import '../../widget/node/node_delivery_widgets.dart';
 import '../../widget/node/node_design.dart';
 import '../../widget/node/node_feedback.dart';
+import '../../widget/node/node_outbox_detail.dart';
 import '../../widget/node/node_role_labels.dart';
 import '../../widget/node/node_scope.dart';
 import 'node_inbound_detail_screen.dart';
@@ -533,6 +533,7 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
     DeliveryItem item,
     bool canRetry, {
     bool compact = false,
+    VoidCallback? onBack,
   }) {
     if (item.inbound != null) {
       return NodeInboundDetailScreen(
@@ -542,11 +543,13 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
       );
     }
     return NodeOutboxDetail(
+      key: ValueKey(item.id),
       item: item,
       canRetry: canRetry,
       retrying: _retryingId.isNotEmpty,
       onRetry: () => _retryEnvelope(item.outbound!),
       compact: compact,
+      onBack: onBack,
     );
   }
 
@@ -594,17 +597,7 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
               },
               child: ModulePage(
                 key: ValueKey(chosen.id),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    TextLinkButton(
-                      label: context.l10n.embassyDeliveryBackToOutbox,
-                      icon: LineIconGlyph.arrowL,
-                      onPressed: close,
-                    ),
-                    _reader(context, chosen, canRetry),
-                  ],
-                ),
+                child: _reader(context, chosen, canRetry, onBack: close),
               ),
             );
           }

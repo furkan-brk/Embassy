@@ -14373,6 +14373,32 @@ class AppLocalizationsTr extends AppLocalizations {
       'İzin verilen değerlerden değil';
 
   @override
+  String get embassyDeliveryMessageAgreementTerms => 'Anlaşma önerisi';
+
+  @override
+  String get embassyDeliveryMessageChangeRequest => 'Değişiklik isteği';
+
+  @override
+  String get embassyDeliveryMessageTermsMismatch => 'Koşul uyuşmazlığı';
+
+  @override
+  String get embassyDeliveryMessagePairRequest => 'Eşleşme isteği';
+
+  @override
+  String get embassyDeliveryMessagePairAccept => 'Eşleşme kabulü';
+
+  @override
+  String get embassyDeliveryMessagePairReject => 'Eşleşme reddi';
+
+  @override
+  String get embassyDeliveryMessagePairRevoke => 'Eşleşme iptali';
+
+  @override
+  String embassyDeliveryDownloaded(String filename) {
+    return '$filename indirildi.';
+  }
+
+  @override
   String embassyDeliveryPeerMessageNumber(Object number) {
     return 'Eş iletisi #$number';
   }

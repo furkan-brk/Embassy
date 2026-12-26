@@ -20,11 +20,7 @@ import '../../widget/node/node_feedback.dart';
 import '../../widget/node/node_role_labels.dart';
 import '../../widget/node/node_scope.dart';
 
-typedef NodeFileSaver = void Function(
-  String filename,
-  String content,
-  String mimeType,
-);
+export '../../widget/node/node_delivery_path.dart' show NodeFileSaver;
 
 class NodeInboundDetailScreen extends StatefulWidget {
   const NodeInboundDetailScreen({

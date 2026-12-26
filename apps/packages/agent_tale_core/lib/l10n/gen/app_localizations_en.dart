@@ -14508,6 +14508,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get embassyDeliveryPathNotAnAllowedValue => 'Not an allowed value';
 
   @override
+  String get embassyDeliveryMessageAgreementTerms => 'Agreement proposal';
+
+  @override
+  String get embassyDeliveryMessageChangeRequest => 'Change request';
+
+  @override
+  String get embassyDeliveryMessageTermsMismatch => 'Terms mismatch';
+
+  @override
+  String get embassyDeliveryMessagePairRequest => 'Pairing request';
+
+  @override
+  String get embassyDeliveryMessagePairAccept => 'Pairing accepted';
+
+  @override
+  String get embassyDeliveryMessagePairReject => 'Pairing rejected';
+
+  @override
+  String get embassyDeliveryMessagePairRevoke => 'Pairing revoked';
+
+  @override
+  String embassyDeliveryDownloaded(String filename) {
+    return 'Downloaded $filename.';
+  }
+
+  @override
   String embassyDeliveryPeerMessageNumber(Object number) {
     return 'Peer message #$number';
   }

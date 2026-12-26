@@ -14,6 +14,7 @@ import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
 import 'package:agent_tale_embassy_ui/view/widget/node/node_delivery_path.dart';
 import 'package:agent_tale_embassy_ui/view/widget/node/node_detail_row.dart';
+import 'package:agent_tale_embassy_ui/view/widget/node/node_outbox_detail.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -686,6 +687,200 @@ void main() {
       );
       expect(find.text('peer dial timeout'), findsNothing);
       expect(find.textContaining('Attempts 0/12'), findsOneWidget);
+    });
+
+    group('Sent items', () {
+      Map<String, dynamic> sent({String state = 'delivered', int tries = 1}) =>
+          {
+            'envelopeId': 'rep-1',
+            'reportId': 'rep-1',
+            'agreementId': _agreementId,
+            'status': 'success',
+            'state': state,
+            'attempts': tries,
+            'format': 'json',
+            'finishedAt': '2026-12-26T14:54:00Z',
+          };
+      Map<String, dynamic> run() => {
+            'reportId': 'rep-1',
+            'state': 'delivered',
+            'agreementId': _agreementId,
+            'format': 'json',
+            'contentHash': _hashOk,
+            'anchorTx': '0xanchor11111111111111111111111111111111111',
+          };
+      const body =
+          '{"ozet":"54 birim","satirlar":[{"sku":"BEV-12","depo":"TUZLA-01"}]}';
+      Future<http.Response> Function(http.Request) node(
+        List<Map<String, dynamic>> envelopes, {
+        http.Response Function()? approval,
+      }) =>
+          (r) async => switch (r.url.path) {
+                '/api/v1/inbound' => _j({'reports': []}),
+                '/api/v1/outbox' => _j({'envelopes': envelopes}),
+                '/api/v1/runs/rep-1' => _j(run()),
+                '/api/v1/approvals/rep-1' =>
+                  approval?.call() ?? _j({...run(), 'summary': body}),
+                _ => _j({'code': 'NOT_FOUND'}, 404),
+              };
+
+      for (final size in const [Size(375, 812), Size(1440, 1000)]) {
+        testWidgets(
+            'Officer reads a sent report like a received one at '
+            '${size.width}', (t) async {
+          final saved = <String>[];
+          final envelope = NodeOutboxEnvelope.fromJson(sent());
+          await _pumpWidget(
+            t,
+            SingleChildScrollView(
+              child: NodeOutboxDetail(
+                item: DeliveryItem.sent(envelope),
+                canRetry: false,
+                retrying: false,
+                onRetry: () {},
+                onSaveFile: (name, text, _) => saved.addAll([name, text]),
+              ),
+            ),
+            node([sent()]),
+            size: size,
+            locale: const Locale('tr'),
+            panelFonts: true,
+          );
+          expect(find.byType(NodeReportTable), findsOneWidget);
+          expect(find.text('54 birim'), findsOneWidget);
+          expect(find.text('Özet zincire yazıldı'), findsOneWidget);
+          double top(String text) => t.getTopLeft(find.text(text)).dy;
+          expect(top('RAPOR'), lessThan(top('TESLİMAT')));
+          expect(top('TESLİMAT'), lessThan(top('BİLGİLER')));
+          final reader = t.widget<DeliveryReader>(find.byType(DeliveryReader));
+          expect(
+            reader.facts.map((f) => f.label),
+            ['Anlaşma', 'Biçim', 'Deneme'],
+          );
+          await t.tap(find.text('Raporu indir'));
+          await _frames(t);
+          expect(saved.first, 'embassy-report-rep-1.json');
+          expect(jsonDecode(saved.last), jsonDecode(body));
+          expect(t.takeException(), isNull);
+        });
+      }
+
+      testWidgets('Operator gets the chain record without the content',
+          (t) async {
+        final res = await _pumpWidget(
+          t,
+          const NodeDeliveryScreen(initialTab: 0),
+          node([sent()]),
+          roles: const {NodeRole.operator},
+        );
+        expect(
+          find.text('Only an Officer can see the report content.'),
+          findsOneWidget,
+        );
+        expect(find.text('Download report'), findsNothing);
+        expect(find.text('Hash written on chain'), findsOneWidget);
+        expect(
+          res.requests.any((r) => r.url.path.contains('/approvals/')),
+          isFalse,
+        );
+        // A first try that arrived says its format, not its attempts.
+        final row = find.byType(NodeDeliveryRow);
+        expect(
+          find.descendant(of: row, matching: find.text('JSON')),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Attempts 1/12'), findsNothing);
+      });
+
+      testWidgets('A report that cannot be read offers another try', (t) async {
+        var up = false;
+        await _pumpWidget(
+          t,
+          const NodeDeliveryScreen(initialTab: 0),
+          node(
+            [sent(tries: 3)],
+            approval: () => up
+                ? _j({...run(), 'summary': body})
+                : _j({'code': 'SERVICE_UNAVAILABLE'}, 503),
+          ),
+        );
+        expect(find.textContaining('Attempts 3/12'), findsOneWidget);
+        expect(find.byType(EmbassyErrorNote), findsOneWidget);
+        expect(find.byType(AppSpinner), findsNothing);
+        up = true;
+        t.widget<EmbassyErrorNote>(find.byType(EmbassyErrorNote)).onRetry!();
+        await _frames(t);
+        expect(find.byType(EmbassyErrorNote), findsNothing);
+        expect(find.byType(NodeReportTable), findsOneWidget);
+      });
+
+      testWidgets('An undelivered report puts its steps first', (t) async {
+        await _pumpWidget(
+          t,
+          const NodeDeliveryScreen(initialTab: 0),
+          node([sent(state: 'dead', tries: 12)]),
+          roles: const {NodeRole.officer, NodeRole.operator},
+        );
+        expect(find.byType(NodeReportTable), findsOneWidget);
+        expect(
+          t.getTopLeft(find.widgetWithText(PrimaryButton, 'Retry')).dy,
+          lessThan(t.getTopLeft(find.text('REPORT')).dy),
+        );
+      });
+
+      testWidgets('Peer messages say what they are', (t) async {
+        const titles = {
+          'agreement.terms': 'Anlaşma önerisi',
+          'agreement.change_request': 'Değişiklik isteği',
+          'agreement.terms_mismatch': 'Koşul uyuşmazlığı',
+          'pair.request': 'Eşleşme isteği',
+          'pair.accept': 'Eşleşme kabulü',
+          'pair.reject': 'Eşleşme reddi',
+          'pair.revoke': 'Eşleşme iptali',
+          // An older node sends no kind, a newer one may send an unknown kind.
+          '': 'Eş iletisi #8',
+          'future.kind': 'Eş iletisi #9',
+        };
+        final res = await _pumpWidget(
+          t,
+          const NodeDeliveryScreen(initialTab: 0),
+          node([
+            for (final (i, kind) in titles.keys.indexed)
+              {
+                'envelopeId': 'peer:${i + 1}',
+                'peerWallet': _providerWallet,
+                'status': 'delivered',
+                'attempts': 1,
+                if (kind.isNotEmpty) 'kind': kind,
+                if (kind.startsWith('agreement.')) 'agreementId': _agreementId,
+              },
+          ]),
+          locale: const Locale('tr'),
+        );
+        for (final title in titles.values) {
+          expect(
+            find.descendant(
+              of: find.byType(NodeDeliveryRow),
+              matching: find.text(title),
+            ),
+            findsOneWidget,
+          );
+        }
+        await t.tap(find.text('Anlaşma önerisi').first);
+        await _frames(t);
+        final reader = t.widget<DeliveryReader>(find.byType(DeliveryReader));
+        expect(reader.report, isNull);
+        expect(reader.facts.map((f) => f.label), ['Anlaşma', 'Deneme']);
+        // There is no report behind a message to ask for.
+        expect(
+          res.requests.any(
+            (r) =>
+                r.url.path.contains('/approvals/') ||
+                r.url.path.contains('/runs/'),
+          ),
+          isFalse,
+        );
+      });
     });
 
     testWidgets('Requester retries a peer message from the dead filter',

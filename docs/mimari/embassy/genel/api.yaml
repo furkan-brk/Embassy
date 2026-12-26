@@ -809,7 +809,9 @@ paths:
       summary: List outbound delivery envelopes
       description: |
         Operator or Officer. Federated nodes list embassy.peer.send messages
-        with envelopeId peer:<id>, peerWallet and status. Nodes with a report
+        with envelopeId peer:<id>, peerWallet, status and kind (e.g.
+        agreement.terms, pair.request), plus agreementId when the message is
+        about an agreement. Nodes with a report
         runner also list reports with their UID as envelopeId. For reports,
         state tracks delivery and status tracks the run outcome.
       responses:

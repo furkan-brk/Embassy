@@ -25168,6 +25168,54 @@ abstract class AppLocalizations {
   /// **'Not an allowed value'**
   String get embassyDeliveryPathNotAnAllowedValue;
 
+  /// No description provided for @embassyDeliveryMessageAgreementTerms.
+  ///
+  /// In en, this message translates to:
+  /// **'Agreement proposal'**
+  String get embassyDeliveryMessageAgreementTerms;
+
+  /// No description provided for @embassyDeliveryMessageChangeRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Change request'**
+  String get embassyDeliveryMessageChangeRequest;
+
+  /// No description provided for @embassyDeliveryMessageTermsMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Terms mismatch'**
+  String get embassyDeliveryMessageTermsMismatch;
+
+  /// No description provided for @embassyDeliveryMessagePairRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing request'**
+  String get embassyDeliveryMessagePairRequest;
+
+  /// No description provided for @embassyDeliveryMessagePairAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing accepted'**
+  String get embassyDeliveryMessagePairAccept;
+
+  /// No description provided for @embassyDeliveryMessagePairReject.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing rejected'**
+  String get embassyDeliveryMessagePairReject;
+
+  /// No description provided for @embassyDeliveryMessagePairRevoke.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing revoked'**
+  String get embassyDeliveryMessagePairRevoke;
+
+  /// No description provided for @embassyDeliveryDownloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded {filename}.'**
+  String embassyDeliveryDownloaded(String filename);
+
   /// No description provided for @embassyDeliveryPeerMessageNumber.
   ///
   /// In en, this message translates to:

@@ -108,7 +108,7 @@ Kasa, veritabanı ve gelen rapor dizinini birlikte yedekleyin. Normal yenileme e
 Her iki düğümde Operatör veya Officer oturumuyla **Teslimat → Giden kuyruğu** bölümünü açın. Federasyon, düğümün kendi veritabanındaki `embassy.peer.send` iletilerini gösterir. A düğümünde bunun için model gerekmez. B düğümü ayrıca yerel raporları gösterir. B profillerinde `EMBASSY_AGREEMENT_RUNNER=true` varsayılandır. `:8090/health` yanıtındaki `runner` alanı rapor deposunun bağlandığını gösterir.
 
 - `GET /api/v1/outbox` boş kuyruk için HTTP 200 ve `{"envelopes":[],"total":0}` döner. Bir 503 durumunda federasyonun açılış kaydını, B için ayrıca rapor deposunu kontrol edin. `GET /api/v1/inbound` federasyonun aldığı raporları listeler.
-- Eş iletilerinde `peer:<id>` aynı düğümdeki outbox kaydını belirtir. İleti gövdesi ve hedef URL listelenmez. Rapor satırında teslimatı `state`, çalıştırma sonucunu `status` gösterir.
+- Eş iletilerinde `peer:<id>` aynı düğümdeki outbox kaydını belirtir. `kind` iletinin türünü, varsa `agreementId` ilgili anlaşmayı gösterir. İleti gövdesi ve hedef URL listelenmez. Rapor satırında teslimatı `state`, çalıştırma sonucunu `status` gösterir.
 - Yalnız Operatör, `dead` satırı yeniden deneyebilir. Düğüm mevcut ileti kimliğini korur. Çalışan bir düğümde deneme yapmak için gerçek bir ileti göndermeyin.
 
 ### İki düğümlü yerel kabul testi
