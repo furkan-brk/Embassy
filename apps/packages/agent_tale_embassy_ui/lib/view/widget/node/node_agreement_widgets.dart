@@ -44,16 +44,13 @@ Color nodeAgreementStatusColor(AppColors c, String status) => switch (status) {
       _ => c.textM,
     };
 
-String nodeDate(BuildContext context, DateTime? d) => d == null
-    ? '—'
-    : MaterialLocalizations.of(context).formatMediumDate(d.toLocal());
+String nodeDate(BuildContext context, DateTime? d) =>
+    d == null ? '—' : MaterialLocalizations.of(context).formatMediumDate(d.toLocal());
 
 /// The last valid day with its year, e.g. `Jan 25, 2027`.
 String nodeAgreementEndDate(BuildContext context, NodeAgreement a) {
   final day = nodeValidUntilDay(a.validUntil);
-  return day == null
-      ? '—'
-      : MaterialLocalizations.of(context).formatShortDate(day);
+  return day == null ? '—' : MaterialLocalizations.of(context).formatShortDate(day);
 }
 
 /// True when this node's officer is the one the agreement waits for.
@@ -65,15 +62,13 @@ List<NodeAgreement> nodeAgreementsByUrgency(
   List<NodeAgreement> list, {
   required bool isOfficer,
 }) {
-  bool waits(NodeAgreement a) =>
-      nodeAgreementNeedsDecision(a, isOfficer: isOfficer);
+  bool waits(NodeAgreement a) => nodeAgreementNeedsDecision(a, isOfficer: isOfficer);
   return [...list.where(waits), ...list.where((a) => !waits(a))];
 }
 
 /// Short readable identifier for agreement IDs (`ag-0007` stays verbatim;
 /// 32-byte hex IDs are shortened to `0x1234…abcd`).
-String nodeAgreementShortId(String id) =>
-    id.startsWith('0x') && id.length > 14 ? shortAddress(id) : id;
+String nodeAgreementShortId(String id) => id.startsWith('0x') && id.length > 14 ? shortAddress(id) : id;
 
 String nodeAgreementFormatLabel(BuildContext context, String format) {
   final l = context.l10n;
@@ -94,10 +89,7 @@ String nodeConditionsPolicySummary(BuildContext context, NodeConditions c) {
 List<String> nodeConditionsPolicyParts(BuildContext context, NodeConditions c) {
   final l = context.l10n;
   return [
-    if (c.localLlmOnly)
-      l.embassyAgrCondLocalShort
-    else if (c.cloudLlm)
-      l.embassyAgrCondCloudShort,
+    if (c.localLlmOnly) l.embassyAgrCondLocalShort else if (c.cloudLlm) l.embassyAgrCondCloudShort,
     if (c.humanApproval) l.embassyAgrCondApprovalShort,
     if (c.noPii) l.embassyAgrCondNoPiiShort,
   ];
@@ -125,8 +117,7 @@ NodeTemplate? nodeResolveTemplate(
   final raw = agreement.templateHash.trim().toLowerCase();
   if (raw.isEmpty) return null;
   final withPrefix = raw.startsWith('0x') ? raw : '0x$raw';
-  return templatesByHash[withPrefix] ??
-      templatesByHash[withPrefix.substring(2)];
+  return templatesByHash[withPrefix] ?? templatesByHash[withPrefix.substring(2)];
 }
 
 /// The report's name without its version, as lists and headings show it.
@@ -136,9 +127,7 @@ String nodeAgreementReportName(
 ) {
   if (template != null && template.name.isNotEmpty) return template.name;
   if (agreement.templateName.isNotEmpty) return agreement.templateName;
-  return agreement.templateHash.isEmpty
-      ? '—'
-      : shortAddress(agreement.templateHash);
+  return agreement.templateHash.isEmpty ? '—' : shortAddress(agreement.templateHash);
 }
 
 String nodeAgreementTemplateTitle(
@@ -146,18 +135,14 @@ String nodeAgreementTemplateTitle(
   NodeTemplate? template,
 ) {
   if (template != null && template.name.isNotEmpty) {
-    return template.version > 0
-        ? '${template.name} v${template.version}'
-        : template.name;
+    return template.version > 0 ? '${template.name} v${template.version}' : template.name;
   }
   if (agreement.templateName.isNotEmpty) {
     return agreement.templateVersion > 0
         ? '${agreement.templateName} v${agreement.templateVersion}'
         : agreement.templateName;
   }
-  return agreement.templateHash.isEmpty
-      ? '—'
-      : shortAddress(agreement.templateHash);
+  return agreement.templateHash.isEmpty ? '—' : shortAddress(agreement.templateHash);
 }
 
 class NodeAgreementStatusPill extends StatelessWidget {
@@ -188,9 +173,7 @@ class NodeAgreementStatusPill extends StatelessWidget {
           : needsDecision
               ? context.l10n.embassyAgrNeedsDecision
               : nodeAgreementStatusLabel(context, status),
-      color: agreement.suspended
-          ? context.colors.error
-          : nodeAgreementStatusColor(context.colors, status),
+      color: agreement.suspended ? context.colors.error : nodeAgreementStatusColor(context.colors, status),
       icon: icon,
     );
   }
@@ -372,9 +355,7 @@ class _InspectorRow extends StatelessWidget {
   Widget build(BuildContext context) => ConstrainedBox(
         constraints: BoxConstraints(minHeight: AppIconButtonSize.sm.box),
         child: Row(
-          crossAxisAlignment: multiline
-              ? CrossAxisAlignment.baseline
-              : CrossAxisAlignment.center,
+          crossAxisAlignment: multiline ? CrossAxisAlignment.baseline : CrossAxisAlignment.center,
           textBaseline: TextBaseline.alphabetic,
           children: [
             Text(label, style: context.type.small),
@@ -393,8 +374,7 @@ class _InspectorRow extends StatelessWidget {
 
 /// Height of one line of [style] at the current text scale.
 double _lineHeight(BuildContext context, TextStyle style) =>
-    MediaQuery.textScalerOf(context).scale(style.fontSize!) *
-    (style.height ?? 1);
+    MediaQuery.textScalerOf(context).scale(style.fontSize!) * (style.height ?? 1);
 
 /// Agreements table card: count and status filter, then report, usage, end
 /// date and state. Ids, hashes and conditions live in the inspector card.
@@ -822,10 +802,7 @@ class NodeAgreementInspectorCard extends StatelessWidget {
     final l = context.l10n;
     final matching = [
       for (final r in reports)
-        if (r.agreementId.isNotEmpty &&
-            (r.agreementId == agreement.id ||
-                sameHex(r.agreementId, agreement.id)))
-          r,
+        if (r.agreementId.isNotEmpty && (r.agreementId == agreement.id || sameHex(r.agreementId, agreement.id))) r,
     ]..sort((a, b) {
         final at = a.receivedAt?.millisecondsSinceEpoch ?? 0;
         final bt = b.receivedAt?.millisecondsSinceEpoch ?? 0;
@@ -839,9 +816,11 @@ class NodeAgreementInspectorCard extends StatelessWidget {
               ? l.embassyAgrReportDisputed(nodeAgreementShortId(r.reportId))
               : r.isVerifiedWithViolations
                   ? l.embassyAgrReportViolations(
-                      nodeAgreementShortId(r.reportId))
+                      nodeAgreementShortId(r.reportId),
+                    )
                   : l.embassyAgrReportVerified(
-                      nodeAgreementShortId(r.reportId)),
+                      nodeAgreementShortId(r.reportId),
+                    ),
           subtitle: r.summary.isNotEmpty
               ? r.summary
               : (r.hashesMatch == false
@@ -867,16 +846,13 @@ class NodeAgreementInspectorCard extends StatelessWidget {
     final l = context.l10n;
     final a = agreement;
     final tpl = nodeResolveTemplate(a, templatesByHash);
-    final selfBase = localNodeLabel.isNotEmpty
-        ? localNodeLabel
-        : shortAddress(a.isRequester ? a.requester : a.provider);
+    final selfBase =
+        localNodeLabel.isNotEmpty ? localNodeLabel : shortAddress(a.isRequester ? a.requester : a.provider);
     final requesterBase = a.isRequester
         ? l.embassyAgrYouSuffix(selfBase)
         : nodeResolvePeerLabel(
             a.requester.isNotEmpty ? a.requester : a.counterparty,
-            fallbackName: a.requesterName.isNotEmpty
-                ? a.requesterName
-                : a.counterpartyName,
+            fallbackName: a.requesterName.isNotEmpty ? a.requesterName : a.counterpartyName,
             peers: peersByWallet,
             directory: directoryByWallet,
           );
@@ -885,13 +861,10 @@ class NodeAgreementInspectorCard extends StatelessWidget {
     final needsDecision = nodeAgreementNeedsDecision(a, isOfficer: isOfficer);
 
     final notes = <Widget>[
-      if (a.suspended)
-        InlineNote(l.embassyAgrSuspendedNote, tone: NoteTone.error),
+      if (a.suspended) InlineNote(l.embassyAgrSuspendedNote, tone: NoteTone.error),
       if (a.hasTermsMismatch)
         InlineNote(
-          a.termsMismatch.isNotEmpty
-              ? l.embassyAgrMismatch(a.termsMismatch)
-              : l.embassyAgrTermsNotVerified,
+          a.termsMismatch.isNotEmpty ? l.embassyAgrMismatch(a.termsMismatch) : l.embassyAgrTermsNotVerified,
           tone: NoteTone.error,
         ),
       if (a.cancelRequestedBy.isNotEmpty)
@@ -941,9 +914,7 @@ class NodeAgreementInspectorCard extends StatelessWidget {
           const Gap(AppSpacing.x2),
           Text(
             nodeResolvePeerLabel(
-              a.counterparty.isNotEmpty
-                  ? a.counterparty
-                  : (a.isRequester ? a.provider : a.requester),
+              a.counterparty.isNotEmpty ? a.counterparty : (a.isRequester ? a.provider : a.requester),
               fallbackName: a.counterpartyName,
               peers: peersByWallet,
               directory: directoryByWallet,
@@ -961,9 +932,7 @@ class NodeAgreementInspectorCard extends StatelessWidget {
           ],
           if (onOpenFullDetail != null) ...[
             Gap(
-              needsDecision && onReviewIncoming != null
-                  ? AppSpacing.x8
-                  : AppSpacing.x16,
+              needsDecision && onReviewIncoming != null ? AppSpacing.x8 : AppSpacing.x16,
             ),
             SecondaryButton(
               label: l.embassyAgrView,
@@ -996,8 +965,7 @@ class NodeAgreementInspectorCard extends StatelessWidget {
             const Gap(AppSpacing.x12),
             Divider(height: 1, color: c.hairline),
             const Gap(AppSpacing.x16),
-            for (var i = 0; i < received.length; i++)
-              _TimelineRow(item: received[i], hasNext: i < received.length - 1),
+            for (var i = 0; i < received.length; i++) _TimelineRow(item: received[i], hasNext: i < received.length - 1),
           ],
           NodeExpandableSection(
             label: l.embassyTechnicalDetails,
@@ -1006,17 +974,13 @@ class NodeAgreementInspectorCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 NodeHashCopyRow(label: l.embassyAgrIdLabel, hash: a.id),
-                if (a.proposeTx.isNotEmpty)
-                  _txRow(l.embassyAgrTxProposed, a.proposeTx),
+                if (a.proposeTx.isNotEmpty) _txRow(l.embassyAgrTxProposed, a.proposeTx),
                 if (a.decisionTx.isNotEmpty)
                   _txRow(
-                    a.effectiveStatus == 'rejected'
-                        ? l.embassyAgrTxDecision
-                        : l.embassyAgrTxAccepted,
+                    a.effectiveStatus == 'rejected' ? l.embassyAgrTxDecision : l.embassyAgrTxAccepted,
                     a.decisionTx,
                   ),
-                if (a.cancelTx.isNotEmpty)
-                  _txRow(l.embassyAgrTxCancelled, a.cancelTx),
+                if (a.cancelTx.isNotEmpty) _txRow(l.embassyAgrTxCancelled, a.cancelTx),
                 NodeHashCopyRow(
                   label: l.embassyAgrTemplateHashLabel,
                   hash: a.templateHash,
@@ -1147,8 +1111,7 @@ class NodeAgreementRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final a = agreement;
-    final side =
-        a.isProvider ? l.embassyAgrRoleProvider : l.embassyAgrRoleRequester;
+    final side = a.isProvider ? l.embassyAgrRoleProvider : l.embassyAgrRoleRequester;
     return ListRow(
       adaptiveTrailing: true,
       title: shortAddress(a.counterparty),
@@ -1214,8 +1177,7 @@ class _NodeConditionsEditorState extends State<NodeConditionsEditor> {
         ),
       );
 
-  Widget _toggle(String label, bool v, NodeConditions Function(bool) set) =>
-      Padding(
+  Widget _toggle(String label, bool v, NodeConditions Function(bool) set) => Padding(
         padding: const EdgeInsets.only(bottom: AppSpacing.x8),
         child: Row(
           children: [
@@ -1334,12 +1296,9 @@ List<(String, Widget)> nodeConditionRows(
     (l.embassyCondCloud, Text(yes(c.cloudLlm))),
     (l.embassyCondHuman, Text(yes(c.humanApproval))),
     (l.embassyCondMaxBytes, Text(c.maxBytes.toString())),
-    if (c.forbiddenFields.isNotEmpty)
-      (l.embassyCondForbidden, Text(c.forbiddenFields.join(', '))),
-    if (c.minGroupSize > 0)
-      (l.embassyCondMinGroup, Text(c.minGroupSize.toString())),
-    if (c.requiredTools.isNotEmpty)
-      (l.embassyCondTools, Text(c.requiredTools.join(', '))),
+    if (c.forbiddenFields.isNotEmpty) (l.embassyCondForbidden, Text(c.forbiddenFields.join(', '))),
+    if (c.minGroupSize > 0) (l.embassyCondMinGroup, Text(c.minGroupSize.toString())),
+    if (c.requiredTools.isNotEmpty) (l.embassyCondTools, Text(c.requiredTools.join(', '))),
   ];
 }
 
@@ -1427,9 +1386,7 @@ Future<NodeAgreement?> runNodeDecision(
             if (template.isNotEmpty) (l.embassyAgrTemplate, template),
           ],
         ));
-  if (sig == null ||
-      !context.mounted ||
-      generation != scope.session.chatGeneration) {
+  if (sig == null || !context.mounted || generation != scope.session.chatGeneration) {
     return null;
   }
   final done = await api.decideAgreement(

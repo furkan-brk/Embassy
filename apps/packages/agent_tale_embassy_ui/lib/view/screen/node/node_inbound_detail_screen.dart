@@ -13,15 +13,18 @@ import '../../../service/node/node_api_fed.dart';
 import '../../../service/node/node_event_stream.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_delivery_path.dart';
-import '../../widget/node/node_detail_row.dart';
 import '../../widget/node/node_delivery_widgets.dart';
 import '../../widget/node/node_design.dart';
+import '../../widget/node/node_detail_row.dart';
 import '../../widget/node/node_feedback.dart';
 import '../../widget/node/node_role_labels.dart';
 import '../../widget/node/node_scope.dart';
 
 typedef NodeFileSaver = void Function(
-    String filename, String content, String mimeType);
+  String filename,
+  String content,
+  String mimeType,
+);
 
 class NodeInboundDetailScreen extends StatefulWidget {
   const NodeInboundDetailScreen({
@@ -40,8 +43,7 @@ class NodeInboundDetailScreen extends StatefulWidget {
   final NodeFileSaver? onSaveFile;
 
   @override
-  State<NodeInboundDetailScreen> createState() =>
-      _NodeInboundDetailScreenState();
+  State<NodeInboundDetailScreen> createState() => _NodeInboundDetailScreenState();
 }
 
 class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
@@ -93,8 +95,7 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
 
   NodeLiveRefresher? _live;
 
-  bool _isOfficer(BuildContext context) =>
-      NodeScope.of(context).session.roles.contains(NodeRole.officer);
+  bool _isOfficer(BuildContext context) => NodeScope.of(context).session.roles.contains(NodeRole.officer);
 
   @override
   void didChangeDependencies() {
@@ -217,9 +218,7 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
     if (r == null || !r.canToggleLore) return;
     setState(() => _togglingLore = true);
     final api = NodeScope.of(context).session.api;
-    final res = enable
-        ? await api.addInboundLore(r.reportId)
-        : await api.removeInboundLore(r.reportId);
+    final res = enable ? await api.addInboundLore(r.reportId) : await api.removeInboundLore(r.reportId);
     if (!mounted) return;
     if (!res.ok) {
       setState(() => _togglingLore = false);
@@ -233,9 +232,7 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
     });
     AppSnackBar.success(
       context,
-      enable
-          ? context.l10n.embassyInbLoreAddedNotice(lore.chunks)
-          : context.l10n.embassyInbLoreRemovedNotice,
+      enable ? context.l10n.embassyInbLoreAddedNotice(lore.chunks) : context.l10n.embassyInbLoreRemovedNotice,
     );
   }
 
@@ -302,8 +299,7 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
                 eyebrow: '',
                 title: l.embassyInbBackToList,
                 backLabel: l.embassyInbBackToList,
-                onBack: () =>
-                    context.backToNodeList('/inbound', const ['status']),
+                onBack: () => context.backToNodeList('/inbound', const ['status']),
               ),
             _error != null
                 ? EmbassyErrorNote(_error!, onRetry: _load)
@@ -413,8 +409,7 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
             padding: EdgeInsets.only(top: AppSpacing.x16),
             child: Center(child: AppSpinner()),
           ),
-        if (_previewError != null)
-          EmbassyErrorNote(_previewError!, onRetry: _preview),
+        if (_previewError != null) EmbassyErrorNote(_previewError!, onRetry: _preview),
       ],
     );
   }
@@ -435,9 +430,7 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
             _enableAgreementLore,
           )
         : (
-            r.inLore
-                ? l.embassyInboundDetailRemoveFromLore
-                : l.embassyInboundDetailAddToLore,
+            r.inLore ? l.embassyInboundDetailRemoveFromLore : l.embassyInboundDetailAddToLore,
             _togglingLore,
             () => _toggleLore(!r.inLore),
           );

@@ -10,7 +10,6 @@ import '../../../model/node/node_delivery_models.dart';
 import 'node_agreement_widgets.dart';
 import 'node_approval_widgets.dart';
 import 'node_delivery_widgets.dart';
-import 'node_design.dart';
 import 'node_detail_row.dart';
 import 'node_names.dart';
 import 'node_role_labels.dart';
@@ -145,9 +144,7 @@ class DeliveryChecks extends StatelessWidget {
                   DeliveryStepState.problem => l.embassyDeliveryPathIssue,
                 },
           valueColor: step.state == DeliveryStepState.problem ? c.error : null,
-          trailing: step.tx.isEmpty || !NodeNames.of(context).hasExplorer
-              ? null
-              : NodeAgreementTxLink(txHash: step.tx),
+          trailing: step.tx.isEmpty || !NodeNames.of(context).hasExplorer ? null : NodeAgreementTxLink(txHash: step.tx),
           // Without an explorer the whole hash is shown, on its own line.
           below: step.tx.isNotEmpty && !NodeNames.of(context).hasExplorer
               ? Column(
@@ -199,21 +196,17 @@ class DeliveryReader extends StatelessWidget {
     final names = NodeNames.of(context);
     final org = names.organisation(item.agreement);
     final peer = item.address.isNotEmpty ? names.peer(item.address) : org;
-    final stamp = item.date == null
-        ? ''
-        : ' · ${deliveryTime(context, item.date, full: true)}';
+    final stamp = item.date == null ? '' : ' · ${deliveryTime(context, item.date, full: true)}';
     final subtitle = peer.isEmpty
         ? null
         : inbound == null
             ? context.l10n.embassyDeliveryPathToPeer(peer) + stamp
             : context.l10n.embassyInbSender(peer) + stamp;
-    final pill = inbound == null
-        ? NodeOutboxStatePill(item.outbound!)
-        : NodeInboundStatePill(inbound);
+    final pill = inbound == null ? NodeOutboxStatePill(item.outbound!) : NodeInboundStatePill(inbound);
     // Work to do, or a report nobody may read, puts the checks first; a clean
     // record of checks follows the report.
-    final attention = inbound?.canDownload == false ||
-        steps.any((s) => s.state != DeliveryStepState.done || s.child != null);
+    final attention =
+        inbound?.canDownload == false || steps.any((s) => s.state != DeliveryStepState.done || s.child != null);
     final checks = ModuleSection(
       label: checksLabel ?? context.l10n.embassyReaderVerification,
       topGap: _sectionGap,
@@ -298,8 +291,7 @@ class DeliveryTechnicalDetails extends StatefulWidget {
   final DeliveryTechnical data;
 
   @override
-  State<DeliveryTechnicalDetails> createState() =>
-      _DeliveryTechnicalDetailsState();
+  State<DeliveryTechnicalDetails> createState() => _DeliveryTechnicalDetailsState();
 }
 
 class _DeliveryTechnicalDetailsState extends State<DeliveryTechnicalDetails> {
@@ -361,8 +353,7 @@ class _DeliveryTechnicalDetailsState extends State<DeliveryTechnicalDetails> {
             centered: true,
             keyWidth: NodeDetailRow.labelWidth,
             rows: [
-              for (final (label, value) in rows)
-                (label, _value(context, label, value, transactions)),
+              for (final (label, value) in rows) (label, _value(context, label, value, transactions)),
             ],
           ),
           if (note != null) ...[
@@ -387,8 +378,7 @@ class _DeliveryTechnicalDetailsState extends State<DeliveryTechnicalDetails> {
                 ? NodeAgreementTxLink(txHash: value)
                 : Tooltip(
                     message: value,
-                    child: Text(shortAddress(value),
-                        style: context.type.monoSmall),
+                    child: Text(shortAddress(value), style: context.type.monoSmall),
                   ),
           ),
           const Gap(AppSpacing.x4),
@@ -436,9 +426,7 @@ class DeliveryReport extends StatelessWidget {
       label: context.l10n.embassyAppSignReport,
       topGap: _sectionGap,
       contentGap: 0,
-      trailing: actions.isEmpty
-          ? null
-          : Wrap(spacing: AppSpacing.x8, children: actions),
+      trailing: actions.isEmpty ? null : Wrap(spacing: AppSpacing.x8, children: actions),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -493,9 +481,7 @@ class NodeOutboxDetail extends StatelessWidget {
       compact: compact,
       steps: [
         DeliveryStep(
-          message
-              ? context.l10n.embassyDeliveryPathMessageQueued
-              : context.l10n.embassyDeliveryPathReportPrepared,
+          message ? context.l10n.embassyDeliveryPathMessageQueued : context.l10n.embassyDeliveryPathReportPrepared,
           first == null ? '' : deliveryTime(context, first, full: true),
           DeliveryStepState.done,
         ),
@@ -509,9 +495,7 @@ class NodeOutboxDetail extends StatelessWidget {
         if (e.isDelivered)
           DeliveryStep(
             context.l10n.embassyDeliveryPathReceivedByThePeerNode,
-            message && e.finishedAt != null
-                ? deliveryTime(context, e.finishedAt, full: true)
-                : '',
+            message && e.finishedAt != null ? deliveryTime(context, e.finishedAt, full: true) : '',
             DeliveryStepState.done,
           )
         else if (e.isDead)
@@ -535,9 +519,7 @@ class NodeOutboxDetail extends StatelessWidget {
           DeliveryStep(
             context.l10n.embassyNodeNavDelivery,
             nodeOutboxStatusLabel(context, e.status),
-            e.status == 'tampered'
-                ? DeliveryStepState.problem
-                : DeliveryStepState.waiting,
+            e.status == 'tampered' ? DeliveryStepState.problem : DeliveryStepState.waiting,
             child: e.lastError.isEmpty ? null : _error(context, e),
           ),
       ],
@@ -566,8 +548,7 @@ class NodeOutboxDetail extends StatelessWidget {
     );
   }
 
-  Widget _error(BuildContext context, NodeOutboxEnvelope e) =>
-      SelectableText(e.lastError, style: context.type.body);
+  Widget _error(BuildContext context, NodeOutboxEnvelope e) => SelectableText(e.lastError, style: context.type.body);
 
   Widget _retry(BuildContext context, NodeOutboxEnvelope e) {
     final l = context.l10n;
@@ -603,16 +584,13 @@ List<DeliveryStep> inboundDeliverySteps(
 
   final hash = r.hashesMatch;
   final disputed = r.isDisputed || r.hasManualDispute || r.disputeTx.isNotEmpty;
-  final disputeTx =
-      r.manualDisputeTx.isNotEmpty ? r.manualDisputeTx : r.disputeTx;
+  final disputeTx = r.manualDisputeTx.isNotEmpty ? r.manualDisputeTx : r.disputeTx;
   final schemaFailed = r.schemaOk == false || r.violations.isNotEmpty;
   final openDecision = schemaFailed ? null : decision;
   return [
     DeliveryStep(
       context.l10n.embassyEventReportReceived,
-      r.receivedAt == null
-          ? ''
-          : deliveryTime(context, r.receivedAt, full: true),
+      r.receivedAt == null ? '' : deliveryTime(context, r.receivedAt, full: true),
       DeliveryStepState.done,
     ),
     DeliveryStep(
