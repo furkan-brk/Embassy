@@ -213,6 +213,17 @@ func (s *Service) CreateTemplate(ctx context.Context, actor string, def Template
 	return out, nil
 }
 
+// foreignSuffix marks a partner template stored under a local id clash.
+func foreignSuffix(hash string) string { return "@" + hash[:8] }
+
+// hashedDef is the definition the template hash was computed over: the
+// partner's own id, without the local clash suffix.
+func (t Template) hashedDef() TemplateDef {
+	def := t.TemplateDef
+	def.TemplateID = strings.TrimSuffix(def.TemplateID, foreignSuffix(t.TemplateHash))
+	return def
+}
+
 // storeTemplate keeps a template received with an agreement (provider side);
 // its hash is recomputed, never trusted.
 func storeTemplate(ctx context.Context, tx *gorm.DB, def TemplateDef, now int64) (string, error) {
@@ -224,7 +235,17 @@ func storeTemplate(ctx context.Context, tx *gorm.DB, def TemplateDef, now int64)
 	if err := tx.WithContext(ctx).Model(&templateRow{}).Where("template_hash = ?", h).Count(&n).Error; err != nil || n > 0 {
 		return h, err
 	}
-	row := templateRow{TemplateID: def.TemplateID, Version: def.Version, Name: def.Name, Purpose: def.Purpose,
+	// Template ids are only unique within one node. A partner's template whose
+	// id is already used here is kept under an id of its own, so it neither
+	// fails the agreement nor becomes the newest version of the local one.
+	id := def.TemplateID
+	if err := tx.WithContext(ctx).Model(&templateRow{}).Where("template_id = ? AND version = ?", id, def.Version).Count(&n).Error; err != nil {
+		return h, err
+	}
+	if n > 0 {
+		id += foreignSuffix(h)
+	}
+	row := templateRow{TemplateID: id, Version: def.Version, Name: def.Name, Purpose: def.Purpose,
 		Format: def.Format, MaxBytes: def.MaxBytes, TemplateHash: h, CreatedAt: now}
 	if len(def.Schema) > 0 {
 		v := string(def.Schema)

@@ -376,6 +376,52 @@ func TestFederation_TermsMismatch(t *testing.T) {
 	}
 }
 
+// Two institutions may pick the same template id. The partner's version must
+// not block the agreement, replace the local template or lose its hash.
+func TestFederation_SameTemplateIDOnBothNodes(t *testing.T) {
+	ctx := context.Background()
+	a, b, _, clk := newPair(t)
+	pairNodes(t, a, b)
+	def, example := wmsTemplate()
+	theirs, err := a.svc.CreateTemplate(ctx, "off-a", def, example)
+	if err != nil {
+		t.Fatal(err)
+	}
+	def.Name = "Provider's own report"
+	own, err := b.svc.CreateTemplate(ctx, "off-b", def, example)
+	if err != nil {
+		t.Fatal(err)
+	}
+	send := func(from, to *node, hash string) Draft {
+		req := DraftRequest{Provider: to.key.addr.Hex(), TemplateHash: hash, ValidUntil: clk.now().Add(time.Hour).Unix(), MaxRuns: 1}
+		d, err := from.svc.DraftAgreement(ctx, req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.AgreementID, req.Deadline = d.AgreementID, d.Deadline
+		if _, err := from.svc.Propose(ctx, "off", req, from.signDigestHex(t, d.Digest)); err != nil {
+			t.Fatal(err)
+		}
+		pump(t, a, b)
+		if err := to.svc.Reconcile(ctx); err != nil {
+			t.Fatal(err)
+		}
+		return d
+	}
+	d := send(a, b, theirs.TemplateHash)
+	if v, err := b.svc.Agreement(ctx, d.AgreementID); err != nil || v.TemplateHash != theirs.TemplateHash {
+		t.Fatalf("agreement on the provider: %+v %v", v, err)
+	}
+	if vs, err := b.svc.TemplateVersions(ctx, own.TemplateID); err != nil || len(vs) != 1 || vs[0].TemplateHash != own.TemplateHash {
+		t.Fatalf("local template changed: %+v %v", vs, err)
+	}
+	// Proposed back, the partner's template still has the hash it came with.
+	back := send(b, a, theirs.TemplateHash)
+	if v, err := a.svc.Agreement(ctx, back.AgreementID); err != nil || v.TemplateHash != theirs.TemplateHash {
+		t.Fatalf("agreement proposed back: %+v %v", v, err)
+	}
+}
+
 // F-FED-07 change request, F-FED-08 withdraw / cancellation, F-FED-03 revoke.
 func TestFederation_ChangeWithdrawCancelRevoke(t *testing.T) {
 	ctx := context.Background()

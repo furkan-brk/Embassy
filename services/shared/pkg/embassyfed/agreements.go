@@ -409,7 +409,7 @@ func (s *Service) Propose(ctx context.Context, actor string, req DraftRequest, o
 		if err := dbtx.Create(&row).Error; err != nil {
 			return err
 		}
-		_, err := Enqueue(dbtx, t.ProviderNode, peer.Endpoint, kindAgreementTerms, termsBody{Terms: t, Template: tpl.TemplateDef})
+		_, err := Enqueue(dbtx, t.ProviderNode, peer.Endpoint, kindAgreementTerms, termsBody{Terms: t, Template: tpl.hashedDef()})
 		return err
 	})
 	if err != nil {
