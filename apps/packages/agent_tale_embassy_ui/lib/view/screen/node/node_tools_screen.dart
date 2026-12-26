@@ -10,11 +10,11 @@ import '../../../model/node/node_models.dart';
 import '../../../model/node/node_ops_models.dart';
 import '../../../service/node/node_api_ops.dart';
 import '../../widget/node/embassy_error_note.dart';
-import '../../widget/node/node_design.dart';
 import '../../widget/node/node_feedback.dart';
 import '../../widget/node/node_scope.dart';
 import '../../widget/node/node_table.dart';
 import '../../widget/node/node_tool_links.dart';
+import '../../widget/node/node_tool_test_dialog.dart';
 import '../../widget/node/node_tool_widgets.dart';
 
 /// Operator changes to one tool that the node has not confirmed yet.
@@ -213,32 +213,6 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
       }
       if (mounted) setState(() {});
     }
-  }
-
-  NodeTool? _selected;
-  bool _narrow = false;
-  void _test(NodeTool t) {
-    if (!_narrow) {
-      setState(() => _selected = _selected?.id == t.id ? null : t);
-      return;
-    }
-    final scope = NodeScope.of(context);
-    showNodeModalDialog<void>(
-      context,
-      maxWidth: 620,
-      scrollable: false,
-      showClose: false,
-      contentPadding: EdgeInsets.zero,
-      builder: (ctx) => NodeScope(
-        session: scope.session,
-        routePrefix: scope.routePrefix,
-        events: scope.events,
-        child: NodeToolTestSheet(
-          tool: t,
-          onClose: () => Navigator.of(ctx).pop(),
-        ),
-      ),
-    );
   }
 
   Widget _importForm(BuildContext context, bool canImport) {
@@ -440,7 +414,6 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
         _access.isNotEmpty;
     final canImport = !_importing &&
         (_specUrl.text.trim().isNotEmpty || _spec.text.trim().isNotEmpty);
-    final selected = filtered.where((t) => t.id == _selected?.id).firstOrNull;
     final catalogReady = cat != null && cat.ok && tools.isNotEmpty;
     final isOperator =
         NodeScope.of(context).session.roles.contains(NodeRole.operator);
@@ -495,144 +468,123 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
         ),
       );
     }
-    return LayoutBuilder(
-      builder: (context, b) {
-        _narrow = AppBreakpoints.isMobile(
-          b.maxWidth / MediaQuery.textScalerOf(context).scale(1),
-        );
-        return ModulePage(
-          maxWidth: AppSizing.pageMaxWide,
-          slivers: [
-            if (catalogReady && filtered.isNotEmpty)
-              NodeSliverTable(
-                columns: nodeToolColumns(context),
-                trailingWidth: 72,
-                rowCount: filtered.length,
-                rowBuilder: (context, index) {
-                  final t = filtered[index];
-                  return nodeToolTableRow(
-                    context,
-                    tool: t,
-                    selected: t.id == selected?.id,
-                    onClass: isOperator ? (c) => _update(t, cls: c) : null,
-                    onAgent: isOperator ? (v) => _update(t, agent: v) : null,
-                    onTest: isOperator ? () => _test(t) : null,
-                  );
-                },
+    return ModulePage(
+      maxWidth: AppSizing.pageMaxWide,
+      slivers: [
+        if (catalogReady && filtered.isNotEmpty)
+          NodeSliverTable(
+            columns: nodeToolColumns(context),
+            trailingWidth: 72,
+            rowCount: filtered.length,
+            rowBuilder: (context, index) {
+              final t = filtered[index];
+              return nodeToolTableRow(
+                context,
+                tool: t,
+                onClass: isOperator ? (c) => _update(t, cls: c) : null,
+                onAgent: isOperator ? (v) => _update(t, agent: v) : null,
+                onTest: isOperator
+                    ? () => showNodeToolTestDialog(context, t)
+                    : null,
+              );
+            },
+          ),
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ModulePageHeader(
+            eyebrow: '',
+            title: l.embassyNodeNavTools,
+            subtitle: l.embassyToolsLede,
+            actions: [
+              TextLinkButton(
+                label: l.embassyAppRefresh,
+                icon: LineIconGlyph.refresh,
+                onPressed: _load,
               ),
-            if (selected != null && !_narrow)
-              SliverToBoxAdapter(
-                child: ModuleSection(
-                  label: l.embassyToolTestTitle(selected.name),
-                  trailing: TextLinkButton(
-                    label: context.l10n.commonClose,
-                    onPressed: () => setState(() => _selected = null),
-                  ),
-                  child: NodeToolTestSheet(
-                    key: ValueKey(selected.id),
-                    tool: selected,
-                    embedded: true,
-                  ),
-                ),
-              ),
-          ],
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ModulePageHeader(
-                eyebrow: '',
-                title: l.embassyNodeNavTools,
-                subtitle: l.embassyToolsLede,
-                actions: [
-                  TextLinkButton(
-                    label: l.embassyAppRefresh,
-                    icon: LineIconGlyph.refresh,
-                    onPressed: _load,
-                  ),
-                  if (isOperator) _primaryAction(context),
-                ],
-              ),
-              const Gap(AppSpacing.x20),
-              tabs,
-              if (!isOperator)
-                InlineNote(
-                  context.l10n
-                      .embassyToolsTheCatalogueIsReadOnlyAnOperatorMakesChanges,
-                  tone: NoteTone.info,
-                ),
-              if (isOperator && _importOpen) _importForm(context, canImport),
-              if (cat?.data?.pending.isNotEmpty ?? false)
-                ModuleSection(
-                  label: l.embassyToolPending,
-                  child: Column(
-                    children: [
-                      for (final d in cat!.data!.pending)
-                        ListRow(
-                          adaptiveTrailing: true,
-                          title: d.service,
-                          subtitle: l.embassyToolPendingCounts(
-                            d.added,
-                            d.changed,
-                            d.removed,
-                          ),
-                          trailing: isOperator
-                              ? SecondaryButton(
-                                  label: l.embassyToolApprove,
-                                  onPressed: () => _approve(d),
-                                )
-                              : null,
-                        ),
-                    ],
-                  ),
-                ),
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.x20),
-                child: cat == null
-                    ? const ModuleStateView(
-                        kind: ModuleStateKind.loading,
-                        eyebrow: '',
-                      )
-                    : !cat.ok
-                        ? EmbassyErrorNote(cat.error!, onRetry: _load)
-                        : tools.isEmpty
-                            ? ModuleStateView(
-                                kind: ModuleStateKind.empty,
-                                eyebrow: l.embassyNodeNavTools,
-                                message: l.embassyToolEmpty,
-                                showMark: false,
-                              )
-                            : Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  _filters(context, services, hasFilters),
-                                  if (hasFilters) ...[
-                                    const Gap(AppSpacing.x12),
-                                    Semantics(
-                                      liveRegion: true,
-                                      child: Text(
-                                        l.embassyToolResults(
-                                          filtered.length,
-                                          tools.length,
-                                        ),
-                                        style: context.type.small,
-                                      ),
-                                    ),
-                                  ],
-                                  if (filtered.isEmpty) ...[
-                                    const Gap(AppSpacing.x8),
-                                    ModuleStateView.inline(
-                                      kind: ModuleStateKind.empty,
-                                      message: l.embassyNodeFilteredEmpty,
-                                    ),
-                                  ],
-                                  const Gap(AppSpacing.x8),
-                                ],
-                              ),
-              ),
+              if (isOperator) _primaryAction(context),
             ],
           ),
-        );
-      },
+          const Gap(AppSpacing.x20),
+          tabs,
+          if (!isOperator)
+            InlineNote(
+              context.l10n
+                  .embassyToolsTheCatalogueIsReadOnlyAnOperatorMakesChanges,
+              tone: NoteTone.info,
+            ),
+          if (isOperator && _importOpen) _importForm(context, canImport),
+          if (cat?.data?.pending.isNotEmpty ?? false)
+            ModuleSection(
+              label: l.embassyToolPending,
+              child: Column(
+                children: [
+                  for (final d in cat!.data!.pending)
+                    ListRow(
+                      adaptiveTrailing: true,
+                      title: d.service,
+                      subtitle: l.embassyToolPendingCounts(
+                        d.added,
+                        d.changed,
+                        d.removed,
+                      ),
+                      trailing: isOperator
+                          ? SecondaryButton(
+                              label: l.embassyToolApprove,
+                              onPressed: () => _approve(d),
+                            )
+                          : null,
+                    ),
+                ],
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.x20),
+            child: cat == null
+                ? const ModuleStateView(
+                    kind: ModuleStateKind.loading,
+                    eyebrow: '',
+                  )
+                : !cat.ok
+                    ? EmbassyErrorNote(cat.error!, onRetry: _load)
+                    : tools.isEmpty
+                        ? ModuleStateView(
+                            kind: ModuleStateKind.empty,
+                            eyebrow: l.embassyNodeNavTools,
+                            message: l.embassyToolEmpty,
+                            showMark: false,
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _filters(context, services, hasFilters),
+                              if (hasFilters) ...[
+                                const Gap(AppSpacing.x12),
+                                Semantics(
+                                  liveRegion: true,
+                                  child: Text(
+                                    l.embassyToolResults(
+                                      filtered.length,
+                                      tools.length,
+                                    ),
+                                    style: context.type.small,
+                                  ),
+                                ),
+                              ],
+                              if (filtered.isEmpty) ...[
+                                const Gap(AppSpacing.x8),
+                                ModuleStateView.inline(
+                                  kind: ModuleStateKind.empty,
+                                  message: l.embassyNodeFilteredEmpty,
+                                ),
+                              ],
+                              const Gap(AppSpacing.x8),
+                            ],
+                          ),
+          ),
+        ],
+      ),
     );
   }
 }

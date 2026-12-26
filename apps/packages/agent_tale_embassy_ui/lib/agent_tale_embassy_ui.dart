@@ -127,6 +127,8 @@ export 'view/widget/node/node_settings_widgets.dart';
 export 'view/widget/node/node_shell.dart';
 export 'view/widget/node/node_table.dart';
 export 'view/widget/node/node_tool_links.dart';
+export 'view/widget/node/node_tool_preview.dart';
+export 'view/widget/node/node_tool_test_dialog.dart';
 export 'view/widget/node/node_tool_widgets.dart';
 export 'view/widget/node/node_topology_canvas.dart';
 export 'view/widget/node/node_topology_panels.dart';
