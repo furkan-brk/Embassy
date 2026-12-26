@@ -29,7 +29,6 @@ extension NodeSettingsApi on NodeApi {
     String? model,
     bool? cloudEnabled,
     String? defaultDataClass,
-    bool? pushEnabled,
     List<String>? cidrs,
   }) {
     final llm = <String, dynamic>{
@@ -38,9 +37,6 @@ extension NodeSettingsApi on NodeApi {
       if (model != null && model.isNotEmpty) 'model': model,
       if (cloudEnabled != null) 'cloudEnabled': cloudEnabled,
     };
-    final notifications = <String, dynamic>{
-      if (pushEnabled != null) 'pushEnabled': pushEnabled,
-    };
     return send(
       'PUT',
       '/api/v1/settings',
@@ -48,7 +44,6 @@ extension NodeSettingsApi on NodeApi {
         if (llm.isNotEmpty) 'llm': llm,
         if (defaultDataClass != null && defaultDataClass.isNotEmpty)
           'defaultDataClass': defaultDataClass,
-        if (notifications.isNotEmpty) 'notifications': notifications,
         if (cidrs != null) 'cidrs': cidrs,
       },
       parse: (j) => NodeSettingsSnapshot.fromJson(NodeApi.map(j)),

@@ -191,10 +191,7 @@ void main() {
       for (final file in Directory.fromUri(node.resolve(folder))
           .listSync()
           .whereType<File>())
-        if (file.path.endsWith('.dart') &&
-            !RegExp('mobile|qr_scanner|node_push_models')
-                .hasMatch(file.uri.pathSegments.last))
-          file.uri,
+        if (file.path.endsWith('.dart')) file.uri,
     node.resolve('view/node_app.dart'),
     core.resolve('embassy/embassy_error_catalogue.dart'),
     node.resolve('view/node_routes.dart'),

@@ -29,17 +29,9 @@ extension NodeApprovalsApi on NodeApi {
       );
 
   /// Report review payload (`GET /api/v1/approvals/{reportId}`, Officer only).
-  /// When [summaryOnly] is true (used by `main_mobile.dart`, F-MOB-03), the
-  /// node omits raw report content (`summary` / `outputJson`) and returns only
-  /// agreement, template, verification badges, and `contentHash`.
-  Future<NodeResult<NodeRun>> approval(
-    String reportId, {
-    bool summaryOnly = false,
-  }) =>
-      send(
+  Future<NodeResult<NodeRun>> approval(String reportId) => send(
         'GET',
         '/api/v1/approvals/${Uri.encodeComponent(reportId)}',
-        query: summaryOnly ? const {'view': 'summary'} : null,
         parse: (j) => NodeRun.fromJson(NodeApi.map(j)),
       );
 
@@ -47,8 +39,8 @@ extension NodeApprovalsApi on NodeApi {
   /// - Without [signature], the node returns `needsSignature: true` + `toSign`
   ///   (EIP-712 `ReportApproval` for `approve` or `ReportDecision` for `reject`
   ///   / `reject_rerun`).
-  /// - With [signature], [deadline], and optional mobile [deviceId], the node
-  ///   verifies the Officer signature, audits `device_id`, and anchors/rejects.
+  /// - With [signature] and [deadline], the node verifies the Officer
+  ///   signature and anchors/rejects.
   Future<NodeResult<NodeApprovalDecisionStep>> decideApproval(
     String reportId,
     String decision, {
@@ -56,7 +48,6 @@ extension NodeApprovalsApi on NodeApi {
     String reason = '',
     String signature = '',
     int deadline = 0,
-    String deviceId = '',
   }) =>
       send(
         'POST',
@@ -67,7 +58,6 @@ extension NodeApprovalsApi on NodeApi {
           if (reason.isNotEmpty) 'reason': reason,
           if (signature.isNotEmpty) 'signature': signature,
           if (deadline > 0) 'deadline': deadline,
-          if (deviceId.trim().isNotEmpty) 'device_id': deviceId.trim(),
         },
         parse: (j) {
           final m = NodeApi.map(j);

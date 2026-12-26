@@ -82,11 +82,6 @@ func TestHealth_RPCDown2MinutesRaisesAlarmAndHysteresisCloses(t *testing.T) {
 	now := t0
 	audit := NewMemoryAuditRecorder()
 
-	var pushCalls []string
-	pushSink := PushAlertSinkFunc(func(_ context.Context, comp string, st HealthStatus, state string) {
-		pushCalls = append(pushCalls, comp+":"+string(st)+":"+state)
-	})
-
 	rpcState := HealthStatusOK
 	hm := NewHealthMonitor(HealthMonitorConfig{
 		Probes: HealthProbes{
@@ -101,7 +96,6 @@ func TestHealth_RPCDown2MinutesRaisesAlarmAndHysteresisCloses(t *testing.T) {
 		AlarmThreshold:     2 * time.Minute,
 		RecoveryHysteresis: 2,
 		Audit:              audit,
-		Push:               pushSink,
 	})
 	hm.SetClock(func() time.Time { return now })
 
@@ -124,7 +118,7 @@ func TestHealth_RPCDown2MinutesRaisesAlarmAndHysteresisCloses(t *testing.T) {
 		}
 	}
 
-	// 3. Probe at +120s (2 minutes down): alarm MUST fire (audit + push).
+	// 3. Probe at +120s (2 minutes down): alarm MUST fire (audit).
 	now = t0.Add(2 * time.Minute)
 	repAlarm := hm.ProbeOnce(context.Background())
 	if len(repAlarm.ActiveAlarms) != 1 || repAlarm.ActiveAlarms[0] != ComponentRPC {
@@ -137,18 +131,14 @@ func TestHealth_RPCDown2MinutesRaisesAlarmAndHysteresisCloses(t *testing.T) {
 	if events[0].PayloadRefs["component"] != ComponentRPC || events[0].PayloadRefs["alarm_state"] != "firing" {
 		t.Fatalf("unexpected HEALTH_ALERT payload: %+v", events[0].PayloadRefs)
 	}
-	if len(pushCalls) != 1 || pushCalls[0] != "rpc:down:firing" {
-		t.Fatalf("unexpected push calls at +2m: %+v", pushCalls)
-	}
 
-	// 4. Probe at +135s and +150s while still down: NO duplicate audit/push ("yalnız durum değişiminde").
+	// 4. Probe at +135s and +150s while still down: NO duplicate audit ("yalnız durum değişiminde").
 	now = t0.Add(2*time.Minute + 15*time.Second)
 	hm.ProbeOnce(context.Background())
 	now = t0.Add(2*time.Minute + 30*time.Second)
 	hm.ProbeOnce(context.Background())
-	if len(audit.Events()) != 1 || len(pushCalls) != 1 {
-		t.Fatalf("expected no duplicate HEALTH_ALERT while continuously down; audit=%d push=%d",
-			len(audit.Events()), len(pushCalls))
+	if len(audit.Events()) != 1 {
+		t.Fatalf("expected no duplicate HEALTH_ALERT while continuously down; audit=%d", len(audit.Events()))
 	}
 
 	// 5. Hysteresis check: RPC comes back online. 1st OK probe (+165s) does NOT close the alarm yet.
@@ -171,8 +161,5 @@ func TestHealth_RPCDown2MinutesRaisesAlarmAndHysteresisCloses(t *testing.T) {
 	events = audit.Events()
 	if len(events) != 2 || events[1].PayloadRefs["alarm_state"] != "resolved" {
 		t.Fatalf("expected resolved HEALTH_ALERT on 2nd OK probe, got %+v", events)
-	}
-	if len(pushCalls) != 2 || pushCalls[1] != "rpc:ok:resolved" {
-		t.Fatalf("expected resolved push call on 2nd OK probe, got %+v", pushCalls)
 	}
 }

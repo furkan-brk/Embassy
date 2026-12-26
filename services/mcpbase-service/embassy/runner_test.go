@@ -328,27 +328,3 @@ func TestRunAssignmentJSONSummaryPassesThrough(t *testing.T) {
 		t.Fatalf("output json = %q, want the structured summary verbatim", report.OutputJSON)
 	}
 }
-
-// F-GW-10: a report that starts waiting for approval reports the pending
-// count; an auto-approved one does not.
-func TestRunAssignmentNotifiesPendingCount(t *testing.T) {
-	store := newTestStore(t)
-	var got []int
-	r := NewRunner(&fakeProvider{script: []*llm.Response{endTurn("done")}}, &fakeHandler{}, store, 3, false)
-	r.OnReportPending = func(_ context.Context, pending int) { got = append(got, pending) }
-
-	for i := 0; i < 2; i++ {
-		if _, err := r.RunAssignment(context.Background(), Assignment{ID: 1}); err != nil {
-			t.Fatalf("RunAssignment: %v", err)
-		}
-	}
-	if len(got) != 2 || got[0] != 1 || got[1] != 2 {
-		t.Fatalf("pending counts = %v, want [1 2]", got)
-	}
-
-	auto := NewRunner(&fakeProvider{script: []*llm.Response{endTurn("done")}}, &fakeHandler{}, newTestStore(t), 3, true)
-	auto.OnReportPending = func(context.Context, int) { t.Fatal("auto-approved report must not trigger the approval push") }
-	if _, err := auto.RunAssignment(context.Background(), Assignment{ID: 1}); err != nil {
-		t.Fatalf("RunAssignment: %v", err)
-	}
-}

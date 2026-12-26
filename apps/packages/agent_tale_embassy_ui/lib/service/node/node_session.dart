@@ -57,9 +57,6 @@ class NodeSession extends ChangeNotifier {
     this.storageScope = '',
     DateTime Function()? clock,
   }) : _now = clock ?? DateTime.now {
-    api.onUnauthorizedError = (err) {
-      lastSignOutErrorCode = err.code;
-    };
     api.onUnauthorized = () {
       if (signedIn) signOut();
     };
@@ -101,8 +98,6 @@ class NodeSession extends ChangeNotifier {
 
   String? address;
   String? nodeAddress;
-  String? deviceId;
-  String? lastSignOutErrorCode;
   Set<NodeRole> roles = const {};
   DateTime? expiresAt;
   bool busy = false;
@@ -159,8 +154,6 @@ class NodeSession extends ChangeNotifier {
       api.token = t.token;
       address = addr.toLowerCase();
       nodeAddress = node;
-      deviceId = null;
-      lastSignOutErrorCode = null;
       roles = r;
       _setExpiry(t.expiresAt);
       _persist();
@@ -171,28 +164,6 @@ class NodeSession extends ChangeNotifier {
         notifyListeners();
       }
     }
-  }
-
-  /// Hydrates an Officer session from a QR-paired mobile approver device
-  /// binding (`POST /api/v1/devices/pair/redeem`, EPIC 9 F-MOB-01).
-  void bindPairedDevice({
-    required String token,
-    required String wallet,
-    required String nodeAddr,
-    required String deviceId,
-    required DateTime expiresAt,
-  }) {
-    if (_disposed) return;
-    _generation++;
-    busy = false;
-    lastSignOutErrorCode = null;
-    api.token = token;
-    address = wallet.trim().toLowerCase();
-    nodeAddress = nodeAddr.trim().toLowerCase();
-    this.deviceId = deviceId.trim();
-    roles = const {NodeRole.officer};
-    _setExpiry(expiresAt);
-    notifyListeners();
   }
 
   /// Synchronously hydrates a previously persisted tab session for this node's
@@ -219,11 +190,9 @@ class NodeSession extends ChangeNotifier {
     }
     _generation++;
     busy = false;
-    lastSignOutErrorCode = null;
     api.token = saved.token;
     address = saved.address;
     nodeAddress = saved.nodeAddress;
-    deviceId = null;
     roles = resolvedRoles;
     if (verifyWithRefresh) {
       expiresAt = saved.expiresAt;
@@ -250,8 +219,7 @@ class NodeSession extends ChangeNotifier {
         addr == null ||
         nodeAddr == null ||
         exp == null ||
-        roles.isEmpty ||
-        deviceId != null) {
+        roles.isEmpty) {
       return;
     }
     s.writeSession(
@@ -288,7 +256,6 @@ class NodeSession extends ChangeNotifier {
     api.token = null;
     address = null;
     nodeAddress = null;
-    deviceId = null;
     roles = const {};
     expiresAt = null;
   }
@@ -366,7 +333,6 @@ class NodeSession extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     api.onUnauthorized = null;
-    api.onUnauthorizedError = null;
     _clear();
     pendingJobCount.dispose();
     pendingApprovalCount.dispose();

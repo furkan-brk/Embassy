@@ -79,10 +79,6 @@ class _SettingsHarness {
           'credentialLocked': credentialLocked,
         },
         'defaultDataClass': 'internal',
-        'notifications': {
-          'pushEnabled': true,
-          'emailSupported': false,
-        },
         'cidrs': ['172.20.0.0/16'],
         if (overrides != null) 'savedOverrides': overrides,
         if (restartRequired) 'restartRequired': true,
@@ -287,17 +283,14 @@ void main() {
           'cloudEnabled': false,
         },
         'defaultDataClass': 'auto',
-        'notifications': {'pushEnabled': true, 'emailSupported': false},
         'cidrs': ['10.0.0.0/8'],
         'savedOverrides': {
           'llm': {'model': 'llama3.1:8b'},
           'defaultDataClass': 'confidential',
-          'notifications': {'pushEnabled': false},
         },
       });
       expect(snap.effectiveLlm.model, 'llama3.1:8b');
       expect(snap.effectiveDefaultDataClass, 'confidential');
-      expect(snap.effectivePushEnabled, isFalse);
       expect(snap.hasPendingRestart, isTrue);
     });
   });
@@ -365,7 +358,7 @@ void main() {
     expect(find.text('LLM runtime is unreachable.'), findsOneWidget);
     expect(find.textContaining('req-llm-1'), findsOneWidget);
 
-    // Edit model ID and toggle Push notifications off, then save.
+    // Edit model ID, then save.
     final modelField = find.byKey(const ValueKey('settings-field-model'));
     await t.enterText(modelField, 'llama3.1:8b');
     await t.pump();
@@ -379,22 +372,6 @@ void main() {
     // Only the changed field names the value that is still running.
     expect(find.text('In use now: phi-3.5-mini'), findsOneWidget);
     expect(find.textContaining('In use now'), findsOneWidget);
-    await _select(t, 'notifications');
-    final pushToggle = find.descendant(
-      of: find.widgetWithText(NodeSettingRow, 'Push notifications'),
-      matching: find.byType(ToggleSwitch),
-    );
-    await t.ensureVisible(pushToggle);
-    await t.tap(pushToggle);
-    await t.pump();
-
-    final saveBtn = find.text('Save');
-    await t.ensureVisible(saveBtn);
-    await t.tap(saveBtn);
-    await t.pumpAndSettle();
-
-    expect(h.lastPutBody!.keys, ['notifications']);
-    expect(h.lastPutBody?['notifications']?['pushEnabled'], isFalse);
     expect(
       find.text(
         'Saved changes will apply when the node restarts.',
@@ -544,7 +521,6 @@ void main() {
     final values = {
       'llm': {'provider': 'foundry', 'model': 'm'},
       'cidrs': ['10.0.0.0/8', '::1/128'],
-      'notifications': {'pushEnabled': false},
     };
     final s = NodeSettingsSnapshot.fromJson({
       ...values,
@@ -614,10 +590,8 @@ void main() {
       for (final tab in [
         'model',
         'data',
-        'notifications',
         'identity',
         'roles',
-        'devices',
       ]) {
         await _pumpScreen(
           t,

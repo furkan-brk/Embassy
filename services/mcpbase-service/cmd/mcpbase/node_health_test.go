@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -42,19 +41,8 @@ func fakeRPC(t *testing.T, down *atomic.Bool) *httptest.Server {
 	return srv
 }
 
-type pushRec struct {
-	mu     sync.Mutex
-	states []string
-}
-
-func (p *pushRec) SendHealthPush(_ context.Context, comp string, _ gateway.HealthStatus, state string) {
-	p.mu.Lock()
-	p.states = append(p.states, comp+":"+state)
-	p.mu.Unlock()
-}
-
 // F-GW-06: an RPC outage raises the alarm within 2 minutes (and not
-// earlier), the push goes out once, and recovery needs 2 OK probes.
+// earlier), it is recorded once, and recovery needs 2 OK probes.
 func TestRPCOutageAlarmWithinTwoMinutes(t *testing.T) {
 	var down atomic.Bool
 	srv := fakeRPC(t, &down)
@@ -62,13 +50,20 @@ func TestRPCOutageAlarmWithinTwoMinutes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	push := &pushRec{}
 	audit := gateway.NewMemoryAuditRecorder()
+	alarms := func() (states []string) {
+		for _, ev := range audit.Events() {
+			if ev.EventType == gateway.AuditEventHealthAlert {
+				states = append(states, ev.PayloadRefs["component"]+":"+ev.PayloadRefs["alarm_state"])
+			}
+		}
+		return states
+	}
 	disabled := func(context.Context) gateway.HealthStatus { return gateway.HealthStatusDisabled }
 	hm := gateway.NewHealthMonitor(gateway.HealthMonitorConfig{
 		Probes: gateway.HealthProbes{DB: disabled, RPC: rpcProbe(reader), Peers: disabled, ChainWorker: disabled,
 			ListenerLag: disabled, LLMDisabled: true},
-		Audit: audit, Push: push,
+		Audit: audit,
 	})
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	hm.SetClock(func() time.Time { return now })
@@ -88,21 +83,21 @@ func TestRPCOutageAlarmWithinTwoMinutes(t *testing.T) {
 	if len(rep.ActiveAlarms) != 1 || rep.ActiveAlarms[0] != gateway.ComponentRPC {
 		t.Fatalf("no RPC alarm after 2 minutes: %+v", rep)
 	}
-	if len(push.states) != 1 || push.states[0] != "rpc:firing" {
-		t.Fatalf("push: %v", push.states)
+	if len(alarms()) != 1 || alarms()[0] != "rpc:firing" {
+		t.Fatalf("alarms: %v", alarms())
 	}
 	now = now.Add(15 * time.Second)
 	hm.ProbeOnce(ctx)
-	if len(push.states) != 1 {
-		t.Fatalf("alarm pushed twice: %v", push.states)
+	if len(alarms()) != 1 {
+		t.Fatalf("alarm raised twice: %v", alarms())
 	}
 	down.Store(false)
 	for i := 0; i < 2; i++ {
 		now = now.Add(15 * time.Second)
 		rep = hm.ProbeOnce(ctx)
 	}
-	if len(rep.ActiveAlarms) != 0 || push.states[len(push.states)-1] != "rpc:resolved" {
-		t.Fatalf("recovery: %+v %v", rep.ActiveAlarms, push.states)
+	if len(rep.ActiveAlarms) != 0 || alarms()[len(alarms())-1] != "rpc:resolved" {
+		t.Fatalf("recovery: %+v %v", rep.ActiveAlarms, alarms())
 	}
 }
 

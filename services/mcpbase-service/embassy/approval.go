@@ -55,7 +55,7 @@ const DefaultApprovalWindow = 7 * 24 * time.Hour
 // MaxPageSize bounds the approval queue page.
 const MaxPageSize = 50
 
-// Reminder thresholds (F-DLV-01): a push at 24 h and at 72 h.
+// Reminder thresholds (F-DLV-01): a panel notification at 24 h and at 72 h.
 var reminderAt = []time.Duration{24 * time.Hour, 72 * time.Hour}
 
 // PendingDrafts is the Officer's queue, oldest first (F-DLV-01).
@@ -373,9 +373,10 @@ func (r *Runner) VoidExpired(ctx context.Context, window time.Duration, open fun
 	return n, nil
 }
 
-// RemindPending sends the content-free reminder push for drafts waiting 24 h
-// and again at 72 h (F-DLV-01). It returns how many reminders were due.
-func (r *Runner) RemindPending(ctx context.Context, send func(ctx context.Context, pending int)) (int, error) {
+// RemindPending records a reminder for each draft waiting 24 h and again at
+// 72 h (F-DLV-01, FR-H4). The event reaches the Officers through the panel's
+// notifications and live stream. It returns how many reminders were due.
+func (r *Runner) RemindPending(ctx context.Context) (int, error) {
 	now := r.now()
 	list, err := r.store.ListReports(func(x Report) bool { return x.State == StateReportPendingApproval })
 	if err != nil {
@@ -388,17 +389,16 @@ func (r *Runner) RemindPending(ctx context.Context, send func(ctx context.Contex
 		}
 		if err := r.store.UpdateReport(rep.UID, func(x *Report) error { x.RemindersSent++; return nil }); err == nil {
 			due++
+			r.audit(ctx, "APPROVAL_REMINDER", map[string]string{"report_uid": rep.UID, "agreement_id": rep.AgreementID,
+				"waiting_hours": fmt.Sprint(int(reminderAt[rep.RemindersSent].Hours()))})
 		}
-	}
-	if due > 0 && send != nil {
-		send(ctx, len(list))
 	}
 	return due, nil
 }
 
 // ApprovalLoop runs reminders, voiding and anchor reconciliation every tick.
 func (r *Runner) ApprovalLoop(ctx context.Context, tick time.Duration, fed func() ReportFederation,
-	open func(ctx context.Context, agreementID string, now time.Time) bool, remind func(ctx context.Context, pending int)) {
+	open func(ctx context.Context, agreementID string, now time.Time) bool) {
 	if tick <= 0 {
 		tick = time.Minute
 	}
@@ -413,7 +413,7 @@ func (r *Runner) ApprovalLoop(ctx context.Context, tick time.Duration, fed func(
 		if _, err := r.VoidExpired(ctx, DefaultApprovalWindow, open); err != nil {
 			log.Printf("embassy: void expired: %v", err)
 		}
-		if _, err := r.RemindPending(ctx, remind); err != nil {
+		if _, err := r.RemindPending(ctx); err != nil {
 			log.Printf("embassy: approval reminders: %v", err)
 		}
 		select {

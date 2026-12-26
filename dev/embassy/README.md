@@ -176,12 +176,6 @@ docker compose -f dev/deployment/out-embassy/compose.generated.yaml exec wms-sim
 
 wms-sim testleri: `cd dev/embassy/wms-sim && go test ./...` (Go stdlib, OAS 3.1; `-seed`, `-rows` bayrakları)
 
-## Yetkili bildirimleri
-
-Firebase servis hesabı JSON dosyasını salt okunur bir secret olarak bağlayın ve `EMBASSY_FCM_CREDENTIALS_FILE` değerine dosyanın düğüm içindeki yolunu yazın. JSON dosyasının ait olduğu projede Firebase Cloud Messaging'i açın ve bir yetkili (Officer) için cihaz token'ı kaydedin. Düğüm, FCM verisi olarak yalnız bildirim türünü ve sayısını gönderir. Rapor ayrıntılarını, yetkili kimliğini doğruladıktan sonra düğüm API'si verir.
-
-Uyumlu bir aktarıcınız (relay) varsa `EMBASSY_FCM_ENDPOINT` ve `EMBASSY_FCM_SERVER_KEY` ile kullanmaya devam edebilirsiniz. Varsayılan Firebase uç noktası HTTP v1 ve OAuth kullanır.
-
 ## Panelden düğüm ayarları
 
 Operatörler gizli olmayan ayarları `PUT /api/v1/settings` ile değiştirebilir.

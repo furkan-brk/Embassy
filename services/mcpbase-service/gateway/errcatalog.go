@@ -107,12 +107,6 @@ const (
 	ErrCodeJobRejectedKeyRevoked    = "JOB_REJECTED_KEY_REVOKED"
 	ErrCodeJobRejectedBlobFetch     = "JOB_REJECTED_BLOB_FETCH"
 	ErrCodeJobRejectedDuplicateBlob = "JOB_REJECTED_DUPLICATE_BLOB"
-
-	// Mobile approver pairing, push & device revocation codes (EPIC 9, F-MOB-01..03).
-	ErrCodePairCodeInvalid   = "PAIR_CODE_INVALID"
-	ErrCodeDeviceRevoked     = "DEVICE_REVOKED"
-	ErrCodePushNotConfigured = "PUSH_NOT_CONFIGURED"
-	ErrCodeDeviceMismatch    = "DEVICE_MISMATCH"
 )
 
 // Typed Err* sentinels corresponding to each catalogue code (Plan §8 F-GW-07).
@@ -175,10 +169,6 @@ var (
 	ErrKeyStale            = &CatalogError{Code: ErrCodeKeyStale}
 	ErrChainWritesDisabled = &CatalogError{Code: ErrCodeChainWritesDisabled}
 	ErrNoToolCall          = &CatalogError{Code: ErrCodeNoToolCall}
-	ErrPairCodeInvalid     = &CatalogError{Code: ErrCodePairCodeInvalid}
-	ErrDeviceRevoked       = &CatalogError{Code: ErrCodeDeviceRevoked}
-	ErrPushNotConfigured   = &CatalogError{Code: ErrCodePushNotConfigured}
-	ErrDeviceMismatch      = &CatalogError{Code: ErrCodeDeviceMismatch}
 )
 
 // ErrorBody is the canonical error payload returned by every gateway surface

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/agenttale/mcpbase-service/embassy"
@@ -22,7 +23,6 @@ func TestDashboardSettingsLoadAfterRestart(t *testing.T) {
 	t.Setenv("EMBASSY_LLM_CLOUD_ENABLED", "")
 	t.Setenv("ALLOWED_TOOL_CIDRS", "10.0.0.0/8")
 	t.Setenv(toolClassEnv, "")
-	t.Setenv(pushEnabledEnv, "")
 	ctx := context.Background()
 	audit := gateway.NewMemoryAuditRecorder()
 	port := &dashboardNodePort{
@@ -31,24 +31,20 @@ func TestDashboardSettingsLoadAfterRestart(t *testing.T) {
 	}
 	got, err := port.UpdateSettings(ctx, "operator", map[string]any{
 		"llm": map[string]any{"model": "next"}, "cidrs": []string{"192.0.2.0/24"},
-		"notifications": map[string]any{"pushEnabled": false}, "defaultDataClass": "internal",
+		"defaultDataClass": "internal",
 	})
 	if err != nil || got["restartRequired"] != true {
 		t.Fatalf("save settings: %+v, %v", got, err)
 	}
 	model := got["llm"].(map[string]any)
-	if model["model"] != "old" || model["baseUrl"] != "https://host.example/v1" || !dashboardPushEnabled() {
+	if model["model"] != "old" || model["baseUrl"] != "https://host.example/v1" {
 		t.Fatalf("running config changed or exposed credentials: %+v", got)
 	}
 	if model["cloudEnabled"] != false || model["credentialLocked"] != false {
 		t.Fatalf("expected cloudEnabled=false and credentialLocked=false, got %+v", model)
 	}
-	notifs := got["notifications"].(map[string]any)
-	if notifs["emailSupported"] != false {
-		t.Fatalf("expected emailSupported=false, got %+v", notifs)
-	}
 	if events := audit.Events(); len(events) != 1 || events[0].EventType != gateway.AuditEventNodeSettingsUpdated ||
-		events[0].PayloadRefs["default_data_class"] != "internal" || events[0].PayloadRefs["push_enabled"] != "false" {
+		events[0].PayloadRefs["default_data_class"] != "internal" {
 		t.Fatalf("unexpected audit events: %+v", events)
 	}
 	if _, err := port.UpdateSettings(ctx, "operator", map[string]any{"cidrs": []string{"invalid"}}); err == nil {
@@ -63,9 +59,22 @@ func TestDashboardSettingsLoadAfterRestart(t *testing.T) {
 	if err := loadDashboardOverrides(); err != nil {
 		t.Fatal(err)
 	}
-	if embassy.ConfigFromEnv().LLMModel != "next" || dashboardPushEnabled() ||
+	if embassy.ConfigFromEnv().LLMModel != "next" ||
 		os.Getenv("ALLOWED_TOOL_CIDRS") != "192.0.2.0/24" || os.Getenv(toolClassEnv) != "internal" {
 		t.Fatal("saved settings did not take effect on reload")
+	}
+}
+
+// A node that saved its settings before v3.310 must still start.
+func TestDashboardSettingsIgnoreOldNotificationsSection(t *testing.T) {
+	dir := t.TempDir()
+	raw := `{"llm":{"model":"next"},"notifications":{"pushEnabled":false}}`
+	if err := os.WriteFile(filepath.Join(dir, settingsFile), []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := readDashboardSettings(dir)
+	if err != nil || s.LLM.Model == nil || *s.LLM.Model != "next" {
+		t.Fatalf("old settings file: %+v, %v", s, err)
 	}
 }
 

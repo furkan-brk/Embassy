@@ -38,6 +38,7 @@ const (
 // the kind the client words and links. Everything else stays in Audit.
 var notificationKinds = map[string]string{
 	AuditEventReportPending:      "report_pending",
+	AuditEventApprovalReminder:   "report_pending",
 	AuditEventRunFailed:          "run_failed",
 	AuditEventDeliveryDead:       "delivery_failed",
 	AuditEventDeliveryBlocked:    "delivery_failed",

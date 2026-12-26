@@ -517,14 +517,6 @@ var DefaultRouteMatrix = []RoutePermission{
 	{Method: http.MethodPost, Pattern: "/api/v1/notifications/{id}/read", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
 	{Method: http.MethodPost, Pattern: "/api/v1/notifications/read-all", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
 
-	// PUSH & PAIRED MOBILE DEVICES (F-GW-10, F-MOB-01..02)
-	{Method: http.MethodPost, Pattern: "/api/v1/devices/register", AllowedRoles: []Role{RoleOfficer}},
-	{Method: http.MethodPost, Pattern: "/api/v1/devices/pair/code", AllowedRoles: []Role{RoleOfficer}},
-	{Method: http.MethodPost, Pattern: "/api/v1/devices/pair/redeem", Public: true},
-	{Method: http.MethodGet, Pattern: "/api/v1/devices", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer}},
-	{Method: http.MethodDelete, Pattern: "/api/v1/devices/{id}", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer}},
-	{Method: http.MethodPost, Pattern: "/api/v1/devices/{id}/test-push", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer}},
-
 	// ADMIN JSON-RPC (§6.1, §8 F-GW-09: Operator surface, but approve_report is blocked!)
 	{Method: http.MethodPost, Pattern: "/admin/mcp", AllowedRoles: []Role{RoleOperator}},
 }
@@ -591,9 +583,6 @@ func (a *RBACAuthorizer) Wrap(next http.Handler) http.Handler {
 			claims, err = a.auth.AuthenticateRequest(r)
 			if err != nil {
 				code := ErrCodeAuthFailed
-				if errors.Is(err, ErrDeviceRevoked) {
-					code = ErrCodeDeviceRevoked
-				}
 				a.recordDenied(r, ClientIPFromRequest(r), code, cleanPath)
 				WriteCatalogError(w, r, code)
 				return

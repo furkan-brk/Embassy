@@ -119,10 +119,6 @@ class EmbassyErrorCatalogue {
   static const String codeJobRejectedBlobFetch = 'JOB_REJECTED_BLOB_FETCH';
   static const String codeJobRejectedDuplicateBlob =
       'JOB_REJECTED_DUPLICATE_BLOB';
-  static const String codePairCodeInvalid = 'PAIR_CODE_INVALID';
-  static const String codeDeviceRevoked = 'DEVICE_REVOKED';
-  static const String codePushNotConfigured = 'PUSH_NOT_CONFIGURED';
-  static const String codeDeviceMismatch = 'DEVICE_MISMATCH';
 
   static final entries = Map<String, EmbassyErrorEntry>.unmodifiable({
     codeAdminCannotApprove: EmbassyErrorEntry(
@@ -172,18 +168,6 @@ class EmbassyErrorCatalogue {
       409,
       (l) => l.embassyErrorContractRevert,
       (l) => l.embassyErrorContractRevertNext,
-    ),
-    codeDeviceMismatch: EmbassyErrorEntry(
-      codeDeviceMismatch,
-      403,
-      (l) => l.embassyErrorDeviceMismatch,
-      (l) => l.embassyErrorDeviceMismatchNext,
-    ),
-    codeDeviceRevoked: EmbassyErrorEntry(
-      codeDeviceRevoked,
-      401,
-      (l) => l.embassyErrorDeviceRevoked,
-      (l) => l.embassyErrorDeviceRevokedNext,
     ),
     codeDryRunRequired: EmbassyErrorEntry(
       codeDryRunRequired,
@@ -359,12 +343,6 @@ class EmbassyErrorCatalogue {
       (l) => l.embassyErrorOwnerMismatch,
       (l) => l.embassyErrorOwnerMismatchNext,
     ),
-    codePairCodeInvalid: EmbassyErrorEntry(
-      codePairCodeInvalid,
-      401,
-      (l) => l.embassyErrorPairCodeInvalid,
-      (l) => l.embassyErrorPairCodeInvalidNext,
-    ),
     codePassphraseIncorrect: EmbassyErrorEntry(
       codePassphraseIncorrect,
       401,
@@ -400,12 +378,6 @@ class EmbassyErrorCatalogue {
       409,
       (l) => l.embassyErrorPeerUntrusted,
       (l) => l.embassyErrorPeerUntrustedNext,
-    ),
-    codePushNotConfigured: EmbassyErrorEntry(
-      codePushNotConfigured,
-      503,
-      (l) => l.embassyErrorPushNotConfigured,
-      (l) => l.embassyErrorPushNotConfiguredNext,
     ),
     codeQuotaExhausted: EmbassyErrorEntry(
       codeQuotaExhausted,

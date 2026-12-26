@@ -58,10 +58,6 @@ import (
 //	                          (default: auto-detect /app/web when index.html is present; "none" disables)
 //	EMBASSY_CSP_CONNECT_SRC   extra exact origins (http/https/ws/wss) appended to CSP connect-src alongside
 //	                          'self' and MONAD_RPC_URL / EMBASSY_RPC_URLS (F-UI-19, NFR-K4)
-//	EMBASSY_PUBLIC_API_URL    optional external base URL encoded into mobile QR pairing codes (F-MOB-01)
-//	EMBASSY_TLS_PIN_SHA256    optional explicit SHA-256 fingerprint pinned by mobile QR pairing;
-//	                          defaults to the leaf certificate SHA-256 from EMBASSY_TLS_CERT (F-MOB-01)
-//	EMBASSY_FCM_*             push sender, see shared/pkg/notify (F-GW-10)
 
 const (
 	minJWTSecretBytes     = 32
@@ -73,7 +69,6 @@ const (
 type nodeAPI struct {
 	audit   *gateway.MemoryAuditRecorder
 	limiter *gateway.IPRateLimiter
-	push    *gateway.ApprovalPushNotifier
 
 	// Set by attachRunner when the runner is enabled; the dashboard ports
 	// then read this store instead of the mocks (F-GW-04 Step 2).
@@ -234,30 +229,19 @@ func newNodeAPI() (*nodeAPI, error) {
 		return nil, err
 	}
 	audit := gateway.NewMemoryAuditRecorder()
-	push := gateway.NewApprovalPushNotifier(nil, audit)
-	push.SetEnabled(dashboardPushEnabled())
 	return &nodeAPI{
-		audit:   audit,
-		limiter: limiter,
-		// A nil sender reads EMBASSY_FCM_* itself; with no key and no devices a
-		// push is a no-op.
-		push:      push,
+		audit:     audit,
+		limiter:   limiter,
 		proposals: newOfficerProposalStore(),
 	}, nil
 }
 
-// attachRunner connects the runner's report store to the dashboard ports and
-// sends the content-free "approval pending" push whenever a report starts
-// waiting (F-GW-10). Reminders (24 h / 72 h per draft) run in the approval
+// attachRunner connects the runner's report store to the dashboard ports.
+// Reminders (24 h / 72 h per draft) run in the approval
 // loop (wireDelivery, F-DLV-01).
 func (n *nodeAPI) attachRunner(_ context.Context, store embassy.Store, runner *embassy.Runner) {
 	n.store = store
 	n.runner = runner
-	runner.OnReportPending = func(ctx context.Context, pending int) {
-		if _, err := n.push.NotifyApprovalPending(ctx, "", pending); err != nil {
-			log.Printf("embassy: approval push failed: %v", err)
-		}
-	}
 }
 
 // edgeConfig returns the EdgeReverseProxy config for one listener surface.
@@ -273,8 +257,8 @@ func (n *nodeAPI) edgeConfig(surface gateway.Surface) gateway.EdgeConfig {
 	}
 }
 
-// dashboardRouter builds the §6.1 router with real auth, RBAC, health, SSE and
-// push. Subsystem ports stay contract-first mocks until their EPICs land
+// dashboardRouter builds the §6.1 router with real auth, RBAC, health and
+// SSE. Subsystem ports stay contract-first mocks until their EPICs land
 // (F-GW-04 Step 2).
 func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandler, provider llm.Provider, rcfg embassy.Config) (*gateway.DashboardRouter, error) {
 	envNodeAddr := strings.TrimSpace(os.Getenv("EMBASSY_NODE_ADDR"))
@@ -319,7 +303,6 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 	health = gateway.NewHealthMonitor(gateway.HealthMonitorConfig{
 		Probes: n.withChainProbes(n.withDBProbe(nodeHealthProbes(provider))),
 		Audit:  n.audit,
-		Push:   n.healthPush(func() int { return len(health.Snapshot().ActiveAlarms) }),
 	})
 	health.Start(ctx)
 
@@ -358,34 +341,11 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 		adminFacade = gateway.NewAdminMCPFacade(admin, &ports, n.audit, admin.IsProductionMode())
 	}
 
-	pairingStateFile := ""
-	if strings.TrimSpace(n.stateDir) != "" {
-		pairingStateFile = filepath.Join(n.stateDir, "node", "paired_devices.json")
-	}
-	certPin, err := resolveNodeTLSCertPin()
-	if err != nil {
-		return nil, err
-	}
-	devicePairing, err := gateway.NewDevicePairingManager(gateway.DevicePairingConfig{
-		Auth:       auth,
-		Resolver:   resolver,
-		Push:       n.push,
-		Audit:      n.audit,
-		NodeAddr:   nodeAddr,
-		NodeURL:    strings.TrimSpace(os.Getenv("EMBASSY_PUBLIC_API_URL")),
-		CertSHA256: certPin,
-		StateFile:  pairingStateFile,
-	})
-	if err != nil {
-		return nil, err
-	}
-	auth.SetDeviceRevokedCheck(devicePairing.IsDeviceRevoked)
 	if n.wizard != nil {
 		n.wizard.SetOnIdentity(func(opAddr, _ string) {
 			if envNodeAddr == "" && opAddr != "" {
 				resolver.SetNodeAddr(opAddr)
 				auth.SetNodeAddr(opAddr)
-				devicePairing.SetNodeAddr(opAddr)
 			}
 			if n.roleCache != nil {
 				n.roleCache.Invalidate()
@@ -412,8 +372,6 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 		Audit:            n.audit,
 		HealthMonitor:    health,
 		EventsHandler:    events,
-		PushNotifier:     n.push,
-		DevicePairing:    devicePairing,
 		AdminMCPHandler:  adminFacade,
 		SetupWizard:      n.wizard,
 	}), nil
@@ -444,31 +402,6 @@ func nodeChatModel(nodeAddr string) gateway.ChatModel {
 		return nil
 	}
 	return model
-}
-
-// resolveNodeTLSCertPin returns the node's leaf TLS certificate SHA-256
-// fingerprint for mobile QR certificate pinning (F-MOB-01): explicit
-// EMBASSY_TLS_PIN_SHA256 wins (useful behind a corporate TLS proxy), otherwise
-// the fingerprint is computed from EMBASSY_TLS_CERT when configured.
-func resolveNodeTLSCertPin() (string, error) {
-	if raw := strings.TrimSpace(os.Getenv("EMBASSY_TLS_PIN_SHA256")); raw != "" {
-		pin := gateway.NormalizeCertSHA256(raw)
-		if pin == "" {
-			return "", &embassy.ConfigError{
-				Key: "EMBASSY_TLS_PIN_SHA256",
-				Msg: "must be a 64-character SHA-256 hex fingerprint (optional sha256: prefix or colons)",
-			}
-		}
-		return pin, nil
-	}
-	if certFile := strings.TrimSpace(os.Getenv("EMBASSY_TLS_CERT")); certFile != "" {
-		pin, err := gateway.CertSHA256FromFile(certFile)
-		if err != nil {
-			return "", &embassy.ConfigError{Key: "EMBASSY_TLS_CERT", Msg: err.Error()}
-		}
-		return pin, nil
-	}
-	return "", nil
 }
 
 // dashboardEdgeHandler wraps DashboardRouter with the optional embedded Web UI

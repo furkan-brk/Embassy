@@ -22,7 +22,7 @@ var chatTopics = []struct {
 	{regexp.MustCompile(`denet|audit`), "audit exportAudit verifyAudit"},
 	{regexp.MustCompile(`ajan|agent|atama|assign|çalıştır|run|tetikle`), "agreements assignments tools bindAgent trigger runs run"},
 	{regexp.MustCompile(`kurum|ortak|eşleş|bağlant|link|peer|partner|connect`), "directory peers pairPeer confirmPeer revokePeer links capabilities createLink decideLink grantLink revokeLink attachScope tools"},
-	{regexp.MustCompile(`ayar|bildirim|model|llm|setting|cihaz|device|push`), "settings updateSettings testModel devices pairDevice revokeDevice testPush"},
+	{regexp.MustCompile(`ayar|model|llm|setting`), "settings updateSettings testModel"},
 	{regexp.MustCompile(`officer|yetkili`), "officers changeOfficer cancelOfficer"},
 	{regexp.MustCompile(`lore|hafıza`), "inbound report searchLore addLore removeLore agreementLore agreements"},
 }

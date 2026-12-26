@@ -19,7 +19,7 @@ class NodeSettingsDraft extends ChangeNotifier {
   final model = TextEditingController();
   final ranges = <TextEditingController>[];
   late String provider, classification;
-  late bool cloud, push;
+  late bool cloud;
   bool saving = false, testing = false, _disposed = false;
   bool saved = false;
   NodeError? saveError;
@@ -47,7 +47,6 @@ class NodeSettingsDraft extends ChangeNotifier {
       SettingsSection.data =>
         classification != snapshot.effectiveDefaultDataClass ||
             !sameNetworks(networks, snapshot.effectiveCidrs),
-      SettingsSection.notifications => push != snapshot.effectivePushEnabled,
       _ => false,
     };
   }
@@ -58,7 +57,6 @@ class NodeSettingsDraft extends ChangeNotifier {
     model.text = llm.model;
     url.text = llm.baseUrl;
     cloud = llm.cloudEnabled;
-    push = snapshot.effectivePushEnabled;
     classification = snapshot.effectiveDefaultDataClass;
     for (final c in ranges) {
       c.dispose();
@@ -172,7 +170,6 @@ class NodeSettingsDraft extends ChangeNotifier {
               ? null
               : networks.toSet().toList(),
         ),
-      SettingsSection.notifications => api.updateSettings(pushEnabled: push),
       _ => throw StateError('No form for $section'),
     };
     if (_disposed) return false;

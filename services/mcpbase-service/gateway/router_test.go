@@ -87,16 +87,12 @@ func TestRouter_AllDashboardEndpointsWorkWithContractFirstMocks(t *testing.T) {
 	})
 
 	for _, perm := range DefaultRouteMatrix {
-		// Auth, stateful cold-start Setup mutations, and stateful mobile pairing
-		// redeem/revoke endpoints have dedicated sequences in auth_test.go,
-		// setup_test.go, and device_pairing_test.go.
+		// Auth, stateful cold-start Setup mutations have dedicated
+		// sequences in auth_test.go and setup_test.go.
 		if strings.Contains(perm.Pattern, "/auth/") ||
 			(strings.Contains(perm.Pattern, "/setup/") && !strings.HasSuffix(perm.Pattern, "/status")) ||
-			perm.Pattern == "/api/v1/devices/pair/redeem" ||
 			perm.Pattern == "/api/v1/notifications/{id}/read" || // notifications_test.go
-			strings.HasPrefix(perm.Pattern, dungeonMasterPrefix) || // dungeonmaster_test.go
-			perm.Pattern == "/api/v1/devices/{id}/test-push" ||
-			(perm.Method == http.MethodDelete && perm.Pattern == "/api/v1/devices/{id}") {
+			strings.HasPrefix(perm.Pattern, dungeonMasterPrefix) { // dungeonmaster_test.go
 			continue
 		}
 
@@ -121,7 +117,7 @@ func TestRouter_AllDashboardEndpointsWorkWithContractFirstMocks(t *testing.T) {
 		}
 
 		t.Run(perm.Method+"_"+perm.Pattern, func(t *testing.T) {
-			payload := `{"name":"demo","decision":"accept","device_id":"demo-dev-01"}`
+			payload := `{"name":"demo","decision":"accept"}`
 			if perm.Pattern == chatPath {
 				payload = `{"message":"Hello"}`
 			}

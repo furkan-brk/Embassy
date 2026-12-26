@@ -38,20 +38,6 @@ const (
 // ComponentProbeFunc probes one dependency and returns its current HealthStatus.
 type ComponentProbeFunc func(ctx context.Context) HealthStatus
 
-// PushAlertSink receives content-free health alarm notifications (for FCM push
-// in F-GW-10).
-type PushAlertSink interface {
-	SendHealthPush(ctx context.Context, component string, status HealthStatus, alarmState string)
-}
-
-// PushAlertSinkFunc adapts a function to PushAlertSink.
-type PushAlertSinkFunc func(ctx context.Context, component string, status HealthStatus, alarmState string)
-
-// SendHealthPush calls f(ctx, component, status, alarmState).
-func (f PushAlertSinkFunc) SendHealthPush(ctx context.Context, component string, status HealthStatus, alarmState string) {
-	f(ctx, component, status, alarmState)
-}
-
 // NodeHealthReport is the JSON payload returned by GET /health and
 // GET /api/v1/health (F-GW-06 §3).
 type NodeHealthReport struct {
@@ -119,11 +105,10 @@ type HealthMonitorConfig struct {
 	AlarmThreshold     time.Duration
 	RecoveryHysteresis int
 	Audit              AuditSink
-	Push               PushAlertSink
 }
 
 // HealthMonitor periodically probes the node's dependencies every 15 seconds,
-// raises a HEALTH_ALERT (audit + SSE + push) only on state transitions when a
+// raises a HEALTH_ALERT (audit + SSE) only on state transitions when a
 // component remains down for >= 2 minutes, and requires 2 consecutive OK probes
 // (hysteresis) before closing an active alarm (F-GW-06).
 type HealthMonitor struct {
@@ -133,7 +118,6 @@ type HealthMonitor struct {
 	alarmThreshold     time.Duration
 	recoveryHysteresis int
 	audit              AuditSink
-	push               PushAlertSink
 	latency            map[string]int64
 	trackers           map[string]*componentTracker
 	lastCheckedAt      time.Time
@@ -185,7 +169,6 @@ func NewHealthMonitor(cfg HealthMonitorConfig) *HealthMonitor {
 		alarmThreshold:     threshold,
 		recoveryHysteresis: hysteresis,
 		audit:              cfg.Audit,
-		push:               cfg.Push,
 		trackers:           trackers,
 		nowFunc:            func() time.Time { return time.Now().UTC() },
 		stopCh:             make(chan struct{}),
@@ -324,8 +307,8 @@ func (hm *HealthMonitor) ProbeOnce(ctx context.Context) NodeHealthReport {
 	report := hm.snapshotLocked()
 	hm.mu.Unlock()
 
-	// Emit audit (which also fans out to SSEEventBroker as health.alert) and
-	// push notifications outside the lock, ONLY for state transitions.
+	// Emit audit (which also fans out to SSEEventBroker as health.alert)
+	// outside the lock, ONLY for state transitions.
 	for _, t := range transitions {
 		if hm.audit != nil {
 			hm.audit.RecordAudit(ctx, AuditEvent{
@@ -338,9 +321,6 @@ func (hm *HealthMonitor) ProbeOnce(ctx context.Context) NodeHealthReport {
 					"alarm_state": t.alarmState,
 				},
 			})
-		}
-		if hm.push != nil {
-			hm.push.SendHealthPush(ctx, t.component, t.status, t.alarmState)
 		}
 	}
 

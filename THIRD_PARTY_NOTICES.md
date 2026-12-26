@@ -28,19 +28,6 @@ corresponding Embassy source is at https://github.com/furkan-brk/Embassy ; each
 image records the exact commit in `/licenses/SOURCE`. Anyone who received an
 image but cannot open the repository can ask its owner for that source.
 
-## reown_core / reown_sign — named exception (WalletConnect Community License Agreement)
-
-| | |
-|---|---|
-| Packages | `reown_core`, `reown_sign` (Flutter, `apps/packages/agent_tale_embassy_ui`) |
-| Licence | WalletConnect Community License Agreement (Release Date: 20 August 2025) — full text: `LICENSES/WALLETCONNECT-COMMUNITY.txt` |
-| Copyright notice | Portions © 2025 Reown, Inc. All Rights Reserved |
-
-Used unmodified by the Embassy Mobile Approver (`EPIC 9, F-MOB-03`) for mobile
-WalletConnect v2 EIP-712 signing. Free commercial threshold is 500 MAU /
-2,500,000 monthly RPCs (Section 3); tracked as an explicit ADR-K03 exception in
-`.github/scripts/check-flutter-licenses.py`.
-
 ## Other Go dependencies
 
 All other Go dependencies carry a licence from the permissive allow-list

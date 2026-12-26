@@ -63,7 +63,6 @@ func TestConfigFileRejectsSecretsAndUnknownKeys(t *testing.T) {
 		"admin token":    "MCP_ADMIN_TOKEN: abc\n",
 		"api key":        "PLATFORM_API_KEY: agst_x\n",
 		"jwt secret":     "EMBASSY_JWT_SECRET: kkkk\n",
-		"fcm server key": "EMBASSY_FCM_SERVER_KEY: k\n",
 		"llm api key":    "EMBASSY_LLM_API_KEY: sk\n",
 		"passphrase":     "EMBASSY_PASSPHRASE: p\n",
 		"encryption key": "EMBASSY_KEY_ENCRYPTION_KEY: x\n",
@@ -82,7 +81,7 @@ func TestConfigFileRejectsSecretsAndUnknownKeys(t *testing.T) {
 }
 
 func TestConfigFileAllowsSecretFilePaths(t *testing.T) {
-	kv, err := LoadConfigFile(writeYAML(t, "EMBASSY_TLS_KEY: /certs/node-b-key.pem\nEMBASSY_PASSPHRASE_FILE: /run/secrets/pass\nEMBASSY_FCM_CREDENTIALS_FILE: /run/fcm.json\nPATHFINDER_DOCKER: true\nMAX_TOOL_TURNS: 5\n"))
+	kv, err := LoadConfigFile(writeYAML(t, "EMBASSY_TLS_KEY: /certs/node-b-key.pem\nEMBASSY_PASSPHRASE_FILE: /run/secrets/pass\nPATHFINDER_DOCKER: true\nMAX_TOOL_TURNS: 5\n"))
 	if err != nil {
 		t.Fatalf("paths to secrets must be allowed: %v", err)
 	}

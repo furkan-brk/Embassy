@@ -113,7 +113,7 @@ Tez metni için not: EIP-712 imzası, EIP-191'in `0x01` version byte'lı biçimi
 - **Ön doğrulama:** Node, tx'i kuyruğa almadan önce aynı typed data'yı yeniden hesaplar ve imzacının `isOfficer` olduğunu `eth_call` ile kontrol eder. Böylece gas boşa gitmez. Kod `shared/pkg/embassyblob/eip712.go` desenini genelleştiren `shared/pkg/eip712` paketine taşınır.
 - **Officer rolünün tek kaynağı zincir:** `FinalizedEventListener`, `OfficerSet` event'leriyle `officers_and_roles(role='officer')` kayıtlarını günceller. Admin ve Auditor yerel kalır. Admin, UI'dan officer'ı yalnızca "öner" yapabilir. Ekleme işlemi owner imzası gelene kadar `pending` bekler.
 - **Flutter:**
-  - Web: `eth_signTypedData_v4` (EIP-1193). Mobil: WalletConnect/Reown `eth_signTypedData_v4`.
+  - Web: `eth_signTypedData_v4` (EIP-1193).
   - MetaMask, aktif ağın domain'deki `chainId` ile eşleşmesini ister. Onboarding'e "Monad testnet'i cüzdana ekle" (`wallet_addEthereumChain`) adımı eklenir. **Fon gerekmez.**
   - Ekranda imza öncesi gösterilecek alanlar: agreementId, karşı taraf adı, termsHash (kısaltılmış), validUntil, maxRuns / reportId, contentHash.
 - **Akıllı kontrat cüzdanları (EIP-1271)** PoC'de desteklenmez. Officer'lar EOA olmalıdır. Bu "future work" olarak yazılır.

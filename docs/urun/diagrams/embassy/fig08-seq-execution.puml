@@ -34,7 +34,7 @@ alt Violation found
 end
 R -> R : Compute contentHash,\nappend REPORT_VALIDATED
 R -> Q : State = pending_approval
-Q -> PO : Notification (web and mobile)
+Q -> PO : Notification (web dashboard)
 PO -> Q : Review content, trace and validation
 PO -> Q : Approve (signed) or reject
 Q --> R : REPORT_APPROVED,\nstart delivery

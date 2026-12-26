@@ -17,7 +17,7 @@ var chatPageGuides = map[string]string{
 	"tools":      "Tools and links: import services, choose allowed tools, and link tools to a peer with an hourly quota and an end date.",
 	"audit":      "Audit: hash-chained event log. It can be verified and exported.",
 	"lore":       "Lore: search in reports that an Officer added from inbound.",
-	"settings":   "Settings: node, model, peers and devices. Never ask for secrets.",
+	"settings":   "Settings: node, model and peers. Never ask for secrets.",
 	"officers":   "Officers: adding or removing one needs the Owner's wallet signature and a chain confirmation.",
 	"terminal":   "Terminal: text commands for the same node actions.",
 }

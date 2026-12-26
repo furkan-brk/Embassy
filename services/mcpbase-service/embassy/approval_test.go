@@ -232,6 +232,12 @@ func TestApprovalQueue_PagingRemindersVoid(t *testing.T) {
 	now := time.Date(2026, 11, 25, 9, 0, 0, 0, time.UTC)
 	r := NewRunner(&fakeProvider{}, &fakeHandler{}, store, 5, false)
 	r.Now = func() time.Time { return now }
+	reminders := map[string]int{}
+	r.Audit = func(_ context.Context, event string, refs map[string]string) {
+		if event == "APPROVAL_REMINDER" && refs["report_uid"] != "" {
+			reminders[refs["waiting_hours"]]++
+		}
+	}
 	for i := 0; i < 1000; i++ {
 		_ = store.SaveReport(Report{UID: fmt.Sprintf("d%04d", i), State: StateReportPendingApproval, Status: StatusSuccess,
 			AgreementID: "0xagr", StartedAt: now.Add(time.Duration(i) * time.Second), FinishedAt: now})
@@ -247,25 +253,26 @@ func TestApprovalQueue_PagingRemindersVoid(t *testing.T) {
 	}
 	t.Logf("queue page over 1000 drafts: %s", took)
 
-	pushes := 0
-	send := func(context.Context, int) { pushes++ }
-	if n, _ := r.RemindPending(ctx, send); n != 0 {
+	if n, _ := r.RemindPending(ctx); n != 0 {
 		t.Fatalf("reminder before 24h: %d", n)
 	}
 	now = now.Add(25 * time.Hour)
-	if n, _ := r.RemindPending(ctx, send); n != 1000 || pushes != 1 {
-		t.Fatalf("24h reminder: %d push=%d", n, pushes)
+	if n, _ := r.RemindPending(ctx); n != 1000 {
+		t.Fatalf("24h reminder: %d", n)
 	}
-	if n, _ := r.RemindPending(ctx, send); n != 0 {
+	if n, _ := r.RemindPending(ctx); n != 0 {
 		t.Fatalf("24h reminder repeated: %d", n)
 	}
 	now = now.Add(48 * time.Hour)
-	if n, _ := r.RemindPending(ctx, send); n != 1000 || pushes != 2 {
-		t.Fatalf("72h reminder: %d push=%d", n, pushes)
+	if n, _ := r.RemindPending(ctx); n != 1000 {
+		t.Fatalf("72h reminder: %d", n)
 	}
 	now = now.Add(48 * time.Hour)
-	if n, _ := r.RemindPending(ctx, send); n != 0 {
+	if n, _ := r.RemindPending(ctx); n != 0 {
 		t.Fatalf("a third reminder: %d", n)
+	}
+	if reminders["24"] != 1000 || reminders["72"] != 1000 {
+		t.Fatalf("reminder events: %v", reminders)
 	}
 
 	// Void: one closed agreement, then the 7-day window.

@@ -4,7 +4,6 @@
 // - Job approvals (K-14): inbound peer tool jobs waiting for Officer EIP-712
 //   decisions, visible read-only to Operators.
 import 'package:agent_tale_core/agent_tale_core.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../model/node/node_approval_models.dart';
@@ -14,7 +13,6 @@ import '../../../service/node/node_event_stream.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_approval_widgets.dart';
 import '../../widget/node/node_design.dart';
-import '../../widget/node/node_devices_widgets.dart';
 import '../../widget/node/node_feedback.dart';
 import '../../widget/node/node_job_approvals_view.dart';
 import '../../widget/node/node_scope.dart';
@@ -28,8 +26,6 @@ class NodeApprovalsScreen extends StatefulWidget {
     this.initialStatus = '',
     this.initialPage = 1,
     this.initialTab = 0,
-    this.showPairDeviceAction = true,
-    this.refreshTrigger,
   });
   final String initialStatus;
   final int pageSize;
@@ -37,14 +33,6 @@ class NodeApprovalsScreen extends StatefulWidget {
 
   /// `0` = Report approvals (Officer), `1` = Incoming job approvals (K-14).
   final int initialTab;
-
-  /// Displays the "Pair mobile device" QR dialog action and web tabs on the
-  /// Web dashboard. Disabled inside the Android mobile approver shell.
-  final bool showPairDeviceAction;
-
-  /// Optional external signal (e.g. zero-data FCM push arrival or notification
-  /// tap in `main_mobile.dart`) that reloads the queue over the Officer's JWT.
-  final ValueListenable<int>? refreshTrigger;
 
   @override
   State<NodeApprovalsScreen> createState() => _NodeApprovalsScreenState();
@@ -72,9 +60,7 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
     // Asked for by hand: a repeated failure shows again.
     _error = null;
     _load(page);
-    if (widget.showPairDeviceAction) {
-      context.selectNodeList('/approvals', _filters);
-    }
+    context.selectNodeList('/approvals', _filters);
   }
 
   NodeLiveRefresher? _live;
@@ -86,7 +72,6 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
       NodeScope.of(context).session.roles.contains(NodeRole.operator);
 
   int _effectiveTab(BuildContext context) {
-    if (!widget.showPairDeviceAction) return 0;
     if (!_isOfficer(context) && _isOperator(context)) return 1;
     return _tab;
   }
@@ -103,12 +88,6 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
     } else if (_page == null && !_loading) {
       _load(_currentPage);
     }
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    widget.refreshTrigger?.addListener(_onExternalRefresh);
   }
 
   @override
@@ -135,15 +114,6 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
         _effectiveTab(context) == 0) {
       _load(widget.initialPage);
     }
-    if (oldWidget.refreshTrigger != widget.refreshTrigger) {
-      oldWidget.refreshTrigger?.removeListener(_onExternalRefresh);
-      widget.refreshTrigger?.addListener(_onExternalRefresh);
-    }
-  }
-
-  void _onExternalRefresh() {
-    if (!mounted || !_isOfficer(context) || _loading) return;
-    if (_effectiveTab(context) == 0) _load(_currentPage);
   }
 
   @override
@@ -156,7 +126,6 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
 
   @override
   void dispose() {
-    widget.refreshTrigger?.removeListener(_onExternalRefresh);
     _live?.cancel();
     _jobsLoading.dispose();
     super.dispose();
@@ -206,11 +175,9 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
     final session = NodeScope.of(context).session;
     final isOfficer = _isOfficer(context);
     final isOperator = _isOperator(context);
-    final title = widget.showPairDeviceAction
-        ? context.l10n.embassyApprovalsApprovals
-        : l.embassyNodeNavApprovals;
+    final title = l.embassyApprovalsApprovals;
 
-    if (!isOfficer && (!widget.showPairDeviceAction || !isOperator)) {
+    if (!isOfficer && !isOperator) {
       return ModulePage(
         maxWidth: AppSizing.pageMaxWide,
         child: Column(
@@ -261,16 +228,6 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
                     _ => c.warning,
                   },
                 ),
-              if (activeTab == 0 && widget.showPairDeviceAction)
-                SecondaryButton(
-                  label: l.embassyDevicesPairButton,
-                  icon: LineIconGlyph.link,
-                  size: AppButtonSize.compact,
-                  onPressed: () => NodePairDeviceDialog.show(
-                    context,
-                    api: session.api,
-                  ),
-                ),
               if (activeTab == 1)
                 ValueListenableBuilder<bool>(
                   valueListenable: _jobsLoading,
@@ -301,7 +258,7 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
             ],
           ),
           const Gap(AppSpacing.x20),
-          if (widget.showPairDeviceAction && isOfficer) ...[
+          if (isOfficer) ...[
             ValueListenableBuilder<int?>(
               valueListenable: session.pendingJobCount,
               builder: (context, jobCount, _) => AppTabs(
@@ -334,26 +291,24 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
               loadingListenable: _jobsLoading,
             )
           else ...[
-            if (widget.showPairDeviceAction) ...[
-              Wrap(
-                spacing: AppSpacing.x8,
-                runSpacing: AppSpacing.x8,
-                children: [
-                  for (var i = 0; i < statuses.length; i++)
-                    AppChip(
-                      label: statusLabels[i],
-                      selected: _status == statuses[i],
-                      onTap: () {
-                        if (_status == statuses[i]) return;
-                        _status = statuses[i];
-                        _page = null;
-                        _selectPage(1);
-                      },
-                    ),
-                ],
-              ),
-              const Gap(AppSpacing.x12),
-            ],
+            Wrap(
+              spacing: AppSpacing.x8,
+              runSpacing: AppSpacing.x8,
+              children: [
+                for (var i = 0; i < statuses.length; i++)
+                  AppChip(
+                    label: statusLabels[i],
+                    selected: _status == statuses[i],
+                    onTap: () {
+                      if (_status == statuses[i]) return;
+                      _status = statuses[i];
+                      _page = null;
+                      _selectPage(1);
+                    },
+                  ),
+              ],
+            ),
+            const Gap(AppSpacing.x12),
             if (_error != null && page == null)
               EmbassyErrorNote(
                 _error!,

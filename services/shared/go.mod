@@ -16,7 +16,7 @@ require (
 	go.temporal.io/api v1.40.0
 	go.temporal.io/sdk v1.30.0
 	golang.org/x/crypto v0.53.0
-	golang.org/x/oauth2 v0.36.0
+	golang.org/x/oauth2 v0.36.0 // indirect
 	golang.org/x/sys v0.46.0
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 	gorm.io/driver/postgres v1.5.9
@@ -124,5 +124,3 @@ require (
 	github.com/minio/minio-go/v7 v7.2.0
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 )
-
-require cloud.google.com/go/compute/metadata v0.9.0 // indirect

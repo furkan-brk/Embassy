@@ -25,7 +25,6 @@ import (
 
 const settingsFile = "dashboard-settings.json"
 const toolClassEnv = "EMBASSY_DEFAULT_DATA_CLASS"
-const pushEnabledEnv = "EMBASSY_PUSH_ENABLED"
 const llmTestTimeout = 3 * time.Second
 const maxLLMProbeBody = 64 << 10
 const maxLLMProbeModels = 50
@@ -40,10 +39,7 @@ type modelSettings struct {
 type dashboardSettings struct {
 	LLM              modelSettings `json:"llm"`
 	DefaultDataClass *string       `json:"defaultDataClass,omitempty"`
-	Notifications    struct {
-		PushEnabled *bool `json:"pushEnabled,omitempty"`
-	} `json:"notifications"`
-	CIDRs *[]string `json:"cidrs,omitempty"`
+	CIDRs            *[]string     `json:"cidrs,omitempty"`
 }
 
 func validateLLMProvider(provider string) bool {
@@ -129,6 +125,17 @@ func readDashboardSettings(dir string) (dashboardSettings, error) {
 	if err != nil {
 		return s, err
 	}
+	// Files saved by older releases carry a "notifications" section that no longer
+	// exists; the strict decoder would refuse it and the node would not start.
+	var saved map[string]json.RawMessage
+	if json.Unmarshal(raw, &saved) == nil {
+		if _, old := saved["notifications"]; old {
+			delete(saved, "notifications")
+			if raw, err = json.Marshal(saved); err != nil {
+				return s, err
+			}
+		}
+	}
 	err = decodeDashboardSettings(raw, &s)
 	return s, err
 }
@@ -150,10 +157,6 @@ func loadDashboardOverrides() error {
 	if s.CIDRs != nil {
 		value := strings.Join(*s.CIDRs, ",")
 		overrides["ALLOWED_TOOL_CIDRS"] = &value
-	}
-	if s.Notifications.PushEnabled != nil {
-		value := strconv.FormatBool(*s.Notifications.PushEnabled)
-		overrides[pushEnabledEnv] = &value
 	}
 	for key, value := range overrides {
 		if value != nil {
@@ -186,10 +189,6 @@ func (p *dashboardNodePort) settingsView(s dashboardSettings) map[string]any {
 			"model":            p.config.LLMModel,
 			"cloudEnabled":     cloudOptIn(),
 			"credentialLocked": llmCredentialConfigured(),
-		},
-		"notifications": map[string]any{
-			"pushEnabled":    dashboardPushEnabled(),
-			"emailSupported": false,
 		},
 		"defaultDataClass": dataClass, "cidrs": splitList(os.Getenv("ALLOWED_TOOL_CIDRS")),
 		"savedOverrides": s,
@@ -240,9 +239,6 @@ func (p *dashboardNodePort) UpdateSettings(ctx context.Context, actor string, bo
 	}
 	if s.LLM.CloudEnabled != nil {
 		refs["cloud_llm_enabled"] = strconv.FormatBool(*s.LLM.CloudEnabled)
-	}
-	if s.Notifications.PushEnabled != nil {
-		refs["push_enabled"] = strconv.FormatBool(*s.Notifications.PushEnabled)
 	}
 	p.node.audit.RecordAudit(ctx, gateway.AuditEvent{
 		EventType:   gateway.AuditEventNodeSettingsUpdated,
@@ -482,9 +478,4 @@ func extractProbeModelIDs(raw []byte) []string {
 		}
 	}
 	return out
-}
-
-func dashboardPushEnabled() bool {
-	v := os.Getenv(pushEnabledEnv)
-	return v == "" || envTrue(pushEnabledEnv)
 }

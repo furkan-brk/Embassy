@@ -116,4 +116,4 @@ Durum etiketi: **Planlı #n** = `vadededilen_mimariye_geçiş_planı.md` madde n
 
 RAD'ın önceki sürümündeki 32'lik listeden geçiş: UC-16→UC-15'e katıldı · UC-18→UC-16 · UC-21…25→UC-18…22 · UC-28→UC-23 · UC-31→UC-24 · UC-25 yeni.
 Çıkarılanlar: mobil onay (UC-19), düğüm sağlığı (UC-20), iş iptali (UC-26), anahtar rotasyonu (UC-27), olay yakalama (UC-29), yerel kota (UC-30), Lore bağlamı enjeksiyonu (UC-32).
-Mobil onay ve sağlık görünümü RAD'da senaryo/mock-up olarak kalır (FR-H4/H6/W3, FR-N6); çıkarılan diğer use case'lerin FR'leri (FR-F6/F7/F9/F10 eski numaralarıyla) silindi.
+Mobil onay uygulaması 26 Aralık 2026'da kapsamdan çıkarıldı. Sağlık görünümü RAD'da senaryo/mock-up olarak kalır (FR-N6); çıkarılan diğer use case'lerin FR'leri (FR-F6/F7/F9/F10 eski numaralarıyla) silindi.

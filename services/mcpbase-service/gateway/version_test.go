@@ -15,9 +15,8 @@ import (
 var semVerRe = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$`)
 
 // TestNodeVersion_MatchesCanonicalFile ensures gateway.NodeVersion stays locked
-// to services/mcpbase-service/VERSION so the Embassy node binary, /health, and
-// the signed Android Embassy Approver APK share the exact same versionName
-// (EPIC 9, F-MOB-04).
+// to services/mcpbase-service/VERSION so the Embassy node binary and /health
+// report the same version.
 func TestNodeVersion_MatchesCanonicalFile(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "VERSION"))
 	if err != nil {
@@ -33,8 +32,7 @@ func TestNodeVersion_MatchesCanonicalFile(t *testing.T) {
 }
 
 // TestHealth_IncludesNodeVersion verifies GET /api/v1/health exposes the
-// canonical Embassy node version so mobile clients and operators can verify
-// node/APK version parity (F-MOB-04).
+// canonical Embassy node version so operators can see what is running.
 func TestHealth_IncludesNodeVersion(t *testing.T) {
 	hm := NewHealthMonitor(HealthMonitorConfig{
 		Probes: HealthProbes{

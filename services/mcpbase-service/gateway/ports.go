@@ -181,11 +181,7 @@ func NewMockPorts(auditRec *MemoryAuditRecorder) Ports {
 				"credentialLocked": false,
 			},
 			"defaultDataClass": "internal",
-			"notifications": map[string]any{
-				"pushEnabled":    true,
-				"emailSupported": false,
-			},
-			"cidrs": []string{"172.20.0.0/16"},
+			"cidrs":            []string{"172.20.0.0/16"},
 		},
 		auditRec: auditRec,
 	}

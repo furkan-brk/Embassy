@@ -284,11 +284,6 @@ paths:
                     model: {type: string}
                     cloudEnabled: {type: boolean}
                 defaultDataClass: {type: string, enum: [auto, public, internal, confidential]}
-                notifications:
-                  type: object
-                  additionalProperties: false
-                  properties:
-                    pushEnabled: {type: boolean}
                 cidrs:
                   type: array
                   items: {type: string}
@@ -783,26 +778,20 @@ paths:
   /api/v1/approvals/{reportId}:
     get:
       operationId: approvals_get
-      summary: Get report draft review detail (Officer only; mobile paired JWTs or ?view=summary omit raw report content per F-MOB-03)
+      summary: Get report draft review detail (Officer only)
       parameters:
         - name: reportId
           in: path
           required: true
           schema:
             type: string
-        - name: view
-          in: query
-          required: false
-          schema:
-            type: string
-            enum: [full, summary]
       responses:
         "200":
-          description: ReportReviewDTO (raw content stripped on mobile paired device sessions)
+          description: ReportReviewDTO
   /api/v1/approvals/{reportId}/decision:
     post:
       operationId: approvals_decide
-      summary: Submit Officer approve, reject, or reject_rerun decision with EIP-712 signature and optional mobile device_id (Admin/Operator forbidden)
+      summary: Submit Officer approve, reject, or reject_rerun decision with EIP-712 signature (Admin/Operator forbidden)
       parameters:
         - name: reportId
           in: path
@@ -811,9 +800,9 @@ paths:
             type: string
       responses:
         "200":
-          description: Decision challenge or recorded decision (includes device_id when signed from mobile)
+          description: Decision challenge or recorded decision
         "403":
-          description: ADMIN_CANNOT_APPROVE, OFFICER_PENDING_ONCHAIN, or DEVICE_MISMATCH
+          description: ADMIN_CANNOT_APPROVE or OFFICER_PENDING_ONCHAIN
   /api/v1/outbox:
     get:
       operationId: outbox_list
@@ -1515,70 +1504,6 @@ paths:
       responses:
         "200":
           description: Marked read
-  /api/v1/devices/register:
-    post:
-      operationId: devices_register
-      summary: Register Officer device_id for zero-data FCM / Web Push approval notifications (F-GW-10 / F-MOB-01)
-      responses:
-        "200":
-          description: Device registered
-  /api/v1/devices/pair/code:
-    post:
-      operationId: devices_pair_code_create
-      summary: Create a single-use 5-minute QR pairing code with node URL and TLS certificate SHA-256 fingerprint (F-MOB-01)
-      responses:
-        "200":
-          description: Single-use pairing code and embassy://pair QR URI
-  /api/v1/devices/pair/redeem:
-    post:
-      operationId: devices_pair_code_redeem
-      summary: Redeem a single-use QR pairing code from the mobile approver app to register device_id and obtain a device-bound Officer JWT (F-MOB-01)
-      responses:
-        "200":
-          description: Paired device record and device-bound Officer JWT
-        "401":
-          description: Pairing code invalid, expired, or already used (PAIR_CODE_INVALID)
-  /api/v1/devices:
-    get:
-      operationId: devices_list
-      summary: List paired mobile approver devices (Officer sees own wallet; Owner/Operator sees all node devices) (F-MOB-01)
-      responses:
-        "200":
-          description: Paired device list with active/revoked counts
-  /api/v1/devices/{id}:
-    delete:
-      operationId: devices_revoke
-      summary: Revoke a paired mobile approver device_id, immediately invalidating its JWT and push registration (F-MOB-01)
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        "200":
-          description: Device revoked
-        "404":
-          description: Device not found
-  /api/v1/devices/{id}/test-push:
-    post:
-      operationId: devices_test_push
-      summary: Send a zero-data {type:"approval_pending", count:1} test push to an active paired device (F-MOB-02)
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        "200":
-          description: Zero-data test push delivered
-        "401":
-          description: Target device has been revoked (DEVICE_REVOKED)
-        "404":
-          description: Device not found
-        "503":
-          description: Push notifications are not configured on this node (PUSH_NOT_CONFIGURED)
   /admin/mcp:
     post:
       operationId: admin_mcp_rpc

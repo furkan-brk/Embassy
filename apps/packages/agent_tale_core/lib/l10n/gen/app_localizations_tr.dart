@@ -8397,32 +8397,35 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterTodayGreeting(String part, String name) {
-    String _temp0 = intl.Intl.selectLogic(part, {
-      'morning': 'Günaydın',
-      'day': 'İyi günler',
-      'evening': 'İyi akşamlar',
-      'other': 'Merhaba',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      part,
+      {
+        'morning': 'Günaydın',
+        'day': 'İyi günler',
+        'evening': 'İyi akşamlar',
+        'other': 'Merhaba',
+      },
+    );
     return '$_temp0, $name';
   }
 
   @override
   String finterTodayGreetingAnon(String part) {
-    String _temp0 = intl.Intl.selectLogic(part, {
-      'morning': 'Günaydın',
-      'day': 'İyi günler',
-      'evening': 'İyi akşamlar',
-      'other': 'Merhaba',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      part,
+      {
+        'morning': 'Günaydın',
+        'day': 'İyi günler',
+        'evening': 'İyi akşamlar',
+        'other': 'Merhaba',
+      },
+    );
     return '$_temp0';
   }
 
   @override
   String finterTodayLedeReceipts(
-    String receipts,
-    int decisions,
-    String decisionsWord,
-  ) {
+      String receipts, int decisions, String decisionsWord) {
     return 'Dün $receipts fiş kesildi. Ajan sabah turunda $decisionsWord karar hazırladı; onaylamadığın hiçbir şey kasaya düşmez.';
   }
 
@@ -8433,18 +8436,21 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterTodayCountWord(String count) {
-    String _temp0 = intl.Intl.selectLogic(count, {
-      '1': 'bir',
-      '2': 'iki',
-      '3': 'üç',
-      '4': 'dört',
-      '5': 'beş',
-      '6': 'altı',
-      '7': 'yedi',
-      '8': 'sekiz',
-      '9': 'dokuz',
-      'other': '$count',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      count,
+      {
+        '1': 'bir',
+        '2': 'iki',
+        '3': 'üç',
+        '4': 'dört',
+        '5': 'beş',
+        '6': 'altı',
+        '7': 'yedi',
+        '8': 'sekiz',
+        '9': 'dokuz',
+        'other': '$count',
+      },
+    );
     return '$_temp0';
   }
 
@@ -8535,11 +8541,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterCustomersRowAria(
-    String alias,
-    String segment,
-    int visits,
-    String last,
-  ) {
+      String alias, String segment, int visits, String last) {
     return '$alias, $segment, $visits ziyaret, son $last';
   }
 
@@ -8732,11 +8734,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterSalesSpanCross(
-    int from,
-    String fromMonth,
-    int to,
-    String toMonth,
-  ) {
+      int from, String fromMonth, int to, String toMonth) {
     return '$from $fromMonth – $to $toMonth';
   }
 
@@ -9100,29 +9098,35 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterFamily(String family) {
-    String _temp0 = intl.Intl.selectLogic(family, {
-      'win_back': 'Geri kazan',
-      'second_visit': 'İkinci ziyaret',
-      'vip_thanks': 'Teşekkür',
-      'quiet_hour': 'Sakin saat',
-      'second_item': 'İkinci ürün',
-      'slow_product': 'Yavaş ürün',
-      'bundle': 'Birlikte al',
-      'habit_shift': 'Alışkanlık',
-      'early_leave': 'Erken çıkış',
-      'order_cut': 'Sipariş azalt',
-      'other': 'Kampanya',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      family,
+      {
+        'win_back': 'Geri kazan',
+        'second_visit': 'İkinci ziyaret',
+        'vip_thanks': 'Teşekkür',
+        'quiet_hour': 'Sakin saat',
+        'second_item': 'İkinci ürün',
+        'slow_product': 'Yavaş ürün',
+        'bundle': 'Birlikte al',
+        'habit_shift': 'Alışkanlık',
+        'early_leave': 'Erken çıkış',
+        'order_cut': 'Sipariş azalt',
+        'other': 'Kampanya',
+      },
+    );
     return '$_temp0';
   }
 
   @override
   String finterChannel(String channel) {
-    String _temp0 = intl.Intl.selectLogic(channel, {
-      'sms': 'SMS',
-      'wa': 'WhatsApp',
-      'other': 'Kasada',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      channel,
+      {
+        'sms': 'SMS',
+        'wa': 'WhatsApp',
+        'other': 'Kasada',
+      },
+    );
     return '$_temp0';
   }
 
@@ -9214,11 +9218,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterCampaignsLift(
-    String points,
-    String low,
-    String high,
-    String extra,
-  ) {
+      String points, String low, String high, String extra) {
     return 'Kontrol grubundan $points puan fazla (aralık $low – $high); ek ciro $extra.';
   }
 
@@ -9334,22 +9334,28 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterConsentPurpose(String purpose) {
-    String _temp0 = intl.Intl.selectLogic(purpose, {
-      'profiling': 'Profil ve teklifler',
-      'marketing_sms': 'SMS mesajları',
-      'marketing_wa': 'WhatsApp mesajları',
-      'other': '$purpose',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      purpose,
+      {
+        'profiling': 'Profil ve teklifler',
+        'marketing_sms': 'SMS mesajları',
+        'marketing_wa': 'WhatsApp mesajları',
+        'other': '$purpose',
+      },
+    );
     return '$_temp0';
   }
 
   @override
   String finterConsentState(String state) {
-    String _temp0 = intl.Intl.selectLogic(state, {
-      'granted': 'Verdi',
-      'withdrawn': 'Geri aldı',
-      'other': 'Yok',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      state,
+      {
+        'granted': 'Verdi',
+        'withdrawn': 'Geri aldı',
+        'other': 'Yok',
+      },
+    );
     return '$_temp0';
   }
 
@@ -9361,13 +9367,16 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterActivityKind(String kind) {
-    String _temp0 = intl.Intl.selectLogic(kind, {
-      'note': 'Not',
-      'campaign': 'Kampanya',
-      'coupon_used': 'Kupon kullanıldı',
-      'consent': 'Rıza',
-      'other': '$kind',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      kind,
+      {
+        'note': 'Not',
+        'campaign': 'Kampanya',
+        'coupon_used': 'Kupon kullanıldı',
+        'consent': 'Rıza',
+        'other': '$kind',
+      },
+    );
     return '$_temp0';
   }
 
@@ -10789,9 +10798,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String embassyToolSizeKb(double size) {
     final intl.NumberFormat sizeNumberFormat =
         intl.NumberFormat.decimalPatternDigits(
-          locale: localeName,
-          decimalDigits: 1,
-        );
+            locale: localeName, decimalDigits: 1);
     final String sizeString = sizeNumberFormat.format(size);
 
     return '$sizeString KB';
@@ -11538,6 +11545,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get embassyEventReportPending => 'Rapor onay bekliyor';
 
   @override
+  String get embassyEventApprovalReminder => 'Onay hatırlatması';
+
+  @override
   String get embassyEventReportVoided => 'Rapor geçersiz kılındı';
 
   @override
@@ -11652,19 +11662,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get embassyEventStatusMessageSent => 'Durum iletisi gönderildi';
 
   @override
-  String get embassyEventDevicePairCodeCreated =>
-      'Cihaz eşleştirme kodu oluşturuldu';
-
-  @override
-  String get embassyEventDevicePaired => 'Cihaz eşleştirildi';
-
-  @override
-  String get embassyEventDeviceRegistered => 'Cihaz kaydedildi';
-
-  @override
-  String get embassyEventDeviceRevoked => 'Cihaz yetkisi kaldırıldı';
-
-  @override
   String embassyApprovedTotal(int count) {
     return 'Onaylanan rapor sayısı · $count';
   }
@@ -11687,32 +11684,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get embassyPolicyDeleted => 'Kural silindi.';
-
-  @override
-  String embassyQrRemaining(String time) {
-    return 'Tek kullanımlık · Kalan süre $time';
-  }
-
-  @override
-  String get embassyQrExpired => 'Kodun süresi doldu. Yeni kod oluşturun.';
-
-  @override
-  String get embassyRevokeFailed =>
-      'Düğüm cihaz iptalini doğrulamadı. Yalnızca bu telefondan çıkarsanız cihaz düğümde kayıtlı kalabilir. İptali web panelinden tamamlayabilirsiniz.';
-
-  @override
-  String get embassyLocalOnly => 'Yalnızca bu telefondan çık';
-
-  @override
-  String get embassyLocalCleared =>
-      'Yerel oturum kapatıldı. Cihaz iptali doğrulanmadı. Web panelinden cihazı kontrol edin.';
-
-  @override
-  String get embassyUnpaired =>
-      'Cihaz düğümden kaldırıldı ve yerel oturum kapatıldı.';
-
-  @override
-  String get embassyCancelRejection => 'Retten vazgeç';
 
   @override
   String get embassyNodeNavApprovals => 'Rapor onayları';
@@ -11798,11 +11769,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String embassyAppContentMeta(
-    String format,
-    int bytes,
-    int page,
-    int totalPages,
-  ) {
+      String format, int bytes, int page, int totalPages) {
     return '$format · $bytes B · sayfa $page / $totalPages';
   }
 
@@ -11811,11 +11778,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String embassyAppCoverageSummary(
-    String name,
-    int version,
-    int covered,
-    int expected,
-  ) {
+      String name, int version, int covered, int expected) {
     return '$name v$version · $covered / $expected alan karşılandı';
   }
 
@@ -11983,11 +11946,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String embassyOutboxSummary(
-    int pending,
-    int delivering,
-    int delivered,
-    int dead,
-  ) {
+      int pending, int delivering, int delivered, int dead) {
     return 'Bekliyor $pending · Gönderiliyor $delivering · Teslim $delivered · Başarısız $dead';
   }
 
@@ -12260,10 +12219,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String embassyAuditChainMismatch(
-    String chainHead,
-    int idx,
-    String anchorHead,
-  ) {
+      String chainHead, int idx, String anchorHead) {
     return 'Yerel günlük zincir kaydıyla uyuşmuyor (zincirde: $chainHead, yerelde #$idx: $anchorHead).';
   }
 
@@ -12397,9 +12353,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get embassySettingsIdentity => 'Düğüm kimliği';
-
-  @override
-  String get embassySettingsDevices => 'Bağlı cihazlar';
 
   @override
   String get embassySettingsCritical => 'Anahtar ve kayıt işlemleri';
@@ -12610,34 +12563,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String embassySettingsCidrsInvalid(String cidr) {
     return 'Geçersiz CIDR öneki: $cidr';
   }
-
-  @override
-  String get embassySettingsSectionNotifications => 'Bildirimler';
-
-  @override
-  String get embassySettingsNotificationsDesc =>
-      'Bildirimler, rapor içeriği göndermeden bekleyen onay ve sağlık alarmlarını Yetkililere iletir.';
-
-  @override
-  String get embassySettingsPushLabel => 'Anlık bildirimler';
-
-  @override
-  String get embassySettingsPushDesc =>
-      'Rapor içeriği paylaşmadan onay ve durum uyarıları gönderin.';
-
-  @override
-  String get embassySettingsEmailLabel => 'E-posta bildirimleri';
-
-  @override
-  String get embassySettingsEmailDescOutOfScope =>
-      'Bu PoC düğüm kapsamında devre dışıdır — rapor bilgilerinin SMTP üzerinden geçmemesi için verisiz push kullanılır.';
-
-  @override
-  String get embassySettingsEmailDescSupported =>
-      'Dağıtım SMTP yapılandırmasıyla yönetilir.';
-
-  @override
-  String get embassySettingsEmailOutOfScope => 'Kapsam dışı';
 
   @override
   String get embassySettingsEmailEnabled => 'Etkin';
@@ -13250,335 +13175,6 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get embassyMobAppTitle => 'Embassy Onaylayıcı';
-
-  @override
-  String get embassyMobEyebrow => 'MOBİL ONAYLAYICI';
-
-  @override
-  String get embassyMobPairTitle => 'Embassy düğümüyle eşleştir';
-
-  @override
-  String get embassyMobPairLede =>
-      'Embassy panelinde oluşturulan tek kullanımlık QR kodu tarayın. Telefona yalnızca onay özeti ve özet değeri (hash) gelir; ham rapor içeriği düğümde kalır.';
-
-  @override
-  String get embassyMobScanQr => 'QR kodu tara';
-
-  @override
-  String get embassyMobCloseScanner => 'Kamerayı kapat';
-
-  @override
-  String get embassyMobScannerHint =>
-      'Embassy panelindeki QR kodu çerçevenin içine hizalayın.';
-
-  @override
-  String get embassyMobScannerUnavailable =>
-      'Bu cihazda kamera QR tarayıcısı kullanılamıyor. Eşleştirme bağlantısını aşağıya yapıştırın.';
-
-  @override
-  String get embassyMobManualLabel => 'Eşleştirme QR bağlantısı';
-
-  @override
-  String get embassyMobManualHint => 'embassy://pair?v=1&url=https://...';
-
-  @override
-  String get embassyMobManualHelper =>
-      '5 dakika geçerlidir ve tek kullanımlıktır. Düğüm adresini ve TLS sertifika SHA-256 parmak izini içerir.';
-
-  @override
-  String get embassyMobParseUri => 'QR verisini doğrula';
-
-  @override
-  String get embassyMobDeviceNameLabel => 'Cihaz adı';
-
-  @override
-  String get embassyMobDeviceNameHint => 'Android Onaylayıcı';
-
-  @override
-  String get embassyMobPreviewTitle =>
-      'Düğümü ve sertifika parmak izini onayla';
-
-  @override
-  String get embassyMobNodeUrlLabel => 'Düğüm URL';
-
-  @override
-  String get embassyMobNodeAddrLabel => 'Düğüm adresi';
-
-  @override
-  String get embassyMobCertPinLabel => 'TLS sertifika SHA-256';
-
-  @override
-  String get embassyMobCertPinned => 'Sertifika pinlendi';
-
-  @override
-  String get embassyMobCertUnpinned => 'TLS pini yok (yerel geliştirme)';
-
-  @override
-  String embassyMobCodeExpires(String time) {
-    return 'Kod son geçerlilik: $time';
-  }
-
-  @override
-  String get embassyMobPairAction => 'Bu cihazı eşleştir';
-
-  @override
-  String get embassyMobPairing => 'Cihaz eşleştiriliyor…';
-
-  @override
-  String get embassyMobClearPreview => 'Başka kod tara';
-
-  @override
-  String get embassyMobErrInvalidQr =>
-      'Geçerli bir Embassy eşleştirme QR verisi okunamadı.';
-
-  @override
-  String get embassyMobErrExpiredQr =>
-      'Bu eşleştirme QR kodunun süresi doldu. Embassy panelinden yeni bir kod oluşturun.';
-
-  @override
-  String get embassyMobErrDeviceRevokedBanner =>
-      'Bu cihazın erişimi Embassy düğümünden iptal edildi. Onaylara devam etmek için yeni bir QR kodu ile yeniden eşleştirin.';
-
-  @override
-  String get embassyMobErrSessionExpiredBanner =>
-      'Mobil oturum süresi doldu. Embassy panelinden yeni bir QR kodu ile yeniden eşleştirin.';
-
-  @override
-  String get embassyMobDeviceInfoTitle => 'Eşleştirilmiş cihaz';
-
-  @override
-  String get embassyMobDeviceIdLabel => 'Cihaz kimliği (device_id)';
-
-  @override
-  String get embassyMobOfficerWalletLabel => 'Yetkili cüzdanı';
-
-  @override
-  String get embassyMobUnpairAction => 'Cihazı iptal et ve eşleştirmeyi kaldır';
-
-  @override
-  String get embassyMobUnpairConfirmTitle => 'Bu mobil cihaz iptal edilsin mi?';
-
-  @override
-  String embassyMobUnpairConfirmBody(String deviceId) {
-    return '$deviceId cihazı Embassy düğümünden kaldırılır, push bildirimleri durur ve yerel oturum temizlenir.';
-  }
-
-  @override
-  String get embassyMobApprovalOnlyNote =>
-      'Mobil Onaylayıcı yalnızca bekleyen onayları ve özet verilerini gösterir. Ham rapor içeriği Embassy düğümünde kalır.';
-
-  @override
-  String get embassyMobReviewTitle => 'Onay özeti';
-
-  @override
-  String get embassyMobReviewHashOnlyNote =>
-      'Gizlilik önceliği gereği tam rapor içeriği mobile indirilmez. Doğrulama rozetlerini ve rapor hash değerini aşağıdan inceleyin.';
-
-  @override
-  String get embassyMobReviewBack => 'Kuyruğa dön';
-
-  @override
-  String get embassyMobReviewWalletSignHint =>
-      'Mobil WalletConnect imzalama akışı F-MOB-03 kapsamında eklenecek. Şimdilik imzalama için Embassy web panelini kullanın.';
-
-  @override
-  String get embassyDevicesPairButton => 'Mobil cihaz eşleştir';
-
-  @override
-  String get embassyDevicesDialogTitle => 'Android Onaylayıcı Eşleştir';
-
-  @override
-  String get embassyDevicesDialogLede =>
-      'Bu tek kullanımlık QR kodu 5 dakika içinde Embassy Onaylayıcı Android uygulamasından tarayın. Düğümün TLS sertifika parmak izi gömülüdür ve pinlenir.';
-
-  @override
-  String get embassyDevicesGenerateNew => 'Yeni QR oluştur';
-
-  @override
-  String get embassyDevicesCopyUri => 'QR bağlantısını kopyala';
-
-  @override
-  String get embassyDevicesCopied => 'Eşleştirme bağlantısı kopyalandı';
-
-  @override
-  String embassyDevicesExpiresIn(int minutes) {
-    return 'Tek kullanımlık · $minutes dk geçerli';
-  }
-
-  @override
-  String get embassyDevicesSectionTitle => 'Eşleştirilmiş mobil cihazlar';
-
-  @override
-  String get embassyDevicesSectionDesc =>
-      'Bu düğüme kayıtlı Android onaylayıcı cihazlar. Bir cihaz iptal edildiğinde oturumu anında geçersiz olur ve içeriksiz push bildirimleri durur.';
-
-  @override
-  String get embassyDevicesEmpty =>
-      'Henüz eşleştirilmiş mobil onaylayıcı cihaz yok.';
-
-  @override
-  String get embassyDevicesStatusActive => 'Aktif';
-
-  @override
-  String get embassyDevicesStatusRevoked => 'İptal edildi';
-
-  @override
-  String get embassyDevicesRevokeAction => 'İptal et';
-
-  @override
-  String get embassyDevicesRevokeConfirmTitle =>
-      'Eşleştirilmiş cihaz iptal edilsin mi?';
-
-  @override
-  String embassyDevicesRevokeConfirmBody(String deviceId) {
-    return '$deviceId cihazının bu düğüme erişimi anında kesilir ve onay bildirimleri durdurulur.';
-  }
-
-  @override
-  String get embassyDevicesRevokedSuccess => 'Cihaz iptal edildi';
-
-  @override
-  String embassyDevicesActiveCount(int count) {
-    return '$count aktif';
-  }
-
-  @override
-  String get embassyDevicesTestPushAction => 'Test bildirimi';
-
-  @override
-  String embassyDevicesTestPushSent(int count) {
-    return 'İçeriksiz test bildirimi gönderildi ($count onay sinyali).';
-  }
-
-  @override
-  String get embassyMobPushTitle => 'Embassy Onaylayıcı';
-
-  @override
-  String embassyMobPushApprovalPending(int count) {
-    return '$count rapor onay bekliyor';
-  }
-
-  @override
-  String embassyMobPushHealthAlarm(int count) {
-    return '$count düğüm sağlık uyarısı';
-  }
-
-  @override
-  String get embassyMobPushStatusLabel => 'Push bildirimleri';
-
-  @override
-  String get embassyMobPushActiveFcm => 'FCM aktif (içeriksiz)';
-
-  @override
-  String get embassyMobPushNoPlayServices =>
-      'Google Play Services yok · canlı SSE aktif';
-
-  @override
-  String get embassyMobPushPermissionDenied =>
-      'Bildirim izni kapalı · canlı SSE aktif';
-
-  @override
-  String get embassyMobPushNotConfigured =>
-      'Push yapılandırılmadı · canlı SSE aktif';
-
-  @override
-  String get embassyMobPushNoGmsBanner =>
-      'Bu cihazda Google Play Services bulunmuyor. İçeriksiz FCM push devre dışı; onaylar pinli TLS SSE ve yenileme ile canlı kalır.';
-
-  @override
-  String get embassyMobLockTitle => 'Embassy Onaylayıcı kilitli';
-
-  @override
-  String get embassyMobLockSubtitle =>
-      'Bekleyen onaylara erişmek için biyometrik doğrulama veya cihaz PIN\'i ile kilidi açın.';
-
-  @override
-  String get embassyMobLockReason =>
-      'Bekleyen düğüm onaylarını görüntülemek için Embassy Onaylayıcı kilidini açın';
-
-  @override
-  String get embassyMobLockUnlockCta => 'Biyometrik veya PIN ile aç';
-
-  @override
-  String get embassyMobLockAuthenticating => 'Kimlik doğrulanıyor…';
-
-  @override
-  String get embassyMobLockFailed =>
-      'Doğrulama başarısız oldu. Biyometriyi tekrar deneyin veya cihaz PIN\'ini kullanın.';
-
-  @override
-  String get embassyMobLockCancelled =>
-      'Kilit açma iptal edildi. Onayları açmak için kimlik doğrulaması zorunludur.';
-
-  @override
-  String get embassyMobLockLockedOut =>
-      'Biyometrik doğrulama geçici olarak kilitlendi. Cihaz PIN\'ini kullanın veya biraz bekleyin.';
-
-  @override
-  String get embassyMobLockUnavailable =>
-      'Bu cihazda ekran kilidi veya biyometrik güvenlik tanımlı değil. Android Ayarları\'ndan cihaz PIN\'i veya parmak izi etkinleştirip tekrar deneyin.';
-
-  @override
-  String get embassyMobLockRecheckCta => 'Tekrar kontrol et ve aç';
-
-  @override
-  String get embassyMobLockNowAction => 'Uygulamayı kilitle';
-
-  @override
-  String get embassyMobApproveAndSign => 'Onayla ve İmzala';
-
-  @override
-  String get embassyMobRejectAndSign => 'Reddet';
-
-  @override
-  String get embassyMobRejectReasonLabel => 'Ret gerekçesi';
-
-  @override
-  String get embassyMobRejectReasonHint =>
-      'Bu raporun neden reddedildiğini kısaca yazın';
-
-  @override
-  String get embassyMobRejectReasonRequired =>
-      'İmzalamadan önce ret gerekçesi girin.';
-
-  @override
-  String get embassyMobTemplateLabel => 'Şablon ve biçim';
-
-  @override
-  String get embassyMobHashReadyBadge => 'Rapor hash\'i düğümde doğrulandı';
-
-  @override
-  String get embassyMobPrivacyBadge => 'Ham içerik düğümde kalır';
-
-  @override
-  String get embassyMobWalletConnectReady => 'WalletConnect v2 hazır';
-
-  @override
-  String embassyMobWalletConnectConnected(String address) {
-    return 'Cüzdan bağlı · $address';
-  }
-
-  @override
-  String get embassyMobWalletConnectNotConfigured =>
-      'Bu derlemede WalletConnect (Reown) proje kimliği tanımlı değil. Onay imzalamak için Embassy web panelini kullanın.';
-
-  @override
-  String embassyMobDecisionSigned(String deviceId) {
-    return 'Karar $deviceId cihazıyla imzalandı. Düğüm rapor hash\'ini zincire yazıyor.';
-  }
-
-  @override
-  String embassyMobDecisionRejected(String deviceId) {
-    return 'Rapor reddedildi ve $deviceId cihazıyla imzalandı.';
-  }
-
-  @override
-  String embassyMobAlreadyDecided(String state) {
-    return 'Bu rapor artık onay beklemiyor ($state).';
-  }
-
-  @override
   String get workspaceAccessTitle => 'Çalışma alanı seç';
 
   @override
@@ -14091,6 +13687,10 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get embassyNotificationsAReportAwaitsYourApproval =>
       'Bir rapor onayını bekliyor';
+
+  @override
+  String get embassyNotificationsReportStillWaiting =>
+      'Bir rapor hâlâ onayınızı bekliyor';
 
   @override
   String get embassyNotificationsOpenItToSign => 'İmzalamak için aç.';
@@ -15132,8 +14732,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String embassyTopologyCanvasActiveAgreementCountAgreements(
-    num activeAgreementCount,
-  ) {
+      num activeAgreementCount) {
     return '$activeAgreementCount anlaşma';
   }
 
@@ -15175,8 +14774,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String embassyTopologyCanvasActiveAgreementCountAgr(
-    Object activeAgreementCount,
-  ) {
+      Object activeAgreementCount) {
     return '$activeAgreementCount anlaşma';
   }
 
@@ -15424,15 +15022,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get embassyChatActionsDeregister => 'Düğüm kaydını sil';
-
-  @override
-  String get embassyChatActionsPairDevice => 'Cihaz eşleştir';
-
-  @override
-  String get embassyChatActionsRevokeDevice => 'Cihazı kaldır';
-
-  @override
-  String get embassyChatActionsTestPush => 'Test bildirimi gönder';
 
   @override
   String get embassyChatEditorHealth => 'Düğüm sağlığı';
@@ -15738,22 +15327,6 @@ class AppLocalizationsTr extends AppLocalizations {
       'Düğüm, anlaşma ve imza durumunu kontrol edip tekrar deneyin.';
 
   @override
-  String get embassyErrorDeviceMismatch =>
-      'Gönderilen device_id eşleştirilmiş cihaz oturumuyla eşleşmiyor.';
-
-  @override
-  String get embassyErrorDeviceMismatchNext =>
-      'Eşleştirilmiş mobil onaylayıcı cihazdan tekrar deneyin veya yeni bir QR kodu ile yeniden eşleştirin.';
-
-  @override
-  String get embassyErrorDeviceRevoked =>
-      'Bu eşleştirilmiş cihazın erişimi iptal edildi.';
-
-  @override
-  String get embassyErrorDeviceRevokedNext =>
-      'Embassy panelinden yeni bir QR kodu ile cihazı yeniden eşleştirin.';
-
-  @override
   String get embassyErrorDryRunRequired =>
       'Bağlanan ajan deneme çalıştırmasını henüz geçmedi.';
 
@@ -15979,14 +15552,6 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bu düğümün sahibi olarak tanımlı cüzdan adresiyle imzalayın.';
 
   @override
-  String get embassyErrorPairCodeInvalid =>
-      'Eşleştirme kodu geçersiz, süresi dolmuş veya daha önce kullanılmış.';
-
-  @override
-  String get embassyErrorPairCodeInvalidNext =>
-      'Embassy panelinden yeni bir QR eşleştirme kodu oluşturun.';
-
-  @override
   String get embassyErrorPassphraseIncorrect => 'Kasa parolası yanlış.';
 
   @override
@@ -16032,14 +15597,6 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get embassyErrorPeerUntrustedNext =>
       'Önce karşı düğümle eşleşme (pairing) yapın.';
-
-  @override
-  String get embassyErrorPushNotConfigured =>
-      'Bu düğümde push bildirimleri yapılandırılmamış.';
-
-  @override
-  String get embassyErrorPushNotConfiguredNext =>
-      'Düğüm ortamında EMBASSY_FCM_CREDENTIALS_FILE değişkenini tanımlayıp yeniden başlatın.';
 
   @override
   String get embassyErrorQuotaExhausted =>

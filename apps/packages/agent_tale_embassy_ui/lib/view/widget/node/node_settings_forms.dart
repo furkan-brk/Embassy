@@ -298,55 +298,6 @@ class NetworkSettingsForm extends StatelessWidget {
   }
 }
 
-class NotificationSettingsForm extends StatelessWidget {
-  const NotificationSettingsForm({
-    super.key,
-    required this.draft,
-    required this.enabled,
-  });
-  final NodeSettingsDraft draft;
-  final bool enabled;
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    final s = draft.snapshot;
-    final n = s.notifications;
-    return NodeSettingGroup(
-      children: [
-        NodeSettingRow(
-          label: l.embassySettingsPushLabel,
-          description: [
-            l.embassySettingsPushDesc,
-            if (n.pushEnabled != s.effectivePushEnabled)
-              nodeInUse(context, nodeOnOff(context, n.pushEnabled)),
-          ].join('\n'),
-          inline: true,
-          control: ToggleSwitch(
-            value: draft.push,
-            semanticLabel: l.embassySettingsPushLabel,
-            onChanged: enabled && !draft.busy
-                ? (v) {
-                    draft.push = v;
-                    draft.changed();
-                  }
-                : null,
-          ),
-        ),
-        if (n.emailSupported)
-          NodeSettingRow(
-            label: l.embassySettingsEmailLabel,
-            description: l.embassySettingsEmailDescSupported,
-            inline: true,
-            control: Text(
-              nodeOnOff(context, n.emailEnabled),
-              style: context.type.body,
-            ),
-          ),
-      ],
-    );
-  }
-}
-
 String nodeOnOff(BuildContext context, bool on) => on
     ? context.l10n.embassySettingsEmailEnabled
     : context.l10n.embassySettingsEmailDisabled;

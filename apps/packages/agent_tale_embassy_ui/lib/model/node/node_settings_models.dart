@@ -5,13 +5,10 @@
 enum SettingsSection {
   model,
   data,
-  notifications,
   identity,
-  roles,
-  devices;
+  roles;
 
-  bool get usesSettings =>
-      this == model || this == data || this == notifications;
+  bool get usesSettings => this == model || this == data;
 
   static SettingsSection? parse(String? tab) {
     for (final section in values) {
@@ -170,25 +167,6 @@ class NodeLlmSettings {
       );
 }
 
-class NodeNotificationSettings {
-  const NodeNotificationSettings({
-    this.pushEnabled = true,
-    this.emailSupported = false,
-    this.emailEnabled = false,
-  });
-
-  final bool pushEnabled;
-  final bool emailSupported;
-  final bool emailEnabled;
-
-  factory NodeNotificationSettings.fromJson(Map<String, dynamic> j) =>
-      NodeNotificationSettings(
-        pushEnabled: j['pushEnabled'] != false,
-        emailSupported: j['emailSupported'] == true,
-        emailEnabled: j['emailEnabled'] == true,
-      );
-}
-
 /// Persisted overrides saved in `dashboard-settings.json` for the next restart.
 class NodeSettingsOverrides {
   const NodeSettingsOverrides({
@@ -197,7 +175,6 @@ class NodeSettingsOverrides {
     this.model,
     this.cloudEnabled,
     this.defaultDataClass,
-    this.pushEnabled,
     this.cidrs,
   });
 
@@ -206,7 +183,6 @@ class NodeSettingsOverrides {
   final String? model;
   final bool? cloudEnabled;
   final String? defaultDataClass;
-  final bool? pushEnabled;
   final List<String>? cidrs;
 
   bool get isNotEmpty =>
@@ -215,15 +191,11 @@ class NodeSettingsOverrides {
       model != null ||
       cloudEnabled != null ||
       defaultDataClass != null ||
-      pushEnabled != null ||
       cidrs != null;
 
   factory NodeSettingsOverrides.fromJson(Map<String, dynamic> j) {
     final llm = j['llm'] is Map<String, dynamic>
         ? j['llm'] as Map<String, dynamic>
-        : const <String, dynamic>{};
-    final notif = j['notifications'] is Map<String, dynamic>
-        ? j['notifications'] as Map<String, dynamic>
         : const <String, dynamic>{};
     final rawCidrs = j['cidrs'];
     return NodeSettingsOverrides(
@@ -235,8 +207,6 @@ class NodeSettingsOverrides {
       defaultDataClass: j['defaultDataClass'] is String
           ? j['defaultDataClass'] as String
           : null,
-      pushEnabled:
-          notif['pushEnabled'] is bool ? notif['pushEnabled'] as bool : null,
       cidrs: rawCidrs is List
           ? [for (final c in rawCidrs) '$c'.trim()]
               .where((c) => c.isNotEmpty)
@@ -251,7 +221,6 @@ class NodeSettingsSnapshot {
   const NodeSettingsSnapshot({
     this.llm = const NodeLlmSettings(),
     this.defaultDataClass = 'auto',
-    this.notifications = const NodeNotificationSettings(),
     this.cidrs = const [],
     this.savedOverrides = const NodeSettingsOverrides(),
     this.restartRequired = false,
@@ -259,7 +228,6 @@ class NodeSettingsSnapshot {
 
   final NodeLlmSettings llm;
   final String defaultDataClass;
-  final NodeNotificationSettings notifications;
   final List<String> cidrs;
   final NodeSettingsOverrides savedOverrides;
   final bool restartRequired;
@@ -283,9 +251,6 @@ class NodeSettingsSnapshot {
     return kNodeDefaultDataClasses.contains(raw) ? raw : 'auto';
   }
 
-  bool get effectivePushEnabled =>
-      savedOverrides.pushEnabled ?? notifications.pushEnabled;
-
   List<String> get effectiveCidrs => savedOverrides.cidrs ?? cidrs;
 
   // Overrides remain on disk after restart. Only differences are pending.
@@ -302,8 +267,6 @@ class NodeSettingsSnapshot {
           effectiveLlm.cloudEnabled != llm.cloudEnabled,
       SettingsSection.data => effectiveDefaultDataClass != defaultDataClass ||
           !sameNetworks(effectiveCidrs, cidrs),
-      SettingsSection.notifications =>
-        effectivePushEnabled != notifications.pushEnabled,
       _ => false,
     };
   }
@@ -316,9 +279,6 @@ class NodeSettingsSnapshot {
     final llmMap = j['llm'] is Map<String, dynamic>
         ? j['llm'] as Map<String, dynamic>
         : const <String, dynamic>{};
-    final notifMap = j['notifications'] is Map<String, dynamic>
-        ? j['notifications'] as Map<String, dynamic>
-        : const <String, dynamic>{};
     final overridesMap = j['savedOverrides'] is Map<String, dynamic>
         ? j['savedOverrides'] as Map<String, dynamic>
         : const <String, dynamic>{};
@@ -327,7 +287,6 @@ class NodeSettingsSnapshot {
       llm: NodeLlmSettings.fromJson(llmMap),
       defaultDataClass:
           kNodeDefaultDataClasses.contains(rawClass) ? rawClass : 'auto',
-      notifications: NodeNotificationSettings.fromJson(notifMap),
       cidrs: [
         for (final c in (j['cidrs'] as List?) ?? const [])
           if ('$c'.trim().isNotEmpty) '$c'.trim(),

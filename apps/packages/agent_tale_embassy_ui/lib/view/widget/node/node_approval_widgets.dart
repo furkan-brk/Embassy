@@ -530,14 +530,12 @@ Future<NodeApprovalDecisionStep?> runNodeApprovalDecision(
   final scope = NodeScope.of(context);
   final api = scope.session.api;
   final generation = scope.session.chatGeneration;
-  final deviceId = (scope.session.deviceId ?? '').trim();
 
   final step = await api.decideApproval(
     report.id,
     decision,
     rerun: rerun,
     reason: reason,
-    deviceId: deviceId,
   );
   if (!step.ok) {
     onError(step.error!);
@@ -581,7 +579,6 @@ Future<NodeApprovalDecisionStep?> runNodeApprovalDecision(
         nodeRunName(context, report) ?? shortAddress(report.id),
       ),
       if (organisation.isNotEmpty) (l.embassyAppRecipient, organisation),
-      if (deviceId.isNotEmpty) (l.embassyMobDeviceIdLabel, deviceId),
       if (cleanReason.isNotEmpty) (l.embassyAppSignReason, cleanReason),
     ],
   );
@@ -598,7 +595,6 @@ Future<NodeApprovalDecisionStep?> runNodeApprovalDecision(
     reason: cleanReason,
     signature: sig,
     deadline: ch.deadline,
-    deviceId: deviceId,
   );
   if (!done.ok) {
     onError(done.error!);

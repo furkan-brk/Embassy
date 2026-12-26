@@ -15,7 +15,7 @@ B -> B : Encrypt the report with the public key\nof Embassy A and sign the envel
 B -> C : anchorReport(agreementId, reportHash)
 C --> B : ReportAnchored event (txHash)
 B -> B : Append audit entry\nREPORT_ANCHORED
-B -> A : POST /peer/v1/reports (ciphertext,\nreportHash, txHash, idempotency key)
+B -> A : POST /peer/v1/messages (report.deliver: ciphertext,\nreportHash, txHash, idempotency key)
 alt Peer offline or HTTP 5xx
   A -[#C00000]-> B : Timeout
   B -> O : Reschedule with exponential\nback-off and jitter (max 12 attempts)

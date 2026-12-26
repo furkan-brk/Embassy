@@ -63,7 +63,7 @@ import 'app_localizations_tr.dart';
 /// property.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
-    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -86,16 +86,16 @@ abstract class AppLocalizations {
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-        delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-      ];
+    delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+  ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
-    Locale('tr'),
+    Locale('tr')
   ];
 
   /// No description provided for @runDispatch.
@@ -14929,10 +14929,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Yesterday {receipts} receipts were issued. On its morning round the agent prepared {decisions, plural, =1{one decision} other{{decisionsWord} decisions}}; nothing you don\'t approve reaches the till.'**
   String finterTodayLedeReceipts(
-    String receipts,
-    int decisions,
-    String decisionsWord,
-  );
+      String receipts, int decisions, String decisionsWord);
 
   /// Today lede before / without yesterday's receipt count; decisionsWord is finterTodayCountWord(decisions).
   ///
@@ -15107,11 +15104,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{alias}, {segment}, {visits, plural, =1{1 visit} other{{visits} visits}}, last {last}'**
   String finterCustomersRowAria(
-    String alias,
-    String segment,
-    int visits,
-    String last,
-  );
+      String alias, String segment, int visits, String last);
 
   /// Line under the customer table.
   ///
@@ -15448,11 +15441,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{fromMonth} {from} – {toMonth} {to}'**
   String finterSalesSpanCross(
-    int from,
-    String fromMonth,
-    int to,
-    String toMonth,
-  );
+      int from, String fromMonth, int to, String toMonth);
 
   /// Month name.
   ///
@@ -16233,11 +16222,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{points} points more than the control group (range {low} to {high}); extra revenue {extra}.'**
   String finterCampaignsLift(
-    String points,
-    String low,
-    String high,
-    String extra,
-  );
+      String points, String low, String high, String extra);
 
   /// Remote campaign message counts.
   ///
@@ -20295,6 +20280,12 @@ abstract class AppLocalizations {
   /// **'Report awaiting approval'**
   String get embassyEventReportPending;
 
+  /// No description provided for @embassyEventApprovalReminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Approval reminder'**
+  String get embassyEventApprovalReminder;
+
   /// No description provided for @embassyEventReportVoided.
   ///
   /// In en, this message translates to:
@@ -20517,30 +20508,6 @@ abstract class AppLocalizations {
   /// **'Status message sent'**
   String get embassyEventStatusMessageSent;
 
-  /// No description provided for @embassyEventDevicePairCodeCreated.
-  ///
-  /// In en, this message translates to:
-  /// **'Device pairing code created'**
-  String get embassyEventDevicePairCodeCreated;
-
-  /// No description provided for @embassyEventDevicePaired.
-  ///
-  /// In en, this message translates to:
-  /// **'Device paired'**
-  String get embassyEventDevicePaired;
-
-  /// No description provided for @embassyEventDeviceRegistered.
-  ///
-  /// In en, this message translates to:
-  /// **'Device registered'**
-  String get embassyEventDeviceRegistered;
-
-  /// No description provided for @embassyEventDeviceRevoked.
-  ///
-  /// In en, this message translates to:
-  /// **'Device access revoked'**
-  String get embassyEventDeviceRevoked;
-
   /// No description provided for @embassyApprovedTotal.
   ///
   /// In en, this message translates to:
@@ -20576,48 +20543,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Rule deleted.'**
   String get embassyPolicyDeleted;
-
-  /// No description provided for @embassyQrRemaining.
-  ///
-  /// In en, this message translates to:
-  /// **'Single use · {time} remaining'**
-  String embassyQrRemaining(String time);
-
-  /// No description provided for @embassyQrExpired.
-  ///
-  /// In en, this message translates to:
-  /// **'Code expired. Generate a new code.'**
-  String get embassyQrExpired;
-
-  /// No description provided for @embassyRevokeFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'The node did not confirm revocation. If you sign out locally, this device may remain registered. You can revoke it in the web panel.'**
-  String get embassyRevokeFailed;
-
-  /// No description provided for @embassyLocalOnly.
-  ///
-  /// In en, this message translates to:
-  /// **'Sign out on this phone only'**
-  String get embassyLocalOnly;
-
-  /// No description provided for @embassyLocalCleared.
-  ///
-  /// In en, this message translates to:
-  /// **'Signed out locally. Revocation was not confirmed. Check the device in the web panel.'**
-  String get embassyLocalCleared;
-
-  /// No description provided for @embassyUnpaired.
-  ///
-  /// In en, this message translates to:
-  /// **'Device revoked and signed out locally.'**
-  String get embassyUnpaired;
-
-  /// No description provided for @embassyCancelRejection.
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel rejection'**
-  String get embassyCancelRejection;
 
   /// No description provided for @embassyNodeNavApprovals.
   ///
@@ -20762,11 +20687,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{format} · {bytes} B · page {page} / {totalPages}'**
   String embassyAppContentMeta(
-    String format,
-    int bytes,
-    int page,
-    int totalPages,
-  );
+      String format, int bytes, int page, int totalPages);
 
   /// No description provided for @embassyAppCoverageSection.
   ///
@@ -20779,11 +20700,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} v{version} · {covered} / {expected} fields covered'**
   String embassyAppCoverageSummary(
-    String name,
-    int version,
-    int covered,
-    int expected,
-  );
+      String name, int version, int covered, int expected);
 
   /// No description provided for @embassyAppCoverageMissingReq.
   ///
@@ -21060,11 +20977,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pending {pending} · Delivering {delivering} · Delivered {delivered} · Dead {dead}'**
   String embassyOutboxSummary(
-    int pending,
-    int delivering,
-    int delivered,
-    int dead,
-  );
+      int pending, int delivering, int delivered, int dead);
 
   /// No description provided for @embassyInbEmpty.
   ///
@@ -21527,10 +21440,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The local log does not match the on-chain record (on chain: {chainHead}, local #{idx}: {anchorHead}).'**
   String embassyAuditChainMismatch(
-    String chainHead,
-    int idx,
-    String anchorHead,
-  );
+      String chainHead, int idx, String anchorHead);
 
   /// No description provided for @embassyAuditChainNotAnchored.
   ///
@@ -21765,12 +21675,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Node identity'**
   String get embassySettingsIdentity;
-
-  /// No description provided for @embassySettingsDevices.
-  ///
-  /// In en, this message translates to:
-  /// **'Paired devices'**
-  String get embassySettingsDevices;
 
   /// No description provided for @embassySettingsCritical.
   ///
@@ -22125,54 +22029,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Invalid CIDR prefix: {cidr}'**
   String embassySettingsCidrsInvalid(String cidr);
-
-  /// No description provided for @embassySettingsSectionNotifications.
-  ///
-  /// In en, this message translates to:
-  /// **'Notifications'**
-  String get embassySettingsSectionNotifications;
-
-  /// No description provided for @embassySettingsNotificationsDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Signals notify Officers of pending approvals and health alarms without sending report content.'**
-  String get embassySettingsNotificationsDesc;
-
-  /// No description provided for @embassySettingsPushLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Push notifications'**
-  String get embassySettingsPushLabel;
-
-  /// No description provided for @embassySettingsPushDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Send approval and health alerts without report content.'**
-  String get embassySettingsPushDesc;
-
-  /// No description provided for @embassySettingsEmailLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Email notifications'**
-  String get embassySettingsEmailLabel;
-
-  /// No description provided for @embassySettingsEmailDescOutOfScope.
-  ///
-  /// In en, this message translates to:
-  /// **'Not included in this PoC node scope — zero-data push is used so report details never traverse SMTP.'**
-  String get embassySettingsEmailDescOutOfScope;
-
-  /// No description provided for @embassySettingsEmailDescSupported.
-  ///
-  /// In en, this message translates to:
-  /// **'Managed by deployment SMTP configuration.'**
-  String get embassySettingsEmailDescSupported;
-
-  /// No description provided for @embassySettingsEmailOutOfScope.
-  ///
-  /// In en, this message translates to:
-  /// **'Out of scope'**
-  String get embassySettingsEmailOutOfScope;
 
   /// No description provided for @embassySettingsEmailEnabled.
   ///
@@ -23194,558 +23050,6 @@ abstract class AppLocalizations {
   /// **'Distinct origins / selected sources · {origins} / {total}'**
   String loreOriginRatio(int origins, int total);
 
-  /// No description provided for @embassyMobAppTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Embassy Approver'**
-  String get embassyMobAppTitle;
-
-  /// No description provided for @embassyMobEyebrow.
-  ///
-  /// In en, this message translates to:
-  /// **'MOBILE APPROVER'**
-  String get embassyMobEyebrow;
-
-  /// No description provided for @embassyMobPairTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Pair with your Embassy node'**
-  String get embassyMobPairTitle;
-
-  /// No description provided for @embassyMobPairLede.
-  ///
-  /// In en, this message translates to:
-  /// **'Scan the single-use QR code generated in the Embassy dashboard. Only approval summaries and hashes reach this phone; raw report payloads stay on the node.'**
-  String get embassyMobPairLede;
-
-  /// No description provided for @embassyMobScanQr.
-  ///
-  /// In en, this message translates to:
-  /// **'Scan QR code'**
-  String get embassyMobScanQr;
-
-  /// No description provided for @embassyMobCloseScanner.
-  ///
-  /// In en, this message translates to:
-  /// **'Close camera'**
-  String get embassyMobCloseScanner;
-
-  /// No description provided for @embassyMobScannerHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Align the QR code from the Embassy dashboard inside the frame.'**
-  String get embassyMobScannerHint;
-
-  /// No description provided for @embassyMobScannerUnavailable.
-  ///
-  /// In en, this message translates to:
-  /// **'Camera QR scanner is unavailable on this device. Paste the pairing URI below.'**
-  String get embassyMobScannerUnavailable;
-
-  /// No description provided for @embassyMobManualLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Pairing QR URI'**
-  String get embassyMobManualLabel;
-
-  /// No description provided for @embassyMobManualHint.
-  ///
-  /// In en, this message translates to:
-  /// **'embassy://pair?v=1&url=https://...'**
-  String get embassyMobManualHint;
-
-  /// No description provided for @embassyMobManualHelper.
-  ///
-  /// In en, this message translates to:
-  /// **'Valid for 5 minutes and single-use. Includes the node URL and TLS certificate SHA-256 fingerprint.'**
-  String get embassyMobManualHelper;
-
-  /// No description provided for @embassyMobParseUri.
-  ///
-  /// In en, this message translates to:
-  /// **'Inspect QR payload'**
-  String get embassyMobParseUri;
-
-  /// No description provided for @embassyMobDeviceNameLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Device label'**
-  String get embassyMobDeviceNameLabel;
-
-  /// No description provided for @embassyMobDeviceNameHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Android Approver'**
-  String get embassyMobDeviceNameHint;
-
-  /// No description provided for @embassyMobPreviewTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Confirm node & certificate pin'**
-  String get embassyMobPreviewTitle;
-
-  /// No description provided for @embassyMobNodeUrlLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Node URL'**
-  String get embassyMobNodeUrlLabel;
-
-  /// No description provided for @embassyMobNodeAddrLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Node address'**
-  String get embassyMobNodeAddrLabel;
-
-  /// No description provided for @embassyMobCertPinLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'TLS certificate SHA-256'**
-  String get embassyMobCertPinLabel;
-
-  /// No description provided for @embassyMobCertPinned.
-  ///
-  /// In en, this message translates to:
-  /// **'Certificate pinned'**
-  String get embassyMobCertPinned;
-
-  /// No description provided for @embassyMobCertUnpinned.
-  ///
-  /// In en, this message translates to:
-  /// **'No TLS pin (local dev)'**
-  String get embassyMobCertUnpinned;
-
-  /// No description provided for @embassyMobCodeExpires.
-  ///
-  /// In en, this message translates to:
-  /// **'Code expires at {time}'**
-  String embassyMobCodeExpires(String time);
-
-  /// No description provided for @embassyMobPairAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Pair this device'**
-  String get embassyMobPairAction;
-
-  /// No description provided for @embassyMobPairing.
-  ///
-  /// In en, this message translates to:
-  /// **'Pairing device…'**
-  String get embassyMobPairing;
-
-  /// No description provided for @embassyMobClearPreview.
-  ///
-  /// In en, this message translates to:
-  /// **'Scan another'**
-  String get embassyMobClearPreview;
-
-  /// No description provided for @embassyMobErrInvalidQr.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not read a valid Embassy pairing QR payload.'**
-  String get embassyMobErrInvalidQr;
-
-  /// No description provided for @embassyMobErrExpiredQr.
-  ///
-  /// In en, this message translates to:
-  /// **'This pairing QR code has expired. Generate a new code in the Embassy dashboard.'**
-  String get embassyMobErrExpiredQr;
-
-  /// No description provided for @embassyMobErrDeviceRevokedBanner.
-  ///
-  /// In en, this message translates to:
-  /// **'This device was revoked from the Embassy node. Pair it again with a fresh QR code to resume approvals.'**
-  String get embassyMobErrDeviceRevokedBanner;
-
-  /// No description provided for @embassyMobErrSessionExpiredBanner.
-  ///
-  /// In en, this message translates to:
-  /// **'Mobile session expired. Pair again with a fresh QR code from the Embassy dashboard.'**
-  String get embassyMobErrSessionExpiredBanner;
-
-  /// No description provided for @embassyMobDeviceInfoTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Paired device'**
-  String get embassyMobDeviceInfoTitle;
-
-  /// No description provided for @embassyMobDeviceIdLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Device ID'**
-  String get embassyMobDeviceIdLabel;
-
-  /// No description provided for @embassyMobOfficerWalletLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Officer wallet'**
-  String get embassyMobOfficerWalletLabel;
-
-  /// No description provided for @embassyMobUnpairAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Revoke & unpair device'**
-  String get embassyMobUnpairAction;
-
-  /// No description provided for @embassyMobUnpairConfirmTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Revoke this mobile device?'**
-  String get embassyMobUnpairConfirmTitle;
-
-  /// No description provided for @embassyMobUnpairConfirmBody.
-  ///
-  /// In en, this message translates to:
-  /// **'This removes {deviceId} from the Embassy node, stops push alerts, and clears local credentials.'**
-  String embassyMobUnpairConfirmBody(String deviceId);
-
-  /// No description provided for @embassyMobApprovalOnlyNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Mobile Approver shows only pending approvals and summary metadata. Raw report content stays on your Embassy node.'**
-  String get embassyMobApprovalOnlyNote;
-
-  /// No description provided for @embassyMobReviewTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Approval summary'**
-  String get embassyMobReviewTitle;
-
-  /// No description provided for @embassyMobReviewHashOnlyNote.
-  ///
-  /// In en, this message translates to:
-  /// **'For privacy, full report content is not loaded on mobile. Inspect the verification badges and report hash below.'**
-  String get embassyMobReviewHashOnlyNote;
-
-  /// No description provided for @embassyMobReviewBack.
-  ///
-  /// In en, this message translates to:
-  /// **'Back to queue'**
-  String get embassyMobReviewBack;
-
-  /// No description provided for @embassyMobReviewWalletSignHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Mobile WalletConnect signing lands in F-MOB-03. Use the Embassy web dashboard to sign today.'**
-  String get embassyMobReviewWalletSignHint;
-
-  /// No description provided for @embassyDevicesPairButton.
-  ///
-  /// In en, this message translates to:
-  /// **'Pair mobile device'**
-  String get embassyDevicesPairButton;
-
-  /// No description provided for @embassyDevicesDialogTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Pair Android Approver'**
-  String get embassyDevicesDialogTitle;
-
-  /// No description provided for @embassyDevicesDialogLede.
-  ///
-  /// In en, this message translates to:
-  /// **'Scan this single-use QR code in the Embassy Approver Android app within 5 minutes. The node\'s TLS certificate fingerprint is embedded and pinned.'**
-  String get embassyDevicesDialogLede;
-
-  /// No description provided for @embassyDevicesGenerateNew.
-  ///
-  /// In en, this message translates to:
-  /// **'Generate new QR'**
-  String get embassyDevicesGenerateNew;
-
-  /// No description provided for @embassyDevicesCopyUri.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy QR URI'**
-  String get embassyDevicesCopyUri;
-
-  /// No description provided for @embassyDevicesCopied.
-  ///
-  /// In en, this message translates to:
-  /// **'Pairing URI copied'**
-  String get embassyDevicesCopied;
-
-  /// No description provided for @embassyDevicesExpiresIn.
-  ///
-  /// In en, this message translates to:
-  /// **'Single-use · valid for {minutes} min'**
-  String embassyDevicesExpiresIn(int minutes);
-
-  /// No description provided for @embassyDevicesSectionTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Paired mobile devices'**
-  String get embassyDevicesSectionTitle;
-
-  /// No description provided for @embassyDevicesSectionDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Android approver devices registered on this node. Revoking a device immediately invalidates its token and stops zero-data push notifications.'**
-  String get embassyDevicesSectionDesc;
-
-  /// No description provided for @embassyDevicesEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'No mobile approver devices paired yet.'**
-  String get embassyDevicesEmpty;
-
-  /// No description provided for @embassyDevicesStatusActive.
-  ///
-  /// In en, this message translates to:
-  /// **'Active'**
-  String get embassyDevicesStatusActive;
-
-  /// No description provided for @embassyDevicesStatusRevoked.
-  ///
-  /// In en, this message translates to:
-  /// **'Revoked'**
-  String get embassyDevicesStatusRevoked;
-
-  /// No description provided for @embassyDevicesRevokeAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Revoke'**
-  String get embassyDevicesRevokeAction;
-
-  /// No description provided for @embassyDevicesRevokeConfirmTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Revoke paired device?'**
-  String get embassyDevicesRevokeConfirmTitle;
-
-  /// No description provided for @embassyDevicesRevokeConfirmBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Device {deviceId} will immediately lose access to this node and stop receiving approval push alerts.'**
-  String embassyDevicesRevokeConfirmBody(String deviceId);
-
-  /// No description provided for @embassyDevicesRevokedSuccess.
-  ///
-  /// In en, this message translates to:
-  /// **'Device revoked'**
-  String get embassyDevicesRevokedSuccess;
-
-  /// No description provided for @embassyDevicesActiveCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} active'**
-  String embassyDevicesActiveCount(int count);
-
-  /// No description provided for @embassyDevicesTestPushAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Test push'**
-  String get embassyDevicesTestPushAction;
-
-  /// No description provided for @embassyDevicesTestPushSent.
-  ///
-  /// In en, this message translates to:
-  /// **'Zero-data test push sent ({count} pending signal).'**
-  String embassyDevicesTestPushSent(int count);
-
-  /// No description provided for @embassyMobPushTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Embassy Approver'**
-  String get embassyMobPushTitle;
-
-  /// No description provided for @embassyMobPushApprovalPending.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 report awaiting approval} other{{count} reports awaiting approval}}'**
-  String embassyMobPushApprovalPending(int count);
-
-  /// No description provided for @embassyMobPushHealthAlarm.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 node health alert} other{{count} node health alerts}}'**
-  String embassyMobPushHealthAlarm(int count);
-
-  /// No description provided for @embassyMobPushStatusLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Push notifications'**
-  String get embassyMobPushStatusLabel;
-
-  /// No description provided for @embassyMobPushActiveFcm.
-  ///
-  /// In en, this message translates to:
-  /// **'FCM active (zero-data)'**
-  String get embassyMobPushActiveFcm;
-
-  /// No description provided for @embassyMobPushNoPlayServices.
-  ///
-  /// In en, this message translates to:
-  /// **'No Google Play Services · using live SSE'**
-  String get embassyMobPushNoPlayServices;
-
-  /// No description provided for @embassyMobPushPermissionDenied.
-  ///
-  /// In en, this message translates to:
-  /// **'Notifications denied · using live SSE'**
-  String get embassyMobPushPermissionDenied;
-
-  /// No description provided for @embassyMobPushNotConfigured.
-  ///
-  /// In en, this message translates to:
-  /// **'Push not configured · using live SSE'**
-  String get embassyMobPushNotConfigured;
-
-  /// No description provided for @embassyMobPushNoGmsBanner.
-  ///
-  /// In en, this message translates to:
-  /// **'Google Play Services is unavailable on this device. Zero-data FCM push is disabled; approvals stay live via TLS SSE and manual refresh.'**
-  String get embassyMobPushNoGmsBanner;
-
-  /// No description provided for @embassyMobLockTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Embassy Approver locked'**
-  String get embassyMobLockTitle;
-
-  /// No description provided for @embassyMobLockSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Authenticate with biometrics or your device PIN to access pending approvals.'**
-  String get embassyMobLockSubtitle;
-
-  /// No description provided for @embassyMobLockReason.
-  ///
-  /// In en, this message translates to:
-  /// **'Unlock Embassy Approver to review pending node approvals'**
-  String get embassyMobLockReason;
-
-  /// No description provided for @embassyMobLockUnlockCta.
-  ///
-  /// In en, this message translates to:
-  /// **'Unlock with Biometrics or PIN'**
-  String get embassyMobLockUnlockCta;
-
-  /// No description provided for @embassyMobLockAuthenticating.
-  ///
-  /// In en, this message translates to:
-  /// **'Verifying identity…'**
-  String get embassyMobLockAuthenticating;
-
-  /// No description provided for @embassyMobLockFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Authentication failed. Try biometrics again or use your device PIN.'**
-  String get embassyMobLockFailed;
-
-  /// No description provided for @embassyMobLockCancelled.
-  ///
-  /// In en, this message translates to:
-  /// **'Unlock cancelled. Authentication is required to open approvals.'**
-  String get embassyMobLockCancelled;
-
-  /// No description provided for @embassyMobLockLockedOut.
-  ///
-  /// In en, this message translates to:
-  /// **'Biometrics temporarily locked. Use your device PIN or wait before retrying.'**
-  String get embassyMobLockLockedOut;
-
-  /// No description provided for @embassyMobLockUnavailable.
-  ///
-  /// In en, this message translates to:
-  /// **'No screen lock or biometric security is configured on this device. Enable a device PIN or fingerprint in Android Settings, then tap retry.'**
-  String get embassyMobLockUnavailable;
-
-  /// No description provided for @embassyMobLockRecheckCta.
-  ///
-  /// In en, this message translates to:
-  /// **'Re-check & unlock'**
-  String get embassyMobLockRecheckCta;
-
-  /// No description provided for @embassyMobLockNowAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Lock app now'**
-  String get embassyMobLockNowAction;
-
-  /// No description provided for @embassyMobApproveAndSign.
-  ///
-  /// In en, this message translates to:
-  /// **'Approve & Sign'**
-  String get embassyMobApproveAndSign;
-
-  /// No description provided for @embassyMobRejectAndSign.
-  ///
-  /// In en, this message translates to:
-  /// **'Reject'**
-  String get embassyMobRejectAndSign;
-
-  /// No description provided for @embassyMobRejectReasonLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Rejection reason'**
-  String get embassyMobRejectReasonLabel;
-
-  /// No description provided for @embassyMobRejectReasonHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Briefly explain why this report is rejected'**
-  String get embassyMobRejectReasonHint;
-
-  /// No description provided for @embassyMobRejectReasonRequired.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter a rejection reason before signing.'**
-  String get embassyMobRejectReasonRequired;
-
-  /// No description provided for @embassyMobTemplateLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Template & format'**
-  String get embassyMobTemplateLabel;
-
-  /// No description provided for @embassyMobHashReadyBadge.
-  ///
-  /// In en, this message translates to:
-  /// **'Report hash verified by node'**
-  String get embassyMobHashReadyBadge;
-
-  /// No description provided for @embassyMobPrivacyBadge.
-  ///
-  /// In en, this message translates to:
-  /// **'Raw report stays on node'**
-  String get embassyMobPrivacyBadge;
-
-  /// No description provided for @embassyMobWalletConnectReady.
-  ///
-  /// In en, this message translates to:
-  /// **'WalletConnect v2 ready'**
-  String get embassyMobWalletConnectReady;
-
-  /// No description provided for @embassyMobWalletConnectConnected.
-  ///
-  /// In en, this message translates to:
-  /// **'Wallet connected · {address}'**
-  String embassyMobWalletConnectConnected(String address);
-
-  /// No description provided for @embassyMobWalletConnectNotConfigured.
-  ///
-  /// In en, this message translates to:
-  /// **'WalletConnect (Reown) project ID is not configured in this build. Use the Embassy web dashboard to sign approvals.'**
-  String get embassyMobWalletConnectNotConfigured;
-
-  /// No description provided for @embassyMobDecisionSigned.
-  ///
-  /// In en, this message translates to:
-  /// **'Decision signed with device {deviceId}. The node is writing the report hash to the chain.'**
-  String embassyMobDecisionSigned(String deviceId);
-
-  /// No description provided for @embassyMobDecisionRejected.
-  ///
-  /// In en, this message translates to:
-  /// **'Report rejected and signed with device {deviceId}.'**
-  String embassyMobDecisionRejected(String deviceId);
-
-  /// No description provided for @embassyMobAlreadyDecided.
-  ///
-  /// In en, this message translates to:
-  /// **'This report is no longer pending approval ({state}).'**
-  String embassyMobAlreadyDecided(String state);
-
   /// No description provided for @workspaceAccessTitle.
   ///
   /// In en, this message translates to:
@@ -24681,6 +23985,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A report awaits your approval'**
   String get embassyNotificationsAReportAwaitsYourApproval;
+
+  /// No description provided for @embassyNotificationsReportStillWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'A report is still waiting for your approval'**
+  String get embassyNotificationsReportStillWaiting;
 
   /// No description provided for @embassyNotificationsOpenItToSign.
   ///
@@ -26487,8 +25797,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{activeAgreementCount, plural, =1{1 agreement} other{{activeAgreementCount} agreements}}'**
   String embassyTopologyCanvasActiveAgreementCountAgreements(
-    num activeAgreementCount,
-  );
+      num activeAgreementCount);
 
   /// No description provided for @embassyTopologyCanvasProposalPending.
   ///
@@ -26555,8 +25864,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{activeAgreementCount} agr.'**
   String embassyTopologyCanvasActiveAgreementCountAgr(
-    Object activeAgreementCount,
-  );
+      Object activeAgreementCount);
 
   /// No description provided for @embassyTopologyCanvasLinkCountLinks.
   ///
@@ -27019,24 +26327,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Deregister'**
   String get embassyChatActionsDeregister;
-
-  /// No description provided for @embassyChatActionsPairDevice.
-  ///
-  /// In en, this message translates to:
-  /// **'Pair Device'**
-  String get embassyChatActionsPairDevice;
-
-  /// No description provided for @embassyChatActionsRevokeDevice.
-  ///
-  /// In en, this message translates to:
-  /// **'Revoke Device'**
-  String get embassyChatActionsRevokeDevice;
-
-  /// No description provided for @embassyChatActionsTestPush.
-  ///
-  /// In en, this message translates to:
-  /// **'Test Push'**
-  String get embassyChatActionsTestPush;
 
   /// No description provided for @embassyChatEditorHealth.
   ///
@@ -27584,30 +26874,6 @@ abstract class AppLocalizations {
   /// **'Check node, agreement, and signature state, then retry.'**
   String get embassyErrorContractRevertNext;
 
-  /// No description provided for @embassyErrorDeviceMismatch.
-  ///
-  /// In en, this message translates to:
-  /// **'Submitted device_id does not match the paired device session.'**
-  String get embassyErrorDeviceMismatch;
-
-  /// No description provided for @embassyErrorDeviceMismatchNext.
-  ///
-  /// In en, this message translates to:
-  /// **'Retry from the paired mobile approver device or re-pair with a new QR code.'**
-  String get embassyErrorDeviceMismatchNext;
-
-  /// No description provided for @embassyErrorDeviceRevoked.
-  ///
-  /// In en, this message translates to:
-  /// **'This paired device has been revoked.'**
-  String get embassyErrorDeviceRevoked;
-
-  /// No description provided for @embassyErrorDeviceRevokedNext.
-  ///
-  /// In en, this message translates to:
-  /// **'Pair the device again from the Embassy dashboard using a new QR code.'**
-  String get embassyErrorDeviceRevokedNext;
-
   /// No description provided for @embassyErrorDryRunRequired.
   ///
   /// In en, this message translates to:
@@ -27956,18 +27222,6 @@ abstract class AppLocalizations {
   /// **'Sign with the wallet address bound as the owner of this node.'**
   String get embassyErrorOwnerMismatchNext;
 
-  /// No description provided for @embassyErrorPairCodeInvalid.
-  ///
-  /// In en, this message translates to:
-  /// **'Pairing code is invalid, expired, or already used.'**
-  String get embassyErrorPairCodeInvalid;
-
-  /// No description provided for @embassyErrorPairCodeInvalidNext.
-  ///
-  /// In en, this message translates to:
-  /// **'Generate a new QR pairing code from the Embassy dashboard.'**
-  String get embassyErrorPairCodeInvalidNext;
-
   /// No description provided for @embassyErrorPassphraseIncorrect.
   ///
   /// In en, this message translates to:
@@ -28039,18 +27293,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pair the peer first.'**
   String get embassyErrorPeerUntrustedNext;
-
-  /// No description provided for @embassyErrorPushNotConfigured.
-  ///
-  /// In en, this message translates to:
-  /// **'Push notifications are not configured on this node.'**
-  String get embassyErrorPushNotConfigured;
-
-  /// No description provided for @embassyErrorPushNotConfiguredNext.
-  ///
-  /// In en, this message translates to:
-  /// **'Set EMBASSY_FCM_CREDENTIALS_FILE in the node environment and restart.'**
-  String get embassyErrorPushNotConfiguredNext;
 
   /// No description provided for @embassyErrorQuotaExhausted.
   ///
@@ -28590,9 +27832,8 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   }
 
   throw FlutterError(
-    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
-    'an issue with the localizations generation tool. Please file an issue '
-    'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.',
-  );
+      'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+      'an issue with the localizations generation tool. Please file an issue '
+      'on GitHub with a reproducible sample app and the gen-l10n configuration '
+      'that was used.');
 }

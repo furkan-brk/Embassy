@@ -7255,6 +7255,7 @@
   "embassyEventReportValidated": "Report validated",
   "embassyEventValidationFailed": "Validation failed",
   "embassyEventReportPending": "Report awaiting approval",
+  "embassyEventApprovalReminder": "Approval reminder",
   "embassyEventReportVoided": "Report voided",
   "embassyEventReportAnchored": "Report written to chain",
   "embassyEventDeliveryAttempt": "Delivery attempted",
@@ -7292,10 +7293,6 @@
   "embassyEventJobRejected": "Job rejected",
   "embassyEventJobCompleted": "Job completed",
   "embassyEventStatusMessageSent": "Status message sent",
-  "embassyEventDevicePairCodeCreated": "Device pairing code created",
-  "embassyEventDevicePaired": "Device paired",
-  "embassyEventDeviceRegistered": "Device registered",
-  "embassyEventDeviceRevoked": "Device access revoked",
   "embassyApprovedTotal": "Approved reports · {count}",
   "@embassyApprovedTotal": {"placeholders": {"count": {"type": "int"}}},
   "embassyRejectedTotal": "Rejected reports · {count}",
@@ -7304,14 +7301,6 @@
   "embassyOperatorInbox": "Review pending jobs and set rules for each peer in Policies.",
   "embassyPolicySaved": "Rule saved.",
   "embassyPolicyDeleted": "Rule deleted.",
-  "embassyQrRemaining": "Single use · {time} remaining",
-  "@embassyQrRemaining": {"placeholders": {"time": {"type": "String"}}},
-  "embassyQrExpired": "Code expired. Generate a new code.",
-  "embassyRevokeFailed": "The node did not confirm revocation. If you sign out locally, this device may remain registered. You can revoke it in the web panel.",
-  "embassyLocalOnly": "Sign out on this phone only",
-  "embassyLocalCleared": "Signed out locally. Revocation was not confirmed. Check the device in the web panel.",
-  "embassyUnpaired": "Device revoked and signed out locally.",
-  "embassyCancelRejection": "Cancel rejection",
   "embassyNodeNavApprovals": "Report approvals",
   "embassyRunStateAnchoring": "Writing to chain",
   "embassyRunStateVoid": "Void",
@@ -7526,7 +7515,6 @@
   "embassyLjDirectionIn": "Inbound",
   "embassyNodeNavSettings": "Settings",
   "embassySettingsIdentity": "Node identity",
-  "embassySettingsDevices": "Paired devices",
   "embassySettingsCritical": "Key and registration actions",
   "embassySettingsCurrent": "In use now",
   "embassySettingsChange": "Change",
@@ -7592,14 +7580,6 @@
   "embassySettingsCidrsHelper": "Add one IP prefix per row, for example 10.0.0.0/8.",
   "embassySettingsCidrsInvalid": "Invalid CIDR prefix: {cidr}",
   "@embassySettingsCidrsInvalid": {"placeholders": {"cidr": {"type": "String"}}},
-  "embassySettingsSectionNotifications": "Notifications",
-  "embassySettingsNotificationsDesc": "Signals notify Officers of pending approvals and health alarms without sending report content.",
-  "embassySettingsPushLabel": "Push notifications",
-  "embassySettingsPushDesc": "Send approval and health alerts without report content.",
-  "embassySettingsEmailLabel": "Email notifications",
-  "embassySettingsEmailDescOutOfScope": "Not included in this PoC node scope — zero-data push is used so report details never traverse SMTP.",
-  "embassySettingsEmailDescSupported": "Managed by deployment SMTP configuration.",
-  "embassySettingsEmailOutOfScope": "Out of scope",
   "embassySettingsEmailEnabled": "Enabled",
   "embassySettingsEmailDisabled": "Disabled",
   "embassySettingsSectionOfficers": "Permissions",
@@ -7896,182 +7876,6 @@
       }
     }
   },
-  "embassyMobAppTitle": "Embassy Approver",
-  "embassyMobEyebrow": "MOBILE APPROVER",
-  "embassyMobPairTitle": "Pair with your Embassy node",
-  "embassyMobPairLede": "Scan the single-use QR code generated in the Embassy dashboard. Only approval summaries and hashes reach this phone; raw report payloads stay on the node.",
-  "embassyMobScanQr": "Scan QR code",
-  "embassyMobCloseScanner": "Close camera",
-  "embassyMobScannerHint": "Align the QR code from the Embassy dashboard inside the frame.",
-  "embassyMobScannerUnavailable": "Camera QR scanner is unavailable on this device. Paste the pairing URI below.",
-  "embassyMobManualLabel": "Pairing QR URI",
-  "embassyMobManualHint": "embassy://pair?v=1&url=https://...",
-  "embassyMobManualHelper": "Valid for 5 minutes and single-use. Includes the node URL and TLS certificate SHA-256 fingerprint.",
-  "embassyMobParseUri": "Inspect QR payload",
-  "embassyMobDeviceNameLabel": "Device label",
-  "embassyMobDeviceNameHint": "Android Approver",
-  "embassyMobPreviewTitle": "Confirm node & certificate pin",
-  "embassyMobNodeUrlLabel": "Node URL",
-  "embassyMobNodeAddrLabel": "Node address",
-  "embassyMobCertPinLabel": "TLS certificate SHA-256",
-  "embassyMobCertPinned": "Certificate pinned",
-  "embassyMobCertUnpinned": "No TLS pin (local dev)",
-  "embassyMobCodeExpires": "Code expires at {time}",
-  "@embassyMobCodeExpires": {
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
-  "embassyMobPairAction": "Pair this device",
-  "embassyMobPairing": "Pairing device…",
-  "embassyMobClearPreview": "Scan another",
-  "embassyMobErrInvalidQr": "Could not read a valid Embassy pairing QR payload.",
-  "embassyMobErrExpiredQr": "This pairing QR code has expired. Generate a new code in the Embassy dashboard.",
-  "embassyMobErrDeviceRevokedBanner": "This device was revoked from the Embassy node. Pair it again with a fresh QR code to resume approvals.",
-  "embassyMobErrSessionExpiredBanner": "Mobile session expired. Pair again with a fresh QR code from the Embassy dashboard.",
-  "embassyMobDeviceInfoTitle": "Paired device",
-  "embassyMobDeviceIdLabel": "Device ID",
-  "embassyMobOfficerWalletLabel": "Officer wallet",
-  "embassyMobUnpairAction": "Revoke & unpair device",
-  "embassyMobUnpairConfirmTitle": "Revoke this mobile device?",
-  "embassyMobUnpairConfirmBody": "This removes {deviceId} from the Embassy node, stops push alerts, and clears local credentials.",
-  "@embassyMobUnpairConfirmBody": {
-    "placeholders": {
-      "deviceId": {
-        "type": "String"
-      }
-    }
-  },
-  "embassyMobApprovalOnlyNote": "Mobile Approver shows only pending approvals and summary metadata. Raw report content stays on your Embassy node.",
-  "embassyMobReviewTitle": "Approval summary",
-  "embassyMobReviewHashOnlyNote": "For privacy, full report content is not loaded on mobile. Inspect the verification badges and report hash below.",
-  "embassyMobReviewBack": "Back to queue",
-  "embassyMobReviewWalletSignHint": "Mobile WalletConnect signing lands in F-MOB-03. Use the Embassy web dashboard to sign today.",
-  "embassyDevicesPairButton": "Pair mobile device",
-  "embassyDevicesDialogTitle": "Pair Android Approver",
-  "embassyDevicesDialogLede": "Scan this single-use QR code in the Embassy Approver Android app within 5 minutes. The node's TLS certificate fingerprint is embedded and pinned.",
-  "embassyDevicesGenerateNew": "Generate new QR",
-  "embassyDevicesCopyUri": "Copy QR URI",
-  "embassyDevicesCopied": "Pairing URI copied",
-  "embassyDevicesExpiresIn": "Single-use · valid for {minutes} min",
-  "@embassyDevicesExpiresIn": {
-    "placeholders": {
-      "minutes": {
-        "type": "int"
-      }
-    }
-  },
-  "embassyDevicesSectionTitle": "Paired mobile devices",
-  "embassyDevicesSectionDesc": "Android approver devices registered on this node. Revoking a device immediately invalidates its token and stops zero-data push notifications.",
-  "embassyDevicesEmpty": "No mobile approver devices paired yet.",
-  "embassyDevicesStatusActive": "Active",
-  "embassyDevicesStatusRevoked": "Revoked",
-  "embassyDevicesRevokeAction": "Revoke",
-  "embassyDevicesRevokeConfirmTitle": "Revoke paired device?",
-  "embassyDevicesRevokeConfirmBody": "Device {deviceId} will immediately lose access to this node and stop receiving approval push alerts.",
-  "@embassyDevicesRevokeConfirmBody": {
-    "placeholders": {
-      "deviceId": {
-        "type": "String"
-      }
-    }
-  },
-  "embassyDevicesRevokedSuccess": "Device revoked",
-  "embassyDevicesActiveCount": "{count} active",
-  "@embassyDevicesActiveCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "embassyDevicesTestPushAction": "Test push",
-  "embassyDevicesTestPushSent": "Zero-data test push sent ({count} pending signal).",
-  "@embassyDevicesTestPushSent": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "embassyMobPushTitle": "Embassy Approver",
-  "embassyMobPushApprovalPending": "{count, plural, =1{1 report awaiting approval} other{{count} reports awaiting approval}}",
-  "@embassyMobPushApprovalPending": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "embassyMobPushHealthAlarm": "{count, plural, =1{1 node health alert} other{{count} node health alerts}}",
-  "@embassyMobPushHealthAlarm": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "embassyMobPushStatusLabel": "Push notifications",
-  "embassyMobPushActiveFcm": "FCM active (zero-data)",
-  "embassyMobPushNoPlayServices": "No Google Play Services · using live SSE",
-  "embassyMobPushPermissionDenied": "Notifications denied · using live SSE",
-  "embassyMobPushNotConfigured": "Push not configured · using live SSE",
-  "embassyMobPushNoGmsBanner": "Google Play Services is unavailable on this device. Zero-data FCM push is disabled; approvals stay live via TLS SSE and manual refresh.",
-  "embassyMobLockTitle": "Embassy Approver locked",
-  "embassyMobLockSubtitle": "Authenticate with biometrics or your device PIN to access pending approvals.",
-  "embassyMobLockReason": "Unlock Embassy Approver to review pending node approvals",
-  "embassyMobLockUnlockCta": "Unlock with Biometrics or PIN",
-  "embassyMobLockAuthenticating": "Verifying identity…",
-  "embassyMobLockFailed": "Authentication failed. Try biometrics again or use your device PIN.",
-  "embassyMobLockCancelled": "Unlock cancelled. Authentication is required to open approvals.",
-  "embassyMobLockLockedOut": "Biometrics temporarily locked. Use your device PIN or wait before retrying.",
-  "embassyMobLockUnavailable": "No screen lock or biometric security is configured on this device. Enable a device PIN or fingerprint in Android Settings, then tap retry.",
-  "embassyMobLockRecheckCta": "Re-check & unlock",
-  "embassyMobLockNowAction": "Lock app now",
-  "embassyMobApproveAndSign": "Approve & Sign",
-  "embassyMobRejectAndSign": "Reject",
-  "embassyMobRejectReasonLabel": "Rejection reason",
-  "embassyMobRejectReasonHint": "Briefly explain why this report is rejected",
-  "embassyMobRejectReasonRequired": "Enter a rejection reason before signing.",
-  "embassyMobTemplateLabel": "Template & format",
-  "embassyMobHashReadyBadge": "Report hash verified by node",
-  "embassyMobPrivacyBadge": "Raw report stays on node",
-  "embassyMobWalletConnectReady": "WalletConnect v2 ready",
-  "embassyMobWalletConnectConnected": "Wallet connected · {address}",
-  "@embassyMobWalletConnectConnected": {
-    "placeholders": {
-      "address": {
-        "type": "String"
-      }
-    }
-  },
-  "embassyMobWalletConnectNotConfigured": "WalletConnect (Reown) project ID is not configured in this build. Use the Embassy web dashboard to sign approvals.",
-  "embassyMobDecisionSigned": "Decision signed with device {deviceId}. The node is writing the report hash to the chain.",
-  "@embassyMobDecisionSigned": {
-    "placeholders": {
-      "deviceId": {
-        "type": "String"
-      }
-    }
-  },
-  "embassyMobDecisionRejected": "Report rejected and signed with device {deviceId}.",
-  "@embassyMobDecisionRejected": {
-    "placeholders": {
-      "deviceId": {
-        "type": "String"
-      }
-    }
-  },
-  "embassyMobAlreadyDecided": "This report is no longer pending approval ({state}).",
-  "@embassyMobAlreadyDecided": {
-    "placeholders": {
-      "state": {
-        "type": "String"
-      }
-    }
-  },
   "workspaceAccessTitle": "Choose a workspace",
   "workspaceAccessRetry": "Try again",
   "workspaceAccessUnavailable": "Workspace access could not be loaded.",
@@ -8315,6 +8119,7 @@
   "embassyPathDeliveredNext": "Delivery",
   "embassyRunLiveEmpty": "Steps appear here as the agent works.",
   "embassyNotificationsAReportAwaitsYourApproval": "A report awaits your approval",
+  "embassyNotificationsReportStillWaiting": "A report is still waiting for your approval",
   "embassyNotificationsOpenItToSign": "Open it to sign.",
   "embassyNotificationsDeliveryStopped": "Delivery stopped",
   "embassyNotificationsHashMismatch": "The report no longer matches its approved hash.",
@@ -8919,9 +8724,6 @@
   "embassyChatActionsUpdateNode": "Update Node",
   "embassyChatActionsRotateKey": "Rotate Key",
   "embassyChatActionsDeregister": "Deregister",
-  "embassyChatActionsPairDevice": "Pair Device",
-  "embassyChatActionsRevokeDevice": "Revoke Device",
-  "embassyChatActionsTestPush": "Test Push",
   "embassyChatEditorHealth": "Health",
   "embassyChatEditorIdentity": "Identity",
   "embassyChatEditorOverview": "Overview",
@@ -9086,10 +8888,6 @@
   "embassyErrorConflictNext": "Reload the item and try again.",
   "embassyErrorContractRevert": "The smart contract rejected this transaction.",
   "embassyErrorContractRevertNext": "Check node, agreement, and signature state, then retry.",
-  "embassyErrorDeviceMismatch": "Submitted device_id does not match the paired device session.",
-  "embassyErrorDeviceMismatchNext": "Retry from the paired mobile approver device or re-pair with a new QR code.",
-  "embassyErrorDeviceRevoked": "This paired device has been revoked.",
-  "embassyErrorDeviceRevokedNext": "Pair the device again from the Embassy dashboard using a new QR code.",
   "embassyErrorDryRunRequired": "The bound agent has not passed its dry run yet.",
   "embassyErrorDryRunRequiredNext": "Run the dry run and fix what it reports before scheduling.",
   "embassyErrorForbidden": "You are not allowed to do this.",
@@ -9148,8 +8946,6 @@
   "embassyErrorOfficerPendingChainNext": "Wait for the OfficerSet transaction to finalize on Monad.",
   "embassyErrorOwnerMismatch": "The owner signature does not match the node's bound owner.",
   "embassyErrorOwnerMismatchNext": "Sign with the wallet address bound as the owner of this node.",
-  "embassyErrorPairCodeInvalid": "Pairing code is invalid, expired, or already used.",
-  "embassyErrorPairCodeInvalidNext": "Generate a new QR pairing code from the Embassy dashboard.",
   "embassyErrorPassphraseIncorrect": "The vault passphrase is incorrect.",
   "embassyErrorPassphraseIncorrectNext": "Enter the passphrase chosen during node setup.",
   "embassyErrorPassphraseTooShort": "Vault passphrase must be at least 12 characters.",
@@ -9162,8 +8958,6 @@
   "embassyErrorPeerReplayNext": "Send the request again with a fresh nonce.",
   "embassyErrorPeerUntrusted": "Peer is not trusted.",
   "embassyErrorPeerUntrustedNext": "Pair the peer first.",
-  "embassyErrorPushNotConfigured": "Push notifications are not configured on this node.",
-  "embassyErrorPushNotConfiguredNext": "Set EMBASSY_FCM_CREDENTIALS_FILE in the node environment and restart.",
   "embassyErrorQuotaExhausted": "Maximum number of runs reached.",
   "embassyErrorQuotaExhaustedNext": "Propose a new agreement.",
   "embassyErrorRateLimited": "Rate limit exceeded for this IP address.",

@@ -125,7 +125,7 @@ SC-11'de risk var: ölçülen süreler GPU sınırına çok yakın.
 | Elle itiraz | FR-D5'e eklendi |
 | Türkçe arayüz | RAD kapsamına eklendi |
 | Dungeon Master, modül lisansları | "Ek iş" olarak tek cümle |
-| Mobil cihaz eşleştirme, acil dondurma | Tablo 59 ve 61'e eklendi |
+| Acil dondurma | Tablo 59 ve 61'e eklendi. Mobil cihaz eşleştirme v3.314'te koddan ve belgelerden çıkarıldı |
 | Bildirim merkezi, link kotaları, retail-sim | Belgeye gerek yok; uygulama ayrıntısı |
 
 ## 7. 15 Ocak demosu için sıra

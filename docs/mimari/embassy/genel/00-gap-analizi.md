@@ -42,7 +42,7 @@ Durum: **VAR** = kod var, kabul kriterine yakın · **KISMEN** · **YOK**.
 | 6 Çalıştırma | F-EXE-03 runner, F-EXE-04 cron | F-EXE-01 LLM (`shared/pkg/llm`), F-EXE-02 bağlama (atama var, dry-run yok), F-EXE-10 Lore | F-EXE-05/06 doğrulayıcı + egress, F-EXE-07 onarım, F-EXE-08, F-EXE-09, F-EXE-11 |
 | 7 Onay / Teslim | F-DLV-04 zarf (`embassycrypto/envelope.go`), F-DLV-06 outbox (`deliver.go`, `shared/pkg/outbox`) | F-DLV-01 kuyruk (admin MCP), F-DLV-03, F-DLV-08 | F-DLV-02 imza doğrulama, F-DLV-05, F-DLV-07 inbound rapor doğrulama, F-DLV-09 |
 | 8 Web UI | F-UI-16 Links & Jobs, F-UI-06 MCP tools | F-UI-01/02/03 (Agent Tale web içinde), F-UI-07, F-UI-12, F-UI-13 | F-UI-04, F-UI-08..11, F-UI-14, F-UI-15, F-UI-17..20 |
-| 9 Mobil | — | — | F-MOB-01..04 |
+| 9 Mobil | — | — | Kapsamdan çıkarıldı (26 Aralık 2026) |
 | 10 Test / Değ. | — | F-TST-01 (`federation` profili), TUI federasyon testleri | geri kalanı |
 
 Not: TUI tarafında federasyon konsolu var (`apps/tui/src/ui/federation.rs`, `apps/tui/src/api/embassy.rs`); plan UC-24'ü GELECEK sayıyor, bu kod "temel admin console var" maddesini karşılıyor.
@@ -151,4 +151,4 @@ SDD portları: `IAgreement` (`embassyfed.AgreementPort`), `IFederation` (düğü
 
 Yukarıdaki tablolar 24 Kasım – 2 Aralık durumunu gösterir ve artık güncellenmiyor. RAD ve SDD'ye göre güncel durum: [RAD_SDD_UYUM.md](RAD_SDD_UYUM.md).
 
-2 Aralık'tan sonra kapananlar: düğüm paneli, mobil onay, doğrulanmış raporların Lore'a eklenmesi, anahtar yenileme, bağlantı ve iş ekranları, Monad testnet'e kontrat yayını (18 Aralık). Testnet'te tam rapor akışı ve başarı ölçütlerinin çoğu hâlâ açık.
+2 Aralık'tan sonra kapananlar: düğüm paneli, doğrulanmış raporların Lore'a eklenmesi, anahtar yenileme, bağlantı ve iş ekranları, Monad testnet'e kontrat yayını (18 Aralık). Testnet'te tam rapor akışı ve başarı ölçütlerinin çoğu hâlâ açık.

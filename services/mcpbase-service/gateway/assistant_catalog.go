@@ -46,7 +46,6 @@ var chatCatalog = map[string]chatRecipe{
 	"previewReport":    {"GET", "/api/v1/inbound/{id}/preview", "id", false},
 	"searchLore":       {"GET", "/api/v1/inbound/lore/search", "q", false},
 	"audit":            {"GET", "/api/v1/audit", "type? actor? agreement? from? to? order? after:i? limit:i?", false},
-	"devices":          {"GET", "/api/v1/devices", "", false},
 	"verifyAudit":      {"POST", "/api/v1/audit/verify", "from:i? to:i?", false},
 	"exportAudit":      {"POST", "/api/v1/audit/export", "format? type? actor? agreement? from? to?", true},
 	"download":         {"GET", "/api/v1/inbound/{id}/download", "id", true},
@@ -85,7 +84,7 @@ var chatCatalog = map[string]chatRecipe{
 	"serviceAuth":      {"PUT", "/api/v1/mcp/services/{id}/auth", "id kind:none,bearer,header,basic header?", true},
 	"updateTool":       {"PATCH", "/api/v1/mcp/tools/{id}", "id dataClass? agentEnabled:b?", true},
 	"testTool":         {"POST", "/api/v1/mcp/tools/{id}/test", "id args:m?", true},
-	"updateSettings":   {"PUT", "/api/v1/settings", "provider? baseUrl? model? cloudEnabled:b? defaultDataClass? pushEnabled:b? cidrs:l?", true},
+	"updateSettings":   {"PUT", "/api/v1/settings", "provider? baseUrl? model? cloudEnabled:b? defaultDataClass? cidrs:l?", true},
 	"testModel":        {"POST", "/api/v1/settings/llm/test", "provider? baseUrl? model? cloudEnabled:b?", true},
 	"changeOfficer":    {"PUT", "/api/v1/officers", "officer active:b", true},
 	"cancelOfficer":    {"PUT", "/api/v1/officers", "officer active:b", true},
@@ -93,9 +92,6 @@ var chatCatalog = map[string]chatRecipe{
 	"updateNode":       {"POST", "/api/v1/node/update", "displayName? blobEndpoint?", true},
 	"rotateKey":        {"POST", "/api/v1/node/rotate-key", "", true},
 	"deregister":       {"POST", "/api/v1/node/deregister", "", true},
-	"pairDevice":       {"POST", "/api/v1/devices/pair/code", "", true},
-	"revokeDevice":     {"DELETE", "/api/v1/devices/{id}", "id", true},
-	"testPush":         {"POST", "/api/v1/devices/{id}/test-push", "id", true},
 }
 
 type chatAction struct {

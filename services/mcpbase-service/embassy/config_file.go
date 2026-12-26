@@ -19,7 +19,7 @@ import (
 // the environment variables (STATE_DIR, EMBASSY_LISTEN_API, ...). At startup
 // ApplyConfigFile copies every key that is not already set in the
 // environment into it, so precedence is env > YAML > built-in default and
-// every reader in the binary (runner, gateway, LLM factory, push) sees one
+// every reader in the binary (runner, gateway, LLM factory) sees one
 // configuration without a second loader.
 //
 // Secrets are never accepted from the file: tokens, keys, passwords and

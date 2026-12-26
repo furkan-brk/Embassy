@@ -76,8 +76,8 @@ import (
 
 // runnerVersion is reported to the platform on every sync (X-Runner-Version)
 // and surfaced back through McpBase.RunnerVersion for the TUI/web "runner
-// connected" indicator. Derived from gateway.NodeVersion so the node binary,
-// /health, and the Android Embassy Approver APK stay aligned (F-MOB-04).
+// connected" indicator. Derived from gateway.NodeVersion so the node binary
+// and /health stay aligned.
 var runnerVersion = "mcpbase-embassy/" + gateway.NodeVersion
 
 const (
@@ -327,7 +327,7 @@ func nodeLocalModel(cfg embassy.Config) (llm.Provider, error) {
 func startOptionalNodeEdges(ctx context.Context, node *nodeAPI, adminHandler *embassy.AdminHandler, provider llm.Provider, rcfg embassy.Config) error {
 	if apiAddr := strings.TrimSpace(os.Getenv("EMBASSY_LISTEN_API")); apiAddr != "" {
 		addr := normalizeListenAddr(apiAddr, gateway.DefaultListenAPI)
-		// Auth, RBAC, health, SSE and push are real (node_api.go); subsystem
+		// Auth, RBAC, health and SSE are real (node_api.go); subsystem
 		// ports in gateway.Ports stay contract-first MockPorts until EPIC 1..7
 		// land, each then wired with a single line (F-GW-04).
 		dashEdge, err := node.dashboardEdgeHandler(ctx, adminHandler, provider, rcfg)

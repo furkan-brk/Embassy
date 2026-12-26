@@ -135,7 +135,9 @@ NotificationItem nodeNotificationItem(
     'report_pending' => (
         'approvals',
         LineIconGlyph.verified,
-        l.embassyNotificationsAReportAwaitsYourApproval,
+        event == 'APPROVAL_REMINDER'
+            ? l.embassyNotificationsReportStillWaiting
+            : l.embassyNotificationsAReportAwaitsYourApproval,
         l.embassyNotificationsOpenItToSign,
         page('/approvals', report),
       ),

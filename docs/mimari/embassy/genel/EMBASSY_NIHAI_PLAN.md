@@ -1,5 +1,7 @@
 # AGENT TALE EMBASSY — NİHAİ UYGULAMA PLANI
 
+> **26 Aralık 2026:** Mobil onay uygulaması (EPIC 9, F-MOB-01…04, F-GW-10, FR-H6, FR-W3, SCN-10) projeden ve koddan çıkarıldı. Onay yalnız düğüm panelinden, tarayıcı cüzdanıyla verilir. Aşağıdaki mobil satırları planın geçmiş hâlidir.
+
 ```
 Belge        : Embassy Nihai Uygulama Planı (Implementation Master Plan)
 Kapsam       : YALNIZCA Embassy düğümü (node), Embassy kontratları, Embassy UI'ları.

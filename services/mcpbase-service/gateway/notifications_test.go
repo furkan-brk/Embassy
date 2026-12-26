@@ -49,7 +49,8 @@ func TestNotifications(t *testing.T) {
 	add("JOB_STATUS_CHANGED", "", map[string]string{"row_id": "7", "direction": "in", "status": "waiting_approval"})
 	add(AuditEventHealthAlert, "health_monitor", map[string]string{"component": "llm", "alarm_state": "resolved"})
 	add(AuditEventHealthAlert, "health_monitor", map[string]string{"component": "llm", "alarm_state": "firing"})
-	add(AuditEventPeerRevoked, "0xOP", map[string]string{"peer": "0x1"}) // 8: the operator's own action
+	add(AuditEventPeerRevoked, "0xOP", map[string]string{"peer": "0x1"})                              // 8: the operator's own action
+	add(AuditEventApprovalReminder, "", map[string]string{"report_uid": "r1", "waiting_hours": "24"}) // 9: officer only
 
 	op := notifCall(t, dr, RoleOperator, "0xop", "GET", "/api/v1/notifications", 200)
 	if kinds(op) != "health job delivery_failed" || op.Unread != 3 || op.Next != 0 {
@@ -58,7 +59,7 @@ func TestNotifications(t *testing.T) {
 	if _, leaked := op.Notifications[2].Refs["body"]; leaked {
 		t.Fatal("content key leaked")
 	}
-	if off := notifCall(t, dr, RoleOfficer, "0xoff", "GET", "/api/v1/notifications", 200); kinds(off) != "peer health job delivery_failed report_pending" {
+	if off := notifCall(t, dr, RoleOfficer, "0xoff", "GET", "/api/v1/notifications", 200); kinds(off) != "report_pending peer health job delivery_failed report_pending" {
 		t.Fatalf("officer page = %s", kinds(off))
 	}
 	if aud := notifCall(t, dr, RoleAuditor, "0xaud", "GET", "/api/v1/notifications", 200); kinds(aud) != "health" {
@@ -85,7 +86,7 @@ func TestNotifications(t *testing.T) {
 	if c := notifCall(t, dr, RoleOperator, "0xop", "GET", "/api/v1/notifications/unread-count", 200); c.Unread != 0 {
 		t.Fatalf("unread after read-all = %d", c.Unread)
 	}
-	if c := notifCall(t, dr, RoleOfficer, "0xoff", "GET", "/api/v1/notifications/unread-count", 200); c.Unread != 5 {
+	if c := notifCall(t, dr, RoleOfficer, "0xoff", "GET", "/api/v1/notifications/unread-count", 200); c.Unread != 6 {
 		t.Fatalf("officer unread = %d", c.Unread)
 	}
 }

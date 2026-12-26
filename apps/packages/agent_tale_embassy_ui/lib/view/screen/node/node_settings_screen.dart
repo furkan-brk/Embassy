@@ -10,7 +10,6 @@ import '../../../model/node/node_settings_models.dart';
 import '../../../service/node/node_api_settings.dart';
 import '../../node_routes.dart';
 import '../../widget/node/embassy_error_note.dart';
-import '../../widget/node/node_devices_widgets.dart';
 import '../../widget/node/node_feedback.dart';
 import '../../widget/node/node_officers_panel.dart';
 import '../../widget/node/node_registry_settings.dart';
@@ -144,7 +143,6 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
     switch (_section) {
       case SettingsSection.model:
       case SettingsSection.data:
-      case SettingsSection.notifications:
         final snapshot = _settings?.data;
         if (snapshot == null) {
           _loadSettings();
@@ -153,7 +151,6 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
         }
       case SettingsSection.roles:
       case SettingsSection.identity:
-      case SettingsSection.devices:
         break;
     }
   }
@@ -207,10 +204,8 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
     return switch (tab) {
       SettingsSection.model => l.embassySettingsSectionLlm,
       SettingsSection.data => l.embassySettingsSectionDataClass,
-      SettingsSection.notifications => l.embassySettingsSectionNotifications,
       SettingsSection.identity => l.embassySettingsIdentity,
       SettingsSection.roles => l.embassySettingsSectionOfficers,
-      SettingsSection.devices => l.embassySettingsDevices,
     };
   }
 
@@ -309,8 +304,6 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
     final scope = NodeScope.of(context);
     final l = context.l10n;
     switch (_section) {
-      case SettingsSection.devices:
-        return NodePairedDevicesSection(api: scope.session.api);
       case SettingsSection.identity:
         final identity = _identity?.data;
         if (identity == null) return _state(_identity?.error, _loadIdentity);
@@ -341,10 +334,8 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
                 health: _modelHealth,
                 onTest: () => d.test(scope.session.api, l),
               )
-            else if (_section == SettingsSection.data)
-              NetworkSettingsForm(draft: d, enabled: _canEdit)
             else
-              NotificationSettingsForm(draft: d, enabled: _canEdit),
+              NetworkSettingsForm(draft: d, enabled: _canEdit),
           ],
         );
         // Locked text fields get the same fill as a locked dropdown.

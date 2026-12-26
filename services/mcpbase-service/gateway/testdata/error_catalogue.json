@@ -64,22 +64,6 @@
     "next_step_tr": "Düğüm, anlaşma ve imza durumunu kontrol edip tekrar deneyin."
   },
   {
-    "code": "DEVICE_MISMATCH",
-    "http_status": 403,
-    "message_en": "Submitted device_id does not match the paired device session.",
-    "next_step_en": "Retry from the paired mobile approver device or re-pair with a new QR code.",
-    "message_tr": "Gönderilen device_id eşleştirilmiş cihaz oturumuyla eşleşmiyor.",
-    "next_step_tr": "Eşleştirilmiş mobil onaylayıcı cihazdan tekrar deneyin veya yeni bir QR kodu ile yeniden eşleştirin."
-  },
-  {
-    "code": "DEVICE_REVOKED",
-    "http_status": 401,
-    "message_en": "This paired device has been revoked.",
-    "next_step_en": "Pair the device again from the Embassy dashboard using a new QR code.",
-    "message_tr": "Bu eşleştirilmiş cihazın erişimi iptal edildi.",
-    "next_step_tr": "Embassy panelinden yeni bir QR kodu ile cihazı yeniden eşleştirin."
-  },
-  {
     "code": "DRY_RUN_REQUIRED",
     "http_status": 409,
     "message_en": "The bound agent has not passed its dry run yet.",
@@ -312,14 +296,6 @@
     "next_step_tr": "Bu düğümün sahibi olarak tanımlı cüzdan adresiyle imzalayın."
   },
   {
-    "code": "PAIR_CODE_INVALID",
-    "http_status": 401,
-    "message_en": "Pairing code is invalid, expired, or already used.",
-    "next_step_en": "Generate a new QR pairing code from the Embassy dashboard.",
-    "message_tr": "Eşleştirme kodu geçersiz, süresi dolmuş veya daha önce kullanılmış.",
-    "next_step_tr": "Embassy panelinden yeni bir QR eşleştirme kodu oluşturun."
-  },
-  {
     "code": "PASSPHRASE_INCORRECT",
     "http_status": 401,
     "message_en": "The vault passphrase is incorrect.",
@@ -366,14 +342,6 @@
     "next_step_en": "Pair the peer first.",
     "message_tr": "Karşı düğüm güvenilir olarak eşleştirilmemiş.",
     "next_step_tr": "Önce karşı düğümle eşleşme (pairing) yapın."
-  },
-  {
-    "code": "PUSH_NOT_CONFIGURED",
-    "http_status": 503,
-    "message_en": "Push notifications are not configured on this node.",
-    "next_step_en": "Set EMBASSY_FCM_CREDENTIALS_FILE in the node environment and restart.",
-    "message_tr": "Bu düğümde push bildirimleri yapılandırılmamış.",
-    "next_step_tr": "Düğüm ortamında EMBASSY_FCM_CREDENTIALS_FILE değişkenini tanımlayıp yeniden başlatın."
   },
   {
     "code": "QUOTA_EXHAUSTED",

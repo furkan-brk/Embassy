@@ -6,7 +6,6 @@ import (
 	"crypto/ecdsa"
 	"encoding/hex"
 	"encoding/json"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,7 +13,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/agenttale/mcpbase-service/embassy"
 	"github.com/agenttale/mcpbase-service/gateway"
@@ -327,21 +325,8 @@ func TestDashboardExecutionModes(t *testing.T) {
 }
 
 // With the runner on, a finished run lands in the officer's approval list
-// (F-GW-04 Step 2) and the registered device gets the content-free
-// {type:"approval_pending", count} push (F-GW-10).
-func TestDashboardEdgeApprovalsAndPushFromRealRunner(t *testing.T) {
-	type push struct {
-		body  string
-		count string
-	}
-	pushes := make(chan push, 4)
-	fcm := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		raw, _ := io.ReadAll(r.Body)
-		pushes <- push{body: string(raw), count: r.Header.Get("X-Embassy-Pending-Count")}
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer fcm.Close()
-
+// (F-GW-04 Step 2) without any other step.
+func TestDashboardEdgeApprovalsFromRealRunner(t *testing.T) {
 	priv, err := crypto.GenerateKey()
 	if err != nil {
 		t.Fatal(err)
@@ -350,8 +335,6 @@ func TestDashboardEdgeApprovalsAndPushFromRealRunner(t *testing.T) {
 	t.Setenv("EMBASSY_NODE_ADDR", testNodeAddr)
 	t.Setenv("EMBASSY_JWT_SECRET", strings.Repeat("k", minJWTSecretBytes))
 	t.Setenv("EMBASSY_OFFICER_WALLETS", wallet)
-	t.Setenv("EMBASSY_FCM_ENDPOINT", fcm.URL)
-	t.Setenv("EMBASSY_FCM_SERVER_KEY", "test-server-key")
 
 	node, err := newNodeAPI()
 	if err != nil {
@@ -386,32 +369,10 @@ func TestDashboardEdgeApprovalsAndPushFromRealRunner(t *testing.T) {
 	if rec := postJSON(t, h, "/api/v1/outbox/test/retry", nil, token); rec.Code != http.StatusForbidden {
 		t.Fatalf("retry as officer = %d, want 403", rec.Code)
 	}
-	if rec := postJSON(t, h, "/api/v1/devices/register", map[string]string{"device_id": "phone-1", "fcm_token": "tok-1"}, token); rec.Code != http.StatusOK {
-		t.Fatalf("register device = %d: %s", rec.Code, rec.Body)
-	}
 
 	report, err := runner.RunAssignment(ctx, embassy.Assignment{ID: 1, Prompt: "p"})
 	if err != nil {
 		t.Fatalf("RunAssignment: %v", err)
-	}
-
-	select {
-	case p := <-pushes:
-		if p.count != "1" {
-			t.Fatalf("pending count header = %q, want 1", p.count)
-		}
-		var body map[string]any
-		if err := json.Unmarshal([]byte(p.body), &body); err != nil {
-			t.Fatalf("push body not JSON: %q", p.body)
-		}
-		if len(body) != 2 || body["type"] != "approval_pending" || body["count"] != float64(1) {
-			t.Fatalf("push body = %v, want exactly {type: approval_pending, count: 1}", body)
-		}
-		if strings.Contains(p.body, report.UID) {
-			t.Fatal("push leaked the report id")
-		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("no approval push was sent")
 	}
 
 	rec := get(t, h, "/api/v1/approvals", token)

@@ -142,7 +142,7 @@ func (n *nodeAPI) agreementFacts(ctx context.Context, id string) (embassy.Agreem
 	return embassy.AgreementFacts{TemplateHash: v.TemplateHash, MaxBytes: v.Conditions.MaxBytes}, nil
 }
 
-// tamperAlarm records TAMPER_DETECTED and sends the content-free alarm push.
+// tamperAlarm records TAMPER_DETECTED; the blocked delivery notifies the panel.
 func (n *nodeAPI) tamperAlarm(ctx context.Context, uid string, cause error) {
 	msg := ""
 	if cause != nil {
@@ -153,28 +153,6 @@ func (n *nodeAPI) tamperAlarm(ctx context.Context, uid string, cause error) {
 			PayloadRefs: map[string]string{"report_uid": uid, "reason": msg}})
 	}
 	log.Printf("embassy: TAMPER_DETECTED report %s: %s", uid, msg)
-	if n.push != nil {
-		if _, err := n.push.NotifyHealthAlarm(context.Background(), 1); err != nil {
-			log.Printf("embassy: tamper alarm push: %v", err)
-		}
-	}
-}
-
-// healthPush is the HealthMonitor push sink: a firing alarm sends
-// {type:"health_alarm", count:<open alarms>} (F-GW-10).
-func (n *nodeAPI) healthPush(open func() int) gateway.PushAlertSink {
-	return gateway.PushAlertSinkFunc(func(ctx context.Context, _ string, _ gateway.HealthStatus, state string) {
-		if state != "firing" || n.push == nil {
-			return
-		}
-		c := open()
-		if c < 1 {
-			c = 1
-		}
-		if _, err := n.push.NotifyHealthAlarm(ctx, c); err != nil {
-			log.Printf("embassy: health alarm push: %v", err)
-		}
-	})
 }
 
 // wireDelivery attaches the pre-delivery check, the tamper alarm and the
@@ -199,15 +177,7 @@ func (n *nodeAPI) wireDelivery(ctx context.Context, d *embassy.Deliverer, r *emb
 			PayloadRefs: map[string]string{"report_uid": uid, "status": string(state)}})
 	}
 	r.OnTamper = func(ctx context.Context, uid string) { n.tamperAlarm(ctx, uid, embassy.ErrTamper) }
-	remind := func(ctx context.Context, pending int) {
-		if n.push == nil {
-			return
-		}
-		if _, err := n.push.NotifyApprovalPending(ctx, "", pending); err != nil {
-			log.Printf("embassy: approval reminder push: %v", err)
-		}
-	}
-	go r.ApprovalLoop(ctx, time.Minute, n.reportFed, n.agreementOpen, remind)
+	go r.ApprovalLoop(ctx, time.Minute, n.reportFed, n.agreementOpen)
 }
 
 // runnerDecider binds the runner's Officer decision flow to the federation

@@ -1269,6 +1269,7 @@
   "embassyEventReportValidated": "Rapor doğrulandı",
   "embassyEventValidationFailed": "Doğrulama başarısız oldu",
   "embassyEventReportPending": "Rapor onay bekliyor",
+  "embassyEventApprovalReminder": "Onay hatırlatması",
   "embassyEventReportVoided": "Rapor geçersiz kılındı",
   "embassyEventReportAnchored": "Rapor zincire kaydedildi",
   "embassyEventDeliveryAttempt": "Teslimat denendi",
@@ -1306,23 +1307,12 @@
   "embassyEventJobRejected": "İş reddedildi",
   "embassyEventJobCompleted": "İş tamamlandı",
   "embassyEventStatusMessageSent": "Durum iletisi gönderildi",
-  "embassyEventDevicePairCodeCreated": "Cihaz eşleştirme kodu oluşturuldu",
-  "embassyEventDevicePaired": "Cihaz eşleştirildi",
-  "embassyEventDeviceRegistered": "Cihaz kaydedildi",
-  "embassyEventDeviceRevoked": "Cihaz yetkisi kaldırıldı",
   "embassyApprovedTotal": "Onaylanan rapor sayısı · {count}",
   "embassyRejectedTotal": "Reddedilen rapor sayısı · {count}",
   "embassyOfficerInbox": "Karşı düğümün araç isteğine, araç çalışmadan önce Yetkili karar verir.",
   "embassyOperatorInbox": "Bekleyen işleri inceleyin ve Politikalar sekmesinde eşlere göre kuralları belirleyin.",
   "embassyPolicySaved": "Kural kaydedildi.",
   "embassyPolicyDeleted": "Kural silindi.",
-  "embassyQrRemaining": "Tek kullanımlık · Kalan süre {time}",
-  "embassyQrExpired": "Kodun süresi doldu. Yeni kod oluşturun.",
-  "embassyRevokeFailed": "Düğüm cihaz iptalini doğrulamadı. Yalnızca bu telefondan çıkarsanız cihaz düğümde kayıtlı kalabilir. İptali web panelinden tamamlayabilirsiniz.",
-  "embassyLocalOnly": "Yalnızca bu telefondan çık",
-  "embassyLocalCleared": "Yerel oturum kapatıldı. Cihaz iptali doğrulanmadı. Web panelinden cihazı kontrol edin.",
-  "embassyUnpaired": "Cihaz düğümden kaldırıldı ve yerel oturum kapatıldı.",
-  "embassyCancelRejection": "Retten vazgeç",
   "embassyNodeNavApprovals": "Rapor onayları",
   "embassyRunStateAnchoring": "Zincire yazılıyor",
   "embassyRunStateVoid": "Geçersiz",
@@ -1916,7 +1906,6 @@
   "embassyLjDirectionIn": "Gelen",
   "embassyNodeNavSettings": "Ayarlar",
   "embassySettingsIdentity": "Düğüm kimliği",
-  "embassySettingsDevices": "Bağlı cihazlar",
   "embassySettingsCritical": "Anahtar ve kayıt işlemleri",
   "embassySettingsCurrent": "Şu anda etkin",
   "embassySettingsChange": "Değiştir",
@@ -1976,14 +1965,6 @@
   "embassySettingsCidrsLabel": "İzinli ağlar (CIDR)",
   "embassySettingsCidrsHelper": "Her satıra bir ağ aralığı girin. Örneğin 10.0.0.0/8.",
   "embassySettingsCidrsInvalid": "Geçersiz CIDR öneki: {cidr}",
-  "embassySettingsSectionNotifications": "Bildirimler",
-  "embassySettingsNotificationsDesc": "Bildirimler, rapor içeriği göndermeden bekleyen onay ve sağlık alarmlarını Yetkililere iletir.",
-  "embassySettingsPushLabel": "Anlık bildirimler",
-  "embassySettingsPushDesc": "Rapor içeriği paylaşmadan onay ve durum uyarıları gönderin.",
-  "embassySettingsEmailLabel": "E-posta bildirimleri",
-  "embassySettingsEmailDescOutOfScope": "Bu PoC düğüm kapsamında devre dışıdır — rapor bilgilerinin SMTP üzerinden geçmemesi için verisiz push kullanılır.",
-  "embassySettingsEmailDescSupported": "Dağıtım SMTP yapılandırmasıyla yönetilir.",
-  "embassySettingsEmailOutOfScope": "Kapsam dışı",
   "embassySettingsEmailEnabled": "Etkin",
   "embassySettingsEmailDisabled": "Kapalı",
   "embassySettingsSectionOfficers": "Yetkiler",
@@ -2245,182 +2226,6 @@
       }
     }
   },
-  "embassyMobAppTitle": "Embassy Onaylayıcı",
-  "embassyMobEyebrow": "MOBİL ONAYLAYICI",
-  "embassyMobPairTitle": "Embassy düğümüyle eşleştir",
-  "embassyMobPairLede": "Embassy panelinde oluşturulan tek kullanımlık QR kodu tarayın. Telefona yalnızca onay özeti ve özet değeri (hash) gelir; ham rapor içeriği düğümde kalır.",
-  "embassyMobScanQr": "QR kodu tara",
-  "embassyMobCloseScanner": "Kamerayı kapat",
-  "embassyMobScannerHint": "Embassy panelindeki QR kodu çerçevenin içine hizalayın.",
-  "embassyMobScannerUnavailable": "Bu cihazda kamera QR tarayıcısı kullanılamıyor. Eşleştirme bağlantısını aşağıya yapıştırın.",
-  "embassyMobManualLabel": "Eşleştirme QR bağlantısı",
-  "embassyMobManualHint": "embassy://pair?v=1&url=https://...",
-  "embassyMobManualHelper": "5 dakika geçerlidir ve tek kullanımlıktır. Düğüm adresini ve TLS sertifika SHA-256 parmak izini içerir.",
-  "embassyMobParseUri": "QR verisini doğrula",
-  "embassyMobDeviceNameLabel": "Cihaz adı",
-  "embassyMobDeviceNameHint": "Android Onaylayıcı",
-  "embassyMobPreviewTitle": "Düğümü ve sertifika parmak izini onayla",
-  "embassyMobNodeUrlLabel": "Düğüm URL",
-  "embassyMobNodeAddrLabel": "Düğüm adresi",
-  "embassyMobCertPinLabel": "TLS sertifika SHA-256",
-  "embassyMobCertPinned": "Sertifika pinlendi",
-  "embassyMobCertUnpinned": "TLS pini yok (yerel geliştirme)",
-  "embassyMobCodeExpires": "Kod son geçerlilik: {time}",
-  "@embassyMobCodeExpires": {
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
-  "embassyMobPairAction": "Bu cihazı eşleştir",
-  "embassyMobPairing": "Cihaz eşleştiriliyor…",
-  "embassyMobClearPreview": "Başka kod tara",
-  "embassyMobErrInvalidQr": "Geçerli bir Embassy eşleştirme QR verisi okunamadı.",
-  "embassyMobErrExpiredQr": "Bu eşleştirme QR kodunun süresi doldu. Embassy panelinden yeni bir kod oluşturun.",
-  "embassyMobErrDeviceRevokedBanner": "Bu cihazın erişimi Embassy düğümünden iptal edildi. Onaylara devam etmek için yeni bir QR kodu ile yeniden eşleştirin.",
-  "embassyMobErrSessionExpiredBanner": "Mobil oturum süresi doldu. Embassy panelinden yeni bir QR kodu ile yeniden eşleştirin.",
-  "embassyMobDeviceInfoTitle": "Eşleştirilmiş cihaz",
-  "embassyMobDeviceIdLabel": "Cihaz kimliği (device_id)",
-  "embassyMobOfficerWalletLabel": "Yetkili cüzdanı",
-  "embassyMobUnpairAction": "Cihazı iptal et ve eşleştirmeyi kaldır",
-  "embassyMobUnpairConfirmTitle": "Bu mobil cihaz iptal edilsin mi?",
-  "embassyMobUnpairConfirmBody": "{deviceId} cihazı Embassy düğümünden kaldırılır, push bildirimleri durur ve yerel oturum temizlenir.",
-  "@embassyMobUnpairConfirmBody": {
-    "placeholders": {
-      "deviceId": {
-        "type": "String"
-      }
-    }
-  },
-  "embassyMobApprovalOnlyNote": "Mobil Onaylayıcı yalnızca bekleyen onayları ve özet verilerini gösterir. Ham rapor içeriği Embassy düğümünde kalır.",
-  "embassyMobReviewTitle": "Onay özeti",
-  "embassyMobReviewHashOnlyNote": "Gizlilik önceliği gereği tam rapor içeriği mobile indirilmez. Doğrulama rozetlerini ve rapor hash değerini aşağıdan inceleyin.",
-  "embassyMobReviewBack": "Kuyruğa dön",
-  "embassyMobReviewWalletSignHint": "Mobil WalletConnect imzalama akışı F-MOB-03 kapsamında eklenecek. Şimdilik imzalama için Embassy web panelini kullanın.",
-  "embassyDevicesPairButton": "Mobil cihaz eşleştir",
-  "embassyDevicesDialogTitle": "Android Onaylayıcı Eşleştir",
-  "embassyDevicesDialogLede": "Bu tek kullanımlık QR kodu 5 dakika içinde Embassy Onaylayıcı Android uygulamasından tarayın. Düğümün TLS sertifika parmak izi gömülüdür ve pinlenir.",
-  "embassyDevicesGenerateNew": "Yeni QR oluştur",
-  "embassyDevicesCopyUri": "QR bağlantısını kopyala",
-  "embassyDevicesCopied": "Eşleştirme bağlantısı kopyalandı",
-  "embassyDevicesExpiresIn": "Tek kullanımlık · {minutes} dk geçerli",
-  "@embassyDevicesExpiresIn": {
-    "placeholders": {
-      "minutes": {
-        "type": "int"
-      }
-    }
-  },
-  "embassyDevicesSectionTitle": "Eşleştirilmiş mobil cihazlar",
-  "embassyDevicesSectionDesc": "Bu düğüme kayıtlı Android onaylayıcı cihazlar. Bir cihaz iptal edildiğinde oturumu anında geçersiz olur ve içeriksiz push bildirimleri durur.",
-  "embassyDevicesEmpty": "Henüz eşleştirilmiş mobil onaylayıcı cihaz yok.",
-  "embassyDevicesStatusActive": "Aktif",
-  "embassyDevicesStatusRevoked": "İptal edildi",
-  "embassyDevicesRevokeAction": "İptal et",
-  "embassyDevicesRevokeConfirmTitle": "Eşleştirilmiş cihaz iptal edilsin mi?",
-  "embassyDevicesRevokeConfirmBody": "{deviceId} cihazının bu düğüme erişimi anında kesilir ve onay bildirimleri durdurulur.",
-  "@embassyDevicesRevokeConfirmBody": {
-    "placeholders": {
-      "deviceId": {
-        "type": "String"
-      }
-    }
-  },
-  "embassyDevicesRevokedSuccess": "Cihaz iptal edildi",
-  "embassyDevicesActiveCount": "{count} aktif",
-  "@embassyDevicesActiveCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "embassyDevicesTestPushAction": "Test bildirimi",
-  "embassyDevicesTestPushSent": "İçeriksiz test bildirimi gönderildi ({count} onay sinyali).",
-  "@embassyDevicesTestPushSent": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "embassyMobPushTitle": "Embassy Onaylayıcı",
-  "embassyMobPushApprovalPending": "{count} rapor onay bekliyor",
-  "@embassyMobPushApprovalPending": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "embassyMobPushHealthAlarm": "{count} düğüm sağlık uyarısı",
-  "@embassyMobPushHealthAlarm": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "embassyMobPushStatusLabel": "Push bildirimleri",
-  "embassyMobPushActiveFcm": "FCM aktif (içeriksiz)",
-  "embassyMobPushNoPlayServices": "Google Play Services yok · canlı SSE aktif",
-  "embassyMobPushPermissionDenied": "Bildirim izni kapalı · canlı SSE aktif",
-  "embassyMobPushNotConfigured": "Push yapılandırılmadı · canlı SSE aktif",
-  "embassyMobPushNoGmsBanner": "Bu cihazda Google Play Services bulunmuyor. İçeriksiz FCM push devre dışı; onaylar pinli TLS SSE ve yenileme ile canlı kalır.",
-  "embassyMobLockTitle": "Embassy Onaylayıcı kilitli",
-  "embassyMobLockSubtitle": "Bekleyen onaylara erişmek için biyometrik doğrulama veya cihaz PIN'i ile kilidi açın.",
-  "embassyMobLockReason": "Bekleyen düğüm onaylarını görüntülemek için Embassy Onaylayıcı kilidini açın",
-  "embassyMobLockUnlockCta": "Biyometrik veya PIN ile aç",
-  "embassyMobLockAuthenticating": "Kimlik doğrulanıyor…",
-  "embassyMobLockFailed": "Doğrulama başarısız oldu. Biyometriyi tekrar deneyin veya cihaz PIN'ini kullanın.",
-  "embassyMobLockCancelled": "Kilit açma iptal edildi. Onayları açmak için kimlik doğrulaması zorunludur.",
-  "embassyMobLockLockedOut": "Biyometrik doğrulama geçici olarak kilitlendi. Cihaz PIN'ini kullanın veya biraz bekleyin.",
-  "embassyMobLockUnavailable": "Bu cihazda ekran kilidi veya biyometrik güvenlik tanımlı değil. Android Ayarları'ndan cihaz PIN'i veya parmak izi etkinleştirip tekrar deneyin.",
-  "embassyMobLockRecheckCta": "Tekrar kontrol et ve aç",
-  "embassyMobLockNowAction": "Uygulamayı kilitle",
-  "embassyMobApproveAndSign": "Onayla ve İmzala",
-  "embassyMobRejectAndSign": "Reddet",
-  "embassyMobRejectReasonLabel": "Ret gerekçesi",
-  "embassyMobRejectReasonHint": "Bu raporun neden reddedildiğini kısaca yazın",
-  "embassyMobRejectReasonRequired": "İmzalamadan önce ret gerekçesi girin.",
-  "embassyMobTemplateLabel": "Şablon ve biçim",
-  "embassyMobHashReadyBadge": "Rapor hash'i düğümde doğrulandı",
-  "embassyMobPrivacyBadge": "Ham içerik düğümde kalır",
-  "embassyMobWalletConnectReady": "WalletConnect v2 hazır",
-  "embassyMobWalletConnectConnected": "Cüzdan bağlı · {address}",
-  "@embassyMobWalletConnectConnected": {
-    "placeholders": {
-      "address": {
-        "type": "String"
-      }
-    }
-  },
-  "embassyMobWalletConnectNotConfigured": "Bu derlemede WalletConnect (Reown) proje kimliği tanımlı değil. Onay imzalamak için Embassy web panelini kullanın.",
-  "embassyMobDecisionSigned": "Karar {deviceId} cihazıyla imzalandı. Düğüm rapor hash'ini zincire yazıyor.",
-  "@embassyMobDecisionSigned": {
-    "placeholders": {
-      "deviceId": {
-        "type": "String"
-      }
-    }
-  },
-  "embassyMobDecisionRejected": "Rapor reddedildi ve {deviceId} cihazıyla imzalandı.",
-  "@embassyMobDecisionRejected": {
-    "placeholders": {
-      "deviceId": {
-        "type": "String"
-      }
-    }
-  },
-  "embassyMobAlreadyDecided": "Bu rapor artık onay beklemiyor ({state}).",
-  "@embassyMobAlreadyDecided": {
-    "placeholders": {
-      "state": {
-        "type": "String"
-      }
-    }
-  },
   "workspaceAccessTitle": "Çalışma alanı seç",
   "workspaceAccessRetry": "Tekrar dene",
   "workspaceAccessUnavailable": "Çalışma alanı erişimi yüklenemedi.",
@@ -2670,6 +2475,7 @@
   "dungeonMasterSwap": "Değiştir",
   "dungeonMasterTitle": "Dungeon Master",
   "embassyNotificationsAReportAwaitsYourApproval": "Bir rapor onayını bekliyor",
+  "embassyNotificationsReportStillWaiting": "Bir rapor hâlâ onayınızı bekliyor",
   "embassyNotificationsOpenItToSign": "İmzalamak için aç.",
   "embassyNotificationsDeliveryStopped": "Teslimat durduruldu",
   "embassyNotificationsHashMismatch": "Rapor içeriği onaylanan özetle uyuşmuyor.",
@@ -3059,9 +2865,6 @@
   "embassyChatActionsUpdateNode": "Düğüm kaydını güncelle",
   "embassyChatActionsRotateKey": "Anahtarı yenile",
   "embassyChatActionsDeregister": "Düğüm kaydını sil",
-  "embassyChatActionsPairDevice": "Cihaz eşleştir",
-  "embassyChatActionsRevokeDevice": "Cihazı kaldır",
-  "embassyChatActionsTestPush": "Test bildirimi gönder",
   "embassyChatEditorHealth": "Düğüm sağlığı",
   "embassyChatEditorIdentity": "Düğüm kimliği",
   "embassyChatEditorOverview": "Genel bakış",
@@ -3183,10 +2986,6 @@
   "embassyErrorConflictNext": "Kaydı yenileyip tekrar deneyin.",
   "embassyErrorContractRevert": "Akıllı kontrat bu işlemi reddetti.",
   "embassyErrorContractRevertNext": "Düğüm, anlaşma ve imza durumunu kontrol edip tekrar deneyin.",
-  "embassyErrorDeviceMismatch": "Gönderilen device_id eşleştirilmiş cihaz oturumuyla eşleşmiyor.",
-  "embassyErrorDeviceMismatchNext": "Eşleştirilmiş mobil onaylayıcı cihazdan tekrar deneyin veya yeni bir QR kodu ile yeniden eşleştirin.",
-  "embassyErrorDeviceRevoked": "Bu eşleştirilmiş cihazın erişimi iptal edildi.",
-  "embassyErrorDeviceRevokedNext": "Embassy panelinden yeni bir QR kodu ile cihazı yeniden eşleştirin.",
   "embassyErrorDryRunRequired": "Bağlanan ajan deneme çalıştırmasını henüz geçmedi.",
   "embassyErrorDryRunRequiredNext": "Deneme çalıştırmasını başlatın, bildirdiklerini düzeltip sonra zamanlayın.",
   "embassyErrorForbidden": "Bu işlem için yetkiniz yok.",
@@ -3245,8 +3044,6 @@
   "embassyErrorOfficerPendingChainNext": "OfficerSet işleminin zincirde kesinleşmesini bekleyin.",
   "embassyErrorOwnerMismatch": "Sahip imzası bu düğüme bağlı sahip adresiyle eşleşmiyor.",
   "embassyErrorOwnerMismatchNext": "Bu düğümün sahibi olarak tanımlı cüzdan adresiyle imzalayın.",
-  "embassyErrorPairCodeInvalid": "Eşleştirme kodu geçersiz, süresi dolmuş veya daha önce kullanılmış.",
-  "embassyErrorPairCodeInvalidNext": "Embassy panelinden yeni bir QR eşleştirme kodu oluşturun.",
   "embassyErrorPassphraseIncorrect": "Kasa parolası yanlış.",
   "embassyErrorPassphraseIncorrectNext": "Düğüm kurulumunda belirlediğiniz parolayı girin.",
   "embassyErrorPassphraseTooShort": "Kasa parolası en az 12 karakter olmalıdır.",
@@ -3259,8 +3056,6 @@
   "embassyErrorPeerReplayNext": "İsteği yeni bir nonce ile tekrar gönderin.",
   "embassyErrorPeerUntrusted": "Karşı düğüm güvenilir olarak eşleştirilmemiş.",
   "embassyErrorPeerUntrustedNext": "Önce karşı düğümle eşleşme (pairing) yapın.",
-  "embassyErrorPushNotConfigured": "Bu düğümde push bildirimleri yapılandırılmamış.",
-  "embassyErrorPushNotConfiguredNext": "Düğüm ortamında EMBASSY_FCM_CREDENTIALS_FILE değişkenini tanımlayıp yeniden başlatın.",
   "embassyErrorQuotaExhausted": "Maksimum çalıştırma sayısına ulaşıldı.",
   "embassyErrorQuotaExhaustedNext": "Yeni bir anlaşma önerin.",
   "embassyErrorRateLimited": "Bu IP adresi için istek hız sınırı aşıldı.",

@@ -8449,32 +8449,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterTodayGreeting(String part, String name) {
-    String _temp0 = intl.Intl.selectLogic(part, {
-      'morning': 'Good morning',
-      'day': 'Good afternoon',
-      'evening': 'Good evening',
-      'other': 'Hello',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      part,
+      {
+        'morning': 'Good morning',
+        'day': 'Good afternoon',
+        'evening': 'Good evening',
+        'other': 'Hello',
+      },
+    );
     return '$_temp0, $name';
   }
 
   @override
   String finterTodayGreetingAnon(String part) {
-    String _temp0 = intl.Intl.selectLogic(part, {
-      'morning': 'Good morning',
-      'day': 'Good afternoon',
-      'evening': 'Good evening',
-      'other': 'Hello',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      part,
+      {
+        'morning': 'Good morning',
+        'day': 'Good afternoon',
+        'evening': 'Good evening',
+        'other': 'Hello',
+      },
+    );
     return '$_temp0';
   }
 
   @override
   String finterTodayLedeReceipts(
-    String receipts,
-    int decisions,
-    String decisionsWord,
-  ) {
+      String receipts, int decisions, String decisionsWord) {
     String _temp0 = intl.Intl.pluralLogic(
       decisions,
       locale: localeName,
@@ -8497,18 +8500,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterTodayCountWord(String count) {
-    String _temp0 = intl.Intl.selectLogic(count, {
-      '1': 'one',
-      '2': 'two',
-      '3': 'three',
-      '4': 'four',
-      '5': 'five',
-      '6': 'six',
-      '7': 'seven',
-      '8': 'eight',
-      '9': 'nine',
-      'other': '$count',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      count,
+      {
+        '1': 'one',
+        '2': 'two',
+        '3': 'three',
+        '4': 'four',
+        '5': 'five',
+        '6': 'six',
+        '7': 'seven',
+        '8': 'eight',
+        '9': 'nine',
+        'other': '$count',
+      },
+    );
     return '$_temp0';
   }
 
@@ -8599,11 +8605,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterCustomersRowAria(
-    String alias,
-    String segment,
-    int visits,
-    String last,
-  ) {
+      String alias, String segment, int visits, String last) {
     String _temp0 = intl.Intl.pluralLogic(
       visits,
       locale: localeName,
@@ -8814,11 +8816,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterSalesSpanCross(
-    int from,
-    String fromMonth,
-    int to,
-    String toMonth,
-  ) {
+      int from, String fromMonth, int to, String toMonth) {
     return '$fromMonth $from – $toMonth $to';
   }
 
@@ -9184,29 +9182,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterFamily(String family) {
-    String _temp0 = intl.Intl.selectLogic(family, {
-      'win_back': 'Win back',
-      'second_visit': 'Second visit',
-      'vip_thanks': 'Thank-you',
-      'quiet_hour': 'Quiet hour',
-      'second_item': 'Second item',
-      'slow_product': 'Slow product',
-      'bundle': 'Bundle',
-      'habit_shift': 'Habit shift',
-      'early_leave': 'Early leave',
-      'order_cut': 'Order cut',
-      'other': 'Campaign',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      family,
+      {
+        'win_back': 'Win back',
+        'second_visit': 'Second visit',
+        'vip_thanks': 'Thank-you',
+        'quiet_hour': 'Quiet hour',
+        'second_item': 'Second item',
+        'slow_product': 'Slow product',
+        'bundle': 'Bundle',
+        'habit_shift': 'Habit shift',
+        'early_leave': 'Early leave',
+        'order_cut': 'Order cut',
+        'other': 'Campaign',
+      },
+    );
     return '$_temp0';
   }
 
   @override
   String finterChannel(String channel) {
-    String _temp0 = intl.Intl.selectLogic(channel, {
-      'sms': 'SMS',
-      'wa': 'WhatsApp',
-      'other': 'At the till',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      channel,
+      {
+        'sms': 'SMS',
+        'wa': 'WhatsApp',
+        'other': 'At the till',
+      },
+    );
     return '$_temp0';
   }
 
@@ -9300,11 +9304,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterCampaignsLift(
-    String points,
-    String low,
-    String high,
-    String extra,
-  ) {
+      String points, String low, String high, String extra) {
     return '$points points more than the control group (range $low to $high); extra revenue $extra.';
   }
 
@@ -9423,22 +9423,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterConsentPurpose(String purpose) {
-    String _temp0 = intl.Intl.selectLogic(purpose, {
-      'profiling': 'Profile and offers',
-      'marketing_sms': 'SMS messages',
-      'marketing_wa': 'WhatsApp messages',
-      'other': '$purpose',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      purpose,
+      {
+        'profiling': 'Profile and offers',
+        'marketing_sms': 'SMS messages',
+        'marketing_wa': 'WhatsApp messages',
+        'other': '$purpose',
+      },
+    );
     return '$_temp0';
   }
 
   @override
   String finterConsentState(String state) {
-    String _temp0 = intl.Intl.selectLogic(state, {
-      'granted': 'Given',
-      'withdrawn': 'Withdrawn',
-      'other': 'None',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      state,
+      {
+        'granted': 'Given',
+        'withdrawn': 'Withdrawn',
+        'other': 'None',
+      },
+    );
     return '$_temp0';
   }
 
@@ -9450,13 +9456,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterActivityKind(String kind) {
-    String _temp0 = intl.Intl.selectLogic(kind, {
-      'note': 'Note',
-      'campaign': 'Campaign',
-      'coupon_used': 'Coupon used',
-      'consent': 'Consent',
-      'other': '$kind',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      kind,
+      {
+        'note': 'Note',
+        'campaign': 'Campaign',
+        'coupon_used': 'Coupon used',
+        'consent': 'Consent',
+        'other': '$kind',
+      },
+    );
     return '$_temp0';
   }
 
@@ -10886,9 +10895,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String embassyToolSizeKb(double size) {
     final intl.NumberFormat sizeNumberFormat =
         intl.NumberFormat.decimalPatternDigits(
-          locale: localeName,
-          decimalDigits: 1,
-        );
+            locale: localeName, decimalDigits: 1);
     final String sizeString = sizeNumberFormat.format(size);
 
     return '$sizeString KB';
@@ -11631,6 +11638,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get embassyEventReportPending => 'Report awaiting approval';
 
   @override
+  String get embassyEventApprovalReminder => 'Approval reminder';
+
+  @override
   String get embassyEventReportVoided => 'Report voided';
 
   @override
@@ -11743,18 +11753,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get embassyEventStatusMessageSent => 'Status message sent';
 
   @override
-  String get embassyEventDevicePairCodeCreated => 'Device pairing code created';
-
-  @override
-  String get embassyEventDevicePaired => 'Device paired';
-
-  @override
-  String get embassyEventDeviceRegistered => 'Device registered';
-
-  @override
-  String get embassyEventDeviceRevoked => 'Device access revoked';
-
-  @override
   String embassyApprovedTotal(int count) {
     return 'Approved reports · $count';
   }
@@ -11777,31 +11775,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get embassyPolicyDeleted => 'Rule deleted.';
-
-  @override
-  String embassyQrRemaining(String time) {
-    return 'Single use · $time remaining';
-  }
-
-  @override
-  String get embassyQrExpired => 'Code expired. Generate a new code.';
-
-  @override
-  String get embassyRevokeFailed =>
-      'The node did not confirm revocation. If you sign out locally, this device may remain registered. You can revoke it in the web panel.';
-
-  @override
-  String get embassyLocalOnly => 'Sign out on this phone only';
-
-  @override
-  String get embassyLocalCleared =>
-      'Signed out locally. Revocation was not confirmed. Check the device in the web panel.';
-
-  @override
-  String get embassyUnpaired => 'Device revoked and signed out locally.';
-
-  @override
-  String get embassyCancelRejection => 'Cancel rejection';
 
   @override
   String get embassyNodeNavApprovals => 'Report approvals';
@@ -11887,11 +11860,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String embassyAppContentMeta(
-    String format,
-    int bytes,
-    int page,
-    int totalPages,
-  ) {
+      String format, int bytes, int page, int totalPages) {
     return '$format · $bytes B · page $page / $totalPages';
   }
 
@@ -11900,11 +11869,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String embassyAppCoverageSummary(
-    String name,
-    int version,
-    int covered,
-    int expected,
-  ) {
+      String name, int version, int covered, int expected) {
     return '$name v$version · $covered / $expected fields covered';
   }
 
@@ -12071,11 +12036,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String embassyOutboxSummary(
-    int pending,
-    int delivering,
-    int delivered,
-    int dead,
-  ) {
+      int pending, int delivering, int delivered, int dead) {
     return 'Pending $pending · Delivering $delivering · Delivered $delivered · Dead $dead';
   }
 
@@ -12349,10 +12310,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String embassyAuditChainMismatch(
-    String chainHead,
-    int idx,
-    String anchorHead,
-  ) {
+      String chainHead, int idx, String anchorHead) {
     return 'The local log does not match the on-chain record (on chain: $chainHead, local #$idx: $anchorHead).';
   }
 
@@ -12486,9 +12444,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get embassySettingsIdentity => 'Node identity';
-
-  @override
-  String get embassySettingsDevices => 'Paired devices';
 
   @override
   String get embassySettingsCritical => 'Key and registration actions';
@@ -12698,34 +12653,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String embassySettingsCidrsInvalid(String cidr) {
     return 'Invalid CIDR prefix: $cidr';
   }
-
-  @override
-  String get embassySettingsSectionNotifications => 'Notifications';
-
-  @override
-  String get embassySettingsNotificationsDesc =>
-      'Signals notify Officers of pending approvals and health alarms without sending report content.';
-
-  @override
-  String get embassySettingsPushLabel => 'Push notifications';
-
-  @override
-  String get embassySettingsPushDesc =>
-      'Send approval and health alerts without report content.';
-
-  @override
-  String get embassySettingsEmailLabel => 'Email notifications';
-
-  @override
-  String get embassySettingsEmailDescOutOfScope =>
-      'Not included in this PoC node scope — zero-data push is used so report details never traverse SMTP.';
-
-  @override
-  String get embassySettingsEmailDescSupported =>
-      'Managed by deployment SMTP configuration.';
-
-  @override
-  String get embassySettingsEmailOutOfScope => 'Out of scope';
 
   @override
   String get embassySettingsEmailEnabled => 'Enabled';
@@ -13336,344 +13263,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get embassyMobAppTitle => 'Embassy Approver';
-
-  @override
-  String get embassyMobEyebrow => 'MOBILE APPROVER';
-
-  @override
-  String get embassyMobPairTitle => 'Pair with your Embassy node';
-
-  @override
-  String get embassyMobPairLede =>
-      'Scan the single-use QR code generated in the Embassy dashboard. Only approval summaries and hashes reach this phone; raw report payloads stay on the node.';
-
-  @override
-  String get embassyMobScanQr => 'Scan QR code';
-
-  @override
-  String get embassyMobCloseScanner => 'Close camera';
-
-  @override
-  String get embassyMobScannerHint =>
-      'Align the QR code from the Embassy dashboard inside the frame.';
-
-  @override
-  String get embassyMobScannerUnavailable =>
-      'Camera QR scanner is unavailable on this device. Paste the pairing URI below.';
-
-  @override
-  String get embassyMobManualLabel => 'Pairing QR URI';
-
-  @override
-  String get embassyMobManualHint => 'embassy://pair?v=1&url=https://...';
-
-  @override
-  String get embassyMobManualHelper =>
-      'Valid for 5 minutes and single-use. Includes the node URL and TLS certificate SHA-256 fingerprint.';
-
-  @override
-  String get embassyMobParseUri => 'Inspect QR payload';
-
-  @override
-  String get embassyMobDeviceNameLabel => 'Device label';
-
-  @override
-  String get embassyMobDeviceNameHint => 'Android Approver';
-
-  @override
-  String get embassyMobPreviewTitle => 'Confirm node & certificate pin';
-
-  @override
-  String get embassyMobNodeUrlLabel => 'Node URL';
-
-  @override
-  String get embassyMobNodeAddrLabel => 'Node address';
-
-  @override
-  String get embassyMobCertPinLabel => 'TLS certificate SHA-256';
-
-  @override
-  String get embassyMobCertPinned => 'Certificate pinned';
-
-  @override
-  String get embassyMobCertUnpinned => 'No TLS pin (local dev)';
-
-  @override
-  String embassyMobCodeExpires(String time) {
-    return 'Code expires at $time';
-  }
-
-  @override
-  String get embassyMobPairAction => 'Pair this device';
-
-  @override
-  String get embassyMobPairing => 'Pairing device…';
-
-  @override
-  String get embassyMobClearPreview => 'Scan another';
-
-  @override
-  String get embassyMobErrInvalidQr =>
-      'Could not read a valid Embassy pairing QR payload.';
-
-  @override
-  String get embassyMobErrExpiredQr =>
-      'This pairing QR code has expired. Generate a new code in the Embassy dashboard.';
-
-  @override
-  String get embassyMobErrDeviceRevokedBanner =>
-      'This device was revoked from the Embassy node. Pair it again with a fresh QR code to resume approvals.';
-
-  @override
-  String get embassyMobErrSessionExpiredBanner =>
-      'Mobile session expired. Pair again with a fresh QR code from the Embassy dashboard.';
-
-  @override
-  String get embassyMobDeviceInfoTitle => 'Paired device';
-
-  @override
-  String get embassyMobDeviceIdLabel => 'Device ID';
-
-  @override
-  String get embassyMobOfficerWalletLabel => 'Officer wallet';
-
-  @override
-  String get embassyMobUnpairAction => 'Revoke & unpair device';
-
-  @override
-  String get embassyMobUnpairConfirmTitle => 'Revoke this mobile device?';
-
-  @override
-  String embassyMobUnpairConfirmBody(String deviceId) {
-    return 'This removes $deviceId from the Embassy node, stops push alerts, and clears local credentials.';
-  }
-
-  @override
-  String get embassyMobApprovalOnlyNote =>
-      'Mobile Approver shows only pending approvals and summary metadata. Raw report content stays on your Embassy node.';
-
-  @override
-  String get embassyMobReviewTitle => 'Approval summary';
-
-  @override
-  String get embassyMobReviewHashOnlyNote =>
-      'For privacy, full report content is not loaded on mobile. Inspect the verification badges and report hash below.';
-
-  @override
-  String get embassyMobReviewBack => 'Back to queue';
-
-  @override
-  String get embassyMobReviewWalletSignHint =>
-      'Mobile WalletConnect signing lands in F-MOB-03. Use the Embassy web dashboard to sign today.';
-
-  @override
-  String get embassyDevicesPairButton => 'Pair mobile device';
-
-  @override
-  String get embassyDevicesDialogTitle => 'Pair Android Approver';
-
-  @override
-  String get embassyDevicesDialogLede =>
-      'Scan this single-use QR code in the Embassy Approver Android app within 5 minutes. The node\'s TLS certificate fingerprint is embedded and pinned.';
-
-  @override
-  String get embassyDevicesGenerateNew => 'Generate new QR';
-
-  @override
-  String get embassyDevicesCopyUri => 'Copy QR URI';
-
-  @override
-  String get embassyDevicesCopied => 'Pairing URI copied';
-
-  @override
-  String embassyDevicesExpiresIn(int minutes) {
-    return 'Single-use · valid for $minutes min';
-  }
-
-  @override
-  String get embassyDevicesSectionTitle => 'Paired mobile devices';
-
-  @override
-  String get embassyDevicesSectionDesc =>
-      'Android approver devices registered on this node. Revoking a device immediately invalidates its token and stops zero-data push notifications.';
-
-  @override
-  String get embassyDevicesEmpty => 'No mobile approver devices paired yet.';
-
-  @override
-  String get embassyDevicesStatusActive => 'Active';
-
-  @override
-  String get embassyDevicesStatusRevoked => 'Revoked';
-
-  @override
-  String get embassyDevicesRevokeAction => 'Revoke';
-
-  @override
-  String get embassyDevicesRevokeConfirmTitle => 'Revoke paired device?';
-
-  @override
-  String embassyDevicesRevokeConfirmBody(String deviceId) {
-    return 'Device $deviceId will immediately lose access to this node and stop receiving approval push alerts.';
-  }
-
-  @override
-  String get embassyDevicesRevokedSuccess => 'Device revoked';
-
-  @override
-  String embassyDevicesActiveCount(int count) {
-    return '$count active';
-  }
-
-  @override
-  String get embassyDevicesTestPushAction => 'Test push';
-
-  @override
-  String embassyDevicesTestPushSent(int count) {
-    return 'Zero-data test push sent ($count pending signal).';
-  }
-
-  @override
-  String get embassyMobPushTitle => 'Embassy Approver';
-
-  @override
-  String embassyMobPushApprovalPending(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count reports awaiting approval',
-      one: '1 report awaiting approval',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String embassyMobPushHealthAlarm(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count node health alerts',
-      one: '1 node health alert',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get embassyMobPushStatusLabel => 'Push notifications';
-
-  @override
-  String get embassyMobPushActiveFcm => 'FCM active (zero-data)';
-
-  @override
-  String get embassyMobPushNoPlayServices =>
-      'No Google Play Services · using live SSE';
-
-  @override
-  String get embassyMobPushPermissionDenied =>
-      'Notifications denied · using live SSE';
-
-  @override
-  String get embassyMobPushNotConfigured =>
-      'Push not configured · using live SSE';
-
-  @override
-  String get embassyMobPushNoGmsBanner =>
-      'Google Play Services is unavailable on this device. Zero-data FCM push is disabled; approvals stay live via TLS SSE and manual refresh.';
-
-  @override
-  String get embassyMobLockTitle => 'Embassy Approver locked';
-
-  @override
-  String get embassyMobLockSubtitle =>
-      'Authenticate with biometrics or your device PIN to access pending approvals.';
-
-  @override
-  String get embassyMobLockReason =>
-      'Unlock Embassy Approver to review pending node approvals';
-
-  @override
-  String get embassyMobLockUnlockCta => 'Unlock with Biometrics or PIN';
-
-  @override
-  String get embassyMobLockAuthenticating => 'Verifying identity…';
-
-  @override
-  String get embassyMobLockFailed =>
-      'Authentication failed. Try biometrics again or use your device PIN.';
-
-  @override
-  String get embassyMobLockCancelled =>
-      'Unlock cancelled. Authentication is required to open approvals.';
-
-  @override
-  String get embassyMobLockLockedOut =>
-      'Biometrics temporarily locked. Use your device PIN or wait before retrying.';
-
-  @override
-  String get embassyMobLockUnavailable =>
-      'No screen lock or biometric security is configured on this device. Enable a device PIN or fingerprint in Android Settings, then tap retry.';
-
-  @override
-  String get embassyMobLockRecheckCta => 'Re-check & unlock';
-
-  @override
-  String get embassyMobLockNowAction => 'Lock app now';
-
-  @override
-  String get embassyMobApproveAndSign => 'Approve & Sign';
-
-  @override
-  String get embassyMobRejectAndSign => 'Reject';
-
-  @override
-  String get embassyMobRejectReasonLabel => 'Rejection reason';
-
-  @override
-  String get embassyMobRejectReasonHint =>
-      'Briefly explain why this report is rejected';
-
-  @override
-  String get embassyMobRejectReasonRequired =>
-      'Enter a rejection reason before signing.';
-
-  @override
-  String get embassyMobTemplateLabel => 'Template & format';
-
-  @override
-  String get embassyMobHashReadyBadge => 'Report hash verified by node';
-
-  @override
-  String get embassyMobPrivacyBadge => 'Raw report stays on node';
-
-  @override
-  String get embassyMobWalletConnectReady => 'WalletConnect v2 ready';
-
-  @override
-  String embassyMobWalletConnectConnected(String address) {
-    return 'Wallet connected · $address';
-  }
-
-  @override
-  String get embassyMobWalletConnectNotConfigured =>
-      'WalletConnect (Reown) project ID is not configured in this build. Use the Embassy web dashboard to sign approvals.';
-
-  @override
-  String embassyMobDecisionSigned(String deviceId) {
-    return 'Decision signed with device $deviceId. The node is writing the report hash to the chain.';
-  }
-
-  @override
-  String embassyMobDecisionRejected(String deviceId) {
-    return 'Report rejected and signed with device $deviceId.';
-  }
-
-  @override
-  String embassyMobAlreadyDecided(String state) {
-    return 'This report is no longer pending approval ($state).';
-  }
-
-  @override
   String get workspaceAccessTitle => 'Choose a workspace';
 
   @override
@@ -14194,6 +13783,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get embassyNotificationsAReportAwaitsYourApproval =>
       'A report awaits your approval';
+
+  @override
+  String get embassyNotificationsReportStillWaiting =>
+      'A report is still waiting for your approval';
 
   @override
   String get embassyNotificationsOpenItToSign => 'Open it to sign.';
@@ -15304,8 +14897,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String embassyTopologyCanvasActiveAgreementCountAgreements(
-    num activeAgreementCount,
-  ) {
+      num activeAgreementCount) {
     String _temp0 = intl.Intl.pluralLogic(
       activeAgreementCount,
       locale: localeName,
@@ -15371,8 +14963,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String embassyTopologyCanvasActiveAgreementCountAgr(
-    Object activeAgreementCount,
-  ) {
+      Object activeAgreementCount) {
     return '$activeAgreementCount agr.';
   }
 
@@ -15625,15 +15216,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get embassyChatActionsDeregister => 'Deregister';
-
-  @override
-  String get embassyChatActionsPairDevice => 'Pair Device';
-
-  @override
-  String get embassyChatActionsRevokeDevice => 'Revoke Device';
-
-  @override
-  String get embassyChatActionsTestPush => 'Test Push';
 
   @override
   String get embassyChatEditorHealth => 'Health';
@@ -15937,22 +15519,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Check node, agreement, and signature state, then retry.';
 
   @override
-  String get embassyErrorDeviceMismatch =>
-      'Submitted device_id does not match the paired device session.';
-
-  @override
-  String get embassyErrorDeviceMismatchNext =>
-      'Retry from the paired mobile approver device or re-pair with a new QR code.';
-
-  @override
-  String get embassyErrorDeviceRevoked =>
-      'This paired device has been revoked.';
-
-  @override
-  String get embassyErrorDeviceRevokedNext =>
-      'Pair the device again from the Embassy dashboard using a new QR code.';
-
-  @override
   String get embassyErrorDryRunRequired =>
       'The bound agent has not passed its dry run yet.';
 
@@ -16176,14 +15742,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Sign with the wallet address bound as the owner of this node.';
 
   @override
-  String get embassyErrorPairCodeInvalid =>
-      'Pairing code is invalid, expired, or already used.';
-
-  @override
-  String get embassyErrorPairCodeInvalidNext =>
-      'Generate a new QR pairing code from the Embassy dashboard.';
-
-  @override
   String get embassyErrorPassphraseIncorrect =>
       'The vault passphrase is incorrect.';
 
@@ -16228,14 +15786,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get embassyErrorPeerUntrustedNext => 'Pair the peer first.';
-
-  @override
-  String get embassyErrorPushNotConfigured =>
-      'Push notifications are not configured on this node.';
-
-  @override
-  String get embassyErrorPushNotConfiguredNext =>
-      'Set EMBASSY_FCM_CREDENTIALS_FILE in the node environment and restart.';
 
   @override
   String get embassyErrorQuotaExhausted => 'Maximum number of runs reached.';

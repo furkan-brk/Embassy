@@ -12,7 +12,7 @@ Durum: **hazır**, **düzeltilecek** ya da **videoya kalacak**.
 | 03:00 | Mehmet (B, Yetkili) | Anlaşmalar → öneri | Koşullar doğrulandı, kabul imzası | | |
 | 04:00 | Selin (B, Operatör) | Anlaşma → ajan bağlama | Deneme sürerken "İzle" açık; bitince "Deneme çalıştırması geçti" | | |
 | 05:00 | Selin | İşler → Şimdi çalıştır | Görevin panelinde raporun yolu canlı ilerler: geçen süre ve adım; sayfa değişmez | | |
-| 06:30 | Mehmet (telefon) | Onay | En çok üç dokunuş | | |
+| 06:30 | Mehmet (B, Yetkili) | Onaylar → rapor | En çok üç tıklama, cüzdanda imza | | |
 | 07:30 | Ayşe | Teslimat → Gelen | Rapor tablo olarak, zincir kaydı doğrulandı | | |
 | 08:30 | | Saldırı 1: rapor kurcalama | Rapor itirazlı | | |
 | 09:30 | | Saldırı 2: prompt injection | Araç çağrısı reddedildi | | |
@@ -35,6 +35,6 @@ Durum: **hazır**, **düzeltilecek** ya da **videoya kalacak**.
 - [ ] Operatör cüzdanlarında yeterli MON
 - [ ] B'de model bir kez çalıştırılıp ısıtıldı, onaya hazır yedek bir rapor var
 - [ ] İşlem bağlantısı tarayıcıda açılıyor
-- [ ] Telefon eşlenmiş, bildirim geliyor; gelmiyorsa video hazır
+- [ ] Mehmet'in tarayıcısında MetaMask Monad testnet'te, zilde bekleyen rapor görünüyor
 - [ ] Denetim zinciri sağlam (`restore` çalıştırıldı)
 - [ ] Yerel Hardhat yedeği ve video aynı bilgisayarda

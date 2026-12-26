@@ -10,7 +10,6 @@ import '../../../model/node/node_ops_models.dart';
 import '../../../service/node/node_api.dart';
 import '../../../service/node/node_api_approvals.dart';
 import '../../../service/node/node_api_delivery.dart';
-import '../../../service/node/node_api_devices.dart';
 import '../../../service/node/node_api_fed.dart';
 import '../../../service/node/node_api_links_jobs.dart';
 import '../../../service/node/node_api_officers.dart';
@@ -21,7 +20,6 @@ import 'node_agreement_widgets.dart';
 import 'node_approval_widgets.dart';
 import 'node_delivery_widgets.dart';
 import 'node_design.dart';
-import 'node_devices_widgets.dart';
 import 'node_links_jobs_widgets.dart';
 import 'node_officers_widgets.dart';
 import 'node_registry_settings.dart';
@@ -75,9 +73,6 @@ final nodeActionLabels = <String, String Function(AppLocalizations)>{
   'updateNode': (l) => l.embassyChatActionsUpdateNode,
   'rotateKey': (l) => l.embassyChatActionsRotateKey,
   'deregister': (l) => l.embassyChatActionsDeregister,
-  'pairDevice': (l) => l.embassyChatActionsPairDevice,
-  'revokeDevice': (l) => l.embassyChatActionsRevokeDevice,
-  'testPush': (l) => l.embassyChatActionsTestPush,
 };
 
 class NodeChatAction {
@@ -553,19 +548,9 @@ Future<String> executeNodeAction(
           model: str('model'),
           cloudEnabled: a['cloudEnabled'] as bool?,
           defaultDataClass: str('defaultDataClass'),
-          pushEnabled: a['pushEnabled'] as bool?,
           cidrs: a.containsKey('cidrs') ? list('cidrs') : null,
         ),
       );
-      break;
-    case 'pairDevice':
-      await NodePairDeviceDialog.show(context, api: api);
-      return pending;
-    case 'revokeDevice':
-      _require(await api.revokeDevice(id));
-      break;
-    case 'testPush':
-      _require(await api.sendTestPush(id));
       break;
     case 'updateNode':
       return _require(await api.registryWrite('update', a));

@@ -56,11 +56,6 @@ type Runner struct {
 	maxTurns    int
 	autoApprove bool
 
-	// OnReportPending, when set, is called after a report is saved as
-	// pending_approval, with the number of reports now waiting. The node uses
-	// it to send the content-free "approval pending" push (F-GW-10).
-	OnReportPending func(ctx context.Context, pending int)
-
 	// Preflight, when set, must pass before any run (e.g. the vault that
 	// seals reports is unlocked); its error text is the skip reason.
 	Preflight func(ctx context.Context) error
@@ -654,14 +649,6 @@ func (r *Runner) finish(ctx context.Context, report Report, summary, format, not
 		"agreement_id": report.AgreementID, "content_hash": report.ContentHash, "trace_digest": report.TraceDigest, "state": string(report.State)})
 	if report.State == StateReportPendingApproval {
 		r.auditRun(ctx, report, "REPORT_PENDING", 0)
-	}
-	if report.State == StateReportPendingApproval && r.OnReportPending != nil {
-		pending, err := r.store.ListReports(func(x Report) bool { return x.State == StateReportPendingApproval })
-		if err == nil {
-			// The push carries no report data and must not hold up the run's
-			// caller, hence a detached context.
-			r.OnReportPending(context.Background(), len(pending))
-		}
 	}
 	return report, nil
 }

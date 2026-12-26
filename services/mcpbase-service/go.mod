@@ -127,10 +127,7 @@ require (
 	github.com/agenttale/shared v0.0.0
 )
 
-require (
-	cloud.google.com/go/compute/metadata v0.9.0 // indirect
-	github.com/bytedance/gopkg v0.1.3 // indirect
-)
+require github.com/bytedance/gopkg v0.1.3 // indirect
 
 replace github.com/agenttale/shared => ../shared
 

@@ -64,7 +64,7 @@ Bölümler `node_settings_rows.dart` satırlarıyla kurulur: solda ad ve açıkl
 
 Panelde **İş onayları** (`/links-jobs?tab=inbox`) gelen araç işlerini, **Rapor onayları** (`/approvals`) rapor kararlarını gösterir. Politikalar sekmesini yalnız Operator görür. Denetçi tek başına Anlaşmalar ve Şablonlar bölümlerini açabilir. Eşler ve gelen rapor verileri için Operator veya Officer gerekir.
 
-Mobil uygulamada cihaz iptali doğrulanamazsa kullanıcı yeniden deneyebilir veya yalnızca telefondaki oturumunu kapatabilir. Yerel çıkış düğümdeki cihaz kaydını iptal etmez.
+Mobil onay uygulaması v3.314'te kaldırıldı; onay yalnız panelden, tarayıcı cüzdanıyla verilir. 24. ve 72. saatte bekleyen rapor için `APPROVAL_REMINDER` denetim olayı yazılır ve Yetkili'nin zilinde görünür.
 
 `GET /api/v1/jobs/approvals/pending` gelen araç işlerini sayfalama öncesinde süzer. Karar kaydı veya zincire iletilmek üzere ayrılmış işlem bulunan işler kuyruktan çıkar. `summary=true` yalnız toplamı döndürür. Operator ve Officer bu listeyi okuyabilir. İmzalı karar Officer yetkisi gerektirir. Rapor onayları ayrı kalır.
 
