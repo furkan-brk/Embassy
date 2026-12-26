@@ -1,14 +1,12 @@
 {
-  "name": "agent-tale-contracts",
+  "name": "embassy-contracts",
   "version": "1.0.0",
-  "description": "Agent Tale smart contracts — Monad testnet",
+  "description": "Embassy smart contracts — Monad testnet",
   "license": "Apache-2.0",
   "private": true,
   "scripts": {
     "compile":      "npx hardhat compile",
     "test":         "npx hardhat test",
-    "deploy":       "npx hardhat run scripts/deploy.js --network monad_testnet",
-    "deploy:local": "npx hardhat run scripts/deploy.js --network localhost",
     "node":         "npx hardhat node",
     "coverage":     "npx hardhat coverage",
     "coverage:check": "node scripts/check-coverage.js",

@@ -12,8 +12,7 @@ denetim durumu tablosu yok.
 - Kaynak: `go-builder.Dockerfile`
 
 ## Ne işe yarar
-`dev/build.sh` ve deploy workflow'u, servis image'larını build etmeden ÖNCE
-bunu build eder (`docker build -t agenttale/go-builder:latest -f
+Servis image'larından ÖNCE derlenir (`task images:base` ya da elle: `docker build -t agenttale/go-builder:latest -f
 builders/go-builder.Dockerfile .`, build context `services/`). Modül önbelleği
 image katmanlarına gömülür (cache mount değil) — yalnızca bir `go.mod`/
 `go.sum` değiştiğinde yeniden build olur. Servis Dockerfile'ları

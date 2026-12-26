@@ -8,7 +8,6 @@ FROM ${GO_BUILDER} AS builder
 WORKDIR /src
 
 COPY shared/ shared/
-COPY aipipeline-service/ aipipeline-service/
 COPY mcpbase-service/ mcpbase-service/
 COPY embassy-service/ embassy-service/
 
@@ -24,7 +23,7 @@ COPY --from=builder /out/service .
 # ADR-K03 L3/L4: third-party notices, LGPL/GPL texts and the exact source.
 ARG SOURCE_COMMIT=unknown
 COPY licenses/ /licenses/
-RUN printf 'Agent Tale source: https://github.com/furkan-brk/Agent-Tale/tree/%s\n' "$SOURCE_COMMIT" > /licenses/SOURCE
+RUN printf 'Embassy source: https://github.com/furkan-brk/Embassy/tree/%s\n' "$SOURCE_COMMIT" > /licenses/SOURCE
 RUN chown appuser:appgroup ./service
 USER appuser
 EXPOSE 8097 8098

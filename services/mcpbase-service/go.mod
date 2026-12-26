@@ -134,6 +134,4 @@ require (
 
 replace github.com/agenttale/shared => ../shared
 
-replace github.com/agenttale/aipipeline-service => ../aipipeline-service
-
 replace github.com/agenttale/embassy-service => ../embassy-service

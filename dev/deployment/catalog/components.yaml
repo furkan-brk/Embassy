@@ -1,0 +1,35 @@
+# Embassy — deployment component catalog. tools/render reads this together with
+# profiles.yaml; each id has a compose fragment in
+# dev/deployment/targets/compose/components/<id>.yaml.
+components:
+  - id: ollama
+    # Local AI engine for the Embassy runner: bridges to host Microsoft Foundry
+    # Local when reachable, otherwise runs container Ollama.
+  # Two-node demo (profile embassy-two-node, F-FND-08).
+  - id: wms-sim
+    # Synthetic WMS upstream for node B (F-FND-07).
+  - id: embassy-node-b
+    requires: [ollama, wms-sim]
+  - id: embassy-node-a
+    requires: [ollama-a]
+  - id: ollama-a
+    # Dedicated chat runtime, unreachable from the provider network.
+  # Prod demo (embassy-node-*-prod): each node's own Postgres, its Cloudflare
+  # tunnel connector and the TCP proxies to the other nodes' peer ports.
+  - id: retail-sim
+    # Synthetic NovaRetail store data: node A's tool upstream in the prod demo.
+  - id: embassy-db-a
+  - id: embassy-db-b
+  - id: embassy-tunnel-a
+    requires: [embassy-node-a]
+  - id: embassy-tunnel-b
+    requires: [embassy-node-b]
+  - id: embassy-peer-proxy-a
+  # Node C: a second requester, only in embassy-node-c-prod.
+  - id: embassy-node-c
+  - id: embassy-db-c
+  - id: embassy-tunnel-c
+    requires: [embassy-node-c]
+  - id: embassy-peer-proxy-c
+  - id: hardhat
+    # Optional local chain; compose profile "chain" keeps it off by default.

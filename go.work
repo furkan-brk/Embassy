@@ -1,0 +1,12 @@
+// Repo-root Go workspace: resolves every Embassy module through one build list.
+// Inside services/ Go picks the nearest go.work (services/go.work); keep the
+// two lists in sync when adding a module.
+go 1.25.0
+
+use (
+	./services/shared
+	./services/mcpbase-service
+	./services/embassy-service
+	./tools/render
+	./dev/embassy/wms-sim
+)

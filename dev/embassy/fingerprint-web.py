@@ -145,7 +145,7 @@ def fingerprint_build(build_dir: Path) -> dict[str, str]:
         sw = sw_path.read_text(encoding="utf-8")
         # Flutter uses the manifest digest to invalidate the previous offline copy.
         manifest = build_dir / "assets" / "FontManifest.json"
-        digest = hashlib.md5(manifest.read_bytes(), usedforsecurity=False).hexdigest()
+        digest = hashlib.md5(manifest.read_bytes()).hexdigest()
         sw = re.sub(
             r'("assets/FontManifest\.json"\s*:\s*")[a-f0-9]+(")',
             lambda m: m[1] + digest + m[2],

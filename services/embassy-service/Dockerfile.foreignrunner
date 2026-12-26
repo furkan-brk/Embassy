@@ -12,7 +12,6 @@ FROM ${GO_BUILDER} AS builder
 WORKDIR /src
 
 COPY shared/ shared/
-COPY aipipeline-service/ aipipeline-service/
 COPY mcpbase-service/ mcpbase-service/
 COPY embassy-service/ embassy-service/
 
@@ -26,7 +25,7 @@ COPY --from=builder /out/foreignrunner .
 # ADR-K03 L3/L4: third-party notices, LGPL/GPL texts and the exact source.
 ARG SOURCE_COMMIT=unknown
 COPY licenses/ /licenses/
-RUN printf 'Agent Tale source: https://github.com/furkan-brk/Agent-Tale/tree/%s\n' "$SOURCE_COMMIT" > /licenses/SOURCE
+RUN printf 'Embassy source: https://github.com/furkan-brk/Embassy/tree/%s\n' "$SOURCE_COMMIT" > /licenses/SOURCE
 # Unprivileged: with the raw socket gone there is nothing that needs root. The
 # container holds no user data, no DB connection and no credential store, and
 # its only routes are token-gated /internal ones.

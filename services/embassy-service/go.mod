@@ -132,10 +132,4 @@ require (
 
 replace github.com/agenttale/shared => ../shared
 
-replace github.com/agenttale/agent-service => ../agent-service
-
-replace github.com/agenttale/aipipeline-service => ../aipipeline-service
-
 replace github.com/agenttale/mcpbase-service => ../mcpbase-service
-
-replace github.com/agenttale/workspace-service => ../workspace-service

@@ -1,0 +1,21 @@
+# Ensure shell scripts always have LF line endings (critical for Docker/Linux)
+*.sh text eol=lf
+*.py text eol=lf
+Dockerfile text eol=lf
+*.Dockerfile text eol=lf
+
+# Go + SQL + git hooks: force LF so `gofmt -l` / migration tooling on Windows
+# (core.autocrlf=true) produces the same result as CI on Linux.
+*.go text eol=lf
+*.sql text eol=lf
+.githooks/* text eol=lf
+
+# Golden fixtures are compared byte-for-byte by Go tests: keep LF on Windows too.
+*.golden.json text eol=lf
+
+# `go mod tidy` always writes LF; CRLF copies make `go mod tidy -diff` report
+# every line as changed on Windows.
+go.mod text eol=lf
+go.sum text eol=lf
+go.work text eol=lf
+go.work.sum text eol=lf

@@ -1,0 +1,50 @@
+# Embassy — deployment profiles. Each profile names the components it wants;
+# tools/render adds the `requires` closure.
+
+profiles:
+
+  # Two-node Embassy demo (F-FND-08): two company nodes on separate networks,
+  # local AI, the synthetic WMS and an optional Hardhat chain. No platform
+  # stack: the always-on platform components are excluded. Rendered to its
+  # own directory under its own compose project name:
+  #   go run ./tools/render --profile embassy-two-node --out dev/deployment/out-embassy
+  #   (task demo:up does this and starts it)
+  embassy-two-node:
+    project_name: agent-tale-embassy
+    components:
+      - embassy-node-a
+      - embassy-node-b
+      - hardhat
+
+  # Two-machine Embassy demo on Monad testnet: one node per host, each rendered
+  # on its own machine, each with its own Postgres and Cloudflare tunnel
+  # container (dashboard API; on host B also the peer port as raw TCP). Host A
+  # opens its peer port (EMBASSY_A_PEER_BIND=0.0.0.0) and reaches host B, which
+  # sits behind a home router, through embassy-peer-proxy-a. No Hardhat:
+  # EMBASSY_CHAIN=monad + contracts/deployments/monad_testnet.json.
+  # Env template: dev/embassy/prod.example.env.
+  embassy-node-a-prod:
+    project_name: agent-tale-embassy-a
+    components:
+      - embassy-node-a
+      - embassy-db-a
+      - embassy-tunnel-a
+      - embassy-peer-proxy-a
+      - retail-sim
+
+  embassy-node-b-prod:
+    project_name: agent-tale-embassy-b
+    components:
+      - embassy-node-b
+      - embassy-db-b
+      - embassy-tunnel-b
+
+  # A second requester (Ege Market) with no model and no tools. It has its own
+  # project, database, tunnel and peer port, so it can share host A with node A.
+  embassy-node-c-prod:
+    project_name: agent-tale-embassy-c
+    components:
+      - embassy-node-c
+      - embassy-db-c
+      - embassy-tunnel-c
+      - embassy-peer-proxy-c

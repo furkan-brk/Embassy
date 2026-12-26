@@ -70,6 +70,8 @@ Host portları yalnız `127.0.0.1`'e bağlanır:
 
 ### Agent Tale içinden bağlanma
 
+> Bu bölüm Agent Tale web uygulamasını anlatır; o uygulama bu depoda yoktur. Bu depoda bağımsız panel (`apps/embassy`) kullanılır.
+
 1. Tarayıcının demo düğümünün TLS sertifikasına güvendiğini kontrol edin. Düğümün `EMBASSY_CORS_ORIGINS` listesinde web uygulamasının tam adresi olmalıdır. [Demo ayarları](example.env) yerel başlatıcıların kullandığı `http://localhost:3000` adresine izin verir. Portu değiştirirseniz bu listeyi de güncelleyin.
 2. Repo kökünde Windows için `./dev/web-run.ps1`, macOS veya Linux için `./dev/web-run.sh` çalıştırın. Agent Tale'e giriş yapın ve yan menüden **Embassy** bölümünü açın.
 3. `/embassy` ekranına B düğümü için `https://localhost:8443`, A için `https://localhost:8444` girin. Adrese `/api/v1` veya erişim anahtarı eklemeyin. Düğümde yetkili cüzdanla giriş yapın. Düğümün rolleri ve oturumu platformdan ayrıdır.

@@ -1,0 +1,64 @@
+# Embassy task runner. Install: https://taskfile.dev — every task is a thin
+# wrapper, so the commands also work by hand.   task --list
+version: "3"
+
+vars:
+  GO_MODULES: services/shared services/mcpbase-service services/embassy-service tools/render dev/embassy/wms-sim
+
+tasks:
+  build:
+    desc: Build the node, the platform-side services and the panel
+    cmds:
+      - cd services/mcpbase-service && go build ./...
+      - cd services/embassy-service && go build ./...
+      - cd apps/embassy && flutter pub get && flutter build web
+
+  test:
+    desc: go vet + go test, Hardhat and Flutter tests
+    cmds:
+      - for: { var: GO_MODULES, split: " " }
+        cmd: cd {{.ITEM}} && go vet ./... && go test -count=1 ./...
+      - task: contracts:test
+      - cd apps/packages/agent_tale_core && flutter test
+      - cd apps/embassy && flutter analyze && flutter test
+
+  contracts:test:
+    desc: Hardhat tests
+    dir: contracts
+    cmds:
+      - npm test
+
+  coverage:
+    desc: Coverage of the core packages against the 70% floor
+    cmds:
+      - bash .github/scripts/check-embassy-coverage.sh
+
+  images:base:
+    desc: Go and Flutter builder images (needed before the node images)
+    cmds:
+      - docker build -t agenttale/go-builder:latest -f services/builders/go-builder.Dockerfile services
+      - docker build -t embassy/flutter-builder:3.32.0 dev/builders/flutter
+
+  devca:
+    desc: Dev CA and node certificates
+    cmds:
+      - bash dev/embassy/certs/gen.sh
+
+  demo:render:
+    desc: Render the two-node demo into dev/deployment/out-embassy
+    cmds:
+      - go run ./tools/render --profile embassy-two-node --out dev/deployment/out-embassy
+
+  demo:up:
+    desc: Two nodes + local AI + synthetic WMS (add --profile chain via CLI_ARGS for Hardhat)
+    deps: [demo:render]
+    preconditions:
+      - sh: test -f dev/embassy/certs/node-b.pem
+        msg: "No certificates yet — run: task devca"
+    cmds:
+      - docker compose -f dev/deployment/out-embassy/compose.generated.yaml up -d --build {{.CLI_ARGS}}
+
+  demo:down:
+    desc: Stop the demo (volumes are kept)
+    cmds:
+      - docker compose -f dev/deployment/out-embassy/compose.generated.yaml down

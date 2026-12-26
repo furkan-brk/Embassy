@@ -200,12 +200,6 @@ void main() {
     node.resolve('view/node_routes.dart'),
     node.resolve('view/widget/embassy/embassy_shared.dart'),
     apps.resolve('embassy/lib/main.dart'),
-    apps.resolve('web/lib/view/widget/embassy/embassy_host.dart'),
-    apps.resolve('web/lib/model/shell_nav.dart'),
-    apps.resolve('web/lib/view/screen/app_shell.dart'),
-    apps.resolve('web/lib/view/widget/general/global_search_field.dart'),
-    apps.resolve('web/lib/view/widget/general/shell_bottom_nav.dart'),
-    apps.resolve('web/lib/view/widget/shell/shell_sidebar.dart'),
     core.resolve('dungeon_master/dungeon_master_parts.dart'),
     for (final file in Directory.fromUri(core.resolve('widgets/notifications/'))
         .listSync()

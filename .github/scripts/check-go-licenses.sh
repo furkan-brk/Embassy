@@ -21,11 +21,7 @@ IGNORE=(
   github.com/ethereum/go-ethereum
 )
 
-MODULES=(
-  shared agent-service aipipeline-service assistant-service auth-service
-  core-service organization-service guild-service lore-service mcpbase-service embassy-service
-  workspace-service ops-tools finter-service
-)
+MODULES=(shared mcpbase-service embassy-service)
 
 # LICENSE_GATE_ROOT lets .github/scripts/test-license-gate.sh point the ADR-K03
 # rules at a fixture tree; ADR_K03_ONLY=1 skips the go-licenses part.

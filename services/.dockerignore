@@ -1,0 +1,10 @@
+go.work
+go.work.sum
+**/*.exe
+**/*.test
+**/cov.out
+**/coverage.out
+**/*_test.go
+**/.git
+**/.DS_Store
+**/tmp
