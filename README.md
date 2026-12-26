@@ -157,9 +157,18 @@ Embassy bir bitirme projesidir.
 - **Ekip:** Furkan Berk, Arda Gül, Muhammed Yiğit Özgül
 - **Danışman:** Mustafa Taner Eskil
 
+### Katkılar
+
+Embassy, Agent Tale projesinin içinde geliştirildi ve sonra bu depoya ayrıldı. Kodun tamamını proje ekibi yazmadı:
+
+- **Agent Tale'den gelen kod:** Ortak paketlerin ve Embassy'nin küçük bir bölümünün (başta düğüm lisansı ve sürüm yükseltme kodu) yazarları arasında Ali Kemal Çalak, Kerem Üçkardeş, Yusufcan Calisci ve GitHub'daki adlarıyla buraksal52, buzz ve Elitpeaper var.
+- **Yapay zekâ kullanımı:** Geliştirme sırasında Anthropic'in Claude aracı kullanıldı. Aktarılan commit'lerin bir kısmının yazarı doğrudan Claude'du.
+
 <details>
 <summary>Deponun geçmişi</summary>
 
-Kod, Agent Tale deposundan commit geçmişiyle ayrıldı. Yazarlar ve tarihler korundu, commit kimlikleri değişti. Eski commit'lerde bu depoda olmayan Agent Tale parçalarına değinen mesajlar ve PR numaraları bulunabilir; bazı belgeler ve ortak paketler de bu yüzden Agent Tale adını taşır.
+Bu depo yalnız Embassy ile ilgili commit'leri içerir. Agent Tale'den gelen ortak dosyalar ilk commit'te güncel halleriyle toplu olarak eklendi; bu yüzden ara commit'ler tek başına derlenmeyebilir. Ekip dışındaki yazarların Embassy dosyalarındaki değişiklikleri "Agent Tale'den aktarılan değişiklikler" başlıklı commit'lerde durur; o commit'lerdeki yazar adı kodu yazanı değil, aktaranı gösterir.
+
+Ekibin kendi commit'lerinde tarihler ve mesajlar korundu, commit kimlikleri değişti. Eski mesajlar bu depoda olmayan Agent Tale parçalarına ve PR numaralarına değinebilir.
 
 </details>
