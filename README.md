@@ -1,54 +1,127 @@
 # Embassy
 
-Kurumların yapay zekâ ajanlarını kendi sunucularında çalıştırıp birbirleriyle denetimli iş yapmasını sağlayan düğüm yazılımı. Her kurum kendi **Embassy düğümünü** çalıştırır. İki düğüm bir anlaşma imzalar; sağlayıcı düğüm anlaşmada izin verilen araçlarla raporu üretir, yetkili kişi onaylar, rapor şifreli olarak teslim edilir. Anlaşmalar ve denetim özetleri Monad testnet zincirine kaydedilir, ham veri zincire yazılmaz.
+**Kurumların yapay zekâ ajanlarını kendi sunucularında çalıştırıp birbirleriyle denetimli iş yapmasını sağlayan düğüm yazılımı.**
 
-Bu depo bir bitirme projesidir.
+[![CI](https://github.com/furkan-brk/Embassy/actions/workflows/ci.yml/badge.svg)](https://github.com/furkan-brk/Embassy/actions/workflows/ci.yml)
+[![Lisans: PolyForm Strict 1.0.0](https://img.shields.io/badge/lisans-PolyForm%20Strict%201.0.0-b3261e)](LICENSE)
+![Go 1.25](https://img.shields.io/badge/Go-1.25-00ADD8?logo=go&logoColor=white)
+![Flutter 3.32+](https://img.shields.io/badge/Flutter-3.32%2B-02569B?logo=flutter&logoColor=white)
+![Solidity 0.8.24](https://img.shields.io/badge/Solidity-0.8.24-363636?logo=solidity&logoColor=white)
 
-- **Ekip:** Furkan Berk, Arda Gül, Muhammed Yiğit Özgül
-- **Danışman:** Mustafa Taner Eskil
+Her kurum kendi **Embassy düğümünü** çalıştırır. İki düğüm bir anlaşma imzalar; sağlayıcı düğüm, anlaşmada izin verilen araçlarla raporu üretir, yetkili kişi onaylar ve rapor şifreli olarak teslim edilir. Anlaşmalar ve denetim özetleri Monad testnet zincirine kaydedilir, ham veri zincire yazılmaz.
+
+[Neden Embassy](#neden-embassy) · [Panel](#panel) · [Nasıl çalışır](#nasıl-çalışır) · [Mimari](#mimari) · [Hızlı başlangıç](#hızlı-başlangıç) · [Testler](#testler) · [Belgeler](#belgeler) · [Lisans](#lisans)
+
+## Neden Embassy
+
+- **Veri kurumda kalır.** Ajan, verinin yanında ve yerel modelle çalışır; bulut modeli varsayılan olarak kapalıdır. Karşı tarafa yalnız onaylanan rapor gider.
+- **Yetki anlaşmayla sınırlıdır.** Ajan yalnız izin verilen MCP araçlarını çağırabilir. Anlaşmanın süresi ve çalıştırma sayısı bellidir.
+- **Çıkışta kişisel veri denetlenir.** Raporlar TCKN, IBAN, kart numarası, telefon ve e-posta için taranır.
+- **Son karar insandadır.** Yetkili, raporu cüzdanından EIP-712 imzasıyla onaylar veya reddeder.
+- **Kayıtlar doğrulanabilir.** Denetim günlüğü hash zinciriyle tutulur ve belirli aralıklarla zincire sabitlenir; sonradan yapılan değişiklik ortaya çıkar.
+
+## Panel
+
+![Rapor onay ekranı: kontroller, rapor içeriği, onay ve ret düğmeleri](docs/assets/panel-onay.png)
+
+| Anlaşmalar | Denetim |
+|---|---|
+| ![Anlaşma listesi](docs/assets/panel-anlasmalar.png) | ![Denetim kayıtları ve bütünlük doğrulama](docs/assets/panel-denetim.png) |
+
+*Ekranlar panelin kendisidir; içlerindeki kurumlar, adresler ve kayıtlar örnek veridir.*
 
 ## Nasıl çalışır
 
+```mermaid
+sequenceDiagram
+    actor TY as Talep eden yetkili
+    participant A as Düğüm A (talep eden)
+    participant Z as Monad testnet
+    participant B as Düğüm B (sağlayıcı)
+    actor SY as Sağlayıcı yetkili
+
+    TY->>A: Şablon, kapsam ve süreyi imzalar
+    A->>Z: Anlaşma teklifi
+    SY->>B: Teklifi inceler ve imzalar
+    B->>Z: Anlaşma kabulü
+    B->>B: Ajan izinli araçlarla raporu üretir
+    B->>B: Şema ve çıkış politikası kontrolü
+    SY->>B: Raporu imzayla onaylar
+    B->>Z: Rapor özeti
+    B->>A: Şifreli rapor
+    A->>Z: Özeti doğrular, alındı kaydı yazar
+```
+
 1. **Anlaşma:** Talep eden kurum bir rapor şablonu, araç kapsamı ve süre önerir; iki tarafın yetkilisi EIP-712 imzasıyla kabul eder.
-2. **Çalıştırma:** Sağlayıcı düğümdeki ajan yalnız izin verilen MCP araçlarını çağırır. Çıkış politikası kişisel veriyi süzer.
+2. **Çalıştırma:** Sağlayıcı düğümdeki ajan yalnız izin verilen MCP araçlarını çağırır. Rapor şablona ve çıkış politikasına uymazsa ajan bir kez düzeltmeyi dener; yine uymazsa çalıştırma başarısız olur.
 3. **Onay:** Yetkili, raporu cüzdanıyla imzalar. Raporun özeti zincire yazılır.
 4. **Teslim:** Rapor alıcının anahtarıyla şifrelenip gönderilir; alıcı düğüm imzayı ve zincirdeki özeti doğrular.
 5. **Denetim:** Her olay hash zincirli denetim günlüğüne yazılır ve günlük zincire sabitlenir.
 
-## Klasörler
+## Mimari
 
-- `services/mcpbase-service`: düğümün kendisi (`cmd/mcpbase`), panel API'si, ajan çalıştırıcı ve `embassyctl`
-- `services/embassy-service`: MCP araç köprüsü ve düğümler arası iş kuralları (`embassyjobs`)
-- `services/shared`: ortak paketler; zincir istemcisi, şifreleme, anahtar kasası, veritabanı, federasyon
-- `contracts`: `EmbassyRegistry`, `EmbassyJobs`, `EmbassyAgreements` (Solidity 0.8.24, Hardhat)
-- `apps/embassy`: düğümün web paneli (Flutter); ekranlar `apps/packages/agent_tale_embassy_ui` içinde
-- `dev/embassy`: demo ortamı, örnek veri servisleri (`wms-sim`, `retail-sim`), sertifika üretimi
-- `dev/deployment`, `tools/render`: compose dosyasını üreten katalog ve araç
-- `dev/tests/embassy_chain_e2e`: kontrat, Go ve Dart uçtan uca testleri
-- `docs`: plan, kararlar (ADR), RAD ve SDD, diyagramlar, API ve veritabanı belgeleri
+```mermaid
+flowchart LR
+    subgraph KA["Kurum A · talep eden"]
+        PA["Web paneli<br/>Flutter"] --> NA["Embassy düğümü<br/>Go"]
+        NA --> DA[("PostgreSQL")]
+    end
+    subgraph KB["Kurum B · sağlayıcı"]
+        PB["Web paneli<br/>Flutter"] --> NB["Embassy düğümü<br/>Go"]
+        NB --> DB[("PostgreSQL")]
+        NB --> LLM["Yerel model<br/>Ollama"]
+        NB --> MCP["MCP araçları"]
+        MCP --> SYS["Kurum sistemleri<br/>ör. WMS"]
+    end
+    NA <-->|"şifreli rapor"| NB
+    NA -->|"imza ve özetler"| Z["Monad testnet<br/>Registry · Agreements · Jobs"]
+    NB -->|"imza ve özetler"| Z
+```
 
-## Çalıştırma
+Raporlar X25519 anahtar değişimi ve XChaCha20-Poly1305 ile şifrelenir. Kurulu kontratların adresleri: [monad_testnet.json](contracts/deployments/monad_testnet.json).
+
+### Klasörler
+
+| Klasör | İçerik |
+|---|---|
+| `services/mcpbase-service` | Düğümün kendisi (`cmd/mcpbase`), panel API'si, ajan çalıştırıcı ve `embassyctl` |
+| `services/embassy-service` | MCP araç köprüsü ve düğümler arası iş kuralları (`embassyjobs`) |
+| `services/shared` | Ortak paketler: zincir istemcisi, şifreleme, anahtar kasası, veritabanı, federasyon |
+| `contracts` | `EmbassyRegistry`, `EmbassyJobs`, `EmbassyAgreements` (Solidity, Hardhat) |
+| `apps/embassy` | Web paneli (Flutter); ekranlar `apps/packages/agent_tale_embassy_ui` içinde |
+| `dev/embassy` | Demo ortamı, örnek veri servisleri (`wms-sim`, `retail-sim`), sertifika üretimi |
+| `dev/deployment`, `tools/render` | Compose dosyasını üreten katalog ve araç |
+| `dev/tests/embassy_chain_e2e` | Kontrat, Go ve Dart uçtan uca testleri |
+| `docs` | Plan, kararlar (ADR), RAD ve SDD, diyagramlar, API ve veritabanı belgeleri |
+
+## Hızlı başlangıç
 
 Gerekenler: Docker, Go 1.25, Node.js 20, Flutter 3.32 veya üstü, isteğe bağlı [Task](https://taskfile.dev).
 
+**1. Derleyici imajını ve geliştirme sertifikalarını hazırlayın**
+
 ```bash
-# 1. Derleyici imajı ve geliştirme sertifikaları
 docker build -t agenttale/go-builder:latest -f services/builders/go-builder.Dockerfile services
 bash dev/embassy/certs/gen.sh
+```
 
-# 2. İki düğümlü demo
+**2. İki düğümlü demoyu başlatın**
+
+```bash
 go run ./tools/render --profile embassy-two-node --out dev/deployment/out-embassy
 docker compose -f dev/deployment/out-embassy/compose.generated.yaml --env-file dev/embassy/example.env up -d --build
 ```
 
-Düğümlerin panel API'si `https://localhost:8443` (sağlayıcı) ve `https://localhost:8444` (talep eden) adreslerinde açılır. Paneli geliştirme kipinde açmak için:
+Panel API'si sağlayıcı düğümde `https://localhost:8443`, talep eden düğümde `https://localhost:8444` adresinde açılır.
+
+**3. Paneli geliştirme kipinde açın**
 
 ```bash
 cd apps/embassy
 flutter run -d chrome --dart-define=EMBASSY_NODE_URL=https://localhost:8443
 ```
 
-Paneli düğüm imajının içine koymak için `dev/builders/flutter` ve `dev/embassy/Dockerfile.node` kullanılır. Ayrıntılar: [demo rehberi](dev/embassy/README.md).
+Paneli düğüm imajının içine koymak için `dev/builders/flutter` ve `dev/embassy/Dockerfile.node` kullanılır. Yerel zincir, üçüncü düğüm ve doğrulama adımları için [demo rehberine](dev/embassy/README.md) bakın.
 
 ## Testler
 
@@ -62,15 +135,31 @@ Paneli düğüm imajının içine koymak için `dev/builders/flutter` ve `dev/em
 
 ## Belgeler
 
-- [Uygulama planı ve mimari](docs/mimari/embassy/genel/EMBASSY_NIHAI_PLAN.md)
-- [RAD ve SDD](docs/mimari/embassy/kaynak/README.md) · [Belgelerin kodla karşılaştırması](docs/mimari/embassy/genel/RAD_SDD_UYUM.md)
-- [Mimari kararlar](docs/mimari/embassy/adr) · [Veritabanı şeması](docs/mimari/embassy/genel/schema.md) · [Panel API'si](docs/mimari/embassy/genel/api.yaml)
-- [Diyagramlar](docs/urun/diagrams/embassy/README.md)
-
-## Deponun geçmişi
-
-Kod, Agent Tale deposundan commit geçmişiyle ayrıldı. Yazarlar ve tarihler korundu, commit kimlikleri değişti. Eski commit'lerde bu depoda olmayan Agent Tale parçalarına değinen mesajlar ve PR numaraları bulunabilir; bazı belgeler ve ortak paketler de bu yüzden Agent Tale adını taşır.
+- **Başlangıç:** [Kullanım senaryoları](docs/urun/genel/EMBASSY_USE_CASES.md) · [Demo rehberi](dev/embassy/README.md)
+- **Tasarım:** [Uygulama planı ve mimari](docs/mimari/embassy/genel/EMBASSY_NIHAI_PLAN.md) · [Mimari kararlar](docs/mimari/embassy/adr) · [Diyagramlar](docs/urun/diagrams/embassy/README.md)
+- **Başvuru:** [Panel API'si](docs/mimari/embassy/genel/api.yaml) · [Veritabanı şeması](docs/mimari/embassy/genel/schema.md)
+- **Proje belgeleri:** [RAD ve SDD](docs/mimari/embassy/kaynak/README.md) · [Belgelerin kodla karşılaştırması](docs/mimari/embassy/genel/RAD_SDD_UYUM.md)
 
 ## Lisans
 
-[Apache-2.0](LICENSE). Üçüncü taraf bildirimleri: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+© 2026 Furkan Berk, Arda Gül, Muhammed Yiğit Özgül. Embassy, [PolyForm Strict License 1.0.0](LICENSE) ile sunulur. **Ticari kullanım yasaktır.**
+
+- **Serbest:** kişisel, eğitim, araştırma ve ticari olmayan diğer amaçlarla kullanmak.
+- **Yasak:** ticari amaçla kullanmak, yazılımı dağıtmak, değiştirmek veya ondan yeni eser türetmek.
+- **Diğer kullanımlar:** önceden yazılı izin gerekir.
+
+Bu özet yalnız kolaylık içindir; bağlayıcı olan lisans metnidir. Ek izinler ve iletişim: [NOTICE.md](NOTICE.md). Üçüncü taraf bileşenler kendi lisanslarında kalır: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Ekip
+
+Embassy bir bitirme projesidir.
+
+- **Ekip:** Furkan Berk, Arda Gül, Muhammed Yiğit Özgül
+- **Danışman:** Mustafa Taner Eskil
+
+<details>
+<summary>Deponun geçmişi</summary>
+
+Kod, Agent Tale deposundan commit geçmişiyle ayrıldı. Yazarlar ve tarihler korundu, commit kimlikleri değişti. Eski commit'lerde bu depoda olmayan Agent Tale parçalarına değinen mesajlar ve PR numaraları bulunabilir; bazı belgeler ve ortak paketler de bu yüzden Agent Tale adını taşır.
+
+</details>

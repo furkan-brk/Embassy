@@ -58,6 +58,8 @@ Plan §15'teki "~800 satır, 4–5 gün" tahmini **sıfırdan yazılan bir node*
 | L4 | Her Docker image'ı ve dağıtılan binary `/licenses/` altında bu dosyaları ve uygulama kaynak kodunun bağlantısını içerir (kaynak commit SHA'sı ile) | LGPL §4(d): yeniden bağlama (relinking) imkânı. Go statik linklediği için bu, uygulama kaynağının erişilebilir olmasıyla sağlanır |
 | L5 | Agent Tale kaynağı MIT lisanslı ve açık olduğu sürece L4 kendiliğinden sağlanır | — |
 
+> **Not (26 Aralık 2026):** L5 artık geçerli değil. Embassy'nin lisansı PolyForm Strict 1.0.0 oldu; bu lisans değiştirmeyi ve dağıtmayı yasaklar. LGPL §4(d) için gereken yeniden bağlama izni `NOTICE.md` ile ayrıca verilir. Image alan ama depoya erişemeyen kişiye, isterse ilgili commit'in kaynağı sağlanmalıdır. §5'teki 1. tetikleyici (kapalı kaynak binary dağıtımı) geçerliliğini korur.
+
 ### 4.2 Lisans kapısı (CI)
 
 ```

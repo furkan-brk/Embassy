@@ -5,8 +5,8 @@
     "version": "1.2.0",
     "description": "Synthetic Warehouse Management System for Agent Tale Embassy Node B (NFR-L5). All data is generated and fake; consignee records carry synthetic PII for egress-policy testing.",
     "license": {
-      "name": "Apache-2.0",
-      "identifier": "Apache-2.0"
+      "name": "PolyForm Strict License 1.0.0",
+      "identifier": "LicenseRef-PolyForm-Strict-1.0.0"
     }
   },
   "paths": {

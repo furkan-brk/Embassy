@@ -10,7 +10,7 @@ ALLOWED="MIT,BSD-2-Clause,BSD-3-Clause,Apache-2.0,ISC"
 # Every entry is a package-path prefix that go-licenses skips. Adding one is a
 # policy change: write the reason next to it and open a ClickUp task.
 IGNORE=(
-  # Our own modules (repo root is Apache-2.0).
+  # Our own modules (PolyForm Strict 1.0.0, see LICENSE).
   github.com/agenttale
   # LICENSE text is BSD-3-Clause but go-licenses cannot classify it ("Unknown").
   modernc.org/mathutil
@@ -43,7 +43,7 @@ if grep -rn --include='*.go' '"github.com/ethereum/go-ethereum/cmd/' "$root/serv
 fi
 # L3: notices and licence texts at the repo root, and the copy the images ship
 # (services/licenses/, inside the Docker build context) must not drift.
-for f in THIRD_PARTY_NOTICES.md LICENSES/LGPL-3.0.txt LICENSES/GPL-3.0.txt; do
+for f in LICENSE NOTICE.md THIRD_PARTY_NOTICES.md LICENSES/LGPL-3.0.txt LICENSES/GPL-3.0.txt; do
   if [[ ! -f "$root/$f" ]]; then
     echo "FAIL (ADR-K03 L3): $f is missing"
     fail=1

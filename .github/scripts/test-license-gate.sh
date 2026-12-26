@@ -10,10 +10,12 @@ make_fixture() {
   mkdir -p "$r/services/x/licenses" "$r/services/licenses" "$r/LICENSES" "$r/tools" "$r/dev"
   printf 'module example.com/x\n\ngo 1.25\n\nrequire github.com/ethereum/go-ethereum v1.13.14\n' > "$r/services/x/go.mod"
   printf 'package x\n\nimport _ "github.com/ethereum/go-ethereum/crypto"\n' > "$r/services/x/x.go"
+  echo project > "$r/LICENSE"
+  echo notice > "$r/NOTICE.md"
   echo notices > "$r/THIRD_PARTY_NOTICES.md"
   echo lgpl > "$r/LICENSES/LGPL-3.0.txt"
   echo gpl > "$r/LICENSES/GPL-3.0.txt"
-  cp "$r/THIRD_PARTY_NOTICES.md" "$r/LICENSES/LGPL-3.0.txt" "$r/LICENSES/GPL-3.0.txt" "$r/services/licenses/"
+  cp "$r/LICENSE" "$r/NOTICE.md" "$r/THIRD_PARTY_NOTICES.md" "$r/LICENSES/LGPL-3.0.txt" "$r/LICENSES/GPL-3.0.txt" "$r/services/licenses/"
   printf 'go 1.25\n\nuse ./services/x\n' > "$r/go.work"
   printf 'FROM golang:1.25-alpine AS builder\nRUN go build -o /out/x .\nFROM alpine:3.19\nCOPY --from=builder /out/x .\nCOPY licenses/ /licenses/\n' > "$r/services/x/Dockerfile"
 }
@@ -45,6 +47,9 @@ expect "L2 cmd/ import fails" fail "$tmp/cmd"
 
 make_fixture "$tmp/nonotice";  rm "$tmp/nonotice/THIRD_PARTY_NOTICES.md"
 expect "L3 missing THIRD_PARTY_NOTICES.md fails" fail "$tmp/nonotice"
+
+make_fixture "$tmp/noexception"; rm "$tmp/noexception/NOTICE.md"
+expect "L3 missing NOTICE.md (relinking permission) fails" fail "$tmp/noexception"
 
 make_fixture "$tmp/nolgpl";    rm "$tmp/nolgpl/LICENSES/LGPL-3.0.txt"
 expect "L3 missing LGPL text fails" fail "$tmp/nolgpl"

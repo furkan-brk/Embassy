@@ -1,7 +1,7 @@
 # Third-party notices
 
-Agent Tale is distributed under its own licence (see `LICENSE`). It links the
-third-party libraries below. This file satisfies ADR-K03 rule L3
+Embassy is distributed under its own licence (see `LICENSE` and `NOTICE.md`),
+which does not cover the third-party libraries below. This file satisfies ADR-K03 rule L3
 (`docs/mimari/embassy/adr/ADR-K03-go-ethereum-lisansi.md`); every Embassy Docker
 image carries it, the licence texts and a link to the exact source under
 `/licenses/` (rule L4).
@@ -16,16 +16,17 @@ image carries it, the licence texts and a link to the exact source under
 | Licence of its `cmd/` programs (never imported) | GNU General Public License v3.0 — full text: `LICENSES/GPL-3.0.txt` |
 | Source | https://github.com/ethereum/go-ethereum/tree/v1.13.14 |
 
-Agent Tale uses go-ethereum **unmodified** as a library (secp256k1, keccak,
+Embassy uses go-ethereum **unmodified** as a library (secp256k1, keccak,
 transactions, ABI encoding, RPC client): no fork, no vendored patch, no
 `replace` directive (L1), and no package under `cmd/` is imported (L2). The
 CI licence gate (`.github/scripts/check-go-licenses.sh`) enforces both rules
 and the presence of this file.
 
 Go links statically. To meet LGPL-3.0 §4(d) — the ability to relink against a
-modified go-ethereum — the complete corresponding Agent Tale source is
-available at https://github.com/furkan-brk/Agent-Tale ; each image records
-the exact commit in `/licenses/SOURCE`.
+modified go-ethereum — `NOTICE.md` permits that relinking, and the complete
+corresponding Embassy source is at https://github.com/furkan-brk/Embassy ; each
+image records the exact commit in `/licenses/SOURCE`. Anyone who received an
+image but cannot open the repository can ask its owner for that source.
 
 ## reown_core / reown_sign — named exception (WalletConnect Community License Agreement)
 

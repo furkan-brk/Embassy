@@ -1,5 +1,17 @@
 # Embassy iki düğümlü demo ortamı (F-FND-08)
 
+**İçindekiler**
+
+- [1. Sertifikalar](#1-sertifikalar)
+- [2. Ayağa kaldırma](#2-ayağa-kaldırma)
+- [3. Doğrulama](#3-doğrulama)
+- [Sentetik WMS ve sızıntı testi](#sentetik-wms-ve-sızıntı-testi)
+- [Yetkili bildirimleri](#yetkili-bildirimleri)
+- [Panelden düğüm ayarları](#panelden-düğüm-ayarları)
+- [Embassy ekranlarına erişim](#embassy-ekranlarına-erişim)
+- [Demo için denetim kaydını bozma](#demo-için-denetim-kaydını-bozma)
+- [Çoklu düğüm terminali](#çoklu-düğüm-terminali)
+
 Demo, katalogdan üretilen `embassy-two-node` profiliyle kalkar (`dev/deployment/catalog` → `tools/render` → `dev/deployment/out-embassy/compose.generated.yaml`; elle compose yazılmaz):
 
 - **embassy-node-b** (Kuzey Logistics): WMS araçları ve yerel AI ile sağlayıcı düğüm.
@@ -164,29 +176,21 @@ docker compose -f dev/deployment/out-embassy/compose.generated.yaml exec wms-sim
 
 wms-sim testleri: `cd dev/embassy/wms-sim && go test ./...` (Go stdlib, OAS 3.1; `-seed`, `-rows` bayrakları)
 
+## Yetkili bildirimleri
 
-## Officer push notifications
+Firebase servis hesabı JSON dosyasını salt okunur bir secret olarak bağlayın ve `EMBASSY_FCM_CREDENTIALS_FILE` değerine dosyanın düğüm içindeki yolunu yazın. JSON dosyasının ait olduğu projede Firebase Cloud Messaging'i açın ve bir yetkili (Officer) için cihaz token'ı kaydedin. Düğüm, FCM verisi olarak yalnız bildirim türünü ve sayısını gönderir. Rapor ayrıntılarını, yetkili kimliğini doğruladıktan sonra düğüm API'si verir.
 
-Mount the Firebase service-account JSON as a read-only secret and set
-`EMBASSY_FCM_CREDENTIALS_FILE` to its path inside the node. Enable Firebase
-Cloud Messaging for the project in the JSON, and register a device token for
-an Officer. The node sends only the notification type and count as FCM data.
-The node API provides report details after the Officer authenticates.
+Uyumlu bir aktarıcınız (relay) varsa `EMBASSY_FCM_ENDPOINT` ve `EMBASSY_FCM_SERVER_KEY` ile kullanmaya devam edebilirsiniz. Varsayılan Firebase uç noktası HTTP v1 ve OAuth kullanır.
 
-`EMBASSY_FCM_ENDPOINT` and `EMBASSY_FCM_SERVER_KEY` can still configure an
-existing compatible relay. The default Firebase endpoint uses HTTP v1 and OAuth.
+## Panelden düğüm ayarları
 
+Operatörler gizli olmayan ayarları `PUT /api/v1/settings` ile değiştirebilir.
 
-## Dashboard node settings
-
-Operators can save nonsecret overrides through `PUT /api/v1/settings`.
-The response shows the running values and the saved overrides separately.
-The overrides are stored in `STATE_DIR/dashboard-settings.json` and take
-effect on the next node restart. LLM credentials and cloud opt-in remain
-deployment configuration. If a deployment credential is configured, the
-LLM provider and endpoint must also be configured by the deployment. The default data class is a minimum for future
-automatically classified tools. Changing it does not reclassify all existing
-tools. Officer and freeze writes return a transaction hash while pending.
+- Yanıt, çalışan değerleri ve kaydedilen değişiklikleri ayrı ayrı gösterir.
+- Değişiklikler `STATE_DIR/dashboard-settings.json` dosyasında saklanır ve düğüm yeniden başlatılınca geçerli olur.
+- LLM kimlik bilgileri ve bulut izni dağıtım yapılandırmasında kalır. Dağıtımda bir kimlik bilgisi tanımlıysa LLM sağlayıcısı ve uç noktası da dağıtımda tanımlanmalıdır.
+- Varsayılan veri sınıfı, ileride otomatik sınıflandırılacak araçlar için alt sınırdır. Bu değeri değiştirmek var olan araçların tümünü yeniden sınıflandırmaz.
+- Yetkili ve dondurma işlemleri, zincirde beklerken işlem hash'ini döndürür.
 
 ## Embassy ekranlarına erişim
 
