@@ -29,7 +29,9 @@ func fedError(err error) error {
 	case errors.Is(err, embassyfed.ErrBadState):
 		code = gateway.ErrCodeConflict
 	case errors.Is(err, embassyfed.ErrTemplateInvalid):
-		code = gateway.ErrCodeTemplateInvalid
+		// The reason names a field of the operator's own schema or example.
+		return gateway.NewPublicCatalogError(gateway.ErrCodeTemplateInvalid,
+			strings.TrimPrefix(err.Error(), embassyfed.ErrTemplateInvalid.Error()+": "))
 	case errors.Is(err, embassyfed.ErrPeerUntrusted), errors.Is(err, embassyfed.ErrNotRegistered):
 		code = gateway.ErrCodePeerUntrusted
 	case errors.Is(err, embassyfed.ErrPeerNotFound), errors.Is(err, embassyfed.ErrTemplateNotFound), errors.Is(err, embassyports.ErrNotFound):

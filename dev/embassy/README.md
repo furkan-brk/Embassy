@@ -18,6 +18,7 @@ Demo, katalogdan üretilen `embassy-two-node` profiliyle kalkar (`dev/deployment
 4. `cloudflared tunnel create embassy-node-c` ile tüneli açın ve ayarı `cloudflared/node-c.example.yml` dosyasından üretin.
 5. DNS kayıtlarını açın. `~/.cloudflared/config.yml` içinde başka bir `tunnel:` varsa `route dns` komut satırındaki adı değil onu kullanır ve adres 1033 verir. Bu yüzden yalnız `tunnel: <c-tünel-id>` yazan bir dosyayı `--config` ile verin.
 6. Panelden kasayı kurun, anahtarları oluşturun ve düğümü bir kez yeniden başlatın; eş bağlantısı ancak bundan sonra açılır.
+7. İlk yeniden başlatmadan sonra düğüm, zinciri `EMBASSY_LISTENER_START_BLOCK` değerinden bugüne 100 blokluk adımlarla okur. Genel RPC adresleri IP başına sınır koyduğu için aynı sunucudaki diğer düğüm de RPC'ye ulaşamayabilir. `/health` içindeki `rpc` ve `listener_lag` alanlarını her düğümde izleyin; gerekirse yeni düğümü durdurun.
 
 ### Çalıştırmalar ekranını doğrulama
 

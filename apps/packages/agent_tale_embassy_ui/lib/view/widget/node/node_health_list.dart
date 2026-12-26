@@ -122,7 +122,10 @@ class NodeHealthList extends StatelessWidget {
             );
           },
         ),
-        for (final a in health.alarms) InlineNote(a, tone: NoteTone.warn),
+        // An alarm that names a component is already shown by its card above.
+        for (final a in health.alarms)
+          if (!health.components.containsKey(a))
+            InlineNote(a, tone: NoteTone.warn),
       ],
     );
   }

@@ -280,7 +280,11 @@ class NodeAuditList extends StatelessWidget {
               : nodeAuditLabel(l, e.eventType),
       subtitle: [
         _formatAuditTime(e.ts),
-        if (e.actor.isNotEmpty) shortAddress(e.actor),
+        // Node services sign as a name (`health-monitor`), not an address.
+        if (e.actor.startsWith('0x'))
+          shortAddress(e.actor)
+        else if (e.actor.isNotEmpty)
+          e.actor,
       ].join(' · '),
       trailing: brokenIdx != null && e.idx == brokenIdx
           ? FittedBox(

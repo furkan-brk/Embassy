@@ -289,6 +289,11 @@ type AgreementView struct {
 	// LoreEnabled (requester side): verified reports of this agreement may
 	// be indexed into Lore (F-EXE-10, UC-25).
 	LoreEnabled bool `json:"lore_enabled"`
+	// The exact template version agreed on. The template list shows only the
+	// newest version, so a client cannot find an older one there.
+	TemplateName    string `json:"template_name,omitempty"`
+	TemplateVersion int    `json:"template_version,omitempty"`
+	TemplateFormat  string `json:"template_format,omitempty"`
 }
 
 func (r agreementRow) view() AgreementView {
@@ -404,7 +409,7 @@ func (s *Service) Propose(ctx context.Context, actor string, req DraftRequest, o
 		if err := dbtx.Create(&row).Error; err != nil {
 			return err
 		}
-		_, err := Enqueue(dbtx, t.ProviderNode, peer.Endpoint, kindAgreementTerms, termsBody{Terms: t, Template: tpl.TemplateDef})
+		_, err := Enqueue(dbtx, t.ProviderNode, peer.Endpoint, kindAgreementTerms, termsBody{Terms: t, Template: tpl.hashedDef()})
 		return err
 	})
 	if err != nil {
@@ -781,7 +786,39 @@ func (s *Service) Agreement(ctx context.Context, id string) (AgreementView, erro
 	if err != nil {
 		return AgreementView{}, err
 	}
-	return r.view(), nil
+	out := []AgreementView{r.view()}
+	if err := s.nameTemplates(ctx, out); err != nil {
+		return AgreementView{}, err
+	}
+	return out[0], nil
+}
+
+// nameTemplates fills in the template name, version and format of each view.
+// A template this node does not hold leaves them empty.
+func (s *Service) nameTemplates(ctx context.Context, views []AgreementView) error {
+	key := func(hash string) string { return strings.TrimPrefix(strings.ToLower(hash), "0x") }
+	hashes := make([]string, 0, len(views))
+	for _, v := range views {
+		hashes = append(hashes, key(v.TemplateHash))
+	}
+	if len(hashes) == 0 {
+		return nil
+	}
+	var rows []templateRow
+	if err := s.cfg.DB.WithContext(ctx).Select("name", "version", "format", "template_hash").
+		Where("template_hash IN ?", hashes).Find(&rows).Error; err != nil {
+		return err
+	}
+	byHash := make(map[string]templateRow, len(rows))
+	for _, t := range rows {
+		byHash[t.TemplateHash] = t
+	}
+	for i := range views {
+		if t, ok := byHash[key(views[i].TemplateHash)]; ok {
+			views[i].TemplateName, views[i].TemplateVersion, views[i].TemplateFormat = t.Name, t.Version, t.Format
+		}
+	}
+	return nil
 }
 
 // AgreementList filters by status / counterparty, newest valid_from first.
@@ -804,5 +841,5 @@ func (s *Service) AgreementList(ctx context.Context, status, counterparty string
 	for _, r := range rows {
 		out = append(out, r.view())
 	}
-	return out, nil
+	return out, s.nameTemplates(ctx, out)
 }

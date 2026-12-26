@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"net/http"
 	"strconv"
@@ -523,10 +524,13 @@ func (g *WalletAuthGuard) HandleVerify(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// refreshRoleTimeout bounds the chain lookup during a session refresh.
+const refreshRoleTimeout = 5 * time.Second
+
 // HandleRefresh serves POST /api/v1/auth/refresh (Plan §6.1).
 // Issues a new 30-minute access token provided the current token is valid and
 // the 8-hour maximum refresh ceiling since initial login (orig_iat) has not
-// elapsed.
+// elapsed. The wallet's role is resolved again, as at login.
 func (g *WalletAuthGuard) HandleRefresh(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		WriteCatalogError(w, r, ErrCodeBadRequest)
@@ -560,7 +564,29 @@ func (g *WalletAuthGuard) HandleRefresh(w http.ResponseWriter, r *http.Request) 
 		newExp = maxCeiling
 	}
 
-	tokenStr, err := g.mintJWTWithDevice(claims.Wallet, claims.Role, claims.DeviceID, now, claims.OrigIssuedAt, newExp)
+	// Roles can change on chain during a session (an Officer added or removed),
+	// so a wallet session takes its role again. A paired device keeps the role
+	// it was paired with; its own revocation check ran above. When the chain
+	// does not answer (public RPCs rate-limit), the session keeps its role:
+	// signing people out would not make the node safer, because the contract
+	// checks every Officer signature itself.
+	role := claims.Role
+	if g.roleResolver != nil && claims.DeviceID == "" {
+		ctx, cancel := context.WithTimeout(r.Context(), refreshRoleTimeout)
+		resolved, err := g.roleResolver(ctx, claims.Wallet)
+		cancel()
+		if err != nil {
+			slog.Warn("session refresh kept the old role: role lookup failed", "error", err)
+		} else if role = strings.TrimSpace(resolved); role == "" {
+			g.emitAudit(r, claims.Wallet, AuditEventLoginDenied, map[string]string{
+				"reason": ErrCodeRoleMissing,
+			})
+			WriteCatalogError(w, r, ErrCodeRoleMissing)
+			return
+		}
+	}
+
+	tokenStr, err := g.mintJWTWithDevice(claims.Wallet, role, claims.DeviceID, now, claims.OrigIssuedAt, newExp)
 	if err != nil {
 		WriteCatalogError(w, r, ErrCodeInternal)
 		return

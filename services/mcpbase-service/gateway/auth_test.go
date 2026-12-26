@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/ecdsa"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -354,5 +355,63 @@ func TestAuthBruteForce_5FailuresIn10MinLocksFor15Min(t *testing.T) {
 	}, clientAddr)
 	if recLoginOK.Code != http.StatusOK || loginResp.Token == "" {
 		t.Fatalf("after 15m block expiry, valid login status = %d, want 200", recLoginOK.Code)
+	}
+}
+
+// A session picks up a role change on refresh: an added role works without a
+// new login, and a wallet that lost every role cannot extend its session.
+func TestAuthRefreshResolvesRoleAgain(t *testing.T) {
+	role := "owner,operator"
+	var lookupErr error
+	guard := NewWalletAuthGuard(WalletAuthConfig{
+		NodeAddr:       testNodeAddr,
+		SecretProvider: func() ([]byte, error) { return []byte("keyring-vault-hmac-jwt-secret-01"), nil },
+		RoleResolver:   func(context.Context, string) (string, error) { return role, lookupErr },
+	})
+	mux := http.NewServeMux()
+	guard.RegisterRoutes(mux, "/api/v1")
+
+	priv, wallet := newTestWalletKey(t)
+	_, nonce := requestNonceHTTP(t, mux, wallet, "198.51.100.21:4000")
+	sig, _ := walletauth.SignPersonalMessage(priv, nonce.Message)
+	_, login := verifySignatureHTTP(t, mux, VerifyRequest{Wallet: wallet, Nonce: nonce.Nonce, Signature: sig}, "198.51.100.21:4000")
+
+	refresh := func(token string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/refresh", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		return rec
+	}
+
+	role = "owner,officer,operator"
+	rec := refresh(login.Token)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("refresh status = %d, want 200", rec.Code)
+	}
+	var out RefreshResponse
+	if err := json.NewDecoder(rec.Body).Decode(&out); err != nil {
+		t.Fatal(err)
+	}
+	claims, err := guard.ValidateJWT(out.Token)
+	if err != nil || claims.Role != role {
+		t.Fatalf("refreshed role = %+v (err %v), want %q", claims, err, role)
+	}
+
+	// A chain that does not answer must not sign anyone out.
+	want := role
+	role, lookupErr = "", errors.New("429 Too Many Requests")
+	if rec := refresh(out.Token); rec.Code != http.StatusOK {
+		t.Fatalf("refresh without chain status = %d, want 200", rec.Code)
+	} else if err := json.NewDecoder(rec.Body).Decode(&out); err != nil {
+		t.Fatal(err)
+	}
+	if claims, err := guard.ValidateJWT(out.Token); err != nil || claims.Role != want {
+		t.Fatalf("role after a failed lookup = %+v (err %v), want %q", claims, err, want)
+	}
+
+	lookupErr = nil
+	if rec := refresh(out.Token); rec.Code == http.StatusOK {
+		t.Fatal("a wallet without any role extended its session")
 	}
 }
