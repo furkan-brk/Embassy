@@ -60,13 +60,10 @@ class NodePolicyTable extends StatelessWidget {
   final NodeError? error;
   final VoidCallback? onRetry;
 
-  Widget _headerBar(BuildContext context, int? count) {
+  Widget _headerBar(BuildContext context, {String? emptyMessage}) {
     final l = context.l10n;
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.x16,
-        vertical: AppSpacing.x12,
-      ),
+      padding: const EdgeInsets.all(AppSpacing.x16),
       child: LayoutBuilder(
         builder: (context, box) {
           final filter = ConstrainedBox(
@@ -82,23 +79,36 @@ class NodePolicyTable extends StatelessWidget {
               onChanged: (v) => onModeChanged(v ?? ''),
             ),
           );
-          final title = Text(
-            count == null ? '' : l.embassyPolicyCount(count),
-            style: context.text.titleSmall!.copyWith(
-              color: context.colors.textH,
-              fontWeight: FontWeight.w700,
-            ),
+          final leading = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                context.upper(l.embassyTabPolicies),
+                style: context.type.eyebrow,
+              ),
+              if (emptyMessage != null) ...[
+                const Gap(AppSpacing.x8),
+                Text(
+                  emptyMessage,
+                  style: context.text.titleLarge!.copyWith(
+                    height: 1.45,
+                    color: context.colors.textH,
+                  ),
+                ),
+              ],
+            ],
           );
           if (AppBreakpoints.isMobile(box.maxWidth)) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [title, const Gap(AppSpacing.x10), filter],
+              children: [leading, const Gap(AppSpacing.x12), filter],
             );
           }
           return Row(
             children: [
-              Expanded(child: title),
-              const Gap(AppSpacing.x12),
+              Expanded(child: leading),
+              const Gap(AppSpacing.x16),
               filter,
             ],
           );
@@ -285,6 +295,9 @@ class NodePolicyTable extends StatelessWidget {
     final rules = all
         ?.where((r) => modeFilter.isEmpty || r.mode == modeFilter)
         .toList(growable: false);
+    final emptyMessage = rules != null && rules.isEmpty && error == null
+        ? (all!.isEmpty ? l.embassyPoliciesEmpty : l.embassyNodeFilteredEmpty)
+        : null;
     return Container(
       decoration: BoxDecoration(
         color: c.card,
@@ -295,7 +308,7 @@ class NodePolicyTable extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _headerBar(context, rules?.length),
+          _headerBar(context, emptyMessage: emptyMessage),
           if (error != null)
             Padding(
               padding: const EdgeInsets.all(AppSpacing.x16),
@@ -308,19 +321,7 @@ class NodePolicyTable extends StatelessWidget {
                   ModuleStateView(kind: ModuleStateKind.loading, eyebrow: ''),
             )
           else if (rules != null && rules.isNotEmpty)
-            _rows(context, rules)
-          else if (rules != null && error == null)
-            Padding(
-              padding: const EdgeInsets.all(AppSpacing.x20),
-              child: ModuleStateView(
-                kind: ModuleStateKind.empty,
-                eyebrow: l.embassyTabPolicies,
-                message: all!.isEmpty
-                    ? l.embassyPoliciesEmpty
-                    : l.embassyNodeFilteredEmpty,
-                showMark: false,
-              ),
-            ),
+            _rows(context, rules),
         ],
       ),
     );

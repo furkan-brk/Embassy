@@ -52,21 +52,25 @@ Future<List<http.Request>> _pump(
         ('PUT', '/api/v1/policies') => {'policy': jsonDecode(r.body)},
         ('DELETE', _) => {'deleted': true},
         (_, '/api/v1/peers') => {
-          'peers': [
-            {'wallet': _acme, 'display_name': 'Acme', 'trust_state': 'trusted'},
-            {
-              'wallet': _pending,
-              'display_name': 'Pending Co',
-              'trust_state': 'pending',
-            },
-          ],
-        },
+            'peers': [
+              {
+                'wallet': _acme,
+                'display_name': 'Acme',
+                'trust_state': 'trusted'
+              },
+              {
+                'wallet': _pending,
+                'display_name': 'Pending Co',
+                'trust_state': 'pending',
+              },
+            ],
+          },
         (_, '/api/v1/mcp/tools') => {
-          'tools': [
-            {'id': 'a', 'name': 'stock', 'service': 'erp'},
-            {'id': 'b', 'name': 'lookup', 'service': 'crm'},
-          ],
-        },
+            'tools': [
+              {'id': 'a', 'name': 'stock', 'service': 'erp'},
+              {'id': 'b', 'name': 'lookup', 'service': 'crm'},
+            ],
+          },
         _ => <String, Object?>{},
       };
       return http.Response(jsonEncode(body), 200);
@@ -141,9 +145,9 @@ Future<void> _choose(WidgetTester t, String label, String option) async {
 }
 
 Finder _field(String label) => find.descendant(
-  of: find.byWidgetPredicate((w) => w is AppTextField && w.label == label),
-  matching: find.byType(EditableText),
-);
+      of: find.byWidgetPredicate((w) => w is AppTextField && w.label == label),
+      matching: find.byType(EditableText),
+    );
 
 DialogAction _primary(WidgetTester t) =>
     t.widget<AppDialog>(find.byType(AppDialog)).actions.last;
@@ -156,7 +160,8 @@ void main() {
     t,
   ) async {
     await _pump(t);
-    expect(find.text('2 rules'), findsOneWidget);
+    expect(find.text('2 rules'), findsNothing);
+    expect(find.text('POLICIES'), findsOneWidget);
     expect(_inRow(1, 'Acme'), findsOneWidget);
     expect(_inRow(1, 'erp/stock'), findsOneWidget);
     expect(_inRow(1, 'Deny'), findsOneWidget);
@@ -170,15 +175,24 @@ void main() {
 
     await _tap(t, find.byType(AppDropdown<String>));
     await _tap(t, _option('Deny'));
-    expect(find.text('1 rule'), findsOneWidget);
+    expect(find.text('1 rule'), findsNothing);
+    expect(find.byKey(const ValueKey(1)), findsOneWidget);
     expect(find.byKey(const ValueKey(2)), findsNothing);
   });
 
   testWidgets('a rule is added from the partner and tool lists', (t) async {
     final requests = await _pump(t, rules: []);
+    expect(find.text('0 rules'), findsNothing);
+    expect(find.text('POLICIES'), findsOneWidget);
+    final emptyMsg = find.text(
+      'No rules yet — every inbound job waits for approval.',
+    );
+    expect(emptyMsg, findsOneWidget);
     expect(
-      find.text('No rules yet — every inbound job waits for approval.'),
-      findsOneWidget,
+      (t.getCenter(emptyMsg).dy -
+              t.getCenter(find.byType(AppDropdown<String>)).dy)
+          .abs(),
+      lessThan(30),
     );
     await _tap(t, find.text('Add rule'));
     expect(_primary(t).onPressed, isNull);
