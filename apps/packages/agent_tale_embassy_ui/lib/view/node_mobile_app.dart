@@ -532,6 +532,7 @@ class _EmbassyMobileAppState extends State<EmbassyMobileApp> {
 
     return Obx(
       () => MaterialApp.router(
+        scaffoldMessengerKey: SnackBarService.messengerKey,
         onGenerateTitle: (context) => context.l10n.embassyMobAppTitle,
         locale: widget.locale,
         theme: themeCtrl.lightSlotTheme,
