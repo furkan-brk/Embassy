@@ -318,7 +318,10 @@ class _NodePairedDevicesSectionState extends State<NodePairedDevicesSection> {
         if (_loading && page == null)
           const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '')
         else if (page != null && page.devices.isEmpty)
-          InlineNote(l.embassyDevicesEmpty, tone: NoteTone.info)
+          ModuleStateView.inline(
+            kind: ModuleStateKind.empty,
+            message: l.embassyDevicesEmpty,
+          )
         else if (page != null)
           NodeSettingGroup(
             children: [

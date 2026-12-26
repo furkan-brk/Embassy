@@ -233,7 +233,12 @@ class NodeRunTrace extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final c = context.colors;
-    if (calls.isEmpty) return InlineNote(l.embassyRunNoCalls);
+    if (calls.isEmpty) {
+      return ModuleStateView.inline(
+        kind: ModuleStateKind.empty,
+        message: l.embassyRunNoCalls,
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

@@ -341,7 +341,10 @@ class _Terminal extends State<NodeTerminalScreen> {
             if (!executionEnabled)
               InlineNote(ctx.l10n.embassyRunDisabled)
             else if (available.isEmpty)
-              InlineNote(emptyMessage)
+              ModuleStateView.inline(
+                kind: ModuleStateKind.empty,
+                message: emptyMessage,
+              )
             else
               for (final item in available.entries)
                 ListRow(

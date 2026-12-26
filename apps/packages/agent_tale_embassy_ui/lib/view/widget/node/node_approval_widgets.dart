@@ -156,7 +156,10 @@ class _NodePaginatedContentViewerState
     final l = context.l10n;
     final c = context.colors;
     if (widget.rawContent.isEmpty) {
-      return InlineNote(l.embassyAppContentEmpty);
+      return ModuleStateView.inline(
+        kind: ModuleStateKind.empty,
+        message: l.embassyAppContentEmpty,
+      );
     }
     final slice = paginateReportContent(
       widget.rawContent,

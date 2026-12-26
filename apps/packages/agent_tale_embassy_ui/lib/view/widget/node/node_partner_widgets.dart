@@ -322,7 +322,10 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
                       eyebrow: '',
                     )
               : peers.isEmpty
-                  ? InlineNote(l.embassyPeerEmpty)
+                  ? ModuleStateView.inline(
+                      kind: ModuleStateKind.empty,
+                      message: l.embassyPeerEmpty,
+                    )
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [for (final p in peers) _peerRow(context, p)],
@@ -568,7 +571,10 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
                       eyebrow: '',
                     )
               : list.isEmpty
-                  ? InlineNote(l.embassyTplEmpty)
+                  ? ModuleStateView.inline(
+                      kind: ModuleStateKind.empty,
+                      message: l.embassyTplEmpty,
+                    )
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -1941,36 +1947,23 @@ class _NodeTemplateEditorState extends State<NodeTemplateEditor> {
                 ),
               if (_preview != null) ...[
                 const Gap(AppSpacing.x10),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.x12,
-                    vertical: AppSpacing.x8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: c.success.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    border: Border(
-                      left: BorderSide(color: c.success, width: 2),
+                Row(
+                  children: [
+                    LineIcon(
+                      LineIconGlyph.checkCircle,
+                      size: 16,
+                      color: c.success,
                     ),
-                  ),
-                  child: Row(
-                    children: [
-                      LineIcon(
-                        LineIconGlyph.checkCircle,
-                        size: 16,
-                        color: c.success,
-                      ),
-                      const Gap(AppSpacing.x8),
-                      Expanded(
-                        child: SelectableText(
-                          [l.embassyAgrTemplateHash, _preview].join(': '),
-                          style: context.type.monoMicro.copyWith(
-                            color: c.textH,
-                          ),
+                    const Gap(AppSpacing.x8),
+                    Expanded(
+                      child: SelectableText(
+                        [l.embassyAgrTemplateHash, _preview].join(': '),
+                        style: context.type.monoMicro.copyWith(
+                          color: c.textH,
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ],
               if (_badJson) ...[

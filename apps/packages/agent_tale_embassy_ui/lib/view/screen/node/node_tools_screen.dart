@@ -618,8 +618,13 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
                                       ),
                                     ),
                                   ],
-                                  if (filtered.isEmpty)
-                                    InlineNote(l.embassyNodeFilteredEmpty),
+                                  if (filtered.isEmpty) ...[
+                                    const Gap(AppSpacing.x8),
+                                    ModuleStateView.inline(
+                                      kind: ModuleStateKind.empty,
+                                      message: l.embassyNodeFilteredEmpty,
+                                    ),
+                                  ],
                                   const Gap(AppSpacing.x8),
                                 ],
                               ),
