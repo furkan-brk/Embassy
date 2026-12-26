@@ -710,10 +710,6 @@ class _Terminal extends State<NodeTerminalScreen> {
                           ),
                         ],
                       ),
-                      if (error != null) ...[
-                        const Gap(AppSpacing.x8),
-                        EmbassyErrorNote(error!),
-                      ],
                     ],
                   ),
                 ),

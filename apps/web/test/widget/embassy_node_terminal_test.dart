@@ -444,7 +444,7 @@ void main() {
         expect(midLeftW, greaterThan(0));
         expect(midLeftW, lessThan(fullLeftW));
 
-        await _pumpFrames(t, 8);
+        await _pumpFrames(t);
         expect(find.byType(NodeTopologySidebar), findsNothing);
         expect(find.byType(NodeTopologyInspector), findsNothing);
         expect(find.widgetWithText(SecondaryButton, 'Düğümler'), findsNothing);
@@ -454,7 +454,7 @@ void main() {
 
         await t.tap(find.byTooltip('Listeyi göster'));
         await t.tap(find.byTooltip('Denetçiyi göster'));
-        await _pumpFrames(t, 8);
+        await _pumpFrames(t);
         expect(find.byType(NodeTopologySidebar), findsOneWidget);
         expect(find.byType(NodeTopologyInspector), findsOneWidget);
         expect(find.byTooltip('Listeyi göster'), findsNothing);

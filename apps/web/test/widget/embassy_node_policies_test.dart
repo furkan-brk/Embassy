@@ -56,7 +56,7 @@ Future<List<http.Request>> _pump(
               {
                 'wallet': _acme,
                 'display_name': 'Acme',
-                'trust_state': 'trusted'
+                'trust_state': 'trusted',
               },
               {
                 'wallet': _pending,
