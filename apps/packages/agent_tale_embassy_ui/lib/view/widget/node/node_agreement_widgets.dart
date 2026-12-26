@@ -310,11 +310,7 @@ const _selectableGap = AppSpacing.x1;
 
 /// Displays a short hash alongside a copy-to-clipboard button.
 class NodeHashCopyRow extends StatelessWidget {
-  const NodeHashCopyRow({
-    super.key,
-    required this.label,
-    required this.hash,
-  });
+  const NodeHashCopyRow({super.key, required this.label, required this.hash});
   final String label;
   final String hash;
 
@@ -415,6 +411,7 @@ class NodeAgreementTable extends StatelessWidget {
     this.directoryByWallet = const {},
     this.templatesByHash = const {},
     this.isOfficer = false,
+    this.filtered = false,
     this.error,
     this.onRetry,
   });
@@ -428,6 +425,9 @@ class NodeAgreementTable extends StatelessWidget {
   final Map<String, NodeDirectoryEntry> directoryByWallet;
   final Map<String, NodeTemplate> templatesByHash;
   final bool isOfficer;
+
+  /// A filter narrows the list, so an empty one is only an empty selection.
+  final bool filtered;
   final NodeError? error;
   final VoidCallback? onRetry;
 
@@ -458,14 +458,17 @@ class NodeAgreementTable extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               ExcludeSemantics(
-                child:
-                    Text(l.embassyAgrFilterStatus, style: context.type.small),
+                child: Text(
+                  l.embassyAgrFilterStatus,
+                  style: context.type.small,
+                ),
               ),
               const Gap(AppSpacing.x10),
               Flexible(
                 child: ConstrainedBox(
-                  constraints:
-                      BoxConstraints(maxWidth: AppSizing.rowSelect * scale),
+                  constraints: BoxConstraints(
+                    maxWidth: AppSizing.rowSelect * scale,
+                  ),
                   child: Semantics(
                     label: l.embassyAgrFilterStatus,
                     child: AppDropdown<String>(
@@ -623,6 +626,30 @@ class NodeAgreementTable extends StatelessWidget {
     );
   }
 
+  Widget _columnHeader(BuildContext context) {
+    final l = context.l10n;
+    final c = context.colors;
+    final style = context.type.small.copyWith(
+      fontWeight: FontWeight.w600,
+      color: c.textM,
+    );
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.x20,
+        vertical: AppSpacing.x10,
+      ),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: c.hairline)),
+      ),
+      child: _columns(
+        report: Text(l.embassyAgrColReport, style: style),
+        usage: Text(l.embassyAgrColUsage, style: style),
+        ends: Text(l.embassyAgrColEnds, style: style),
+        state: Text(l.embassyAgrColState, style: style),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -643,20 +670,12 @@ class NodeAgreementTable extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _headerBar(context),
-          if (list == null && error == null)
-            const Padding(
-              padding: EdgeInsets.all(AppSpacing.x24),
-              child:
-                  ModuleStateView(kind: ModuleStateKind.loading, eyebrow: ''),
-            )
-          else if (error != null)
+          if (error != null)
             Padding(
               padding: const EdgeInsets.all(AppSpacing.x16),
               child: EmbassyErrorNote(error!, onRetry: onRetry),
             )
-          else if (list!.isEmpty && statusFilter.isNotEmpty)
-            _filteredEmpty(context)
-          else if (list.isEmpty)
+          else if (list != null && list.isEmpty && !filtered)
             Padding(
               padding: const EdgeInsets.all(AppSpacing.x20),
               child: ModuleStateView(
@@ -672,37 +691,28 @@ class NodeAgreementTable extends StatelessWidget {
                 final narrow = AppBreakpoints.isMobile(
                   box.maxWidth / MediaQuery.textScalerOf(context).scale(1),
                 );
-                final headerStyle = context.type.small.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: c.textM,
-                );
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (!narrow)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.x20,
-                          vertical: AppSpacing.x10,
+                    if (!narrow) _columnHeader(context),
+                    if (list == null)
+                      const Padding(
+                        padding: EdgeInsets.all(AppSpacing.x24),
+                        child: ModuleStateView(
+                          kind: ModuleStateKind.loading,
+                          eyebrow: '',
                         ),
-                        decoration: BoxDecoration(
-                          border: Border(top: BorderSide(color: c.hairline)),
+                      )
+                    else if (list.isEmpty)
+                      _filteredEmpty(context)
+                    else
+                      for (final a in list)
+                        _row(
+                          context,
+                          a,
+                          selected: a.id == selectedId,
+                          narrow: narrow,
                         ),
-                        child: _columns(
-                          report:
-                              Text(l.embassyAgrColReport, style: headerStyle),
-                          usage: Text(l.embassyAgrColUsage, style: headerStyle),
-                          ends: Text(l.embassyAgrColEnds, style: headerStyle),
-                          state: Text(l.embassyAgrColState, style: headerStyle),
-                        ),
-                      ),
-                    for (final a in list)
-                      _row(
-                        context,
-                        a,
-                        selected: a.id == selectedId,
-                        narrow: narrow,
-                      ),
                   ],
                 );
               },
@@ -715,6 +725,33 @@ class NodeAgreementTable extends StatelessWidget {
 
 /// Width of the detail card beside the list.
 const double kNodeAgreementCardWidth = 380;
+
+/// Holds the place of [NodeAgreementInspectorCard] while the filter matches
+/// nothing or the list loads, so the list keeps its width.
+class NodeAgreementInspectorPlaceholder extends StatelessWidget {
+  const NodeAgreementInspectorPlaceholder({super.key, this.loading = false});
+
+  /// Keeps the frame without the text.
+  final bool loading;
+
+  static const _minHeight = 200.0;
+
+  @override
+  Widget build(BuildContext context) => NodePanel(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: _minHeight),
+          child: Center(
+            child: loading
+                ? null
+                : Text(
+                    context.l10n.embassyAgrNoneSelected,
+                    textAlign: TextAlign.center,
+                    style: context.type.small,
+                  ),
+          ),
+        ),
+      );
+}
 
 /// Detail card of the selected agreement: what it is, what to do, then the
 /// facts; ids, hashes and transactions stay behind Technical details.
@@ -802,11 +839,9 @@ class NodeAgreementInspectorCard extends StatelessWidget {
               ? l.embassyAgrReportDisputed(nodeAgreementShortId(r.reportId))
               : r.isVerifiedWithViolations
                   ? l.embassyAgrReportViolations(
-                      nodeAgreementShortId(r.reportId),
-                    )
+                      nodeAgreementShortId(r.reportId))
                   : l.embassyAgrReportVerified(
-                      nodeAgreementShortId(r.reportId),
-                    ),
+                      nodeAgreementShortId(r.reportId)),
           subtitle: r.summary.isNotEmpty
               ? r.summary
               : (r.hashesMatch == false
@@ -814,8 +849,9 @@ class NodeAgreementInspectorCard extends StatelessWidget {
                   : nodeAgreementFormatLabel(context, r.format)),
           dateLabel: r.receivedAt == null
               ? '—'
-              : DateFormat.Md(context.l10n.localeName)
-                  .format(r.receivedAt!.toLocal()),
+              : DateFormat.Md(
+                  context.l10n.localeName,
+                ).format(r.receivedAt!.toLocal()),
           tone: r.isDisputed
               ? _TimelineTone.error
               : r.isVerifiedWithViolations
@@ -961,10 +997,7 @@ class NodeAgreementInspectorCard extends StatelessWidget {
             Divider(height: 1, color: c.hairline),
             const Gap(AppSpacing.x16),
             for (var i = 0; i < received.length; i++)
-              _TimelineRow(
-                item: received[i],
-                hasNext: i < received.length - 1,
-              ),
+              _TimelineRow(item: received[i], hasNext: i < received.length - 1),
           ],
           NodeExpandableSection(
             label: l.embassyTechnicalDetails,
@@ -1077,16 +1110,10 @@ class _TimelineRow extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          item.title,
-                          style: titleStyle,
-                        ),
+                        Text(item.title, style: titleStyle),
                         if (item.subtitle.isNotEmpty) ...[
                           const Gap(AppSpacing.x2),
-                          Text(
-                            item.subtitle,
-                            style: context.type.small,
-                          ),
+                          Text(item.subtitle, style: context.type.small),
                         ],
                       ],
                     ),
@@ -1095,8 +1122,10 @@ class _TimelineRow extends StatelessWidget {
                   SizedBox(
                     height: line,
                     child: Center(
-                      child:
-                          Text(item.dateLabel, style: context.type.monoSmall),
+                      child: Text(
+                        item.dateLabel,
+                        style: context.type.monoSmall,
+                      ),
                     ),
                   ),
                 ],
@@ -1154,15 +1183,18 @@ class NodeConditionsEditor extends StatefulWidget {
 }
 
 class _NodeConditionsEditorState extends State<NodeConditionsEditor> {
-  late final _maxBytes =
-      TextEditingController(text: '${widget.value.maxBytes}');
-  late final _forbidden =
-      TextEditingController(text: widget.value.forbiddenFields.join(', '));
+  late final _maxBytes = TextEditingController(
+    text: '${widget.value.maxBytes}',
+  );
+  late final _forbidden = TextEditingController(
+    text: widget.value.forbiddenFields.join(', '),
+  );
   late final _minGroup = TextEditingController(
     text: widget.value.minGroupSize > 0 ? '${widget.value.minGroupSize}' : '',
   );
-  late final _tools =
-      TextEditingController(text: widget.value.requiredTools.join(', '));
+  late final _tools = TextEditingController(
+    text: widget.value.requiredTools.join(', '),
+  );
 
   @override
   void dispose() {

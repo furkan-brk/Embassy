@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:agent_tale_core/agent_tale_core.dart';
@@ -67,6 +68,9 @@ Future<void> pumpAgreements(
   required Size size,
   AppColors palette = AppColors.light,
   double textScale = 1,
+  List<Map<String, Object?>>? agreements,
+  Future<void> Function(String status)? gate,
+  String partner = '',
 }) async {
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
@@ -75,11 +79,15 @@ Future<void> pumpAgreements(
     baseUrl: 'https://node.test',
     client: MockClient((req) async {
       final status = req.url.queryParameters['status'] ?? '';
+      final wallet = req.url.queryParameters['counterparty'] ?? '';
+      if (req.url.path == '/api/v1/agreements') await gate?.call(status);
       final body = req.url.path == '/api/v1/agreements'
           ? {
               'agreements': [
-                for (final a in _all)
-                  if (status.isEmpty || a['status'] == status) a,
+                for (final a in agreements ?? _all)
+                  if ((status.isEmpty || a['status'] == status) &&
+                      (wallet.isEmpty || a['counterparty_wallet'] == wallet))
+                    a,
               ],
             }
           : <String, Object?>{};
@@ -115,7 +123,7 @@ Future<void> pumpAgreements(
       home: NodeScope(
         session: session,
         events: events,
-        child: const NodeAgreementsScreen(),
+        child: NodeAgreementsScreen(initialPartner: partner),
       ),
     ),
   );
@@ -142,4 +150,98 @@ void main() {
     );
     expect(t.takeException(), isNull);
   });
+
+  group('on a desktop the columns stay put', () {
+    const desktop = Size(1440, 900);
+    final table = find.byType(NodeAgreementTable);
+    final filter = find.byType(AppDropdown<String>);
+    final placeholder = find.byType(NodeAgreementInspectorPlaceholder);
+
+    Future<void> choose(WidgetTester t, String label) async {
+      await t.tap(filter);
+      await t.pumpAndSettle();
+      await t.tap(find.text(label).last);
+    }
+
+    void expectColumnHeader() {
+      for (final label in ['Rapor', 'Kullanım', 'Bitiş']) {
+        expect(
+          find.descendant(of: table, matching: find.text(label)),
+          findsOneWidget,
+        );
+      }
+    }
+
+    testWidgets('while a filter loads and when it matches nothing', (t) async {
+      final answer = Completer<void>();
+      await pumpAgreements(
+        t,
+        size: desktop,
+        gate: (status) => status == 'rejected' ? answer.future : Future.value(),
+      );
+      final width = t.getSize(table).width;
+      final filterAt = t.getRect(filter);
+      final detail = t.getRect(find.byType(NodeAgreementInspectorCard));
+      expect(detail.width, kNodeAgreementCardWidth);
+      expect(placeholder, findsNothing);
+
+      void expectSameColumns() {
+        expect(t.getSize(table).width, width);
+        expect(t.getRect(filter), filterAt);
+        expect(t.getTopLeft(placeholder), detail.topLeft);
+        expect(t.getSize(placeholder).width, detail.width);
+        expectColumnHeader();
+      }
+
+      await choose(t, 'Reddedildi');
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      expectSameColumns();
+      expect(find.text('Seçili anlaşma yok'), findsNothing);
+
+      answer.complete();
+      await t.pumpAndSettle();
+      expect(find.text('Bu durumda anlaşma yok'), findsOneWidget);
+      expect(find.text('Seçili anlaşma yok'), findsOneWidget);
+      expectSameColumns();
+
+      await t.tap(find.text('Tümünü göster'));
+      await t.pumpAndSettle();
+      expect(t.getSize(table).width, width);
+      expect(placeholder, findsNothing);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('when the partner filter matches nothing', (t) async {
+      await pumpAgreements(t, size: desktop, partner: _self);
+      expect(placeholder, findsOneWidget);
+      expectColumnHeader();
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('but a node without agreements uses the whole width',
+        (t) async {
+      await pumpAgreements(t, size: desktop, agreements: const []);
+      expect(placeholder, findsNothing);
+      expect(find.text('Henüz anlaşma yok.'), findsOneWidget);
+    });
+  });
+
+  for (final (scale, height) in [(1.0, 1500.0), (1.6, 2400.0)]) {
+    testWidgets('a phone shows no empty detail card at x$scale', (t) async {
+      await pumpAgreements(
+        t,
+        size: Size(375, height),
+        textScale: scale,
+        agreements: [_agreement(1, 'Mağaza stok özeti')],
+      );
+      await t.tap(find.byType(AppDropdown<String>));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Reddedildi').last);
+      await t.pumpAndSettle();
+      expect(find.text('Bu durumda anlaşma yok'), findsOneWidget);
+      expect(find.byType(NodeAgreementInspectorPlaceholder), findsNothing);
+      expect(t.takeException(), isNull);
+    });
+  }
 }

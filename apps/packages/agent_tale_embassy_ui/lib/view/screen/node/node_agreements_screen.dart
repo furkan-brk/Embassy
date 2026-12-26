@@ -115,10 +115,9 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
   Future<void> _loadAgreements() async {
     final status = _status;
     final partner = _partner;
-    final r = await NodeScope.of(context)
-        .session
-        .api
-        .agreements(status: status, counterparty: partner);
+    final r = await NodeScope.of(
+      context,
+    ).session.api.agreements(status: status, counterparty: partner);
     if (!mounted || status != _status || partner != _partner) return;
     final previous = _error;
     setState(() {
@@ -270,6 +269,7 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
         ? null
         : list.where((a) => a.id == _selected).firstOrNull ?? list.first;
 
+    final filtered = _status.isNotEmpty || _partner.isNotEmpty;
     final table = NodeAgreementTable(
       agreements: list,
       selectedId: selected?.id,
@@ -287,6 +287,7 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
       directoryByWallet: _directoryByWallet,
       templatesByHash: _templatesByHash,
       isOfficer: officer,
+      filtered: filtered,
       error: list == null ? _error : null,
       onRetry: _loadAgreements,
     );
@@ -342,7 +343,10 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
           builder: (context, box) {
             final scaled =
                 box.maxWidth / MediaQuery.textScalerOf(context).scale(1);
-            final split = AppBreakpoints.isDesktop(scaled) && inspector != null;
+            // Only a node without agreements gives the list the whole width;
+            // a filter or a reload must not move the columns.
+            final split = AppBreakpoints.isDesktop(scaled) &&
+                (inspector != null || list == null || filtered);
             if (split) {
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -351,7 +355,10 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
                   const Gap(AppSpacing.x20),
                   SizedBox(
                     width: kNodeAgreementCardWidth,
-                    child: inspector,
+                    child: inspector ??
+                        NodeAgreementInspectorPlaceholder(
+                          loading: list == null,
+                        ),
                   ),
                 ],
               );
