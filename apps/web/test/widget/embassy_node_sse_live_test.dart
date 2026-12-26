@@ -324,12 +324,13 @@ void main() {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             NodeLiveStatus(stream: events),
+            NodeLiveStatus(stream: events, hideWhenLive: true),
             NodeReconnectBanner(stream: events),
           ],
         ),
       );
 
-      expect(find.text('Bağlanıyor…'), findsOneWidget);
+      expect(find.text('Bağlanıyor…'), findsNWidgets(2));
 
       controllers[0].add(utf8.encode(': connected\n\n'));
       controllers[0].add(utf8.encode(_sseFrame(id: '42', event: 'run.turn')));
@@ -337,21 +338,35 @@ void main() {
       expect(find.text('Canlı'), findsOneWidget);
       expect(find.text('Şimdi bağlan'), findsNothing);
 
-      // Disconnect -> Turkish Reconnecting status + banner with cursor #42.
-      controllers[0].addError(Exception('drop'));
+      // A drop that recovers within the grace period shows no banner.
+      controllers[0].addError(Exception('proxy limit'));
       await t.pumpAndSettle();
       expect(find.text('Yeniden bağlanıyor…'), findsOneWidget);
+      expect(find.text('Şimdi bağlan'), findsNothing);
+      backoff[0].complete();
+      await t.pumpAndSettle();
+      controllers[1].add(utf8.encode(': connected\n\n'));
+      await t.pumpAndSettle();
+      await t.pump(kNodeStreamGrace);
+      expect(find.text('Canlı'), findsOneWidget);
+      expect(find.text('Şimdi bağlan'), findsNothing);
+
+      // A longer one -> Turkish Reconnecting status + banner with cursor #42.
+      controllers[1].addError(Exception('drop'));
+      await t.pumpAndSettle();
+      await t.pump(kNodeStreamGrace);
+      expect(find.text('Yeniden bağlanıyor…'), findsNWidgets(2));
       expect(
         find.text('Canlı akış koptu — #42 olayından yeniden bağlanıyor…'),
         findsOneWidget,
       );
       expect(t.takeException(), isNull);
 
-      // Tap manual reconnect -> socket #2 opens and recovers to Canlı.
+      // Tap manual reconnect -> socket #3 opens and recovers to Canlı.
       await t.tap(find.text('Şimdi bağlan'));
       await t.pumpAndSettle();
-      expect(controllers, hasLength(2));
-      controllers[1].add(utf8.encode(': connected\n\n'));
+      expect(controllers, hasLength(3));
+      controllers[2].add(utf8.encode(': connected\n\n'));
       await t.pumpAndSettle();
       expect(find.text('Canlı'), findsOneWidget);
       expect(find.text('Şimdi bağlan'), findsNothing);
