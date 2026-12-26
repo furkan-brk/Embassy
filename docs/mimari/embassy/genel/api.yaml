@@ -1389,10 +1389,8 @@ paths:
           description: Per-wallet limit reached
         "429":
           description: A turn of this wallet is still running
-        "502":
-          description: The model gave no usable answer
         "503":
-          description: No chat model or no database on this node
+          description: No chat model or no database on this node, or the model gave no usable answer (LLM_BAD_ANSWER)
   /api/v1/dungeon-master/projects:
     get:
       operationId: dungeon_master_projects

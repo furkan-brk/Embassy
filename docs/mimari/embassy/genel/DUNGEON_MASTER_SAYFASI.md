@@ -18,7 +18,7 @@ Ekip mağaza ajanlarından değil karakter türlerinden (wizard, strategist, ora
 
 - Sohbetler ve projeler düğüm veritabanında `embassy_gm_*` tablolarında, cüzdana bağlı ve düz metin olarak durur ([şema](schema.md)). Düğüm yedeğine girerler. Başka bir cüzdanın kaydı “bulunamadı” döner.
 - Parola, anahtar veya jeton gibi görünen metin kabul edilmez. Bu süzgeç üst çubuktaki sohbetle ortaktır ve her gizli bilgiyi yakalayamaz.
-- Tur yalnız model kullanılabilir bir yanıt verdiğinde kaydedilir. Hata olursa yazdığınız metin alana geri gelir.
+- Tur yalnız model kullanılabilir bir yanıt verdiğinde kaydedilir. Hata olursa yazdığınız metin alana geri gelir. Model iki denemede de kullanılabilir yanıt vermezse `LLM_BAD_ANSWER` döner; neden düğüm günlüğünde `dungeon master: unusable model answer` satırındadır, sohbet metni yazılmaz.
 - Denetim kaydına yalnız `DUNGEON_MASTER_TURN` olayı (ad değişikliğinden önceki kayıtlarda eski olay adı durur), sohbet kimliği ve hedef yazılır. Metin yazılmaz.
 - Sınırlar cüzdan başına 200 sohbet ve 50 proje, sohbet başına 200 mesaj, mesaj başına 2.000 karakterdir. Aynı cüzdanın aynı anda tek turu yürür.
 
