@@ -346,9 +346,12 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(flex: 11, child: table),
-                  const Gap(AppSpacing.x16),
-                  Expanded(flex: 5, child: inspector),
+                  Expanded(child: table),
+                  const Gap(AppSpacing.x20),
+                  SizedBox(
+                    width: kNodeAgreementCardWidth,
+                    child: inspector,
+                  ),
                 ],
               );
             }
@@ -409,7 +412,7 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
         final inDesktopSidebar =
             routePrefix.isEmpty && AppBreakpoints.isDesktop(available);
         return ModulePage(
-          maxWidth: AppSizing.pageMaxWide,
+          maxWidth: activeTab == 0 ? AppSizing.pageMax : AppSizing.pageMaxWide,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -419,6 +422,7 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
                 subtitle: subtitle,
                 ctaLabel: ctaLabel,
                 onCta: onCta,
+                expandStackedCta: activeTab == 0,
               ),
               if (!inDesktopSidebar) ...[
                 const Gap(AppSpacing.x12),

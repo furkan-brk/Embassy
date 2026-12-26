@@ -433,55 +433,91 @@ class NodeAgreementTable extends StatelessWidget {
   Widget _headerBar(BuildContext context) {
     final l = context.l10n;
     final c = context.colors;
-    final count = agreements?.length ?? 0;
+    final scale = MediaQuery.textScalerOf(context).scale(1);
     return Padding(
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.x16,
+        horizontal: AppSpacing.x20,
         vertical: AppSpacing.x12,
       ),
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final dropdown = ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 240),
-            child: AppDropdown<String>(
-              label: l.embassyAgrFilterStatus,
-              value: statusFilter,
-              items: [
-                AppDropdownItem('', l.embassyAgrFilterAll),
-                for (final s in kAgreementStatuses)
-                  AppDropdownItem(s, nodeAgreementStatusLabel(context, s)),
-              ],
-              onChanged: (v) => onStatusChanged(v ?? ''),
-            ),
-          );
-          final title = Text(
-            l.embassyAgrCount(count),
+      // One line, also on phones; larger text drops the filter below.
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: AppSpacing.x12,
+        runSpacing: AppSpacing.x8,
+        children: [
+          Text(
+            l.embassyAgrCount(agreements?.length ?? 0),
             style: context.text.titleSmall!.copyWith(
               color: c.textH,
               fontWeight: FontWeight.w700,
             ),
-          );
-          if (AppBreakpoints.isMobile(box.maxWidth)) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                title,
-                const Gap(AppSpacing.x10),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: dropdown,
-                ),
-              ],
-            );
-          }
-          return Row(
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Expanded(child: title),
-              const Gap(AppSpacing.x12),
-              dropdown,
+              ExcludeSemantics(
+                child:
+                    Text(l.embassyAgrFilterStatus, style: context.type.small),
+              ),
+              const Gap(AppSpacing.x10),
+              Flexible(
+                child: ConstrainedBox(
+                  constraints:
+                      BoxConstraints(maxWidth: AppSizing.rowSelect * scale),
+                  child: Semantics(
+                    label: l.embassyAgrFilterStatus,
+                    child: AppDropdown<String>(
+                      value: statusFilter,
+                      items: [
+                        AppDropdownItem('', l.embassyAgrFilterAll),
+                        for (final s in kAgreementStatuses)
+                          AppDropdownItem(
+                            s,
+                            nodeAgreementStatusLabel(context, s),
+                          ),
+                      ],
+                      onChanged: (v) => onStatusChanged(v ?? ''),
+                    ),
+                  ),
+                ),
+              ),
             ],
-          );
-        },
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Nothing in the chosen state: says so and offers the whole list.
+  Widget _filteredEmpty(BuildContext context) {
+    final l = context.l10n;
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.x20,
+        vertical: AppSpacing.x48,
+      ),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: c.hairline)),
+      ),
+      child: Column(
+        children: [
+          Text(
+            l.embassyAgrFilteredEmpty,
+            textAlign: TextAlign.center,
+            style: context.text.titleSmall!.copyWith(
+              color: c.textH,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const Gap(AppSpacing.x4),
+          TextLinkButton(
+            label: l.embassyAgrShowAll,
+            color: c.textH,
+            onPressed: () => onStatusChanged(''),
+          ),
+        ],
       ),
     );
   }
@@ -536,8 +572,8 @@ class NodeAgreementTable extends StatelessWidget {
           splashColor: c.primary.withValues(alpha: 0.06),
           child: Container(
             padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.x16,
-              vertical: AppSpacing.x14,
+              horizontal: AppSpacing.x20,
+              vertical: AppSpacing.x16,
             ),
             decoration: BoxDecoration(
               border: Border(top: BorderSide(color: c.hairline)),
@@ -595,6 +631,10 @@ class NodeAgreementTable extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.card,
         borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      // Over the rows, whose fill would cover it in the rounded corners.
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(color: c.hairline),
       ),
       clipBehavior: Clip.antiAlias,
@@ -613,15 +653,15 @@ class NodeAgreementTable extends StatelessWidget {
               padding: const EdgeInsets.all(AppSpacing.x16),
               child: EmbassyErrorNote(error!, onRetry: onRetry),
             )
-          else if (list!.isEmpty)
+          else if (list!.isEmpty && statusFilter.isNotEmpty)
+            _filteredEmpty(context)
+          else if (list.isEmpty)
             Padding(
               padding: const EdgeInsets.all(AppSpacing.x20),
               child: ModuleStateView(
                 kind: ModuleStateKind.empty,
                 eyebrow: l.embassyAgrTabAgreements,
-                message: statusFilter.isEmpty
-                    ? l.embassyAgrEmpty
-                    : l.embassyNodeFilteredEmpty,
+                message: l.embassyAgrEmpty,
                 showMark: false,
               ),
             )
@@ -641,7 +681,7 @@ class NodeAgreementTable extends StatelessWidget {
                     if (!narrow)
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.x16,
+                          horizontal: AppSpacing.x20,
                           vertical: AppSpacing.x10,
                         ),
                         decoration: BoxDecoration(
@@ -671,6 +711,9 @@ class NodeAgreementTable extends StatelessWidget {
     );
   }
 }
+
+/// Width of the detail card beside the list.
+const double kNodeAgreementCardWidth = 380;
 
 /// Detail card of the selected agreement: what it is, what to do, then the
 /// facts; ids, hashes and transactions stay behind Technical details.
@@ -823,10 +866,10 @@ class NodeAgreementInspectorCard extends StatelessWidget {
 
     final secondary = <Widget>[
       if (isOfficer && a.canRequestCancel && onCancelMutual != null)
-        SecondaryButton(
+        TextLinkButton(
           label: l.embassyAgrCancelMutual,
           color: c.error,
-          size: AppButtonSize.compact,
+          flush: true,
           isLoading: busyAction == 'request_cancellation',
           onPressed: busyAction.isEmpty ? onCancelMutual : null,
         ),
