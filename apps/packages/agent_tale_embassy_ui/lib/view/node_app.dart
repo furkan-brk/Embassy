@@ -106,8 +106,9 @@ Widget buildNodeScreen(NodeDestination destination, GoRouterState state) {
     NodeDestination.agreement =>
       NodeAgreementDetailScreen(key: ValueKey(id), id: id),
     NodeDestination.runs || NodeDestination.jobs => NodeRunsScreen(
-        key: ValueKey('$assignment/$tab'),
+        key: ValueKey(assignment),
         assignment: assignment,
+        history: tab == 'history',
         openSendForm: tab == 'send',
       ),
     NodeDestination.run => NodeRunDetailScreen(key: ValueKey(id), id: id),

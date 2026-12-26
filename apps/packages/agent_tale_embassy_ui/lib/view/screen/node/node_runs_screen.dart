@@ -1,6 +1,8 @@
-// Jobs (F-UI-12, F-UI-16, F-UI-18): local agent assignments, then local runs
-// and remote jobs sent to peers in one table (NodeJobsBoard). Runs refresh on
-// live `run.*` / `report.*` / `delivery.*` SSE events and on reconnect.
+// Jobs (F-UI-12, F-UI-16, F-UI-18) in two views: the agent assignments with
+// the selected one's next step, and the history of local runs and remote jobs
+// (NodeJobsBoard). Only an Operator reads assignments, so other roles and
+// requester nodes get the history alone. Runs refresh on live `run.*` /
+// `report.*` / `delivery.*` SSE events and on reconnect.
 // Served at `/jobs`; `/runs` and `/links-jobs?tab=jobs` open the same page.
 import 'dart:async';
 
@@ -12,6 +14,7 @@ import '../../../model/node/node_run_models.dart';
 import '../../../service/node/node_api_runs.dart';
 import '../../../service/node/node_event_stream.dart';
 import '../../widget/node/embassy_error_note.dart';
+import '../../widget/node/node_design.dart';
 import '../../widget/node/node_feedback.dart';
 import '../../widget/node/node_jobs_board.dart';
 import '../../widget/node/node_link_terms.dart';
@@ -36,9 +39,15 @@ class NodeRunsScreen extends StatefulWidget {
   const NodeRunsScreen({
     super.key,
     this.assignment = 0,
+    this.history = false,
     this.openSendForm = false,
   });
+
+  /// Shows the history of this assignment only; 0 for no filter.
   final int assignment;
+
+  /// Opens on the history (`?tab=history`).
+  final bool history;
 
   /// Opens the remote job dialog on first build (`?tab=send`).
   final bool openSendForm;
@@ -48,6 +57,10 @@ class NodeRunsScreen extends StatefulWidget {
 }
 
 class _NodeRunsScreenState extends State<NodeRunsScreen> {
+  late bool _history = widget.history;
+
+  /// The assignment in the panel. Kept while a refresh reorders the list.
+  int? _selected;
   List<NodeRun>? _runs;
   NodeError? _error;
   NodeLiveRefresher? _live;
@@ -73,7 +86,9 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
       if (!mounted) return;
       await _sendRemote();
       // Drop the tab, so the same address opens the dialog again.
-      if (mounted && widget.openSendForm) context.selectNodeTab('/jobs', '');
+      if (mounted && widget.openSendForm) {
+        context.selectNodeTab('/jobs', _history ? 'history' : '');
+      }
     });
   }
 
@@ -81,6 +96,7 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
   void didUpdateWidget(NodeRunsScreen old) {
     super.didUpdateWidget(old);
     if (old.assignment != widget.assignment) _load();
+    if (old.history != widget.history) _history = widget.history;
     if (widget.openSendForm && !old.openSendForm) _openFromAddress();
   }
 
@@ -94,13 +110,13 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
     if (!sent || !mounted) return;
     AppSnackBar.success(context, context.l10n.embassyJobSubmitted);
     _jobsRefresh.value++;
+    // The sent job is listed there.
+    _show(history: true);
   }
 
-  void _refreshAll() {
-    // Asked for by hand: a repeated failure shows again.
-    _error = null;
-    _load();
-    _jobsRefresh.value++;
+  void _show({required bool history}) {
+    setState(() => _history = history);
+    context.selectNodeTab('/jobs', history ? 'history' : '');
   }
 
   @override
@@ -198,7 +214,12 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
   void _openRun(NodeRun r) => context.pushNode(
         context.nodeListPath(
           '/jobs/${Uri.encodeComponent(r.id)}',
-          {if (widget.assignment > 0) 'assignment': '${widget.assignment}'},
+          {
+            if (widget.assignment > 0)
+              'assignment': '${widget.assignment}'
+            else if (_history)
+              'tab': 'history',
+          },
         ),
       );
 
@@ -261,161 +282,145 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
     }
   }
 
+  Widget _assignments(BuildContext context) {
+    String t(String tr, String en) => embassyText(context, tr, en);
+    final runs = _runs;
+    if (runs == null) return const NodeTableSkeleton();
+    final items = nodeAssignmentItems(_items, runs);
+    if (items.isEmpty) {
+      return NodePanel(
+        padding: AppSpacing.x32,
+        child: ModuleStateView(
+          kind: ModuleStateKind.empty,
+          eyebrow: '',
+          message: t('Henüz görev yok', 'No assignments yet'),
+          detail: t(
+            'Görev, bir anlaşmanın raporunu zamanında üreten ajandır. Etkin bir anlaşma seçerek başlayın.',
+            'An assignment is an agent that produces an agreement’s report on time. Start by choosing an active agreement.',
+          ),
+          showMark: false,
+        ),
+      );
+    }
+    final selected = items.where((i) => i.id == _selected).firstOrNull;
+    // Pinned, so a state change that reorders the list keeps the panel.
+    final item = selected ?? items.first;
+    _selected = item.id;
+    final table = NodeAssignmentTable(
+      items: items,
+      selectedId: item.id,
+      onSelect: (i) => setState(() => _selected = i.id),
+    );
+    final panel = NodeAssignmentPanel(
+      key: ValueKey('panel-${item.id}'),
+      item: item,
+      busy: _running,
+      onDryRun: () => _trigger(item.data, true),
+      onRun: () => _trigger(item.data, false),
+      onOpenRun: _openRun,
+      onHistory: () => context.goNode('/jobs?assignment=${item.id}'),
+      onOpenAgreement: () => context.goNode(
+        '/agreements/${Uri.encodeComponent(item.agreementId)}',
+      ),
+      onRemove: () => _remove(item.data),
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        final wide = AppBreakpoints.isDesktop(
+          box.maxWidth / MediaQuery.textScalerOf(context).scale(1),
+        );
+        return wide
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(flex: 11, child: table),
+                  const Gap(AppSpacing.x16),
+                  Expanded(flex: 6, child: panel),
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [table, const Gap(AppSpacing.x16), panel],
+              );
+      },
+    );
+  }
+
+  /// Says that the history is one assignment's, with a way out.
+  Widget _filterLine(BuildContext context) {
+    final a = _items.where((a) => a['id'] == widget.assignment).firstOrNull;
+    final title = '${a?['agent_title'] ?? ''}';
+    final number = context.l10n.embassyRunAssignment(widget.assignment);
+    return Wrap(
+      spacing: AppSpacing.x12,
+      runSpacing: AppSpacing.x4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          title.isEmpty ? number : '$title · $number',
+          style: context.type.h3,
+        ),
+        TextLinkButton(
+          label: embassyText(
+            context,
+            'Tüm geçmişi göster',
+            'Show all history',
+          ),
+          onPressed: () => context.goNode('/jobs?tab=history'),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     String t(String tr, String en) => embassyText(context, tr, en);
     final session = NodeScope.of(context).session;
-    final canViewDelivery =
-        session.has(NodeRole.operator) || session.has(NodeRole.officer);
-    final showRemote = canViewDelivery;
     final isOperator = session.has(NodeRole.operator);
-    final items = [
-      for (final a in _items)
-        if (widget.assignment == 0 || widget.assignment == a['id']) a,
-    ];
-
-    // A requester node runs nothing here: one line says so, above the figures.
+    final showRemote = isOperator || session.has(NodeRole.officer);
     final failed = _error != null && !_loaded;
+    // A requester node runs nothing here: one line says so.
     final requester = !_executionEnabled && !failed;
-    // Only an Operator can read the assignments; others get no "none" line.
-    final noteLine = isOperator &&
-            _executionEnabled &&
-            items.isEmpty &&
-            !failed &&
-            _runs != null
-        ? NodeTableNote(
-            widget.assignment > 0
-                ? l.embassyNodeFilteredEmpty
-                : t('Bağlı ajan görevi yok.', 'No agent assignment bound.'),
-            hint: widget.assignment > 0
-                ? null
-                : t(
-                    'Bir anlaşmayı ajan görevine bağlayınca burada zamanlaması ve sınırlarıyla görünür.',
-                    'Bind an agreement to an agent assignment to see its schedule and limits here.',
-                  ),
-            action: widget.assignment == 0
-                ? SecondaryButton(
-                    label: t('Anlaşmalara git', 'Go to agreements'),
-                    size: AppButtonSize.compact,
-                    onPressed: () => context.goNode('/agreements'),
-                  )
-                : null,
-          )
-        : null;
-    final assignments = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (failed) EmbassyErrorNote(_error!, onRetry: _load),
-        if (noteLine != null || items.isNotEmpty)
-          ModuleSection(
-            label: t('Görevler', 'Assignments'),
-            child: noteLine != null
-                ? DecoratedBox(
-                    decoration: BoxDecoration(
-                      border: Border(
-                        bottom: BorderSide(color: context.colors.border),
-                      ),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.x16),
-                      child: noteLine,
-                    ),
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final a in items)
-                        NodeAssignmentRow(
-                          key: ValueKey('asn-${a['id']}'),
-                          assignment: a,
-                          runs: [
-                            for (final r in _runs ?? const <NodeRun>[])
-                              if (r.assignmentId == a['id']) r,
-                          ],
-                          busy: _running,
-                          showId: items
-                                  .where(
-                                    (x) => x['agent_title'] == a['agent_title'],
-                                  )
-                                  .length >
-                              1,
-                          initiallyOpen: widget.assignment > 0,
-                          onOpenRun: _openRun,
-                          onRemove: () => _remove(a),
-                          onHistory: () =>
-                              context.goNode('/jobs?assignment=${a['id']}'),
-                          onDryRun: () => _trigger(a, true),
-                          onRun: () => _trigger(a, false),
-                        ),
-                    ],
-                  ),
-          ),
-      ],
-    );
+    final views = isOperator && _executionEnabled;
+    final filtered = widget.assignment > 0;
+    final history = !views || filtered || _history;
 
     return ModulePage(
-      slivers: [
-        NodeJobsBoard(
-          runs: _runs,
-          localEnabled: _executionEnabled,
-          showRemote: showRemote,
-          filtered: widget.assignment > 0,
-          // `go`, not `push`: the address bar then names the job.
-          onOpenJob: (j) => context.goNode('/jobs/remote/${j.id}'),
-          refreshTrigger: _jobsRefresh,
-          assignments: assignments,
-          onOpenRun: _openRun,
-        ),
-      ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ModulePageHeader(
             eyebrow: t('Yerel çalışma', 'Local work'),
             title: l.embassyNodeNavRuns,
-            subtitle: widget.assignment > 0
-                ? l.embassyRunAssignment(widget.assignment)
-                : requester
-                    ? t(
-                        'Eş düğümlerin araçlarına gönderilen uzak işler.',
-                        'Remote jobs sent to peer nodes’ tools.',
-                      )
-                    : t(
-                        'Görevler bu düğümde rapor üretir. Uzak iş, bir ortağın aracını çağırır.',
-                        'Assignments produce reports on this node. A remote job calls a partner’s tool.',
-                      ),
-            actions: [
-              if (widget.assignment > 0)
-                TextLinkButton(
-                  label: l.embassyAuditClearFilters,
-                  onPressed: () => context.goNode('/jobs'),
-                ),
-              TextLinkButton(
-                label: l.embassyAppRefresh,
-                icon: LineIconGlyph.refresh,
-                onPressed: _refreshAll,
-              ),
-              if (_executionEnabled && isOperator)
-                SecondaryButton(
-                  label: t(
-                    'Anlaşmadan görev oluştur',
-                    'New assignment from agreement',
+            subtitle: requester
+                ? t(
+                    'Eş düğümlerin araçlarına gönderilen uzak işler.',
+                    'Remote jobs sent to peer nodes’ tools.',
+                  )
+                : t(
+                    'Ortaklarınıza rapor üreten görevler ve çalıştırmaları.',
+                    'Assignments that produce reports for your partners, and their runs.',
                   ),
-                  icon: LineIconGlyph.link,
-                  onPressed: () => context.goNode('/agreements'),
-                ),
-              if (showRemote && isOperator && widget.assignment == 0)
-                TextLinkButton(
+            actions: [
+              if (showRemote && isOperator)
+                SecondaryButton(
                   label: t('Uzak iş gönder', 'Send remote job'),
                   icon: LineIconGlyph.send,
                   onPressed: _sendRemote,
                 ),
             ],
+            ctaLabel: views
+                ? t(
+                    'Anlaşmadan görev oluştur',
+                    'New assignment from agreement',
+                  )
+                : null,
+            onCta: views ? () => context.goNode('/agreements') : null,
           ),
           if (requester) ...[
             InlineNote(l.embassyRunRequester, tone: NoteTone.info),
-            if (canViewDelivery)
+            if (showRemote)
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextLinkButton(
@@ -425,6 +430,50 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
                 ),
               ),
           ],
+          if (views)
+            AppTabs(
+              tabs: [
+                AppTab(label: t('Görevler', 'Assignments')),
+                AppTab(label: t('Geçmiş', 'History')),
+              ],
+              selected: history ? 1 : 0,
+              onChanged: (i) => _show(history: i == 1),
+            ),
+          const Gap(AppSpacing.x20),
+          if (failed) ...[
+            EmbassyErrorNote(
+              _error!,
+              onRetry: () {
+                // Asked for by hand: a repeated failure shows again.
+                _error = null;
+                _load();
+              },
+            ),
+            const Gap(AppSpacing.x16),
+          ],
+          if (filtered) ...[
+            _filterLine(context),
+            const Gap(AppSpacing.x16),
+          ],
+          if (history)
+            NodeJobsBoard(
+              runs: _runs,
+              localEnabled: _executionEnabled,
+              showRemote: showRemote,
+              filtered: filtered,
+              // `go`, not `push`: the address bar then names the job.
+              onOpenJob: (j) => context.goNode('/jobs/remote/${j.id}'),
+              refreshTrigger: _jobsRefresh,
+              // Only an Operator's page knows which assignments exist.
+              removedAssignment: views && _loaded
+                  ? (r) =>
+                      r.assignmentId > 0 &&
+                      !_items.any((a) => a['id'] == r.assignmentId)
+                  : null,
+              onOpenRun: _openRun,
+            )
+          else if (!failed)
+            _assignments(context),
         ],
       ),
     );

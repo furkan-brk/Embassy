@@ -779,7 +779,7 @@ void main() {
       expect(result.requests.last.url.queryParameters['direction'], 'in');
     });
 
-    testWidgets('Jobs page reads older remote jobs and says what it counted',
+    testWidgets('Job history reads older remote jobs and says what it counted',
         (t) async {
       final open = {..._outboundCompletedJob(id: 10), 'state': 'open'}
         ..remove('result');
@@ -797,7 +797,7 @@ void main() {
                 }),
           _ => _j({}, 404),
         },
-        screen: const NodeRunsScreen(),
+        screen: const NodeRunsScreen(history: true),
       );
       // Details are read on the job's own page only.
       expect(app.requests.where((r) => r.url.path.endsWith('/12')), isEmpty);
@@ -805,7 +805,7 @@ void main() {
       await t.ensureVisible(find.text('Load more'));
       await t.tap(find.text('Load more'));
       await _frames(t);
-      expect(find.text('1 running · 2 records'), findsOneWidget);
+      expect(find.text('2 records'), findsOneWidget);
     });
 
     testWidgets('a remote job page shows its result', (t) async {

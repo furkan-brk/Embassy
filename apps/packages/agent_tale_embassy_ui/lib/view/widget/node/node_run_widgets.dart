@@ -54,11 +54,9 @@ String nodeRunStateLabel(BuildContext context, String state) {
 
 Color nodeRunStateColor(AppColors c, String state) => switch (state) {
       'delivered' || 'approved' || 'dry_run' => c.success,
-      'running' ||
-      'pending_approval' ||
-      'anchoring' ||
-      'delivering' =>
-        c.warning,
+      // Amber waits for someone; what goes on by itself is blue.
+      'pending_approval' => c.warning,
+      'running' || 'anchoring' || 'delivering' => c.info,
       'failed' || 'dead' || 'rejected' || 'tampered' => c.error,
       'void' => c.textM,
       _ => c.textM,

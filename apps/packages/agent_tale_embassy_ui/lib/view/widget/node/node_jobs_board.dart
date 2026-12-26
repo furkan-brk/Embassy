@@ -1,8 +1,8 @@
 // Jobs board (F-UI-12, F-UI-16, F-FED-12..15): local agent runs and the
-// remote tool jobs this node sent to peers in one table, newest first, with
-// its figures in the heading and kind/state filters. A row opens its own page. Remote data
-// is refreshed by `job.*` SSE events; local runs come from the screen. Inbound
-// job approvals stay on Approvals.
+// remote tool jobs this node sent to peers in one list, newest first, with
+// kind and state filters. A row opens its own page. Remote data is refreshed
+// by `job.*` SSE events; local runs come from the screen. Inbound job
+// approvals stay on Approvals.
 import 'dart:async';
 
 import 'package:agent_tale_core/agent_tale_core.dart';
@@ -19,13 +19,15 @@ import 'embassy_error_note.dart';
 import 'node_design.dart';
 import 'node_feedback.dart';
 import 'node_link_terms.dart';
+import 'node_list_card.dart';
 import 'node_names.dart';
 import 'node_run_widgets.dart';
+import 'node_runner_widgets.dart';
 import 'node_schedule.dart';
 import 'node_scope.dart';
 import 'node_table.dart';
 
-/// Where a job sits in its life, for the stat strip and the state filter.
+/// Where a job sits in its life, for the state filter.
 enum NodeJobBucket { running, waiting, done, failed }
 
 NodeJobBucket nodeRunBucket(NodeRun r) => switch (r.state) {
@@ -86,8 +88,8 @@ List<NodeJobItem> nodeJobItems(List<NodeRun> runs, List<EmbassyJob> jobs) => [
       for (final j in jobs) NodeJobItem.remote(j),
     ]..sort((a, b) => (b.at ?? DateTime(0)).compareTo(a.at ?? DateTime(0)));
 
-/// Sliver group of the Jobs page: [assignments] (the screen's
-/// local assignment sections), filters, the merged table and "Load more".
+/// History view of the Jobs page: kind and state filters, the merged list
+/// and "Load more".
 class NodeJobsBoard extends StatefulWidget {
   const NodeJobsBoard({
     super.key,
@@ -97,7 +99,7 @@ class NodeJobsBoard extends StatefulWidget {
     required this.onOpenRun,
     required this.onOpenJob,
     this.refreshTrigger,
-    this.assignments,
+    this.removedAssignment,
     this.filtered = false,
   });
 
@@ -113,7 +115,9 @@ class NodeJobsBoard extends StatefulWidget {
 
   /// Fires when the page wants the remote jobs read again.
   final Listenable? refreshTrigger;
-  final Widget? assignments;
+
+  /// True for a run whose assignment is gone.
+  final bool Function(NodeRun)? removedAssignment;
 
   /// The page shows one assignment: remote jobs are hidden.
   final bool filtered;
@@ -130,7 +134,6 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
   int _request = 0;
   bool _loading = false;
 
-  bool _filtersOpen = false;
   String _kind = '';
   String _bucket = '';
 
@@ -237,7 +240,7 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
     }
   }
 
-  NodeTableRow _localRow(BuildContext context, NodeRun r) {
+  NodeListCardRow _localRow(BuildContext context, NodeRun r) {
     String t(String tr, String en) => embassyText(context, tr, en);
     final names = NodeNames.of(context);
     final template = names.template(
@@ -245,54 +248,40 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
       agreementId: r.agreementId,
     );
     final org = names.organisation(r.agreementId);
-    return NodeTableRow(
+    final partner = org.isNotEmpty
+        ? org
+        : r.agreementId.isEmpty
+            ? '—'
+            : '${t('Anlaşma', 'Agreement')} ${shortAddress(r.agreementId)}';
+    final started = [
+      nodeDateTime(context, r.startedAt),
+      if (r.startedAt != null && r.finishedAt != null)
+        nodeDuration(context, r.finishedAt!.difference(r.startedAt!)),
+    ].join(' · ');
+    return NodeListCardRow(
       key: ValueKey(r.id),
       onTap: () => widget.onOpenRun(r),
-      cells: [
-        NodeCellText(
-          template.isEmpty ? shortAddress(r.id) : template,
-          sub: [
-            nodeJobKindLabel(context, nodeRunKind(r)),
-            if (r.failureReason.isNotEmpty)
-              nodeRunFailure(context, r)
-            else if (r.violations.isNotEmpty)
-              t(
-                '${r.violations.length} ihlal',
-                '${r.violations.length} violations',
-              ),
-          ].join(' · '),
-          mono: template.isEmpty,
-        ),
-        Text(
-          org.isNotEmpty
-              ? org
-              : r.agreementId.isEmpty
-                  ? '—'
-                  : '${t('Anlaşma', 'Agreement')} ${shortAddress(r.agreementId)}',
-        ),
-        Text(
-          [
-            nodeDateTime(context, r.startedAt),
-            if (r.startedAt != null && r.finishedAt != null)
-              nodeDuration(context, r.finishedAt!.difference(r.startedAt!)),
-          ].join(' · '),
-        ),
-        Align(
-          alignment: Alignment.centerLeft,
-          // "Dry run" is the kind here, so the state says how it ended.
-          child: r.state == 'dry_run'
-              ? NodeStatusLabel(
-                  label: t('Geçti', 'Passed'),
-                  color: context.colors.success,
-                  icon: LineIconGlyph.checkCircle,
-                )
-              : NodeRunStatePill(r),
-        ),
-      ],
+      title: template.isEmpty ? shortAddress(r.id) : template,
+      mono: template.isEmpty,
+      sub: [
+        nodeJobKindLabel(context, nodeRunKind(r)),
+        if (widget.removedAssignment?.call(r) ?? false)
+          t('Görev silindi', 'Assignment removed'),
+        if (r.failureReason.isNotEmpty)
+          nodeRunFailure(context, r)
+        else if (r.violations.isNotEmpty)
+          t(
+            '${r.violations.length} ihlal',
+            '${r.violations.length} violations',
+          ),
+      ].join(' · '),
+      narrowSub: '$partner · $started',
+      cells: [partner, started],
+      state: NodeRunOutcome(r),
     );
   }
 
-  NodeTableRow _remoteRow(BuildContext context, EmbassyJob j) {
+  NodeListCardRow _remoteRow(BuildContext context, EmbassyJob j) {
     String t(String tr, String en) => embassyText(context, tr, en);
     final decided = switch (j.decidedBy.trim().toLowerCase()) {
       '' => j.isWaitingApproval
@@ -304,91 +293,100 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
         t('Bağlantı kuralıyla otomatik', 'Auto by link'),
       final who => '${t('Karar veren', 'Decided by')} ${shortAddress(who)}',
     };
-    return NodeTableRow(
+    final partner = j.peer.isEmpty ? '—' : peerLabel(j.peerName, j.peer);
+    final started = [
+      nodeDateTime(context, j.createdAt),
+      if (j.shreddedAt != null)
+        '${t('veri silindi', 'data deleted')} ${nodeDateTime(context, j.shreddedAt)}',
+    ].join(' · ');
+    return NodeListCardRow(
       key: ValueKey('job-${j.id}'),
       onTap: () => widget.onOpenJob(j),
-      cells: [
-        NodeCellText(
-          j.tool.isEmpty ? '#${j.id}' : j.tool,
-          sub: nodeJobKindLabel(context, NodeJobKind.remote),
-          mono: true,
-        ),
-        NodeCellText(
-          j.peer.isEmpty ? '—' : peerLabel(j.peerName, j.peer),
-          sub: decided,
-        ),
-        Text(
-          [
-            nodeDateTime(context, j.createdAt),
-            if (j.shreddedAt != null)
-              '${t('veri silindi', 'data deleted')} ${nodeDateTime(context, j.shreddedAt)}',
-          ].join(' · '),
-        ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: NodeStatusLabel(
-            label: jobStateLabel(context, j.state),
-            color: embassyStateColor(context, j.state),
-          ),
-        ),
-      ],
+      title: j.tool.isEmpty ? '#${j.id}' : j.tool,
+      mono: true,
+      sub: [
+        nodeJobKindLabel(context, NodeJobKind.remote),
+        if (decided != null) decided,
+      ].join(' · '),
+      narrowSub: '$partner · $started',
+      cells: [partner, started],
+      state: NodeStatusLabel(
+        label: jobStateLabel(context, j.state),
+        color: embassyStateColor(context, j.state),
+      ),
     );
   }
 
-  Widget _filters(BuildContext context) {
+  void _clear() => setState(() {
+        _kind = '';
+        _bucket = '';
+      });
+
+  /// The count, then the kind and state selects.
+  Widget _header(BuildContext context, String count) {
     final l = context.l10n;
     String t(String tr, String en) => embassyText(context, tr, en);
-    Widget drop(
+    Widget select(
       String label,
       String value,
       Map<String, String> options,
-      void Function(String) select,
+      ValueChanged<String> onChanged,
     ) =>
         NodeFilterSelect(
           label: label,
           value: value,
           allLabel: l.embassyAgrFilterAll,
           options: options,
-          onChanged: (v) => setState(() {
-            // Stays open after the choice is cleared.
-            _filtersOpen = true;
-            select(v);
-          }),
+          onChanged: (v) => setState(() => onChanged(v)),
         );
-    return NodeFilterBar(
-      selects: [
-        if (widget.localEnabled)
-          drop(
-            t('Tür', 'Kind'),
-            _kind,
-            {
-              for (final k in NodeJobKind.values)
-                if (k != NodeJobKind.remote || _remote)
-                  k.name: nodeJobKindLabel(context, k),
-            },
-            (v) => _kind = v,
-          ),
-        drop(
-          t('Durum', 'State'),
-          _bucket,
+    final selects = [
+      if (widget.localEnabled)
+        select(
+          t('Tür', 'Kind'),
+          _kind,
           {
-            NodeJobBucket.running.name: t('Sürüyor', 'Running'),
-            NodeJobBucket.waiting.name: t('Onay bekliyor', 'Awaiting approval'),
-            NodeJobBucket.done.name: t('Tamamlandı', 'Done'),
-            NodeJobBucket.failed.name: t('Başarısız', 'Failed'),
+            for (final k in NodeJobKind.values)
+              if (k != NodeJobKind.remote || _remote)
+                k.name: nodeJobKindLabel(context, k),
           },
-          (v) => _bucket = v,
+          (v) => _kind = v,
         ),
-      ],
-      trailing: _kind.isEmpty && _bucket.isEmpty
-          ? null
-          : TextLinkButton(
-              label: l.embassyAuditClearFilters,
-              onPressed: () => setState(() {
-                _kind = '';
-                _bucket = '';
-              }),
-            ),
+      select(
+        t('Durum', 'State'),
+        _bucket,
+        {
+          NodeJobBucket.running.name: t('Sürüyor', 'Running'),
+          NodeJobBucket.waiting.name: t('Onay bekliyor', 'Awaiting approval'),
+          NodeJobBucket.done.name: t('Tamamlandı', 'Done'),
+          NodeJobBucket.failed.name: t('Başarısız', 'Failed'),
+        },
+        (v) => _bucket = v,
+      ),
+    ];
+    return LayoutBuilder(
+      builder: (context, box) {
+        final title = NodeListCount(count);
+        if (AppBreakpoints.isMobile(
+          box.maxWidth / MediaQuery.textScalerOf(context).scale(1),
+        )) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              title,
+              for (final s in selects) ...[const Gap(AppSpacing.x10), s],
+            ],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: title),
+            for (final s in selects) ...[
+              const Gap(AppSpacing.x12),
+              SizedBox(width: 220, child: s),
+            ],
+          ],
+        );
+      },
     );
   }
 
@@ -412,156 +410,106 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
             (_bucket.isEmpty || i.bucket.name == _bucket))
           i,
     ];
-    // Older remote jobs wait behind "Load more", so the figures are a minimum.
+    // Older remote jobs wait behind "Load more", so the count is a minimum.
     final more = remote && _before != null ? '+' : '';
-    int count(NodeJobBucket b) => all.where((i) => i.bucket == b).length;
-    final running = count(NodeJobBucket.running);
-    final waiting = count(NodeJobBucket.waiting);
-    // A dry run that did not pass is the assignment's business, not a lost
-    // report.
-    final failed = all
-        .where(
-          (i) =>
-              i.bucket == NodeJobBucket.failed && i.kind != NodeJobKind.dryRun,
-        )
-        .length;
-    final figures = [
-      if (running > 0) t('$running$more sürüyor', '$running$more running'),
-      if (waiting > 0)
-        t('$waiting$more onay bekliyor', '$waiting$more awaiting approval'),
-      if (failed > 0) t('$failed$more başarısız', '$failed$more failed'),
-      shown.length == all.length
-          ? t(
-              '${all.length}$more kayıt',
-              all.length == 1 && more.isEmpty
-                  ? '1 record'
-                  : '${all.length}$more records',
-            )
-          : '${shown.length} / ${all.length}$more',
-    ].join(' · ');
-    final filtering = _kind.isNotEmpty || _bucket.isNotEmpty;
+    final count = shown.length != all.length
+        ? '${shown.length} / ${all.length}$more'
+        : t(
+            '${all.length}$more kayıt',
+            all.length == 1 && more.isEmpty
+                ? '1 record'
+                : '${all.length}$more records',
+          );
 
-    return SliverMainAxisGroup(
-      slivers: [
-        if (widget.assignments != null)
-          SliverToBoxAdapter(child: widget.assignments!),
-        SliverToBoxAdapter(
-          child: ModuleSection(
-            label: t('Geçmiş', 'History'),
-            trailing: ready && all.isNotEmpty
-                ? Wrap(
-                    spacing: AppSpacing.x12,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(figures, style: context.type.small),
-                      if (!filtering)
-                        Semantics(
-                          expanded: _filtersOpen,
-                          child: TextLinkButton(
-                            label: t('Filtrele', 'Filter'),
-                            icon: LineIconGlyph.filter,
-                            onPressed: () =>
-                                setState(() => _filtersOpen = !_filtersOpen),
-                          ),
-                        ),
-                    ],
-                  )
-                : null,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (ready && all.isNotEmpty && (_filtersOpen || filtering)) ...[
-                  _filters(context),
-                  const Gap(AppSpacing.x12),
-                ],
-                if (_error != null && _rows == null)
-                  EmbassyErrorNote(_error!, onRetry: _loadJobs),
-              ],
-            ),
-          ),
-        ),
-        SliverToBoxAdapter(
-          child: NodeJobsTable(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (remoteFailed) ...[
+          EmbassyErrorNote(_error!, onRetry: _loadJobs),
+          const Gap(AppSpacing.x16),
+        ],
+        // With nothing to list, a failure speaks for itself.
+        if (!(remoteFailed && ready && all.isEmpty))
+          NodeJobsTable(
+            header: ready && all.isEmpty
+                ? NodeListCount(count)
+                : _header(context, ready ? count : ''),
             items: shown,
             placeholder: !ready
-                ? (_error == null ? const NodeTableSkeleton() : null)
-                : all.isEmpty && remoteFailed
-                    ? null
-                    : all.isEmpty
+                ? const NodeTableSkeleton()
+                : all.isEmpty
+                    ? NodeTableNote(
+                        widget.filtered
+                            ? l.embassyNodeFilteredEmpty
+                            : t('Henüz iş yok.', 'No jobs yet.'),
+                        hint: widget.filtered
+                            ? null
+                            : [
+                                if (local)
+                                  t(
+                                    'Bir görev çalışınca burada görünür.',
+                                    'An assignment shows up here when it runs.',
+                                  ),
+                                if (remote && isOperator)
+                                  t(
+                                    'Karşı tarafın aracına iş göndermek için “Uzak iş gönder”i kullanın.',
+                                    'Use “Send remote job” to call a peer’s tool.',
+                                  ),
+                              ].join(' '),
+                      )
+                    : shown.isEmpty
                         ? NodeTableNote(
-                            widget.filtered
-                                ? l.embassyNodeFilteredEmpty
-                                : t('Henüz iş yok.', 'No jobs yet.'),
-                            hint: widget.filtered
-                                ? null
-                                : [
-                                    if (local)
-                                      t(
-                                        'Zamanlanmış bir görev çalışınca burada görünür.',
-                                        'A scheduled assignment shows up here when it runs.',
-                                      ),
-                                    if (remote && isOperator)
-                                      t(
-                                        'Karşı tarafın aracına iş göndermek için “Uzak iş gönder”i kullanın.',
-                                        'Use “Send remote job” to call a peer’s tool.',
-                                      ),
-                                  ].join(' '),
-                          )
-                        : NodeTableNote(
                             l.embassyNodeFilteredEmpty,
                             action: SecondaryButton(
                               label: l.embassyAuditClearFilters,
                               size: AppButtonSize.compact,
-                              onPressed: () => setState(() {
-                                _kind = '';
-                                _bucket = '';
-                              }),
+                              onPressed: _clear,
                             ),
-                          ),
+                          )
+                        : null,
             rowBuilder: (i) => i.isLocal
                 ? _localRow(context, i.run!)
                 : _remoteRow(context, i.job!),
           ),
-        ),
-        if (remote && _before != null)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.x12),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: SecondaryButton(
-                  label: l.embassyLoadMore,
-                  onPressed: _loading ? null : () => _loadJobs(more: true),
-                ),
-              ),
+        if (remote && _before != null) ...[
+          const Gap(AppSpacing.x12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: SecondaryButton(
+              label: l.embassyLoadMore,
+              onPressed: _loading ? null : () => _loadJobs(more: true),
             ),
           ),
+        ],
       ],
     );
   }
 }
 
-/// The merged jobs table: Job, Counterparty, Started, State.
+/// The merged jobs list: Job, Partner, Started, State.
 class NodeJobsTable extends StatelessWidget {
   const NodeJobsTable({
     super.key,
+    required this.header,
     required this.items,
     required this.rowBuilder,
     this.placeholder,
   });
+  final Widget header;
   final List<NodeJobItem> items;
-  final NodeTableRow Function(NodeJobItem) rowBuilder;
+  final NodeListCardRow Function(NodeJobItem) rowBuilder;
   final Widget? placeholder;
 
   @override
   Widget build(BuildContext context) {
     String t(String tr, String en) => embassyText(context, tr, en);
-    return NodeTable(
+    return NodeListCard(
+      header: header,
       columns: [
-        NodeColumn(t('İş', 'Job'), flex: 3),
-        NodeColumn(t('Karşı taraf', 'Counterparty'), flex: 3),
-        NodeColumn(t('Başlangıç', 'Started'), flex: 3),
-        NodeColumn(t('Durum', 'State')),
+        NodeColumn(t('İş', 'Job'), flex: 38),
+        NodeColumn(t('Ortak', 'Partner'), flex: 22),
+        NodeColumn(t('Başlangıç', 'Started'), flex: 22),
+        NodeColumn(t('Durum', 'State'), flex: 20),
       ],
       rows: [for (final i in items) rowBuilder(i)],
       placeholder: placeholder,
