@@ -1,5 +1,5 @@
 // Shared widgets for F-UI-20 Owner & Officer management:
-// - Monad Testnet network status & one-click add/switch row
+// - Add / propose Officer dialog with address validation
 // - Pending Officer change row (awaiting_owner_sig / pending_chain)
 // - Finalized Officer row with remove/propose-removal action
 // - Emergency Freeze Node double-confirmation dialog (Step 1 toggle + "FREEZE")
@@ -8,9 +8,9 @@ import 'package:flutter/material.dart';
 
 import '../../../model/node/node_officers_models.dart';
 import '../../../model/node/node_settings_models.dart';
-import '../../../service/node/node_wallet.dart';
 import 'node_design.dart';
 import 'node_role_labels.dart';
+import 'node_settings_rows.dart';
 
 String officerValidationMessage(
   BuildContext context,
@@ -114,57 +114,159 @@ class _NodeFreezeConfirmDialogState extends State<NodeFreezeConfirmDialog> {
   }
 }
 
-/// Monad Testnet status + one-click "Add Monad Testnet to wallet" control.
-class NodeMonadNetworkRow extends StatelessWidget {
-  const NodeMonadNetworkRow({
+/// Asks for the wallet of a new Officer; returns the checked address.
+class NodeAddOfficerDialog extends StatefulWidget {
+  const NodeAddOfficerDialog({
     super.key,
-    required this.chainId,
-    required this.busy,
-    required this.onAddMonad,
-    required this.isNarrow,
+    required this.isOwner,
+    required this.validate,
+    this.initial = '',
   });
 
-  final int? chainId;
-  final bool busy;
-  final VoidCallback onAddMonad;
-  final bool isNarrow;
+  /// The Owner signs right away, an Operator only proposes.
+  final bool isOwner;
+  final String initial;
+  final OfficerValidationIssue? Function(String wallet) validate;
+
+  static Future<String?> show(
+    BuildContext context, {
+    required bool isOwner,
+    required OfficerValidationIssue? Function(String wallet) validate,
+    String initial = '',
+  }) =>
+      showAppDialog<String>(
+        context: context,
+        builder: (_) => NodeAddOfficerDialog(
+          isOwner: isOwner,
+          validate: validate,
+          initial: initial,
+        ),
+      );
+
+  @override
+  State<NodeAddOfficerDialog> createState() => _NodeAddOfficerDialogState();
+}
+
+class _NodeAddOfficerDialogState extends State<NodeAddOfficerDialog> {
+  late final _wallet = TextEditingController(text: widget.initial);
+  OfficerValidationIssue? _issue;
+
+  @override
+  void dispose() {
+    _wallet.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final wallet = _wallet.text.trim();
+    final issue = widget.validate(wallet);
+    if (issue == null) return Navigator.pop(context, wallet);
+    setState(() => _issue = issue);
+  }
 
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final c = context.colors;
-    final onMonad = chainId == kMonadTestnetChainId;
-    return SettingsRow(
-      icon: LineIcon(
-        LineIconGlyph.network,
-        size: 16,
-        color: onMonad ? c.success : c.warning,
-      ),
-      label: l.embassyNetworkMonadTitle,
-      description: l.embassyNetworkMonadSwitchHint,
-      controlBelow: isNarrow,
-      control: Wrap(
-        spacing: AppSpacing.x8,
-        runSpacing: AppSpacing.x6,
-        crossAxisAlignment: WrapCrossAlignment.center,
+    return AppDialog(
+      title: widget.isOwner
+          ? l.embassyOfficersActionGrant
+          : l.embassyOfficersProposeAddCta,
+      maxWidth: 480,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (onMonad)
-            NodeStatusLabel(
-              label: l.embassyNetworkMonadReady,
-              color: c.success,
-              icon: LineIconGlyph.checkCircle,
-            ),
-          SecondaryButton(
-            label: l.embassySignAddMonadCta,
-            icon: LineIconGlyph.network,
-            size: AppButtonSize.compact,
-            isLoading: busy,
-            onPressed: busy ? null : onAddMonad,
+          Text(
+            widget.isOwner
+                ? l.embassyOfficersAddDescOwner
+                : l.embassyOfficersAddDescOperator,
+          ),
+          const Gap(AppSpacing.x16),
+          AppTextField(
+            controller: _wallet,
+            label: l.embassyOfficersWalletLabel,
+            hint: l.embassyOfficersWalletHint,
+            errorText: switch (_issue) {
+              null => null,
+              final issue => officerValidationMessage(context, issue),
+            },
+            autofocus: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            style: context.type.monoSmall,
+            onChanged: (_) => setState(() => _issue = null),
+            onSubmitted: (_) => _submit(),
           ),
         ],
       ),
+      actions: [
+        DialogAction(
+          label: l.commonCancel,
+          onPressed: () => Navigator.pop(context),
+        ),
+        DialogAction(
+          label: widget.isOwner
+              ? l.embassyOfficersGrantAddCta
+              : l.embassyOfficersSendProposalCta,
+          isPrimary: true,
+          onPressed: _submit,
+        ),
+      ],
     );
   }
+}
+
+/// List row of one Officer: who on the left, state and actions on the right.
+/// The right side moves below when the row is narrow.
+class _OfficerRow extends StatelessWidget {
+  const _OfficerRow({required this.lines, required this.trailing});
+  final List<Widget> lines, trailing;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.x12),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: context.colors.hairline)),
+        ),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final who = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final (i, line) in lines.indexed) ...[
+                  if (i > 0) const Gap(AppSpacing.x4),
+                  line,
+                ],
+              ],
+            );
+            final side = Wrap(
+              spacing: AppSpacing.x20,
+              runSpacing: AppSpacing.x6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: trailing,
+            );
+            final width =
+                box.maxWidth / MediaQuery.textScalerOf(context).scale(1);
+            if (width < AppBreakpoints.mobile) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  who,
+                  if (trailing.isNotEmpty) ...[const Gap(AppSpacing.x8), side],
+                ],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: who),
+                const Gap(AppSpacing.x16),
+                side,
+              ],
+            );
+          },
+        ),
+      );
 }
 
 /// One pending Officer change (`awaiting_owner_sig` or `pending_chain`).
@@ -192,98 +294,65 @@ class NodeOfficerPendingRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final c = context.colors;
-    final actionText = proposal.active
-        ? l.embassyOfficersActionGrant
-        : l.embassyOfficersActionRevoke;
-    final badgeLabel = proposal.pendingChain
-        ? l.embassyOfficersBadgePendingChain
-        : l.embassyOfficersBadgeAwaitingOwner;
-    final badgeColor = proposal.pendingChain ? c.info : c.warning;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppSpacing.x8),
-      padding: const EdgeInsets.all(AppSpacing.x12),
-      decoration: BoxDecoration(
-        border: Border.all(color: c.hairline),
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: AppSpacing.x8,
-            runSpacing: AppSpacing.x6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              LineIcon(
-                proposal.active ? LineIconGlyph.plus : LineIconGlyph.minus,
-                size: 16,
-                color: proposal.active ? c.primaryText : c.warning,
-              ),
-              Text(
-                actionText,
-                style: context.type.body.copyWith(
-                  color: c.textH,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              NodeStatusLabel(
-                label: badgeLabel,
-                color: badgeColor,
-                icon: proposal.pendingChain
-                    ? LineIconGlyph.refresh
-                    : LineIconGlyph.clock,
-              ),
-            ],
-          ),
-          const Gap(AppSpacing.x6),
-          SelectableText(
-            proposal.officer,
-            style: context.type.monoSmall.copyWith(color: c.textH),
-          ),
-          if (proposal.proposedBy.isNotEmpty) ...[
-            const Gap(AppSpacing.x4),
+    return _OfficerRow(
+      lines: [
+        Wrap(
+          spacing: AppSpacing.x12,
+          runSpacing: AppSpacing.x4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
             Text(
-              l.embassyOfficersProposedBy(shortAddress(proposal.proposedBy)),
-              style: context.type.small,
-            ),
-          ],
-          if (proposal.txHash.isNotEmpty) ...[
-            const Gap(AppSpacing.x4),
-            SelectableText(
-              l.embassyOfficersTxHash(proposal.txHash),
-              style: context.type.monoSmall,
-            ),
-          ],
-          if (proposal.awaitingOwnerSig) ...[
-            const Gap(AppSpacing.x8),
-            if (!isOwner && ownerAddr.isNotEmpty) ...[
-              Text(
-                l.embassyOfficersWaitingOwnerHint(shortAddress(ownerAddr)),
-                style: context.type.small,
+              proposal.active
+                  ? l.embassyOfficersActionGrant
+                  : l.embassyOfficersActionRevoke,
+              style: context.type.body.copyWith(
+                color: c.textH,
+                fontWeight: FontWeight.w600,
               ),
-              const Gap(AppSpacing.x6),
-            ],
-            Wrap(
-              spacing: AppSpacing.x8,
-              runSpacing: AppSpacing.x6,
-              children: [
-                if (isOwner)
-                  PrimaryButton(
-                    label: l.embassyOfficersSignProposalCta,
-                    icon: LineIconGlyph.key,
-                    size: AppButtonSize.compact,
-                    onPressed: busy || frozen ? null : onOwnerSign,
-                  ),
-                TextLinkButton(
-                  label: l.embassyOfficersCancelProposalCta,
-                  onPressed: busy ? null : onCancel,
-                ),
-              ],
+            ),
+            NodeStatusLabel(
+              label: proposal.pendingChain
+                  ? l.embassyOfficersBadgePendingChain
+                  : l.embassyOfficersBadgeAwaitingOwner,
+              color: proposal.pendingChain ? c.info : c.warning,
             ),
           ],
+        ),
+        SelectableText(
+          proposal.officer,
+          style: context.type.monoSmall.copyWith(color: c.textH),
+        ),
+        if (proposal.proposedBy.isNotEmpty)
+          Text(
+            l.embassyOfficersProposedBy(shortAddress(proposal.proposedBy)),
+            style: context.type.small,
+          ),
+        if (proposal.txHash.isNotEmpty)
+          SelectableText(
+            l.embassyOfficersTxHash(proposal.txHash),
+            style: context.type.monoSmall,
+          ),
+        if (proposal.awaitingOwnerSig && !isOwner && ownerAddr.isNotEmpty)
+          Text(
+            l.embassyOfficersWaitingOwnerHint(shortAddress(ownerAddr)),
+            style: context.type.small,
+          ),
+      ],
+      trailing: [
+        if (proposal.awaitingOwnerSig) ...[
+          NodeSettingAction(
+            label: l.embassyOfficersCancelProposalCta,
+            color: c.textB,
+            onPressed: busy ? null : onCancel,
+          ),
+          if (isOwner)
+            PrimaryButton(
+              label: l.embassyOfficersSignProposalCta,
+              size: AppButtonSize.compact,
+              onPressed: busy || frozen ? null : onOwnerSign,
+            ),
         ],
-      ),
+      ],
     );
   }
 }
@@ -309,56 +378,34 @@ class NodeOfficerFinalizedRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final c = context.colors;
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppSpacing.x8),
-      padding: const EdgeInsets.all(AppSpacing.x12),
-      decoration: BoxDecoration(
-        border: Border.all(color: c.hairline),
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: AppSpacing.x8,
-            runSpacing: AppSpacing.x6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              LineIcon(
-                LineIconGlyph.shield,
-                size: 16,
-                color: officer.active ? c.success : c.textM,
-              ),
-              NodeStatusLabel(
-                label: officer.active
-                    ? l.embassySettingsOfficerActive
-                    : l.embassySettingsOfficerRevoked,
-                color: officer.active ? c.success : c.textM,
-              ),
-              if (officer.blockNumber > 0)
-                Text(
-                  l.embassySettingsOfficerBlock(officer.blockNumber),
-                  style: context.type.small,
-                ),
-            ],
+    return _OfficerRow(
+      lines: [
+        SelectableText(
+          officer.wallet,
+          style: context.type.monoSmall.copyWith(color: c.textH),
+        ),
+        if (officer.blockNumber > 0)
+          Text(
+            l.embassySettingsOfficerBlock(officer.blockNumber),
+            style: context.type.small,
           ),
-          const Gap(AppSpacing.x6),
-          SelectableText(
-            officer.wallet,
-            style: context.type.monoSmall.copyWith(color: c.textH),
+      ],
+      trailing: [
+        NodeStatusLabel(
+          label: officer.active
+              ? l.embassySettingsOfficerActive
+              : l.embassySettingsOfficerRevoked,
+          color: officer.active ? c.success : c.textM,
+        ),
+        if (officer.active && canAct)
+          NodeSettingAction(
+            label: isOwner
+                ? l.embassyOfficersRemoveSignCta
+                : l.embassyOfficersRemoveProposeCta,
+            color: c.textB,
+            onPressed: busy ? null : onRemove,
           ),
-          if (officer.active && canAct) ...[
-            const Gap(AppSpacing.x8),
-            SecondaryButton(
-              label: isOwner
-                  ? l.embassyOfficersRemoveSignCta
-                  : l.embassyOfficersRemoveProposeCta,
-              size: AppButtonSize.compact,
-              onPressed: busy ? null : onRemove,
-            ),
-          ],
-        ],
-      ),
+      ],
     );
   }
 }

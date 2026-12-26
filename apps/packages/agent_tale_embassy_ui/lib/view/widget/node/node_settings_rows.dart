@@ -52,6 +52,7 @@ class NodeSettingRow extends StatelessWidget {
     required this.control,
     this.description,
     this.inline = false,
+    this.stackBelow,
     this.alignTop = false,
   });
 
@@ -59,6 +60,10 @@ class NodeSettingRow extends StatelessWidget {
   final String? description;
   final Widget control;
   final bool inline;
+
+  /// Row width under which the control moves below the name. Set it for a wide
+  /// [inline] control, which would squeeze the name on a phone.
+  final double? stackBelow;
 
   /// Line the name up with the first field of a taller control.
   final bool alignTop;
@@ -91,8 +96,9 @@ class NodeSettingRow extends StatelessWidget {
         builder: (context, box) {
           final width =
               box.maxWidth / MediaQuery.textScalerOf(context).scale(1);
-          final stack =
-              width < (inline ? controlWidth * 0.75 : AppBreakpoints.mobile);
+          final stack = width <
+              (stackBelow ??
+                  (inline ? controlWidth * 0.75 : AppBreakpoints.mobile));
           if (stack) {
             return Column(
               crossAxisAlignment: inline

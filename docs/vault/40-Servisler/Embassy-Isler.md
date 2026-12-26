@@ -34,7 +34,7 @@ Panel deneme isteğine `background: true` ekler. Düğüm, çalıştırma kaydı
 
 ## Düğüm ayarları
 
-`/settings` ve `/embassy/settings` aynı ekranı açar. `tab` değeri `model`, `data`, `notifications`, `identity`, `roles` veya `devices` olabilir. Dar alanda parametresiz adres bölüm listesini, geniş alanda dil modelini açar. Yetki yönetiminden dönüş `?tab=roles` bölümünedir.
+`/settings` ve `/embassy/settings` aynı ekranı açar. `tab` değeri `model`, `data`, `notifications`, `identity`, `roles` veya `devices` olabilir. Dar alanda parametresiz adres bölüm listesini, geniş alanda dil modelini açar. Yetkiler bölümü (`?tab=roles`) sırayla Sahip cüzdanını, tek listede bekleyen değişiklikleri ve Yetkilileri, en altta düğüm dondurmayı gösterir; Yetkili ekleme pencerede açılır.
 
 Bölümler `node_settings_rows.dart` satırlarıyla kurulur: solda ad ve açıklama, sağda 360 piksellik alan; dar ekranda alan adın altına iner. Bölüm başlığının altında çalışan model ve sağlık durumu yazar. Yeniden başlatma bekleyen alanın altında hâlâ kullanılan değer görünür.
 
