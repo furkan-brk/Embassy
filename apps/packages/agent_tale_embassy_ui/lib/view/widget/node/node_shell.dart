@@ -619,6 +619,7 @@ class _NodeShellState extends State<NodeShell> {
           foot: NodeSidebarFoot(
             address: s.address ?? '',
             roles: nodeRolesLabel(context, s.roles),
+            rolesShort: nodeRolesShort(context, s.roles),
             collapsed: _collapsed ?? false,
             settingsSelected: active == '/settings',
             onSettings:
