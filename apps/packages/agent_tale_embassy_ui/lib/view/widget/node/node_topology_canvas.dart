@@ -115,6 +115,7 @@ class NodeTopologyCanvas extends StatefulWidget {
     this.selectedNodeId,
     this.selectedEdgeId,
     this.showMiniMap = true,
+    this.extraTopRightInset = 0,
     this.extraBottomRightInset = 0,
   });
 
@@ -130,6 +131,10 @@ class NodeTopologyCanvas extends StatefulWidget {
   final VoidCallback onZoomOut;
   final VoidCallback onFitToCanvas;
   final bool showMiniMap;
+
+  /// Extra end inset for the top-right zoom bar when the right inspector is
+  /// closed and its edge re-open toggle sits at the top-right corner.
+  final double extraTopRightInset;
 
   /// Extra end inset for the bottom-right minimap when the right inspector is
   /// closed, so the shell's floating Dungeon Master button never overlaps it.
@@ -256,6 +261,9 @@ class _NodeTopologyCanvasState extends State<NodeTopologyCanvas>
           _lastViewport = viewport;
           _scheduleAutoFit(viewport);
           final compactMap = AppBreakpoints.isMobile(viewport.width);
+          final overlayDur = MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : AppAnimations.transitionDuration;
 
           return Stack(
             children: [
@@ -381,9 +389,11 @@ class _NodeTopologyCanvasState extends State<NodeTopologyCanvas>
               ),
 
               // 3. Floating top-right Zoom & Fit control pill.
-              PositionedDirectional(
+              AnimatedPositionedDirectional(
+                duration: overlayDur,
+                curve: Curves.easeInOutCubic,
                 top: AppSpacing.x12,
-                end: AppSpacing.x12,
+                end: AppSpacing.x12 + widget.extraTopRightInset,
                 child: AnimatedBuilder(
                   animation: widget.viewCtrl,
                   builder: (_, __) => NodeTopologyZoomBar(
@@ -397,7 +407,9 @@ class _NodeTopologyCanvasState extends State<NodeTopologyCanvas>
 
               // 4. Floating bottom-right collapsible MiniMap.
               if (widget.showMiniMap && !compactMap && graph.nodes.isNotEmpty)
-                PositionedDirectional(
+                AnimatedPositionedDirectional(
+                  duration: overlayDur,
+                  curve: Curves.easeInOutCubic,
                   bottom: AppSpacing.x12,
                   end: AppSpacing.x12 + widget.extraBottomRightInset,
                   child: NodeTopologyMiniMap(

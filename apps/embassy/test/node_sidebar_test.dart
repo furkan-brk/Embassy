@@ -242,6 +242,11 @@ void main() {
       find.descendant(of: body, matching: find.text('Genel bakış')),
       findsNothing,
     );
+    expect(find.text('RAPORLAMA'), findsOneWidget);
+    expect(find.text('ÇALIŞMA ALANI'), findsOneWidget);
+    expect(find.text('AĞ VE GÜVENLİK'), findsOneWidget);
+    expect(find.text('FEDERASYON VE DENETİM'), findsNothing);
+    expect(find.text('YEREL ÇALIŞMA'), findsNothing);
     router.go('/audit');
     await t.pumpAndSettle();
     expect(
