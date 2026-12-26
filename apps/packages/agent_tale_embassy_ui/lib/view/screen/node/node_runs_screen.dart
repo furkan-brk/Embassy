@@ -3,6 +3,7 @@
 // (NodeJobsBoard). Only an Operator reads assignments, so other roles and
 // requester nodes get the history alone. Runs refresh on live `run.*` /
 // `report.*` / `delivery.*` SSE events and on reconnect.
+// A run is followed in the assignment's panel, not on its own page.
 // Served at `/jobs`; `/runs` and `/links-jobs?tab=jobs` open the same page.
 import 'dart:async';
 
@@ -27,10 +28,13 @@ bool isRunEvent(NodeEvent e) =>
     e.type.startsWith('report') ||
     e.type.startsWith('delivery');
 
+/// The run or report [e] is about, or empty when it names none.
+String runEventRef(NodeEvent e) =>
+    e.refs['run_id'] ?? e.refs['report_uid'] ?? e.refs['report_id'] ?? '';
+
 /// True when [e] carries no specific run/report identifier or matches [id].
 bool runEventMatchesId(NodeEvent e, String id) {
-  final ref =
-      e.refs['run_id'] ?? e.refs['report_uid'] ?? e.refs['report_id'] ?? '';
+  final ref = runEventRef(e);
   return ref.isEmpty || ref == id;
 }
 
@@ -60,6 +64,15 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
 
   /// The assignment in the panel. Kept while a refresh reorders the list.
   int? _selected;
+
+  /// The run followed in the panel. It stays there after it ends, until
+  /// another assignment is selected.
+  String? _watched;
+
+  /// Live events by run, so a run opened late still shows its earlier turns.
+  final _events = <String, List<NodeEvent>>{};
+  static const _runsKept = 20;
+  static const _eventsKept = 25;
   List<NodeRun>? _runs;
   NodeError? _error;
   NodeLiveRefresher? _live;
@@ -71,11 +84,29 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
       _live = NodeLiveRefresher(
         stream: NodeScope.of(context).events,
         matches: isRunEvent,
+        onEvent: _keepEvent,
         onRefresh: _load,
       );
       _load();
       if (widget.openSendForm) _openFromAddress();
     }
+  }
+
+  void _keepEvent(NodeEvent e) {
+    final id = runEventRef(e);
+    if (id.isEmpty || !mounted) return;
+    final known = _events[id] ?? const <NodeEvent>[];
+    // A reconnect can send an event again.
+    if (e.id.isNotEmpty && known.any((x) => x.id == e.id)) return;
+    setState(() {
+      // Last in the map is the run heard from last.
+      _events.remove(id);
+      _events[id] = [
+        ...known.skip(known.length < _eventsKept ? 0 : 1),
+        e,
+      ];
+      if (_events.length > _runsKept) _events.remove(_events.keys.first);
+    });
   }
 
   /// `?tab=send` opens the dialog, also while this page is already showing.
@@ -134,7 +165,7 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
   bool _running = false;
 
   /// The assignment just started and the runs known before it; its new run
-  /// opens as soon as the node lists it.
+  /// shows in the panel as soon as the node lists it.
   (int, Set<String>)? _starting;
   Timer? _startPoll;
   Timer? _runPoll;
@@ -161,8 +192,11 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
     if (!mounted) return;
     setState(() => _running = false);
     if (!r.ok) return showEmbassyError(context, r.error!);
-    if (!dry) {
-      AppSnackBar.info(context, context.l10n.embassyBindRunStarted);
+    if (dry) {
+      // Null from an older node; the list then shows the running one.
+      _watched = r.data?.dryRun?.id;
+    } else {
+      AppSnackBar.info(context, context.l10n.embassyRunLiveEventStarted);
       _starting = (a['id'] as int, known);
       // The live stream usually reports the run first. Without it, look for
       // up to half a minute.
@@ -218,7 +252,7 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
         ),
       );
 
-  void _openStarted() {
+  void _watchStarted() {
     final (assignment, known) = _starting ?? (0, const <String>{});
     final run = _runs
         ?.where(
@@ -231,9 +265,8 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
     if (_starting == null || run == null) return;
     _starting = null;
     _startPoll?.cancel();
-    // Leaving the page before the run is listed means it was not wanted.
-    if (ModalRoute.isCurrentOf(context) == false) return;
-    context.pushNode('/jobs/${Uri.encodeComponent(run.id)}');
+    // Another assignment was selected in the meantime: leave it on screen.
+    if (_selected == assignment) _watched = run.id;
   }
 
   Future<void> _load() async {
@@ -267,9 +300,9 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
       } else {
         _runs ??= const [];
       }
+      _watchStarted();
     });
     if (_loaded) showEmbassyRefreshError(context, error, previous: previous);
-    _openStarted();
     // Covers a broken live stream while something runs.
     _runPoll?.cancel();
     if (_runs?.any((r) => r.running) ?? false) {
@@ -297,15 +330,22 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
     // Pinned, so a state change that reorders the list keeps the panel.
     final item = selected ?? items.first;
     _selected = item.id;
+    if (item.step == NodeAssignmentStep.running) _watched = item.stepRun!.id;
+    final live = item.runs.where((r) => r.id == _watched).firstOrNull;
     final table = NodeAssignmentTable(
       items: items,
       selectedId: item.id,
-      onSelect: (i) => setState(() => _selected = i.id),
+      onSelect: (i) => setState(() {
+        if (i.id != item.id) _watched = null;
+        _selected = i.id;
+      }),
     );
     final panel = NodeAssignmentPanel(
       key: ValueKey('panel-${item.id}'),
       item: item,
       busy: _running,
+      live: live,
+      events: _events[live?.id] ?? const [],
       onDryRun: () => _trigger(item.data, true),
       onRun: () => _trigger(item.data, false),
       onOpenRun: _openRun,

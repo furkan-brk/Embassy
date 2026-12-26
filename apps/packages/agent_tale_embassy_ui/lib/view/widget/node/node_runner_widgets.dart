@@ -5,8 +5,10 @@ import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_core/widgets/app_pressable.dart';
 import 'package:flutter/material.dart';
 
+import '../../../model/node/node_models.dart';
 import '../../../model/node/node_run_models.dart';
 import 'node_agreement_widgets.dart';
+import 'node_delivery_path.dart';
 import 'node_design.dart';
 import 'node_expandable_section.dart';
 import 'node_list_card.dart';
@@ -246,7 +248,7 @@ class NodeAssignmentTable extends StatelessWidget {
 }
 
 /// The selected assignment: its state, what that means and the one action
-/// that comes next, then its facts and last runs.
+/// that comes next, the run being followed, then its facts and last runs.
 class NodeAssignmentPanel extends StatelessWidget {
   const NodeAssignmentPanel({
     super.key,
@@ -258,11 +260,19 @@ class NodeAssignmentPanel extends StatelessWidget {
     required this.onHistory,
     required this.onOpenAgreement,
     required this.onRemove,
+    this.live,
+    this.events = const [],
   });
 
   static const runsShown = 5;
 
   final NodeAssignmentItem item;
+
+  /// The run followed here: the one going now, or the one that just ended.
+  final NodeRun? live;
+
+  /// The live events of [live], oldest first.
+  final List<NodeEvent> events;
 
   /// A request of this page is on its way.
   final bool busy;
@@ -308,19 +318,78 @@ class NodeAssignmentPanel extends StatelessWidget {
           expand: true,
           onPressed: busy ? null : onDryRun,
         ),
-      NodeAssignmentStep.running => SecondaryButton(
-          label: context.l10n.embassyRunnerWatch,
-          expand: true,
-          onPressed: () => onOpenRun(item.stepRun!),
-        ),
       NodeAssignmentStep.ready => PrimaryButton(
           label: context.l10n.embassyBindRunNow,
           icon: LineIconGlyph.play,
           expand: true,
           onPressed: busy ? null : onRun,
         ),
-      NodeAssignmentStep.off => null,
+      // The run itself is on show below.
+      NodeAssignmentStep.running || NodeAssignmentStep.off => null,
     };
+  }
+
+  /// A link at the panel's right edge. A text button would centre the word in
+  /// its minimum width.
+  Widget _edgeLink(BuildContext context, String label, VoidCallback onTap) =>
+      AppPressable(
+        onTap: onTap,
+        button: false,
+        radius: AppRadius.sm,
+        builder: (context, _) => Container(
+          constraints: const BoxConstraints(
+            minWidth: AppSizing.minTapTarget,
+            minHeight: AppSizing.minTapTarget,
+          ),
+          alignment: AlignmentDirectional.centerEnd,
+          child: Text(
+            label,
+            style: context.type.body.copyWith(color: context.colors.textB),
+          ),
+        ),
+      );
+
+  /// The report's path and, while the agent works, its newest steps.
+  Widget _live(BuildContext context, NodeRun r) {
+    final label = context.type.body.copyWith(
+      color: context.colors.textH,
+      fontWeight: FontWeight.w600,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                context.l10n.embassyRunDetailReportPath,
+                style: label,
+              ),
+            ),
+            _edgeLink(
+              context,
+              context.l10n.embassyRunnerRunDetails,
+              () => onOpenRun(r),
+            ),
+          ],
+        ),
+        const Gap(AppSpacing.x8),
+        DeliveryPath(
+          steps: reportPathSteps(
+            context,
+            r,
+            last: events.lastOrNull,
+            approval: nodeGoToApproval(context, r),
+          ),
+        ),
+        if (r.running) ...[
+          const Gap(AppSpacing.x16),
+          Text(context.l10n.embassyRunLiveTitle, style: label),
+          const Gap(AppSpacing.x4),
+          NodeRunLiveSteps(events: events),
+        ],
+      ],
+    );
   }
 
   Widget _fact(BuildContext context, String label, Widget value) => Padding(
@@ -490,22 +559,17 @@ class NodeAssignmentPanel extends StatelessWidget {
     final partner = item.partner(context);
     final next = _date(item.data['next_run_at']);
     final until = nodeUntil(context, next);
-    final going = item.stepRun;
+    final live = this.live;
+    // The path already says why the followed run failed.
+    final explained = live != null &&
+        live.failed &&
+        item.step == NodeAssignmentStep.dryRunFailed;
     final rule = Divider(height: 1, color: c.hairline);
     return NodePanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            spacing: AppSpacing.x8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              NodeAssignmentStatus(item),
-              if (item.step == NodeAssignmentStep.running &&
-                  going?.startedAt != null)
-                NodeElapsed(since: going!.startedAt!),
-            ],
-          ),
+          NodeAssignmentStatus(item),
           const Gap(AppSpacing.x6),
           Semantics(
             header: true,
@@ -515,14 +579,22 @@ class NodeAssignmentPanel extends StatelessWidget {
             const Gap(AppSpacing.x2),
             Text(partner, style: context.type.body.copyWith(color: c.textB)),
           ],
-          const Gap(AppSpacing.x12),
-          Text(
-            _meaning(context),
-            style: context.type.body.copyWith(color: c.textB),
-          ),
+          if (!explained) ...[
+            const Gap(AppSpacing.x12),
+            Text(
+              _meaning(context),
+              style: context.type.body.copyWith(color: c.textB),
+            ),
+          ],
           if (_action(context) case final action?) ...[
             const Gap(AppSpacing.x16),
             action,
+          ],
+          if (live != null) ...[
+            const Gap(AppSpacing.x16),
+            rule,
+            const Gap(AppSpacing.x8),
+            _live(context, live),
           ],
           const Gap(AppSpacing.x16),
           rule,
@@ -562,22 +634,10 @@ class NodeAssignmentPanel extends StatelessWidget {
                 ),
               ),
               if (item.runs.isNotEmpty)
-                AppPressable(
-                  onTap: onHistory,
-                  button: false,
-                  radius: AppRadius.sm,
-                  // A text button would centre the word in its minimum width.
-                  builder: (context, _) => Container(
-                    constraints: const BoxConstraints(
-                      minWidth: AppSizing.minTapTarget,
-                      minHeight: AppSizing.minTapTarget,
-                    ),
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: Text(
-                      context.l10n.embassyAgrFilterAll,
-                      style: context.type.body.copyWith(color: c.textB),
-                    ),
-                  ),
+                _edgeLink(
+                  context,
+                  context.l10n.embassyAgrFilterAll,
+                  onHistory,
                 ),
             ],
           ),

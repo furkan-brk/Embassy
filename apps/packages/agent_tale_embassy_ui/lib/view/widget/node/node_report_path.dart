@@ -1,5 +1,5 @@
 // One report's way from the run to the other organisation, drawn the same on
-// the run page and on the dashboard.
+// the run page and in the panel of the Jobs page.
 import 'dart:async';
 
 import 'package:agent_tale_core/agent_tale_core.dart';
@@ -78,9 +78,12 @@ List<DeliveryStep> reportPathSteps(
       ),
       for (final title in [
         l.embassyPathCheckedNext,
-        l.embassyPathApprovedNext,
-        l.embassyPathOnChainNext,
-        l.embassyPathDeliveredNext,
+        // A dry run ends with its checks.
+        if (!r.dryRun) ...[
+          l.embassyPathApprovedNext,
+          l.embassyPathOnChainNext,
+          l.embassyPathDeliveredNext,
+        ],
       ])
         DeliveryStep(title, '', DeliveryStepState.waiting),
     ];
