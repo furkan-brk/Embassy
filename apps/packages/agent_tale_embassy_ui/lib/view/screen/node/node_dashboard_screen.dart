@@ -139,16 +139,16 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
     return r.ok ? ok(r.data as T) : EmbassyErrorNote(r.error!, onRetry: retry);
   }
 
+  /// Component health list, always expanded on the dashboard.
   Widget _healthView(NodeHealth h) => LayoutBuilder(
-        builder: (context, box) => NodeHealthList(
-          health: h,
-          latency: NodeApi.map(_stats['latency_ms']),
-          columns: AppBreakpoints.isMobile(
-            box.maxWidth / MediaQuery.textScalerOf(context).scale(1),
-          )
-              ? 1
-              : 2,
-        ),
+        builder: (context, box) {
+          final room = box.maxWidth / MediaQuery.textScalerOf(context).scale(1);
+          return NodeHealthList(
+            health: h,
+            latency: NodeApi.map(_stats['latency_ms']),
+            columns: room >= AppSizing.inlinePickListMax * 2 ? 2 : 1,
+          );
+        },
       );
 
   Widget _identitySection(AppLocalizations l) => ModuleSection(
@@ -213,7 +213,7 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ModulePageHeader(
-            eyebrow: l.embassyNodeAppTitle,
+            eyebrow: '',
             title: (setup?.displayName.isNotEmpty ?? false)
                 ? setup!.displayName
                 : l.embassyNodeNavDashboard,

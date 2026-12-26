@@ -340,7 +340,7 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ModulePageHeader(
-            eyebrow: l.embassyNodeAppTitle,
+            eyebrow: '',
             title: l.embassyNodeNavAudit,
             subtitle: last == null
                 ? null
@@ -362,6 +362,7 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
           NodeExpandableSection(
             initiallyOpen: false,
             compactOnly: true,
+            topGap: AppSpacing.x20,
             label: l.embassyAuditToolsSection,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -324,8 +324,16 @@ void main() {
       (t) async {
         final ctx = await _pumpTerminal(t);
 
-        // 3 panes + minimap + zoom bar present on desktop.
+        // 3 panes + minimap + zoom bar present on desktop; sidebar header
+        // omits the redundant node count beside the collapse toggle.
         expect(find.byType(NodeTopologySidebar), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(NodeTopologySidebar),
+            matching: find.text('4'),
+          ),
+          findsNothing,
+        );
         expect(find.byType(NodeTopologyCanvas), findsOneWidget);
         expect(find.byType(NodeTopologyInspector), findsOneWidget);
         expect(find.byKey(const ValueKey('topology-minimap')), findsOneWidget);
@@ -423,17 +431,34 @@ void main() {
         expect(find.byType(NodeModalDialog), findsNothing);
         expect(find.byType(NodeTopologyCard), findsNWidgets(5));
 
-        // Collapse and restore side panels.
+        // Sliding-door collapse and restore via in-place opposing edge toggles
+        // (no temporary top-bar 'Düğümler'/'Denetçi' buttons).
+        final fullLeftW =
+            t.getSize(find.byKey(const ValueKey('topology-left-panel'))).width;
         await t.tap(find.byTooltip('Listeyi gizle'));
         await t.tap(find.byTooltip('Denetçiyi gizle'));
-        await _pumpFrames(t, 4);
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 120));
+        final midLeftW =
+            t.getSize(find.byKey(const ValueKey('topology-left-panel'))).width;
+        expect(midLeftW, greaterThan(0));
+        expect(midLeftW, lessThan(fullLeftW));
+
+        await _pumpFrames(t, 8);
         expect(find.byType(NodeTopologySidebar), findsNothing);
         expect(find.byType(NodeTopologyInspector), findsNothing);
-        await t.tap(find.widgetWithText(SecondaryButton, 'Düğümler'));
-        await t.tap(find.widgetWithText(SecondaryButton, 'Denetçi'));
-        await _pumpFrames(t, 4);
+        expect(find.widgetWithText(SecondaryButton, 'Düğümler'), findsNothing);
+        expect(find.widgetWithText(SecondaryButton, 'Denetçi'), findsNothing);
+        expect(find.byTooltip('Listeyi göster'), findsOneWidget);
+        expect(find.byTooltip('Denetçiyi göster'), findsOneWidget);
+
+        await t.tap(find.byTooltip('Listeyi göster'));
+        await t.tap(find.byTooltip('Denetçiyi göster'));
+        await _pumpFrames(t, 8);
         expect(find.byType(NodeTopologySidebar), findsOneWidget);
         expect(find.byType(NodeTopologyInspector), findsOneWidget);
+        expect(find.byTooltip('Listeyi göster'), findsNothing);
+        expect(find.byTooltip('Denetçiyi göster'), findsNothing);
 
         // No layout exceptions.
         expect(t.takeException(), isNull);

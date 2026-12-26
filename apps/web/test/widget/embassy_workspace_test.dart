@@ -187,6 +187,7 @@ void main() {
 
           if (route == '/dashboard') {
             // The component list is always open.
+            expect(find.byType(NodeHealthList), findsOneWidget);
             expect(find.text('21 ms'), findsOneWidget);
           }
           if (screen is NodeAgreementsScreen &&

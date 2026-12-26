@@ -207,7 +207,7 @@ class _NodeApprovalDetailScreenState extends State<NodeApprovalDetailScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ModulePageHeader(
-              eyebrow: l.embassyNodeAppTitle,
+              eyebrow: '',
               title: l.embassyNodeNavApprovals,
             ),
             InlineNote(l.embassyAppOfficerOnly, tone: NoteTone.error),
@@ -223,7 +223,7 @@ class _NodeApprovalDetailScreenState extends State<NodeApprovalDetailScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ModulePageHeader(
-              eyebrow: l.embassyNodeAppTitle,
+              eyebrow: '',
               title: l.embassyAppBackToQueue,
               backLabel: l.embassyAppBackToQueue,
               onBack: () => context
@@ -265,7 +265,7 @@ class _NodeApprovalDetailScreenState extends State<NodeApprovalDetailScreen> {
           backLabel: l.embassyAppBackToQueue,
           onBack: () =>
               context.backToNodeList('/approvals', const ['page', 'status']),
-          eyebrow: l.embassyNodeNavApprovals,
+          eyebrow: '',
           title: name ?? shortAddress(r.id),
           subtitle: [
             if (name != null) shortAddress(r.id),

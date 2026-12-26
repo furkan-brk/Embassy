@@ -28,7 +28,7 @@ class NodeProposeScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ModulePageHeader(
-            eyebrow: l.embassyAgrEyebrow,
+            eyebrow: '',
             title: l.embassyAgrProposeCta,
             backLabel: l.embassyNodeNavAgreements,
             onBack: () =>

@@ -275,7 +275,7 @@ class DeliveryReader extends StatelessWidget {
     final pill = inbound == null
         ? NodeOutboxStatePill(item.outbound!)
         : NodeInboundStatePill(inbound);
-    final sectionGap = compact ? AppSpacing.x20 : AppSpacing.x28;
+    final sectionGap = compact ? AppSpacing.x16 : AppSpacing.x28;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

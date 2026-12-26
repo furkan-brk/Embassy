@@ -451,7 +451,7 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
                     backLabel: back ? l.embassySettingsBackToSettings : null,
                     onBack: back ? () => _select(null) : null,
                   ),
-                  Gap(split ? AppSpacing.x36 : AppSpacing.x20),
+                  const Gap(AppSpacing.x20),
                   if (split)
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,

@@ -408,16 +408,7 @@ class _NodeShellState extends State<NodeShell> {
                         const EdgeInsets.symmetric(vertical: AppSpacing.x4),
                     child: Row(
                       children: [
-                        if (side) ...[
-                          Text(
-                            nodePageLabel(
-                              context,
-                              active,
-                            ),
-                            style: context.type.label,
-                          ),
-                          const Gap(AppSpacing.x16),
-                        ] else if (!compact) ...[
+                        if (!side && !compact) ...[
                           Semantics(
                             button: true,
                             label: nodePageLabel(context, '/dashboard'),
@@ -560,30 +551,30 @@ class _NodeShellState extends State<NodeShell> {
     final groups = [
       ('', {'/dashboard': LineIconGlyph.grid}),
       (
-        embassyText(context, 'Sözleşmeler', 'Contracts'),
+        embassyText(context, 'Raporlama', 'Reporting'),
         {
-          templates: LineIconGlyph.file,
           '/agreements': LineIconGlyph.receipt,
+          templates: LineIconGlyph.file,
           '/approvals': LineIconGlyph.verified,
           '/delivery': LineIconGlyph.send,
         }
       ),
       (
-        embassyText(context, 'Yerel çalışma', 'Local work'),
+        embassyText(context, 'Çalışma alanı', 'Workspace'),
         {
-          '/tools': LineIconGlyph.wrench,
           '/jobs': LineIconGlyph.playCircle,
+          '/tools': LineIconGlyph.wrench,
           '/lore': LineIconGlyph.book,
           '/dungeon-master': LineIconGlyph.master,
         }
       ),
       (
-        embassyText(context, 'Federasyon ve denetim', 'Federation & audit'),
+        embassyText(context, 'Ağ ve güvenlik', 'Network & security'),
         {
           partners: LineIconGlyph.guilds,
+          '/terminal': LineIconGlyph.terminal,
           '/policies': LineIconGlyph.sliders,
           '/audit': LineIconGlyph.history,
-          '/terminal': LineIconGlyph.terminal,
         }
       ),
     ];

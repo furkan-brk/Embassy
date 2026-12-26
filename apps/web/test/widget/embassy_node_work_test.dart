@@ -187,6 +187,11 @@ void main() {
         size: Size(width, 1800),
       );
       expect(find.byType(NodeHealthList), findsOneWidget);
+      expect(find.text('Database'), findsOneWidget);
+      expect(find.text('RPC'), findsOneWidget);
+      expect(find.text('Show components'), findsNothing);
+      expect(find.text('Every component is healthy'), findsNothing);
+      expect(find.text('Embassy node'), findsNothing);
       expect(find.text('Active agreements'), findsOneWidget);
       // Waiting work is counted in the menu, pairing lives on Partners.
       expect(find.text('WAITING FOR YOU'), findsNothing);
@@ -224,6 +229,8 @@ void main() {
       roles: const {NodeRole.owner},
     );
     expect(find.byType(NodeHealthList), findsOneWidget);
+    expect(find.text('Database'), findsOneWidget);
+    expect(find.text('Show components'), findsNothing);
     expect(find.text('Nothing is waiting for you.'), findsNothing);
     for (final path in ['runs', 'inbound', 'outbox', 'approvals']) {
       expect(node.calls, isNot(contains('GET /api/v1/$path')));

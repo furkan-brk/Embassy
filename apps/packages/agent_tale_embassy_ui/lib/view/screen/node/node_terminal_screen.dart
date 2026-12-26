@@ -556,7 +556,7 @@ class _Terminal extends State<NodeTerminalScreen> {
           );
 
     return ModulePage(
-      fullWidth: true,
+      maxWidth: AppSizing.pageMaxWide,
       scrollable: false,
       bottomPadding: AppSpacing.x16,
       child: LayoutBuilder(
@@ -565,7 +565,6 @@ class _Terminal extends State<NodeTerminalScreen> {
               space.maxWidth / MediaQuery.textScalerOf(context).scale(1);
           final isDesktop = AppBreakpoints.isDesktop(scaledW);
           final isNarrow = AppBreakpoints.isNarrow(scaledW);
-          final showLeft = isDesktop && _leftOpen;
           final showRight = !isNarrow && _rightOpen;
 
           Widget buildCanvas() => LayoutBuilder(
@@ -577,6 +576,9 @@ class _Terminal extends State<NodeTerminalScreen> {
                     selectedNodeId: selectedNode?.id,
                     selectedEdgeId: selectedEdge?.id,
                     showMiniMap: !isNarrow,
+                    extraTopRightInset: isNarrow || showRight
+                        ? 0
+                        : NodeTopologyEdgeToggle.size + AppSpacing.x8,
                     extraBottomRightInset: showRight
                         ? 0
                         : AppSizing.floatingAction + AppSpacing.x12,
@@ -643,66 +645,80 @@ class _Terminal extends State<NodeTerminalScreen> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Compact top workspace header with standard Embassy controls.
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: AppSpacing.x12,
-                runSpacing: AppSpacing.x8,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: space.maxHeight * .45),
+                child: SingleChildScrollView(
+                  primary: false,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        t('Çoklu düğüm haritası', 'Multi-node map'),
-                        style: context.type.h2,
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.end,
+                        spacing: AppSpacing.x20,
+                        runSpacing: AppSpacing.x12,
+                        children: [
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              maxWidth: AppSizing.ledeMax,
+                            ),
+                            child: Semantics(
+                              header: true,
+                              container: true,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    t('Çoklu düğüm haritası', 'Multi-node map'),
+                                    style: context.type.h1,
+                                  ),
+                                  const Gap(AppSpacing.x8),
+                                  Text(
+                                    summaryText,
+                                    style: context.type.lede
+                                        .copyWith(color: c.textB),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          Wrap(
+                            spacing: AppSpacing.x8,
+                            runSpacing: AppSpacing.x8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              TextLinkButton(
+                                label: l.embassyAppRefresh,
+                                icon: LineIconGlyph.refresh,
+                                onPressed: _refreshAll,
+                              ),
+                              SecondaryButton(
+                                label: t('Oto yerleşim', 'Auto-layout'),
+                                icon: LineIconGlyph.grid,
+                                size: AppButtonSize.compact,
+                                onPressed: _resetLayout,
+                              ),
+                              PrimaryButton(
+                                label: t('Düğüm ekle', 'Add node'),
+                                icon: LineIconGlyph.plus,
+                                size: AppButtonSize.compact,
+                                onPressed: _promptAddNode,
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
-                      const Gap(AppSpacing.x2),
-                      Text(summaryText, style: context.type.small),
+                      if (error != null) ...[
+                        const Gap(AppSpacing.x8),
+                        EmbassyErrorNote(error!),
+                      ],
                     ],
                   ),
-                  Wrap(
-                    spacing: AppSpacing.x8,
-                    runSpacing: AppSpacing.x8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      if (isDesktop && !_leftOpen)
-                        SecondaryButton(
-                          label: t('Düğümler', 'Nodes'),
-                          icon: LineIconGlyph.layers,
-                          size: AppButtonSize.compact,
-                          onPressed: () => setState(() => _leftOpen = true),
-                        ),
-                      TextLinkButton(
-                        label: l.embassyAppRefresh,
-                        icon: LineIconGlyph.refresh,
-                        onPressed: _refreshAll,
-                      ),
-                      SecondaryButton(
-                        label: t('Oto yerleşim', 'Auto-layout'),
-                        icon: LineIconGlyph.grid,
-                        size: AppButtonSize.compact,
-                        onPressed: _resetLayout,
-                      ),
-                      PrimaryButton(
-                        label: t('Düğüm ekle', 'Add node'),
-                        icon: LineIconGlyph.plus,
-                        size: AppButtonSize.compact,
-                        onPressed: _promptAddNode,
-                      ),
-                      if (!isNarrow && !_rightOpen)
-                        SecondaryButton(
-                          label: t('Denetçi', 'Inspector'),
-                          icon: LineIconGlyph.sliders,
-                          size: AppButtonSize.compact,
-                          onPressed: () => setState(() => _rightOpen = true),
-                        ),
-                    ],
-                  ),
-                ],
+                ),
               ),
-              const Gap(AppSpacing.x12),
+              const Gap(AppSpacing.x20),
               if (isNarrow) ...[
                 AppTabs(
                   revealSelected: true,
@@ -734,29 +750,65 @@ class _Terminal extends State<NodeTerminalScreen> {
                       : Row(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            if (showLeft) ...[
-                              SizedBox(
+                            if (isDesktop)
+                              NodeTopologySlidingPanel(
+                                key: const ValueKey('topology-left-panel'),
+                                open: _leftOpen,
                                 width: _kLeftPanelWidth,
+                                side: TopologyPanelSide.left,
                                 child: buildSidebar(
                                   onCollapse: () =>
                                       setState(() => _leftOpen = false),
                                 ),
                               ),
-                              VerticalDivider(width: 1, color: c.hairline),
-                            ],
-                            Expanded(child: buildCanvas()),
-                            if (showRight) ...[
-                              VerticalDivider(width: 1, color: c.hairline),
-                              SizedBox(
-                                width: isDesktop
-                                    ? _kRightPanelWidth
-                                    : _kRightPanelCompactWidth,
-                                child: buildInspector(
-                                  onCollapse: () =>
-                                      setState(() => _rightOpen = false),
-                                ),
+                            Expanded(
+                              child: Stack(
+                                children: [
+                                  Positioned.fill(child: buildCanvas()),
+                                  if (isDesktop)
+                                    PositionedDirectional(
+                                      top: AppSpacing.x12,
+                                      start: AppSpacing.x12,
+                                      child: NodeTopologyEdgeToggle(
+                                        visible: !_leftOpen,
+                                        side: TopologyPanelSide.left,
+                                        tooltip: t(
+                                          'Listeyi göster',
+                                          'Show node list',
+                                        ),
+                                        onPressed: () =>
+                                            setState(() => _leftOpen = true),
+                                      ),
+                                    ),
+                                  PositionedDirectional(
+                                    top: AppSpacing.x12,
+                                    end: AppSpacing.x12,
+                                    child: NodeTopologyEdgeToggle(
+                                      visible: !_rightOpen,
+                                      side: TopologyPanelSide.right,
+                                      tooltip: t(
+                                        'Denetçiyi göster',
+                                        'Show inspector',
+                                      ),
+                                      onPressed: () =>
+                                          setState(() => _rightOpen = true),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
+                            NodeTopologySlidingPanel(
+                              key: const ValueKey('topology-right-panel'),
+                              open: _rightOpen,
+                              width: isDesktop
+                                  ? _kRightPanelWidth
+                                  : _kRightPanelCompactWidth,
+                              side: TopologyPanelSide.right,
+                              child: buildInspector(
+                                onCollapse: () =>
+                                    setState(() => _rightOpen = false),
+                              ),
+                            ),
                           ],
                         ),
                 ),

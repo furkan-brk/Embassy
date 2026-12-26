@@ -181,14 +181,14 @@ class _NodePoliciesScreenState extends State<NodePoliciesScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ModulePageHeader(
-            eyebrow: l.embassyNodeAppTitle,
+            eyebrow: '',
             title: l.embassyTabPolicies,
             subtitle: l.embassyPoliciesBlurb,
             ctaLabel: _operator ? l.embassyPolicyNew : null,
             onCta: _operator ? _openDialog : null,
           ),
           if (_operator) ...[
-            const Gap(AppSpacing.x16),
+            const Gap(AppSpacing.x20),
             NodePolicyTable(
               policies: _policies,
               modeFilter: _mode,

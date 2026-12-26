@@ -218,7 +218,7 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ModulePageHeader(
-              eyebrow: l.embassyNodeAppTitle,
+              eyebrow: '',
               title: l.embassyNodeNavAgreements,
               backLabel: l.embassyNodeNavAgreements,
               onBack: widget.onClose ??
@@ -257,7 +257,7 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
             onBack: widget.onClose ??
                 () => context
                     .backToNodeList('/agreements', const ['status', 'partner']),
-            eyebrow: l.embassyNodeNavAgreements,
+            eyebrow: '',
             title: names.peer(
               a.counterparty,
               fallbackName: a.counterpartyName,

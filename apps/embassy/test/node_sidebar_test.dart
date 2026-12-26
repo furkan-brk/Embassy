@@ -264,6 +264,26 @@ void main() {
     }
   });
 
+  testWidgets('desktop top bar omits redundant active-tab label', (t) async {
+    final (_, router) = await _pump(t, location: '/dashboard');
+    final body = find.byKey(const ValueKey('node-body'));
+    expect(
+      find.descendant(of: body, matching: find.text('Genel bakış')),
+      findsNothing,
+    );
+    expect(find.text('RAPORLAMA'), findsOneWidget);
+    expect(find.text('ÇALIŞMA ALANI'), findsOneWidget);
+    expect(find.text('AĞ VE GÜVENLİK'), findsOneWidget);
+    expect(find.text('FEDERASYON VE DENETİM'), findsNothing);
+    expect(find.text('YEREL ÇALIŞMA'), findsNothing);
+    router.go('/audit');
+    await t.pumpAndSettle();
+    expect(
+      find.descendant(of: body, matching: find.text('Denetim')),
+      findsNothing,
+    );
+  });
+
   testWidgets('narrow screens keep the account button and tabs', (t) async {
     final (_, router) = await _pump(t, width: 390);
     expect(find.byType(NodeSidebar), findsNothing);

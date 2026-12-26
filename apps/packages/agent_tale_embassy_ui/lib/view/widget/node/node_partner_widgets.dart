@@ -313,7 +313,7 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
           EmbassyErrorNote(_error!, onRetry: _load),
         ModuleSection(
           label: l.embassyAgrTabPartners,
-          topGap: AppSpacing.x16,
+          topGap: AppSpacing.x20,
           child: peers == null
               ? _error != null
                   ? const SizedBox.shrink()
@@ -554,7 +554,7 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
           EmbassyErrorNote(_error!, onRetry: _load),
         ModuleSection(
           label: l.embassyAgrTabTemplates,
-          topGap: AppSpacing.x16,
+          topGap: AppSpacing.x20,
           trailing: widget.canEdit && widget.showCreateButton
               ? SecondaryButton(
                   label: l.embassyTplNew,

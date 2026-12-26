@@ -462,6 +462,7 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
     );
     if (_tab == 1) {
       return ModulePage(
+        maxWidth: AppSizing.pageMaxWide,
         slivers: [
           NodeToolLinksSection(
             formOpen: _linkFormOpen,
@@ -477,7 +478,7 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ModulePageHeader(
-              eyebrow: embassyText(context, 'Yerel çalışma', 'Local work'),
+              eyebrow: '',
               title: l.embassyNodeNavTools,
               subtitle: l.embassyToolsLede,
               actions: [
@@ -489,6 +490,7 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
                 if (isOperator) _primaryAction(context),
               ],
             ),
+            const Gap(AppSpacing.x20),
             tabs,
           ],
         ),
@@ -500,6 +502,7 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
           b.maxWidth / MediaQuery.textScalerOf(context).scale(1),
         );
         return ModulePage(
+          maxWidth: AppSizing.pageMaxWide,
           slivers: [
             if (catalogReady && filtered.isNotEmpty)
               NodeSliverTable(
@@ -538,7 +541,7 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ModulePageHeader(
-                eyebrow: embassyText(context, 'Yerel çalışma', 'Local work'),
+                eyebrow: '',
                 title: l.embassyNodeNavTools,
                 subtitle: l.embassyToolsLede,
                 actions: [
@@ -550,6 +553,7 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
                   if (isOperator) _primaryAction(context),
                 ],
               ),
+              const Gap(AppSpacing.x20),
               tabs,
               if (!isOperator)
                 InlineNote(

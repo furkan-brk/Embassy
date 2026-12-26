@@ -90,19 +90,13 @@ class NodeTopologySidebar extends StatelessWidget {
                     style: context.type.label,
                   ),
                 ),
-                Text(
-                  graph.nodes.length.toString(),
-                  style: context.type.monoSmall.copyWith(color: c.textM),
-                ),
-                if (onCollapse != null) ...[
-                  const Gap(AppSpacing.x4),
+                if (onCollapse != null)
                   AppIconButton(
                     icon: LineIconGlyph.arrowL,
                     tooltip: t('Listeyi gizle', 'Hide node list'),
                     size: AppIconButtonSize.sm,
                     onPressed: onCollapse,
                   ),
-                ],
               ],
             ),
           ),
@@ -1250,4 +1244,171 @@ class _AddTerminalNodeFormState extends State<AddTerminalNodeForm> {
           ),
         ],
       );
+}
+
+/// Which edge of the multi-node topology workspace a sliding panel attaches to.
+enum TopologyPanelSide { left, right }
+
+/// Sliding-door side panel for the multi-node topology workspace.
+/// Glides a fixed-width panel cleanly into or out of the frame edge without
+/// squishing or reflowing its contents, and unmounts once fully closed.
+class NodeTopologySlidingPanel extends StatefulWidget {
+  const NodeTopologySlidingPanel({
+    super.key,
+    required this.open,
+    required this.width,
+    required this.side,
+    required this.child,
+  });
+
+  final bool open;
+  final double width;
+  final TopologyPanelSide side;
+  final Widget child;
+
+  @override
+  State<NodeTopologySlidingPanel> createState() =>
+      _NodeTopologySlidingPanelState();
+}
+
+class _NodeTopologySlidingPanelState extends State<NodeTopologySlidingPanel>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: AppAnimations.transitionDuration,
+    value: widget.open ? 1.0 : 0.0,
+  );
+  late final Animation<double> _curve = CurvedAnimation(
+    parent: _ctrl,
+    curve: Curves.easeInOutCubic,
+    reverseCurve: Curves.easeInOutCubic,
+  );
+
+  @override
+  void didUpdateWidget(covariant NodeTopologySlidingPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.open == widget.open) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _ctrl.value = widget.open ? 1.0 : 0.0;
+    } else if (widget.open) {
+      _ctrl.forward();
+    } else {
+      _ctrl.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final isLeft = widget.side == TopologyPanelSide.left;
+    final totalWidth = widget.width + 1;
+    return AnimatedBuilder(
+      animation: _ctrl,
+      builder: (context, child) {
+        if (_ctrl.isDismissed && !widget.open) {
+          return const SizedBox.shrink();
+        }
+        return ClipRect(
+          child: Align(
+            alignment: isLeft
+                ? AlignmentDirectional.centerEnd
+                : AlignmentDirectional.centerStart,
+            widthFactor: _curve.value.clamp(0.0, 1.0),
+            child: child,
+          ),
+        );
+      },
+      child: IgnorePointer(
+        ignoring: !widget.open,
+        child: ExcludeSemantics(
+          excluding: !widget.open,
+          child: SizedBox(
+            width: totalWidth,
+            height: double.infinity,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!isLeft) VerticalDivider(width: 1, color: c.hairline),
+                Expanded(child: widget.child),
+                if (isLeft) VerticalDivider(width: 1, color: c.hairline),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Square elevated edge handle matching [NodeTopologyZoomBar]'s visual frame,
+/// shown on the canvas edge when a [NodeTopologySlidingPanel] is closed so the
+/// user can slide it back open in-place with the opposing directional chevron.
+class NodeTopologyEdgeToggle extends StatelessWidget {
+  const NodeTopologyEdgeToggle({
+    super.key,
+    required this.visible,
+    required this.side,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  /// Outer width/height of the toggle card (matches [NodeTopologyZoomBar]).
+  static const double size = 38.0;
+
+  final bool visible;
+  final TopologyPanelSide side;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final isLeft = side == TopologyPanelSide.left;
+    final dur = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : AppAnimations.transitionDuration;
+
+    return AnimatedSwitcher(
+      duration: dur,
+      switchInCurve: const Interval(0.55, 1.0, curve: Curves.easeOutCubic),
+      switchOutCurve: const Interval(0.6, 1.0, curve: Curves.easeInCubic),
+      transitionBuilder: (child, anim) => FadeTransition(
+        opacity: anim,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: Offset(isLeft ? -0.35 : 0.35, 0),
+            end: Offset.zero,
+          ).animate(anim),
+          child: child,
+        ),
+      ),
+      child: !visible
+          ? const SizedBox.shrink(key: ValueKey('edge-toggle-hidden'))
+          : Container(
+              key: ValueKey('edge-toggle-${side.name}'),
+              width: size,
+              height: size,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: c.elevated,
+                border: Border.all(color: c.border),
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                boxShadow: AppShadows.md(context),
+              ),
+              child: AppIconButton(
+                icon:
+                    isLeft ? LineIconGlyph.chevronRight : LineIconGlyph.arrowL,
+                tooltip: tooltip,
+                size: AppIconButtonSize.sm,
+                onPressed: onPressed,
+              ),
+            ),
+    );
+  }
 }

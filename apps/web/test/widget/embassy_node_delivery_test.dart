@@ -442,6 +442,10 @@ void main() {
         lessThanOrEqualTo(AppSizing.pageMaxWide),
       );
       expect(
+        t.getTopLeft(find.byType(NodeMetrics)).dx,
+        closeTo(t.getTopLeft(find.byType(ModulePageHeader)).dx, 0.5),
+      );
+      expect(
         t.widget<NodeMetrics>(find.byType(NodeMetrics)).values.values,
         [0, 0, 0, 0],
       );
