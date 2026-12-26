@@ -13,9 +13,9 @@ import '../../../model/node/node_models.dart';
 import '../../../service/node/node_api_delivery.dart';
 import '../../../service/node/node_api_fed.dart';
 import '../../../service/node/node_event_stream.dart';
-import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_agreement_dialogs.dart';
 import '../../widget/node/node_agreement_widgets.dart';
+import '../../widget/node/node_feedback.dart';
 import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_partner_widgets.dart';
 import '../../widget/node/node_scope.dart';
@@ -48,7 +48,6 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
 
   List<NodeAgreement>? _list;
   NodeError? _error;
-  NodeError? _actionError;
   String _busyAction = '';
   String? _selected;
 
@@ -122,10 +121,14 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
         .api
         .agreements(status: status, counterparty: partner);
     if (!mounted || status != _status || partner != _partner) return;
+    final previous = _error;
     setState(() {
       _error = r.error;
-      _list = r.data ?? _list ?? const [];
+      _list = r.data ?? _list;
     });
+    if (_list != null) {
+      showEmbassyRefreshError(context, r.error, previous: previous);
+    }
   }
 
   Future<void> _loadMeta() async {
@@ -190,7 +193,6 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
       _partner = wallet;
       if (wallet.isNotEmpty) _status = '';
       _list = null;
-      _actionError = null;
     });
     context.selectNodeList('/agreements', _filters);
     _loadAgreements();
@@ -209,7 +211,6 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
     setState(() {
       _tab = 0;
       _selected = created.id;
-      _actionError = null;
       // The new agreement must be in the list it is selected in.
       if (!sameHex(created.counterparty, _partner)) _partner = '';
     });
@@ -226,10 +227,7 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
       templatesByHash: _templatesByHash,
     );
     if (!mounted || updated == null) return;
-    setState(() {
-      _selected = updated.id;
-      _actionError = null;
-    });
+    setState(() => _selected = updated.id);
     await _loadAgreements();
   }
 
@@ -237,19 +235,19 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
     NodeAgreement agreement,
     String decision,
   ) async {
-    setState(() {
-      _busyAction = decision;
-      _actionError = null;
-    });
+    NodeError? error;
+    setState(() => _busyAction = decision);
     final updated = await runNodeDecision(
       context,
       agreement: agreement,
       decision: decision,
-      onError: (e) => _actionError = e,
+      onError: (e) => error = e,
     );
     if (!mounted) return;
     setState(() => _busyAction = '');
+    if (error case final e?) showEmbassyError(context, e);
     if (updated != null) {
+      AppSnackBar.success(context, context.l10n.embassyAgrDecisionSent);
       await _loadAgreements();
     }
   }
@@ -277,19 +275,15 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
         setState(() {
           _status = next;
           _list = null;
-          _actionError = null;
         });
         context.selectNodeList('/agreements', _filters);
         _loadAgreements();
       },
-      onSelect: (a) => setState(() {
-        _selected = a.id;
-        _actionError = null;
-      }),
+      onSelect: (a) => setState(() => _selected = a.id),
       peersByWallet: _peersByWallet,
       directoryByWallet: _directoryByWallet,
       templatesByHash: _templatesByHash,
-      error: _error,
+      error: list == null ? _error : null,
       onRetry: _loadAgreements,
     );
 
@@ -315,10 +309,6 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_actionError != null) ...[
-          const Gap(AppSpacing.x12),
-          EmbassyErrorNote(_actionError!),
-        ],
         if (_partner.isNotEmpty) ...[
           const Gap(AppSpacing.x16),
           Wrap(

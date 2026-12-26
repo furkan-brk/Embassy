@@ -571,7 +571,7 @@ void main() {
         // Sheet MUST NOT open and wallet MUST NOT be invoked.
         expect(find.byType(SignSummarySheet), findsNothing);
         expect(wallet.signTypedDataCalls, isEmpty);
-        expect(find.byType(EmbassyErrorNote), findsOneWidget);
+        expect(find.byType(SnackBar), findsOneWidget);
 
         backend.closeSse();
         controller.dispose();

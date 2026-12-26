@@ -16,6 +16,7 @@ import '../../../service/node/node_api_ops.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_audit_list.dart';
 import '../../widget/node/node_expandable_section.dart';
+import '../../widget/node/node_feedback.dart';
 import '../../widget/node/node_scope.dart';
 import '../../widget/node/node_table.dart';
 import 'node_inbound_detail_screen.dart';
@@ -151,7 +152,6 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
     final (fromIso, toIso) = dates;
     setState(() {
       _loading = true;
-      _error = null;
       _filterError = '';
     });
     final r = await NodeScope.of(context).session.api.audit(
@@ -165,12 +165,12 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
           to: toIso,
         );
     if (!mounted) return;
+    // Rows already on screen stay; every failed read here was asked for.
+    if (!r.ok && _last != null) showEmbassyError(context, r.error!);
     setState(() {
       _loading = false;
-      if (!r.ok) {
-        _error = r.error;
-        return;
-      }
+      _error = _last == null ? r.error : null;
+      if (!r.ok) return;
       if (reset) {
         _entries.clear();
         _exportResult = null;
@@ -207,39 +207,29 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
   Future<void> _verifyIntegrity() async {
     setState(() {
       _verifying = true;
-      _error = null;
       _integritySseAlert = false;
     });
     final r = await NodeScope.of(context).session.api.verifyAudit();
     if (!mounted) return;
     setState(() {
       _verifying = false;
-      if (!r.ok) {
-        _error = r.error;
-        return;
-      }
-      _verifyResult = r.data;
+      if (r.ok) _verifyResult = r.data;
     });
+    if (!r.ok) showEmbassyError(context, r.error!);
   }
 
   /// Reads the broken entry with the one before it, wherever they are in the
   /// log.
   Future<void> _openBroken(int idx) async {
     if (_openingBroken) return;
-    setState(() {
-      _openingBroken = true;
-      _error = null;
-    });
+    setState(() => _openingBroken = true);
     final r = await NodeScope.of(context)
         .session
         .api
         .audit(limit: 2, after: idx > 2 ? idx - 2 : null);
     if (!mounted) return;
-    setState(() {
-      _openingBroken = false;
-      if (!r.ok) _error = r.error;
-    });
-    if (!r.ok) return;
+    setState(() => _openingBroken = false);
+    if (!r.ok) return showEmbassyError(context, r.error!);
     NodeAuditEntry? at(int i) =>
         r.data!.entries.where((e) => e.idx == i).firstOrNull;
     final entry = at(idx);
@@ -261,7 +251,6 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
     final (fromIso, toIso) = dates;
     setState(() {
       _exporting = true;
-      _error = null;
       _filterError = '';
     });
     final r = await NodeScope.of(context).session.api.exportAudit(
@@ -274,10 +263,8 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
         );
     if (!mounted) return;
     if (!r.ok) {
-      setState(() {
-        _exporting = false;
-        _error = r.error;
-      });
+      setState(() => _exporting = false);
+      showEmbassyError(context, r.error!);
       return;
     }
     final exp = r.data!;
@@ -497,15 +484,7 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
           ],
           if (_error != null) ...[
             const Gap(AppSpacing.x8),
-            EmbassyErrorNote(_error!),
-            if (last == null)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextLinkButton(
-                  label: l.embassySettingsRetry,
-                  onPressed: () => _load(reset: true),
-                ),
-              ),
+            EmbassyErrorNote(_error!, onRetry: () => _load(reset: true)),
           ],
           const Gap(AppSpacing.x28),
           LayoutBuilder(

@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import '../../../model/node/node_models.dart';
 import '../../../service/node/node_api_ops.dart';
 import '../../widget/node/embassy_error_note.dart';
+import '../../widget/node/node_feedback.dart';
 import '../../widget/node/node_health_list.dart';
 import '../../widget/node/node_scope.dart';
 import '../../widget/node/sign_summary_sheet.dart';
@@ -61,8 +62,9 @@ class _NodeSetupScreenState extends State<NodeSetupScreen> {
     if (!mounted) return;
     setState(() {
       _checking = false;
-      _health = health;
+      if (health.ok) _health = health;
     });
+    if (!health.ok) showEmbassyError(context, health.error!);
   }
 
   @override
@@ -83,21 +85,36 @@ class _NodeSetupScreenState extends State<NodeSetupScreen> {
   Future<void> _load() async {
     final res = await NodeScope.of(context).session.api.setupStatus();
     if (!mounted) return;
-    _apply(res);
+    _apply(res, polled: true);
   }
 
-  void _apply(NodeResult<SetupStatus> res) {
+  /// [polled]: a background read, whose repeated error is announced once.
+  void _apply(NodeResult<SetupStatus> res, {bool polled = false}) {
+    final before = _status;
+    final previous = _error;
     setState(() {
       _busy = false;
-      if (!res.ok) {
-        _error = res.error;
-        return;
-      }
-      _error = null;
-      _status = res.data;
+      _error = res.error;
+      if (res.ok) _status = res.data;
     });
+    final status = _status;
     _poll?.cancel();
-    if (res.ok && res.data!.state == SetupState.registering) {
+    if (status == null) return;
+    showEmbassyRefreshError(
+      context,
+      res.error,
+      previous: polled ? previous : null,
+    );
+    if (nodeSetupStep(status) == 2 &&
+        (before == null || nodeSetupStep(before) != 2)) {
+      AppSnackBar.show(
+        context,
+        message: context.l10n.embassyNetworkMonadSwitchHint,
+        duration: AppAnimations.snackBarLong,
+      );
+    }
+    // One failed read must not leave the page waiting forever.
+    if (status.state == SetupState.registering) {
       _poll = Timer(const Duration(seconds: 3), _load);
     }
   }
@@ -137,7 +154,7 @@ class _NodeSetupScreenState extends State<NodeSetupScreen> {
   }
 
   Future<void> _addMonadNetwork() async {
-    await NodeScope.of(context).session.wallet.switchToMonad();
+    await switchWalletToMonad(context, NodeScope.of(context).session.wallet);
   }
 
   Future<void> _register() async {
@@ -145,17 +162,12 @@ class _NodeSetupScreenState extends State<NodeSetupScreen> {
     final api = scope.session.api;
     final owner = _owner;
     if (owner == null) return;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
+    setState(() => _busy = true);
     final td = await api.setupOwnerTypedData(owner);
     if (!mounted) return;
     if (!td.ok) {
-      setState(() {
-        _busy = false;
-        _error = td.error;
-      });
+      setState(() => _busy = false);
+      showEmbassyError(context, td.error!);
       return;
     }
     final l = context.l10n;
@@ -222,8 +234,8 @@ class _NodeSetupScreenState extends State<NodeSetupScreen> {
               },
             ),
           ],
-          if (_error != null)
-            EmbassyErrorNote(_error!, onRetry: s == null ? _load : null),
+          if (s == null && _error != null)
+            EmbassyErrorNote(_error!, onRetry: _load),
           if (s == null && _error == null)
             const ModuleStateView(
               kind: ModuleStateKind.loading,
@@ -241,7 +253,6 @@ class _NodeSetupScreenState extends State<NodeSetupScreen> {
             ),
             if (_health?.data case final health?)
               NodeHealthList(health: health),
-            if (_health?.error case final error?) EmbassyErrorNote(error),
           ],
         ],
       ),
@@ -318,8 +329,7 @@ class _NodeSetupScreenState extends State<NodeSetupScreen> {
               ),
               if (_owner != null && _owner == s.operatorAddr.toLowerCase())
                 InlineNote(l.embassySetupOwnerIsOperator, tone: NoteTone.warn),
-              const Gap(AppSpacing.x8),
-              InlineNote(l.embassyNetworkMonadSwitchHint, tone: NoteTone.info),
+              const Gap(AppSpacing.x12),
               Align(
                 alignment: Alignment.centerLeft,
                 child: SecondaryButton(

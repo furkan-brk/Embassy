@@ -14,6 +14,7 @@ import '../../../model/node/node_models.dart';
 import '../../../service/node/node_api_delivery.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_agreement_widgets.dart';
+import '../../widget/node/node_feedback.dart';
 import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_lore_widgets.dart';
 import '../../widget/node/node_role_labels.dart';
@@ -67,6 +68,7 @@ class _NodeLoreScreenState extends State<NodeLoreScreen> {
     setState(() => _loadingReports = true);
     final res = await NodeScope.of(context).session.api.inboundReports();
     if (!mounted || id != _loadSeq) return;
+    final previous = _error;
     setState(() {
       _loadingReports = false;
       _error = res.error;
@@ -83,6 +85,9 @@ class _NodeLoreScreenState extends State<NodeLoreScreen> {
           );
       }
     });
+    if (_reports != null) {
+      showEmbassyRefreshError(context, res.error, previous: previous);
+    }
   }
 
   void _onQueryChanged(String _) {
@@ -203,7 +208,7 @@ class _NodeLoreScreenState extends State<NodeLoreScreen> {
                 : null,
           ),
           const Gap(AppSpacing.x20),
-          if (_error != null) ...[
+          if (_error != null && reports == null) ...[
             EmbassyErrorNote(_error!, onRetry: _load),
             const Gap(AppSpacing.x12),
           ],

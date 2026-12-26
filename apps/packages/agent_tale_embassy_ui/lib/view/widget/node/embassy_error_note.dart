@@ -50,6 +50,14 @@ import '../../../service/node/node_session.dart';
   return (l.embassyNodeErrUnknown, '');
 }
 
+/// Code, status and request id: what to quote when asking for help.
+String embassyErrorMeta(NodeError e, {String Function(String id)? requestId}) =>
+    [
+      if (e.code.isNotEmpty) e.code,
+      if (e.status > 0) '${e.status}',
+      if (e.requestId.isNotEmpty) requestId?.call(e.requestId) ?? e.requestId,
+    ].join(' · ');
+
 class EmbassyErrorNote extends StatelessWidget {
   const EmbassyErrorNote(this.error, {super.key, this.onRetry});
   final NodeError error;
@@ -58,12 +66,10 @@ class EmbassyErrorNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (message, next) = embassyErrorCopy(context, error);
-    final meta = [
-      if (error.code.isNotEmpty) error.code,
-      if (error.status > 0) '${error.status}',
-      if (error.requestId.isNotEmpty)
-        context.l10n.embassyNodeRequestId(error.requestId),
-    ].join(' · ');
+    final meta = embassyErrorMeta(
+      error,
+      requestId: context.l10n.embassyNodeRequestId,
+    );
     return Semantics(
       liveRegion: true,
       container: true,

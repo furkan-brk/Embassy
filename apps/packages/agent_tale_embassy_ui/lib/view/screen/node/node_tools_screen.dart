@@ -11,6 +11,7 @@ import '../../../model/node/node_ops_models.dart';
 import '../../../service/node/node_api_ops.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_design.dart';
+import '../../widget/node/node_feedback.dart';
 import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_scope.dart';
 import '../../widget/node/node_table.dart';
@@ -85,8 +86,6 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
   final _base = TextEditingController();
   NodeResult<NodeToolCatalog>? _catalog;
   NodeImportResult? _preview;
-  NodeError? _error;
-  String? _notice;
   bool _importing = false;
   bool _importOpen = false;
   final _linkFormOpen = ValueNotifier<bool>(false);
@@ -145,16 +144,9 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
     });
   }
 
-  void _fail(NodeError? e) => setState(() {
-        _error = e;
-        _notice = null;
-      });
-
   Future<void> _import() async {
     setState(() {
       _importing = true;
-      _error = null;
-      _notice = null;
       _preview = null;
     });
     final r = await NodeScope.of(context).session.api.importSpec(
@@ -164,13 +156,11 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
         );
     if (!mounted) return;
     setState(() => _importing = false);
-    if (!r.ok) return _fail(r.error);
+    if (!r.ok) return showEmbassyError(context, r.error!);
     final res = r.data!;
     if (res.isResync) {
-      setState(() {
-        _importOpen = false;
-        _notice = context.l10n.embassyToolResyncQueued;
-      });
+      setState(() => _importOpen = false);
+      AppSnackBar.success(context, context.l10n.embassyToolResyncQueued);
       _load();
     } else {
       setState(() => _preview = res);
@@ -180,13 +170,12 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
   Future<void> _approve(NodePendingDiff d) async {
     final r = await NodeScope.of(context).session.api.approveResync(d);
     if (!mounted) return;
-    if (!r.ok) return _fail(r.error);
+    if (!r.ok) return showEmbassyError(context, r.error!);
     _load();
   }
 
   void _update(NodeTool t, {String? cls, bool? agent}) {
     setState(() {
-      _error = null;
       _queued[t.id] =
           (_queued[t.id] ?? const _ToolEdit()).merge(cls: cls, agent: agent);
     });
@@ -212,7 +201,8 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
       if (!r.ok) {
         _queued.remove(id);
         if (!mounted) return;
-        _fail(r.error);
+        setState(() {});
+        showEmbassyError(context, r.error!);
         // After a timeout the node may still have applied the change.
         _load(keepList: true);
         return;
@@ -326,8 +316,8 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
                       setState(() {
                         _preview = null;
                         _importOpen = false;
-                        _notice = l.embassyToolImported(n);
                       });
+                      AppSnackBar.success(context, l.embassyToolImported(n));
                       _load();
                     },
                   ),
@@ -570,8 +560,6 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
                   ),
                   tone: NoteTone.info,
                 ),
-              if (_error != null) EmbassyErrorNote(_error!),
-              if (_notice != null) InlineNote(_notice!, tone: NoteTone.ok),
               if (isOperator && _importOpen) _importForm(context, canImport),
               if (cat?.data?.pending.isNotEmpty ?? false)
                 ModuleSection(

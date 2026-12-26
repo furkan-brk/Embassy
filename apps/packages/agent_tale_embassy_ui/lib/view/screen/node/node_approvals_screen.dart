@@ -15,6 +15,7 @@ import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_approval_widgets.dart';
 import '../../widget/node/node_design.dart';
 import '../../widget/node/node_devices_widgets.dart';
+import '../../widget/node/node_feedback.dart';
 import '../../widget/node/node_job_approvals_view.dart';
 import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_scope.dart';
@@ -69,6 +70,8 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
       };
 
   void _selectPage(int page) {
+    // Asked for by hand: a repeated failure shows again.
+    _error = null;
     _load(page);
     if (widget.showPairDeviceAction) {
       context.selectNodeList('/approvals', _filters);
@@ -164,7 +167,6 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
     final request = ++_request;
     setState(() {
       _loading = true;
-      _error = null;
       _currentPage = page;
     });
     final r = await NodeScope.of(context)
@@ -185,11 +187,17 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
       }
       return;
     }
+    final previous = _error;
     setState(() {
       _loading = false;
       _error = r.error;
       if (r.ok) _page = r.data;
+      // The rows on screen are still the last page that loaded.
+      _currentPage = _page?.page ?? _currentPage;
     });
+    if (_page != null) {
+      showEmbassyRefreshError(context, r.error, previous: previous);
+    }
   }
 
   @override
@@ -280,7 +288,13 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
                   icon: LineIconGlyph.refresh,
                   size: AppButtonSize.compact,
                   isLoading: _loading && page != null,
-                  onPressed: _loading ? null : () => _load(_currentPage),
+                  onPressed: _loading
+                      ? null
+                      : () {
+                          // Asked for by hand: a repeated failure shows again.
+                          _error = null;
+                          _load(_currentPage);
+                        },
                 ),
             ],
           ),
@@ -337,10 +351,14 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
               ),
               const Gap(AppSpacing.x12),
             ],
-            if (_error != null) EmbassyErrorNote(_error!),
+            if (_error != null && page == null)
+              EmbassyErrorNote(
+                _error!,
+                onRetry: () => _load(_currentPage),
+              ),
             if (page == null && _error == null)
               const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '')
-            else if (_error == null && page != null && page.items.isEmpty)
+            else if (page != null && page.items.isEmpty)
               ModuleStateView(
                 kind: ModuleStateKind.empty,
                 eyebrow: l.embassyNodeNavApprovals,

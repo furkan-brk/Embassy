@@ -12,6 +12,7 @@ import '../../../model/node/node_run_models.dart';
 import '../../../service/node/node_api_runs.dart';
 import '../../../service/node/node_event_stream.dart';
 import '../../widget/node/embassy_error_note.dart';
+import '../../widget/node/node_feedback.dart';
 import '../../widget/node/node_jobs_board.dart';
 import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_runner_widgets.dart';
@@ -96,6 +97,8 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
   }
 
   void _refreshAll() {
+    // Asked for by hand: a repeated failure shows again.
+    _error = null;
     _load();
     _jobsRefresh.value++;
   }
@@ -111,11 +114,9 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
 
   List<Map<String, dynamic>> _items = [];
   bool _executionEnabled = true;
+  bool _loaded = false;
   int _request = 0;
   bool _running = false;
-
-  /// Why the last run could not start; a list refresh does not clear it.
-  NodeError? _triggerError;
 
   /// The assignment just started and the runs known before it; its new run
   /// opens as soon as the node lists it.
@@ -136,37 +137,31 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
       );
       if (!mounted || !ok) return;
     }
-    setState(() {
-      _running = true;
-      _triggerError = null;
-    });
+    setState(() => _running = true);
     final known = {for (final r in _runs ?? const <NodeRun>[]) r.id};
     final r = await NodeScope.of(context)
         .session
         .api
         .triggerAssignment(a['id'] as int, dryRun: dry);
     if (!mounted) return;
-    setState(() {
-      _running = false;
-      _triggerError = r.error;
-    });
-    if (r.ok) {
-      if (!dry) {
-        _starting = (a['id'] as int, known);
-        // The live stream usually reports the run first. Without it, look for
-        // up to half a minute.
-        _startPoll?.cancel();
-        _startPoll = Timer.periodic(const Duration(seconds: 3), (timer) {
-          if (_starting == null) return timer.cancel();
-          if (timer.tick >= 10) {
-            timer.cancel();
-            _starting = null;
-          }
-          _load();
-        });
-      }
-      await _load();
+    setState(() => _running = false);
+    if (!r.ok) return showEmbassyError(context, r.error!);
+    if (!dry) {
+      AppSnackBar.info(context, context.l10n.embassyBindRunStarted);
+      _starting = (a['id'] as int, known);
+      // The live stream usually reports the run first. Without it, look for
+      // up to half a minute.
+      _startPoll?.cancel();
+      _startPoll = Timer.periodic(const Duration(seconds: 3), (timer) {
+        if (_starting == null) return timer.cancel();
+        if (timer.tick >= 10) {
+          timer.cancel();
+          _starting = null;
+        }
+        _load();
+      });
     }
+    await _load();
   }
 
   String _name(Map<String, dynamic> a) => [
@@ -188,20 +183,14 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
       isDestructive: true,
     );
     if (!mounted || !ok) return;
-    setState(() {
-      _running = true;
-      _triggerError = null;
-    });
+    setState(() => _running = true);
     final r = await NodeScope.of(context)
         .session
         .api
         .removeAssignment(a['id'] as int);
     if (!mounted) return;
-    setState(() {
-      _running = false;
-      _triggerError = r.error;
-    });
-    if (!r.ok) return;
+    setState(() => _running = false);
+    if (!r.ok) return showEmbassyError(context, r.error!);
     AppSnackBar.success(context, t('Görev silindi', 'Assignment removed'));
     await _load();
   }
@@ -239,11 +228,17 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
     final r = await session.api.runs(assignment: widget.assignment);
     final a = await assignments;
     if (!mounted || request != _request) return;
+    final previous = _error;
+    final error = r.error ?? a?.error;
     setState(() {
-      _error = r.error ?? a?.error;
-      _executionEnabled = r.data?.executionEnabled != false &&
-          a?.data?.executionEnabled != false;
-      _items = _executionEnabled ? a?.data?.items ?? [] : [];
+      _error = error;
+      // A failed refresh keeps the assignments that are on screen.
+      if (error == null || !_loaded) {
+        _executionEnabled = r.data?.executionEnabled != false &&
+            a?.data?.executionEnabled != false;
+        _items = _executionEnabled ? a?.data?.items ?? [] : [];
+      }
+      if (error == null) _loaded = true;
       if (!_executionEnabled) {
         _runs = const [];
         return;
@@ -257,6 +252,7 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
         _runs ??= const [];
       }
     });
+    if (_loaded) showEmbassyRefreshError(context, error, previous: previous);
     _openStarted();
     // Covers a broken live stream while something runs.
     _runPoll?.cancel();
@@ -280,12 +276,13 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
     ];
 
     // A requester node runs nothing here: one line says so, above the figures.
-    final requester = !_executionEnabled && _error == null;
+    final failed = _error != null && !_loaded;
+    final requester = !_executionEnabled && !failed;
     // Only an Operator can read the assignments; others get no "none" line.
     final noteLine = isOperator &&
             _executionEnabled &&
             items.isEmpty &&
-            _error == null &&
+            !failed &&
             _runs != null
         ? NodeTableNote(
             widget.assignment > 0
@@ -309,10 +306,7 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
     final assignments = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_error != null) EmbassyErrorNote(_error!, onRetry: _load),
-        if (_triggerError != null) EmbassyErrorNote(_triggerError!),
-        if (_starting != null)
-          InlineNote(l.embassyBindRunStarted, tone: NoteTone.info),
+        if (failed) EmbassyErrorNote(_error!, onRetry: _load),
         if (noteLine != null || items.isNotEmpty)
           ModuleSection(
             label: t('Görevler', 'Assignments'),

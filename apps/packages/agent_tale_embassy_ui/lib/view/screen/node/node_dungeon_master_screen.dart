@@ -13,6 +13,7 @@ import '../../../model/node/node_models.dart';
 import '../../../service/node/node_api_dungeon_master.dart';
 import '../../../service/node/node_session.dart';
 import '../../widget/node/embassy_error_note.dart';
+import '../../widget/node/node_feedback.dart';
 import '../../widget/node/node_guild_dialogs.dart';
 import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_names.dart';
@@ -40,6 +41,7 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
   List<GuildSessionListItem> _sessions = const [];
   List<DungeonMasterProject> _projects = const [];
   bool _hasModel = true;
+  bool _loaded = false;
   bool _collapsed = false;
   GmWorkspaceMode _mode = GmWorkspaceMode.chat;
   int? _projectId;
@@ -75,6 +77,9 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
     _projects = const [];
     _projectId = null;
     _pending = null;
+    _hasModel = true;
+    _loaded = false;
+    _error = null;
     _show(null);
     _reload();
   }
@@ -92,7 +97,6 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
     _open = detail;
     _clarify = null;
     _target = null;
-    _error = null;
   }
 
   Future<void> _reload() async {
@@ -101,14 +105,32 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
     final (sessions, projects) =
         await (api.guildSessions(), api.guildProjects()).wait;
     if (!mounted || owner != _owner) return;
+    final previous = _error;
+    final hadModel = _hasModel;
     setState(() {
       if (sessions.data case final data?) {
         _sessions = data.sessions;
         _hasModel = data.model;
+        _loaded = true;
       }
       _projects = projects.data ?? _projects;
-      _error = sessions.error ?? projects.error ?? _error;
+      _error = sessions.error ?? projects.error;
     });
+    if (_loaded) {
+      showEmbassyRefreshError(context, _error, previous: previous);
+    }
+    if (hadModel && !_hasModel) {
+      AppSnackBar.warning(
+        context,
+        embassyText(
+          context,
+          'Bu düğümde yapay zekâ modeli yok. Eski sohbetleri okuyabilirsiniz, '
+              'yeni mesaj gönderilemez.',
+          'This node has no AI model. You can read past conversations, but '
+              'not send new messages.',
+        ),
+      );
+    }
   }
 
   /// Runs a list change and reloads, or shows why it failed.
@@ -129,13 +151,9 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
     final view = ++_view;
     final res = await _session.api.guildSession(id);
     if (!mounted || view != _view) return;
-    setState(() {
-      if (res.data case final detail?) {
-        _show(detail);
-      } else {
-        _error = res.error;
-      }
-    });
+    final detail = res.data;
+    if (detail == null) return showEmbassyError(context, res.error!);
+    setState(() => _show(detail));
     _toEnd();
   }
 
@@ -173,7 +191,6 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
     setState(() {
       _pending = (text: message, view: view);
       _clarify = null;
-      _error = null;
     });
     _toEnd();
     final res = await _session.api.guildTurn(
@@ -190,13 +207,13 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
         _open = turn.session;
         _clarify = turn.clarify;
       } else {
-        _error = res.error;
         // Nothing was stored: hand the text back.
         if (_input.text.isEmpty) _input.text = message;
       }
     });
     _toEnd();
-    if (res.ok) await _reload();
+    if (!res.ok) return showEmbassyError(context, res.error!);
+    await _reload();
   }
 
   void _talkToTeam() {
@@ -431,19 +448,20 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
     };
   }
 
-  Widget? _notice(BuildContext context) {
-    if (_error case final error?) return EmbassyErrorNote(error);
-    if (_hasModel) return null;
-    return InlineNote(
-      embassyText(
-        context,
-        'Bu düğümde yapay zekâ modeli yok. Eski sohbetleri okuyabilirsiniz, '
-            'yeni mesaj gönderilemez.',
-        'This node has no AI model. You can read past conversations, but not '
-            'send new messages.',
-      ),
-    );
-  }
+  /// The history never loaded; anything later goes to the snackbar.
+  Widget? _notice() => switch (_error) {
+        final error? when !_loaded => EmbassyErrorNote(error, onRetry: _reload),
+        _ => null,
+      };
+
+  /// Keeps the reason in view once the snackbar is gone.
+  String? _inputHint(BuildContext context) => _hasModel
+      ? null
+      : embassyText(
+          context,
+          'Bu düğümde model yok',
+          'This node has no model',
+        );
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -501,7 +519,8 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
                             onSend: _hasModel && _pending == null
                                 ? (_) => _send()
                                 : null,
-                            notice: _notice(context),
+                            notice: _notice(),
+                            hint: _inputHint(context),
                             examples: _starters(context),
                             subtitle: embassyText(
                               context,
@@ -534,7 +553,7 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
             (m) => m.role != 'user' && m.agentTitle.isEmpty,
           );
     final suggestion = _open?.suggestion;
-    final notice = _notice(context);
+    final notice = _notice();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -636,6 +655,7 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
           focusNode: _focus,
           onSend: _send,
           enabled: _hasModel && _pending == null,
+          hint: _inputHint(context),
           team: _hasModel ? _team : const [],
           selectedTarget: _target,
           onSelectTarget: (t) => setState(() => _target = t),

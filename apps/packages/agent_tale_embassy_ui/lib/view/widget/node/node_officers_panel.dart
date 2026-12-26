@@ -16,6 +16,7 @@ import '../../../service/node/node_api_settings.dart';
 import '../../../service/node/node_event_stream.dart';
 import 'embassy_error_note.dart';
 import 'node_design.dart';
+import 'node_feedback.dart';
 import 'node_link_terms.dart';
 import 'node_officers_widgets.dart';
 import 'node_scope.dart';
@@ -38,7 +39,6 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
   bool _busy = false;
   bool _switchingNetwork = false;
   String? _inputError;
-  NodeError? _actionError;
   String _freezeTxHash = '';
   NodeLiveRefresher? _live;
 
@@ -101,7 +101,11 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
   Future<void> _addMonadNetwork() async {
     setState(() => _switchingNetwork = true);
     try {
-      await NodeScope.of(context).session.wallet.switchToMonad();
+      await switchWalletToMonad(
+        context,
+        NodeScope.of(context).session.wallet,
+      );
+      if (!mounted) return;
       await _checkChain();
     } finally {
       if (mounted) setState(() => _switchingNetwork = false);
@@ -135,10 +139,7 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
     final scope = NodeScope.of(context);
     final api = scope.session.api;
     final l = context.l10n;
-    setState(() {
-      _busy = true;
-      _actionError = null;
-    });
+    setState(() => _busy = true);
 
     final challenge = await api.proposeOfficerChange(
       officer: officer,
@@ -146,10 +147,8 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
     );
     if (!mounted) return false;
     if (!challenge.ok) {
-      setState(() {
-        _busy = false;
-        _actionError = challenge.error;
-      });
+      setState(() => _busy = false);
+      showEmbassyError(context, challenge.error!);
       return false;
     }
 
@@ -194,10 +193,8 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
     );
     if (!mounted) return false;
     if (!submitted.ok) {
-      setState(() {
-        _busy = false;
-        _actionError = submitted.error;
-      });
+      setState(() => _busy = false);
+      showEmbassyError(context, submitted.error!);
       return false;
     }
     await _loadAll();
@@ -211,20 +208,15 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
     if (_busy) return;
     final api = NodeScope.of(context).session.api;
     final l = context.l10n;
-    setState(() {
-      _busy = true;
-      _actionError = null;
-    });
+    setState(() => _busy = true);
     final res = await api.cancelOfficerProposal(
       officer: proposal.officer,
       active: proposal.active,
     );
     if (!mounted) return;
     if (!res.ok) {
-      setState(() {
-        _busy = false;
-        _actionError = res.error;
-      });
+      setState(() => _busy = false);
+      showEmbassyError(context, res.error!);
       return;
     }
     await _loadAll();
@@ -241,19 +233,17 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
     final scope = NodeScope.of(context);
     final api = scope.session.api;
     final l = context.l10n;
-    setState(() {
-      _busy = true;
-      _actionError = null;
-    });
+    setState(() => _busy = true);
 
     final challenge = await api.requestFreezeChallenge();
     if (!mounted) return;
     if (!challenge.ok || challenge.data?.typedData == null) {
-      setState(() {
-        _busy = false;
-        _actionError = challenge.error ??
-            const NodeError(status: 0, code: NodeApi.badResponse);
-      });
+      setState(() => _busy = false);
+      showEmbassyError(
+        context,
+        challenge.error ??
+            const NodeError(status: 0, code: NodeApi.badResponse),
+      );
       return;
     }
 
@@ -283,10 +273,8 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
     );
     if (!mounted) return;
     if (!submitted.ok) {
-      setState(() {
-        _busy = false;
-        _actionError = submitted.error;
-      });
+      setState(() => _busy = false);
+      showEmbassyError(context, submitted.error!);
       return;
     }
 
@@ -351,7 +339,6 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
                   l.embassyOfficersFreezePendingNote(_freezeTxHash),
                   tone: NoteTone.warn,
                 ),
-              if (_actionError != null) EmbassyErrorNote(_actionError!),
               FormSection(
                 label: embassyText(context, 'Sahip', 'Owner'),
                 child: Column(

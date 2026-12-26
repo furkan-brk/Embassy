@@ -4,12 +4,11 @@ import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../../model/node/node_delivery_models.dart';
-import '../../../model/node/node_models.dart';
 import '../../../service/node/node_api_delivery.dart';
 import '../../../service/node/node_api_fed.dart';
-import 'embassy_error_note.dart';
 import 'node_agreement_widgets.dart';
 import 'node_delivery_widgets.dart';
+import 'node_feedback.dart';
 import 'node_link_terms.dart';
 import 'node_role_labels.dart';
 import 'node_scope.dart';
@@ -95,8 +94,6 @@ class _NodeLoreReportDetailState extends State<NodeLoreReportDetail> {
   bool _asked = false;
   bool _busy = false;
   bool _enabling = false;
-  NodeError? _error;
-  String _notice = '';
 
   @override
   void didChangeDependencies() {
@@ -116,11 +113,7 @@ class _NodeLoreReportDetailState extends State<NodeLoreReportDetail> {
   }
 
   Future<void> _enableAgreement() async {
-    setState(() {
-      _enabling = true;
-      _error = null;
-      _notice = '';
-    });
+    setState(() => _enabling = true);
     final res = await NodeScope.of(context)
         .session
         .api
@@ -128,42 +121,38 @@ class _NodeLoreReportDetailState extends State<NodeLoreReportDetail> {
     if (!mounted) return;
     setState(() {
       _enabling = false;
-      _error = res.error;
-      if (res.ok) {
-        _agreementLore = res.data ?? true;
-        _notice = context.l10n.embassyInbLoreAgreementEnabledNotice;
-      }
+      if (res.ok) _agreementLore = res.data ?? true;
     });
+    if (!res.ok) return showEmbassyError(context, res.error!);
+    AppSnackBar.success(
+      context,
+      context.l10n.embassyInbLoreAgreementEnabledNotice,
+    );
   }
 
   Future<void> _toggle(bool enable) async {
     final r = widget.report;
     if (!r.canToggleLore) return;
-    setState(() {
-      _busy = true;
-      _error = null;
-      _notice = '';
-    });
+    setState(() => _busy = true);
     final api = NodeScope.of(context).session.api;
     final res = enable
         ? await api.addInboundLore(r.reportId)
         : await api.removeInboundLore(r.reportId);
     if (!mounted) return;
     if (!res.ok) {
-      setState(() {
-        _busy = false;
-        _error = res.error;
-      });
+      setState(() => _busy = false);
+      showEmbassyError(context, res.error!);
       return;
     }
     final lore = res.data!;
     final l = context.l10n;
-    setState(() {
-      _busy = false;
-      _notice = enable
+    setState(() => _busy = false);
+    AppSnackBar.success(
+      context,
+      enable
           ? l.embassyInbLoreAddedNotice(lore.chunks)
-          : l.embassyInbLoreRemovedNotice;
-    });
+          : l.embassyInbLoreRemovedNotice,
+    );
     widget.onChanged(r.copyWith(loreStatus: lore.loreStatus));
   }
 
@@ -201,14 +190,6 @@ class _NodeLoreReportDetailState extends State<NodeLoreReportDetail> {
           Text(r.summary.trim(), style: context.type.body),
         ],
         const Gap(AppSpacing.x20),
-        if (_error != null) ...[
-          EmbassyErrorNote(_error!),
-          const Gap(AppSpacing.x8),
-        ],
-        if (_notice.isNotEmpty) ...[
-          InlineNote(_notice, tone: NoteTone.ok),
-          const Gap(AppSpacing.x8),
-        ],
         NodeInboundLorePanel(
           report: r,
           busy: _busy,

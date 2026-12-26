@@ -18,6 +18,7 @@ import '../../widget/node/node_agreement_widgets.dart';
 import '../../widget/node/node_approval_widgets.dart';
 import '../../widget/node/node_design.dart';
 import '../../widget/node/node_devices_widgets.dart';
+import '../../widget/node/node_feedback.dart';
 import '../../widget/node/node_role_labels.dart';
 import '../../widget/node/node_run_widgets.dart';
 import '../../widget/node/node_scope.dart';
@@ -95,7 +96,6 @@ class _NodeMobileApprovalDetailScreenState
 
     setState(() {
       _busy = decision;
-      _error = null;
       _reasonHint = '';
     });
 
@@ -110,9 +110,6 @@ class _NodeMobileApprovalDetailScreenState
     if (!mounted) return;
     setState(() {
       _busy = '';
-      if (err != null) {
-        _error = err;
-      }
       if (done != null) {
         _completedDecision =
             done.decision.isNotEmpty ? done.decision : decision;
@@ -122,7 +119,15 @@ class _NodeMobileApprovalDetailScreenState
         }
       }
     });
+    if (err case final e?) showEmbassyError(context, e);
     if (done != null) {
+      final l = context.l10n;
+      final deviceId = _deviceId(context);
+      if (_completedDecision == 'approve') {
+        AppSnackBar.success(context, l.embassyMobDecisionSigned(deviceId));
+      } else if (_completedDecision == 'reject') {
+        AppSnackBar.warning(context, l.embassyMobDecisionRejected(deviceId));
+      }
       widget.onDecisionCompleted?.call();
     }
   }
@@ -164,6 +169,12 @@ class _NodeMobileApprovalDetailScreenState
         voidReason: current.voidReason,
       );
 
+  String _deviceId(BuildContext context) {
+    final session = NodeScope.of(context).session;
+    final id = (session.deviceId ?? '').trim();
+    return id.isNotEmpty ? id : shortAddress(session.address ?? '');
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
@@ -174,9 +185,6 @@ class _NodeMobileApprovalDetailScreenState
         wallet is! MobileSigningWallet || wallet.isConfigured;
     final connectedAddr =
         wallet is MobileSigningWallet ? wallet.connectedAddress : null;
-    final deviceId = (session.deviceId ?? '').trim().isNotEmpty
-        ? session.deviceId!.trim()
-        : shortAddress(session.address ?? '');
     final report = _report;
     final tampered = report != null && report.state == 'tampered';
     final canSign = report != null &&
@@ -212,26 +220,13 @@ class _NodeMobileApprovalDetailScreenState
               ),
             ],
           ),
-          if (_error != null)
-            EmbassyErrorNote(_error!, onRetry: report == null ? _load : null),
+          if (report == null && _error != null)
+            EmbassyErrorNote(_error!, onRetry: _load),
           if (_loading && report == null)
             const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '')
           else if (report != null) ...[
             InlineNote(l.embassyMobReviewHashOnlyNote, tone: NoteTone.info),
             const Gap(AppSpacing.x12),
-            if (_completedDecision == 'approve') ...[
-              InlineNote(
-                l.embassyMobDecisionSigned(deviceId),
-                tone: NoteTone.ok,
-              ),
-              const Gap(AppSpacing.x12),
-            ] else if (_completedDecision == 'reject') ...[
-              InlineNote(
-                l.embassyMobDecisionRejected(deviceId),
-                tone: NoteTone.warn,
-              ),
-              const Gap(AppSpacing.x12),
-            ],
             if (tampered) ...[
               InlineNote(l.embassyAppTamperWarning, tone: NoteTone.error),
               const Gap(AppSpacing.x12),

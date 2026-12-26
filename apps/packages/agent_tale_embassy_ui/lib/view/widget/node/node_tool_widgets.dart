@@ -9,6 +9,7 @@ import '../../../model/node/node_models.dart';
 import '../../../model/node/node_ops_models.dart';
 import '../../../service/node/node_api_ops.dart';
 import 'embassy_error_note.dart';
+import 'node_feedback.dart';
 import 'node_link_terms.dart';
 import 'node_scope.dart';
 import 'node_table.dart';
@@ -118,13 +119,9 @@ class _NodeImportPreviewState extends State<NodeImportPreview> {
     for (final o in widget.result.operations) o.name: o.suggestedClass,
   };
   bool _busy = false;
-  NodeError? _error;
 
   Future<void> _confirm() async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
+    setState(() => _busy = true);
     final ops = [
       for (final e in _pick.entries)
         if (e.value) e.key,
@@ -136,10 +133,8 @@ class _NodeImportPreviewState extends State<NodeImportPreview> {
     );
     if (!mounted) return;
     if (!r.ok) {
-      setState(() {
-        _busy = false;
-        _error = r.error;
-      });
+      setState(() => _busy = false);
+      showEmbassyError(context, r.error!);
       return;
     }
     final applied = r.data!['applied'];
@@ -183,7 +178,6 @@ class _NodeImportPreviewState extends State<NodeImportPreview> {
             ),
           ),
         InlineNote(l.embassyToolConfidentialNote),
-        if (_error != null) EmbassyErrorNote(_error!),
         const Gap(AppSpacing.x12),
         PrimaryButton(
           label: l.embassyToolConfirm(picked),

@@ -181,7 +181,7 @@ Future<void> _pump(
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
               .copyWith(textScaler: TextScaler.linear(textScale)),
-          child: Material(child: child),
+          child: Scaffold(body: child),
         ),
       ),
     ),
@@ -320,12 +320,14 @@ void main() {
     final node = _Node()..fail = true;
     await _pump(t, node);
     await _say(t, 'Stok raporu istiyorum');
-    expect(find.text('Model yanıtsız.'), findsOneWidget);
+    expect(find.textContaining('Model yanıtsız.'), findsOneWidget);
     expect(find.text('Stok raporu istiyorum'), findsOneWidget);
     node.fail = false;
     await _say(t, 'Stok raporu istiyorum');
     expect(find.text(_question), findsOneWidget);
-    expect(find.text('Model yanıtsız.'), findsNothing);
+    await t.pump(const Duration(seconds: 10));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Model yanıtsız.'), findsNothing);
   });
 
   testWidgets('a late answer does not replace a new chat', (t) async {
@@ -361,7 +363,11 @@ void main() {
     await t.tap(find.text('Stok raporu'));
     await t.pumpAndSettle();
     expect(find.text('Eski soru'), findsOneWidget);
-    expect(find.textContaining('yapay zekâ modeli yok'), findsOneWidget);
+    // The warning leaves; the message field keeps the reason.
+    await t.pump(const Duration(seconds: 10));
+    await t.pumpAndSettle();
+    expect(find.textContaining('yapay zekâ modeli yok'), findsNothing);
+    expect(find.text('Bu düğümde model yok'), findsOneWidget);
   });
 
   for (final (width, scale) in [

@@ -14,6 +14,7 @@ import '../../../service/node/node_api_runs.dart';
 import 'embassy_error_note.dart';
 import 'node_agreement_widgets.dart';
 import 'node_design.dart';
+import 'node_feedback.dart';
 import 'node_link_terms.dart';
 import 'node_names.dart';
 import 'node_role_labels.dart';
@@ -388,7 +389,6 @@ class _NodeBindPanelState extends State<NodeBindPanel> {
   Future<void> _bind() async {
     setState(() {
       _busy = 'bind';
-      _error = null;
       _started = false;
     });
     final r = await NodeScope.of(context).session.api.bindAgent(
@@ -401,9 +401,9 @@ class _NodeBindPanelState extends State<NodeBindPanel> {
     if (!mounted) return;
     setState(() {
       _busy = '';
-      _error = r.error;
       if (r.ok) _result = r.data;
     });
+    if (!r.ok) return showEmbassyError(context, r.error!);
     await _followDryRun();
   }
 
@@ -419,9 +419,9 @@ class _NodeBindPanelState extends State<NodeBindPanel> {
     if (!mounted) return;
     setState(() {
       _busy = '';
-      _error = r.error;
       if (r.ok) _result = r.data;
     });
+    if (!r.ok) return showEmbassyError(context, r.error!);
   }
 
   Future<void> _trigger({required bool dry}) async {
@@ -429,7 +429,6 @@ class _NodeBindPanelState extends State<NodeBindPanel> {
     if (res == null) return;
     setState(() {
       _busy = dry ? 'dry' : 'run';
-      _error = null;
       _started = false;
       if (!dry) _liveEvents.clear();
     });
@@ -440,11 +439,12 @@ class _NodeBindPanelState extends State<NodeBindPanel> {
     if (!mounted) return;
     setState(() {
       _busy = '';
-      _error = r.error;
       if (r.ok && dry && r.data != null) _result = r.data;
       if (r.ok && !dry) _started = true;
     });
-    if (dry && r.ok) await _followDryRun();
+    if (!r.ok) return showEmbassyError(context, r.error!);
+    if (dry) return _followDryRun();
+    AppSnackBar.success(context, context.l10n.embassyBindRunStarted);
   }
 
   @override
@@ -524,15 +524,12 @@ class _NodeBindPanelState extends State<NodeBindPanel> {
         else ...[
           NodeDryRunVerdict(result: res),
           const Gap(AppSpacing.x12),
-          if (_started) ...[
-            InlineNote(l.embassyBindRunStarted, tone: NoteTone.ok),
-            if (_liveEvents.isNotEmpty)
-              NodeRunLiveProgress(
-                events: _liveEvents,
-                running: _liveEvents.last.type != 'run.finished' &&
-                    _liveEvents.last.type != 'run.failed',
-              ),
-          ],
+          if (_started && _liveEvents.isNotEmpty)
+            NodeRunLiveProgress(
+              events: _liveEvents,
+              running: _liveEvents.last.type != 'run.finished' &&
+                  _liveEvents.last.type != 'run.failed',
+            ),
           Wrap(
             spacing: AppSpacing.x12,
             runSpacing: AppSpacing.x8,

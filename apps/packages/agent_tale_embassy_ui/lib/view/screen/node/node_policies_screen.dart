@@ -15,7 +15,7 @@ import '../../../service/node/node_api_fed.dart';
 import '../../../service/node/node_api_links_jobs.dart';
 import '../../../service/node/node_api_ops.dart';
 import '../../../service/node/node_event_stream.dart';
-import '../../widget/node/embassy_error_note.dart';
+import '../../widget/node/node_feedback.dart';
 import '../../widget/node/node_policy_dialogs.dart';
 import '../../widget/node/node_policy_widgets.dart';
 import '../../widget/node/node_scope.dart';
@@ -30,8 +30,6 @@ class NodePoliciesScreen extends StatefulWidget {
 class _NodePoliciesScreenState extends State<NodePoliciesScreen> {
   List<EmbassyPolicy>? _policies;
   NodeError? _loadError;
-  NodeError? _writeError;
-  String _success = '';
   String _mode = '';
   bool _busy = false;
   int _request = 0;
@@ -76,10 +74,14 @@ class _NodePoliciesScreenState extends State<NodePoliciesScreen> {
     final request = ++_request;
     final result = await NodeScope.of(context).session.api.policies();
     if (!mounted || request != _request) return;
+    final previous = _loadError;
     setState(() {
       _loadError = result.error;
       if (result.ok) _policies = result.data;
     });
+    if (_policies != null) {
+      showEmbassyRefreshError(context, result.error, previous: previous);
+    }
   }
 
   Future<void> _loadNames() async {
@@ -108,17 +110,9 @@ class _NodePoliciesScreenState extends State<NodePoliciesScreen> {
         for (final p in _peers ?? const <NodePeer>[]) p.wallet.toLowerCase(): p,
       };
 
-  void _clearNotes() {
-    _success = '';
-    _writeError = null;
-  }
-
   Future<void> _openDialog([EmbassyPolicy? rule]) async {
     if (_busy) return;
-    setState(() {
-      _busy = true;
-      _clearNotes();
-    });
+    setState(() => _busy = true);
     // The dialog offers what the node knows; wait for the first answer.
     await _names;
     if (!mounted) return;
@@ -142,7 +136,7 @@ class _NodePoliciesScreenState extends State<NodePoliciesScreen> {
     final result =
         await NodeScope.of(context).session.api.putPolicy(peer, tool, mode);
     if (mounted && result.ok) {
-      setState(() => _success = context.l10n.embassyPolicySaved);
+      AppSnackBar.success(context, context.l10n.embassyPolicySaved);
       unawaited(_loadPolicies());
     }
     return result.error;
@@ -151,7 +145,6 @@ class _NodePoliciesScreenState extends State<NodePoliciesScreen> {
   Future<void> _delete(EmbassyPolicy rule) async {
     if (_busy) return;
     final l = context.l10n;
-    setState(_clearNotes);
     final confirmed = await ConfirmDialog.show(
       context,
       title: l.embassyPolicyDeleteTitle,
@@ -173,12 +166,10 @@ class _NodePoliciesScreenState extends State<NodePoliciesScreen> {
     final result =
         await NodeScope.of(context).session.api.deletePolicy(rule.id);
     if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _writeError = result.error;
-      if (result.ok) _success = l.embassyPolicyDeleted;
-    });
-    if (result.ok) await _loadPolicies();
+    setState(() => _busy = false);
+    if (!result.ok) return showEmbassyError(context, result.error!);
+    AppSnackBar.success(context, l.embassyPolicyDeleted);
+    await _loadPolicies();
   }
 
   @override
@@ -196,17 +187,6 @@ class _NodePoliciesScreenState extends State<NodePoliciesScreen> {
             ctaLabel: _operator ? l.embassyPolicyNew : null,
             onCta: _operator ? _openDialog : null,
           ),
-          if (_writeError != null) ...[
-            const Gap(AppSpacing.x12),
-            EmbassyErrorNote(_writeError!),
-          ],
-          if (_success.isNotEmpty) ...[
-            const Gap(AppSpacing.x12),
-            Semantics(
-              liveRegion: true,
-              child: InlineNote(_success, tone: NoteTone.ok),
-            ),
-          ],
           if (_operator) ...[
             const Gap(AppSpacing.x16),
             NodePolicyTable(
@@ -218,7 +198,7 @@ class _NodePoliciesScreenState extends State<NodePoliciesScreen> {
               peersByWallet: _peersByWallet,
               directoryByWallet: _directory,
               enabled: !_busy,
-              error: _loadError,
+              error: _policies == null ? _loadError : null,
               onRetry: _loadPolicies,
             ),
           ],

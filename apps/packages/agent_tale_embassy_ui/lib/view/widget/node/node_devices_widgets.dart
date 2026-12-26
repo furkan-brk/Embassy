@@ -22,6 +22,7 @@ import '../../../service/node/node_api_devices.dart';
 import 'embassy_error_note.dart';
 import 'node_agreement_widgets.dart';
 import 'node_design.dart';
+import 'node_feedback.dart';
 import 'node_live_status.dart';
 import 'node_role_labels.dart';
 import 'node_scope.dart';
@@ -185,7 +186,6 @@ class _NodePairedDevicesSectionState extends State<NodePairedDevicesSection> {
   bool _loading = false;
   String? _revokingId;
   String? _testingPushId;
-  String? _notice;
 
   @override
   void initState() {
@@ -194,12 +194,10 @@ class _NodePairedDevicesSectionState extends State<NodePairedDevicesSection> {
   }
 
   Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+    setState(() => _loading = true);
     final res = await widget.api.listDevices();
     if (!mounted) return;
+    final previous = _error;
     setState(() {
       _loading = false;
       if (res.ok) {
@@ -216,27 +214,24 @@ class _NodePairedDevicesSectionState extends State<NodePairedDevicesSection> {
         _error = res.error;
       }
     });
+    if (_page != null) {
+      showEmbassyRefreshError(context, _error, previous: previous);
+    }
   }
 
   Future<void> _sendTestPush(NodePairedDevice device) async {
     setState(() {
       _testingPushId = device.deviceId;
-      _error = null;
-      _notice = null;
     });
     final res = await widget.api.sendTestPush(device.deviceId);
     if (!mounted) return;
     if (!res.ok) {
-      setState(() {
-        _testingPushId = null;
-        _error = res.error;
-      });
+      setState(() => _testingPushId = null);
+      showEmbassyError(context, res.error!);
       return;
     }
-    setState(() {
-      _testingPushId = null;
-      _notice = context.l10n.embassyDevicesTestPushSent(1);
-    });
+    setState(() => _testingPushId = null);
+    AppSnackBar.success(context, context.l10n.embassyDevicesTestPushSent(1));
   }
 
   Future<void> _confirmAndRevoke(NodePairedDevice device) async {
@@ -268,22 +263,16 @@ class _NodePairedDevicesSectionState extends State<NodePairedDevicesSection> {
 
     setState(() {
       _revokingId = device.deviceId;
-      _error = null;
-      _notice = null;
     });
     final res = await widget.api.revokeDevice(device.deviceId);
     if (!mounted) return;
     if (!res.ok) {
-      setState(() {
-        _revokingId = null;
-        _error = res.error;
-      });
+      setState(() => _revokingId = null);
+      showEmbassyError(context, res.error!);
       return;
     }
-    setState(() {
-      _revokingId = null;
-      _notice = l.embassyDevicesRevokedSuccess;
-    });
+    setState(() => _revokingId = null);
+    AppSnackBar.success(context, l.embassyDevicesRevokedSuccess);
     await _load();
   }
 
@@ -311,22 +300,24 @@ class _NodePairedDevicesSectionState extends State<NodePairedDevicesSection> {
               label: l.embassyAppRefresh,
               color: c.textB,
               busy: _loading && page != null,
-              onPressed: _loading ? null : _load,
+              onPressed: _loading
+                  ? null
+                  : () {
+                      // Asked for by hand: a repeated failure shows again.
+                      _error = null;
+                      _load();
+                    },
             ),
           ],
         ),
         const Gap(AppSpacing.x4),
-        if (_notice != null) ...[
-          InlineNote(_notice!, tone: NoteTone.info),
-          const Gap(AppSpacing.x8),
-        ],
-        if (_error != null) ...[
-          EmbassyErrorNote(_error!),
+        if (_error != null && page == null) ...[
+          EmbassyErrorNote(_error!, onRetry: _load),
           const Gap(AppSpacing.x8),
         ],
         if (_loading && page == null)
           const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '')
-        else if (_error == null && page != null && page.devices.isEmpty)
+        else if (page != null && page.devices.isEmpty)
           InlineNote(l.embassyDevicesEmpty, tone: NoteTone.info)
         else if (page != null)
           NodeSettingGroup(

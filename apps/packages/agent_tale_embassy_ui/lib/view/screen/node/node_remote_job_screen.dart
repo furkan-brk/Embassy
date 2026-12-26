@@ -15,6 +15,7 @@ import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_agreement_widgets.dart';
 import '../../widget/node/node_design.dart';
 import '../../widget/node/node_expandable_section.dart';
+import '../../widget/node/node_feedback.dart';
 import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_run_widgets.dart';
 import '../../widget/node/node_schedule.dart';
@@ -31,7 +32,6 @@ class NodeRemoteJobScreen extends StatefulWidget {
 class _NodeRemoteJobScreenState extends State<NodeRemoteJobScreen> {
   EmbassyJob? _job;
   NodeError? _error;
-  NodeError? _cancelError;
   bool _cancelling = false;
 
   /// The cancel was sent but is not final on chain yet.
@@ -61,11 +61,15 @@ class _NodeRemoteJobScreenState extends State<NodeRemoteJobScreen> {
     final request = ++_request;
     final res = await NodeScope.of(context).session.api.job(widget.id);
     if (!mounted || request != _request) return;
+    final previous = _error;
     setState(() {
       _error = res.error;
       if (res.ok) _job = res.data;
       if (_job?.isTerminal ?? false) _cancelPending = false;
     });
+    if (_job != null) {
+      showEmbassyRefreshError(context, res.error, previous: previous);
+    }
   }
 
   Future<void> _cancel(EmbassyJob job) async {
@@ -79,18 +83,14 @@ class _NodeRemoteJobScreenState extends State<NodeRemoteJobScreen> {
       isDestructive: true,
     );
     if (!mounted || !ok) return;
-    setState(() {
-      _cancelling = true;
-      _cancelError = null;
-    });
+    setState(() => _cancelling = true);
     final res = await NodeScope.of(context).session.api.cancelJob(job.id);
     if (!mounted) return;
     setState(() {
       _cancelling = false;
-      _cancelError = res.error;
       _cancelPending = res.ok && res.data != 'cancelled';
     });
-    if (!res.ok) return;
+    if (!res.ok) return showEmbassyError(context, res.error!);
     if (!_cancelPending) AppSnackBar.success(context, l.embassyJobCancelled);
     await _load();
   }
@@ -188,8 +188,6 @@ class _NodeRemoteJobScreenState extends State<NodeRemoteJobScreen> {
                 ),
             ],
           ),
-          if (_error != null) EmbassyErrorNote(_error!, onRetry: _load),
-          if (_cancelError != null) EmbassyErrorNote(_cancelError!),
           if (_cancelPending)
             InlineNote(l.embassyPendingOnChain, tone: NoteTone.info),
           if (j.error.isNotEmpty) InlineNote(j.error, tone: NoteTone.error),

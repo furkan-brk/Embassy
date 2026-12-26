@@ -12,6 +12,7 @@ import '../../../model/node/node_models.dart';
 import '../../../service/node/node_api_links_jobs.dart';
 import '../embassy/embassy_shared.dart';
 import 'embassy_error_note.dart';
+import 'node_feedback.dart';
 import 'node_links_jobs_widgets.dart';
 import 'node_scope.dart';
 
@@ -36,9 +37,7 @@ class NodeJobApprovalsView extends StatefulWidget {
 
 class NodeJobApprovalsViewState extends State<NodeJobApprovalsView> {
   final _inbox = _JobFeed();
-  NodeError? _decisionError;
   int? _decidingJobId;
-  String _inboxNotice = '';
 
   StreamSubscription<NodeEvent>? _sub;
   StreamSubscription<void>? _reconnectSub;
@@ -109,10 +108,15 @@ class NodeJobApprovalsViewState extends State<NodeJobApprovalsView> {
         session.finishPendingRead(read, res.data?.pendingCount);
       }
       if (!res.ok) {
+        // "Load more" was asked for: a repeated failure shows again.
+        final previous = more ? null : feed.error;
         setState(() {
           _setLoading(false);
           feed.error = res.error;
         });
+        if (feed.rows != null) {
+          showEmbassyRefreshError(context, res.error, previous: previous);
+        }
         return;
       }
       final page = res.data!;
@@ -147,34 +151,32 @@ class NodeJobApprovalsViewState extends State<NodeJobApprovalsView> {
       builder: (_) => NodeJobDecisionDialog(job: job, approve: approve),
     );
     if (choice == null || !mounted) return;
-    setState(() {
-      _decidingJobId = job.id;
-      _decisionError = null;
-      _inboxNotice = '';
-    });
+    NodeError? error;
+    setState(() => _decidingJobId = job.id);
     final done = await runNodeJobDecision(
       context,
       job: job,
       approve: approve,
       reasonCode: choice.reasonCode,
       note: choice.note,
-      onError: (e) => _decisionError = e,
+      onError: (e) => error = e,
     );
     if (!mounted) return;
-    setState(() {
-      _decidingJobId = null;
-      if (done != null) {
-        final statusLabel = done.status.isNotEmpty
-            ? jobStateLabel(context, done.status)
-            : (approve
-                ? context.l10n.embassyJobStateAccepted
-                : context.l10n.embassyJobStateRejected);
-        _inboxNotice = done.status == 'waiting_approval'
-            ? context.l10n.embassyPendingOnChain
-            : context.l10n.embassyLjDecisionApplied(statusLabel);
-      }
-    });
-    if (done != null || _decisionError?.status == 409) {
+    setState(() => _decidingJobId = null);
+    final l = context.l10n;
+    if (error case final e?) showEmbassyError(context, e);
+    if (done != null) {
+      final statusLabel = done.status.isNotEmpty
+          ? jobStateLabel(context, done.status)
+          : (approve ? l.embassyJobStateAccepted : l.embassyJobStateRejected);
+      done.status == 'waiting_approval'
+          ? AppSnackBar.info(context, l.embassyPendingOnChain)
+          : AppSnackBar.success(
+              context,
+              l.embassyLjDecisionApplied(statusLabel),
+            );
+    }
+    if (done != null || error?.status == 409) {
       setState(
         () => _inbox.rows =
             _inbox.rows?.where((row) => row.id != job.id).toList(),
@@ -195,18 +197,13 @@ class NodeJobApprovalsViewState extends State<NodeJobApprovalsView> {
       children: [
         if (!isOfficer)
           InlineNote(l.embassyLjOfficerOnlyDecide, tone: NoteTone.info),
-        if (_inboxNotice.isNotEmpty)
-          InlineNote(_inboxNotice, tone: NoteTone.ok),
-        if (_decisionError != null) EmbassyErrorNote(_decisionError!),
         if (_inbox.legacy && _inbox.before != null)
           InlineNote(l.embassyJobsLegacy),
-        if (_inbox.error != null) EmbassyErrorNote(_inbox.error!),
+        if (_inbox.error != null && pending == null)
+          EmbassyErrorNote(_inbox.error!, onRetry: _loadJobs),
         if (pending == null && _inbox.error == null)
           const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '')
-        else if (_inbox.error == null &&
-            pending != null &&
-            pending.isEmpty &&
-            _inbox.before == null)
+        else if (pending != null && pending.isEmpty && _inbox.before == null)
           ModuleStateView(
             kind: ModuleStateKind.empty,
             eyebrow: '',

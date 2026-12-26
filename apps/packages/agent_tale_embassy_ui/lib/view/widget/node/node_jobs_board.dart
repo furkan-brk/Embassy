@@ -17,6 +17,7 @@ import '../../../service/node/node_api_links_jobs.dart';
 import '../embassy/embassy_shared.dart';
 import 'embassy_error_note.dart';
 import 'node_design.dart';
+import 'node_feedback.dart';
 import 'node_link_terms.dart';
 import 'node_names.dart';
 import 'node_run_widgets.dart';
@@ -206,10 +207,15 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
       final res = await api.jobPage(direction: 'out', before: cursor);
       if (!mounted || seq != _request) return;
       if (!res.ok) {
+        // "Load more" was asked for: a repeated failure shows again.
+        final previous = more ? null : _error;
         setState(() {
           _loading = false;
           _error = res.error;
         });
+        if (_rows != null) {
+          showEmbassyRefreshError(context, res.error, previous: previous);
+        }
         return;
       }
       final page = res.data!;
@@ -468,7 +474,7 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
                   _filters(context),
                   const Gap(AppSpacing.x12),
                 ],
-                if (_error != null)
+                if (_error != null && _rows == null)
                   EmbassyErrorNote(_error!, onRetry: _loadJobs),
               ],
             ),

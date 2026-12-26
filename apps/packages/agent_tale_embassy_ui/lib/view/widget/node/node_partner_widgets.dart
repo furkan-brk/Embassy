@@ -12,6 +12,7 @@ import '../../../service/node/node_api_fed.dart';
 import '../../../service/node/node_event_stream.dart';
 import 'embassy_error_note.dart';
 import 'node_design.dart';
+import 'node_feedback.dart';
 import 'node_link_terms.dart';
 import 'node_partner_dialogs.dart';
 import 'node_role_labels.dart';
@@ -114,25 +115,26 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
       api.agreements(),
     ).wait;
     if (!mounted) return;
+    final previous = _error;
     setState(() {
       _error = p.error ?? d.error;
-      _peers = p.data ?? const [];
-      _dir = d.data;
-      _agreements = a.data;
+      _peers = p.data ?? _peers;
+      _dir = d.data ?? _dir;
+      _agreements = a.data ?? _agreements;
     });
+    if (_complete) {
+      showEmbassyRefreshError(context, _error, previous: previous);
+    }
   }
 
+  bool get _complete => _peers != null && _dir != null;
+
   Future<bool> _act(String key, Future<NodeResult<void>> Function() f) async {
-    setState(() {
-      _busy = key;
-      _error = null;
-    });
+    setState(() => _busy = key);
     final r = await f();
     if (!mounted) return r.ok;
-    setState(() {
-      _busy = '';
-      _error = r.error;
-    });
+    setState(() => _busy = '');
+    if (!r.ok) showEmbassyError(context, r.error!);
     if (r.ok) await _load();
     return r.ok;
   }
@@ -307,19 +309,20 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_error != null) EmbassyErrorNote(_error!, onRetry: _load),
+        if (_error != null && !_complete)
+          EmbassyErrorNote(_error!, onRetry: _load),
         ModuleSection(
           label: l.embassyAgrTabPartners,
           topGap: AppSpacing.x16,
           child: peers == null
-              ? const ModuleStateView(
-                  kind: ModuleStateKind.loading,
-                  eyebrow: '',
-                )
+              ? _error != null
+                  ? const SizedBox.shrink()
+                  : const ModuleStateView(
+                      kind: ModuleStateKind.loading,
+                      eyebrow: '',
+                    )
               : peers.isEmpty
-                  ? _error == null
-                      ? InlineNote(l.embassyPeerEmpty)
-                      : const SizedBox.shrink()
+                  ? InlineNote(l.embassyPeerEmpty)
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [for (final p in peers) _peerRow(context, p)],
@@ -423,8 +426,7 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
     ).session.api.templateVersions(item.templateId);
     if (!mounted) return;
     if (!result.ok) {
-      setState(() => _error = result.error);
-      return;
+      return showEmbassyError(context, result.error!);
     }
     final versions = [
       ...(result.data ?? const <NodeTemplate>[]),
@@ -507,10 +509,14 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
     final api = NodeScope.of(context).session.api;
     final r = await api.templates();
     if (!mounted) return;
+    final previous = _error;
     setState(() {
       _error = r.error;
-      _list = r.data ?? const [];
+      _list = r.data ?? _list;
     });
+    if (_list != null) {
+      showEmbassyRefreshError(context, r.error, previous: previous);
+    }
   }
 
   Future<void> _edit([NodeTemplate? base]) async {
@@ -541,7 +547,8 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_error != null) EmbassyErrorNote(_error!, onRetry: _load),
+        if (_error != null && list == null)
+          EmbassyErrorNote(_error!, onRetry: _load),
         ModuleSection(
           label: l.embassyAgrTabTemplates,
           topGap: AppSpacing.x16,
@@ -554,14 +561,14 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
                 )
               : null,
           child: list == null
-              ? const ModuleStateView(
-                  kind: ModuleStateKind.loading,
-                  eyebrow: '',
-                )
+              ? _error != null
+                  ? const SizedBox.shrink()
+                  : const ModuleStateView(
+                      kind: ModuleStateKind.loading,
+                      eyebrow: '',
+                    )
               : list.isEmpty
-                  ? _error == null
-                      ? InlineNote(l.embassyTplEmpty)
-                      : const SizedBox.shrink()
+                  ? InlineNote(l.embassyTplEmpty)
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
