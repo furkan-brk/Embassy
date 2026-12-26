@@ -437,7 +437,10 @@ void main() {
         size: const Size(2560, 1300),
       );
       final before = t.getTopLeft(find.byType(AppTabs));
-      expect(t.getSize(find.byType(NodeMetrics)).width, greaterThan(2300));
+      expect(
+        t.getSize(find.byType(NodeMetrics)).width,
+        lessThanOrEqualTo(AppSizing.pageMaxWide),
+      );
       expect(
         t.widget<NodeMetrics>(find.byType(NodeMetrics)).values.values,
         [0, 0, 0, 0],

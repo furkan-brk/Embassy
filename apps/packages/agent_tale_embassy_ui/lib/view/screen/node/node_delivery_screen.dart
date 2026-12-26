@@ -4,6 +4,7 @@
 // - Tab 1 (Inbound): received reports with verification status filter, detail
 //   navigation, and Officer local Lore search (data stays on this node).
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
@@ -311,7 +312,11 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ModulePageHeader(eyebrow: '', title: l.embassyNodeNavDelivery),
+        ModulePageHeader(
+          eyebrow: l.embassyAgrEyebrow,
+          title: l.embassyNodeNavDelivery,
+        ),
+        const Gap(AppSpacing.x16),
         _metrics(context),
         ConstrainedBox(
           constraints:
@@ -565,7 +570,8 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
     _selected[_tab] = item?.id;
     return LayoutBuilder(
       builder: (context, box) {
-        final width = box.maxWidth - AppSpacing.screenH(box.maxWidth) * 2;
+        final width = math.min(box.maxWidth, AppSizing.pageMaxWide) -
+            AppSpacing.screenH(box.maxWidth) * 2;
         final scaled = width / MediaQuery.textScalerOf(context).scale(1);
         final split = AppBreakpoints.isDesktop(scaled);
         final header = _header(
@@ -610,13 +616,13 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
           }
           return ModulePage(
             key: PageStorageKey('mobile-$_tab-$lore'),
-            fullWidth: true,
+            maxWidth: AppSizing.pageMaxWide,
             slivers: _list(context, items, false, lore),
             child: header,
           );
         }
         return ModulePage(
-          fullWidth: true,
+          maxWidth: AppSizing.pageMaxWide,
           scrollable: false,
           child: LayoutBuilder(
             builder: (context, space) => Column(

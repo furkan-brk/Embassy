@@ -414,7 +414,7 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
                 child: _pending.isEmpty
                     ? ModuleStateView(
                         kind: ModuleStateKind.empty,
-                        eyebrow: l.embassyOfficersPendingSection,
+                        eyebrow: '',
                         message: l.embassyOfficersPendingEmpty,
                         showMark: false,
                       )
