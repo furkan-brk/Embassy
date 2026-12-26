@@ -20,6 +20,8 @@ import (
 type AgentBinder interface {
 	BindAgent(ctx context.Context, src embassy.BindSource, req embassy.BindRequest) (embassy.BindResult, error)
 	DryRun(ctx context.Context, assignmentID uint) (embassy.BindResult, error)
+	StartDryRun(ctx context.Context, assignmentID uint) (embassy.BindResult, error)
+	RemoveAssignment(ctx context.Context, assignmentID uint, actor string) error
 	RejectRerun(ctx context.Context, uid, reason, actor string) (embassy.Report, error)
 }
 
@@ -35,6 +37,8 @@ func execError(err error) error {
 		return NewCatalogError(ErrCodeToolConfidential, err.Error())
 	case errors.Is(err, embassy.ErrToolNotAllowed):
 		return NewCatalogError(ErrCodeToolDenied, err.Error())
+	case errors.Is(err, embassy.ErrAssignmentBusy):
+		return NewCatalogError(ErrCodeConflict, err.Error())
 	case errors.Is(err, embassy.ErrRerunLimit):
 		return NewCatalogError(ErrCodeRerunLimitReached, err.Error())
 	case errors.Is(err, embassy.ErrRunSkipped) && strings.Contains(err.Error(), embassy.SkipNotVerified):
@@ -93,16 +97,36 @@ func (p *embassyExecutionPort) CreateAssignment(ctx context.Context, actor, agre
 	}
 	cron, _ := req["cron"].(string)
 	title, _ := req["title"].(string)
+	background, _ := req["background"].(bool)
 	res, err := p.binder.BindAgent(ctx, p.bindSource, embassy.BindRequest{AgreementID: agreementID,
-		AllowList: stringList(req["allowList"]), MaxTurns: turns, Cron: cron, Title: title})
+		AllowList: stringList(req["allowList"]), MaxTurns: turns, Cron: cron, Title: title, Background: background})
 	if err != nil {
 		return nil, execError(err)
 	}
 	return bindResultView(res), nil
 }
 
-func (p *embassyExecutionPort) dryRun(ctx context.Context, id uint64) (map[string]any, error) {
-	res, err := p.binder.DryRun(ctx, uint(id))
+// RemoveAssignment deletes an assignment bound on this node.
+func (p *embassyExecutionPort) RemoveAssignment(ctx context.Context, actor, assignmentID string) (map[string]any, error) {
+	if p.binder == nil {
+		return nil, NewCatalogError(ErrCodeServiceUnavailable, "assignment binding is not configured")
+	}
+	id, err := parseAssignmentID(assignmentID)
+	if err != nil {
+		return nil, err
+	}
+	if err := p.binder.RemoveAssignment(ctx, uint(id), actor); err != nil {
+		return nil, execError(err)
+	}
+	return map[string]any{"assignmentId": id, "removed": true}, nil
+}
+
+func (p *embassyExecutionPort) dryRun(ctx context.Context, id uint64, background bool) (map[string]any, error) {
+	start := p.binder.DryRun
+	if background {
+		start = p.binder.StartDryRun
+	}
+	res, err := start(ctx, uint(id))
 	if err != nil {
 		return nil, execError(err)
 	}

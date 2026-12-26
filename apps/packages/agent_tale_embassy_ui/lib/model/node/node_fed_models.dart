@@ -351,28 +351,6 @@ String formatNodeUtcTimestamp(DateTime? d) {
   return '$y-$m-$day $h:$min UTC';
 }
 
-/// Computes a deterministic client-side preview of `termsHash` matching the
-/// canonical JCS payload structure before the node mints an agreement ID.
-String computeDraftTermsHashPreview({
-  required String requester,
-  required String provider,
-  required String templateHash,
-  required int validUntil,
-  required int maxRuns,
-  required String schedule,
-  required NodeConditions conditions,
-}) =>
-    embassyCanonHash({
-      'requesterNode': requester.trim().toLowerCase(),
-      'providerNode': provider.trim().toLowerCase(),
-      'templateHash': templateHash.trim().toLowerCase(),
-      'validUntil': validUntil,
-      'maxRuns': maxRuns,
-      'schedule': schedule.trim(),
-      'conditions': conditions.toJson(),
-      'version': 1,
-    });
-
 /// Agreement states (embassyports AgreementStatus).
 const kAgreementStatuses = [
   'proposed',
@@ -491,7 +469,9 @@ class NodeAgreement {
   bool get hasTermsMismatch =>
       termsMismatch.isNotEmpty || (terms != null && !termsVerified);
 
-  bool get canAccept => isProvider && chainProposed && !hasTermsMismatch;
+  /// The node refuses to accept a suspended agreement; rejecting stays open.
+  bool get canAccept =>
+      isProvider && chainProposed && !suspended && !hasTermsMismatch;
   bool get canReject => isProvider && chainProposed && !hasTermsMismatch;
   bool get canChangeRequest => isProvider && chainProposed && !hasTermsMismatch;
   bool get canWithdraw => isRequester && chainProposed;

@@ -4,7 +4,6 @@ import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
 import 'package:agent_tale_embassy_ui/view/widget/node/node_sidebar.dart';
 import 'package:agent_tale_embassy_ui/view/widget/node/node_sidebar_foot.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -48,7 +47,7 @@ Future<(NodeSession, GoRouter)> _pump(
         builder: (_, state, child) =>
             NodeShell(location: state.uri.path, child: child),
         routes: [
-          for (final p in [...kNodePages.map((p) => p.path), '/officers'])
+          for (final p in [...kNodePages.map((p) => p.path), '/profile'])
             GoRoute(path: p, builder: (_, __) => const SizedBox.expand()),
         ],
       ),
@@ -104,9 +103,9 @@ void main() {
     expect(router.state.uri.path, '/settings');
     expect(t.widget<ShellIconButton>(_settings).selected, isTrue);
 
-    router.go('/officers');
+    router.go('/profile');
     await t.pumpAndSettle();
-    expect(t.widget<ShellIconButton>(_settings).selected, isTrue);
+    expect(t.widget<ShellIconButton>(_settings).selected, isFalse);
   });
 
   testWidgets('settings is hidden from roles that cannot open it', (t) async {
@@ -115,51 +114,23 @@ void main() {
     expect(_settings, findsNothing);
   });
 
-  testWidgets('the profile menu shows the address and signs out', (t) async {
-    final (session, _) = await _pump(t);
-    expect(find.text(_address), findsNothing);
-    expect(find.text('Düğümden çık'), findsNothing);
-    await t.tap(find.text('0x49ba…f11d'));
-    await t.pumpAndSettle();
-    expect(find.text(_address), findsOneWidget);
-    // The menu opens above the profile and leaves it readable.
-    final signOut = find.ancestor(
-      of: find.text('Düğümden çık'),
-      matching: find.byType(ShellControl),
-    );
+  testWidgets('the profile opens its page and lights no menu entry', (t) async {
+    final (_, router) = await _pump(t);
     final face = find.ancestor(
       of: find.text('0x49ba…f11d'),
       matching: find.byType(ShellControl),
     );
+    expect(t.widget<ShellControl>(face).selected, isFalse);
+    await t.tap(face);
+    await t.pumpAndSettle();
+    expect(router.state.uri.path, '/profile');
+    expect(t.widget<ShellControl>(face).selected, isTrue);
     expect(
-      t.getRect(signOut).bottom + AppSpacing.x6,
-      lessThanOrEqualTo(t.getRect(face).top),
+      t
+          .widgetList<ShellNavTile>(find.byType(ShellNavTile))
+          .where((tile) => tile.active),
+      isEmpty,
     );
-    await t.tap(find.text('Düğümden çık'));
-    await t.pumpAndSettle();
-    expect(session.signedIn, isFalse);
-  });
-
-  testWidgets('the profile menu works from the keyboard', (t) async {
-    final (session, _) = await _pump(t);
-    final face = find.ancestor(
-      of: find.text('0x49ba…f11d'),
-      matching: find.byType(ShellControl),
-    );
-    t.widget<ShellControl>(face).focusNode!.requestFocus();
-    await t.pumpAndSettle();
-    await t.sendKeyEvent(LogicalKeyboardKey.enter);
-    await t.pumpAndSettle();
-    await t.sendKeyEvent(LogicalKeyboardKey.escape);
-    await t.pumpAndSettle();
-    expect(find.text('Düğümden çık'), findsNothing);
-    t.widget<ShellControl>(face).focusNode!.requestFocus();
-    await t.pumpAndSettle();
-    await t.sendKeyEvent(LogicalKeyboardKey.enter);
-    await t.pumpAndSettle();
-    await t.sendKeyEvent(LogicalKeyboardKey.enter);
-    await t.pumpAndSettle();
-    expect(session.signedIn, isFalse);
   });
 
   testWidgets('collapses to the rail, keeps the choice, expands', (t) async {
@@ -280,9 +251,12 @@ void main() {
   });
 
   testWidgets('narrow screens keep the account button and tabs', (t) async {
-    await _pump(t, width: 390);
+    final (_, router) = await _pump(t, width: 390);
     expect(find.byType(NodeSidebar), findsNothing);
-    expect(find.byTooltip('Düğüm hesabı'), findsOneWidget);
     expect(find.text('Ayarlar'), findsOneWidget);
+    await t.tap(find.byTooltip('Düğüm hesabı'));
+    await t.pumpAndSettle();
+    expect(router.state.uri.path, '/profile');
+    expect(t.takeException(), isNull);
   });
 }

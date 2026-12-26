@@ -230,7 +230,7 @@ Future<String> executeNodeAction(
       _require(await api.setAgreementLore(id, enabled: a['enabled'] as bool));
       break;
     case 'bindAgent':
-      final result = _require(
+      final bound = _require(
         await api.bindAgent(
           id,
           allowList: tools,
@@ -239,21 +239,28 @@ Future<String> executeNodeAction(
           title: str('title'),
         ),
       );
+      final result = _require(
+        await api.dryRunVerdict(bound, keepGoing: () => context.mounted),
+      );
       if (result.dryRun?.failed == true) {
         throw const NodeError(status: 422, code: 'DRY_RUN_FAILED');
       }
       return '#${result.assignmentId} · ${result.dryRun?.state ?? ''}';
     case 'trigger':
-      final result = _require(
-        await api.triggerAssignment(
-          int.parse(id),
-          dryRun: a['dryRun'] == true,
-        ),
+      final started = await api.triggerAssignment(
+        int.parse(id),
+        dryRun: a['dryRun'] == true,
       );
-      if (result?.dryRun?.failed == true) {
+      if (!started.ok) throw started.error!;
+      final dry = started.data;
+      if (dry == null) return pending;
+      final result = _require(
+        await api.dryRunVerdict(dry, keepGoing: () => context.mounted),
+      );
+      if (result.dryRun?.failed == true) {
         throw const NodeError(status: 422, code: 'DRY_RUN_FAILED');
       }
-      return result?.dryRun?.state ?? pending;
+      return result.dryRun?.state ?? pending;
     case 'download':
       final dl = _require(await api.downloadInbound(id));
       check();

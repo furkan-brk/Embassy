@@ -380,6 +380,34 @@ func (b bindSrc) ToolClass(name string) (string, bool, bool) {
 	return c, ok && c != "confidential", ok
 }
 
+// Binding again after a failed dry run replaces the task instead of adding one.
+func TestBindAgentAgainAfterFailedDryRun(t *testing.T) {
+	store := newTestStore(t)
+	src := bindSrc{
+		bc: BindContext{AgreementID: "0xagr", Provider: true, Purpose: "stock", Format: "json",
+			Schema: json.RawMessage(`{"type":"object","required":["qty"],"properties":{"qty":{"type":"integer"}}}`)},
+		classes: map[string]string{"lookup": "internal"},
+	}
+	req := BindRequest{AgreementID: "0xagr", AllowList: []string{"lookup"}}
+	bad := &fakeProvider{script: []*llm.Response{endTurn("no"), endTurn("still no")}}
+	first, err := NewRunner(bad, &multiHandler{}, store, 5, false).BindAgent(context.Background(), src, req)
+	if err != nil || first.Enabled {
+		t.Fatalf("first bind: %+v %v", first, err)
+	}
+	for i := 0; i < 2; i++ {
+		good := &fakeProvider{script: []*llm.Response{toolUse("1", "lookup", `{}`), endTurn(`{"qty":3}`)}}
+		res, err := NewRunner(good, &multiHandler{}, store, 5, false).BindAgent(context.Background(), src, req)
+		if err != nil || !res.Enabled {
+			t.Fatalf("bind %d: %+v %v", i, res, err)
+		}
+		all, _ := store.LoadAssignments()
+		// The first retry reuses the failed task; a passed one is kept.
+		if len(all) != i+1 || (i == 0 && all[0].ID != first.Assignment.ID) {
+			t.Fatalf("after bind %d: %+v", i, all)
+		}
+	}
+}
+
 // F-EXE-02: binding, the Confidential refusal, the dry run and the merge.
 func TestBindAgentDryRunAndMerge(t *testing.T) {
 	store := newTestStore(t)

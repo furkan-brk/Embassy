@@ -7,7 +7,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:agent_tale_core/agent_tale_core.dart';
-import 'package:flutter/foundation.dart';
 
 import '../../model/agent_grant_model.dart';
 import '../../model/stdio_package_model.dart';
@@ -37,9 +36,9 @@ extension ToolsetApi on ApiService {
             .map(ToolSetModel.fromJson)
             .toList();
       }
-      debugPrint('getToolSets: HTTP ${res.statusCode}');
+      SnackBarService.log('getToolSets: HTTP ${res.statusCode}');
     } catch (e) {
-      debugPrint('getToolSets: $e');
+      SnackBarService.log('getToolSets: $e');
     }
     return const [];
   }
@@ -81,12 +80,12 @@ extension ToolsetApi on ApiService {
         }
         return (toolset: null, tools: const <ToolDefModel>[], ok: true);
       }
-      debugPrint('getToolSet($slug): HTTP ${res.statusCode}');
+      SnackBarService.log('getToolSet($slug): HTTP ${res.statusCode}');
       if (res.statusCode == 404) {
         return (toolset: null, tools: const <ToolDefModel>[], ok: true);
       }
     } catch (e) {
-      debugPrint('getToolSet($slug): $e');
+      SnackBarService.log('getToolSet($slug): $e');
     }
     return (toolset: null, tools: const <ToolDefModel>[], ok: false);
   }
@@ -146,7 +145,10 @@ extension ToolsetApi on ApiService {
         msg =
             (jsonDecode(res.body) as Map<String, dynamic>)['error'] as String?;
       } catch (_) {}
-      debugPrint('importToolSet: HTTP ${res.statusCode} — ${res.body}');
+      SnackBarService.log(
+        'importToolSet: HTTP ${res.statusCode}',
+        detail: res.body,
+      );
       return (
         toolset: null,
         toolCount: 0,
@@ -154,7 +156,7 @@ extension ToolsetApi on ApiService {
         warnings: const <String>[],
       );
     } catch (e) {
-      debugPrint('importToolSet: $e');
+      SnackBarService.log('importToolSet: $e');
       return (
         toolset: null,
         toolCount: 0,
@@ -208,14 +210,17 @@ extension ToolsetApi on ApiService {
         msg =
             (jsonDecode(res.body) as Map<String, dynamic>)['error'] as String?;
       } catch (_) {}
-      debugPrint('importLoreToolSet: HTTP ${res.statusCode} — ${res.body}');
+      SnackBarService.log(
+        'importLoreToolSet: HTTP ${res.statusCode}',
+        detail: res.body,
+      );
       return (
         toolset: null,
         toolCount: 0,
         error: msg ?? 'Import failed (${res.statusCode}).'
       );
     } catch (e) {
-      debugPrint('importLoreToolSet: $e');
+      SnackBarService.log('importLoreToolSet: $e');
       return (
         toolset: null,
         toolCount: 0,
@@ -322,7 +327,10 @@ extension ToolsetApi on ApiService {
         msg =
             (jsonDecode(res.body) as Map<String, dynamic>)['error'] as String?;
       } catch (_) {}
-      debugPrint('importFromMcp: HTTP ${res.statusCode} — ${res.body}');
+      SnackBarService.log(
+        'importFromMcp: HTTP ${res.statusCode}',
+        detail: res.body,
+      );
       return (
         toolset: null,
         toolCount: 0,
@@ -330,7 +338,7 @@ extension ToolsetApi on ApiService {
         forbidden: res.statusCode == 403,
       );
     } catch (e) {
-      debugPrint('importFromMcp: $e');
+      SnackBarService.log('importFromMcp: $e');
       return (toolset: null, toolCount: 0, error: null, forbidden: false);
     }
   }
@@ -411,10 +419,13 @@ extension ToolsetApi on ApiService {
         msg =
             (jsonDecode(res.body) as Map<String, dynamic>)['error'] as String?;
       } catch (_) {}
-      debugPrint('dryRunImportFromMcp: HTTP ${res.statusCode} — ${res.body}');
+      SnackBarService.log(
+        'dryRunImportFromMcp: HTTP ${res.statusCode}',
+        detail: res.body,
+      );
       return (preview: null, error: msg, forbidden: res.statusCode == 403);
     } catch (e) {
-      debugPrint('dryRunImportFromMcp: $e');
+      SnackBarService.log('dryRunImportFromMcp: $e');
       return (preview: null, error: null, forbidden: false);
     }
   }
@@ -509,9 +520,9 @@ extension ToolsetApi on ApiService {
           deactivated: (data['deactivated'] as num?)?.toInt() ?? 0,
         );
       }
-      debugPrint('resyncToolSet($slug): HTTP ${res.statusCode}');
+      SnackBarService.log('resyncToolSet($slug): HTTP ${res.statusCode}');
     } catch (e) {
-      debugPrint('resyncToolSet($slug): $e');
+      SnackBarService.log('resyncToolSet($slug): $e');
     }
     return null;
   }
@@ -534,9 +545,9 @@ extension ToolsetApi on ApiService {
           )
           .timeout(const Duration(seconds: 15));
       if (res.statusCode == 200 || res.statusCode == 204) return true;
-      debugPrint('updateEnabledTools($slug): HTTP ${res.statusCode}');
+      SnackBarService.log('updateEnabledTools($slug): HTTP ${res.statusCode}');
     } catch (e) {
-      debugPrint('updateEnabledTools($slug): $e');
+      SnackBarService.log('updateEnabledTools($slug): $e');
     }
     return false;
   }
@@ -588,8 +599,9 @@ extension ToolsetApi on ApiService {
         msg =
             (jsonDecode(res.body) as Map<String, dynamic>)['error'] as String?;
       } catch (_) {}
-      debugPrint(
-        'updateCredential($slug): HTTP ${res.statusCode} — ${res.body}',
+      SnackBarService.log(
+        'updateCredential($slug): HTTP ${res.statusCode}',
+        detail: res.body,
       );
       return (
         ok: false,
@@ -597,7 +609,7 @@ extension ToolsetApi on ApiService {
         error: msg,
       );
     } catch (e) {
-      debugPrint('updateCredential($slug): $e');
+      SnackBarService.log('updateCredential($slug): $e');
       return (ok: false, forbidden: false, error: null);
     }
   }
@@ -648,14 +660,17 @@ extension ToolsetApi on ApiService {
         msg =
             (jsonDecode(res.body) as Map<String, dynamic>)['error'] as String?;
       } catch (_) {}
-      debugPrint('updateQuota($slug): HTTP ${res.statusCode} — ${res.body}');
+      SnackBarService.log(
+        'updateQuota($slug): HTTP ${res.statusCode}',
+        detail: res.body,
+      );
       return (
         toolset: null,
         forbidden: res.statusCode == 403,
         error: msg,
       );
     } catch (e) {
-      debugPrint('updateQuota($slug): $e');
+      SnackBarService.log('updateQuota($slug): $e');
       return (toolset: null, forbidden: false, error: null);
     }
   }
@@ -701,8 +716,9 @@ extension ToolsetApi on ApiService {
         msg =
             (jsonDecode(res.body) as Map<String, dynamic>)['error'] as String?;
       } catch (_) {}
-      debugPrint(
-        'updateToolSetDefault($slug): HTTP ${res.statusCode} — ${res.body}',
+      SnackBarService.log(
+        'updateToolSetDefault($slug): HTTP ${res.statusCode}',
+        detail: res.body,
       );
       return (
         toolset: null,
@@ -710,7 +726,7 @@ extension ToolsetApi on ApiService {
         error: msg,
       );
     } catch (e) {
-      debugPrint('updateToolSetDefault($slug): $e');
+      SnackBarService.log('updateToolSetDefault($slug): $e');
       return (toolset: null, forbidden: false, error: null);
     }
   }
@@ -742,9 +758,9 @@ extension ToolsetApi on ApiService {
           jsonDecode(res.body) as Map<String, dynamic>,
         );
       }
-      debugPrint('getToolsetCapabilities: HTTP ${res.statusCode}');
+      SnackBarService.log('getToolsetCapabilities: HTTP ${res.statusCode}');
     } catch (e) {
-      debugPrint('getToolsetCapabilities: $e');
+      SnackBarService.log('getToolsetCapabilities: $e');
     }
     return const ToolsetCapabilities();
   }
@@ -787,9 +803,9 @@ extension ToolsetApi on ApiService {
         }
         return (results: out, ok: true);
       }
-      debugPrint('resolveStdioEntries: HTTP ${res.statusCode}');
+      SnackBarService.log('resolveStdioEntries: HTTP ${res.statusCode}');
     } catch (e) {
-      debugPrint('resolveStdioEntries: $e');
+      SnackBarService.log('resolveStdioEntries: $e');
     }
     return (results: const <String, StdioResolution>{}, ok: false);
   }
@@ -831,10 +847,13 @@ extension ToolsetApi on ApiService {
         msg =
             (jsonDecode(res.body) as Map<String, dynamic>)['error'] as String?;
       } catch (_) {}
-      debugPrint('requestStdioPackage: HTTP ${res.statusCode} — ${res.body}');
+      SnackBarService.log(
+        'requestStdioPackage: HTTP ${res.statusCode}',
+        detail: res.body,
+      );
       return (ok: false, error: msg);
     } catch (e) {
-      debugPrint('requestStdioPackage: $e');
+      SnackBarService.log('requestStdioPackage: $e');
       return (ok: false, error: null);
     }
   }
@@ -870,14 +889,14 @@ extension ToolsetApi on ApiService {
           forbidden: false,
         );
       }
-      debugPrint('getStdioCatalog: HTTP ${res.statusCode}');
+      SnackBarService.log('getStdioCatalog: HTTP ${res.statusCode}');
       return (
         packages: const <StdioPackageModel>[],
         ok: false,
         forbidden: res.statusCode == 403,
       );
     } catch (e) {
-      debugPrint('getStdioCatalog: $e');
+      SnackBarService.log('getStdioCatalog: $e');
       return (
         packages: const <StdioPackageModel>[],
         ok: false,
@@ -936,10 +955,10 @@ extension ToolsetApi on ApiService {
         msg =
             (jsonDecode(res.body) as Map<String, dynamic>)['error'] as String?;
       } catch (_) {}
-      debugPrint('decideStdioPackage($id): HTTP ${res.statusCode}');
+      SnackBarService.log('decideStdioPackage($id): HTTP ${res.statusCode}');
       return (ok: false, error: msg);
     } catch (e) {
-      debugPrint('decideStdioPackage($id): $e');
+      SnackBarService.log('decideStdioPackage($id): $e');
       return (ok: false, error: null);
     }
   }
@@ -966,9 +985,9 @@ extension ToolsetApi on ApiService {
             .map(AgentToolGrantModel.fromJson)
             .toList();
       }
-      debugPrint('listAgentGrants($agentId): HTTP ${res.statusCode}');
+      SnackBarService.log('listAgentGrants($agentId): HTTP ${res.statusCode}');
     } catch (e) {
-      debugPrint('listAgentGrants($agentId): $e');
+      SnackBarService.log('listAgentGrants($agentId): $e');
     }
     return const [];
   }
@@ -1002,9 +1021,11 @@ extension ToolsetApi on ApiService {
           ok: true,
         );
       }
-      debugPrint('getToolSetsForAgent($agentId): HTTP ${res.statusCode}');
+      SnackBarService.log(
+        'getToolSetsForAgent($agentId): HTTP ${res.statusCode}',
+      );
     } catch (e) {
-      debugPrint('getToolSetsForAgent($agentId): $e');
+      SnackBarService.log('getToolSetsForAgent($agentId): $e');
     }
     return (toolsets: const <ToolSetModel>[], ok: false);
   }
@@ -1051,11 +1072,11 @@ extension ToolsetApi on ApiService {
           forbidden: false,
         );
       }
-      debugPrint('createAgentGrant($agentId,$toolSetSlug): '
+      SnackBarService.log('createAgentGrant($agentId,$toolSetSlug): '
           'HTTP ${res.statusCode}');
       return (grant: null, forbidden: res.statusCode == 403);
     } catch (e) {
-      debugPrint('createAgentGrant($agentId,$toolSetSlug): $e');
+      SnackBarService.log('createAgentGrant($agentId,$toolSetSlug): $e');
       return (grant: null, forbidden: false);
     }
   }
@@ -1093,9 +1114,11 @@ extension ToolsetApi on ApiService {
           )
           .timeout(const Duration(seconds: 15));
       if (res.statusCode == 200 || res.statusCode == 204) return true;
-      debugPrint('updateAgentGrant($agentId,$slug): HTTP ${res.statusCode}');
+      SnackBarService.log(
+        'updateAgentGrant($agentId,$slug): HTTP ${res.statusCode}',
+      );
     } catch (e) {
-      debugPrint('updateAgentGrant($agentId,$slug): $e');
+      SnackBarService.log('updateAgentGrant($agentId,$slug): $e');
     }
     return false;
   }
@@ -1116,9 +1139,11 @@ extension ToolsetApi on ApiService {
           )
           .timeout(const Duration(seconds: 15));
       if (res.statusCode == 200 || res.statusCode == 204) return true;
-      debugPrint('deleteAgentGrant($agentId,$slug): HTTP ${res.statusCode}');
+      SnackBarService.log(
+        'deleteAgentGrant($agentId,$slug): HTTP ${res.statusCode}',
+      );
     } catch (e) {
-      debugPrint('deleteAgentGrant($agentId,$slug): $e');
+      SnackBarService.log('deleteAgentGrant($agentId,$slug): $e');
     }
     return false;
   }

@@ -186,17 +186,9 @@ void main() {
           await t.pumpAndSettle();
 
           if (route == '/dashboard') {
-            // Components stay expanded on the dashboard without a toggle button.
+            // The component list is always open.
+            expect(find.byType(NodeHealthList), findsOneWidget);
             expect(find.text('21 ms'), findsOneWidget);
-            expect(
-              find.text(
-                t
-                    .element(find.byType(NodeDashboardScreen))
-                    .l10n
-                    .embassyHealthShow,
-              ),
-              findsNothing,
-            );
           }
           if (screen is NodeAgreementsScreen &&
               screen.initialTab == 1 &&

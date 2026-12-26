@@ -5,11 +5,14 @@
 // - Image 3: "Review incoming agreement" Provider Officer decision modal with
 //   local hash verification, feasibility warnings, TERMS_MISMATCH safety lock,
 //   a reject and a change-request step, and EIP-712 signing.
+import 'dart:async';
+
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../../model/node/node_fed_models.dart';
 import '../../../model/node/node_models.dart';
+import '../../../model/node/node_typed_data.dart';
 import '../../../service/node/node_api_fed.dart';
 import '../../../service/node/node_session.dart';
 import '../../../service/node/node_wallet.dart';
@@ -20,6 +23,7 @@ import 'node_design.dart';
 import 'node_expandable_section.dart';
 import 'node_role_labels.dart';
 import 'node_scope.dart';
+import 'sign_summary_sheet.dart';
 
 /// Parses `YYYY-MM-DD` into Unix seconds at 23:59:59 UTC of that calendar day.
 /// Returns null if the string is malformed or not a real calendar date.
@@ -120,10 +124,7 @@ class _EmbassyModalFrame extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.x16),
             child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: width,
-                maxHeight: availH,
-              ),
+              constraints: BoxConstraints(maxWidth: width, maxHeight: availH),
               child: SizedBox(
                 width: width,
                 height: targetH,
@@ -219,7 +220,6 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
   final TextEditingController _tools = TextEditingController();
 
   NodeConditions _conditions = const NodeConditions();
-  bool _showAdvanced = false;
   NodeDraftRequest? _req;
   NodeDraft? _draft;
   List<DraftCheck> _checks = const [];
@@ -262,14 +262,18 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
     final preferred = widget.initialTemplateHash == null
         ? null
         : tpls
-            .where((x) => sameHex(x.templateHash, widget.initialTemplateHash!))
+            .where(
+              (x) => sameHex(x.templateHash, widget.initialTemplateHash!),
+            )
             .firstOrNull;
     setState(() {
       _error = p.error ?? t.error;
       _peers = trusted;
       _templates = tpls;
       _provider ??= (trusted
-                  .where((x) => sameHex(x.wallet, widget.initialProvider ?? ''))
+                  .where(
+                    (x) => sameHex(x.wallet, widget.initialProvider ?? ''),
+                  )
                   .firstOrNull ??
               trusted.firstOrNull)
           ?.wallet;
@@ -319,27 +323,6 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
       _validUntil.text = formatNodeIsoDate(picked);
       _invalid = false;
     });
-  }
-
-  String _liveTermsHash(BuildContext context) {
-    final provider = _provider ?? '';
-    final tplHash = _template?.templateHash ?? '';
-    if (provider.isEmpty || tplHash.isEmpty) return '—';
-    final validUntil = parseNodeIsoDateEndOfDayUtc(_validUntil.text) ?? 0;
-    final maxRuns = int.tryParse(_runs.text.trim()) ?? 0;
-    final requester = NodeScope.of(context).session.nodeAddress ??
-        NodeScope.of(context).session.address ??
-        '';
-    final hash = computeDraftTermsHashPreview(
-      requester: requester,
-      provider: provider,
-      templateHash: tplHash,
-      validUntil: validUntil,
-      maxRuns: maxRuns,
-      schedule: _schedule.text.trim(),
-      conditions: _conditions,
-    );
-    return shortAddress(hash);
   }
 
   Future<void> _buildDraft() async {
@@ -423,10 +406,7 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
     if (sig == null || sig.isEmpty) {
       setState(() {
         _busy = false;
-        _error = const NodeError(
-          status: 0,
-          code: NodeLocalError.signCancelled,
-        );
+        _error = const NodeError(status: 0, code: NodeLocalError.signCancelled);
       });
       return;
     }
@@ -535,17 +515,11 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
           ),
         if (tpl != null) ...[
           const Gap(AppSpacing.x6),
-          Builder(
-            builder: (ctx) {
-              final meta =
-                  '${nodeAgreementFormatLabel(ctx, tpl.format)} · ${shortAddress(tpl.templateHash)}';
-              return Text(
-                meta,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: ctx.type.monoSmall,
-              );
-            },
+          Text(
+            nodeAgreementFormatLabel(context, tpl.format),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: context.type.small,
           ),
         ],
       ],
@@ -556,11 +530,7 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
         if (AppBreakpoints.isMobile(box.maxWidth)) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              peerField,
-              const Gap(AppSpacing.x14),
-              templateField,
-            ],
+            children: [peerField, const Gap(AppSpacing.x14), templateField],
           );
         }
         return Row(
@@ -645,14 +615,6 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
                 ],
                 _compactRow(
                   context,
-                  l.embassyAgrTemplateHash,
-                  SelectableText(
-                    tpl.templateHash,
-                    style: context.type.monoMicro.copyWith(color: c.textH),
-                  ),
-                ),
-                _compactRow(
-                  context,
                   l.embassyCondMaxBytes,
                   Text(tpl.maxBytes.toString()),
                   divider: false,
@@ -669,7 +631,6 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
     final l = context.l10n;
     final c = context.colors;
     final tpl = _template;
-    final tplHash = tpl?.templateHash ?? '';
     final contextSummary = tpl == null
         ? _selectedPeerLabel()
         : '${_selectedPeerLabel()} · ${tpl.name} ${l.embassyTplVersion(tpl.version)}';
@@ -761,235 +722,171 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
             );
           },
         ),
-        const Gap(AppSpacing.x12),
-        Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.x14,
-            vertical: AppSpacing.x10,
-          ),
-          decoration: BoxDecoration(
-            color: c.bg,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: c.hairline),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(l.embassyProposeEgressTitle, style: context.type.monoCaps),
-              const Gap(AppSpacing.x4),
-              LayoutBuilder(
-                builder: (context, box) {
-                  final localLlm = AppCheckboxRow(
-                    value: _conditions.localLlmOnly,
-                    onChanged: (v) => setState(
-                      () => _conditions = _conditions.copyWith(
-                        localLlmOnly: v,
-                        cloudLlm: v ? false : null,
-                      ),
-                    ),
-                    title: Text(
-                      l.embassyProposeLocalLlmTitle,
-                      style: context.text.bodySmall!.copyWith(
-                        color: c.textH,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    subtitle: Text(
-                      l.embassyProposeLocalLlmDesc,
-                      style: context.type.small,
-                    ),
-                  );
-                  final humanApproval = AppCheckboxRow(
-                    value: _conditions.humanApproval,
-                    onChanged: (v) => setState(
-                      () =>
-                          _conditions = _conditions.copyWith(humanApproval: v),
-                    ),
-                    title: Text(
-                      l.embassyProposeHumanApprovalTitle,
-                      style: context.text.bodySmall!.copyWith(
-                        color: c.textH,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    subtitle: Text(
-                      l.embassyProposeHumanApprovalDesc,
-                      style: context.type.small,
-                    ),
-                  );
-                  final filterPii = AppCheckboxRow(
-                    value: _conditions.noPii,
-                    onChanged: (v) => setState(
-                      () => _conditions = _conditions.copyWith(noPii: v),
-                    ),
-                    title: Text(
-                      l.embassyProposeFilterPiiTitle,
-                      style: context.text.bodySmall!.copyWith(
-                        color: c.textH,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    subtitle: Text(
-                      l.embassyProposeFilterPiiDesc,
-                      style: context.type.small,
-                    ),
-                  );
-                  final advancedToggle = Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: TextLinkButton(
-                      label: l.embassyProposeAdvancedToggle,
-                      icon: _showAdvanced
-                          ? LineIconGlyph.caretUp
-                          : LineIconGlyph.caret,
-                      onPressed: () =>
-                          setState(() => _showAdvanced = !_showAdvanced),
-                    ),
-                  );
-                  if (AppBreakpoints.isMobile(box.maxWidth)) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        localLlm,
-                        humanApproval,
-                        filterPii,
-                        advancedToggle,
-                      ],
-                    );
-                  }
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: localLlm),
-                          const Gap(AppSpacing.x12),
-                          Expanded(child: humanApproval),
-                        ],
-                      ),
-                      Row(
-                        children: [
-                          Expanded(child: filterPii),
-                          const Gap(AppSpacing.x12),
-                          Expanded(child: advancedToggle),
-                        ],
-                      ),
-                    ],
-                  );
-                },
+        ModuleSection(
+          label: l.embassyProposeEgressTitle,
+          topGap: AppSpacing.x20,
+          child: _egressRows(context, [
+            _egressRow(
+              context,
+              value: _conditions.localLlmOnly,
+              title: l.embassyProposeLocalLlmTitle,
+              description: l.embassyProposeLocalLlmDesc,
+              onChanged: (v) => _conditions.copyWith(
+                localLlmOnly: v,
+                cloudLlm: v ? false : null,
               ),
-              if (_showAdvanced) ...[
-                const Gap(AppSpacing.x8),
-                AppCheckboxRow(
-                  value: _conditions.cloudLlm,
-                  onChanged: (v) => setState(
-                    () => _conditions = _conditions.copyWith(
-                      cloudLlm: v,
-                      localLlmOnly: v ? false : null,
-                    ),
-                  ),
-                  title: Text(
-                    l.embassyCondCloud,
-                    style: context.text.bodySmall!.copyWith(color: c.textH),
-                  ),
-                ),
-                const Gap(AppSpacing.x8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: AppTextField(
-                        controller: _maxBytes,
-                        label: l.embassyCondMaxBytes,
-                        floatingLabelBehavior: FloatingLabelBehavior.always,
-                        dense: true,
-                        keyboardType: TextInputType.number,
-                        onChanged: (_) => _syncAdvancedConditions(),
-                      ),
-                    ),
-                    const Gap(AppSpacing.x10),
-                    Expanded(
-                      child: AppTextField(
-                        controller: _minGroup,
-                        label: l.embassyCondMinGroup,
-                        floatingLabelBehavior: FloatingLabelBehavior.always,
-                        dense: true,
-                        keyboardType: TextInputType.number,
-                        onChanged: (_) => _syncAdvancedConditions(),
-                      ),
-                    ),
-                  ],
-                ),
-                const Gap(AppSpacing.x8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: AppTextField(
-                        controller: _forbidden,
-                        label: l.embassyCondForbidden,
-                        floatingLabelBehavior: FloatingLabelBehavior.always,
-                        dense: true,
-                        onChanged: (_) => _syncAdvancedConditions(),
-                      ),
-                    ),
-                    const Gap(AppSpacing.x10),
-                    Expanded(
-                      child: AppTextField(
-                        controller: _tools,
-                        label: l.embassyCondTools,
-                        floatingLabelBehavior: FloatingLabelBehavior.always,
-                        dense: true,
-                        onChanged: (_) => _syncAdvancedConditions(),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ],
-          ),
+            ),
+            _egressRow(
+              context,
+              value: _conditions.humanApproval,
+              title: l.embassyProposeHumanApprovalTitle,
+              description: l.embassyProposeHumanApprovalDesc,
+              onChanged: (v) => _conditions.copyWith(humanApproval: v),
+            ),
+            _egressRow(
+              context,
+              value: _conditions.noPii,
+              title: l.embassyProposeFilterPiiTitle,
+              description: l.embassyProposeFilterPiiDesc,
+              onChanged: (v) => _conditions.copyWith(noPii: v),
+            ),
+          ]),
         ),
-        const Gap(AppSpacing.x10),
-        Wrap(
-          spacing: AppSpacing.x20,
-          runSpacing: AppSpacing.x6,
-          alignment: WrapAlignment.spaceBetween,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(l.embassyAgrTemplateHash, style: context.type.small),
-                const Gap(AppSpacing.x8),
-                Text(
-                  tplHash.isEmpty ? '—' : shortAddress(tplHash),
-                  style: context.type.monoSmall.copyWith(
-                    color: c.textH,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  l.embassyProposeTermsHashComputed,
-                  style: context.type.small,
-                ),
-                const Gap(AppSpacing.x8),
-                Text(
-                  _liveTermsHash(context),
-                  style: context.type.monoSmall.copyWith(
-                    color: c.textH,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ],
+        NodeExpandableSection(
+          label: l.embassyProposeAdvancedToggle,
+          initiallyOpen: false,
+          child: _advancedEgress(context),
         ),
         if (_invalid) ...[
           const Gap(AppSpacing.x8),
           InlineNote(l.embassyProposeValidDateError, tone: NoteTone.error),
         ],
+      ],
+    );
+  }
+
+  /// Protection rows on the same left edge as the fields above: the checkbox's
+  /// own tap padding is taken back here only, other screens keep it.
+  Widget _egressRows(BuildContext context, List<Widget> rows) =>
+      Transform.translate(
+        offset: const Offset(-AppSpacing.x3, 0),
+        child: CheckboxTheme(
+          data: CheckboxTheme.of(context).copyWith(
+            visualDensity: const VisualDensity(
+              horizontal: VisualDensity.minimumDensity,
+              vertical: VisualDensity.minimumDensity,
+            ),
+          ),
+          child: ListTileTheme.merge(
+            minLeadingWidth: 0,
+            minTileHeight: AppSpacing.x48,
+            minVerticalPadding: AppSpacing.x6,
+            horizontalTitleGap: AppSpacing.x12,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: rows,
+            ),
+          ),
+        ),
+      );
+
+  Widget _egressRow(
+    BuildContext context, {
+    required bool value,
+    required String title,
+    String? description,
+    required NodeConditions Function(bool) onChanged,
+  }) =>
+      AppCheckboxRow(
+        value: value,
+        onChanged: (v) => setState(() => _conditions = onChanged(v)),
+        title: Text(
+          title,
+          style: context.text.bodySmall!.copyWith(
+            color: context.colors.textH,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        subtitle: description == null
+            ? null
+            : Text(description, style: context.type.small),
+      );
+
+  Widget _advancedEgress(BuildContext context) {
+    final l = context.l10n;
+    Widget field(
+      TextEditingController controller,
+      String label, {
+      bool number = false,
+    }) =>
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _fieldLabel(context, label),
+            AppTextField(
+              controller: controller,
+              semanticLabel: label,
+              dense: true,
+              keyboardType: number ? TextInputType.number : null,
+              onChanged: (_) => _syncAdvancedConditions(),
+            ),
+          ],
+        );
+    final maxBytes = field(_maxBytes, l.embassyCondMaxBytes, number: true);
+    final minGroup = field(_minGroup, l.embassyCondMinGroup, number: true);
+    final forbidden = field(_forbidden, l.embassyCondForbidden);
+    final tools = field(_tools, l.embassyCondTools);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _egressRows(context, [
+          _egressRow(
+            context,
+            value: _conditions.cloudLlm,
+            title: l.embassyCondCloud,
+            onChanged: (v) => _conditions.copyWith(
+              cloudLlm: v,
+              localLlmOnly: v ? false : null,
+            ),
+          ),
+        ]),
+        const Gap(AppSpacing.x8),
+        LayoutBuilder(
+          builder: (context, box) {
+            if (AppBreakpoints.isMobile(box.maxWidth)) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  maxBytes,
+                  const Gap(AppSpacing.x10),
+                  minGroup,
+                  const Gap(AppSpacing.x10),
+                  forbidden,
+                  const Gap(AppSpacing.x10),
+                  tools,
+                ],
+              );
+            }
+            Widget pair(Widget first, Widget second) => Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: first),
+                    const Gap(AppSpacing.x12),
+                    Expanded(child: second),
+                  ],
+                );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                pair(maxBytes, minGroup),
+                const Gap(AppSpacing.x10),
+                pair(forbidden, tools),
+              ],
+            );
+          },
+        ),
+        const Gap(AppSpacing.x16),
       ],
     );
   }
@@ -1039,22 +936,6 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
           context,
           l.embassyReviewEgressPolicy,
           Text(nodeConditionsPolicySummary(context, req.conditions)),
-        ),
-        _compactRow(
-          context,
-          l.embassyAgrTemplateHash,
-          SelectableText(
-            req.templateHash,
-            style: context.type.monoMicro.copyWith(color: c.textH),
-          ),
-        ),
-        _compactRow(
-          context,
-          l.embassyAgrTermsHash,
-          SelectableText(
-            d.termsHash,
-            style: context.type.monoMicro.copyWith(color: c.textH),
-          ),
           divider: false,
         ),
       ],
@@ -1100,14 +981,6 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.only(left: AppSpacing.x10),
-          decoration: BoxDecoration(
-            border: Border(left: BorderSide(color: c.info, width: 2)),
-          ),
-          child: Text(l.embassyProposeHashExplain, style: context.type.small),
-        ),
-        const Gap(AppSpacing.x10),
         LayoutBuilder(
           builder: (context, box) {
             if (AppBreakpoints.isMobile(box.maxWidth)) {
@@ -1134,6 +1007,35 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
           const Gap(AppSpacing.x8),
           InlineNote(l.embassyProposeChecksFailed, tone: NoteTone.error),
         ],
+        NodeExpandableSection(
+          label: l.embassyTechnicalDetails,
+          // A failed check may be about these hashes, so show them.
+          initiallyOpen: !_checksOk,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(l.embassyProposeHashExplain, style: context.type.small),
+              const Gap(AppSpacing.x8),
+              _compactRow(
+                context,
+                l.embassyAgrTemplateHash,
+                SelectableText(
+                  req.templateHash,
+                  style: context.type.monoMicro.copyWith(color: c.textH),
+                ),
+              ),
+              _compactRow(
+                context,
+                l.embassyAgrTermsHash,
+                SelectableText(
+                  d.termsHash,
+                  style: context.type.monoMicro.copyWith(color: c.textH),
+                ),
+                divider: false,
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -1203,10 +1105,7 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
               children: [
                 SizedBox(
                   width: 92,
-                  child: Text(
-                    td.fields[i].name,
-                    style: context.type.monoMicro,
-                  ),
+                  child: Text(td.fields[i].name, style: context.type.monoMicro),
                 ),
                 const Gap(AppSpacing.x8),
                 Expanded(
@@ -1392,54 +1291,12 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
     Widget? leading,
     required Widget primary,
   }) {
-    final l = context.l10n;
-    return LayoutBuilder(
-      builder: (context, box) {
-        final actions = Wrap(
-          spacing: AppSpacing.x10,
-          runSpacing: AppSpacing.x8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          alignment: WrapAlignment.end,
-          children: [
-            if (widget.onCancel != null)
-              TextLinkButton(
-                label: l.embassyProposeCancel,
-                onPressed: _busy ? null : widget.onCancel,
-              ),
-            primary,
-          ],
-        );
-        if (AppBreakpoints.isMobile(box.maxWidth)) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (leading != null) ...[
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: leading,
-                ),
-                const Gap(AppSpacing.x10),
-              ],
-              Align(alignment: AlignmentDirectional.centerEnd, child: actions),
-            ],
-          );
-        }
-        return Row(
-          children: [
-            if (leading != null)
-              Expanded(
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: leading,
-                ),
-              )
-            else
-              const Spacer(),
-            const Gap(AppSpacing.x12),
-            actions,
-          ],
-        );
-      },
+    return Wrap(
+      spacing: AppSpacing.x12,
+      runSpacing: AppSpacing.x10,
+      alignment:
+          leading == null ? WrapAlignment.end : WrapAlignment.spaceBetween,
+      children: [if (leading != null) leading, primary],
     );
   }
 
@@ -1452,30 +1309,15 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
       l.embassyProposeStepReview,
       l.embassyProposeStepSign,
     ];
-    final currentLabel = stepLabels[_step.clamp(0, stepLabels.length - 1)];
 
     final header = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
         Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l.embassyProposeStepEyebrow(
-                      _step + 1,
-                      context.upper(currentLabel),
-                    ),
-                    style: context.type.monoCaps,
-                  ),
-                  const Gap(AppSpacing.x4),
-                  Text(l.embassyProposeModalTitle, style: context.type.h3),
-                ],
-              ),
+              child: Text(l.embassyProposeModalTitle, style: context.type.h3),
             ),
             if (widget.onCancel != null) ...[
               const Gap(AppSpacing.x12),
@@ -1514,12 +1356,16 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
           const Gap(AppSpacing.x12),
         ],
         if (_step != 0 || _error == null)
-          switch (_step) {
-            0 => _stepTemplateBody(context),
-            1 => _stepTermsBody(context),
-            2 => _stepReviewBody(context),
-            _ => _stepSignBody(context),
-          },
+          // Keyed, so a section opened in one step stays closed in the next.
+          KeyedSubtree(
+            key: ValueKey(_step),
+            child: switch (_step) {
+              0 => _stepTemplateBody(context),
+              1 => _stepTermsBody(context),
+              2 => _stepReviewBody(context),
+              _ => _stepSignBody(context),
+            },
+          ),
       ],
     );
 
@@ -1646,7 +1492,11 @@ class _WizardStepperBar extends StatelessWidget {
         ),
       ],
     );
-    if (!done) return content;
+    if (!done) {
+      return MergeSemantics(
+        child: Semantics(selected: active, child: content),
+      );
+    }
     return AppFocusRing(
       radius: AppRadius.sm,
       onTap: () => onSelectCompleted(i),
@@ -1691,14 +1541,22 @@ class _NodeReviewIncomingContentState extends State<NodeReviewIncomingContent> {
   late final String _proposedValidUntil = widget.agreement.validUntil == null
       ? ''
       : formatNodeIsoDate(nodeValidUntilDay(widget.agreement.validUntil));
-  late final TextEditingController _changeValidUntil =
-      TextEditingController(text: _proposedValidUntil);
+  late final TextEditingController _changeValidUntil = TextEditingController(
+    text: _proposedValidUntil,
+  );
   _ReviewStep _step = _ReviewStep.overview;
   String _busy = '';
   NodeError? _error;
 
+  /// The decision waiting for its signature; shown over [_step], which keeps
+  /// its fields for the way back.
+  ({NodeTypedData data, Completer<String?> result})? _signing;
+
   @override
   void dispose() {
+    // Closed while signing: nothing is sent.
+    final result = _signing?.result;
+    if (result != null && !result.isCompleted) result.complete(null);
     _reason.dispose();
     _reasonFocus.dispose();
     _changeRuns.dispose();
@@ -1734,12 +1592,29 @@ class _NodeReviewIncomingContentState extends State<NodeReviewIncomingContent> {
       reason: reason,
       change: change,
       onError: (e) => _error = e,
+      sign: _signHere,
     );
     if (!mounted) return;
-    setState(() => _busy = '');
     if (updated != null) {
+      // The signing step stays up while the dialog closes.
       widget.onDecided(updated);
+      return;
     }
+    setState(() {
+      _busy = '';
+      _signing = null;
+    });
+  }
+
+  /// Shows the signature review in this dialog; null when the user goes back.
+  Future<String?> _signHere(NodeTypedData data) {
+    final result = Completer<String?>();
+    setState(() => _signing = (data: data, result: result));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // The buttons sit at the end of the scroll; the review starts at the top.
+      if (mounted) Scrollable.maybeOf(context)?.position.jumpTo(0);
+    });
+    return result.future;
   }
 
   void _openReject() {
@@ -1846,11 +1721,7 @@ class _NodeReviewIncomingContentState extends State<NodeReviewIncomingContent> {
       );
 
   /// Leading button first, the main action last.
-  List<Widget> _footerButtons(
-    BuildContext context,
-    bool canAct,
-    bool expand,
-  ) {
+  List<Widget> _footerButtons(BuildContext context, bool canAct, bool expand) {
     final l = context.l10n;
     if (_step == _ReviewStep.overview) {
       return [
@@ -1921,6 +1792,23 @@ class _NodeReviewIncomingContentState extends State<NodeReviewIncomingContent> {
       directory: widget.directoryByWallet,
     );
     final tpl = nodeResolveTemplate(a, widget.templatesByHash);
+    final signing = _signing;
+    if (signing != null) {
+      final session = NodeScope.of(context).session;
+      return SignSummarySheet.step(
+        data: signing.data,
+        wallet: session.wallet,
+        signer: session.address,
+        what: nodeDecisionLabel(context, _busy),
+        summary: [
+          (l.embassyAgrCounterparty, proposerName),
+          (l.embassyAgrTemplate, nodeAgreementTemplateTitle(a, tpl)),
+        ],
+        onSigned: signing.result.complete,
+        onBack: () => signing.result.complete(null),
+        onClose: widget.onClose,
+      );
+    }
     final templateHashOk =
         tpl != null ? tpl.hashVerified : a.templateHash.isNotEmpty;
     final policy = nodeConditionsPolicyParts(context, a.conditions);

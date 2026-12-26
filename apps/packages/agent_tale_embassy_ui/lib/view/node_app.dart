@@ -20,9 +20,10 @@ import 'screen/node/node_dungeon_master_screen.dart';
 import 'screen/node/node_inbound_detail_screen.dart';
 import 'screen/node/node_login_screen.dart';
 import 'screen/node/node_lore_screen.dart';
-import 'screen/node/node_officers_screen.dart';
 import 'screen/node/node_policies_screen.dart';
+import 'screen/node/node_profile_screen.dart';
 import 'screen/node/node_propose_screen.dart';
+import 'screen/node/node_remote_job_screen.dart';
 import 'screen/node/node_run_detail_screen.dart';
 import 'screen/node/node_runs_screen.dart';
 import 'screen/node/node_settings_screen.dart';
@@ -110,6 +111,10 @@ Widget buildNodeScreen(NodeDestination destination, GoRouterState state) {
         openSendForm: tab == 'send',
       ),
     NodeDestination.run => NodeRunDetailScreen(key: ValueKey(id), id: id),
+    NodeDestination.remoteJob => NodeRemoteJobScreen(
+        key: ValueKey(id),
+        id: int.tryParse(id) ?? 0,
+      ),
     NodeDestination.delivery => NodeDeliveryScreen(
         detailOpen: state.uri.path.contains('/delivery/inbound/'),
         initialTab: state.uri.path.endsWith('/outbox') ||
@@ -130,7 +135,7 @@ Widget buildNodeScreen(NodeDestination destination, GoRouterState state) {
       NodeInboundDetailScreen(key: ValueKey(id), id: id),
     NodeDestination.policies => const NodePoliciesScreen(),
     NodeDestination.settings => NodeSettingsScreen(tab: tab),
-    NodeDestination.officers => const NodeOfficersScreen(),
+    NodeDestination.profile => const NodeProfileScreen(),
   };
 }
 

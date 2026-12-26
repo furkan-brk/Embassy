@@ -1717,10 +1717,9 @@ class _GmCodeBlockState extends State<GmCodeBlock> {
     _timer = Timer(const Duration(seconds: 2), () {
       if (mounted) setState(() => _copied = false);
     });
-    AppSnackBar.show(
+    AppSnackBar.success(
       context,
-      message: context.l10n.gmCodeCopied,
-      icon: LineIconGlyph.check,
+      context.l10n.gmCodeCopied,
     );
   }
 
@@ -1831,10 +1830,9 @@ class _GmMessageCopyButtonState extends State<_GmMessageCopyButton> {
     _resetTimer = Timer(const Duration(seconds: 2), () {
       if (mounted) setState(() => _copied = false);
     });
-    AppSnackBar.show(
+    AppSnackBar.success(
       context,
-      message: context.l10n.gmMessageCopied,
-      icon: LineIconGlyph.check,
+      context.l10n.gmMessageCopied,
     );
   }
 

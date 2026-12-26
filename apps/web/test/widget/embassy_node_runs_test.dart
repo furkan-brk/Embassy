@@ -310,6 +310,183 @@ void main() {
     expect(find.textContaining('The run started'), findsOneWidget);
   });
 
+  testWidgets('bind: follows a dry run that goes on in the background',
+      (t) async {
+    var state = 'running';
+    final requests = await pump(
+        t,
+        SingleChildScrollView(
+          child: NodeBindPanel(
+            agreement: NodeAgreement.fromJson({
+              'agreement_id': _agreementId,
+              'local_role': 'provider',
+              'conditions': {
+                'requiredTools': ['get_stock'],
+              },
+            }),
+          ),
+        ), (r) async {
+      switch (r.url.path) {
+        case '/api/v1/mcp/tools':
+          return j({
+            'tools': [
+              {'id': '1', 'name': 'get_stock', 'agent_enabled': true},
+            ],
+          });
+        case '/api/v1/agreements/$_agreementId/assignments':
+          return j({
+            ...bind(enabled: false),
+            'dryRun': run('dry-1', state: 'running'),
+          });
+        case '/api/v1/runs/dry-1':
+          return j(run('dry-1', state: state));
+      }
+      return j({}, 404);
+    });
+    await t.tap(find.text('Bind and dry run'));
+    await frames(t);
+    expect((jsonDecode(requests.last.body) as Map)['background'], isTrue);
+    expect(find.textContaining('dry run is in progress'), findsOneWidget);
+    expect(find.text('Watch'), findsOneWidget);
+    await t.pump(const Duration(seconds: 3));
+    await frames(t);
+    expect(find.textContaining('dry run is in progress'), findsOneWidget);
+    state = 'dry_run';
+    await t.pump(const Duration(seconds: 3));
+    await frames(t);
+    expect(find.textContaining('Real runs are enabled'), findsOneWidget);
+  });
+
+  group('an assignment says what comes next', () {
+    Map<String, Object?> asn({
+      int id = 7,
+      bool enabled = false,
+      bool local = true,
+    }) =>
+        {
+          'id': id,
+          'agent_title': 'Stock agent',
+          'enabled': enabled,
+          'local': local,
+          'agreement_id': _agreementId,
+          'max_turns': 5,
+        };
+    Map<String, Object?> dry(String state, {String error = ''}) => {
+          ...run('dry-1', state: state),
+          'dryRun': true,
+          if (state == 'failed') 'failureReason': 'model_error',
+          'lastError': error,
+        };
+
+    Future<List<http.Request>> show(
+      WidgetTester t,
+      List<Map<String, Object?>> assignments, [
+      List<Map<String, Object?>> runs = const [],
+      http.Response? answer,
+    ]) =>
+        pump(t, const NodeRunsScreen(), (r) async {
+          if (r.method != 'GET') return answer ?? j({});
+          return switch (r.url.path) {
+            '/api/v1/assignments' => j({'assignments': assignments}),
+            '/api/v1/runs' => j({'runs': runs}),
+            _ => j({'jobs': <Object>[]}),
+          };
+        });
+
+    testWidgets('no dry run yet: starts one without asking', (t) async {
+      final requests = await show(t, [asn()]);
+      expect(find.text('Dry run needed'), findsOneWidget);
+      expect(find.text('Run now'), findsNothing);
+      await t.tap(find.text('Start dry run'));
+      await frames(t);
+      final sent = requests.singleWhere((r) => r.method == 'POST');
+      expect(jsonDecode(sent.body), {'mode': 'dry_run', 'background': true});
+    });
+
+    testWidgets('dry run going: watch it', (t) async {
+      await show(t, [asn()], [dry('running')]);
+      expect(find.text('Dry run in progress'), findsOneWidget);
+      expect(find.byType(NodeElapsed), findsOneWidget);
+      expect(find.widgetWithText(SecondaryButton, 'Watch'), findsOneWidget);
+      expect(find.text('Start dry run'), findsNothing);
+      await t.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('dry run failed: the real reason and another try', (t) async {
+      await show(
+        t,
+        [asn()],
+        [dry('failed', error: 'cudaMalloc failed: out of memory')],
+      );
+      expect(find.text('Dry run failed'), findsOneWidget);
+      expect(find.textContaining('did not fit in memory'), findsNWidgets(2));
+      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('See the error'), findsOneWidget);
+      // A dry run is not a lost report.
+      expect(find.text('1 record'), findsOneWidget);
+    });
+
+    testWidgets('ready, and turned off on the platform', (t) async {
+      await show(t, [asn(enabled: true)], [dry('dry_run')]);
+      expect(find.text('Ready'), findsOneWidget);
+      expect(find.text('Run now'), findsOneWidget);
+      expect(find.text('Passed'), findsOneWidget);
+
+      await t.pumpWidget(const SizedBox());
+      await show(t, [asn(local: false)]);
+      expect(find.text('Off'), findsOneWidget);
+      expect(find.text('Run now'), findsNothing);
+      expect(find.text('Start dry run'), findsNothing);
+      await t.tap(find.text('Details'));
+      await t.pumpAndSettle();
+      expect(find.text('Remove assignment'), findsNothing);
+    });
+
+    testWidgets('same name: ids tell them apart; one can be removed',
+        (t) async {
+      final requests = await show(
+        t,
+        [asn(), asn(id: 8, enabled: true)],
+        [dry('failed')],
+      );
+      expect(find.textContaining('Last dry run'), findsOneWidget);
+      expect(find.textContaining('Assignment 8'), findsOneWidget);
+      await t.tap(find.text('Details').first);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Remove assignment'));
+      await t.pumpAndSettle();
+      expect(requests.where((r) => r.method == 'DELETE'), isEmpty);
+      await t.tap(find.text('Remove'));
+      await t.pumpAndSettle();
+      expect(
+        requests.singleWhere((r) => r.method == 'DELETE').url.path,
+        '/api/v1/assignments/7',
+      );
+      expect(find.text('Assignment removed'), findsOneWidget);
+      await t.pump(const Duration(seconds: 5));
+      await t.pumpAndSettle();
+    });
+
+    testWidgets('a refused removal says so', (t) async {
+      await show(t, [asn()], const [], j({'code': 'CONFLICT'}, 409));
+      await t.tap(find.text('Details'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Remove assignment'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Remove'));
+      await t.pumpAndSettle();
+      expect(find.byType(EmbassyErrorNote), findsOneWidget);
+      expect(find.text('Assignment removed'), findsNothing);
+    });
+
+    testWidgets('rows fit a phone', (t) async {
+      await show(t, [asn(), asn(id: 8)], [dry('failed')]);
+      t.view.physicalSize = const Size(375, 900);
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+    });
+  });
+
   testWidgets('runs list newest first; detail shows the trace', (t) async {
     await pump(t, const NodeRunsScreen(assignment: 7), (r) async {
       if (r.url.path == '/api/v1/assignments') return j({'assignments': []});
@@ -476,6 +653,34 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('a dry run shows its report to an Officer', (t) async {
+    const summary = '{"sku":"SKU-403","onerilen":70}';
+    var asked = false;
+    await pump(
+      t,
+      const NodeRunDetailScreen(id: 'dry-1'),
+      (r) async {
+        final full = r.url.path == '/api/v1/approvals/dry-1';
+        asked = asked || full;
+        return j(
+          run('dry-1', state: 'dry_run')
+            ..['lastError'] = 'repaired output on retry 1'
+            ..['format'] = 'json'
+            ..['summary'] = full ? summary : '',
+        );
+      },
+      roles: {NodeRole.officer},
+      locale: const Locale('tr'),
+    );
+    expect(asked, isTrue);
+    expect(
+      find.textContaining(RegExp('deneme raporu', caseSensitive: false)),
+      findsOneWidget,
+    );
+    expect(find.text('Onerilen'), findsOneWidget);
+    expect(find.textContaining('repaired output'), findsNothing);
+  });
+
   test('runs route reads the assignment filter', () {
     expect(isRunEvent(const NodeEvent(id: '1', type: 'run.finished')), isTrue);
     expect(
@@ -527,8 +732,11 @@ void main() {
         .map((i) => i.id)
         .toList();
     expect(ids(), ['job-5', '0x1111aaaa']);
-    expect(find.text('Local agent'), findsWidgets);
-    expect(find.text('Remote tool'), findsWidgets);
+    // The kind and why it failed; ids and call counts are on the job's page.
+    expect(find.text('Report'), findsOneWidget);
+    expect(find.text('Remote job'), findsOneWidget);
+    expect(find.textContaining('tool calls'), findsNothing);
+    expect(find.text('1 failed · 2 records'), findsOneWidget);
 
     expect(find.byType(AppDropdown<String>), findsNothing);
     await t.tap(find.text('Filter'));
@@ -538,7 +746,7 @@ void main() {
     await t.tap(
       find.descendant(
         of: find.byType(MenuItemButton),
-        matching: find.text('Remote tool'),
+        matching: find.text('Remote job'),
       ),
     );
     await t.pumpAndSettle();

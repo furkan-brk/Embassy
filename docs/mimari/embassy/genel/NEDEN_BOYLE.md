@@ -11,7 +11,9 @@ Sunumda sorulabilecek tasarım soruları ve kısa cevapları. Üç sayfa: Araçl
 
 ## İşler
 
-- **"Şimdi çalıştır" neden satırda?** Hangi görevi başlatacaksa onun yanında durur.
+- **Satırda neden tek ana düğme var?** Görevin sıradaki adımını gösterir: Denemeyi başlat, İzle, Yeniden dene veya Şimdi çalıştır.
+- **Neden önce deneme?** Ajan, aracı ve modeli gerçek rapor göndermeden önce bir kez sınanır. Deneme raporu kimseye gitmez, bu yüzden onay da sorulmaz.
+- **Görev neden silinebiliyor?** Denemesi geçmiş bir görev varken aynı anlaşma yeniden bağlanırsa ikinci görev açılır. Yalnız bu düğümde bağlanan görev silinir. Süren çalıştırması veya onay bekleyen raporu varsa silinmez. Geçmişi ve denetim kaydı kalır.
 - **Zamanlama neden 11.00?** Sunucu `0 8 * * *` ifadesini UTC'ye göre işletir; Türkiye'de 11.00 eder. Ekran izleyenin yerel saatini yazar. Cümleye çevrilemeyen ifadeler "UTC" notuyla ham kalır.
 - **İstem ve sınırlar neden kapalı?** Her gün değişmezler. Dondurulmuş istem, izinli araçlar ve tur sınırı **Ayrıntılar** altında.
 - **Talep eden düğümde neden Görevler yok?** O düğüm rapor üretmez, ister. Çalıştırma sağlayan düğümde olur, sonuç Teslimat'a gelir.

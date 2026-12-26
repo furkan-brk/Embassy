@@ -215,8 +215,10 @@ func (p *embassyExecutionPort) TriggerAssignment(ctx context.Context, actor, ass
 		if p.binder == nil {
 			return nil, NewCatalogError(ErrCodeServiceUnavailable, "dry run unavailable")
 		}
-		// The dry run is synchronous: binding waits for its verdict.
-		return p.dryRun(ctx, id)
+		// Older panels wait for the verdict; "background" answers once the
+		// dry run has started.
+		background, _ := req["background"].(bool)
+		return p.dryRun(ctx, id, background)
 	}
 	assignments, err := p.store.LoadAssignments()
 	if err != nil {

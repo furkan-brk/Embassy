@@ -210,7 +210,7 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
           ];
         }
       } catch (e) {
-        debugPrint('_fetchLoreBases (mock): $e');
+        SnackBarService.log('_fetchLoreBases (mock): $e');
         return const [];
       }
     }
@@ -229,7 +229,7 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
             .toList();
       }
     } catch (e) {
-      debugPrint('_fetchLoreBases: $e');
+      SnackBarService.log('_fetchLoreBases: $e');
     }
     return const [];
   }

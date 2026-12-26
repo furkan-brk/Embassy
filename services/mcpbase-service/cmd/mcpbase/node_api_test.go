@@ -296,6 +296,10 @@ func TestDashboardExecutionModes(t *testing.T) {
 				}
 			}
 			if mode == "requester" {
+				rec := get(t, h, "/api/v1/approvals?page=1&size=20&status=approved", token)
+				if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"items":[]`) {
+					t.Fatalf("requester approvals = %d %s", rec.Code, rec.Body)
+				}
 				if rec := get(t, h, "/api/v1/runs?assignment=bad", token); rec.Code != http.StatusBadRequest {
 					t.Fatalf("invalid filter = %d", rec.Code)
 				}

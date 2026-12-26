@@ -22,12 +22,12 @@ Embassy v2 kimlik modelinde üç ayrı anahtar bulunur:
    - Kurtarma ifadesi (BIP-39 12/24 kelime) dijital ekran görüntüsü / bulut notu olmadan iki ayrı fiziksel kasada (ör. kurum kasası + yetkili yönetici kasası) metal/kağıt ortamda saklanır.
    - Yedek doğrulaması: ilk düğüm kaydından (`RegisterNode`) **önce**, ikinci bir çevrimdışı cihazda adres türetimi yapılarak `ownerAddr` eşleşmesi doğrulanır.
 4. **Ağ hazırlığı (gas gerekmez)**:
-   - Owner ve Officer cüzdanlarında MON bakiyesi gerekmez; yalnızca EIP-712 domain zinciriyle eşleşmek için **Monad Testnet (Chain ID `10143`)** ağı eklenir (Kurulum / Giriş / `/officers` ekranlarındaki *"Monad Testnet'i cüzdana ekle"* düğmesiyle tek tıkla eklenebilir).
+   - Owner ve Officer cüzdanlarında MON bakiyesi gerekmez; yalnızca EIP-712 domain zinciriyle eşleşmek için **Monad Testnet (Chain ID `10143`)** ağı eklenir (Kurulum, Giriş ve Ayarlar → Yetkiler ekranlarındaki *"Monad Testnet'i cüzdana ekle"* düğmesiyle tek tıkla eklenebilir).
 
 ## 3. Rutin Officer Ekleme / Çıkarma (İki Kişilik Akış)
 
-1. **Admin (Operator)** `/officers` ekranından aday Officer cüzdanını girer ve **Officer öner** (veya mevcut aktif Officer satırında **Çıkarmayı öner**) aksiyonunu çalıştırır. Öneri düğümde `awaiting_owner_sig` durumunda bekler ve `OFFICER_CHANGE_PROPOSED` denetim kaydı yazılır.
-2. **Owner** kendi cüzdanıyla düğüme bağlanıp `/officers` ekranında bekleyen öneride **İncele ve imzala (Owner)** düğmesine basar.
+1. **Admin (Operator)** Ayarlar → Yetkiler (`/settings?tab=roles`) bölümünden aday Officer cüzdanını girer ve **Officer öner** (veya mevcut aktif Officer satırında **Çıkarmayı öner**) aksiyonunu çalıştırır. Öneri düğümde `awaiting_owner_sig` durumunda bekler ve `OFFICER_CHANGE_PROPOSED` denetim kaydı yazılır.
+2. **Owner** kendi cüzdanıyla düğüme bağlanıp Ayarlar → Yetkiler bölümünde bekleyen öneride **İncele ve imzala (Owner)** düğmesine basar.
 3. İmza öncesi özet penceresinde **Kim (Owner) · Ne (Officer ekle/çıkar + adres) · Hedef düğüm** ile cihazda yeniden hesaplanan EIP-712 özeti (`Digest matches the node`) doğrulanır ve `eth_signTypedData_v4` ile imzalanır.
 4. Düğüm Operatör cüzdanı `EmbassyRegistry.setOfficer(...)` işlemini zincire gönderir (`OFFICER_CHANGE_SUBMITTED`, durum `pending_chain`). Kesinleşmiş blokta `OfficerSet` olayı işlendiğinde yeni rol aktifleşir.
 
@@ -35,7 +35,7 @@ Embassy v2 kimlik modelinde üç ayrı anahtar bulunur:
 
 Operator anahtarının sızdığından veya düğüm sunucusunun ele geçirildiğinden şüphelenildiğinde:
 
-1. **Owner**, `/officers` ekranındaki **Acil durum — Düğümü dondur** bölümünde çift onay (`FREEZE`) verip `FreezeNode(node, nonce, deadline)` EIP-712 mesajını imzalar.
+1. **Owner**, Ayarlar → Yetkiler bölümündeki **Acil durum — Düğümü dondur** bölümünde çift onay (`FREEZE`) verip `FreezeNode(node, nonce, deadline)` EIP-712 mesajını imzalar.
    - Düğüm sunucusu çevrimdışı veya düşmanca ise Owner'ın `FreezeNode` imzası herhangi bir güvenilir üçüncü taraf (ör. bir eş düğüm veya ayrı bir CLI) tarafından `EmbassyRegistry.freezeNode(node, deadline, ownerSig)` ile zincire iletilebilir (ADR-K01 §2.4).
 2. `NodeFrozen` olayı kesinleştiğinde eski düğüm kalıcı olarak pasifleşir (`active = false`, `frozen = true`); yeni anlaşma, rapor sabitleme ve teslimat kabul edilmez.
 3. **Kurtarma (ADR-K01 §2.5)**:

@@ -1,5 +1,6 @@
 // Node agreements (F-UI-07..11): hashes checked on this device agree with
 // the Go node, the propose review checks, and the signed Officer decision.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:agent_tale_core/agent_tale_core.dart';
@@ -93,6 +94,10 @@ NodeDraft draftFrom(Map<String, dynamic> td) => NodeDraft.fromJson({
     });
 
 class _Wallet implements NodeWallet {
+  _Wallet([this.answer]);
+
+  /// Replaces the immediate signature, e.g. to refuse or to keep waiting.
+  final Future<String?> Function()? answer;
   String? signed;
   @override
   Future<String?> connect() async =>
@@ -102,7 +107,7 @@ class _Wallet implements NodeWallet {
   @override
   Future<String?> signTypedData(String json, {String? signer}) async {
     signed = json;
-    return '0xofficersig';
+    return answer == null ? '0xofficersig' : answer!();
   }
 
   @override
@@ -213,6 +218,9 @@ void main() {
       expect([p.canAccept, p.canReject, p.canWithdraw], [true, true, false]);
       final active = NodeAgreement.fromJson(agreementJson(status: 'active'));
       expect([active.canAccept, active.canRequestCancel], [false, true]);
+      final held =
+          NodeAgreement.fromJson({...agreementJson(), 'suspended': true});
+      expect([held.canAccept, held.canReject], [false, true]);
     });
 
     test('directory entries read the nested node record', () {
@@ -526,7 +534,7 @@ void main() {
       );
     });
 
-    test('explorer URL, ISO date parser, and live termsHash preview', () {
+    test('explorer URL, and ISO date parser', () {
       expect(
         monadExplorerTxUrl('0x5e3c7c42'),
         '$kMonadExplorerBaseUrl/tx/0x5e3c7c42',
@@ -545,30 +553,6 @@ void main() {
       expect(nodeValidUntilDay(end), DateTime(2027, 1, 24));
       expect(formatNodeIsoDate(nodeValidUntilDay(end)), '2027-01-24');
       expect(nodeValidUntilDay(null), isNull);
-
-      final h1 = computeDraftTermsHashPreview(
-        requester: '0x1111111111111111111111111111111111111111',
-        provider: '0x2222222222222222222222222222222222222222',
-        templateHash:
-            '0x35178276f234c68dd4a045a9595a931562969bc80cad206d3637b421da80ba68',
-        validUntil: 1797592000,
-        maxRuns: 8,
-        schedule: '0 6 * * 1',
-        conditions: const NodeConditions(),
-      );
-      final h2 = computeDraftTermsHashPreview(
-        requester: '0x1111111111111111111111111111111111111111',
-        provider: '0x2222222222222222222222222222222222222222',
-        templateHash:
-            '0x35178276f234c68dd4a045a9595a931562969bc80cad206d3637b421da80ba68',
-        validUntil: 1797592000,
-        maxRuns: 12,
-        schedule: '0 6 * * 1',
-        conditions: const NodeConditions(),
-      );
-      expect(h1, startsWith('0x'));
-      expect(h1.length, 66);
-      expect(h1, isNot(equals(h2)));
     });
   });
 
@@ -579,6 +563,7 @@ void main() {
     MockClient buildRichClient({
       List<http.Request>? recorded,
       bool mismatchIncoming = false,
+      bool refuseSigned = false,
     }) {
       return MockClient((req) async {
         recorded?.add(req);
@@ -752,6 +737,14 @@ void main() {
               'typed_data': td,
             });
           }
+          if (refuseSigned) {
+            return http.Response(
+              jsonEncode({
+                'error': {'code': 'AGREEMENT_STATE', 'message': 'changed'},
+              }),
+              409,
+            );
+          }
           return j({
             ...agreementJson(status: 'active'),
             'agreement_id': _agreementId,
@@ -879,6 +872,37 @@ void main() {
               .maxScrollExtent;
         }
 
+        // The step bar alone names the step, and marks it for screen readers.
+        void expectStep(String label) {
+          expect(find.textContaining('STEP '), findsNothing);
+          expect(
+            find.ancestor(
+              of: find.text(label),
+              matching: find.byWidgetPredicate(
+                (w) => w is Semantics && w.properties.selected == true,
+              ),
+            ),
+            findsOneWidget,
+          );
+          // Closing is the header's X; the footer has no second way out.
+          expect(find.byTooltip('Close'), findsOneWidget);
+          expect(
+            find.descendant(
+              of: find.byType(NodeProposeWizardContent),
+              matching: find.text('Cancel'),
+            ),
+            findsNothing,
+          );
+          // Hashes stay behind Technical details.
+          expect(
+            find.descendant(
+              of: find.byType(NodeProposeWizardContent),
+              matching: find.textContaining('Hash'),
+            ),
+            findsNothing,
+          );
+        }
+
         // Step buttons say where they lead; they carry no arrow.
         void expectNoIcon(String label) => expect(
               t
@@ -891,7 +915,7 @@ void main() {
 
         final initialBarriers = find.byType(ModalBarrier).evaluate().length;
         expect(find.text('Propose a report agreement'), findsOneWidget);
-        expect(find.text('STEP 1 OF 4 · TEMPLATE'), findsOneWidget);
+        expectStep('Template');
         final step1Size = t.getSize(find.byType(NodeProposeWizardContent));
         expect(
           bodyMaxScroll(),
@@ -902,9 +926,8 @@ void main() {
         expectNoIcon('Continue to terms');
         await t.tap(find.text('Continue to terms'));
         await t.pumpAndSettle();
-        expect(find.text('STEP 2 OF 4 · TERMS'), findsOneWidget);
+        expectStep('Terms');
         expect(find.text('EGRESS PROTECTION'), findsOneWidget);
-        expect(find.text('termsHash · computed'), findsOneWidget);
         expect(t.getSize(find.byType(NodeProposeWizardContent)), step1Size);
         expect(
           bodyMaxScroll(),
@@ -926,21 +949,41 @@ void main() {
         expect(r0.height, closeTo(r1.height, 0.5));
         expect(r1.height, closeTo(r2.height, 0.5));
 
-        // Advanced egress fields pin their labels onto the border frame.
-        await t.tap(find.text('Advanced egress limits'));
+        // The protections share the fields' left edge, one under the other.
+        final boxes = find.byType(Checkbox);
+        expect(boxes, findsNWidgets(3));
+        for (var i = 0; i < 3; i++) {
+          final box = t.getRect(boxes.at(i));
+          expect(box.center.dx - Checkbox.width / 2, closeTo(r0.left, 0.5));
+        }
+
+        // The limits are a section of their own, closed at first.
+        final limits = find.byWidgetPredicate(
+          (w) =>
+              w is AppIconButton &&
+              w.tooltip.contains('Advanced egress limits'),
+        );
+        expect(t.getRect(limits).right, closeTo(r2.right, 0.5));
+        await t.tap(limits);
         await t.pumpAndSettle();
         final allStep2Fields = find.descendant(
           of: find.byType(NodeProposeWizardContent),
           matching: find.byType(AppTextField),
         );
         expect(allStep2Fields, findsNWidgets(7));
-        for (var i = 3; i < 7; i++) {
-          expect(
-            t.widget<AppTextField>(allStep2Fields.at(i)).floatingLabelBehavior,
-            FloatingLabelBehavior.always,
-          );
+        expect(find.byType(Checkbox), findsNWidgets(4));
+        final limitFields = [
+          for (var i = 3; i < 7; i++) t.getRect(allStep2Fields.at(i)),
+        ];
+        for (final i in [0, 2]) {
+          expect(limitFields[i].left, closeTo(r0.left, 0.5));
+          expect(limitFields[i + 1].right, closeTo(r2.right, 0.5));
+          expect(limitFields[i].top, closeTo(limitFields[i + 1].top, 0.5));
+          expect(limitFields[i].width, closeTo(limitFields[i + 1].width, 0.5));
         }
-        await t.tap(find.text('Advanced egress limits'));
+        await t.enterText(allStep2Fields.at(4), '7');
+        await t.ensureVisible(limits);
+        await t.tap(limits);
         await t.pumpAndSettle();
 
         // Edit Maximum runs and verify value is preserved across Back → Next.
@@ -951,7 +994,7 @@ void main() {
 
         await t.tap(find.text('Back'));
         await t.pumpAndSettle();
-        expect(find.text('STEP 1 OF 4 · TEMPLATE'), findsOneWidget);
+        expectStep('Template');
 
         await t.tap(find.text('Continue to terms'));
         await t.pumpAndSettle();
@@ -961,7 +1004,7 @@ void main() {
         expectNoIcon('Continue to review');
         await t.tap(find.text('Continue to review'));
         await t.pumpAndSettle();
-        expect(find.text('STEP 3 OF 4 · REVIEW'), findsOneWidget);
+        expectStep('Review');
         expect(find.text('2030-01-24'), findsOneWidget);
         expect(
           find.text('The terms hash is the hash of these terms'),
@@ -983,7 +1026,7 @@ void main() {
           initialBarriers,
         );
         expect(find.byType(SignSummarySheet), findsNothing);
-        expect(find.text('STEP 4 OF 4 · SIGN'), findsOneWidget);
+        expectStep('Sign');
         expect(find.text('Digest matches the node'), findsOneWidget);
         expect(find.text('2030-01-24'), findsOneWidget);
         expect(t.getSize(find.byType(NodeProposeWizardContent)), step1Size);
@@ -1006,10 +1049,10 @@ void main() {
         // Back from Step 4 returns cleanly to Step 3 without losing draft.
         await t.tap(find.text('Back'));
         await t.pumpAndSettle();
-        expect(find.text('STEP 3 OF 4 · REVIEW'), findsOneWidget);
+        expectStep('Review');
         await t.tap(find.text('Continue to signing'));
         await frames(t);
-        expect(find.text('STEP 4 OF 4 · SIGN'), findsOneWidget);
+        expectStep('Sign');
 
         final signWallet = find.text('Sign and propose');
         expect(signWallet, findsOneWidget);
@@ -1191,6 +1234,9 @@ void main() {
       double textScale = 1,
       Locale locale = const Locale('en'),
       List<http.Request>? recorded,
+      NodeWallet? wallet,
+      bool refuseSigned = false,
+      Map<String, NodePeer> peers = const {},
     }) async {
       // The test font is far wider than the panel's own.
       await (FontLoader('packages/agent_tale_embassy_ui/Hanken')
@@ -1205,9 +1251,12 @@ void main() {
       addTearDown(t.view.reset);
       final api = NodeApi(
         baseUrl: 'https://node.test',
-        client: buildRichClient(recorded: recorded),
+        client: buildRichClient(
+          recorded: recorded,
+          refuseSigned: refuseSigned,
+        ),
       )..token = 'tok';
-      final session = NodeSession(api: api, wallet: _Wallet())
+      final session = NodeSession(api: api, wallet: wallet ?? _Wallet())
         ..roles = {NodeRole.officer}
         ..address = '0x9999999999999999999999999999999999999999';
       final events = NodeEventStream(
@@ -1236,6 +1285,7 @@ void main() {
                   builder: (context) => TextButton(
                     onPressed: () => showNodeReviewIncomingDialog(
                       context,
+                      peersByWallet: peers,
                       agreement: NodeAgreement.fromJson({
                         ...agreementJson(),
                         'agreement_id': _agreementId,
@@ -1337,6 +1387,177 @@ void main() {
       expect(body['decision'], 'reject');
       expect(body['reason'], 'wrong template');
       expect(body['officer_sig'], isNotNull);
+    });
+
+    void expectSignStep({required bool open}) {
+      // The signature is a step of the review dialog, never a second dialog.
+      expect(find.byType(NodeModalDialog), findsNothing);
+      expect(find.byType(NodeReviewIncomingContent), findsOneWidget);
+      expect(
+        find.byType(SignSummarySheet),
+        open ? findsOneWidget : findsNothing,
+      );
+    }
+
+    for (final (lang, width, scale) in [
+      ('en', 1440.0, 1.0),
+      ('tr', 1440.0, 1.0),
+      ('en', 375.0, 1.0),
+      ('tr', 375.0, 1.0),
+      ('tr', 375.0, 2.0),
+    ]) {
+      testWidgets(
+          'every decision signs in the same dialog ($lang, $width px, x$scale)',
+          (t) async {
+        final l = lookupAppLocalizations(Locale(lang));
+        for (final decision in ['accept', 'reject', 'change_request']) {
+          final sent = <http.Request>[];
+          await t.pumpWidget(const SizedBox());
+          await pumpReview(
+            t,
+            width: width,
+            textScale: scale,
+            locale: Locale(lang),
+            recorded: sent,
+          );
+          final frame = t.getRect(find.byType(NodeReviewIncomingContent));
+          if (decision == 'accept') {
+            await t.tap(find.text(l.embassyReviewSignAccept));
+          } else if (decision == 'reject') {
+            await t.tap(find.text(l.embassyAgrReject));
+            await t.pumpAndSettle();
+            await t.tap(
+              find.widgetWithText(DestructiveButton, l.embassyAgrReject),
+            );
+          } else {
+            await t.tap(find.text(l.embassyAgrChange));
+            await t.pumpAndSettle();
+            await t.tap(find.text(l.embassyReviewSendChange));
+          }
+          await t.pumpAndSettle();
+
+          expectSignStep(open: true);
+          expect(find.text(l.embassySignTitle), findsOneWidget);
+          expect(find.text(l.embassyReviewTitle), findsNothing);
+          final signing = t.getRect(find.byType(NodeReviewIncomingContent));
+          expect([signing.left, signing.width], [frame.left, frame.width]);
+          final sign = t.getRect(
+            find.widgetWithText(FilledButton, l.embassySignCta),
+          );
+          final back = t.getRect(
+            find.widgetWithText(OutlinedButton, l.embassyProposeBack),
+          );
+          if (width < 480) {
+            expect(sign.bottom, lessThan(back.top));
+            expect(sign.width, back.width);
+          } else {
+            expect(sign.top, back.top);
+            expect([back.left, sign.right], [signing.left, signing.right]);
+          }
+          expect(t.takeException(), isNull);
+
+          await t.tap(find.text(l.embassySignCta));
+          await t.pumpAndSettle();
+          expect(find.byType(NodeReviewIncomingContent), findsNothing);
+          final body = jsonDecode(sent.last.body) as Map<String, dynamic>;
+          expect(body['officer_sig'], '0xofficersig');
+        }
+      });
+    }
+
+    testWidgets('going back from the signature keeps the typed fields',
+        (t) async {
+      final sent = <http.Request>[];
+      await pumpReview(t, width: 1440, recorded: sent);
+      await t.tap(find.text('Reject'));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(EditableText), 'wrong template');
+      await t.tap(find.widgetWithText(DestructiveButton, 'Reject'));
+      await t.pumpAndSettle();
+      expectSignStep(open: true);
+
+      await t.tap(find.text('Back'));
+      await t.pumpAndSettle();
+      expectSignStep(open: false);
+      expect(find.text('wrong template'), findsOneWidget);
+      // Only the challenge was asked for; the button works again.
+      expect(sent.where((r) => r.method == 'POST'), hasLength(1));
+      await t.tap(find.widgetWithText(DestructiveButton, 'Reject'));
+      await t.pumpAndSettle();
+      expectSignStep(open: true);
+    });
+
+    testWidgets(
+        'a refused wallet stays on the signature, a refused node goes '
+        'back to the decision', (t) async {
+      final wallet = _Wallet(() async => null);
+      final sent = <http.Request>[];
+      await pumpReview(t, width: 1440, wallet: wallet, recorded: sent);
+      await t.tap(find.text('Sign and accept'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Sign with wallet'));
+      await t.pumpAndSettle();
+      expectSignStep(open: true);
+      expect(find.byType(EmbassyErrorNote), findsOneWidget);
+      expect(sent.where((r) => r.method == 'POST'), hasLength(1));
+
+      await t.pumpWidget(const SizedBox());
+      await pumpReview(t, width: 1440, refuseSigned: true);
+      await t.tap(find.text('Sign and accept'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Sign with wallet'));
+      await t.pumpAndSettle();
+      expectSignStep(open: false);
+      expect(find.byType(EmbassyErrorNote), findsOneWidget);
+      expect(find.text('Sign and accept'), findsOneWidget);
+    });
+
+    testWidgets('the dialog cannot be dismissed while the wallet is asked',
+        (t) async {
+      final answer = Completer<String?>();
+      final sent = <http.Request>[];
+      await pumpReview(
+        t,
+        width: 1440,
+        wallet: _Wallet(() => answer.future),
+        recorded: sent,
+      );
+      await t.tap(find.text('Sign and accept'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Sign with wallet'));
+      await frames(t);
+      await t.tapAt(const Offset(5, 5));
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await frames(t);
+      expectSignStep(open: true);
+
+      // Once the wallet has refused, a click outside closes it unsent.
+      answer.complete(null);
+      await t.pumpAndSettle();
+      await t.tapAt(const Offset(5, 5));
+      await t.pumpAndSettle();
+      expect(find.byType(NodeReviewIncomingContent), findsNothing);
+      expect(sent.where((r) => r.method == 'POST'), hasLength(1));
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('the signature names the counterparty like the review does',
+        (t) async {
+      await pumpReview(
+        t,
+        width: 1440,
+        peers: {
+          '0x1111111111111111111111111111111111111111': NodePeer.fromJson({
+            'wallet': '0x1111111111111111111111111111111111111111',
+            'display_name': 'NovaRetail Inc.',
+            'trust_state': 'trusted',
+          }),
+        },
+      );
+      expect(find.text('NovaRetail Inc.'), findsOneWidget);
+      await t.tap(find.text('Sign and accept'));
+      await t.pumpAndSettle();
+      expect(find.text('NovaRetail Inc.'), findsOneWidget);
     });
 
     for (final edited in [false, true]) {

@@ -180,7 +180,7 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
                       isLoading: _busy == d,
                       onPressed: _busy.isEmpty ? () => _decide(d) : null,
                     ),
-                if (a.isProvider && a.chainProposed)
+                if (a.isProvider && a.chainProposed && !a.suspended)
                   TextLinkButton(
                     label: l.embassyAgrReviewDecide,
                     onPressed: _busy.isEmpty

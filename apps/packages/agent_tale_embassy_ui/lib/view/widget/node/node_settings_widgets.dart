@@ -7,12 +7,8 @@ import 'package:flutter/material.dart';
 import '../../../model/node/node_models.dart';
 import '../../../model/node/node_settings_models.dart';
 import 'embassy_error_note.dart';
-import 'node_design.dart';
 import 'node_settings_rows.dart';
 import 'node_tool_widgets.dart';
-
-/// Canonical route for F-UI-20 (Owner & Officer management).
-const kNodeOfficersRoute = '/officers';
 
 String nodeLlmProviderLabel(BuildContext context, String provider) {
   final l = context.l10n;
@@ -155,128 +151,5 @@ class NodeSettingsLlmTestBanner extends StatelessWidget {
         ),
     };
     return NodeSettingNote(text, color: color);
-  }
-}
-
-/// Single finalized Officer row displayed inside Settings and `/officers`.
-class NodeOfficerRow extends StatelessWidget {
-  const NodeOfficerRow({super.key, required this.officer});
-
-  final NodeOfficerEntry officer;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    final c = context.colors;
-    return ListRow(
-      adaptiveTrailing: true,
-      trailing: NodeStatusLabel(
-        label: officer.active
-            ? l.embassySettingsOfficerActive
-            : l.embassySettingsOfficerRevoked,
-        color: officer.active ? c.success : c.textM,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SelectableText(
-            officer.wallet,
-            style: context.type.monoSmall.copyWith(color: c.textH),
-          ),
-          if (officer.blockNumber > 0) ...[
-            const Gap(AppSpacing.x2),
-            Text(
-              l.embassySettingsOfficerBlock(officer.blockNumber),
-              style: context.type.small,
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// Officer roles section in Settings with a direct link to F-UI-20 (`/officers`).
-class NodeOfficersPreviewSection extends StatelessWidget {
-  const NodeOfficersPreviewSection({
-    super.key,
-    required this.officers,
-    required this.identity,
-    required this.onManageOfficers,
-  });
-
-  final NodeResult<List<NodeOfficerEntry>>? officers;
-  final NodeResult<NodeIdentitySummary>? identity;
-  final VoidCallback onManageOfficers;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    final ownerAddr = identity?.data?.ownerAddr ?? '';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(l.embassySettingsOfficersDesc, style: context.type.body),
-        const Gap(AppSpacing.x16),
-        NodeSettingGroup(
-          children: [
-            if (ownerAddr.isNotEmpty)
-              NodeSettingRow(
-                label: l.embassySetupOwner,
-                control: SelectableText(
-                  ownerAddr,
-                  style: context.type.monoSmall.copyWith(
-                    color: context.colors.textH,
-                  ),
-                ),
-              ),
-            _officersBody(context),
-          ],
-        ),
-        const Gap(AppSpacing.x8),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: NodeSettingAction(
-            label: l.embassySettingsManageOfficers,
-            onPressed: onManageOfficers,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _officersBody(BuildContext context) {
-    final l = context.l10n;
-    final res = officers;
-    if (res == null) {
-      return const ModuleStateView(
-        kind: ModuleStateKind.loading,
-        eyebrow: '',
-        skeletonRows: 2,
-      );
-    }
-    if (!res.ok) {
-      if (res.statusCode == 503 || res.error?.code == 'SERVICE_UNAVAILABLE') {
-        return InlineNote(
-          l.embassySettingsOfficersUnavailable,
-          tone: NoteTone.info,
-        );
-      }
-      return EmbassyErrorNote(res.error!);
-    }
-    final list = res.data ?? const <NodeOfficerEntry>[];
-    if (list.isEmpty) {
-      return ModuleStateView(
-        kind: ModuleStateKind.empty,
-        eyebrow: l.embassySettingsSectionOfficers,
-        message: l.embassySettingsOfficersEmpty,
-        showMark: false,
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [for (final entry in list) NodeOfficerRow(officer: entry)],
-    );
   }
 }

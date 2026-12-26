@@ -101,9 +101,18 @@ class NodeNames {
     ].join(' · ');
   }
 
-  /// Whether this node requests, or provides, in any agreement it can read.
-  bool get requests => agreements.values.any((a) => a.isRequester);
-  bool get provides => agreements.values.any((a) => a.isProvider);
+  /// Agreements that still say something about this node's side: a suspended,
+  /// rejected or cancelled one does not.
+  Iterable<NodeAgreement> get _standing => agreements.values.where(
+        (a) =>
+            !a.suspended &&
+            a.effectiveStatus != 'rejected' &&
+            a.effectiveStatus != 'cancelled',
+      );
+
+  /// Whether this node requests, or provides, in any standing agreement.
+  bool get requests => _standing.any((a) => a.isRequester);
+  bool get provides => _standing.any((a) => a.isProvider);
 
   /// This node's side of its agreements; empty before the first one.
   String side(BuildContext context) {

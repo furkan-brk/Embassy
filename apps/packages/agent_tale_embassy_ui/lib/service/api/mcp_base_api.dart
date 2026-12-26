@@ -8,7 +8,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:agent_tale_core/agent_tale_core.dart';
-import 'package:flutter/foundation.dart';
 
 import '../../model/base_assignment_model.dart';
 import '../../model/base_report_model.dart';
@@ -39,9 +38,9 @@ extension McpBaseApi on ApiService {
           jsonDecode(res.body) as Map<String, dynamic>,
         );
       }
-      debugPrint('listMcpBases: HTTP ${res.statusCode}');
+      SnackBarService.log('listMcpBases: HTTP ${res.statusCode}');
     } catch (e) {
-      debugPrint('listMcpBases: $e');
+      SnackBarService.log('listMcpBases: $e');
     }
     return null;
   }
@@ -88,9 +87,12 @@ extension McpBaseApi on ApiService {
           jsonDecode(res.body) as Map<String, dynamic>,
         );
       }
-      debugPrint('createMcpBase: HTTP ${res.statusCode} — ${res.body}');
+      SnackBarService.log(
+        'createMcpBase: HTTP ${res.statusCode}',
+        detail: res.body,
+      );
     } catch (e) {
-      debugPrint('createMcpBase: $e');
+      SnackBarService.log('createMcpBase: $e');
     }
     return null;
   }
@@ -139,9 +141,12 @@ extension McpBaseApi on ApiService {
           jsonDecode(res.body) as Map<String, dynamic>,
         );
       }
-      debugPrint('updateMcpBase: HTTP ${res.statusCode} — ${res.body}');
+      SnackBarService.log(
+        'updateMcpBase: HTTP ${res.statusCode}',
+        detail: res.body,
+      );
     } catch (e) {
-      debugPrint('updateMcpBase: $e');
+      SnackBarService.log('updateMcpBase: $e');
     }
     return null;
   }
@@ -156,9 +161,9 @@ extension McpBaseApi on ApiService {
           .delete(Uri.parse('$_basesUrl/$id'), headers: authHeaders)
           .timeout(const Duration(seconds: 10));
       if (res.statusCode == 200 || res.statusCode == 204) return true;
-      debugPrint('deleteMcpBase: HTTP ${res.statusCode}');
+      SnackBarService.log('deleteMcpBase: HTTP ${res.statusCode}');
     } catch (e) {
-      debugPrint('deleteMcpBase: $e');
+      SnackBarService.log('deleteMcpBase: $e');
     }
     return false;
   }
@@ -178,9 +183,12 @@ extension McpBaseApi on ApiService {
           jsonDecode(res.body) as Map<String, dynamic>,
         );
       }
-      debugPrint('checkMcpBase: HTTP ${res.statusCode} — ${res.body}');
+      SnackBarService.log(
+        'checkMcpBase: HTTP ${res.statusCode}',
+        detail: res.body,
+      );
     } catch (e) {
-      debugPrint('checkMcpBase: $e');
+      SnackBarService.log('checkMcpBase: $e');
     }
     return null;
   }
@@ -206,9 +214,9 @@ extension McpBaseApi on ApiService {
           jsonDecode(res.body) as Map<String, dynamic>,
         );
       }
-      debugPrint('listBaseAssignments: HTTP ${res.statusCode}');
+      SnackBarService.log('listBaseAssignments: HTTP ${res.statusCode}');
     } catch (e) {
-      debugPrint('listBaseAssignments: $e');
+      SnackBarService.log('listBaseAssignments: $e');
     }
     return null;
   }
@@ -272,10 +280,13 @@ extension McpBaseApi on ApiService {
           error: null,
         );
       }
-      debugPrint('createBaseAssignment: HTTP ${res.statusCode} — ${res.body}');
+      SnackBarService.log(
+        'createBaseAssignment: HTTP ${res.statusCode}',
+        detail: res.body,
+      );
       return (model: null, error: _errorMessage(res.body));
     } catch (e) {
-      debugPrint('createBaseAssignment: $e');
+      SnackBarService.log('createBaseAssignment: $e');
     }
     return (model: null, error: null);
   }
@@ -327,10 +338,13 @@ extension McpBaseApi on ApiService {
           error: null,
         );
       }
-      debugPrint('updateBaseAssignment: HTTP ${res.statusCode} — ${res.body}');
+      SnackBarService.log(
+        'updateBaseAssignment: HTTP ${res.statusCode}',
+        detail: res.body,
+      );
       return (model: null, error: _errorMessage(res.body));
     } catch (e) {
-      debugPrint('updateBaseAssignment: $e');
+      SnackBarService.log('updateBaseAssignment: $e');
     }
     return (model: null, error: null);
   }
@@ -351,9 +365,9 @@ extension McpBaseApi on ApiService {
           )
           .timeout(const Duration(seconds: 10));
       if (res.statusCode == 200 || res.statusCode == 204) return true;
-      debugPrint('deleteBaseAssignment: HTTP ${res.statusCode}');
+      SnackBarService.log('deleteBaseAssignment: HTTP ${res.statusCode}');
     } catch (e) {
-      debugPrint('deleteBaseAssignment: $e');
+      SnackBarService.log('deleteBaseAssignment: $e');
     }
     return false;
   }
@@ -398,9 +412,9 @@ extension McpBaseApi on ApiService {
           jsonDecode(res.body) as Map<String, dynamic>,
         );
       }
-      debugPrint('listBaseReports: HTTP ${res.statusCode}');
+      SnackBarService.log('listBaseReports: HTTP ${res.statusCode}');
     } catch (e) {
-      debugPrint('listBaseReports: $e');
+      SnackBarService.log('listBaseReports: $e');
     }
     return null;
   }
@@ -423,9 +437,9 @@ extension McpBaseApi on ApiService {
           jsonDecode(res.body) as Map<String, dynamic>,
         );
       }
-      debugPrint('getBaseReport: HTTP ${res.statusCode}');
+      SnackBarService.log('getBaseReport: HTTP ${res.statusCode}');
     } catch (e) {
-      debugPrint('getBaseReport: $e');
+      SnackBarService.log('getBaseReport: $e');
     }
     return null;
   }
@@ -453,9 +467,12 @@ extension McpBaseApi on ApiService {
           jsonDecode(res.body) as Map<String, dynamic>,
         );
       }
-      debugPrint('listBaseTools: HTTP ${res.statusCode} — ${res.body}');
+      SnackBarService.log(
+        'listBaseTools: HTTP ${res.statusCode}',
+        detail: res.body,
+      );
     } catch (e) {
-      debugPrint('listBaseTools: $e');
+      SnackBarService.log('listBaseTools: $e');
     }
     return null;
   }
@@ -491,9 +508,12 @@ extension McpBaseApi on ApiService {
           jsonDecode(res.body) as Map<String, dynamic>,
         );
       }
-      debugPrint('callBaseTool: HTTP ${res.statusCode} — ${res.body}');
+      SnackBarService.log(
+        'callBaseTool: HTTP ${res.statusCode}',
+        detail: res.body,
+      );
     } catch (e) {
-      debugPrint('callBaseTool: $e');
+      SnackBarService.log('callBaseTool: $e');
     }
     return null;
   }
@@ -553,10 +573,13 @@ extension McpBaseApi on ApiService {
           error: null,
         );
       }
-      debugPrint('createCaseRun: HTTP ${res.statusCode} — ${res.body}');
+      SnackBarService.log(
+        'createCaseRun: HTTP ${res.statusCode}',
+        detail: res.body,
+      );
       return (run: null, error: _errorMessage(res.body));
     } catch (e) {
-      debugPrint('createCaseRun: $e');
+      SnackBarService.log('createCaseRun: $e');
     }
     return (run: null, error: null);
   }
@@ -586,9 +609,9 @@ extension McpBaseApi on ApiService {
           jsonDecode(res.body) as Map<String, dynamic>,
         );
       }
-      debugPrint('listCaseRuns: HTTP ${res.statusCode}');
+      SnackBarService.log('listCaseRuns: HTTP ${res.statusCode}');
     } catch (e) {
-      debugPrint('listCaseRuns: $e');
+      SnackBarService.log('listCaseRuns: $e');
     }
     return null;
   }
@@ -608,9 +631,9 @@ extension McpBaseApi on ApiService {
           jsonDecode(res.body) as Map<String, dynamic>,
         );
       }
-      debugPrint('getCaseRun: HTTP ${res.statusCode}');
+      SnackBarService.log('getCaseRun: HTTP ${res.statusCode}');
     } catch (e) {
-      debugPrint('getCaseRun: $e');
+      SnackBarService.log('getCaseRun: $e');
     }
     return null;
   }
@@ -643,14 +666,17 @@ extension McpBaseApi on ApiService {
       if (res.statusCode == 501) {
         return (run: null, notConfigured: true, error: null);
       }
-      debugPrint('attestCaseRun: HTTP ${res.statusCode} — ${res.body}');
+      SnackBarService.log(
+        'attestCaseRun: HTTP ${res.statusCode}',
+        detail: res.body,
+      );
       return (
         run: null,
         notConfigured: false,
         error: _errorMessage(res.body),
       );
     } catch (e) {
-      debugPrint('attestCaseRun: $e');
+      SnackBarService.log('attestCaseRun: $e');
     }
     return (run: null, notConfigured: false, error: null);
   }

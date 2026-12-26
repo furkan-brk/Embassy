@@ -204,7 +204,6 @@ Future<void> _pumpScreen(
   double scale = 1,
   String? tab,
   bool dark = false,
-  VoidCallback? onOpenOfficers,
 }) async {
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
@@ -224,10 +223,7 @@ Future<void> _pumpScreen(
         session: h.session,
         events: h.events,
         child: Scaffold(
-          body: NodeSettingsScreen(
-            tab: tab,
-            onOpenOfficerManagement: onOpenOfficers,
-          ),
+          body: NodeSettingsScreen(tab: tab),
         ),
       ),
     ),
@@ -470,18 +466,12 @@ void main() {
     expect(h.lastPutBody?['llm']?['cloudEnabled'], isTrue);
   });
 
-  testWidgets('Owner views read-only settings, Officer list, and F-UI-20 link',
-      (
+  testWidgets('Owner views read-only settings and manages Officers in place', (
     t,
   ) async {
-    var openedOfficers = 0;
     final h = _SettingsHarness(roles: {NodeRole.owner});
     addTearDown(h.dispose);
-    await _pumpScreen(
-      t,
-      h,
-      onOpenOfficers: () => openedOfficers++,
-    );
+    await _pumpScreen(t, h);
 
     expect(
       find.textContaining('Viewing as Owner (read-only).'),
@@ -497,11 +487,9 @@ void main() {
     expect(find.text('Revoked'), findsOneWidget);
     expect(find.text('Out of scope'), findsNothing);
 
-    final link = find.text('Manage permissions');
-    await t.ensureVisible(link);
-    await t.tap(link);
-    await t.pump();
-    expect(openedOfficers, 1);
+    // No detour to another page: the freeze action is here.
+    expect(find.text('Manage permissions'), findsNothing);
+    expect(find.text('Freeze node'), findsWidgets);
   });
 
   testWidgets(

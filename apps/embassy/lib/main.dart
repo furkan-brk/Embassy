@@ -64,6 +64,7 @@ class _EmbassyNodeAppState extends State<EmbassyNodeApp> {
     final themeCtrl = ThemeController.to;
     return Obx(
       () => MaterialApp.router(
+        scaffoldMessengerKey: SnackBarService.messengerKey,
         title: BrandProduct.embassyTail.label,
         theme: NodeDesign.themeFor(
           themeCtrl.variant.value.usesParchmentShell

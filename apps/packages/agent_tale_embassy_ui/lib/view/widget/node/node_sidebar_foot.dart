@@ -1,20 +1,20 @@
 // Foot of the node menu: the signed-in wallet with its roles, settings beside
-// it, and "Collapse menu" below. The profile opens a small menu with the full
-// address and sign-out.
+// it, and "Collapse menu" below. The profile opens its own page.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
 import 'node_role_labels.dart';
 
-class NodeSidebarFoot extends StatefulWidget {
+class NodeSidebarFoot extends StatelessWidget {
   const NodeSidebarFoot({
     super.key,
     required this.address,
     required this.roles,
     required this.collapsed,
+    required this.profileSelected,
     required this.settingsSelected,
     required this.onSettings,
-    required this.onSignOut,
+    required this.onProfile,
     required this.onToggleCollapsed,
   });
 
@@ -23,56 +23,24 @@ class NodeSidebarFoot extends StatefulWidget {
   /// The wallet's roles, already in the reader's language.
   final String roles;
   final bool collapsed;
+  final bool profileSelected;
   final bool settingsSelected;
 
   /// Null when the wallet's roles do not open Settings.
   final VoidCallback? onSettings;
-  final VoidCallback onSignOut;
+  final VoidCallback onProfile;
   final VoidCallback onToggleCollapsed;
-
-  static const double menuWidth = 232;
-
-  @override
-  State<NodeSidebarFoot> createState() => _NodeSidebarFootState();
-}
-
-class _NodeSidebarFootState extends State<NodeSidebarFoot> {
-  final _menu = MenuController();
-  final _profileFocus = FocusNode(debugLabel: 'Node profile');
-  final _signOutFocus = FocusNode(debugLabel: 'Node sign out');
-  bool _open = false;
-
-  @override
-  void dispose() {
-    _profileFocus.dispose();
-    _signOutFocus.dispose();
-    super.dispose();
-  }
-
-  void _toggle({bool focusMenu = false}) {
-    if (_menu.isOpen) {
-      _menu.close();
-      return;
-    }
-    _menu.open();
-    if (focusMenu) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _signOutFocus.requestFocus();
-      });
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final collapsed = widget.collapsed;
-    final onSettings = widget.onSettings;
+    final onSettings = this.onSettings;
     final settings = onSettings == null
         ? null
         : ShellIconButton(
             icon: LineIconGlyph.settings,
             label: context.l10n.embassyNodeNavSettings,
-            selected: widget.settingsSelected,
+            selected: settingsSelected,
             onTap: onSettings,
           );
     return Container(
@@ -111,120 +79,48 @@ class _NodeSidebarFootState extends State<NodeSidebarFoot> {
   Widget _profile(BuildContext context) {
     final c = context.colors;
     final l = context.l10n;
-    final name = shortAddress(widget.address);
-    return MenuAnchor(
-      controller: _menu,
-      childFocusNode: _profileFocus,
-      // Opens upwards from the foot, clear of the profile row.
-      alignmentOffset: const Offset(0, AppSpacing.x12),
-      onOpen: () => setState(() => _open = true),
-      onClose: () {
-        if (mounted) setState(() => _open = false);
-      },
-      style: MenuStyle(
-        backgroundColor: WidgetStatePropertyAll(c.elevated),
-        surfaceTintColor: const WidgetStatePropertyAll(AppColors.transparent),
-        shadowColor: WidgetStatePropertyAll(c.shadow),
-        padding: const WidgetStatePropertyAll(EdgeInsets.all(AppSpacing.x6)),
-        shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            side: BorderSide(color: c.shellHairline),
-          ),
-        ),
-      ),
-      menuChildren: [
-        SizedBox(
-          width: NodeSidebarFoot.menuWidth,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(AppSpacing.x10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SelectableText(
-                      widget.address,
-                      style: context.type.monoSmall.copyWith(color: c.textH),
-                    ),
-                    const Gap(AppSpacing.x4),
-                    Text(widget.roles, style: context.type.small),
-                  ],
-                ),
-              ),
-              const HairlineRule(),
-              const Gap(AppSpacing.x4),
-              ShellControl(
-                focusNode: _signOutFocus,
-                semanticLabel: l.embassyNodeSignOut,
-                radius: AppRadius.sm,
-                onTap: () {
-                  _menu.close();
-                  widget.onSignOut();
-                },
-                builder: (context, s) => _box(
-                  lit: s.lit,
-                  padding: AppSpacing.x10,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          l.embassyNodeSignOut,
-                          style:
-                              context.type.small.copyWith(color: c.shellDanger),
+    final name = shortAddress(address);
+    return ShellControl(
+      semanticLabel: '${l.embassyNodeAccount}, $name, $roles',
+      tooltip: collapsed ? '$name\n$roles' : null,
+      selected: profileSelected,
+      onTap: onProfile,
+      builder: (context, s) => _box(
+        context,
+        lit: s.lit || profileSelected,
+        padding: collapsed ? 0 : AppSpacing.x8,
+        child: collapsed
+            ? Center(heightFactor: 1, child: _avatar(c))
+            : Row(
+                children: [
+                  _avatar(c),
+                  const Gap(AppSpacing.x10),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.type.small.copyWith(
+                            color: c.onShell,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-      child: ShellControl(
-        focusNode: _profileFocus,
-        semanticLabel: '${l.embassyNodeAccount}, $name, ${widget.roles}',
-        tooltip: widget.collapsed ? '$name\n${widget.roles}' : null,
-        onTap: _toggle,
-        onKeyActivate: () => _toggle(focusMenu: true),
-        builder: (context, s) => _box(
-          lit: s.lit || _open,
-          padding: widget.collapsed ? 0 : AppSpacing.x8,
-          child: widget.collapsed
-              ? Center(heightFactor: 1, child: _avatar(c))
-              : Row(
-                  children: [
-                    _avatar(c),
-                    const Gap(AppSpacing.x10),
-                    Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: context.type.small.copyWith(
-                              color: c.onShell,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          Text(
-                            widget.roles,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: context.type.monoSmall
-                                .copyWith(color: c.onShellMuted),
-                          ),
-                        ],
-                      ),
+                        Text(
+                          roles,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.type.monoSmall
+                              .copyWith(color: c.onShellMuted),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-        ),
+                  ),
+                ],
+              ),
       ),
     );
   }
@@ -244,7 +140,6 @@ class _NodeSidebarFootState extends State<NodeSidebarFoot> {
   Widget _collapse(BuildContext context) {
     final c = context.colors;
     final l = context.l10n;
-    final collapsed = widget.collapsed;
     final label = collapsed ? l.shellExpandMenu : l.shellCollapseMenu;
     final icon = AnimatedRotation(
       turns: collapsed ? 0.5 : 0,
@@ -258,10 +153,11 @@ class _NodeSidebarFootState extends State<NodeSidebarFoot> {
       ),
     );
     return ShellControl(
-      onTap: widget.onToggleCollapsed,
+      onTap: onToggleCollapsed,
       semanticLabel: label,
       tooltip: collapsed ? label : null,
       builder: (context, s) => _box(
+        context,
         lit: s.lit,
         padding: collapsed ? 0 : AppSpacing.x12,
         child: collapsed
@@ -286,7 +182,8 @@ class _NodeSidebarFootState extends State<NodeSidebarFoot> {
   }
 
   /// Hover fill shared by the profile, the collapse row and the menu row.
-  Widget _box({
+  Widget _box(
+    BuildContext context, {
     required bool lit,
     required double padding,
     required Widget child,

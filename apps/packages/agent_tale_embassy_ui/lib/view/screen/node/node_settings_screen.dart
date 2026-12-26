@@ -9,18 +9,16 @@ import '../../../model/node/node_models.dart';
 import '../../../model/node/node_settings_models.dart';
 import '../../../service/node/node_api_settings.dart';
 import '../../node_routes.dart';
-import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_devices_widgets.dart';
+import '../../widget/node/node_officers_panel.dart';
 import '../../widget/node/node_registry_settings.dart';
 import '../../widget/node/node_scope.dart';
 import '../../widget/node/node_settings_forms.dart';
 import '../../widget/node/node_settings_rows.dart';
-import '../../widget/node/node_settings_widgets.dart';
 
 class NodeSettingsScreen extends StatefulWidget {
-  const NodeSettingsScreen({super.key, this.tab, this.onOpenOfficerManagement});
+  const NodeSettingsScreen({super.key, this.tab});
   final String? tab;
-  final VoidCallback? onOpenOfficerManagement;
   @override
   State<NodeSettingsScreen> createState() => _NodeSettingsScreenState();
 }
@@ -31,13 +29,12 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
   NodeSettingsDraft? _draft;
   NodeResult<NodeSettingsSnapshot>? _settings;
   NodeResult<NodeIdentitySummary>? _identity;
-  NodeResult<List<NodeOfficerEntry>>? _officers;
   NodeHealthState? _modelHealth;
   StreamSubscription<NodeEvent>? _events;
   StreamSubscription<void>? _reconnect;
   NodeSettingsGuard? _guard;
   Future<bool>? _dialog;
-  int _identityRequest = 0, _officerRequest = 0;
+  int _identityRequest = 0;
   final _scroll = ScrollController();
 
   static const _maxWidth = 960.0, _menuWidth = 168.0, _menuGap = AppSpacing.x48;
@@ -56,8 +53,8 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
     final stream = NodeScope.of(context).events;
     _events = stream.events
         .where((e) => e.type == 'node.governance')
-        .listen((_) => _refreshGovernance());
-    _reconnect = stream.reconnected.listen((_) => _refreshGovernance());
+        .listen((_) => _loadIdentity());
+    _reconnect = stream.reconnected.listen((_) => _loadIdentity());
     _loadIdentity();
     _loadHealth();
     _openSection();
@@ -153,7 +150,6 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
           _draft = NodeSettingsDraft(_section, snapshot);
         }
       case SettingsSection.roles:
-        _loadOfficers();
       case SettingsSection.identity:
       case SettingsSection.devices:
         break;
@@ -175,11 +171,6 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
     });
   }
 
-  void _refreshGovernance() {
-    _loadIdentity();
-    if (_section == SettingsSection.roles) _loadOfficers();
-  }
-
   /// Only colours the "in use now" line, so a failure just leaves it out.
   Future<void> _loadHealth() async {
     final result = await NodeScope.of(context).session.api.health();
@@ -190,12 +181,6 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
     final id = ++_identityRequest;
     final result = await NodeScope.of(context).session.api.nodeIdentity();
     if (mounted && id == _identityRequest) setState(() => _identity = result);
-  }
-
-  Future<void> _loadOfficers() async {
-    final id = ++_officerRequest;
-    final result = await NodeScope.of(context).session.api.officers();
-    if (mounted && id == _officerRequest) setState(() => _officers = result);
   }
 
   Future<void> _save(NodeSettingsDraft d) async {
@@ -328,23 +313,7 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
           onRefresh: _loadIdentity,
         );
       case SettingsSection.roles:
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (_identity?.error case final e?) EmbassyErrorNote(e),
-            NodeOfficersPreviewSection(
-              officers: _officers,
-              identity: _identity,
-              onManageOfficers: widget.onOpenOfficerManagement ??
-                  () => context.goNode(kNodeOfficersRoute),
-            ),
-            if (_identity?.error != null || _officers?.error != null)
-              TextLinkButton(
-                label: l.embassySettingsRetry,
-                onPressed: _refreshGovernance,
-              ),
-          ],
-        );
+        return const NodeOfficersPanel();
       default:
         if (d == null) return _state(_settings?.error, _loadSettings);
         final theme = Theme.of(context);
