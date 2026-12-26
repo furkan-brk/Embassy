@@ -1,6 +1,6 @@
-// Agreements page (F-UI-07..11, F-UI-18, Fig 20): cross-company report
-// agreements table, lifecycle bar, right detail inspector with Monad explorer
-// links & report timeline, Fig 21 propose modal, incoming review modal, plus
+// Agreements page (F-UI-07..11, F-UI-18): the list with the officer's open
+// decisions first, the card of the selected agreement, the propose and
+// incoming review modals, plus
 // partner nodes and report templates tabs.
 import 'dart:async';
 
@@ -264,7 +264,9 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
   }
 
   Widget _agreementsBody(BuildContext context, {required bool officer}) {
-    final list = _list;
+    final raw = _list;
+    final list =
+        raw == null ? null : nodeAgreementsByUrgency(raw, isOfficer: officer);
     final selected = list == null || list.isEmpty
         ? null
         : list.where((a) => a.id == _selected).firstOrNull ?? list.first;
@@ -289,6 +291,7 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
       peersByWallet: _peersByWallet,
       directoryByWallet: _directoryByWallet,
       templatesByHash: _templatesByHash,
+      isOfficer: officer,
       error: _error,
       onRetry: _loadAgreements,
     );
@@ -421,7 +424,7 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ModulePageHeader(
-                eyebrow: l.embassyAgrEyebrow,
+                eyebrow: activeTab == 0 ? '' : l.embassyAgrEyebrow,
                 title: title,
                 subtitle: subtitle,
                 ctaLabel: ctaLabel,

@@ -477,11 +477,6 @@ class NodeAgreement {
   bool get canWithdraw => isRequester && chainProposed;
   bool get canRequestCancel => chainActive && !isFulfilled;
 
-  /// Primary on-chain transaction hash to surface in the table row.
-  String get latestTx => cancelTx.isNotEmpty
-      ? cancelTx
-      : (decisionTx.isNotEmpty ? decisionTx : proposeTx);
-
   /// SHA-256(JCS(terms)) computed here equals the agreed terms hash.
   bool get termsVerified =>
       terms != null && sameHex(embassyCanonHash(terms), termsHash);

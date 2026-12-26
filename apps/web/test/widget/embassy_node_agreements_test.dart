@@ -755,7 +755,7 @@ void main() {
     }
 
     testWidgets(
-      'Fig 20 renders lifecycle strip, table, right inspector & zero overflow',
+      'the list puts open decisions first and keeps ids and hashes closed',
       (t) async {
         for (final size in const [
           Size(1440, 960),
@@ -783,6 +783,7 @@ void main() {
 
           await t.pumpWidget(
             MaterialApp(
+              key: ValueKey(size),
               theme: AppTheme.lightTheme,
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
@@ -797,10 +798,37 @@ void main() {
           );
           await t.pumpAndSettle();
 
-          expect(find.text('Cross-company report agreements'), findsOneWidget);
-          expect(find.text('LIFE CYCLE'), findsNothing);
+          expect(find.text('Agreements'), findsWidgets);
+          expect(find.text('CONTRACTS'), findsNothing);
           expect(find.text('2 agreements'), findsOneWidget);
-          expect(find.text('ON MONAD'), findsOneWidget);
+
+          // The proposal waiting for this officer is first and selected,
+          // although the node listed it second.
+          final partnerInRow = find.descendant(
+            of: find.byType(NodeAgreementTable),
+            matching: find.text('NovaRetail Inc.'),
+          );
+          final otherInRow = find.descendant(
+            of: find.byType(NodeAgreementTable),
+            matching: find.text('Kuzey Logistics'),
+          );
+          expect(
+            t.getTopLeft(partnerInRow).dy,
+            lessThan(t.getTopLeft(otherInRow).dy),
+          );
+          expect(find.text('Needs your decision'), findsNWidgets(2));
+          expect(find.text('Review & decide'), findsOneWidget);
+          expect(find.text('Template hash'), findsNothing);
+          expect(find.textContaining('ag-000'), findsNothing);
+          expect(find.textContaining('Local LLM only'), findsNothing);
+          expect(t.takeException(), isNull);
+
+          await t.ensureVisible(otherInRow);
+          await t.tap(otherInRow);
+          await t.pumpAndSettle();
+          expect(find.text('Review & decide'), findsNothing);
+          expect(find.text('3 / 8 runs'), findsOneWidget);
+          expect(find.textContaining('Local LLM only'), findsOneWidget);
           expect(find.text('r-0031 verified'), findsOneWidget);
           expect(find.text('r-0029 disputed'), findsOneWidget);
           expect(find.text('Cancel by mutual consent'), findsOneWidget);
@@ -848,10 +876,6 @@ void main() {
           ),
         );
         await t.pumpAndSettle();
-
-        // Detail preview card formats runs with `/` instead of a middot.
-        expect(find.text('3 / 8 used'), findsOneWidget);
-        expect(find.textContaining('· 3 used'), findsNothing);
 
         await t.tap(find.text('Propose agreement'));
         await t.pumpAndSettle();
@@ -1038,9 +1062,12 @@ void main() {
         // Raw EIP-712 fields stay behind the shared section.
         expect(find.text('ProposeAgreement'), findsNothing);
         await t.tap(
-          find.byWidgetPredicate(
-            (w) =>
-                w is AppIconButton && w.tooltip.contains('Technical details'),
+          find.descendant(
+            of: find.byType(NodeProposeWizardContent),
+            matching: find.byWidgetPredicate(
+              (w) =>
+                  w is AppIconButton && w.tooltip.contains('Technical details'),
+            ),
           ),
         );
         await t.pumpAndSettle();
@@ -2107,12 +2134,21 @@ void main() {
   });
 
   group('inspector card layout', () {
+    final technical = find.byWidgetPredicate(
+      (w) => w is AppIconButton && w.tooltip.contains('Technical details'),
+    );
+
     Future<void> pumpCard(
       WidgetTester t, {
       required double width,
       double scale = 1,
       String role = 'provider',
       String status = 'proposed',
+      bool suspended = false,
+      bool officer = true,
+      String termsMismatch = '',
+      List<String> cancelRequestedBy = const [],
+      bool open = true,
     }) async {
       t.view.physicalSize = Size(width, 1600);
       t.view.devicePixelRatio = 1;
@@ -2132,6 +2168,9 @@ void main() {
                     id: _agreementId,
                     localRole: role,
                     status: status,
+                    suspended: suspended,
+                    termsMismatch: termsMismatch,
+                    cancelRequestedBy: cancelRequestedBy,
                     requester: '0x1111111111111111111111111111111111111111',
                     requesterName: 'Kuzey Logistics Warehousing and Transport',
                     provider: '0x2222222222222222222222222222222222222222',
@@ -2139,7 +2178,7 @@ void main() {
                     templateName: 'Weekly stock replenishment report',
                     templateHash: '0x3a21${'0' * 56}f020',
                     termsHash: '0xad5b${'0' * 56}1b4e',
-                    validUntil: DateTime(2027, 1, 20),
+                    validUntil: DateTime.utc(2027, 1, 20, 23, 59),
                     proposedAt: DateTime(2026, 12, 20),
                     maxRuns: 8,
                     proposeTx: '0xe4dd${'0' * 56}0a7d',
@@ -2147,7 +2186,7 @@ void main() {
                         status == 'active' ? '0x5e3c${'0' * 56}7c42' : '',
                   ),
                   localNodeLabel: 'NovaRetail panel',
-                  isOfficer: true,
+                  isOfficer: officer,
                   onReviewIncoming: () {},
                   onCancelMutual: () {},
                   onWithdraw: () {},
@@ -2159,6 +2198,10 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
+      if (open) {
+        await t.tap(technical);
+        await t.pumpAndSettle();
+      }
       expect(t.takeException(), isNull);
     }
 
@@ -2171,8 +2214,7 @@ void main() {
       testWidgets('one left and one right edge at $width x$scale', (t) async {
         await pumpCard(t, width: width, scale: scale);
 
-        // The proposal hash also names its timeline event, further down.
-        final tx = find.text('0xe4dd…0a7d').first;
+        final tx = find.text('0xe4dd…0a7d');
         final hashes = [find.text('0x3a21…f020'), find.text('0xad5b…1b4e')];
         for (final h in hashes) {
           // SelectableText keeps 3px for the caret after its last glyph.
@@ -2195,11 +2237,12 @@ void main() {
           expect(x, closeTo(icons.first, 0.6));
         }
 
-        final left = t.getRect(find.text('ON MONAD')).left;
+        final left = t.getRect(find.text('Proposer')).left;
         for (final label in [
-          'Proposer',
-          'templateHash',
-          'termsHash',
+          'Weekly stock replenishment report',
+          'Agreement ID',
+          'Template hash',
+          'Terms hash',
           'Full details & agent binding',
         ]) {
           expect(
@@ -2208,17 +2251,52 @@ void main() {
             reason: label,
           );
         }
-        final right = t.getRect(find.text('0 / 8 used')).right;
-        expect(t.getRect(find.text('12-20')).right, closeTo(right, 0.6));
-        expect(find.text('Review & decide'), findsOneWidget);
+        final right = t.getRect(find.text('0 / 8 runs')).right;
+        expect(t.getRect(find.text('Jan 20, 2027')).right, closeTo(right, 0.6));
+        final button = t.getRect(find.byType(PrimaryButton));
+        expect(button.left, closeTo(left, 0.6));
+        expect(button.right, closeTo(right, 0.6));
+        expect(button.bottom, lessThan(t.getRect(find.text('Proposer')).top));
       });
     }
 
     testWidgets('an active agreement keeps both transactions', (t) async {
       await pumpCard(t, width: 360, role: 'requester', status: 'active');
       expect(find.byType(NodeAgreementTxLink), findsNWidgets(2));
-      expect(find.byType(NodeHashCopyRow), findsNWidgets(2));
+      expect(find.byType(NodeHashCopyRow), findsNWidgets(3));
       expect(find.text('Cancel by mutual consent'), findsOneWidget);
+    });
+
+    testWidgets('a suspended proposal says why and offers no decision',
+        (t) async {
+      await pumpCard(t, width: 360, suspended: true, open: false);
+      expect(find.text('Suspended'), findsOneWidget);
+      expect(find.textContaining('pairing with this partner'), findsOneWidget);
+      expect(find.text('Needs your decision'), findsNothing);
+      expect(find.byType(PrimaryButton), findsNothing);
+    });
+
+    testWidgets('warnings stay above the decision', (t) async {
+      await pumpCard(
+        t,
+        width: 420,
+        termsMismatch: 'max_runs differs',
+        cancelRequestedBy: ['0x1111111111111111111111111111111111111111'],
+        open: false,
+      );
+      final notes = find.byType(InlineNote);
+      expect(notes, findsNWidgets(2));
+      expect(
+        t.getRect(notes.last).bottom,
+        lessThan(t.getRect(find.byType(PrimaryButton)).top),
+      );
+    });
+
+    testWidgets('only an officer is asked to decide', (t) async {
+      await pumpCard(t, width: 420, officer: false, open: false);
+      expect(find.text('Needs your decision'), findsNothing);
+      expect(find.text('Proposed'), findsOneWidget);
+      expect(find.byType(PrimaryButton), findsNothing);
     });
   });
 }

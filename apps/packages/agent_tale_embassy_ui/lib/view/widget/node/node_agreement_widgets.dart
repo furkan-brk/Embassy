@@ -2,8 +2,6 @@
 // Fig 20 table & inspector card, conditions editor, propose review checks,
 // and the signed Officer decision (the node returns typed data, the wallet
 // signs it here).
-import 'dart:math' as math;
-
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -18,6 +16,7 @@ import '../../../service/node/node_api_fed.dart';
 import '../../../service/node/node_session.dart';
 import 'embassy_error_note.dart';
 import 'node_design.dart';
+import 'node_expandable_section.dart';
 import 'node_names.dart';
 import 'node_role_labels.dart';
 import 'node_scope.dart';
@@ -48,6 +47,28 @@ String nodeDate(BuildContext context, DateTime? d) => d == null
     ? '—'
     : MaterialLocalizations.of(context).formatMediumDate(d.toLocal());
 
+/// The last valid day with its year, e.g. `Jan 25, 2027`.
+String nodeAgreementEndDate(BuildContext context, NodeAgreement a) {
+  final day = nodeValidUntilDay(a.validUntil);
+  return day == null
+      ? '—'
+      : MaterialLocalizations.of(context).formatShortDate(day);
+}
+
+/// True when this node's officer is the one the agreement waits for.
+bool nodeAgreementNeedsDecision(NodeAgreement a, {required bool isOfficer}) =>
+    isOfficer && a.isProvider && a.chainProposed && !a.suspended;
+
+/// Agreements waiting for the officer first; the rest keep the node's order.
+List<NodeAgreement> nodeAgreementsByUrgency(
+  List<NodeAgreement> list, {
+  required bool isOfficer,
+}) {
+  bool waits(NodeAgreement a) =>
+      nodeAgreementNeedsDecision(a, isOfficer: isOfficer);
+  return [...list.where(waits), ...list.where((a) => !waits(a))];
+}
+
 /// Short readable identifier for agreement IDs (`ag-0007` stays verbatim;
 /// 32-byte hex IDs are shortened to `0x1234…abcd`).
 String nodeAgreementShortId(String id) =>
@@ -61,24 +82,6 @@ String nodeAgreementFormatLabel(BuildContext context, String format) {
     '' => '—',
     final other => other.toUpperCase(),
   };
-}
-
-String nodeAgreementConditionsSummary(
-  BuildContext context,
-  NodeAgreement agreement,
-) {
-  final l = context.l10n;
-  if (agreement.isFulfilled) return l.embassyAgrFulfilledOnSchedule;
-  final c = agreement.conditions;
-  final parts = <String>[
-    if (c.localLlmOnly)
-      l.embassyAgrCondLocalShort
-    else if (c.cloudLlm)
-      l.embassyAgrCondCloudShort,
-    if (c.humanApproval) l.embassyAgrCondApprovalShort,
-    if (c.noPii) l.embassyAgrCondNoPiiShort,
-  ];
-  return parts.isEmpty ? '—' : parts.join(' · ');
 }
 
 String nodeConditionsPolicySummary(BuildContext context, NodeConditions c) {
@@ -125,6 +128,18 @@ NodeTemplate? nodeResolveTemplate(
       templatesByHash[withPrefix.substring(2)];
 }
 
+/// The report's name without its version, as lists and headings show it.
+String nodeAgreementReportName(
+  NodeAgreement agreement,
+  NodeTemplate? template,
+) {
+  if (template != null && template.name.isNotEmpty) return template.name;
+  if (agreement.templateName.isNotEmpty) return agreement.templateName;
+  return agreement.templateHash.isEmpty
+      ? '—'
+      : shortAddress(agreement.templateHash);
+}
+
 String nodeAgreementTemplateTitle(
   NodeAgreement agreement,
   NodeTemplate? template,
@@ -145,8 +160,15 @@ String nodeAgreementTemplateTitle(
 }
 
 class NodeAgreementStatusPill extends StatelessWidget {
-  const NodeAgreementStatusPill(this.agreement, {super.key});
+  const NodeAgreementStatusPill(
+    this.agreement, {
+    super.key,
+    this.needsDecision = false,
+  });
   final NodeAgreement agreement;
+
+  /// Says that the reader has to decide, in place of the plain state.
+  final bool needsDecision;
 
   @override
   Widget build(BuildContext context) {
@@ -162,7 +184,9 @@ class NodeAgreementStatusPill extends StatelessWidget {
     return NodeStatusLabel(
       label: agreement.suspended
           ? context.l10n.embassyAgrSuspended
-          : nodeAgreementStatusLabel(context, status),
+          : needsDecision
+              ? context.l10n.embassyAgrNeedsDecision
+              : nodeAgreementStatusLabel(context, status),
       color: agreement.suspended
           ? context.colors.error
           : nodeAgreementStatusColor(context.colors, status),
@@ -304,7 +328,7 @@ class NodeHashCopyRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final l = context.l10n;
-    final display = hash.isEmpty ? '—' : shortAddress(hash);
+    final display = hash.isEmpty ? '—' : nodeAgreementShortId(hash);
     return _InspectorRow(
       label: label,
       child: Row(
@@ -336,14 +360,25 @@ class NodeHashCopyRow extends StatelessWidget {
 /// One label/value line of the inspector card: the label on the left edge, the
 /// value on the right one, every line at least as tall as its icon button.
 class _InspectorRow extends StatelessWidget {
-  const _InspectorRow({required this.label, required this.child});
+  const _InspectorRow({
+    required this.label,
+    required this.child,
+    this.multiline = false,
+  });
   final String label;
   final Widget child;
+
+  /// Keeps the label on the first line of a taller value.
+  final bool multiline;
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
         constraints: BoxConstraints(minHeight: AppIconButtonSize.sm.box),
         child: Row(
+          crossAxisAlignment: multiline
+              ? CrossAxisAlignment.baseline
+              : CrossAxisAlignment.center,
+          textBaseline: TextBaseline.alphabetic,
           children: [
             Text(label, style: context.type.small),
             const Gap(AppSpacing.x12),
@@ -364,8 +399,9 @@ double _lineHeight(BuildContext context, TextStyle style) =>
     MediaQuery.textScalerOf(context).scale(style.fontSize!) *
     (style.height ?? 1);
 
-/// Fig 20 Agreements table card (header with count + compact status dropdown,
-/// 6-column table on desktop/tablet, responsive stacked cards on mobile).
+/// Agreements table card: count and status filter, then report, usage, end
+/// date and state. Ids, hashes and conditions live in the inspector card.
+/// Narrow boxes stack the same facts.
 class NodeAgreementTable extends StatelessWidget {
   const NodeAgreementTable({
     super.key,
@@ -377,6 +413,7 @@ class NodeAgreementTable extends StatelessWidget {
     this.peersByWallet = const {},
     this.directoryByWallet = const {},
     this.templatesByHash = const {},
+    this.isOfficer = false,
     this.error,
     this.onRetry,
   });
@@ -389,22 +426,9 @@ class NodeAgreementTable extends StatelessWidget {
   final Map<String, NodePeer> peersByWallet;
   final Map<String, NodeDirectoryEntry> directoryByWallet;
   final Map<String, NodeTemplate> templatesByHash;
+  final bool isOfficer;
   final NodeError? error;
   final VoidCallback? onRetry;
-
-  String _runsSubtitle(BuildContext context, NodeAgreement a) {
-    final l = context.l10n;
-    if (a.chainProposed) return l.embassyAgrAwaitingAcceptance;
-    if (a.isFulfilled || a.effectiveStatus == 'expired') {
-      return l.embassyAgrEndedDate(
-        formatNodeIsoDate(nodeValidUntilDay(a.validUntil)),
-      );
-    }
-    if (a.schedule.isNotEmpty) return a.schedule;
-    return l.embassyAgrUntil(
-      formatNodeIsoDate(nodeValidUntilDay(a.validUntil)),
-    );
-  }
 
   Widget _headerBar(BuildContext context) {
     final l = context.l10n;
@@ -462,237 +486,103 @@ class NodeAgreementTable extends StatelessWidget {
     );
   }
 
-  Widget _desktopRow(BuildContext context, NodeAgreement a, bool selected) {
+  /// Column widths of the header and the rows.
+  static const _flex = (report: 40, usage: 14, ends: 19, state: 27);
+
+  Widget _row(
+    BuildContext context,
+    NodeAgreement a, {
+    required bool selected,
+    required bool narrow,
+  }) {
     final c = context.colors;
-    final peerName = nodeResolvePeerLabel(
+    final partner = nodeResolvePeerLabel(
       a.counterparty,
       fallbackName: a.counterpartyName,
       peers: peersByWallet,
       directory: directoryByWallet,
     );
-    final tpl = nodeResolveTemplate(a, templatesByHash);
-    final tplTitle = nodeAgreementTemplateTitle(a, tpl);
-    final tplFormat = nodeAgreementFormatLabel(
-      context,
-      tpl?.format.isNotEmpty == true ? tpl!.format : a.templateFormat,
+    final runs = '${a.runsConfirmed} / ${a.maxRuns}';
+    final ends = nodeAgreementEndDate(context, a);
+    final body = context.text.bodyMedium!.copyWith(color: c.textB);
+    final quiet = context.type.small;
+    final report = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          nodeAgreementReportName(a, nodeResolveTemplate(a, templatesByHash)),
+          style: body.copyWith(color: c.textH, fontWeight: FontWeight.w600),
+        ),
+        const Gap(AppSpacing.x2),
+        Text(partner, style: quiet),
+        if (narrow) Text([runs, ends].join(' · '), style: quiet),
+      ],
     );
-    final txShort = a.latestTx.isNotEmpty
-        ? '${context.l10n.embassyAgrTx} ${shortAddress(a.latestTx)}'
-        : '';
-    final runsLabel = '${a.runsConfirmed} / ${a.maxRuns}';
+    final state = NodeAgreementStatusPill(
+      a,
+      needsDecision: nodeAgreementNeedsDecision(a, isOfficer: isOfficer),
+    );
 
-    return Material(
-      color: selected ? c.card2 : c.card,
-      child: InkWell(
-        onTap: () => onSelect(a),
-        hoverColor: c.card2.withValues(alpha: 0.55),
-        focusColor: c.card2.withValues(alpha: 0.65),
-        highlightColor: c.card2.withValues(alpha: 0.75),
-        splashColor: c.primary.withValues(alpha: 0.06),
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.x16,
-            vertical: AppSpacing.x14,
-          ),
-          decoration: BoxDecoration(
-            border: Border(top: BorderSide(color: c.hairline)),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                flex: 15,
-                child: Padding(
-                  padding: const EdgeInsets.only(right: AppSpacing.x10),
-                  child: Column(
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? c.card2 : c.card,
+        child: InkWell(
+          onTap: () => onSelect(a),
+          hoverColor: c.card2.withValues(alpha: 0.55),
+          focusColor: c.card2.withValues(alpha: 0.65),
+          highlightColor: c.card2.withValues(alpha: 0.75),
+          splashColor: c.primary.withValues(alpha: 0.06),
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.x16,
+              vertical: AppSpacing.x14,
+            ),
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: c.hairline)),
+            ),
+            child: narrow
+                ? Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        nodeAgreementShortId(a.id),
-                        style: context.text.bodyMedium!.copyWith(
-                          color: c.textH,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      if (txShort.isNotEmpty) ...[
-                        const Gap(AppSpacing.x2),
-                        Text(
-                          txShort,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: context.type.monoSmall,
-                        ),
-                      ],
-                    ],
+                    children: [report, const Gap(AppSpacing.x6), state],
+                  )
+                : _columns(
+                    report: report,
+                    usage: Text(runs, style: body),
+                    ends: Text(ends, style: body),
+                    state: state,
                   ),
-                ),
-              ),
-              Expanded(
-                flex: 17,
-                child: Padding(
-                  padding: const EdgeInsets.only(right: AppSpacing.x10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        peerName,
-                        style: context.text.bodyMedium!.copyWith(
-                          color: c.textH,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      if (a.counterparty.isNotEmpty) ...[
-                        const Gap(AppSpacing.x2),
-                        Text(
-                          shortAddress(a.counterparty),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: context.type.monoSmall,
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-              Expanded(
-                flex: 20,
-                child: Padding(
-                  padding: const EdgeInsets.only(right: AppSpacing.x10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        tplTitle,
-                        style: context.text.bodyMedium!.copyWith(
-                          color: c.textH,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const Gap(AppSpacing.x2),
-                      Text(
-                        tplFormat,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: context.type.small,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              Expanded(
-                flex: 14,
-                child: Padding(
-                  padding: const EdgeInsets.only(right: AppSpacing.x10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        runsLabel,
-                        style: context.text.bodyMedium!.copyWith(
-                          color: c.textH,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const Gap(AppSpacing.x2),
-                      Text(
-                        _runsSubtitle(context, a),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: context.type.small,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              Expanded(
-                flex: 21,
-                child: Padding(
-                  padding: const EdgeInsets.only(right: AppSpacing.x10),
-                  child: Text(
-                    nodeAgreementConditionsSummary(context, a),
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.type.small.copyWith(color: c.textB),
-                  ),
-                ),
-              ),
-              Expanded(
-                flex: 13,
-                child: Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: NodeAgreementStatusPill(a),
-                ),
-              ),
-            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _mobileRow(BuildContext context, NodeAgreement a, bool selected) {
-    final c = context.colors;
-    final peerName = nodeResolvePeerLabel(
-      a.counterparty,
-      fallbackName: a.counterpartyName,
-      peers: peersByWallet,
-      directory: directoryByWallet,
-    );
-    final tpl = nodeResolveTemplate(a, templatesByHash);
-    final tplTitle = nodeAgreementTemplateTitle(a, tpl);
-    final runsLabel = '${a.runsConfirmed} / ${a.maxRuns}';
-    final mobileHeading = '${nodeAgreementShortId(a.id)} · $peerName';
-    final mobileRunsLine = '$runsLabel · ${_runsSubtitle(context, a)}';
-    return Material(
-      color: selected ? c.card2 : c.card,
-      child: InkWell(
-        onTap: () => onSelect(a),
-        hoverColor: c.card2.withValues(alpha: 0.55),
-        focusColor: c.card2.withValues(alpha: 0.65),
-        highlightColor: c.card2.withValues(alpha: 0.75),
-        splashColor: c.primary.withValues(alpha: 0.06),
-        child: Container(
-          padding: const EdgeInsets.all(AppSpacing.x14),
-          decoration: BoxDecoration(
-            border: Border(top: BorderSide(color: c.hairline)),
+  Widget _columns({
+    required Widget report,
+    required Widget usage,
+    required Widget ends,
+    required Widget state,
+  }) {
+    Widget cell(int flex, Widget child) => Expanded(
+          flex: flex,
+          child: Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.x10),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              heightFactor: 1,
+              child: child,
+            ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      mobileHeading,
-                      style: context.text.bodyMedium!.copyWith(
-                        color: c.textH,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  const Gap(AppSpacing.x8),
-                  NodeAgreementStatusPill(a),
-                ],
-              ),
-              const Gap(AppSpacing.x6),
-              Text(
-                tplTitle,
-                style: context.text.bodyMedium!.copyWith(color: c.textH),
-              ),
-              const Gap(AppSpacing.x4),
-              Text(
-                mobileRunsLine,
-                style: context.type.small,
-              ),
-              const Gap(AppSpacing.x4),
-              Text(
-                nodeAgreementConditionsSummary(context, a),
-                style: context.type.small.copyWith(color: c.textB),
-              ),
-            ],
-          ),
-        ),
-      ),
+        );
+    return Row(
+      children: [
+        cell(_flex.report, report),
+        cell(_flex.usage, usage),
+        cell(_flex.ends, ends),
+        cell(_flex.state, state),
+      ],
     );
   }
 
@@ -738,16 +628,9 @@ class NodeAgreementTable extends StatelessWidget {
           else
             LayoutBuilder(
               builder: (context, box) {
-                final narrow = AppBreakpoints.isNarrow(box.maxWidth);
-                if (narrow) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final a in list)
-                        _mobileRow(context, a, a.id == selectedId),
-                    ],
-                  );
-                }
+                final narrow = AppBreakpoints.isMobile(
+                  box.maxWidth / MediaQuery.textScalerOf(context).scale(1),
+                );
                 final headerStyle = context.type.small.copyWith(
                   fontWeight: FontWeight.w600,
                   color: c.textM,
@@ -755,66 +638,30 @@ class NodeAgreementTable extends StatelessWidget {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.x16,
-                        vertical: AppSpacing.x10,
+                    if (!narrow)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.x16,
+                          vertical: AppSpacing.x10,
+                        ),
+                        decoration: BoxDecoration(
+                          border: Border(top: BorderSide(color: c.hairline)),
+                        ),
+                        child: _columns(
+                          report:
+                              Text(l.embassyAgrColReport, style: headerStyle),
+                          usage: Text(l.embassyAgrColUsage, style: headerStyle),
+                          ends: Text(l.embassyAgrColEnds, style: headerStyle),
+                          state: Text(l.embassyAgrColState, style: headerStyle),
+                        ),
                       ),
-                      decoration: BoxDecoration(
-                        border: Border(top: BorderSide(color: c.hairline)),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            flex: 15,
-                            child: Text(
-                              l.embassyAgrColAgreement,
-                              style: headerStyle,
-                            ),
-                          ),
-                          Expanded(
-                            flex: 17,
-                            child: Text(
-                              l.embassyAgrColCounterparty,
-                              style: headerStyle,
-                            ),
-                          ),
-                          Expanded(
-                            flex: 20,
-                            child: Text(
-                              l.embassyAgrColTemplate,
-                              style: headerStyle,
-                            ),
-                          ),
-                          Expanded(
-                            flex: 14,
-                            child: Text(
-                              l.embassyAgrColRuns,
-                              style: headerStyle,
-                            ),
-                          ),
-                          Expanded(
-                            flex: 21,
-                            child: Text(
-                              l.embassyAgrColConditions,
-                              style: headerStyle,
-                            ),
-                          ),
-                          Expanded(
-                            flex: 13,
-                            child: Align(
-                              alignment: AlignmentDirectional.centerEnd,
-                              child: Text(
-                                l.embassyAgrColState,
-                                style: headerStyle,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
                     for (final a in list)
-                      _desktopRow(context, a, a.id == selectedId),
+                      _row(
+                        context,
+                        a,
+                        selected: a.id == selectedId,
+                        narrow: narrow,
+                      ),
                   ],
                 );
               },
@@ -825,7 +672,8 @@ class NodeAgreementTable extends StatelessWidget {
   }
 }
 
-/// Fig 20 right detail inspector card for the currently selected agreement.
+/// Detail card of the selected agreement: what it is, what to do, then the
+/// facts; ids, hashes and transactions stay behind Technical details.
 class NodeAgreementInspectorCard extends StatelessWidget {
   const NodeAgreementInspectorCard({
     super.key,
@@ -856,16 +704,22 @@ class NodeAgreementInspectorCard extends StatelessWidget {
   final VoidCallback? onWithdraw;
   final VoidCallback? onOpenFullDetail;
 
-  Widget _metaRow(BuildContext context, String label, String value) =>
+  Widget _metaRow(
+    BuildContext context,
+    String label,
+    String value, {
+    int? maxLines = 2,
+  }) =>
       _InspectorRow(
         label: label,
+        multiline: maxLines == null,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: AppSpacing.x2),
           child: Text(
             value,
             textAlign: TextAlign.end,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
+            maxLines: maxLines,
+            overflow: maxLines == null ? null : TextOverflow.ellipsis,
             style: context.text.bodyMedium!.copyWith(
               color: context.colors.textH,
               fontWeight: FontWeight.w600,
@@ -882,7 +736,8 @@ class NodeAgreementInspectorCard extends StatelessWidget {
         ),
       );
 
-  List<_TimelineItem> _timelineItems(BuildContext context) {
+  /// The latest reports that arrived under this agreement.
+  List<_TimelineItem> _reportItems(BuildContext context) {
     final l = context.l10n;
     final matching = [
       for (final r in reports)
@@ -896,60 +751,31 @@ class NodeAgreementInspectorCard extends StatelessWidget {
         return bt.compareTo(at);
       });
 
-    if (matching.isNotEmpty) {
-      return [
-        for (final r in matching.take(6))
-          _TimelineItem(
-            title: r.isDisputed
-                ? l.embassyAgrReportDisputed(nodeAgreementShortId(r.reportId))
-                : r.isVerifiedWithViolations
-                    ? l.embassyAgrReportViolations(
-                        nodeAgreementShortId(r.reportId),
-                      )
-                    : l.embassyAgrReportVerified(
-                        nodeAgreementShortId(r.reportId),
-                      ),
-            subtitle: r.summary.isNotEmpty
-                ? r.summary
-                : (r.hashesMatch == false
-                    ? l.embassyAgrHashMismatchReceipt
-                    : nodeAgreementFormatLabel(context, r.format)),
-            dateLabel: formatNodeShortMonthDay(r.receivedAt),
-            tone: r.isDisputed
-                ? _TimelineTone.error
-                : r.isVerifiedWithViolations
-                    ? _TimelineTone.warn
-                    : _TimelineTone.ok,
-          ),
-      ];
-    }
-
-    final events = <_TimelineItem>[
-      if (agreement.cancelTx.isNotEmpty)
+    return [
+      for (final r in matching.take(6))
         _TimelineItem(
-          title: l.embassyAgrTimelineCancelled,
-          subtitle: shortAddress(agreement.cancelTx),
-          dateLabel: formatNodeShortMonthDay(agreement.cancelWindowEndsAt),
-          tone: _TimelineTone.error,
-        ),
-      if (agreement.decisionTx.isNotEmpty)
-        _TimelineItem(
-          title: l.embassyAgrTimelineAccepted,
-          subtitle: shortAddress(agreement.decisionTx),
-          dateLabel: formatNodeShortMonthDay(agreement.validFrom),
-          tone: _TimelineTone.ok,
-        ),
-      if (agreement.proposeTx.isNotEmpty)
-        _TimelineItem(
-          title: l.embassyAgrTimelineProposed,
-          subtitle: shortAddress(agreement.proposeTx),
-          dateLabel: formatNodeShortMonthDay(
-            agreement.proposedAt ?? agreement.validFrom,
-          ),
-          tone: _TimelineTone.ok,
+          title: r.isDisputed
+              ? l.embassyAgrReportDisputed(nodeAgreementShortId(r.reportId))
+              : r.isVerifiedWithViolations
+                  ? l.embassyAgrReportViolations(
+                      nodeAgreementShortId(r.reportId),
+                    )
+                  : l.embassyAgrReportVerified(
+                      nodeAgreementShortId(r.reportId),
+                    ),
+          subtitle: r.summary.isNotEmpty
+              ? r.summary
+              : (r.hashesMatch == false
+                  ? l.embassyAgrHashMismatchReceipt
+                  : nodeAgreementFormatLabel(context, r.format)),
+          dateLabel: formatNodeShortMonthDay(r.receivedAt),
+          tone: r.isDisputed
+              ? _TimelineTone.error
+              : r.isVerifiedWithViolations
+                  ? _TimelineTone.warn
+                  : _TimelineTone.ok,
         ),
     ];
-    return events;
   }
 
   @override
@@ -958,11 +784,6 @@ class NodeAgreementInspectorCard extends StatelessWidget {
     final l = context.l10n;
     final a = agreement;
     final tpl = nodeResolveTemplate(a, templatesByHash);
-    final tplName = tpl != null && tpl.name.isNotEmpty
-        ? tpl.name
-        : (a.templateName.isNotEmpty
-            ? a.templateName
-            : shortAddress(a.templateHash));
     final selfBase = localNodeLabel.isNotEmpty
         ? localNodeLabel
         : shortAddress(a.isRequester ? a.requester : a.provider);
@@ -976,28 +797,31 @@ class NodeAgreementInspectorCard extends StatelessWidget {
             peers: peersByWallet,
             directory: directoryByWallet,
           );
-    final providerBase = a.isProvider
-        ? l.embassyAgrYouSuffix(selfBase)
-        : nodeResolvePeerLabel(
-            a.provider.isNotEmpty ? a.provider : a.counterparty,
-            fallbackName:
-                a.providerName.isNotEmpty ? a.providerName : a.counterpartyName,
-            peers: peersByWallet,
-            directory: directoryByWallet,
-          );
-    final timeline = _timelineItems(context);
+    final received = _reportItems(context);
+    final conditions = nodeConditionsPolicyParts(context, a.conditions);
+    final needsDecision = nodeAgreementNeedsDecision(a, isOfficer: isOfficer);
 
-    final actions = <Widget>[
-      if (isOfficer &&
-          a.isProvider &&
-          a.chainProposed &&
-          !a.suspended &&
-          onReviewIncoming != null)
-        PrimaryButton(
-          label: l.embassyAgrReviewDecide,
-          size: AppButtonSize.compact,
-          onPressed: onReviewIncoming,
+    final notes = <Widget>[
+      if (a.suspended)
+        InlineNote(l.embassyAgrSuspendedNote, tone: NoteTone.error),
+      if (a.hasTermsMismatch)
+        InlineNote(
+          a.termsMismatch.isNotEmpty
+              ? l.embassyAgrMismatch(a.termsMismatch)
+              : l.embassyAgrTermsNotVerified,
+          tone: NoteTone.error,
         ),
+      if (a.cancelRequestedBy.isNotEmpty)
+        InlineNote(
+          l.embassyAgrCancelPending(
+            a.cancelRequestedBy.map(shortAddress).join(', '),
+            nodeDate(context, a.cancelWindowEndsAt),
+          ),
+          tone: NoteTone.warn,
+        ),
+    ];
+
+    final secondary = <Widget>[
       if (isOfficer && a.canRequestCancel && onCancelMutual != null)
         SecondaryButton(
           label: l.embassyAgrCancelMutual,
@@ -1015,132 +839,120 @@ class NodeAgreementInspectorCard extends StatelessWidget {
         ),
     ];
 
-    final headingTitle = '${nodeAgreementShortId(a.id)} · $tplName';
-    final headingStyle = context.text.titleMedium!.copyWith(
-      color: c.textH,
-      fontWeight: FontWeight.w700,
-    );
-    // Centres the title's first line on the button beside it.
-    final headingInset = math.max(
-      0.0,
-      (AppIconButtonSize.sm.box - _lineHeight(context, headingStyle)) / 2,
-    );
-
     return NodePanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(top: headingInset),
-                  child: Text(headingTitle, style: headingStyle),
-                ),
-              ),
-              if (onOpenFullDetail != null) ...[
-                const Gap(AppSpacing.x8),
-                AppIconButton(
-                  icon: LineIconGlyph.externalLink,
-                  size: AppIconButtonSize.sm,
-                  tooltip: l.embassyAgrOpenFullDetail,
-                  onPressed: onOpenFullDetail,
-                ),
-              ],
-            ],
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: NodeAgreementStatusPill(a, needsDecision: needsDecision),
           ),
-          const Gap(AppSpacing.x12),
-          _metaRow(context, l.embassyAgrProposer, requesterBase),
-          _metaRow(context, l.embassyAgrProviderLabel, providerBase),
-          _metaRow(
-            context,
-            l.embassyAgrValidity,
-            l.embassyAgrUntil(
-              formatNodeIsoDate(nodeValidUntilDay(a.validUntil)),
+          const Gap(AppSpacing.x6),
+          Text(
+            nodeAgreementReportName(a, tpl),
+            style: context.text.titleLarge!.copyWith(
+              color: c.textH,
+              fontWeight: FontWeight.w700,
             ),
           ),
-          _metaRow(
-            context,
-            l.embassyAgrSignMaxRuns,
-            l.embassyAgrMaxRunsUsed(a.maxRuns, a.runsConfirmed),
+          const Gap(AppSpacing.x2),
+          Text(
+            nodeResolvePeerLabel(
+              a.counterparty.isNotEmpty
+                  ? a.counterparty
+                  : (a.isRequester ? a.provider : a.requester),
+              fallbackName: a.counterpartyName,
+              peers: peersByWallet,
+              directory: directoryByWallet,
+            ),
+            style: context.text.bodyMedium!.copyWith(color: c.textB),
           ),
-          const Gap(AppSpacing.x12),
-          Divider(height: 1, color: c.hairline),
+          for (final note in notes) ...[const Gap(AppSpacing.x12), note],
+          if (needsDecision && onReviewIncoming != null) ...[
+            const Gap(AppSpacing.x16),
+            PrimaryButton(
+              label: l.embassyAgrReviewDecide,
+              expand: true,
+              onPressed: onReviewIncoming,
+            ),
+          ],
           const Gap(AppSpacing.x16),
-          Text(l.embassyAgrOnMonad, style: context.type.monoCaps),
+          Divider(height: 1, color: c.hairline),
           const Gap(AppSpacing.x8),
-          if (a.proposeTx.isNotEmpty)
-            _txRow(l.embassyAgrTxProposed, a.proposeTx),
-          if (a.decisionTx.isNotEmpty)
-            _txRow(
-              a.effectiveStatus == 'rejected'
-                  ? l.embassyAgrTxDecision
-                  : l.embassyAgrTxAccepted,
-              a.decisionTx,
-            ),
-          if (a.cancelTx.isNotEmpty)
-            _txRow(l.embassyAgrTxCancelled, a.cancelTx),
-          NodeHashCopyRow(
-            label: l.embassyAgrTemplateHash,
-            hash: a.templateHash,
+          _metaRow(context, l.embassyAgrProposer, requesterBase),
+          _metaRow(
+            context,
+            l.embassyAgrColEnds,
+            nodeAgreementEndDate(context, a),
           ),
-          NodeHashCopyRow(
-            label: l.embassyAgrTermsHashCode,
-            hash: a.termsHash,
+          _metaRow(
+            context,
+            l.embassyAgrColUsage,
+            l.embassyAgrUsageRuns(a.runsConfirmed, a.maxRuns),
           ),
-          if (a.hasTermsMismatch) ...[
+          _metaRow(
+            context,
+            l.embassyAgrColConditions,
+            conditions.isEmpty ? '—' : conditions.join('\n'),
+            maxLines: null,
+          ),
+          if (received.isNotEmpty) ...[
             const Gap(AppSpacing.x12),
-            InlineNote(
-              a.termsMismatch.isNotEmpty
-                  ? l.embassyAgrMismatch(a.termsMismatch)
-                  : l.embassyAgrTermsNotVerified,
-              tone: NoteTone.error,
-            ),
-          ],
-          if (a.cancelRequestedBy.isNotEmpty) ...[
-            const Gap(AppSpacing.x12),
-            InlineNote(
-              l.embassyAgrCancelPending(
-                a.cancelRequestedBy.map(shortAddress).join(', '),
-                nodeDate(context, a.cancelWindowEndsAt),
+            Divider(height: 1, color: c.hairline),
+            const Gap(AppSpacing.x16),
+            for (var i = 0; i < received.length; i++)
+              _TimelineRow(
+                item: received[i],
+                hasNext: i < received.length - 1,
               ),
-              tone: NoteTone.warn,
-            ),
           ],
-          const Gap(AppSpacing.x12),
-          Divider(height: 1, color: c.hairline),
-          const Gap(AppSpacing.x16),
-          if (timeline.isEmpty)
-            Text(l.embassyAgrTimelineEmpty, style: context.type.small)
-          else
-            Column(
+          NodeExpandableSection(
+            label: l.embassyTechnicalDetails,
+            initiallyOpen: false,
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (var i = 0; i < timeline.length; i++)
-                  _TimelineRow(
-                    item: timeline[i],
-                    hasNext: i < timeline.length - 1,
+                NodeHashCopyRow(label: l.embassyAgrIdLabel, hash: a.id),
+                if (a.proposeTx.isNotEmpty)
+                  _txRow(l.embassyAgrTxProposed, a.proposeTx),
+                if (a.decisionTx.isNotEmpty)
+                  _txRow(
+                    a.effectiveStatus == 'rejected'
+                        ? l.embassyAgrTxDecision
+                        : l.embassyAgrTxAccepted,
+                    a.decisionTx,
                   ),
+                if (a.cancelTx.isNotEmpty)
+                  _txRow(l.embassyAgrTxCancelled, a.cancelTx),
+                NodeHashCopyRow(
+                  label: l.embassyAgrTemplateHashLabel,
+                  hash: a.templateHash,
+                ),
+                NodeHashCopyRow(
+                  label: l.embassyAgrTermsHashLabel,
+                  hash: a.termsHash,
+                ),
               ],
             ),
-          if (actions.isNotEmpty) ...[
-            const Gap(AppSpacing.x16),
+          ),
+          if (onOpenFullDetail != null || secondary.isNotEmpty) ...[
+            const Gap(AppSpacing.x8),
             Wrap(
-              spacing: AppSpacing.x10,
-              runSpacing: AppSpacing.x8,
-              children: actions,
+              spacing: AppSpacing.x12,
+              runSpacing: AppSpacing.x4,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (onOpenFullDetail != null)
+                  TextLinkButton(
+                    label: l.embassyAgrOpenFullDetail,
+                    flush: true,
+                    onPressed: onOpenFullDetail,
+                  ),
+                ...secondary,
+              ],
             ),
           ],
-          if (onOpenFullDetail != null)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextLinkButton(
-                label: l.embassyAgrOpenFullDetail,
-                flush: true,
-                onPressed: onOpenFullDetail,
-              ),
-            ),
         ],
       ),
     );
