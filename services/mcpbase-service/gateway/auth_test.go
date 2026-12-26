@@ -356,3 +356,48 @@ func TestAuthBruteForce_5FailuresIn10MinLocksFor15Min(t *testing.T) {
 		t.Fatalf("after 15m block expiry, valid login status = %d, want 200", recLoginOK.Code)
 	}
 }
+
+// A session picks up a role change on refresh: an added role works without a
+// new login, and a wallet that lost every role cannot extend its session.
+func TestAuthRefreshResolvesRoleAgain(t *testing.T) {
+	role := "owner,operator"
+	guard := NewWalletAuthGuard(WalletAuthConfig{
+		NodeAddr:       testNodeAddr,
+		SecretProvider: func() ([]byte, error) { return []byte("keyring-vault-hmac-jwt-secret-01"), nil },
+		RoleResolver:   func(context.Context, string) (string, error) { return role, nil },
+	})
+	mux := http.NewServeMux()
+	guard.RegisterRoutes(mux, "/api/v1")
+
+	priv, wallet := newTestWalletKey(t)
+	_, nonce := requestNonceHTTP(t, mux, wallet, "198.51.100.21:4000")
+	sig, _ := walletauth.SignPersonalMessage(priv, nonce.Message)
+	_, login := verifySignatureHTTP(t, mux, VerifyRequest{Wallet: wallet, Nonce: nonce.Nonce, Signature: sig}, "198.51.100.21:4000")
+
+	refresh := func(token string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/refresh", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		return rec
+	}
+
+	role = "owner,officer,operator"
+	rec := refresh(login.Token)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("refresh status = %d, want 200", rec.Code)
+	}
+	var out RefreshResponse
+	if err := json.NewDecoder(rec.Body).Decode(&out); err != nil {
+		t.Fatal(err)
+	}
+	claims, err := guard.ValidateJWT(out.Token)
+	if err != nil || claims.Role != role {
+		t.Fatalf("refreshed role = %+v (err %v), want %q", claims, err, role)
+	}
+
+	role = ""
+	if rec := refresh(out.Token); rec.Code == http.StatusOK {
+		t.Fatal("a wallet without any role extended its session")
+	}
+}
