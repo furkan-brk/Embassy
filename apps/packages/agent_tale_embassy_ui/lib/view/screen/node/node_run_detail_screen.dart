@@ -17,7 +17,6 @@ import '../../widget/node/node_approval_widgets.dart';
 import '../../widget/node/node_delivery_path.dart';
 import '../../widget/node/node_expandable_section.dart';
 import '../../widget/node/node_feedback.dart';
-import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_report_path.dart';
 import '../../widget/node/node_report_table.dart';
 import '../../widget/node/node_role_labels.dart';
@@ -135,7 +134,7 @@ class _NodeRunDetailScreenState extends State<NodeRunDetailScreen> {
       approval: nodeGoToApproval(context, r),
     );
     final path = ModuleSection(
-      label: embassyText(context, 'Raporun yolu', 'Report path'),
+      label: context.l10n.embassyRunDetailReportPath,
       child: DeliveryPath(steps: steps),
     );
     final content = r.summary.isEmpty ? _dryReport?.summary ?? '' : r.summary;
@@ -144,8 +143,8 @@ class _NodeRunDetailScreenState extends State<NodeRunDetailScreen> {
         ? null
         : ModuleSection(
             label: r.dryRun
-                ? embassyText(context, 'Deneme raporu', 'Dry-run report')
-                : embassyText(context, 'Rapor', 'Report'),
+                ? context.l10n.embassyRunDetailDryRunReport
+                : context.l10n.embassyAppSignReport,
             child: ReportDocument.parse(content, format) == null
                 ? SelectableText(content)
                 : NodeReportView(
@@ -170,11 +169,7 @@ class _NodeRunDetailScreenState extends State<NodeRunDetailScreen> {
           if (r.lastError.isNotEmpty)
             r.lastError.startsWith('repaired output')
                 ? InlineNote(
-                    embassyText(
-                      context,
-                      'Model ilk yanıtı bir kez düzeltti; rapor kurallara uygun.',
-                      'The model corrected its first answer once; the report passes the rules.',
-                    ),
+                    context.l10n.embassyRunDetailRepaired,
                   )
                 : InlineNote(
                     r.lastError,
@@ -182,11 +177,7 @@ class _NodeRunDetailScreenState extends State<NodeRunDetailScreen> {
                   ),
           if (r.dryRun && !r.running && !r.failed && content.isEmpty)
             InlineNote(
-              embassyText(
-                context,
-                'Rapor içeriğini yalnız Yetkili görebilir.',
-                'Only an Officer can see the report content.',
-              ),
+              context.l10n.embassyRunDetailOnlyAnOfficerCanSeeTheReportContent,
             ),
           for (final v in r.violations)
             InlineNote(
@@ -226,11 +217,11 @@ class _NodeRunDetailScreenState extends State<NodeRunDetailScreen> {
                   adaptive: true,
                   rows: [
                     (
-                      embassyText(context, 'Rapor kimliği', 'Report ID'),
+                      context.l10n.embassyRunDetailReportID,
                       SelectableText(r.id),
                     ),
                     (
-                      embassyText(context, 'Görev', 'Assignment'),
+                      context.l10n.embassyRunDetailAssignment,
                       Text(l.embassyRunAssignment(r.assignmentId)),
                     ),
                     if (r.agreementId.isNotEmpty)

@@ -5,6 +5,7 @@
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../model/node/node_delivery_models.dart';
@@ -811,7 +812,10 @@ class NodeAgreementInspectorCard extends StatelessWidget {
               : (r.hashesMatch == false
                   ? l.embassyAgrHashMismatchReceipt
                   : nodeAgreementFormatLabel(context, r.format)),
-          dateLabel: formatNodeShortMonthDay(r.receivedAt),
+          dateLabel: r.receivedAt == null
+              ? '—'
+              : DateFormat.Md(context.l10n.localeName)
+                  .format(r.receivedAt!.toLocal()),
           tone: r.isDisputed
               ? _TimelineTone.error
               : r.isVerifiedWithViolations

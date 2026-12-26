@@ -9,7 +9,6 @@ import '../../../service/node/node_api_fed.dart';
 import 'node_agreement_widgets.dart';
 import 'node_delivery_widgets.dart';
 import 'node_feedback.dart';
-import 'node_link_terms.dart';
 import 'node_role_labels.dart';
 import 'node_scope.dart';
 
@@ -36,17 +35,13 @@ class NodeLoreHitRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final chunk = embassyText(
-      context,
-      'Parça #${hit.chunkNo}',
-      'Chunk #${hit.chunkNo}',
-    );
+    final chunk = context.l10n.embassyLoreChunkChunkNo(hit.chunkNo);
     final meta = [
       shortAddress(hit.reportId),
       if (hit.agreementId.isNotEmpty) shortAddress(hit.agreementId),
       if (hit.receivedAt != null) nodeDate(context, hit.receivedAt),
     ].join(' · ');
-    final open = embassyText(context, 'Raporu göster', 'Show report');
+    final open = context.l10n.embassyLoreShowReport;
     return ListRow(
       crossAxisAlignment: CrossAxisAlignment.start,
       semanticLabel: '$chunk: $title',
@@ -159,7 +154,7 @@ class _NodeLoreReportDetailState extends State<NodeLoreReportDetail> {
   @override
   Widget build(BuildContext context) {
     final r = widget.report;
-    String t(String tr, String en) => embassyText(context, tr, en);
+
     final mono = context.type.monoSmall;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -172,15 +167,25 @@ class _NodeLoreReportDetailState extends State<NodeLoreReportDetail> {
           adaptive: true,
           keyWidth: 140,
           rows: [
-            (t('Rapor', 'Report'), SelectableText(r.reportId, style: mono)),
             (
-              t('Anlaşma', 'Agreement'),
+              context.l10n.embassyAppSignReport,
+              SelectableText(r.reportId, style: mono)
+            ),
+            (
+              context.l10n.embassyAgrDetailTitle,
               SelectableText(r.agreementId, style: mono),
             ),
             if (r.sender.isNotEmpty)
-              (t('Gönderen', 'Sender'), SelectableText(r.sender, style: mono)),
-            (t('Alındı', 'Received'), Text(nodeDate(context, r.receivedAt))),
-            if (r.format.isNotEmpty) (t('Biçim', 'Format'), Text(r.format)),
+              (
+                context.l10n.embassyLoreSender,
+                SelectableText(r.sender, style: mono)
+              ),
+            (
+              context.l10n.embassyJobStateReceived,
+              Text(nodeDate(context, r.receivedAt))
+            ),
+            if (r.format.isNotEmpty)
+              (context.l10n.embassyTplFormat, Text(r.format)),
           ],
         ),
         // The title is the summary's first line; show the rest only.
@@ -202,7 +207,7 @@ class _NodeLoreReportDetailState extends State<NodeLoreReportDetail> {
         Align(
           alignment: Alignment.centerLeft,
           child: TextLinkButton(
-            label: t('Teslimatta aç', 'Open in Delivery'),
+            label: context.l10n.embassyLoreOpenInDelivery,
             onPressed: () => context.pushNode(
               '/delivery/inbound/${Uri.encodeComponent(r.reportId)}',
             ),

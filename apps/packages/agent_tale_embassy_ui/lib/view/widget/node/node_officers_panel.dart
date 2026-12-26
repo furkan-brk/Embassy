@@ -17,7 +17,6 @@ import '../../../service/node/node_event_stream.dart';
 import '../../../service/node/node_wallet.dart';
 import 'embassy_error_note.dart';
 import 'node_feedback.dart';
-import 'node_link_terms.dart';
 import 'node_officers_widgets.dart';
 import 'node_scope.dart';
 import 'node_settings_rows.dart';
@@ -301,8 +300,8 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
       return ModuleStateView(
         kind: ModuleStateKind.error,
         eyebrow: '',
-        message: idRes.error?.message.isNotEmpty == true
-            ? idRes.error!.message
+        message: idRes.error != null
+            ? embassyErrorCopy(context, idRes.error!).$1
             : l.embassySettingsLoadError,
         actionLabel: l.embassySettingsRetry,
         onAction: _loadAll,
@@ -407,7 +406,7 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
             Semantics(
               header: true,
               child: Text(
-                embassyText(context, 'Yetkililer', 'Officers'),
+                context.l10n.embassyOfficersPanelOfficers,
                 style: context.type.body.copyWith(
                   color: context.colors.textH,
                   fontWeight: FontWeight.w700,

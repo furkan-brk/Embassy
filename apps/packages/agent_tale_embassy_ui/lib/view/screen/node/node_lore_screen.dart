@@ -15,7 +15,6 @@ import '../../../service/node/node_api_delivery.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_agreement_widgets.dart';
 import '../../widget/node/node_feedback.dart';
-import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_lore_widgets.dart';
 import '../../widget/node/node_role_labels.dart';
 import '../../widget/node/node_scope.dart';
@@ -157,8 +156,6 @@ class _NodeLoreScreenState extends State<NodeLoreScreen> {
     });
   }
 
-  String _t(String tr, String en) => embassyText(context, tr, en);
-
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
@@ -174,7 +171,7 @@ class _NodeLoreScreenState extends State<NodeLoreScreen> {
         children: [
           ModulePageHeader(
             eyebrow: '',
-            title: 'Lore',
+            title: context.l10n.navLore,
             subtitle: l.embassyInbLoreDataStaysNote,
             actions: [
               SecondaryButton(
@@ -195,15 +192,12 @@ class _NodeLoreScreenState extends State<NodeLoreScreen> {
             search: NodeSearchField(
               controller: _query,
               semanticLabel: l.embassyInbLoreSearchSection,
-              hint: _t(
-                'Dizindeki rapor parçalarında ara',
-                'Search chunks of indexed reports',
-              ),
+              hint: context.l10n.embassyLoreSearchChunksOfIndexedReports,
               onChanged: _onQueryChanged,
             ),
             trailing: _searchActive
                 ? TextLinkButton(
-                    label: _t('Aramayı temizle', 'Clear search'),
+                    label: context.l10n.embassyLoreClearSearch,
                     onPressed: _clearSearch,
                   )
                 : null,
@@ -224,11 +218,11 @@ class _NodeLoreScreenState extends State<NodeLoreScreen> {
               }),
               tabs: [
                 AppTab(
-                  label: _t('Dizinde', 'Indexed'),
+                  label: context.l10n.embassyLoreIndexed,
                   count: reports == null ? null : indexed.length,
                 ),
                 AppTab(
-                  label: _t('Eklenebilir', 'Not indexed'),
+                  label: context.l10n.embassyLoreNotIndexed,
                   count: reports == null ? null : open.length,
                 ),
               ],
@@ -243,18 +237,12 @@ class _NodeLoreScreenState extends State<NodeLoreScreen> {
             else if (reports != null && visible.isEmpty)
               ModuleStateView(
                 kind: ModuleStateKind.empty,
-                eyebrow: 'Lore',
+                eyebrow: context.l10n.navLore,
                 message: _tab == 0
-                    ? _t('Dizinde rapor yok.', 'No reports in the index.')
-                    : _t(
-                        'Eklenebilecek doğrulanmış rapor yok.',
-                        'No verified reports left to index.',
-                      ),
+                    ? context.l10n.embassyLoreNoReportsInTheIndex
+                    : context.l10n.embassyLoreNoVerifiedReportsLeftToIndex,
                 detail: _tab == 0 && open.isNotEmpty
-                    ? _t(
-                        '"Eklenebilir" sekmesinden bir raporu dizine alın.',
-                        'Index a report from the "Not indexed" tab.',
-                      )
+                    ? context.l10n.embassyLoreIndexAReportFromTheNotIndexedTab
                     : null,
                 showMark: false,
               )
@@ -361,10 +349,7 @@ class _NodeLoreScreenState extends State<NodeLoreScreen> {
         Semantics(
           liveRegion: true,
           child: Text(
-            _t(
-              '${hits.length} parça · $reportCount rapor',
-              '${hits.length} chunks · $reportCount reports',
-            ),
+            context.l10n.embassyLoreSearchSummary(hits.length, reportCount),
             style: context.type.monoSmall.copyWith(color: c.textM),
           ),
         ),

@@ -12,7 +12,6 @@ import '../../../model/node/node_fed_models.dart';
 import '../../../model/node/node_models.dart';
 import '../../../model/node/node_topology_models.dart';
 import 'node_health_list.dart';
-import 'node_link_terms.dart';
 import 'node_partner_widgets.dart';
 
 /// Semantic accent color for a node card and its ports.
@@ -52,35 +51,31 @@ Color topologyEdgeColor(AppColors c, TopologyEdge edge) => switch (edge.state) {
 
 /// Concise human-readable badge text placed at an edge midpoint.
 String topologyEdgeBadgeLabel(BuildContext context, TopologyEdge edge) {
-  String t(String tr, String en) => embassyText(context, tr, en);
   final parts = <String>[];
   if (edge.activeAgreementCount > 0) {
     parts.add(
-      t(
-        '${edge.activeAgreementCount} anlaşma',
-        '${edge.activeAgreementCount} ${edge.activeAgreementCount == 1 ? 'agreement' : 'agreements'}',
+      context.l10n.embassyTopologyCanvasActiveAgreementCountAgreements(
+        edge.activeAgreementCount,
       ),
     );
   } else if (edge.proposedAgreementCount > 0) {
-    parts.add(t('Öneri bekliyor', 'Proposal pending'));
+    parts.add(context.l10n.embassyTopologyCanvasProposalPending);
   }
   if (edge.activeLinkCount > 0) {
     parts.add(
-      t(
-        '${edge.activeLinkCount} araç',
-        '${edge.activeLinkCount} ${edge.activeLinkCount == 1 ? 'link' : 'links'}',
-      ),
+      context.l10n
+          .embassyTopologyCanvasActiveLinkCountLinks(edge.activeLinkCount),
     );
   }
   if (parts.isNotEmpty) return parts.join(' · ');
   return switch (edge.state) {
     TopologyEdgeState.active ||
     TopologyEdgeState.trusted =>
-      t('Güvenilir', 'Trusted'),
-    TopologyEdgeState.pending => t('Onay bekliyor', 'Pending'),
+      context.l10n.embassyPeerTrustTrusted,
+    TopologyEdgeState.pending => context.l10n.embassyTopologyCanvasPending,
     TopologyEdgeState.problem => edge.trust != null
         ? nodeTrustLabel(context, edge.trust!)
-        : t('Sorunlu', 'Issue'),
+        : context.l10n.embassyTopologyCanvasIssue,
   };
 }
 
@@ -533,13 +528,11 @@ class _NodeTopologyCardState extends State<NodeTopologyCard> {
   }
 
   String _kindBadge(BuildContext context, TopologyNode n) => switch (n.kind) {
-        TopologyNodeKind.primary =>
-          embassyText(context, 'Bu düğüm', 'This node'),
-        TopologyNodeKind.managed =>
-          embassyText(context, 'Yönetilen', 'Managed'),
-        TopologyNodeKind.peer => embassyText(context, 'Eş düğüm', 'Peer node'),
+        TopologyNodeKind.primary => context.l10n.embassyNodeTitle,
+        TopologyNodeKind.managed => context.l10n.embassyTopologyCanvasManaged,
+        TopologyNodeKind.peer => context.l10n.embassyTopologyCanvasPeerNode,
         TopologyNodeKind.directory =>
-          embassyText(context, 'Dizin', 'Directory'),
+          context.l10n.embassyTopologyCanvasDirectory,
       };
 
   LineIconGlyph _kindIcon(TopologyNode n) => switch (n.kind) {
@@ -571,29 +564,29 @@ class _NodeTopologyCardState extends State<NodeTopologyCard> {
 
   String _metaLine(BuildContext context, TopologyNode n) {
     final l = context.l10n;
-    String t(String tr, String en) => embassyText(context, tr, en);
-    if (n.frozen) return t('Dondurulmuş', 'Frozen');
+
+    if (n.frozen) return context.l10n.embassyTopologyCanvasFrozen;
     if (n.isManaged) {
       if (!n.signedIn) return l.embassyNodeLoginTitle;
       final parts = <String>[
         nodeHealthLabel(l, n.health),
         if (n.roles.isNotEmpty)
-          t('${n.roles.length} rol', '${n.roles.length} roles'),
+          context.l10n.embassyTopologyCanvasCountRoles(n.roles.length),
         if (n.eventCount > 0)
-          t('${n.eventCount} olay', '${n.eventCount} events'),
+          context.l10n.embassyTopologyCanvasEventCountEvents(n.eventCount),
       ];
       return parts.join(' · ');
     }
     final parts = <String>[
       if (n.trust != null) nodeTrustLabel(context, n.trust!),
       if (n.activeAgreementCount > 0)
-        t(
-          '${n.activeAgreementCount} anlaşma',
-          '${n.activeAgreementCount} agr.',
+        context.l10n.embassyTopologyCanvasActiveAgreementCountAgr(
+          n.activeAgreementCount,
         ),
-      if (n.linkCount > 0) t('${n.linkCount} bağlantı', '${n.linkCount} links'),
+      if (n.linkCount > 0)
+        context.l10n.embassyTopologyCanvasLinkCountLinks(n.linkCount),
     ];
-    if (parts.isEmpty) return t('Registry dizini', 'Registry directory');
+    if (parts.isEmpty) return context.l10n.embassyPeerDirectory;
     return parts.join(' · ');
   }
 
@@ -840,21 +833,21 @@ class NodeTopologyZoomBar extends StatelessWidget {
           _zoomDivider(c),
           AppIconButton(
             icon: LineIconGlyph.plus,
-            tooltip: embassyText(context, 'Yakınlaştır', 'Zoom in'),
+            tooltip: context.l10n.embassyTopologyCanvasZoomIn,
             size: AppIconButtonSize.sm,
             onPressed: onZoomIn,
           ),
           _zoomDivider(c),
           AppIconButton(
             icon: LineIconGlyph.minus,
-            tooltip: embassyText(context, 'Uzaklaştır', 'Zoom out'),
+            tooltip: context.l10n.embassyTopologyCanvasZoomOut,
             size: AppIconButtonSize.sm,
             onPressed: onZoomOut,
           ),
           _zoomDivider(c),
           AppIconButton(
             icon: LineIconGlyph.fitScreen,
-            tooltip: embassyText(context, 'Ekrana sığdır', 'Fit to view'),
+            tooltip: context.l10n.embassyTopologyCanvasFitToView,
             size: AppIconButtonSize.sm,
             onPressed: onFit,
           ),
@@ -909,7 +902,7 @@ class _NodeTopologyMiniMapState extends State<NodeTopologyMiniMap> {
     final geo = TopologyMiniMapGeometry(
       bounds: topologyBounds(widget.graph.nodes),
     );
-    final label = embassyText(context, 'Harita', 'Map');
+    final label = context.l10n.embassyTerminalMap;
     final nodesById = {for (final n in widget.graph.nodes) n.id: n};
 
     return Container(

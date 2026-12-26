@@ -23,6 +23,7 @@ Future<void> main() async {
   GoogleFonts.config.allowRuntimeFetching = false;
   installErrorHandlers();
   usePathUrlStrategy();
+  await Get.put(LocaleController(), permanent: true).restore();
 
   try {
     await WalletService.instance.init();
@@ -34,7 +35,16 @@ Future<void> main() async {
   Get.put(ThemeController(), permanent: true);
 
   final storage = createBrowserNodeSessionStorage();
-  final api = NodeApi(baseUrl: defaultNodeBaseUrl());
+  // Session restoration sends a refresh before MaterialApp mounts.
+  final locale = LocaleController.to.selected.value ??
+      basicLocaleListResolution(
+        WidgetsBinding.instance.platformDispatcher.locales,
+        AppLocalizations.supportedLocales,
+      );
+  final api = NodeApi(
+    baseUrl: defaultNodeBaseUrl(),
+    language: locale.languageCode,
+  );
   final session = NodeSession(api: api, storage: storage)..restore();
   final events = NodeEventStream(api: api);
   bindNodeEvents(session, events);
@@ -65,7 +75,8 @@ class _EmbassyNodeAppState extends State<EmbassyNodeApp> {
     return Obx(
       () => MaterialApp.router(
         scaffoldMessengerKey: SnackBarService.messengerKey,
-        title: BrandProduct.embassyTail.label,
+        onGenerateTitle: (context) =>
+            LocaleController.documentTitle(context, embassy: true),
         theme: NodeDesign.themeFor(
           themeCtrl.variant.value.usesParchmentShell
               ? AppColors.light
@@ -73,6 +84,9 @@ class _EmbassyNodeAppState extends State<EmbassyNodeApp> {
         ),
         darkTheme: NodeDesign.themeFor(AppColors.dark),
         themeMode: themeCtrl.materialMode,
+        locale: Get.isRegistered<LocaleController>()
+            ? LocaleController.to.selected.value
+            : null,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         routerConfig: _router,

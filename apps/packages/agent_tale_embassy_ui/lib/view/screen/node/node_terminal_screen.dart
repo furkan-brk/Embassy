@@ -25,7 +25,6 @@ import '../../../service/node/node_session.dart';
 import '../../widget/node/node_audit_list.dart';
 import '../../widget/node/node_design.dart';
 import '../../widget/node/node_feedback.dart';
-import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_scope.dart';
 import '../../widget/node/node_topology_canvas.dart';
 import '../../widget/node/node_topology_panels.dart';
@@ -101,6 +100,10 @@ class _Terminal extends State<NodeTerminalScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final scope = NodeScope.of(context);
+    final language = Localizations.localeOf(context).languageCode;
+    for (final session in sessions.keys) {
+      session.api.language = language;
+    }
     if (sessions.isNotEmpty) return;
     active = scope.session;
     _selectedNodeId = _sessionNodeId(active);
@@ -277,8 +280,8 @@ class _Terminal extends State<NodeTerminalScreen> {
   Future<void> _action(bool retry) async {
     final s = active;
     final String label = retry
-        ? embassyText(context, 'Teslimatı yeniden dene', 'Retry delivery')
-        : embassyText(context, 'Atamayı çalıştır', 'Run assignment');
+        ? context.l10n.embassyTerminalRetryDelivery
+        : context.l10n.embassyTerminalRunAssignment;
     setState(() => working = true);
     try {
       final available = <String, String>{};
@@ -312,16 +315,8 @@ class _Terminal extends State<NodeTerminalScreen> {
       }
       if (!mounted || !s.signedIn || active != s) return;
       final emptyMessage = retry
-          ? embassyText(
-              context,
-              'Yeniden denenecek başarısız teslimat yok.',
-              'No failed deliveries to retry.',
-            )
-          : embassyText(
-              context,
-              'Çalıştırılacak etkin atama yok.',
-              'No active assignments to run.',
-            );
+          ? context.l10n.embassyTerminalNoFailedDeliveriesToRetry
+          : context.l10n.embassyTerminalNoActiveAssignmentsToRun;
       final id = await showNodeModalDialog<String>(
         context,
         title: label,
@@ -379,8 +374,7 @@ class _Terminal extends State<NodeTerminalScreen> {
 
   Future<void> _verify() async {
     final s = active;
-    final label =
-        embassyText(context, 'Denetim zincirini doğrula', 'Verify audit chain');
+    final label = context.l10n.embassyTerminalVerifyAuditChain;
     final ok = await ConfirmDialog.show(
       context,
       title: label,
@@ -525,7 +519,6 @@ class _Terminal extends State<NodeTerminalScreen> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final l = context.l10n;
-    String t(String tr, String en) => embassyText(context, tr, en);
 
     final graph = _buildGraph();
     final selectedEdge = graph.edgeById(_selectedEdgeId);
@@ -546,14 +539,8 @@ class _Terminal extends State<NodeTerminalScreen> {
     final nodeCount = graph.nodes.length;
     final edgeCount = graph.edges.length;
     final summaryText = edgeCount > 0
-        ? t(
-            '$nodeCount düğüm · $edgeCount bağlantı · İşlemler seçili düğümde çalışır.',
-            '$nodeCount nodes · $edgeCount links · Actions apply to the selected node.',
-          )
-        : t(
-            '$nodeCount düğüm · İşlemler yalnız seçilen düğümde çalışır.',
-            '$nodeCount nodes · Actions apply to the selected node only.',
-          );
+        ? context.l10n.embassyTerminalSummary(nodeCount, edgeCount)
+        : context.l10n.embassyTerminalNodesSummary(nodeCount);
 
     return ModulePage(
       maxWidth: AppSizing.pageMaxWide,
@@ -671,7 +658,7 @@ class _Terminal extends State<NodeTerminalScreen> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
-                                    t('Çoklu düğüm haritası', 'Multi-node map'),
+                                    context.l10n.embassyTerminalMultiNodeMap,
                                     style: context.type.h1,
                                   ),
                                   const Gap(AppSpacing.x8),
@@ -695,13 +682,13 @@ class _Terminal extends State<NodeTerminalScreen> {
                                 onPressed: _refreshAll,
                               ),
                               SecondaryButton(
-                                label: t('Oto yerleşim', 'Auto-layout'),
+                                label: context.l10n.embassyTerminalAutoLayout,
                                 icon: LineIconGlyph.grid,
                                 size: AppButtonSize.compact,
                                 onPressed: _resetLayout,
                               ),
                               PrimaryButton(
-                                label: t('Düğüm ekle', 'Add node'),
+                                label: context.l10n.embassyTerminalAddNode,
                                 icon: LineIconGlyph.plus,
                                 size: AppButtonSize.compact,
                                 onPressed: _promptAddNode,
@@ -719,9 +706,12 @@ class _Terminal extends State<NodeTerminalScreen> {
                 AppTabs(
                   revealSelected: true,
                   tabs: [
-                    AppTab(label: t('Harita', 'Map')),
-                    AppTab(label: t('Düğümler', 'Nodes'), count: nodeCount),
-                    AppTab(label: t('Denetçi', 'Inspector')),
+                    AppTab(label: context.l10n.embassyTerminalMap),
+                    AppTab(
+                      label: context.l10n.embassyTerminalNodes,
+                      count: nodeCount,
+                    ),
+                    AppTab(label: context.l10n.embassyTerminalInspector),
                   ],
                   selected: _mobileTab,
                   onChanged: (i) => setState(() => _mobileTab = i),
@@ -768,10 +758,8 @@ class _Terminal extends State<NodeTerminalScreen> {
                                       child: NodeTopologyEdgeToggle(
                                         visible: !_leftOpen,
                                         side: TopologyPanelSide.left,
-                                        tooltip: t(
-                                          'Listeyi göster',
-                                          'Show node list',
-                                        ),
+                                        tooltip: context
+                                            .l10n.embassyTerminalShowNodeList,
                                         onPressed: () =>
                                             setState(() => _leftOpen = true),
                                       ),
@@ -782,10 +770,8 @@ class _Terminal extends State<NodeTerminalScreen> {
                                     child: NodeTopologyEdgeToggle(
                                       visible: !_rightOpen,
                                       side: TopologyPanelSide.right,
-                                      tooltip: t(
-                                        'Denetçiyi göster',
-                                        'Show inspector',
-                                      ),
+                                      tooltip: context
+                                          .l10n.embassyTerminalShowInspector,
                                       onPressed: () =>
                                           setState(() => _rightOpen = true),
                                     ),

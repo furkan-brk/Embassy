@@ -16,7 +16,6 @@ import '../../widget/node/node_agreement_widgets.dart';
 import '../../widget/node/node_design.dart';
 import '../../widget/node/node_expandable_section.dart';
 import '../../widget/node/node_feedback.dart';
-import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_run_widgets.dart';
 import '../../widget/node/node_schedule.dart';
 import '../../widget/node/node_scope.dart';
@@ -98,11 +97,10 @@ class _NodeRemoteJobScreenState extends State<NodeRemoteJobScreen> {
   /// Who let the job run, or null when nobody has decided yet.
   String? _decision(EmbassyJob j) => switch (j.decidedBy.trim().toLowerCase()) {
         '' => null,
-        'policy' || 'auto' || 'link' => embassyText(
-            context,
-            'Bağlantı kuralı (otomatik)',
-            'Link rule (auto)',
-          ),
+        'policy' ||
+        'auto' ||
+        'link' =>
+          context.l10n.embassyRemoteJobLinkRuleAuto,
         _ => j.decidedBy,
       };
 
@@ -198,7 +196,7 @@ class _NodeRemoteJobScreenState extends State<NodeRemoteJobScreen> {
               adaptive: true,
               rows: [
                 (
-                  embassyText(context, 'Gönderildi', 'Sent'),
+                  context.l10n.embassyRemoteJobSent,
                   Text(nodeDateTime(context, j.createdAt)),
                 ),
                 (
@@ -206,11 +204,8 @@ class _NodeRemoteJobScreenState extends State<NodeRemoteJobScreen> {
                   decision == null
                       ? Text(
                           j.isWaitingApproval
-                              ? embassyText(
-                                  context,
-                                  'Karşı tarafın onayı bekleniyor',
-                                  'Awaiting peer approval',
-                                )
+                              ? context
+                                  .l10n.embassyRemoteJobAwaitingPeerApproval
                               : '—',
                         )
                       : SelectableText(decision),
@@ -222,7 +217,7 @@ class _NodeRemoteJobScreenState extends State<NodeRemoteJobScreen> {
                   ),
                 if (ended != null)
                   (
-                    embassyText(context, 'Bitti', 'Ended'),
+                    context.l10n.embassyRemoteJobEnded,
                     Text(
                       [
                         nodeDateTime(context, ended),
@@ -252,18 +247,14 @@ class _NodeRemoteJobScreenState extends State<NodeRemoteJobScreen> {
                   ),
                 if (j.payloadSize > 0)
                   (
-                    embassyText(context, 'Gönderilen veri', 'Payload'),
+                    context.l10n.embassyRemoteJobPayload,
                     Text(
-                      embassyText(
-                        context,
-                        '${j.payloadSize} bayt',
-                        '${j.payloadSize} bytes',
-                      ),
+                      context.l10n.embassyRemoteJobBytesBytes(j.payloadSize),
                     ),
                   ),
                 if (j.shreddedAt != null)
                   (
-                    embassyText(context, 'Veri silindi', 'Data deleted'),
+                    context.l10n.embassyRemoteJobDataDeleted,
                     Text(nodeDateTime(context, j.shreddedAt)),
                   ),
                 if (j.createTxHash.isNotEmpty)

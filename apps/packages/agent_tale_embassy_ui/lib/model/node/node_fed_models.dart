@@ -318,39 +318,6 @@ DateTime? nodeValidUntilDay(DateTime? validUntil) {
   return DateTime(utc.year, utc.month, utc.day);
 }
 
-/// Formats [d] as `MM-DD` (local calendar date) for compact event timelines.
-String formatNodeShortMonthDay(DateTime? d) {
-  if (d == null) return '—';
-  final local = d.toLocal();
-  final m = local.month.toString().padLeft(2, '0');
-  final day = local.day.toString().padLeft(2, '0');
-  return '$m-$day';
-}
-
-/// Formats [d] as `YYYY-MM-DD HH:MM` (local time), or `—` when null.
-String formatNodeLocalDateTime(DateTime? d) {
-  if (d == null) return '—';
-  final local = d.toLocal();
-  final y = local.year.toString().padLeft(4, '0');
-  final m = local.month.toString().padLeft(2, '0');
-  final day = local.day.toString().padLeft(2, '0');
-  final h = local.hour.toString().padLeft(2, '0');
-  final min = local.minute.toString().padLeft(2, '0');
-  return '$y-$m-$day $h:$min';
-}
-
-/// Formats [d] as `YYYY-MM-DD HH:MM UTC`, or `—` when null.
-String formatNodeUtcTimestamp(DateTime? d) {
-  if (d == null) return '—';
-  final utc = d.toUtc();
-  final y = utc.year.toString().padLeft(4, '0');
-  final m = utc.month.toString().padLeft(2, '0');
-  final day = utc.day.toString().padLeft(2, '0');
-  final h = utc.hour.toString().padLeft(2, '0');
-  final min = utc.minute.toString().padLeft(2, '0');
-  return '$y-$m-$day $h:$min UTC';
-}
-
 /// Agreement states (embassyports AgreementStatus).
 const kAgreementStatuses = [
   'proposed',

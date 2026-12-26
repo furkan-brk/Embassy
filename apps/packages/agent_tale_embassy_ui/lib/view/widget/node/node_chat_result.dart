@@ -5,97 +5,96 @@ import 'package:flutter/material.dart';
 
 import 'node_chat_editor.dart';
 import 'node_delivery_widgets.dart';
-import 'node_link_terms.dart';
 import 'node_report_table.dart';
 import 'node_role_labels.dart';
 
-const _labels = {
-  'status': ('Durum', 'Status'),
-  'state': ('Durum', 'State'),
-  'id': ('Kimlik', 'ID'),
-  'reportId': ('Rapor', 'Report'),
-  'envelopeId': ('İleti', 'Envelope'),
-  'agreementId': ('Anlaşma', 'Agreement'),
-  'assignmentId': ('Atama', 'Assignment'),
-  'agentId': ('Ajan', 'Agent'),
-  'jobId': ('İş', 'Job'),
-  'peer': ('Kurum', 'Peer'),
-  'peerWallet': ('Kurum', 'Peer'),
-  'wallet': ('Cüzdan', 'Wallet'),
-  'address': ('Adres', 'Address'),
-  'sender': ('Gönderen', 'Sender'),
-  'endpoint': ('Bağlantı adresi', 'Endpoint'),
-  'name': ('Ad', 'Name'),
-  'title': ('Başlık', 'Title'),
-  'tool': ('Araç', 'Tool'),
-  'tools': ('Araçlar', 'Tools'),
-  'model': ('Model', 'Model'),
-  'provider': ('Sağlayıcı', 'Provider'),
-  'format': ('Biçim', 'Format'),
-  'direction': ('Yön', 'Direction'),
-  'attempts': ('Deneme', 'Attempts'),
-  'maxAttempts': ('En fazla deneme', 'Max attempts'),
-  'lastError': ('Son hata', 'Last error'),
-  'failureReason': ('Hata nedeni', 'Failure reason'),
-  'reason': ('Gerekçe', 'Reason'),
-  'decision': ('Karar', 'Decision'),
-  'total': ('Toplam', 'Total'),
-  'count': ('Adet', 'Count'),
-  'version': ('Sürüm', 'Version'),
-  'createdAt': ('Oluşturuldu', 'Created'),
-  'startedAt': ('Başladı', 'Started'),
-  'finishedAt': ('Bitti', 'Finished'),
-  'receivedAt': ('Alındı', 'Received'),
-  'checkedAt': ('Denetlendi', 'Checked'),
-  'nextAttemptAt': ('Sonraki deneme', 'Next attempt'),
-  'validUntil': ('Geçerlilik sonu', 'Valid until'),
-  'timestamp': ('Zaman', 'Time'),
-  'ts': ('Zaman', 'Time'),
-  'actor': ('Yapan', 'Actor'),
-  'eventType': ('Olay', 'Event'),
-  'accept': ('Kabul', 'Accept'),
-  'approve': ('Onay', 'Approve'),
-  'enabled': ('Açık', 'Enabled'),
-  'dryRun': ('Deneme çalıştırması', 'Dry run'),
-  'cron': ('Zamanlama', 'Schedule'),
-  'db': ('Veritabanı', 'Database'),
-  'rpc': ('Zincir bağlantısı', 'Chain RPC'),
-  'llm': ('Dil modeli', 'Language model'),
-  'peers': ('Eş düğümler', 'Peer nodes'),
-  'terms': ('Şartlar', 'Terms'),
-  'callsPerHour': ('Saatlik çağrı', 'Calls per hour'),
+final _labels = <String, String Function(AppLocalizations)>{
+  'status': (l) => l.embassyAgrFilterStatus,
+  'state': (l) => l.embassyAgrColState,
+  'id': (l) => l.embassyChatResultID,
+  'reportId': (l) => l.embassyAppSignReport,
+  'envelopeId': (l) => l.embassyChatResultEnvelope,
+  'agreementId': (l) => l.embassyAgrDetailTitle,
+  'assignmentId': (l) => l.embassyChatResultAssignment,
+  'agentId': (l) => l.embassyChatResultAgent,
+  'jobId': (l) => l.embassyJobsBoardJob,
+  'peer': (l) => l.embassyChatResultPeer,
+  'peerWallet': (l) => l.embassyChatResultPeer,
+  'wallet': (l) => l.embassyProfileWallet,
+  'address': (l) => l.embassyChatResultAddress,
+  'sender': (l) => l.embassyLoreSender,
+  'endpoint': (l) => l.embassyChatResultEndpoint,
+  'name': (l) => l.embassyTplName,
+  'title': (l) => l.embassyChatResultTitle,
+  'tool': (l) => l.embassyToolLabel,
+  'tools': (l) => l.embassyScopeLabel,
+  'model': (l) => l.embassyRunModel,
+  'provider': (l) => l.embassyAgrSignProvider,
+  'format': (l) => l.embassyTplFormat,
+  'direction': (l) => l.embassyToolLinksDirection,
+  'attempts': (l) => l.embassyDeliveryPathAttempts,
+  'maxAttempts': (l) => l.embassyChatResultMaxAttempts,
+  'lastError': (l) => l.embassyChatResultLastError,
+  'failureReason': (l) => l.embassyChatResultFailureReason,
+  'reason': (l) => l.embassyAppSignReason,
+  'decision': (l) => l.embassyAgrDecide,
+  'total': (l) => l.embassyChatResultTotal,
+  'count': (l) => l.embassyChatResultCount,
+  'version': (l) => l.embassyChatResultVersion,
+  'createdAt': (l) => l.embassyChatResultCreated,
+  'startedAt': (l) => l.embassyChatResultStarted,
+  'finishedAt': (l) => l.embassyChatResultFinished,
+  'receivedAt': (l) => l.embassyJobStateReceived,
+  'checkedAt': (l) => l.embassyChatResultChecked,
+  'nextAttemptAt': (l) => l.embassyChatResultNextAttempt,
+  'validUntil': (l) => l.embassyAgrSignValidUntil,
+  'timestamp': (l) => l.embassyChatResultTime,
+  'ts': (l) => l.embassyChatResultTime,
+  'actor': (l) => l.embassyChatResultActor,
+  'eventType': (l) => l.embassyAuditDetailEvent,
+  'accept': (l) => l.embassyChatResultAccept,
+  'approve': (l) => l.embassyChatResultApprove,
+  'enabled': (l) => l.embassyToolEnabled,
+  'dryRun': (l) => l.embassyChatResultDryRun,
+  'cron': (l) => l.embassyAgrSchedule,
+  'db': (l) => l.embassyHealthDb,
+  'rpc': (l) => l.embassyChatResultChainRPC,
+  'llm': (l) => l.embassyHealthLlm,
+  'peers': (l) => l.embassyTopologyPanelsPeerNodes,
+  'terms': (l) => l.embassyChatResultTerms,
+  'callsPerHour': (l) => l.embassyChatResultCallsPerHour,
 };
 
-const _values = {
-  'ok': ('Sorunsuz', 'OK'),
-  'degraded': ('Kısmen çalışıyor', 'Degraded'),
-  'down': ('Çalışmıyor', 'Down'),
-  'disabled': ('Kapalı', 'Disabled'),
-  'active': ('Etkin', 'Active'),
-  'pending': ('Bekliyor', 'Pending'),
-  'pending_approval': ('Onay bekliyor', 'Awaiting approval'),
-  'waiting_approval': ('Onay bekliyor', 'Awaiting approval'),
-  'approved': ('Onaylandı', 'Approved'),
-  'rejected': ('Reddedildi', 'Rejected'),
-  'delivering': ('Gönderiliyor', 'Delivering'),
-  'delivered': ('Teslim edildi', 'Delivered'),
-  'dead': ('Teslim edilemedi', 'Not delivered'),
-  'verified': ('Doğrulandı', 'Verified'),
-  'verified_with_violations': ('İhlal var', 'Has violations'),
-  'disputed': ('İtiraz edildi', 'Disputed'),
-  'success': ('Başarılı', 'Succeeded'),
-  'completed': ('Tamamlandı', 'Completed'),
-  'failed': ('Başarısız', 'Failed'),
-  'running': ('Çalışıyor', 'Running'),
-  'expired': ('Süresi doldu', 'Expired'),
-  'cancelled': ('İptal edildi', 'Cancelled'),
-  'accept': ('Kabul', 'Accept'),
-  'approve': ('Onayla', 'Approve'),
-  'reject': ('Reddet', 'Reject'),
-  'in': ('Gelen', 'Inbound'),
-  'out': ('Giden', 'Outbound'),
-  'inbound': ('Gelen', 'Inbound'),
-  'outbound': ('Giden', 'Outbound'),
+final _values = <String, String Function(AppLocalizations)>{
+  'ok': (l) => l.embassyChatResultOK,
+  'degraded': (l) => l.embassyChatResultDegraded,
+  'down': (l) => l.embassyChatResultDown,
+  'disabled': (l) => l.embassyToolDisabled,
+  'active': (l) => l.embassyAgrStatusActive,
+  'pending': (l) => l.embassyPeerTrustPending,
+  'pending_approval': (l) => l.embassyJobsBoardAwaitingApproval,
+  'waiting_approval': (l) => l.embassyJobsBoardAwaitingApproval,
+  'approved': (l) => l.embassyRunStateApproved,
+  'rejected': (l) => l.embassyJobStateRejected,
+  'delivering': (l) => l.embassyOutboxStateDelivering,
+  'delivered': (l) => l.embassyRunStateDelivered,
+  'dead': (l) => l.embassyNotificationsNotDelivered,
+  'verified': (l) => l.embassyInbStateVerified,
+  'verified_with_violations': (l) => l.embassyChatResultHasViolations,
+  'disputed': (l) => l.embassyChatResultDisputed,
+  'success': (l) => l.embassyToolResultOk,
+  'completed': (l) => l.embassyJobStateCompleted,
+  'failed': (l) => l.embassyJobStateFailed,
+  'running': (l) => l.embassyJobStateRunning,
+  'expired': (l) => l.embassyJobStateExpired,
+  'cancelled': (l) => l.embassyJobStateCancelled,
+  'accept': (l) => l.embassyChatResultAccept,
+  'approve': (l) => l.embassyApprove,
+  'reject': (l) => l.embassyReject,
+  'in': (l) => l.embassyLjDirectionIn,
+  'out': (l) => l.embassyLjDirectionOut,
+  'inbound': (l) => l.embassyLjDirectionIn,
+  'outbound': (l) => l.embassyLjDirectionOut,
 };
 
 String _camel(String key) => key.replaceAllMapped(
@@ -105,7 +104,7 @@ String _camel(String key) => key.replaceAllMapped(
 
 String chatFieldLabel(BuildContext context, String key) {
   final known = _labels[_camel(key)];
-  if (known != null) return embassyText(context, known.$1, known.$2);
+  if (known != null) return known(context.l10n);
   final words = key
       .replaceAll('_', ' ')
       .replaceAllMapped(RegExp('([a-z0-9])([A-Z])'), (m) => '${m[1]} ${m[2]}')
@@ -124,12 +123,11 @@ String? chatFieldValue(
   Object? value, {
   bool full = false,
 }) {
-  String t(String tr, String en) => embassyText(context, tr, en);
   switch (value) {
     case null || '':
       return null;
     case final bool v:
-      return v ? t('Evet', 'Yes') : t('Hayır', 'No');
+      return v ? context.l10n.embassyYes : context.l10n.embassyNo;
     case final num v when _timeKey.hasMatch(_camel(key)):
       if (v <= 0) return null;
       return deliveryTime(
@@ -149,12 +147,12 @@ String? chatFieldValue(
         }
       }
       final known = full ? null : _values[v];
-      if (known != null) return t(known.$1, known.$2);
+      if (known != null) return known(context.l10n);
       return !full && _hex.hasMatch(v) ? shortAddress(v) : v;
     case final List<dynamic> v:
       if (v.isEmpty) return null;
       return v.any((e) => e is Map || e is List)
-          ? t('${v.length} kayıt', '${v.length} items')
+          ? context.l10n.embassyChatResultCountItems(v.length)
           : v.join(', ');
     default:
       return '$value';
@@ -244,7 +242,7 @@ class NodeChatFields extends StatelessWidget {
 Widget _more(BuildContext context, int n) => Padding(
       padding: const EdgeInsets.only(top: AppSpacing.x8),
       child: Text(
-        embassyText(context, 've $n tane daha', 'and $n more'),
+        context.l10n.embassyChatResultAndNMore(n),
         style: context.type.small,
       ),
     );
@@ -305,7 +303,7 @@ class NodeChatResult extends StatelessWidget {
   }
 
   String _none(BuildContext context) =>
-      embassyText(context, 'Kayıt yok.', 'Nothing found.');
+      context.l10n.embassyChatResultNothingFound;
 
   Widget _items(BuildContext context, List<dynamic> items) {
     if (items.isEmpty) {

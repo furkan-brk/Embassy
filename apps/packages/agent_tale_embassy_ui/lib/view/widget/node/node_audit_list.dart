@@ -6,21 +6,17 @@
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 
 import '../../../model/node/node_models.dart';
 import '../../../model/node/node_ops_models.dart';
 import 'node_design.dart';
-import 'node_link_terms.dart';
 import 'node_role_labels.dart';
 import 'node_run_widgets.dart';
 
-String _formatAuditTime(DateTime? t) {
-  if (t == null) return '';
-  final l = t.toLocal();
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${l.year}-${two(l.month)}-${two(l.day)} '
-      '${two(l.hour)}:${two(l.minute)}:${two(l.second)}';
-}
+String _formatAuditTime(BuildContext context, DateTime? t) => t == null
+    ? ''
+    : DateFormat.yMd(context.l10n.localeName).add_jms().format(t.toLocal());
 
 /// Readable name of an audit event such as `RUN_STARTED`.
 String nodeAuditLabel(AppLocalizations l, String event) => switch (event) {
@@ -138,16 +134,15 @@ String nodeAuditLabel(AppLocalizations l, String event) => switch (event) {
 
 /// Readable name of a live node event.
 String nodeEventLabel(BuildContext context, NodeEvent e) {
-  String t(String tr, String en) => embassyText(context, tr, en);
   final l = context.l10n;
   return switch (e.type) {
     'delivery.acked' => l.embassyEventReportDelivered,
     'inbound.verified' => l.embassyEventReportVerified,
     'inbound.disputed' => l.embassyEventReportDisputed,
     'agreement.status' => l.embassyEventAgreementStateChanged,
-    'peer.status' => t('Eş durumu değişti', 'Peer status changed'),
-    'link.status' => t('Araç bağlantısı değişti', 'Tool link changed'),
-    'job.status' => t('Uzak iş durumu değişti', 'Remote job status changed'),
+    'peer.status' => context.l10n.embassyAuditListPeerStatusChanged,
+    'link.status' => context.l10n.embassyAuditListToolLinkChanged,
+    'job.status' => context.l10n.embassyEventJobStatusChanged,
     'node.governance' => l.embassyEventOfficerSet,
     'audit.integrity' => l.embassyAuditFailed,
     _ when nodeRunLiveEventLabel(context, e) != e.type =>
@@ -178,14 +173,9 @@ class NodeSortOrderToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final tr = Localizations.localeOf(context).languageCode == 'tr';
     final label = newestFirst
-        ? (tr
-            ? 'En yeni üstte · Eskiden yeniye sırala'
-            : 'Newest first · Switch to oldest first')
-        : (tr
-            ? 'En eski üstte · Yeniden eskiye sırala'
-            : 'Oldest first · Switch to newest first');
+        ? context.l10n.embassyUiSortNewest
+        : context.l10n.embassyUiSortOldest;
     final active = enabled ? c.primary : c.textM.withValues(alpha: 0.45);
     final muted = c.textM.withValues(alpha: enabled ? 0.36 : 0.2);
 
@@ -279,7 +269,7 @@ class NodeAuditList extends StatelessWidget {
               ? l.embassyAuditHealthResolved
               : nodeAuditLabel(l, e.eventType),
       subtitle: [
-        _formatAuditTime(e.ts),
+        _formatAuditTime(context, e.ts),
         // Node services sign as a name (`health-monitor`), not an address.
         if (e.actor.startsWith('0x'))
           shortAddress(e.actor)
@@ -404,7 +394,10 @@ class NodeAuditEntryDetail extends StatelessWidget {
           adaptive: true,
           rows: [
             (l.embassyAuditDetailEvent, Text(e.eventType)),
-            (l.embassyAuditDetailTimestamp, Text(_formatAuditTime(e.ts))),
+            (
+              l.embassyAuditDetailTimestamp,
+              Text(_formatAuditTime(context, e.ts))
+            ),
             if (e.actor.isNotEmpty)
               (
                 l.embassyAuditDetailActor,

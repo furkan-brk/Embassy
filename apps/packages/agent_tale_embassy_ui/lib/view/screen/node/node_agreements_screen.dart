@@ -16,7 +16,6 @@ import '../../../service/node/node_event_stream.dart';
 import '../../widget/node/node_agreement_dialogs.dart';
 import '../../widget/node/node_agreement_widgets.dart';
 import '../../widget/node/node_feedback.dart';
-import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_partner_widgets.dart';
 import '../../widget/node/node_scope.dart';
 
@@ -381,19 +380,11 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
     final (String title, String subtitle) = switch (activeTab) {
       1 => (
           l.embassyAgrTabPartners,
-          embassyText(
-            context,
-            'Eşleştirilmiş ortak düğümler ve Registry dizini.',
-            'Paired partner nodes and the Registry directory.',
-          ),
+          context.l10n.embassyAgreementsPartnersHelp,
         ),
       2 => (
-          embassyText(context, 'Rapor şablonları', 'Report templates'),
-          embassyText(
-            context,
-            'Anlaşmalarda kullanılan JSON Schema ve CSV şablonlarını oluşturun, doğrulayın ve yönetin.',
-            'Create, validate, and manage the JSON Schema and CSV templates used in report agreements.',
-          ),
+          context.l10n.embassyAgreementsReportTemplates,
+          context.l10n.embassyAgreementsTemplatesHelp,
         ),
       _ => (l.embassyAgrHeroTitle, l.embassyAgrHeroSubtitle),
     };

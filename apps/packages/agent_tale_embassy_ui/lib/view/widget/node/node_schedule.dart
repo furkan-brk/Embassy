@@ -1,28 +1,8 @@
 // Readable schedule and duration text for the Jobs pages. The node evaluates
 // cron in UTC (embassy/schedule.go), so times are shown in the viewer's zone.
+import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
-
-const _daysTr = [
-  'Pazar',
-  'Pazartesi',
-  'Salı',
-  'Çarşamba',
-  'Perşembe',
-  'Cuma',
-  'Cumartesi',
-];
-const _daysEn = [
-  'Sunday',
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-];
-
-bool _isTr(BuildContext context) =>
-    Localizations.localeOf(context).languageCode == 'tr';
+import 'package:intl/intl.dart';
 
 /// Weekdays named by a cron field (`1`, `1,3`, `1-5`), or null for any other
 /// form. 0 is Sunday.
@@ -45,7 +25,7 @@ Set<int>? _weekdays(String field) {
 /// become a sentence; every other expression stays as written, marked UTC.
 /// [offset] is the viewer's zone and defaults to the device's.
 String nodeScheduleText(BuildContext context, String cron, {Duration? offset}) {
-  final raw = '$cron · UTC';
+  final raw = context.l10n.embassyUiUtc(cron);
   final f = cron.trim().split(RegExp(r'\s+'));
   if (f.length != 5 || f[2] != '*' || f[3] != '*') return raw;
   final minute = RegExp(r'^\d+$').hasMatch(f[0]) ? int.parse(f[0]) : 60;
@@ -60,30 +40,32 @@ String nodeScheduleText(BuildContext context, String cron, {Duration? offset}) {
   final shift = (local / (24 * 60)).floor();
   final inDay = local - shift * 24 * 60;
   final time = TimeOfDay(hour: inDay ~/ 60, minute: inDay % 60).format(context);
-  final tr = _isTr(context);
+  final l = context.l10n;
   if (everyDay || utcDays.length == 7) {
-    return tr ? 'Her gün $time' : 'Every day $time';
+    return l.embassyUiDaily(time);
   }
   final days = {for (final d in utcDays) (d + shift + 7) % 7};
   if (days.length == 5 && !days.contains(0) && !days.contains(6)) {
-    return tr ? 'Hafta içi her gün $time' : 'Weekdays $time';
+    return l.embassyUiWeekdays(time);
   }
   // Monday first.
   final sorted = days.toList()
     ..sort((a, b) => ((a + 6) % 7).compareTo((b + 6) % 7));
-  final names = sorted.map((d) => (tr ? _daysTr : _daysEn)[d]).join(', ');
-  return tr ? 'Her $names $time' : 'Every $names $time';
+  final names = sorted
+      .map((d) => DateFormat.EEEE(l.localeName).dateSymbols.WEEKDAYS[d])
+      .join(', ');
+  return l.embassyUiWeekly(names, time);
 }
 
 /// "100 sn" → "1 dk 40 sn"; "24 sa 55 dk" from an hour up.
 String nodeDuration(BuildContext context, Duration d) {
-  final tr = _isTr(context);
+  final l = context.l10n;
   final h = d.inHours;
   final m = d.inMinutes % 60;
   final s = d.inSeconds % 60;
   return [
-    if (h > 0) tr ? '$h sa' : '$h h',
-    if (m > 0) tr ? '$m dk' : '$m min',
-    if (h == 0 && (s > 0 || m == 0)) tr ? '$s sn' : '$s s',
+    if (h > 0) l.embassyUiHours(h),
+    if (m > 0) l.embassyUiMinutes(m),
+    if (h == 0 && (s > 0 || m == 0)) l.embassyUiSeconds(s),
   ].join(' ');
 }

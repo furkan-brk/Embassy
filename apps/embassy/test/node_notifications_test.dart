@@ -75,7 +75,7 @@ NotificationItem _item(
 }) =>
     nodeNotificationItem(
       {'id': 1, 'kind': kind, 'event': event, 'refs': refs, 'created_at': 1},
-      turkish: false,
+      l: lookupAppLocalizations(const Locale('en')),
       roles: roles,
       routePrefix: '/embassy',
     );
@@ -155,16 +155,20 @@ void main() {
           ),
         ],
       );
-      await t.pumpWidget(
-        MaterialApp.router(
-          theme: AppTheme.darkTheme,
-          locale: const Locale('tr'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          routerConfig: router,
-        ),
-      );
-      await t.pumpAndSettle();
+      Future<void> display(String language) async {
+        await t.pumpWidget(
+          MaterialApp.router(
+            theme: AppTheme.darkTheme,
+            locale: Locale(language),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            routerConfig: router,
+          ),
+        );
+        await t.pumpAndSettle();
+      }
+
+      await display('tr');
       final bell = find.byType(NodeNotificationBell);
       expect(
         find.descendant(of: bell, matching: find.text('2')),
@@ -178,6 +182,19 @@ void main() {
       expect(find.text('5 dakika önce'), findsNWidgets(2));
       // Signing needs the wallet; nothing is decided in the panel.
       expect(find.text('Onayla'), findsNothing);
+
+      await display('en');
+      expect(
+        find.textContaining('A report awaits your approval'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Bir rapor onayını bekliyor'), findsNothing);
+      expect(api.read, isEmpty);
+      await display('tr');
+      expect(
+        find.textContaining('A report awaits your approval'),
+        findsNothing,
+      );
 
       await t.tap(find.textContaining('Bir rapor onayını bekliyor'));
       await t.pumpAndSettle();

@@ -15,12 +15,10 @@ class NodeNotificationBell extends StatefulWidget {
 class _NodeNotificationBellState extends State<NodeNotificationBell> {
   NodeNotificationSource? _source;
   Object? _identity;
-  bool _turkish = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _turkish = Localizations.localeOf(context).languageCode == 'tr';
     final scope = NodeScope.of(context);
     final s = scope.session;
     // Another wallet or role reads another list: start over with a new bell.
@@ -37,7 +35,6 @@ class _NodeNotificationBellState extends State<NodeNotificationBell> {
       session: s,
       events: scope.events,
       routePrefix: scope.routePrefix,
-      turkish: () => _turkish,
     );
   }
 

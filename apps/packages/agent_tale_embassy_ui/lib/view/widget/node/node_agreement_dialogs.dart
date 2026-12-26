@@ -9,6 +9,7 @@ import 'dart:async';
 
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../../../model/node/node_fed_models.dart';
 import '../../../model/node/node_models.dart';
@@ -1865,7 +1866,13 @@ class _NodeReviewIncomingContentState extends State<NodeReviewIncomingContent> {
             if (a.proposedAt != null)
               (
                 l.embassyReviewProposedOn,
-                Text(formatNodeUtcTimestamp(a.proposedAt)),
+                Text(
+                  l.embassyUiUtc(
+                    DateFormat.yMd(l.localeName)
+                        .add_Hm()
+                        .format(a.proposedAt!.toUtc()),
+                  ),
+                ),
               ),
             (
               l.embassyProposeValidUntilLabel,

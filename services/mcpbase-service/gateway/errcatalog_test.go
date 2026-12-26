@@ -357,3 +357,21 @@ func TestCatalogCodeForChainError(t *testing.T) {
 		})
 	}
 }
+
+func TestValidationDetailLocale(t *testing.T) {
+	for key, text := range detailCatalog {
+		for lang, want := range map[string]string{"en": text.EN, "tr-TR": text.TR, "de": text.EN} {
+			req := httptest.NewRequest(http.MethodPost, "/", nil)
+			req.Header.Set("Accept-Language", lang)
+			res := httptest.NewRecorder()
+			WriteError(res, req, NewValidationError(ErrCodeBadRequest, key))
+			var body ErrorBody
+			if err := json.Unmarshal(res.Body.Bytes(), &body); err != nil {
+				t.Fatal(err)
+			}
+			if res.Code != 400 || want == "" || body.DetailCode != key || body.Detail != want || body.RequestID == "" {
+				t.Errorf("%s %s: %+v", key, lang, body)
+			}
+		}
+	}
+}

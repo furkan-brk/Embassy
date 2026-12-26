@@ -45,6 +45,8 @@ class NodeError {
     this.nextStep = '',
     this.requestId = '',
     this.detail = '',
+    this.detailCode = '',
+    this.language = '',
   });
 
   /// 0 = no HTTP answer at all (offline, CORS, timeout).
@@ -56,6 +58,8 @@ class NodeError {
 
   /// Operator-facing context of some 4xx (e.g. a spec line), never a value.
   final String detail;
+  final String detailCode;
+  final String language;
 
   /// True also for a 5xx whose body is not the node's (a proxy or tunnel
   /// error page): the node itself always answers with a code.
@@ -66,6 +70,7 @@ class NodeError {
     int status,
     Object? json, {
     String requestId = '',
+    String language = '',
   }) {
     final m = json is Map ? json : const {};
     String s(String k) => m[k] is String ? m[k] as String : '';
@@ -76,6 +81,8 @@ class NodeError {
       nextStep: s('next_step'),
       requestId: s('request_id').isNotEmpty ? s('request_id') : requestId,
       detail: s('detail'),
+      detailCode: s('detail_code'),
+      language: language,
     );
   }
 }

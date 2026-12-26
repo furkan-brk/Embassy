@@ -12,7 +12,6 @@ import '../../../service/node/node_api_ops.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_design.dart';
 import '../../widget/node/node_feedback.dart';
-import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_scope.dart';
 import '../../widget/node/node_table.dart';
 import '../../widget/node/node_tool_links.dart';
@@ -247,7 +246,7 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
     return ModuleSection(
       label: l.embassyToolImport,
       trailing: TextLinkButton(
-        label: embassyText(context, 'Kapat', 'Close'),
+        label: context.l10n.commonClose,
         onPressed: () => setState(() => _importOpen = false),
       ),
       child: ConstrainedBox(
@@ -339,7 +338,7 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
     return NodeFilterBar(
       search: NodeSearchField(
         controller: _search,
-        semanticLabel: embassyText(context, 'Ara', 'Search'),
+        semanticLabel: context.l10n.embassyToolDiscoverCta,
         hint: l.embassyToolSearch,
         onChanged: (_) => setState(() {}),
       ),
@@ -454,8 +453,8 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
     final tabs = AppTabs(
       revealSelected: true,
       tabs: [
-        AppTab(label: embassyText(context, 'Katalog', 'Catalogue')),
-        AppTab(label: embassyText(context, 'Bağlantılar', 'Links')),
+        AppTab(label: context.l10n.embassyToolCatalog),
+        AppTab(label: context.l10n.embassyToolsLinks),
       ],
       selected: _tab,
       onChanged: _selectTab,
@@ -526,7 +525,7 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
                 child: ModuleSection(
                   label: l.embassyToolTestTitle(selected.name),
                   trailing: TextLinkButton(
-                    label: embassyText(context, 'Kapat', 'Close'),
+                    label: context.l10n.commonClose,
                     onPressed: () => setState(() => _selected = null),
                   ),
                   child: NodeToolTestSheet(
@@ -557,11 +556,8 @@ class _NodeToolsScreenState extends State<NodeToolsScreen> {
               tabs,
               if (!isOperator)
                 InlineNote(
-                  embassyText(
-                    context,
-                    'Katalog yalnız okunur; değişiklikleri Operator yapar.',
-                    'The catalogue is read-only; an Operator makes changes.',
-                  ),
+                  context.l10n
+                      .embassyToolsTheCatalogueIsReadOnlyAnOperatorMakesChanges,
                   tone: NoteTone.info,
                 ),
               if (isOperator && _importOpen) _importForm(context, canImport),

@@ -17,7 +17,6 @@ import '../../widget/node/node_delivery_path.dart';
 import '../../widget/node/node_delivery_widgets.dart';
 import '../../widget/node/node_design.dart';
 import '../../widget/node/node_feedback.dart';
-import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_role_labels.dart';
 import '../../widget/node/node_scope.dart';
 import 'node_inbound_detail_screen.dart';
@@ -271,7 +270,6 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
   bool get _incoming => _tab == 1;
 
   Widget _metrics(BuildContext context) {
-    String tr(String a, String b) => embassyText(context, a, b);
     final reports = _inbound;
     final envelopes = _outbox;
     // Reserve the taller set when localized labels wrap, so switching
@@ -280,23 +278,24 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
       index: _incoming ? 0 : 1,
       children: [
         NodeMetrics({
-          tr('Alınan', 'Received'): reports?.length,
-          tr('Doğrulanan', 'Verified'):
+          context.l10n.embassyDashboardReceived: reports?.length,
+          context.l10n.embassyDeliveryVerified:
               reports?.where((r) => r.isVerified).length,
-          tr('İtiraz', 'Disputes'):
+          context.l10n.embassyDeliveryDisputes:
               reports?.where((r) => r.isDisputed || r.hasManualDispute).length,
-          'Lore': reports?.where((r) => r.inLore).length,
+          context.l10n.navLore: reports?.where((r) => r.inLore).length,
         }),
         NodeMetrics({
-          tr('Teslim edilen', 'Delivered'):
+          context.l10n.embassyDashboardDelivered:
               envelopes?.where((r) => r.isDelivered).length,
-          tr('Bekleyen', 'Pending'):
+          context.l10n.embassyApprovalsPending:
               envelopes?.where((r) => r.isPending || r.isDelivering).length,
-          tr('Tekrar deneme', 'Retries'): envelopes?.fold<int>(
+          context.l10n.embassyDeliveryRetries: envelopes?.fold<int>(
             0,
             (n, r) => n + (r.attempts > 1 ? r.attempts - 1 : 0),
           ),
-          tr('Başarısız', 'Failed'): envelopes?.where((r) => r.isDead).length,
+          context.l10n.embassyJobStateFailed:
+              envelopes?.where((r) => r.isDead).length,
         }),
       ],
     );
@@ -309,7 +308,7 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
     required bool compact,
   }) {
     final l = context.l10n;
-    String tr(String a, String b) => embassyText(context, a, b);
+
     final dead = _outbox?.where((e) => e.isDead).length ?? 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -317,10 +316,7 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
         ModulePageHeader(
           eyebrow: '',
           title: l.embassyNodeNavDelivery,
-          subtitle: tr(
-            'Eş düğümlerden gelen ve giden rapor teslimatları.',
-            'Inbound and outbound report deliveries with peer nodes.',
-          ),
+          subtitle: context.l10n.embassyDeliverySubtitle,
         ),
         const Gap(AppSpacing.x20),
         _metrics(context),
@@ -334,12 +330,12 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
                   revealSelected: true,
                   tabs: [
                     AppTab(
-                      label: tr('Gelen', 'Inbox'),
+                      label: context.l10n.embassyDeliveryInbox,
                       icon: LineIconGlyph.mailCheck,
                       count: _inbound?.length,
                     ),
                     AppTab(
-                      label: tr('Giden', 'Outbox'),
+                      label: context.l10n.embassyDeliveryOutbox,
                       icon: LineIconGlyph.send,
                       count: _outbox?.length,
                     ),
@@ -359,7 +355,7 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
                 Tooltip(
                   message: l.embassyInbLoreSearchSection,
                   child: TextLinkButton(
-                    label: 'Lore',
+                    label: context.l10n.navLore,
                     icon: LineIconGlyph.search,
                     onPressed: () => setState(() => _showLore = true),
                   ),
@@ -377,8 +373,8 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
               child: LineIcon(LineIconGlyph.search, size: 18),
             ),
             hint: lore
-                ? tr('Yerel Lore’da ara', 'Search local Lore')
-                : tr('Listedeki teslimatlarda ara', 'Search listed deliveries'),
+                ? context.l10n.embassyDeliverySearchLocalLore
+                : context.l10n.embassyDeliverySearchListedDeliveries,
             dense: true,
             onChanged: lore ? null : (_) => setState(() {}),
             onSubmitted: lore ? (_) => _searchLore() : null,
@@ -425,7 +421,7 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
             if (_incoming && officer && (!compact || lore))
               TextLinkButton(
                 label: lore
-                    ? tr('Listeye dön', 'Back to list')
+                    ? context.l10n.embassyDeliveryBackToList
                     : l.embassyInbLoreSearchSection,
                 onPressed: () => setState(() => _showLore = !lore),
               ),
@@ -602,11 +598,7 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     TextLinkButton(
-                      label: embassyText(
-                        context,
-                        'Giden kutusuna dön',
-                        'Back to outbox',
-                      ),
+                      label: context.l10n.embassyDeliveryBackToOutbox,
                       icon: LineIconGlyph.arrowL,
                       onPressed: close,
                     ),

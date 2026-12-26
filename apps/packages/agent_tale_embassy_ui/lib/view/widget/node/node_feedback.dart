@@ -8,7 +8,6 @@ import 'package:flutter/services.dart';
 import '../../../model/node/node_models.dart';
 import '../../../service/node/node_wallet.dart';
 import 'embassy_error_note.dart';
-import 'node_link_terms.dart';
 
 /// Shows why an action failed and what to do next. An error the node answered
 /// with also offers its code and request id to copy.
@@ -22,7 +21,7 @@ void showEmbassyError(BuildContext context, NodeError error) {
     action: error.status == 0 && error.requestId.isEmpty
         ? null
         : SnackBarAction(
-            label: embassyText(context, 'Ayrıntıyı kopyala', 'Copy details'),
+            label: context.l10n.embassyFeedbackCopyDetails,
             onPressed: () async {
               // The page may be gone by the time this is tapped.
               final text = embassyErrorMeta(error);
@@ -65,21 +64,12 @@ Future<void> switchWalletToMonad(
   if (chain == kMonadTestnetChainId) {
     AppSnackBar.success(
       context,
-      embassyText(
-        context,
-        'Cüzdanınız Monad Testnet ağında.',
-        'Your wallet is on Monad Testnet.',
-      ),
+      context.l10n.embassyFeedbackYourWalletIsOnMonadTestnet,
     );
   } else {
     AppSnackBar.error(
       context,
-      embassyText(
-        context,
-        'Monad Testnet ağına geçilemedi. Cüzdanınızı açıp isteği onaylayın.',
-        'Could not switch to Monad Testnet. Open your wallet and approve the '
-            'request.',
-      ),
+      context.l10n.embassyFeedbackSwitchNetworkFailed,
     );
   }
 }

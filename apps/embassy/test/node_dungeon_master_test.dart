@@ -152,6 +152,7 @@ Future<void> _pump(
   addTearDown(t.view.reset);
   final api = NodeApi(
     baseUrl: 'https://node.test',
+    language: 'tr',
     client: MockClient(node.call),
   )..token = 'tok';
   final session = NodeSession(api: api)

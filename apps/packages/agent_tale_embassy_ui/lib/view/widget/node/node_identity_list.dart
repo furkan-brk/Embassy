@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 
 import '../../../model/node/node_models.dart';
 import 'node_design.dart';
-import 'node_link_terms.dart';
 
 /// Masks a sensitive wallet address for default display while keeping copy intact.
 String maskNodeAddress(String value) {
@@ -16,9 +15,11 @@ String maskNodeAddress(String value) {
 class NodeIdentityList extends StatefulWidget {
   const NodeIdentityList({super.key, required this.setup, required this.stack});
 
-  static ValueKey<String> revealToggleKey(String field) => ValueKey<String>('identity-reveal-$field');
+  static ValueKey<String> revealToggleKey(String field) =>
+      ValueKey<String>('identity-reveal-$field');
 
-  static ValueKey<String> copyKey(String field) => ValueKey<String>('identity-copy-$field');
+  static ValueKey<String> copyKey(String field) =>
+      ValueKey<String>('identity-copy-$field');
 
   final SetupStatus setup;
   final bool stack;
@@ -127,16 +128,8 @@ class _NodeIdentityListState extends State<NodeIdentityList> {
               key: NodeIdentityList.revealToggleKey(fieldKey),
               icon: revealed ? LineIconGlyph.eyeOff : LineIconGlyph.eye,
               tooltip: revealed
-                  ? embassyText(
-                      context,
-                      '$label bilgisini gizle',
-                      'Hide $label',
-                    )
-                  : embassyText(
-                      context,
-                      '$label bilgisini göster',
-                      'Show $label',
-                    ),
+                  ? context.l10n.embassyIdentityListHideLabel(label)
+                  : context.l10n.embassyIdentityListShowLabel(label),
               size: AppIconButtonSize.sm,
               onPressed: () => _toggleReveal(fieldKey),
             ),
@@ -205,7 +198,8 @@ class _NodeIdentityListState extends State<NodeIdentityList> {
     final (stateLabel, stateColor, stateIcon) = _stateVisual(l, c);
     final wallets = <(String, String, String)>[
       ('operator', l.embassySetupOperator, widget.setup.operatorAddr),
-      if (widget.setup.ownerAddr.isNotEmpty) ('owner', l.embassySetupOwner, widget.setup.ownerAddr),
+      if (widget.setup.ownerAddr.isNotEmpty)
+        ('owner', l.embassySetupOwner, widget.setup.ownerAddr),
     ];
 
     return Column(
@@ -270,7 +264,9 @@ class _NodeIdentityListState extends State<NodeIdentityList> {
           builder: (context, constraints) {
             const gap = AppSpacing.x10;
             final cols = widget.stack || wallets.length <= 1 ? 1 : 2;
-            final itemWidth = cols == 1 ? constraints.maxWidth : (constraints.maxWidth - gap) / 2;
+            final itemWidth = cols == 1
+                ? constraints.maxWidth
+                : (constraints.maxWidth - gap) / 2;
             return Wrap(
               spacing: gap,
               runSpacing: gap,

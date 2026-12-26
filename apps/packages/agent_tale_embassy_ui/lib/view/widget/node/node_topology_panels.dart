@@ -15,7 +15,6 @@ import '../../../service/node/node_event_stream.dart';
 import 'node_agreement_widgets.dart';
 import 'node_design.dart';
 import 'node_health_list.dart';
-import 'node_link_terms.dart';
 import 'node_live_status.dart';
 import 'node_partner_widgets.dart';
 import 'node_role_labels.dart';
@@ -49,7 +48,6 @@ class NodeTopologySidebar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final l = context.l10n;
-    String t(String tr, String en) => embassyText(context, tr, en);
 
     final filtered = [
       for (final n in graph.nodes)
@@ -84,7 +82,7 @@ class NodeTopologySidebar extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    context.upper(t('Düğümler', 'Nodes')),
+                    context.upper(context.l10n.embassyTerminalNodes),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: context.type.label,
@@ -93,7 +91,7 @@ class NodeTopologySidebar extends StatelessWidget {
                 if (onCollapse != null)
                   AppIconButton(
                     icon: LineIconGlyph.arrowL,
-                    tooltip: t('Listeyi gizle', 'Hide node list'),
+                    tooltip: context.l10n.embassyTopologyPanelsHideNodeList,
                     size: AppIconButtonSize.sm,
                     onPressed: onCollapse,
                   ),
@@ -111,8 +109,8 @@ class NodeTopologySidebar extends StatelessWidget {
               key: const ValueKey('topology-search-field'),
               controller: searchController,
               dense: true,
-              hint: t('Düğüm ara', 'Search nodes'),
-              semanticLabel: t('Düğüm ara', 'Search nodes'),
+              hint: context.l10n.embassyTopologyPanelsSearchNodes,
+              semanticLabel: context.l10n.embassyTopologyPanelsSearchNodes,
               prefixIcon: const Center(
                 widthFactor: 1,
                 child: LineIcon(LineIconGlyph.search, size: 16),
@@ -143,7 +141,7 @@ class NodeTopologySidebar extends StatelessWidget {
                       if (managed.isNotEmpty) ...[
                         _sectionLabel(
                           context,
-                          t('Yönetilen düğümler', 'Managed nodes'),
+                          context.l10n.embassyTopologyPanelsManagedNodes,
                         ),
                         for (final n in managed)
                           TopologyRosterRow(
@@ -157,7 +155,10 @@ class NodeTopologySidebar extends StatelessWidget {
                       ],
                       if (peers.isNotEmpty) ...[
                         if (managed.isNotEmpty) const Gap(AppSpacing.x12),
-                        _sectionLabel(context, t('Eş düğümler', 'Peer nodes')),
+                        _sectionLabel(
+                          context,
+                          context.l10n.embassyTopologyPanelsPeerNodes,
+                        ),
                         for (final n in peers)
                           TopologyRosterRow(
                             node: n,
@@ -170,7 +171,7 @@ class NodeTopologySidebar extends StatelessWidget {
                           const Gap(AppSpacing.x12),
                         _sectionLabel(
                           context,
-                          t('Registry dizini', 'Registry directory'),
+                          context.l10n.embassyPeerDirectory,
                         ),
                         for (final n in directory)
                           TopologyRosterRow(
@@ -378,12 +379,12 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    String t(String tr, String en) => embassyText(context, tr, en);
+
     final edge = widget.selectedEdge;
     final node = widget.selectedNode;
     final heading = edge != null
-        ? t('Bağlantı denetçisi', 'Connection inspector')
-        : t('Düğüm denetçisi', 'Node inspector');
+        ? context.l10n.embassyTopologyPanelsConnectionInspector
+        : context.l10n.embassyTopologyPanelsNodeInspector;
 
     return ColoredBox(
       color: c.surface,
@@ -410,7 +411,7 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
                 if (widget.onCollapse != null)
                   AppIconButton(
                     icon: LineIconGlyph.chevronRight,
-                    tooltip: t('Denetçiyi gizle', 'Hide inspector'),
+                    tooltip: context.l10n.embassyTopologyPanelsHideInspector,
                     size: AppIconButtonSize.sm,
                     onPressed: widget.onCollapse,
                   ),
@@ -430,10 +431,7 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
                           ? _buildManagedInspector(context, node)
                           : _buildPeerInspector(context, node))
                       : Text(
-                          t(
-                            'İncelemek ve işlem yapmak için haritadan bir düğüm veya bağlantı seçin.',
-                            'Select a node or connection on the map to inspect and act on it.',
-                          ),
+                          context.l10n.embassyTopologySelectionHint,
                           style: context.type.small,
                         ),
             ),
@@ -446,7 +444,7 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
   Widget _buildManagedInspector(BuildContext context, TopologyNode node) {
     final c = context.colors;
     final l = context.l10n;
-    String t(String tr, String en) => embassyText(context, tr, en);
+
     final healthState = node.health ?? NodeHealthState.unknown;
     final healthColor =
         node.signedIn ? nodeHealthColor(c, healthState) : c.textM;
@@ -488,7 +486,7 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
               ),
             ),
             AppIconButton(
-              tooltip: t('Adresi kopyala', 'Copy address'),
+              tooltip: context.l10n.embassyTopologyPanelsCopyAddress,
               icon: LineIconGlyph.copy,
               size: AppIconButtonSize.sm,
               onPressed: () =>
@@ -528,7 +526,7 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
           const HairlineRule(),
           const Gap(AppSpacing.x12),
           Text(
-            context.upper(t('Düğüm işlemleri', 'Node actions')),
+            context.upper(context.l10n.embassyTopologyPanelsNodeActions),
             style: context.type.label,
           ),
           const Gap(AppSpacing.x10),
@@ -542,7 +540,7 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
           if (node.roles.contains(NodeRole.operator)) ...[
             const Gap(AppSpacing.x8),
             SecondaryButton(
-              label: t('Teslimatı yeniden dene', 'Retry delivery'),
+              label: context.l10n.embassyTerminalRetryDelivery,
               icon: LineIconGlyph.send,
               expand: true,
               size: AppButtonSize.compact,
@@ -550,7 +548,7 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
             ),
             const Gap(AppSpacing.x8),
             SecondaryButton(
-              label: t('Atamayı çalıştır', 'Run assignment'),
+              label: context.l10n.embassyTerminalRunAssignment,
               icon: LineIconGlyph.play,
               expand: true,
               size: AppButtonSize.compact,
@@ -560,7 +558,7 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
           if (node.roles.any((r) => r != NodeRole.officer)) ...[
             const Gap(AppSpacing.x8),
             SecondaryButton(
-              label: t('Denetimi doğrula', 'Verify audit'),
+              label: context.l10n.embassyTopologyPanelsVerifyAudit,
               icon: LineIconGlyph.verified,
               expand: true,
               size: AppButtonSize.compact,
@@ -592,13 +590,13 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
             children: [
               Expanded(
                 child: Text(
-                  context.upper(t('Canlı olaylar', 'Live events')),
+                  context.upper(context.l10n.embassyTopologyPanelsLiveEvents),
                   style: context.type.label,
                 ),
               ),
               if (widget.selectedLogLines.isNotEmpty)
                 TextLinkButton(
-                  label: t('Temizle', 'Clear'),
+                  label: context.l10n.embassyAuditClearFilters,
                   onPressed: widget.onClearLogs,
                 ),
             ],
@@ -607,8 +605,8 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
             const Gap(AppSpacing.x8),
             AppTabs(
               tabs: [
-                AppTab(label: t('Seçili düğüm', 'Selected')),
-                AppTab(label: t('Tüm düğümler', 'All nodes')),
+                AppTab(label: context.l10n.embassyTopologyPanelsSelected),
+                AppTab(label: context.l10n.embassyPolicyAnyNode),
               ],
               selected: _logScope,
               onChanged: (i) => setState(() => _logScope = i),
@@ -633,7 +631,7 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
 
   Widget _buildHealthAccordion(BuildContext context, NodeHealth health) {
     final c = context.colors;
-    String t(String tr, String en) => embassyText(context, tr, en);
+
     final known = [
       for (final s in health.components.values)
         if (s != NodeHealthState.unknown && s != NodeHealthState.disabled) s,
@@ -645,17 +643,15 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
     final expanded = _healthExpanded || hasIssue;
     final summary = known.isEmpty
         ? ''
-        : t(
-            '$okCount/${known.length} çalışıyor',
-            '$okCount/${known.length} ok',
-          );
+        : context.l10n
+            .embassyTopologyPanelsOkCountTotalOk(okCount, known.length);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Semantics(
           button: true,
           expanded: expanded,
-          label: t('Bileşen durumları', 'Component health'),
+          label: context.l10n.embassyTopologyPanelsComponentHealth,
           child: AppFocusRing(
             onTap: () => setState(() => _healthExpanded = !_healthExpanded),
             child: Padding(
@@ -664,7 +660,9 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
                 children: [
                   Expanded(
                     child: Text(
-                      context.upper(t('Bileşen durumları', 'Component health')),
+                      context.upper(
+                        context.l10n.embassyTopologyPanelsComponentHealth,
+                      ),
                       style: context.type.label,
                     ),
                   ),
@@ -701,10 +699,9 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
   }
 
   Widget _buildSingleLog(BuildContext context, List<String> lines) {
-    String t(String tr, String en) => embassyText(context, tr, en);
     if (lines.isEmpty) {
       return Text(
-        t('Olay bekleniyor', 'Waiting for events'),
+        context.l10n.embassyTopologyPanelsWaitingForEvents,
         style: context.type.small,
       );
     }
@@ -720,7 +717,6 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
   }
 
   Widget _buildAllLogs(BuildContext context) {
-    String t(String tr, String en) => embassyText(context, tr, en);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -734,7 +730,7 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
           const Gap(AppSpacing.x4),
           if (group.lines.isEmpty)
             Text(
-              t('Olay bekleniyor', 'Waiting for events'),
+              context.l10n.embassyTopologyPanelsWaitingForEvents,
               style: context.type.small,
             )
           else
@@ -750,13 +746,13 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
 
   Widget _buildPeerInspector(BuildContext context, TopologyNode node) {
     final c = context.colors;
-    String t(String tr, String en) => embassyText(context, tr, en);
+
     final accent = topologyNodeAccent(c, node);
     final trustLabel = node.frozen
-        ? t('Dondurulmuş', 'Frozen')
+        ? context.l10n.embassyTopologyCanvasFrozen
         : node.trust != null
             ? nodeTrustLabel(context, node.trust!)
-            : t('Registry dizini', 'Registry directory');
+            : context.l10n.embassyPeerDirectory;
     final edges = widget.graph.edgesForNode(node.id);
     final agreements = [for (final e in edges) ...e.agreements];
     final links = [for (final e in edges) ...e.links];
@@ -788,7 +784,7 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
           const Gap(AppSpacing.x8),
           _copyRow(
             context,
-            label: t('Düğüm cüzdanı', 'Node wallet'),
+            label: context.l10n.embassyTopologyPanelsNodeWallet,
             display: shortAddress(node.wallet),
             raw: node.wallet,
           ),
@@ -797,7 +793,7 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
           const Gap(AppSpacing.x6),
           _copyRow(
             context,
-            label: t('Uç nokta', 'Endpoint'),
+            label: context.l10n.embassyToolEndpoint,
             display: node.endpoint,
             raw: node.endpoint,
           ),
@@ -805,10 +801,8 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
         if (node.keyVersion > 0) ...[
           const Gap(AppSpacing.x6),
           Text(
-            t(
-              'Anahtar sürümü · v${node.keyVersion}',
-              'Key version · v${node.keyVersion}',
-            ),
+            context.l10n
+                .embassyTopologyPanelsKeyVersionVKeyVersion(node.keyVersion),
             style: context.type.small,
           ),
         ],
@@ -817,7 +811,7 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
         const Gap(AppSpacing.x12),
         if (attachable) ...[
           PrimaryButton(
-            label: t('Yönetilen oturum ekle', 'Add as managed session'),
+            label: context.l10n.embassyTopologyPanelsAddAsManagedSession,
             icon: LineIconGlyph.plug,
             expand: true,
             size: AppButtonSize.compact,
@@ -826,7 +820,7 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
           const Gap(AppSpacing.x8),
         ],
         SecondaryButton(
-          label: t('Ortaklarda aç', 'Open in Partners'),
+          label: context.l10n.embassyTopologyPanelsOpenInPartners,
           icon: LineIconGlyph.guilds,
           expand: true,
           size: AppButtonSize.compact,
@@ -834,7 +828,7 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
         ),
         const Gap(AppSpacing.x8),
         SecondaryButton(
-          label: t('Anlaşmaları gör', 'View agreements'),
+          label: context.l10n.embassyTopologyPanelsViewAgreements,
           icon: LineIconGlyph.receipt,
           expand: true,
           size: AppButtonSize.compact,
@@ -845,7 +839,7 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
           const HairlineRule(),
           const Gap(AppSpacing.x12),
           Text(
-            context.upper(t('Anlaşmalar', 'Agreements')),
+            context.upper(context.l10n.embassyNodeNavAgreements),
             style: context.type.label,
           ),
           const Gap(AppSpacing.x8),
@@ -856,7 +850,7 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
           const HairlineRule(),
           const Gap(AppSpacing.x12),
           Text(
-            context.upper(t('Araç bağlantıları', 'Tool links')),
+            context.upper(context.l10n.embassyLjTabLinks),
             style: context.type.label,
           ),
           const Gap(AppSpacing.x8),
@@ -868,7 +862,7 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
 
   Widget _buildEdgeInspector(BuildContext context, TopologyEdge edge) {
     final c = context.colors;
-    String t(String tr, String en) => embassyText(context, tr, en);
+
     final from = widget.graph.nodeById(edge.fromId);
     final to = widget.graph.nodeById(edge.toId);
     final color = topologyEdgeColor(c, edge);
@@ -906,7 +900,7 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
           const HairlineRule(),
           const Gap(AppSpacing.x12),
           Text(
-            context.upper(t('Anlaşmalar', 'Agreements')),
+            context.upper(context.l10n.embassyNodeNavAgreements),
             style: context.type.label,
           ),
           const Gap(AppSpacing.x8),
@@ -918,7 +912,7 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
           const HairlineRule(),
           const Gap(AppSpacing.x12),
           Text(
-            context.upper(t('Araç bağlantıları', 'Tool links')),
+            context.upper(context.l10n.embassyLjTabLinks),
             style: context.type.label,
           ),
           const Gap(AppSpacing.x8),
@@ -928,17 +922,14 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
           const Gap(AppSpacing.x12),
           ModuleStateView.inline(
             kind: ModuleStateKind.empty,
-            message: t(
-              'Bu düğümler arasında aktif anlaşma veya araç bağlantısı bulunmuyor.',
-              'No active agreements or tool links between these nodes yet.',
-            ),
+            message: context.l10n.embassyTopologyNoLinks,
           ),
         ],
         const Gap(AppSpacing.x16),
         const HairlineRule(),
         const Gap(AppSpacing.x12),
         SecondaryButton(
-          label: t('Anlaşmaları gör', 'View agreements'),
+          label: context.l10n.embassyTopologyPanelsViewAgreements,
           icon: LineIconGlyph.receipt,
           expand: true,
           size: AppButtonSize.compact,
@@ -946,7 +937,7 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
         ),
         const Gap(AppSpacing.x8),
         SecondaryButton(
-          label: t('Araç bağlantıları', 'Tool links'),
+          label: context.l10n.embassyLjTabLinks,
           icon: LineIconGlyph.link,
           expand: true,
           size: AppButtonSize.compact,
@@ -963,7 +954,7 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
     required String raw,
   }) {
     final c = context.colors;
-    String t(String tr, String en) => embassyText(context, tr, en);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -977,7 +968,7 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
               ),
             ),
             AppIconButton(
-              tooltip: t('Kopyala', 'Copy'),
+              tooltip: context.l10n.embassyTopologyPanelsCopy,
               icon: LineIconGlyph.copy,
               size: AppIconButtonSize.sm,
               onPressed: () => Clipboard.setData(ClipboardData(text: raw)),
@@ -1041,14 +1032,14 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
   Widget _linkSummaryCard(BuildContext context, EmbassyLink link) {
     final c = context.colors;
     final l = context.l10n;
-    String t(String tr, String en) => embassyText(context, tr, en);
+
     final tools = link.effectiveTools ??
         link.agreedTools ??
         link.pendingTools ??
         const <String>[];
     final dirLabel = link.isOut
-        ? t('Biz çağırıyoruz', 'We call')
-        : t('Bize açık', 'Open to them');
+        ? context.l10n.embassyToolLinksWeCall
+        : context.l10n.embassyToolLinksOpenToThem;
     final stateLabel = switch (link.state) {
       'active' => l.embassyAgrStatusActive,
       'revoked' => l.embassyPeerTrustRevoked,
@@ -1119,7 +1110,7 @@ Future<String?> showAddTerminalNodeDialog(
 }) =>
     showNodeModalDialog<String>(
       context,
-      title: embassyText(context, 'Düğüm ekle', 'Add node'),
+      title: context.l10n.embassyTerminalAddNode,
       maxWidth: 480,
       builder: (_) => AddTerminalNodeForm(
         existingOrigins: existingOrigins,
@@ -1157,22 +1148,15 @@ class _AddTerminalNodeFormState extends State<AddTerminalNodeForm> {
     final parsed = widget.parseOrigin(_controller.text);
     if (parsed.length != 1) {
       setState(() {
-        _errorText = embassyText(
-          context,
-          'Yalnız tam HTTPS kökü girilebilir (ör. https://node-b.example:8443).',
-          'Only an exact HTTPS origin is accepted (e.g. https://node-b.example:8443).',
-        );
+        _errorText = context.l10n.embassyTopologyHttpsExample;
       });
       return;
     }
     final origin = parsed.single;
     if (widget.existingOrigins.contains(origin)) {
       setState(() {
-        _errorText = embassyText(
-          context,
-          'Bu düğüm zaten haritada yer alıyor.',
-          'This node is already on the map.',
-        );
+        _errorText =
+            context.l10n.embassyTopologyPanelsThisNodeIsAlreadyOnTheMap;
       });
       return;
     }
@@ -1185,20 +1169,12 @@ class _AddTerminalNodeFormState extends State<AddTerminalNodeForm> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            embassyText(
-              context,
-              'Yönetmek istediğiniz başka bir Embassy düğümünün tam HTTPS adresini girin.',
-              'Enter the exact HTTPS origin of another Embassy node to manage.',
-            ),
+            context.l10n.embassyTopologyOriginHint,
             style: context.type.small,
           ),
           const Gap(AppSpacing.x16),
           Text(
-            embassyText(
-              context,
-              'Düğüm HTTPS adresi',
-              'Node HTTPS origin',
-            ),
+            context.l10n.embassyTopologyPanelsNodeHTTPSOrigin,
             style: context.type.small.copyWith(
               color: context.colors.textH,
               fontWeight: FontWeight.w600,
@@ -1207,12 +1183,8 @@ class _AddTerminalNodeFormState extends State<AddTerminalNodeForm> {
           const Gap(AppSpacing.x6),
           AppTextField(
             controller: _controller,
-            semanticLabel: embassyText(
-              context,
-              'Düğüm HTTPS adresi',
-              'Node HTTPS origin',
-            ),
-            hint: 'https://node-b.example:8443',
+            semanticLabel: context.l10n.embassyTopologyPanelsNodeHTTPSOrigin,
+            hint: context.l10n.embassyUiPeerUrl,
             errorText: _errorText,
             dense: true,
             keyboardType: TextInputType.url,
@@ -1235,7 +1207,7 @@ class _AddTerminalNodeFormState extends State<AddTerminalNodeForm> {
               ),
               const Gap(AppSpacing.x8),
               PrimaryButton(
-                label: embassyText(context, 'Haritaya ekle', 'Add to map'),
+                label: context.l10n.embassyTopologyPanelsAddToMap,
                 icon: LineIconGlyph.plus,
                 size: AppButtonSize.compact,
                 onPressed: _submit,

@@ -5,7 +5,6 @@
     "display": "standalone",
     "background_color": "#0B1D36",
     "theme_color": "#0B1D36",
-    "description": "Embassy node dashboard — your organisation's node: agreements, tools, jobs, reports and audit.",
     "prefer_related_applications": false,
     "icons": [
         { "src": "icons/Icon-192.png", "sizes": "192x192", "type": "image/png" },

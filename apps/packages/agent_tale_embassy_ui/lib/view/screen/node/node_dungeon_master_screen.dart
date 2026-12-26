@@ -15,7 +15,6 @@ import '../../../service/node/node_session.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_feedback.dart';
 import '../../widget/node/node_guild_dialogs.dart';
-import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_names.dart';
 import '../../widget/node/node_scope.dart';
 
@@ -122,13 +121,7 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
     if (hadModel && !_hasModel) {
       AppSnackBar.warning(
         context,
-        embassyText(
-          context,
-          'Bu düğümde yapay zekâ modeli yok. Eski sohbetleri okuyabilirsiniz, '
-              'yeni mesaj gönderilemez.',
-          'This node has no AI model. You can read past conversations, but '
-              'not send new messages.',
-        ),
+        context.l10n.embassyDungeonMasterUnavailable,
       );
     }
   }
@@ -171,11 +164,7 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
     if (message.characters.length > _messageMax) {
       AppSnackBar.error(
         context,
-        embassyText(
-          context,
-          'Mesaj en fazla $_messageMax karakter olabilir.',
-          'A message can have at most $_messageMax characters.',
-        ),
+        context.l10n.embassyDungeonMasterMessageTooLong(_messageMax),
       );
       return;
     }
@@ -230,11 +219,7 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
       _target = null;
     });
     _send(
-      embassyText(
-        context,
-        'Aynı hedef için farklı bir ekip ve plan öner.',
-        'Suggest a different team and plan for the same goal.',
-      ),
+      context.l10n.embassyDungeonMasterRegenerate,
     );
   }
 
@@ -384,43 +369,18 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
   /// Goals to plan, picked by this node's side of its agreements. Dungeon
   /// Master only advises here, so none of them asks it to run something.
   List<String> _starters(BuildContext context) {
-    String t(String tr, String en) => embassyText(context, tr, en);
     final names = NodeNames.of(context);
     final requester = [
-      t(
-        'Ortağımızdan haftalık stok raporu almayı planla',
-        'Plan how to get a weekly stock report from our partner',
-      ),
-      t(
-        'Yeni bir anlaşma teklifini hazırlayacak ekip kur',
-        'Build a team to prepare a new agreement proposal',
-      ),
-      t(
-        'Gelen raporları kontrol edecek bir ekip kur',
-        'Build a team to check the reports we receive',
-      ),
-      t(
-        'Geciken teslimatlar için bir takip planı hazırla',
-        'Make a follow-up plan for late deliveries',
-      ),
+      context.l10n.embassyDungeonMasterRequestWeekly,
+      context.l10n.embassyDungeonMasterPropose,
+      context.l10n.embassyDungeonMasterBuildATeamToCheckTheReportsWeReceive,
+      context.l10n.embassyDungeonMasterMakeAFollowUpPlanForLateDeliveries,
     ];
     final provider = [
-      t(
-        'Ortağımıza haftalık stok raporu sunmayı planla',
-        'Plan how to provide our partner a weekly stock report',
-      ),
-      t(
-        'Raporları onaydan önce inceleyecek ekip kur',
-        'Build a team to review reports before approval',
-      ),
-      t(
-        'Gelen anlaşma tekliflerini değerlendirecek ekip kur',
-        'Build a team to assess incoming agreement proposals',
-      ),
-      t(
-        'Hangi verilerin paylaşılacağını belirleyecek ekip kur',
-        'Build a team to decide which data we share',
-      ),
+      context.l10n.embassyDungeonMasterProvideWeekly,
+      context.l10n.embassyDungeonMasterReview,
+      context.l10n.embassyDungeonMasterAssess,
+      context.l10n.embassyDungeonMasterBuildATeamToDecideWhichDataWeShare,
     ];
     return switch ((names.requests, names.provides)) {
       (true, true) => [...requester.take(2), ...provider.take(2)],
@@ -428,22 +388,10 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
       (false, true) => provider,
       // No agreement yet, or this wallet's roles cannot read them.
       (false, false) => [
-          t(
-            'İlk ortağımızı seçmek için bir plan hazırla',
-            'Make a plan for choosing our first partner',
-          ),
-          t(
-            'İlk rapor şablonumuzu tasarlayacak ekip kur',
-            'Build a team to design our first report template',
-          ),
-          t(
-            'Raporlar için bir onay süreci planla',
-            'Plan an approval process for reports',
-          ),
-          t(
-            'Bizi denetime hazırlayacak bir ekip kur',
-            'Build a team to get us ready for an audit',
-          ),
+          context.l10n.embassyDungeonMasterMakeAPlanForChoosingOurFirstPartner,
+          context.l10n.embassyDungeonMasterDesign,
+          context.l10n.embassyDungeonMasterPlanAnApprovalProcessForReports,
+          context.l10n.embassyDungeonMasterBuildATeamToGetUsReadyForAnAudit,
         ],
     };
   }
@@ -455,13 +403,8 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
       };
 
   /// Keeps the reason in view once the snackbar is gone.
-  String? _inputHint(BuildContext context) => _hasModel
-      ? null
-      : embassyText(
-          context,
-          'Bu düğümde model yok',
-          'This node has no model',
-        );
+  String? _inputHint(BuildContext context) =>
+      _hasModel ? null : context.l10n.embassyDungeonMasterThisNodeHasNoModel;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -522,15 +465,7 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
                             notice: _notice(),
                             hint: _inputHint(context),
                             examples: _starters(context),
-                            subtitle: embassyText(
-                              context,
-                              'Ortaklarınızla yürüttüğünüz raporlar, '
-                                  'anlaşmalar ve onaylar için ekip ve plan '
-                                  'hazırlayın.',
-                              'Prepare a team and a plan for the reports, '
-                                  'agreements and approvals you run with your '
-                                  'partners.',
-                            ),
+                            subtitle: context.l10n.embassyDungeonMasterIntro,
                           )
                         : _chat(context, waiting),
               ),
@@ -582,11 +517,7 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
                               options: _clarify!.options,
                               onAnswer: _send,
                               onSkip: () => _send(
-                                embassyText(
-                                  context,
-                                  'Sen karar ver.',
-                                  'You decide.',
-                                ),
+                                context.l10n.embassyDungeonMasterYouDecide,
                               ),
                             )
                           : Column(
@@ -619,13 +550,7 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
                         const TypingDots(),
                         const Gap(AppSpacing.x8),
                         Text(
-                          embassyText(
-                            context,
-                            'Düğümün kendi modeli yanıtlıyor. Bu, bir dakikayı '
-                                'aşabilir.',
-                            'The node\'s own model is answering. This can take '
-                                'over a minute.',
-                          ),
+                          context.l10n.embassyDungeonMasterWaiting,
                           style: context.type.small,
                         ),
                       ],

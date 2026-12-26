@@ -9,7 +9,6 @@ import '../../../model/node/node_run_models.dart';
 import 'node_agreement_widgets.dart';
 import 'node_design.dart';
 import 'node_expandable_section.dart';
-import 'node_link_terms.dart';
 import 'node_list_card.dart';
 import 'node_names.dart';
 import 'node_report_path.dart';
@@ -28,16 +27,16 @@ String? nodeUntil(BuildContext context, DateTime? at) {
   if (at == null) return null;
   final d = at.difference(DateTime.now());
   if (d.isNegative) return null;
-  final tr = Localizations.localeOf(context).languageCode == 'tr';
+  final l = context.l10n;
   final days = d.inDays;
   final hours = d.inHours % 24;
   final mins = d.inMinutes % 60;
   final parts = [
-    if (days > 0) tr ? '$days g' : '$days d',
-    if (hours > 0) tr ? '$hours sa' : '$hours h',
-    if (days == 0) tr ? '$mins dk' : '$mins min',
+    if (days > 0) l.embassyUiDays(days),
+    if (hours > 0) l.embassyUiHours(hours),
+    if (days == 0) l.embassyUiMinutes(mins),
   ].join(' ');
-  return tr ? '$parts sonra' : 'in $parts';
+  return l.embassyUiUntil(parts);
 }
 
 /// What an assignment needs next, most urgent first.
@@ -106,14 +105,14 @@ class NodeAssignmentItem {
     if (template.isNotEmpty) return template;
     return agreementId.isEmpty
         ? ''
-        : '${embassyText(context, 'Anlaşma', 'Agreement')} '
+        : '${context.l10n.embassyAgrDetailTitle} '
             '${shortAddress(agreementId)}';
   }
 
   String schedule(BuildContext context) {
     final cron = '${data['schedule'] ?? ''}'.trim();
     return cron.isEmpty
-        ? embassyText(context, 'Elle', 'Manual')
+        ? context.l10n.embassyRunnerManual
         : nodeScheduleText(context, cron);
   }
 }
@@ -142,14 +141,14 @@ class NodeRunOutcome extends StatelessWidget {
     final c = context.colors;
     if (run.state == 'dry_run') {
       return NodeStatusLabel(
-        label: embassyText(context, 'Geçti', 'Passed'),
+        label: context.l10n.embassyRunnerPassed,
         color: c.success,
         icon: LineIconGlyph.checkCircle,
       );
     }
     if (run.dryRun && run.failed) {
       return NodeStatusLabel(
-        label: embassyText(context, 'Geçmedi', 'Did not pass'),
+        label: context.l10n.embassyRunnerDidNotPass,
         color: c.error,
         icon: LineIconGlyph.alertCircle,
       );
@@ -165,31 +164,31 @@ class NodeAssignmentStatus extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    String t(String tr, String en) => embassyText(context, tr, en);
+
     final (label, color, icon) = switch (item.step) {
       NodeAssignmentStep.dryRunFailed => (
-          t('Deneme geçmedi', 'Dry run failed'),
+          context.l10n.embassyRunnerDryRunFailed,
           c.error,
           LineIconGlyph.alertCircle
         ),
       NodeAssignmentStep.needsDryRun => (
-          t('Deneme gerekli', 'Dry run needed'),
+          context.l10n.embassyRunnerDryRunNeeded,
           c.warning,
           LineIconGlyph.clock
         ),
       NodeAssignmentStep.running => (
           item.stepRun!.dryRun
-              ? t('Deneme sürüyor', 'Dry run in progress')
-              : t('Çalışıyor', 'Running'),
+              ? context.l10n.embassyRunnerDryRunInProgress
+              : context.l10n.embassyJobStateRunning,
           c.info,
           LineIconGlyph.refresh
         ),
       NodeAssignmentStep.ready => (
-          t('Hazır', 'Ready'),
+          context.l10n.embassyRunnerReady,
           c.success,
           LineIconGlyph.checkCircle
         ),
-      NodeAssignmentStep.off => (t('Kapalı', 'Off'), c.textM, null),
+      NodeAssignmentStep.off => (context.l10n.embassyRunnerOff, c.textM, null),
     };
     return NodeStatusLabel(label: label, color: color, icon: icon);
   }
@@ -209,20 +208,16 @@ class NodeAssignmentTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    String t(String tr, String en) => embassyText(context, tr, en);
     final titles = [for (final i in items) i.title(context)];
     return NodeListCard(
       header: NodeListCount(
-        t(
-          '${items.length} görev',
-          items.length == 1 ? '1 assignment' : '${items.length} assignments',
-        ),
+        context.l10n.embassyRunnerCountAssignments(items.length),
       ),
       columns: [
-        NodeColumn(t('Görev', 'Assignment'), flex: 36),
-        NodeColumn(t('Zamanlama', 'Schedule'), flex: 21),
-        NodeColumn(t('Son çalışma', 'Last run'), flex: 18),
-        NodeColumn(t('Durum', 'State'), flex: 27),
+        NodeColumn(context.l10n.embassyRunDetailAssignment, flex: 36),
+        NodeColumn(context.l10n.embassyAgrSchedule, flex: 21),
+        NodeColumn(context.l10n.embassyRunnerLastRun, flex: 18),
+        NodeColumn(context.l10n.embassyAgrColState, flex: 27),
       ],
       rows: [
         for (final (n, i) in items.indexed)
@@ -238,7 +233,7 @@ class NodeAssignmentTable extends StatelessWidget {
             narrowSub: [
               i.schedule(context),
               if (i.lastRunAt != null)
-                '${t('Son:', 'Last:')} ${nodeDateTime(context, i.lastRunAt)}',
+                '${context.l10n.embassyRunnerLast} ${nodeDateTime(context, i.lastRunAt)}',
             ].join(' · '),
             cells: [i.schedule(context), nodeDateTime(context, i.lastRunAt)],
             state: NodeAssignmentStatus(i),
@@ -279,66 +274,47 @@ class NodeAssignmentPanel extends StatelessWidget {
   final VoidCallback onRemove;
 
   String _meaning(BuildContext context) {
-    String t(String tr, String en) => embassyText(context, tr, en);
     switch (item.step) {
       case NodeAssignmentStep.dryRunFailed:
         final why = nodeRunFailure(context, item.stepRun!);
         return why.isNotEmpty
             ? why
-            : t(
-                'Nedeni son denemenin sayfasında.',
-                'The last dry run’s page says why.',
-              );
+            : context.l10n.embassyRunnerTheLastDryRunSPageSaysWhy;
       case NodeAssignmentStep.needsDryRun:
-        return t(
-          'Çalışmadan önce bir deneme geçmeli. Deneme raporu kimseye gönderilmez.',
-          'A dry run has to pass first. Its report is not sent to anyone.',
-        );
+        return context.l10n.embassyRunnerDryRunHelp;
       case NodeAssignmentStep.running:
         return item.stepRun!.dryRun
-            ? t(
-                'Geçerse görev çalıştırılabilir olur.',
-                'The assignment can run once it passes.',
-              )
-            : t(
-                'Bitince rapor Yetkili onayına gider.',
-                'The report goes to the Officer when it ends.',
-              );
+            ? context.l10n.embassyRunnerTheAssignmentCanRunOnceItPasses
+            : context.l10n.embassyRunnerTheReportGoesToTheOfficerWhenItEnds;
       case NodeAssignmentStep.ready:
-        return t(
-          'Çalıştırınca rapor Yetkili onayına gider.',
-          'A run sends its report to the Officer for approval.',
-        );
+        return context
+            .l10n.embassyRunnerARunSendsItsReportToTheOfficerForApproval;
       case NodeAssignmentStep.off:
-        return t(
-          'Platformda kapatılmış; oradan açılır.',
-          'Turned off on the platform; turn it on there.',
-        );
+        return context.l10n.embassyRunnerTurnedOffOnThePlatformTurnItOnThere;
     }
   }
 
   Widget? _action(BuildContext context) {
-    String t(String tr, String en) => embassyText(context, tr, en);
     return switch (item.step) {
       NodeAssignmentStep.dryRunFailed => PrimaryButton(
-          label: t('Yeniden dene', 'Try again'),
+          label: context.l10n.embassyRunnerTryAgain,
           icon: LineIconGlyph.refresh,
           expand: true,
           onPressed: busy ? null : onDryRun,
         ),
       NodeAssignmentStep.needsDryRun => PrimaryButton(
-          label: t('Denemeyi başlat', 'Start dry run'),
+          label: context.l10n.embassyRunnerStartDryRun,
           icon: LineIconGlyph.play,
           expand: true,
           onPressed: busy ? null : onDryRun,
         ),
       NodeAssignmentStep.running => SecondaryButton(
-          label: t('İzle', 'Watch'),
+          label: context.l10n.embassyRunnerWatch,
           expand: true,
           onPressed: () => onOpenRun(item.stepRun!),
         ),
       NodeAssignmentStep.ready => PrimaryButton(
-          label: t('Şimdi çalıştır', 'Run now'),
+          label: context.l10n.embassyBindRunNow,
           icon: LineIconGlyph.play,
           expand: true,
           onPressed: busy ? null : onRun,
@@ -378,7 +354,7 @@ class NodeAssignmentPanel extends StatelessWidget {
     final ends = NodeNames.of(context).agreement(item.agreementId);
     final label = ends == null
         ? shortAddress(item.agreementId)
-        : '${embassyText(context, 'Bitiş', 'Ends')} '
+        : '${context.l10n.embassyAgrColEnds} '
             '${nodeAgreementEndDate(context, ends)}';
     return AppPressable(
       onTap: onOpenAgreement,
@@ -408,8 +384,8 @@ class NodeAssignmentPanel extends StatelessWidget {
                   [
                     nodeDateTime(context, r.startedAt),
                     r.dryRun
-                        ? embassyText(context, 'Deneme', 'Dry run')
-                        : embassyText(context, 'Rapor', 'Report'),
+                        ? context.l10n.embassyRunStateDryRun
+                        : context.l10n.embassyAppSignReport,
                   ].join(' · '),
                   style:
                       context.type.small.copyWith(color: context.colors.textB),
@@ -424,7 +400,7 @@ class NodeAssignmentPanel extends StatelessWidget {
 
   Widget _technical(BuildContext context) {
     final c = context.colors;
-    String t(String tr, String en) => embassyText(context, tr, en);
+
     final a = item.data;
     final allow = [
       for (final x in (a['allow_list'] as List?) ?? const []) '$x',
@@ -437,31 +413,39 @@ class NodeAssignmentPanel extends StatelessWidget {
       children: [
         _fact(
           context,
-          t('Görev', 'Assignment'),
+          context.l10n.embassyRunDetailAssignment,
           Text(context.l10n.embassyRunAssignment(item.id)),
         ),
         _fact(
           context,
-          t('İzinli araçlar', 'Tools allowed'),
+          context.l10n.embassyRunnerToolsAllowed,
           allow.isEmpty
-              ? Text(t('Hiç araç yok', 'No tools'))
+              ? Text(context.l10n.embassyRunnerNoTools)
               : Text(allow.join(', '), style: context.type.monoSmall),
         ),
         if (format.isNotEmpty)
-          _fact(context, t('Biçim', 'Format'), Text(format.toUpperCase())),
+          _fact(
+            context,
+            context.l10n.embassyTplFormat,
+            Text(format.toUpperCase()),
+          ),
         if (a['max_turns'] != null)
           _fact(
             context,
-            t('Tur sınırı', 'Turn limit'),
-            Text(t('${a['max_turns']} tur', '${a['max_turns']} turns')),
+            context.l10n.embassyBindMaxTurns,
+            Text(
+              context.l10n
+                  .embassyRunnerTurnCount((a['max_turns'] as num?) ?? 0),
+            ),
           ),
         if (a['prompt_version'] != null || hash.isNotEmpty)
           _fact(
             context,
-            t('İstem sürümü', 'Prompt version'),
+            context.l10n.embassyRunnerPromptVersion,
             Text(
               [
-                if (a['prompt_version'] != null) 'v${a['prompt_version']}',
+                if (a['prompt_version'] != null)
+                  context.l10n.embassyUiVersion(a['prompt_version'].toString()),
                 if (hash.isNotEmpty) shortAddress(hash),
               ].join(' · '),
               style: context.type.monoSmall,
@@ -469,17 +453,17 @@ class NodeAssignmentPanel extends StatelessWidget {
           ),
         _fact(
           context,
-          t('Kaynak', 'Source'),
+          context.l10n.embassyRunnerSource,
           Text(
             item.local
-                ? t('Bu düğümde bağlandı', 'Bound on this node')
-                : t('Platformdan eşitlendi', 'Synced from platform'),
+                ? context.l10n.embassyRunnerBoundOnThisNode
+                : context.l10n.embassyRunnerSyncedFromPlatform,
           ),
         ),
         if (prompt.isNotEmpty) ...[
           const Gap(AppSpacing.x8),
           Text(
-            t('Ajanın istemi', 'The agent’s prompt'),
+            context.l10n.embassyRunnerTheAgentSPrompt,
             style: context.type.small,
           ),
           const Gap(AppSpacing.x6),
@@ -502,7 +486,7 @@ class NodeAssignmentPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    String t(String tr, String en) => embassyText(context, tr, en);
+
     final partner = item.partner(context);
     final next = _date(item.data['next_run_at']);
     final until = nodeUntil(context, next);
@@ -545,20 +529,24 @@ class NodeAssignmentPanel extends StatelessWidget {
           const Gap(AppSpacing.x8),
           _fact(
             context,
-            t('Zamanlama', 'Schedule'),
+            context.l10n.embassyAgrSchedule,
             Text(item.schedule(context)),
           ),
           if (next != null)
             _fact(
               context,
-              t('Sonraki çalışma', 'Next run'),
+              context.l10n.embassyRunnerNextRun,
               Text(
                 [nodeDateTime(context, next), if (until != null) until]
                     .join('\n'),
               ),
             ),
           if (item.agreementId.isNotEmpty)
-            _fact(context, t('Anlaşma', 'Agreement'), _agreement(context)),
+            _fact(
+              context,
+              context.l10n.embassyAgrDetailTitle,
+              _agreement(context),
+            ),
           const Gap(AppSpacing.x8),
           rule,
           const Gap(AppSpacing.x8),
@@ -566,7 +554,7 @@ class NodeAssignmentPanel extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  t('Son çalıştırmalar', 'Last runs'),
+                  context.l10n.embassyRunnerLastRuns,
                   style: context.type.body.copyWith(
                     color: c.textH,
                     fontWeight: FontWeight.w600,
@@ -586,7 +574,7 @@ class NodeAssignmentPanel extends StatelessWidget {
                     ),
                     alignment: AlignmentDirectional.centerEnd,
                     child: Text(
-                      t('Tümü', 'All'),
+                      context.l10n.embassyAgrFilterAll,
                       style: context.type.body.copyWith(color: c.textB),
                     ),
                   ),
@@ -597,7 +585,7 @@ class NodeAssignmentPanel extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.x8),
               child: Text(
-                t('Henüz çalışmadı.', 'It has not run yet.'),
+                context.l10n.embassyRunnerItHasNotRunYet,
                 style: context.type.small,
               ),
             ),
@@ -615,12 +603,12 @@ class NodeAssignmentPanel extends StatelessWidget {
                 // Elsewhere the dry run is the panel's own action.
                 if (item.step == NodeAssignmentStep.ready)
                   TextLinkButton(
-                    label: t('Yeni deneme', 'Dry run again'),
+                    label: context.l10n.embassyRunnerDryRunAgain,
                     flush: true,
                     onPressed: busy ? null : onDryRun,
                   ),
                 TextLinkButton(
-                  label: t('Görevi sil', 'Remove assignment'),
+                  label: context.l10n.embassyRunsRemoveAssignment,
                   color: c.error,
                   flush: true,
                   onPressed: busy || item.step == NodeAssignmentStep.running

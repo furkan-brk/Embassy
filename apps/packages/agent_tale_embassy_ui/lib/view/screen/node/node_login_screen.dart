@@ -10,7 +10,7 @@ import '../../../service/node/node_api_ops.dart';
 import '../../../service/node/node_wallet.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_feedback.dart';
-import '../../widget/node/node_link_terms.dart' show embassyText;
+import '../../widget/node/node_language_menu.dart';
 import '../../widget/node/node_scope.dart';
 
 class NodeLoginScreen extends StatefulWidget {
@@ -116,6 +116,10 @@ class _NodeLoginScreenState extends State<NodeLoginScreen> {
       child: AuthCardFrame(
         contentAlignment: CrossAxisAlignment.start,
         children: [
+          const Align(
+            alignment: Alignment.centerRight,
+            child: NodeLanguageMenu(),
+          ),
           const BrandWordmark(
             product: BrandProduct.embassyTail,
             showMark: true,
@@ -163,24 +167,20 @@ class _NodeLoginScreenState extends State<NodeLoginScreen> {
           ],
           if (_needsUnlock) ...[
             InlineNote(
-              embassyText(
-                context,
-                'Düğüm yeniden başladı; kasa kilitli. Girişten önce kasa parolasıyla açın.',
-                'The node restarted with its vault locked. Open it with the vault passphrase before signing in.',
-              ),
+              context.l10n.embassyLoginVaultLocked,
               tone: NoteTone.warn,
             ),
             const Gap(AppSpacing.x8),
             AppTextField(
               controller: _pass,
-              label: embassyText(context, 'Kasa parolası', 'Vault passphrase'),
+              label: context.l10n.embassyLoginVaultPassphrase,
               obscureText: true,
               dense: true,
               onSubmitted: (_) => _unlock(),
             ),
             const Gap(AppSpacing.x8),
             SecondaryButton(
-              label: embassyText(context, 'Kasayı aç', 'Unlock vault'),
+              label: context.l10n.embassyLoginUnlockVault,
               isLoading: _unlocking,
               onPressed: _unlocking ? null : _unlock,
             ),

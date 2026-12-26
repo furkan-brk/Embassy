@@ -246,7 +246,7 @@ class _NodeToolLinksSectionState extends State<NodeToolLinksSection> {
     return ModuleSection(
       label: l.embassyProposeTitle,
       trailing: TextLinkButton(
-        label: embassyText(context, 'Kapat', 'Close'),
+        label: context.l10n.commonClose,
         onPressed: () => widget.formOpen.value = false,
       ),
       child: ConstrainedBox(
@@ -266,11 +266,7 @@ class _NodeToolLinksSectionState extends State<NodeToolLinksSection> {
                   enabled: !_proposing,
                 );
                 final checkButton = SecondaryButton(
-                  label: embassyText(
-                    context,
-                    'Araçları ve kotayı kontrol et',
-                    'Check tools & quota',
-                  ),
+                  label: context.l10n.embassyToolLinksCheckToolsQuota,
                   icon: LineIconGlyph.search,
                   isLoading: _checking,
                   onPressed: _checking || _proposing ? null : _checkPeer,
@@ -328,11 +324,7 @@ class _NodeToolLinksSectionState extends State<NodeToolLinksSection> {
                         LinkTermsEditor(key: _termsKey),
                       ] else
                         InlineNote(
-                          embassyText(
-                            context,
-                            'Koşullu bağlantı desteği doğrulanamadı. Yalnızca araç listesi gönderilebilir.',
-                            'Could not verify support for conditions. Only a tool list can be sent.',
-                          ),
+                          context.l10n.embassyToolLinksConditionsUnknown,
                         ),
                     ],
                   ),
@@ -398,8 +390,8 @@ class _NodeToolLinksSectionState extends State<NodeToolLinksSection> {
         ),
         Text(
           link.isOut
-              ? embassyText(context, 'Biz çağırıyoruz', 'We call')
-              : embassyText(context, 'Bize açık', 'Open to them'),
+              ? context.l10n.embassyToolLinksWeCall
+              : context.l10n.embassyToolLinksOpenToThem,
         ),
         tools.isEmpty
             ? const Text(kNodeEmptyCell)
@@ -479,7 +471,7 @@ class _NodeToolLinksSectionState extends State<NodeToolLinksSection> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    String t(String tr, String en) => embassyText(context, tr, en);
+
     final isOperator =
         NodeScope.of(context).session.roles.contains(NodeRole.operator);
     final view = _links;
@@ -505,10 +497,7 @@ class _NodeToolLinksSectionState extends State<NodeToolLinksSection> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  t(
-                    'Eşlerle zincir üstü araç bağlantıları: hangi aracımızı çağırabilecekleri ve hangi araçlarını çağırabileceğimiz.',
-                    'On-chain tool links with peers: which of our tools they may call and which of theirs we call.',
-                  ),
+                  context.l10n.embassyToolLinksHelp,
                   style: context.type.small,
                 ),
                 if (!isOperator) ...[
@@ -527,11 +516,11 @@ class _NodeToolLinksSectionState extends State<NodeToolLinksSection> {
         SliverToBoxAdapter(
           child: NodeTable(
             columns: [
-              NodeColumn(t('Eş', 'Peer'), flex: 3),
-              NodeColumn(t('Yön', 'Direction')),
-              NodeColumn(t('Araçlar', 'Tools'), flex: 3),
-              NodeColumn(t('Koşullar', 'Terms'), flex: 3),
-              NodeColumn(t('Durum', 'State'), flex: 3),
+              NodeColumn(context.l10n.embassyToolLinksPeer, flex: 3),
+              NodeColumn(context.l10n.embassyToolLinksDirection),
+              NodeColumn(context.l10n.embassyScopeLabel, flex: 3),
+              NodeColumn(context.l10n.embassyProposeStepTerms, flex: 3),
+              NodeColumn(context.l10n.embassyAgrColState, flex: 3),
             ],
             rows: [
               for (final link in list ?? const <EmbassyLink>[])

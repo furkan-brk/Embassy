@@ -59,7 +59,7 @@ func validateLLMEndpoint(raw string) error {
 	u, err := url.Parse(raw)
 	if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") ||
 		u.User != nil || u.RawQuery != "" || u.Fragment != "" {
-		return gateway.NewPublicCatalogError(gateway.ErrCodeBadRequest, "LLM endpoint must be an HTTP(S) URL without credentials, query, or fragment")
+		return gateway.NewValidationError(gateway.ErrCodeBadRequest, "endpoint_format")
 	}
 	return nil
 }
@@ -68,12 +68,12 @@ func decodeDashboardSettings(raw []byte, s *dashboardSettings) error {
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(s); err != nil {
-		return gateway.NewPublicCatalogError(gateway.ErrCodeBadRequest, "invalid dashboard settings")
+		return gateway.NewValidationError(gateway.ErrCodeBadRequest, "settings")
 	}
-	bad := func(msg string) error { return gateway.NewPublicCatalogError(gateway.ErrCodeBadRequest, msg) }
+	bad := func(msg string) error { return gateway.NewValidationError(gateway.ErrCodeBadRequest, msg) }
 	// A saved URL or provider cannot redirect a deployment-managed credential.
 	if (s.LLM.Provider != nil || s.LLM.BaseURL != nil) && llmCredentialConfigured() {
-		return bad("LLM provider and endpoint are deployment settings when a deployment credential is configured")
+		return bad("provider_locked")
 	}
 	allowCloud := cloudOptIn()
 	if s.LLM.CloudEnabled != nil {
@@ -81,10 +81,10 @@ func decodeDashboardSettings(raw []byte, s *dashboardSettings) error {
 	}
 	if v := s.LLM.Provider; v != nil {
 		if !validateLLMProvider(*v) {
-			return bad("unknown LLM provider")
+			return bad("provider_unknown")
 		}
 		if *v == "anthropic" && !allowCloud {
-			return bad("cloud LLM is disabled by deployment policy")
+			return bad("cloud_disabled")
 		}
 	}
 	if v := s.LLM.BaseURL; v != nil {
@@ -92,19 +92,19 @@ func decodeDashboardSettings(raw []byte, s *dashboardSettings) error {
 			return err
 		}
 		if llm.IsCloudLLMEndpoint(*v) && !allowCloud {
-			return bad("cloud LLM is disabled by deployment policy")
+			return bad("cloud_disabled")
 		}
 	}
 	if v := s.LLM.Model; v != nil && (strings.TrimSpace(*v) == "" || len(*v) > 200) {
-		return bad("invalid LLM model ID")
+		return bad("model_id")
 	}
 	if v := s.DefaultDataClass; v != nil && *v != "auto" && !toolgate.DataClass(*v).Valid() {
-		return bad("invalid default data class")
+		return bad("data_class")
 	}
 	if s.CIDRs != nil {
 		for _, v := range *s.CIDRs {
 			if _, err := netip.ParsePrefix(v); err != nil {
-				return bad("cidrs must contain valid IP prefixes")
+				return bad("cidr")
 			}
 		}
 	}
@@ -258,7 +258,7 @@ func (p *dashboardNodePort) UpdateSettings(ctx context.Context, actor string, bo
 // path without persisting settings or forwarding deployment credentials to an
 // untrusted host (F-UI-17).
 func (p *dashboardNodePort) TestLLM(ctx context.Context, _ string, body map[string]any) (map[string]any, error) {
-	bad := func(msg string) error { return gateway.NewPublicCatalogError(gateway.ErrCodeBadRequest, msg) }
+	bad := func(msg string) error { return gateway.NewValidationError(gateway.ErrCodeBadRequest, msg) }
 	var req modelSettings
 	if len(body) > 0 {
 		raw, err := json.Marshal(body)
@@ -268,7 +268,7 @@ func (p *dashboardNodePort) TestLLM(ctx context.Context, _ string, body map[stri
 		dec := json.NewDecoder(bytes.NewReader(raw))
 		dec.DisallowUnknownFields()
 		if err := dec.Decode(&req); err != nil {
-			return nil, bad("invalid LLM test request")
+			return nil, bad("model_test")
 		}
 	}
 
@@ -285,19 +285,19 @@ func (p *dashboardNodePort) TestLLM(ctx context.Context, _ string, body map[stri
 		model = strings.TrimSpace(*req.Model)
 	}
 	if len(model) > 200 {
-		return nil, bad("invalid LLM model ID")
+		return nil, bad("model_id")
 	}
 
 	if llmCredentialConfigured() {
 		runningProvider := strings.ToLower(strings.TrimSpace(p.config.LLMProvider))
 		runningBase := strings.TrimRight(safeEndpoint(p.config.LLMBaseURL), "/")
 		if (req.Provider != nil && provider != runningProvider) || (req.BaseURL != nil && baseURL != runningBase) {
-			return nil, bad("LLM provider and endpoint are deployment settings when a deployment credential is configured")
+			return nil, bad("provider_locked")
 		}
 	}
 
 	if provider != "" && !validateLLMProvider(provider) {
-		return nil, bad("unknown LLM provider")
+		return nil, bad("provider_unknown")
 	}
 	allowCloud := cloudOptIn()
 	if req.CloudEnabled != nil {
@@ -322,7 +322,7 @@ func (p *dashboardNodePort) TestLLM(ctx context.Context, _ string, body map[stri
 	}
 	if provider == "anthropic" {
 		if !allowCloud {
-			return nil, bad("cloud LLM is disabled by deployment policy")
+			return nil, bad("cloud_disabled")
 		}
 		if baseURL == "" {
 			baseURL = "https://api.anthropic.com/v1"
@@ -338,14 +338,14 @@ func (p *dashboardNodePort) TestLLM(ctx context.Context, _ string, body map[stri
 		return nil, err
 	}
 	if llm.IsCloudLLMEndpoint(baseURL) && !allowCloud {
-		return nil, bad("cloud LLM is disabled by deployment policy")
+		return nil, bad("cloud_disabled")
 	}
 
 	probeCtx, cancel := context.WithTimeout(ctx, llmTestTimeout)
 	defer cancel()
 	httpReq, err := http.NewRequestWithContext(probeCtx, http.MethodGet, strings.TrimRight(baseURL, "/")+"/models", nil)
 	if err != nil {
-		return nil, bad("invalid LLM endpoint")
+		return nil, bad("model_endpoint")
 	}
 	httpReq.Header.Set("Accept", "application/json")
 	client := llmProbeHTTPClient()

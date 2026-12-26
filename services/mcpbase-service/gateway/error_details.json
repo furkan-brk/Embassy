@@ -1,0 +1,50 @@
+{
+  "endpoint_format": {
+    "en": "LLM endpoint must be an HTTP(S) URL without credentials, query, or fragment",
+    "tr": "Model adresi HTTP(S) biçiminde olmalı. Kimlik bilgisi, sorgu veya bağlantı parçası içeremez."
+  },
+  "settings": {
+    "en": "invalid dashboard settings",
+    "tr": "Panel ayarları geçersiz."
+  },
+  "provider_locked": {
+    "en": "LLM provider and endpoint are deployment settings when a deployment credential is configured",
+    "tr": "Dağıtımda kimlik bilgileri tanımlı olduğu için model sağlayıcısı ve adresi yalnızca dağıtım ayarlarından değiştirilebilir."
+  },
+  "provider_unknown": {
+    "en": "unknown LLM provider",
+    "tr": "Model sağlayıcısı tanınmıyor."
+  },
+  "cloud_disabled": {
+    "en": "cloud LLM is disabled by deployment policy",
+    "tr": "Dağıtım ilkesi bulut modeli kullanımına izin vermiyor."
+  },
+  "model_id": {
+    "en": "invalid LLM model ID",
+    "tr": "Model kimliği geçersiz."
+  },
+  "data_class": {
+    "en": "invalid default data class",
+    "tr": "Varsayılan veri sınıfı geçersiz."
+  },
+  "cidr": {
+    "en": "cidrs must contain valid IP prefixes",
+    "tr": "CIDR alanı geçerli IP ön ekleri içermeli."
+  },
+  "model_test": {
+    "en": "invalid LLM test request",
+    "tr": "Model sınama isteği geçersiz."
+  },
+  "model_endpoint": {
+    "en": "invalid LLM endpoint",
+    "tr": "Model adresi geçersiz."
+  },
+  "identity": {
+    "en": "supply one of displayName or blobEndpoint",
+    "tr": "Görünen ad veya veri adresi alanlarından birini doldurun."
+  },
+  "dispute": {
+    "en": "manual dispute requires a finalized receipt and a verified report that is not already disputed",
+    "tr": "İtiraz için kesinleşmiş bir alındı ve daha önce itiraz edilmemiş, doğrulanmış bir rapor gerekiyor."
+  }
+}

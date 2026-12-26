@@ -171,8 +171,8 @@ class _NodePaginatedContentViewerState
         ? widget.format.toUpperCase()
         : (widget.rawContent.trimLeft().startsWith('{') ||
                 widget.rawContent.trimLeft().startsWith('['))
-            ? 'JSON'
-            : 'TEXT';
+            ? context.l10n.embassyUiJson
+            : context.l10n.embassyUiText;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

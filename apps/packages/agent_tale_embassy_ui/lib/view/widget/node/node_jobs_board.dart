@@ -18,7 +18,6 @@ import '../embassy/embassy_shared.dart';
 import 'embassy_error_note.dart';
 import 'node_design.dart';
 import 'node_feedback.dart';
-import 'node_link_terms.dart';
 import 'node_list_card.dart';
 import 'node_names.dart';
 import 'node_run_widgets.dart';
@@ -62,9 +61,9 @@ NodeJobKind nodeRunKind(NodeRun r) =>
 
 String nodeJobKindLabel(BuildContext context, NodeJobKind kind) =>
     switch (kind) {
-      NodeJobKind.report => embassyText(context, 'Rapor', 'Report'),
-      NodeJobKind.dryRun => embassyText(context, 'Deneme', 'Dry run'),
-      NodeJobKind.remote => embassyText(context, 'Uzak iş', 'Remote job'),
+      NodeJobKind.report => context.l10n.embassyAppSignReport,
+      NodeJobKind.dryRun => context.l10n.embassyRunStateDryRun,
+      NodeJobKind.remote => context.l10n.embassyRemoteJobTitle,
     };
 
 /// One row of the jobs table: a local run or a remote job.
@@ -241,7 +240,6 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
   }
 
   NodeListCardRow _localRow(BuildContext context, NodeRun r) {
-    String t(String tr, String en) => embassyText(context, tr, en);
     final names = NodeNames.of(context);
     final template = names.template(
       templateHash: r.templateHash,
@@ -252,7 +250,7 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
         ? org
         : r.agreementId.isEmpty
             ? '—'
-            : '${t('Anlaşma', 'Agreement')} ${shortAddress(r.agreementId)}';
+            : '${context.l10n.embassyAgrDetailTitle} ${shortAddress(r.agreementId)}';
     final started = [
       nodeDateTime(context, r.startedAt),
       if (r.startedAt != null && r.finishedAt != null)
@@ -266,14 +264,11 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
       sub: [
         nodeJobKindLabel(context, nodeRunKind(r)),
         if (widget.removedAssignment?.call(r) ?? false)
-          t('Görev silindi', 'Assignment removed'),
+          context.l10n.embassyEventAgentUnbound,
         if (r.failureReason.isNotEmpty)
           nodeRunFailure(context, r)
         else if (r.violations.isNotEmpty)
-          t(
-            '${r.violations.length} ihlal',
-            '${r.violations.length} violations',
-          ),
+          context.l10n.embassyJobsBoardCountViolations(r.violations.length),
       ].join(' · '),
       narrowSub: '$partner · $started',
       cells: [partner, started],
@@ -282,22 +277,19 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
   }
 
   NodeListCardRow _remoteRow(BuildContext context, EmbassyJob j) {
-    String t(String tr, String en) => embassyText(context, tr, en);
     final decided = switch (j.decidedBy.trim().toLowerCase()) {
       '' => j.isWaitingApproval
-          ? t('Karşı tarafın onayı bekleniyor', 'Awaiting peer approval')
+          ? context.l10n.embassyRemoteJobAwaitingPeerApproval
           : null,
-      'policy' ||
-      'auto' ||
-      'link' =>
-        t('Bağlantı kuralıyla otomatik', 'Auto by link'),
-      final who => '${t('Karar veren', 'Decided by')} ${shortAddress(who)}',
+      'policy' || 'auto' || 'link' => context.l10n.embassyJobsBoardAutoByLink,
+      final who =>
+        '${context.l10n.embassyAppDecisionByLabel} ${shortAddress(who)}',
     };
     final partner = j.peer.isEmpty ? '—' : peerLabel(j.peerName, j.peer);
     final started = [
       nodeDateTime(context, j.createdAt),
       if (j.shreddedAt != null)
-        '${t('veri silindi', 'data deleted')} ${nodeDateTime(context, j.shreddedAt)}',
+        '${context.l10n.embassyJobsBoardDataDeleted} ${nodeDateTime(context, j.shreddedAt)}',
     ].join(' · ');
     return NodeListCardRow(
       key: ValueKey('job-${j.id}'),
@@ -325,7 +317,7 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
   /// The count, then the kind and state selects.
   Widget _header(BuildContext context, String count) {
     final l = context.l10n;
-    String t(String tr, String en) => embassyText(context, tr, en);
+
     Widget select(
       String label,
       String value,
@@ -342,7 +334,7 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
     final selects = [
       if (widget.localEnabled)
         select(
-          t('Tür', 'Kind'),
+          context.l10n.embassyJobsBoardKind,
           _kind,
           {
             for (final k in NodeJobKind.values)
@@ -352,13 +344,14 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
           (v) => _kind = v,
         ),
       select(
-        t('Durum', 'State'),
+        context.l10n.embassyAgrColState,
         _bucket,
         {
-          NodeJobBucket.running.name: t('Sürüyor', 'Running'),
-          NodeJobBucket.waiting.name: t('Onay bekliyor', 'Awaiting approval'),
-          NodeJobBucket.done.name: t('Tamamlandı', 'Done'),
-          NodeJobBucket.failed.name: t('Başarısız', 'Failed'),
+          NodeJobBucket.running.name: context.l10n.embassyJobsBoardRunning,
+          NodeJobBucket.waiting.name:
+              context.l10n.embassyJobsBoardAwaitingApproval,
+          NodeJobBucket.done.name: context.l10n.embassyJobsBoardDone,
+          NodeJobBucket.failed.name: context.l10n.embassyJobStateFailed,
         },
         (v) => _bucket = v,
       ),
@@ -393,7 +386,7 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    String t(String tr, String en) => embassyText(context, tr, en);
+
     final roles = NodeScope.of(context).session.roles;
     final isOperator = roles.contains(NodeRole.operator);
     final remote = _remote;
@@ -414,12 +407,9 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
     final more = remote && _before != null ? '+' : '';
     final count = shown.length != all.length
         ? '${shown.length} / ${all.length}$more'
-        : t(
-            '${all.length}$more kayıt',
-            all.length == 1 && more.isEmpty
-                ? '1 record'
-                : '${all.length}$more records',
-          );
+        : more.isNotEmpty
+            ? context.l10n.embassyUiMoreRecords(all.length)
+            : context.l10n.embassyJobsBoardRecordTotal(all.length);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -441,20 +431,16 @@ class _NodeJobsBoardState extends State<NodeJobsBoard> {
                     ? NodeTableNote(
                         widget.filtered
                             ? l.embassyNodeFilteredEmpty
-                            : t('Henüz iş yok.', 'No jobs yet.'),
+                            : context.l10n.embassyJobsBoardNoJobsYet,
                         hint: widget.filtered
                             ? null
                             : [
                                 if (local)
-                                  t(
-                                    'Bir görev çalışınca burada görünür.',
-                                    'An assignment shows up here when it runs.',
-                                  ),
+                                  context.l10n
+                                      .embassyJobsBoardAnAssignmentShowsUpHereWhenItRuns,
                                 if (remote && isOperator)
-                                  t(
-                                    'Karşı tarafın aracına iş göndermek için “Uzak iş gönder”i kullanın.',
-                                    'Use “Send remote job” to call a peer’s tool.',
-                                  ),
+                                  context.l10n
+                                      .embassyJobsBoardUseSendRemoteJobToCallAPeerSTool,
                               ].join(' '),
                       )
                     : shown.isEmpty
@@ -502,14 +488,13 @@ class NodeJobsTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    String t(String tr, String en) => embassyText(context, tr, en);
     return NodeListCard(
       header: header,
       columns: [
-        NodeColumn(t('İş', 'Job'), flex: 38),
-        NodeColumn(t('Ortak', 'Partner'), flex: 22),
-        NodeColumn(t('Başlangıç', 'Started'), flex: 22),
-        NodeColumn(t('Durum', 'State'), flex: 20),
+        NodeColumn(context.l10n.embassyJobsBoardJob, flex: 38),
+        NodeColumn(context.l10n.embassyJobsBoardPartner, flex: 22),
+        NodeColumn(context.l10n.embassyRunStarted, flex: 22),
+        NodeColumn(context.l10n.embassyAgrColState, flex: 20),
       ],
       rows: [for (final i in items) rowBuilder(i)],
       placeholder: placeholder,

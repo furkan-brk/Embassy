@@ -11,7 +11,6 @@ import 'node_chat_editor.dart';
 import 'node_chat_result.dart';
 import 'node_design.dart';
 import 'node_feedback.dart';
-import 'node_link_terms.dart';
 import 'node_role_labels.dart';
 import 'node_scope.dart';
 
@@ -30,7 +29,7 @@ class _NodeChatState extends State<NodeChat> {
   final history = <String>[];
   List<NodeChatAction> plan = [];
   bool busy = false;
-  String t(String tr, String en) => embassyText(context, tr, en);
+
   @override
   void dispose() {
     input.dispose();
@@ -161,10 +160,7 @@ class _NodeChatState extends State<NodeChat> {
           steps.add(a);
         }
         final reply = data['clarify'] == true
-            ? t(
-                'Değişiklik yapılmadı. İşlemi ve hedefi belirtin veya Tüm işlemler menüsünden seçin.',
-                'No changes made. Specify the action and target or choose from All actions.',
-              )
+            ? context.l10n.embassyChatNoChanges
             : data['reply'] as String? ?? '';
         final results = data['results'] as List? ?? const [];
         history
@@ -172,12 +168,9 @@ class _NodeChatState extends State<NodeChat> {
         append(
           steps.isEmpty
               ? (reply.isEmpty && results.isNotEmpty
-                  ? t('Sonuçlar aşağıda.', 'Results below.')
+                  ? context.l10n.embassyChatResultsBelow
                   : reply)
-              : t(
-                  'İşlem önerisi hazır. Ayrıntıları kontrol edin.',
-                  'Review the proposed actions.',
-                ),
+              : context.l10n.embassyChatReviewTheProposedActions,
           results: [
             for (final row in results)
               if (row['name'] == 'previewReport')
@@ -231,7 +224,7 @@ class _NodeChatState extends State<NodeChat> {
         if (!mounted || generation != s.chatGeneration) return;
         update(() {
           append(
-            '$label\n${t("Durduruldu. Kalan işlemler başlatılmadı.", "Stopped. Remaining steps were not started.")}',
+            '$label\n${context.l10n.embassyChatStoppedRemainingStepsWereNotStarted}',
           );
         });
         showEmbassyError(
@@ -349,8 +342,8 @@ class _NodeChatState extends State<NodeChat> {
                 child: TextLinkButton(
                   flush: true,
                   label: plan.isEmpty
-                      ? t('Tüm işlemler', 'All actions')
-                      : t('Adım ekle', 'Add step'),
+                      ? context.l10n.embassyChatAllActions
+                      : context.l10n.embassyChatAddStep,
                   onPressed: busy ? null : edit,
                 ),
               ),
@@ -383,7 +376,7 @@ class _NodeChatState extends State<NodeChat> {
         if (busy)
           Semantics(
             liveRegion: true,
-            label: t('Dungeon Master yazıyor', 'Dungeon Master is typing'),
+            label: context.l10n.embassyChatDungeonMasterIsTyping,
             child: const ChatBubble(role: ChatRole.agent, child: TypingDots()),
           ),
         if (plan.isNotEmpty) _proposal(context),
@@ -396,22 +389,16 @@ class _NodeChatState extends State<NodeChat> {
     final operates = s.has(NodeRole.operator) || s.has(NodeRole.officer);
     return [
       Text(
-        t(
-          'Bu düğümde ne yapmak istersiniz?',
-          'What would you like to do on this node?',
-        ),
+        context.l10n.embassyChatWhatWouldYouLikeToDoOnThisNode,
         style: context.type.h3,
       ),
       const Gap(AppSpacing.x12),
       for (final prompt in [
-        t('Düğümün durumunu göster', 'Show node health'),
-        if (operates) t('Bekleyen işleri listele', 'List pending jobs'),
+        context.l10n.embassyChatShowNodeHealth,
+        if (operates) context.l10n.embassyChatListPendingJobs,
         if (s.has(NodeRole.officer))
-          t(
-            'Onay bekleyen raporları göster',
-            'Show reports awaiting approval',
-          ),
-        t('Son denetim kayıtlarını özetle', 'Summarize recent audit entries'),
+          context.l10n.embassyChatShowReportsAwaitingApproval,
+        context.l10n.embassyChatSummarizeRecentAuditEntries,
       ])
         ListRow(
           onTap: () => send(prompt),
@@ -420,10 +407,7 @@ class _NodeChatState extends State<NodeChat> {
         ),
       const Gap(AppSpacing.x16),
       Text(
-        t(
-          'Parola, anahtar veya imza paylaşmayın.',
-          'Never share passwords, keys or signatures.',
-        ),
+        context.l10n.embassyChatNeverSharePasswordsKeysOrSignatures,
         style: context.type.small,
       ),
     ];
@@ -439,7 +423,7 @@ class _NodeChatState extends State<NodeChat> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            t('Onayınızı bekliyor', 'Awaiting your approval'),
+            context.l10n.embassyChatAwaitingYourApproval,
             style: context.type.body.copyWith(
               color: context.colors.textH,
               fontWeight: FontWeight.w600,
@@ -468,12 +452,12 @@ class _NodeChatState extends State<NodeChat> {
               children: [
                 TextLinkButton(
                   flush: true,
-                  label: t('Düzenle', 'Edit'),
+                  label: context.l10n.embassyPolicyEdit,
                   onPressed: busy ? null : () => edit(i),
                 ),
                 if (plan.length > 1)
                   TextLinkButton(
-                    label: t('Çıkar', 'Remove'),
+                    label: context.l10n.embassyChatRemove,
                     onPressed:
                         busy ? null : () => update(() => plan.removeAt(i)),
                   ),
@@ -482,16 +466,16 @@ class _NodeChatState extends State<NodeChat> {
           ],
           const Gap(AppSpacing.x12),
           PrimaryButton(
-            label: t('Onayla ve uygula', 'Confirm and apply'),
+            label: context.l10n.embassyChatConfirmAndApply,
             onPressed: busy ? null : confirm,
           ),
           TextLinkButton(
-            label: t('Vazgeç', 'Cancel'),
+            label: context.l10n.embassyReviewCancelStep,
             onPressed: busy
                 ? null
                 : () => update(() {
                       plan = [];
-                      append(t('Öneri iptal edildi.', 'Proposal cancelled.'));
+                      append(context.l10n.embassyChatProposalCancelled);
                     }),
           ),
         ],

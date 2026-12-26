@@ -256,8 +256,8 @@ class NetworkSettingsForm extends StatelessWidget {
                     key: ValueKey('settings-field-cidr-${index + 1}'),
                     controller: c,
                     enabled: editable,
-                    semanticLabel: 'CIDR ${index + 1}',
-                    hint: '172.20.0.0/16',
+                    semanticLabel: context.l10n.embassyUiCidrIndex(index + 1),
+                    hint: context.l10n.embassyUiNetworkExample,
                     autocorrect: false,
                     enableSuggestions: false,
                     style: context.type.mono.copyWith(

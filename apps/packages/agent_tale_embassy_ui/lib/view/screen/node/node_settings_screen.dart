@@ -9,6 +9,7 @@ import '../../../model/node/node_models.dart';
 import '../../../model/node/node_settings_models.dart';
 import '../../../service/node/node_api_settings.dart';
 import '../../node_routes.dart';
+import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_devices_widgets.dart';
 import '../../widget/node/node_feedback.dart';
 import '../../widget/node/node_officers_panel.dart';
@@ -298,7 +299,7 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
     return ModuleStateView(
       kind: error == null ? ModuleStateKind.loading : ModuleStateKind.error,
       eyebrow: _label(_section),
-      message: error?.message ?? '',
+      message: error == null ? '' : embassyErrorCopy(context, error).$1,
       actionLabel: error == null ? null : l.embassySettingsRetry,
       onAction: error == null ? null : retry,
     );

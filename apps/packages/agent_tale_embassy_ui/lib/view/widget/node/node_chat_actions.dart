@@ -22,7 +22,6 @@ import 'node_approval_widgets.dart';
 import 'node_delivery_widgets.dart';
 import 'node_design.dart';
 import 'node_devices_widgets.dart';
-import 'node_link_terms.dart';
 import 'node_links_jobs_widgets.dart';
 import 'node_officers_widgets.dart';
 import 'node_registry_settings.dart';
@@ -30,58 +29,55 @@ import 'node_scope.dart';
 import 'node_settings_widgets.dart';
 import 'sign_summary_sheet.dart';
 
-const nodeActionLabels = {
-  'exportAudit': ('Denetimi dışa aktar', 'Export Audit'),
-  'download': ('Raporu indir', 'Download'),
-  'pairPeer': ('Kurumla eşleş', 'Pair Peer'),
-  'confirmPeer': ('Eşleşme kararı', 'Confirm Peer'),
-  'revokePeer': ('Eşleşmeyi kaldır', 'Revoke Peer'),
-  'saveTemplate': ('Şablonu yayınla', 'Save Template'),
-  'editTemplate': ('Şablon taslağını işle', 'Edit Template'),
-  'archiveTemplate': ('Şablonu arşivle', 'Archive template'),
-  'restoreTemplate': ('Şablonu geri yükle', 'Restore template'),
-  'proposeAgreement': ('Anlaşma öner', 'Propose Agreement'),
-  'decideAgreement': ('Anlaşma kararı', 'Decide Agreement'),
-  'agreementLore': ('Anlaşmanın Lore iznini değiştir', 'Agreement Lore'),
-  'bindAgent': ('Ajan bağla', 'Bind Agent'),
-  'trigger': ('Atamayı çalıştır', 'Trigger'),
-  'decideReport': ('Rapor kararı', 'Decide Report'),
-  'retryDelivery': ('Teslimatı yeniden dene', 'Retry Delivery'),
-  'dispute': ('Rapora itiraz et', 'Dispute'),
-  'addLore': ('Raporu Lore’a ekle', 'Add Lore'),
-  'removeLore': ('Raporu Lore’dan kaldır', 'Remove Lore'),
-  'createLink': ('Bağlantı öner', 'Create Link'),
-  'decideLink': ('Bağlantı kararı', 'Decide Link'),
-  'grantLink': ('Araç izni ver', 'Grant Link'),
-  'revokeLink': ('Bağlantıyı kaldır', 'Revoke Link'),
-  'attachScope': ('Kapsam bağla', 'Attach Scope'),
-  'createJob': ('Uzak iş oluştur', 'Create Job'),
-  'cancelJob': ('İşi iptal et', 'Cancel Job'),
-  'decideJob': ('İş kararı', 'Decide Job'),
-  'savePolicy': ('Politikayı kaydet', 'Save Policy'),
-  'deletePolicy': ('Politikayı sil', 'Delete Policy'),
-  'discover': ('Servis keşfet', 'Discover'),
-  'importSpec': ('OpenAPI önizle', 'Import Spec'),
-  'confirmImport': ('İçe aktarmayı onayla', 'Confirm Import'),
-  'approveResync': ('Değişiklikleri uygula', 'Approve Resync'),
-  'resyncService': ('Servisi eşitle', 'Resync service'),
-  'serviceAuth': (
-    'Servis kimlik doğrulamasını değiştir',
-    'Change service authentication'
-  ),
-  'updateTool': ('Aracı güncelle', 'Update Tool'),
-  'testTool': ('Aracı test et', 'Test Tool'),
-  'updateSettings': ('Ayarları güncelle', 'Update Settings'),
-  'testModel': ('Model bağlantısını sına', 'Test Model'),
-  'changeOfficer': ('Yetkili rolünü değiştir', 'Change Officer'),
-  'cancelOfficer': ('Yetkili önerisini iptal et', 'Cancel Officer'),
-  'freeze': ('Düğümü dondur', 'Freeze'),
-  'updateNode': ('Düğüm kaydını güncelle', 'Update Node'),
-  'rotateKey': ('Anahtarı yenile', 'Rotate Key'),
-  'deregister': ('Düğüm kaydını sil', 'Deregister'),
-  'pairDevice': ('Cihaz eşleştir', 'Pair Device'),
-  'revokeDevice': ('Cihazı kaldır', 'Revoke Device'),
-  'testPush': ('Test bildirimi gönder', 'Test Push'),
+final nodeActionLabels = <String, String Function(AppLocalizations)>{
+  'exportAudit': (l) => l.embassyChatActionsExportAudit,
+  'download': (l) => l.embassyChatActionsDownload,
+  'pairPeer': (l) => l.embassyChatActionsPairPeer,
+  'confirmPeer': (l) => l.embassyChatActionsConfirmPeer,
+  'revokePeer': (l) => l.embassyChatActionsRevokePeer,
+  'saveTemplate': (l) => l.embassyChatActionsSaveTemplate,
+  'editTemplate': (l) => l.embassyChatActionsEditTemplate,
+  'archiveTemplate': (l) => l.embassyChatActionsArchiveTemplate,
+  'restoreTemplate': (l) => l.embassyChatActionsRestoreTemplate,
+  'proposeAgreement': (l) => l.embassyChatActionsProposeAgreement,
+  'decideAgreement': (l) => l.embassyChatActionsDecideAgreement,
+  'agreementLore': (l) => l.embassyChatActionsAgreementLore,
+  'bindAgent': (l) => l.embassyChatActionsBindAgent,
+  'trigger': (l) => l.embassyChatActionsTrigger,
+  'decideReport': (l) => l.embassyChatActionsDecideReport,
+  'retryDelivery': (l) => l.embassyChatActionsRetryDelivery,
+  'dispute': (l) => l.embassyChatActionsDispute,
+  'addLore': (l) => l.embassyChatActionsAddLore,
+  'removeLore': (l) => l.embassyChatActionsRemoveLore,
+  'createLink': (l) => l.embassyChatActionsCreateLink,
+  'decideLink': (l) => l.embassyChatActionsDecideLink,
+  'grantLink': (l) => l.embassyChatActionsGrantLink,
+  'revokeLink': (l) => l.embassyChatActionsRevokeLink,
+  'attachScope': (l) => l.embassyChatActionsAttachScope,
+  'createJob': (l) => l.embassyChatActionsCreateJob,
+  'cancelJob': (l) => l.embassyChatActionsCancelJob,
+  'decideJob': (l) => l.embassyChatActionsDecideJob,
+  'savePolicy': (l) => l.embassyChatActionsSavePolicy,
+  'deletePolicy': (l) => l.embassyChatActionsDeletePolicy,
+  'discover': (l) => l.embassyChatActionsDiscover,
+  'importSpec': (l) => l.embassyChatActionsImportSpec,
+  'confirmImport': (l) => l.embassyChatActionsConfirmImport,
+  'approveResync': (l) => l.embassyChatActionsApproveResync,
+  'resyncService': (l) => l.embassyChatActionsResyncService,
+  'serviceAuth': (l) => l.embassyChatActionsChangeServiceAuthentication,
+  'updateTool': (l) => l.embassyChatActionsUpdateTool,
+  'testTool': (l) => l.embassyChatActionsTestTool,
+  'updateSettings': (l) => l.embassyChatActionsUpdateSettings,
+  'testModel': (l) => l.embassyChatActionsTestModel,
+  'changeOfficer': (l) => l.embassyChatActionsChangeOfficer,
+  'cancelOfficer': (l) => l.embassyChatActionsCancelOfficer,
+  'freeze': (l) => l.embassyChatActionsFreeze,
+  'updateNode': (l) => l.embassyChatActionsUpdateNode,
+  'rotateKey': (l) => l.embassyChatActionsRotateKey,
+  'deregister': (l) => l.embassyChatActionsDeregister,
+  'pairDevice': (l) => l.embassyChatActionsPairDevice,
+  'revokeDevice': (l) => l.embassyChatActionsRevokeDevice,
+  'testPush': (l) => l.embassyChatActionsTestPush,
 };
 
 class NodeChatAction {
@@ -90,7 +86,7 @@ class NodeChatAction {
   final Map<String, dynamic> args;
   String title(BuildContext context) {
     final labels = nodeActionLabels[name]!;
-    return embassyText(context, labels.$1, labels.$2);
+    return labels(context.l10n);
   }
 
   Map<String, dynamic> toJson() => {'name': name, 'args': args};
@@ -135,10 +131,9 @@ Future<String> executeNodeAction(
   final cancelled = NodeError(
     status: 0,
     code: 'SIGN_CANCELLED',
-    message: embassyText(context, 'İptal edildi', 'Cancelled'),
+    message: context.l10n.embassyJobStateCancelled,
   );
-  final pending =
-      embassyText(context, 'Onay bekliyor', 'Awaiting confirmation');
+  final pending = context.l10n.embassyChatActionsAwaitingConfirmation;
   void fail(NodeError e) => throw e;
   String link(NodeResult<EmbassyLinkOpResult> r) {
     final data = _require(r);
@@ -460,17 +455,14 @@ Future<String> executeNodeAction(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AppTextField(
-                label: kind == 'basic' ? 'user:password' : kind,
+                label:
+                    kind == 'basic' ? context.l10n.embassyUiCredentials : kind,
                 obscureText: true,
                 onChanged: (v) => value = v,
               ),
               const Gap(AppSpacing.x12),
               PrimaryButton(
-                label: embassyText(
-                  inner,
-                  'Doğrudan düğüme gönder',
-                  'Send directly to node',
-                ),
+                label: inner.l10n.embassyChatActionsSendDirectlyToNode,
                 onPressed: () => Navigator.pop(inner, value),
               ),
             ],
@@ -507,7 +499,7 @@ Future<String> executeNodeAction(
           await ConfirmDialog.show(
                 context,
                 title: action.title(context),
-                message: 'Confidential · ${tool.name}',
+                message: context.l10n.embassyUiConfidential(tool.name),
                 confirmLabel: action.title(context),
               ) !=
               true) {
@@ -528,7 +520,8 @@ Future<String> executeNodeAction(
           message: result.error,
         );
       }
-      return '${result.status} · ${result.latencyMs} ms';
+      if (!context.mounted) throw cancelled;
+      return '${result.status} · ${context.l10n.embassyUiLatency(result.latencyMs)}';
     case 'testModel':
       final result = _require(
         await api.testLlmConnection(
@@ -545,7 +538,8 @@ Future<String> executeNodeAction(
           message: result.status,
         );
       }
-      return '${result.model} · ${result.latencyMs} ms';
+      if (!context.mounted) throw cancelled;
+      return '${result.model} · ${context.l10n.embassyUiLatency(result.latencyMs)}';
     case 'updateSettings':
       if (a['cloudEnabled'] == true &&
           !await showCloudLlmDoubleConfirmDialog(context)) {

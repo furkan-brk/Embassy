@@ -138,7 +138,7 @@ func (p *dashboardNodePort) UpdateNode(ctx context.Context, actor string, body m
 	name, hasName := body["displayName"].(string)
 	endpoint, hasEndpoint := body["blobEndpoint"].(string)
 	if hasName == hasEndpoint || len(body) != 1 {
-		return nil, gateway.NewPublicCatalogError(gateway.ErrCodeBadRequest, "supply one of displayName or blobEndpoint")
+		return nil, gateway.NewValidationError(gateway.ErrCodeBadRequest, "identity")
 	}
 	client, err := p.registryClient()
 	if err != nil {

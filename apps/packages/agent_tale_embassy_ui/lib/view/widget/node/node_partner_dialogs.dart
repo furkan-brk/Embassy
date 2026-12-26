@@ -4,7 +4,6 @@ import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../../model/node/node_fed_models.dart';
-import 'node_link_terms.dart';
 import 'node_role_labels.dart';
 
 typedef NodePairRequest = ({String wallet, String endpoint});
@@ -81,14 +80,11 @@ class _NodePairDialogState extends State<NodePairDialog> {
     required bool blocked,
   }) {
     final dir = widget.directory;
-    String t(String tr, String en) => embassyText(context, tr, en);
+
     if (blocked) {
       return [
         InlineNote(
-          t(
-            'Bu düğümle eşleşme yapılamıyor.',
-            'This node is unavailable for pairing.',
-          ),
+          context.l10n.embassyPartnerDialogsThisNodeIsUnavailableForPairing,
           tone: NoteTone.error,
         ),
       ];
@@ -97,21 +93,16 @@ class _NodePairDialogState extends State<NodePairDialog> {
     if (fingerprint == null) {
       return [
         InlineNote(
-          t(
-            'Dizinden anahtar okunamadı. Cüzdan adresini karşı tarafla doğrulayın.',
-            'Directory key unavailable. Verify the wallet address with the peer.',
-          ),
+          context.l10n.embassyPartnerKeyUnavailable,
           tone: NoteTone.warn,
         ),
       ];
     }
-    final keyLabel = 'SHA-256 · v${entry!.keyVersion}\n$fingerprint';
+    final keyLabel =
+        context.l10n.embassyUiFingerprint(entry!.keyVersion, fingerprint);
     return [
       Text(
-        t(
-          'Monad dizinindeki şifreleme anahtarı',
-          'Encryption key from the Monad directory',
-        ),
+        context.l10n.embassyPartnerDialogsEncryptionKeyFromTheMonadDirectory,
         style: context.type.label,
       ),
       SelectableText(keyLabel, style: context.type.monoSmall),
@@ -125,10 +116,7 @@ class _NodePairDialogState extends State<NodePairDialog> {
         value: _compared,
         onChanged: (value) => setState(() => _compared = value == true),
         title: Text(
-          t(
-            'Anahtar parmak izini karşı tarafla başka bir kanaldan doğruladım.',
-            'I verified the key fingerprint with the peer over a separate channel.',
-          ),
+          context.l10n.embassyPartnerVerifiedKey,
         ),
       ),
     ];
@@ -188,11 +176,7 @@ class _NodePairDialogState extends State<NodePairDialog> {
               AppTextField(
                 controller: _endpointCtrl,
                 label: l.embassyPeerEndpoint,
-                helper: embassyText(
-                  context,
-                  'Karşı düğümün eş (federasyon) adresi; ondan alın.',
-                  "The peer's federation endpoint; ask the peer for it.",
-                ),
+                helper: context.l10n.embassyPartnerEndpointHint,
                 dense: true,
                 keyboardType: TextInputType.url,
                 autocorrect: false,

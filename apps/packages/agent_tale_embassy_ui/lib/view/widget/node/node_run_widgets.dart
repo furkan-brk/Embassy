@@ -15,7 +15,6 @@ import 'embassy_error_note.dart';
 import 'node_agreement_widgets.dart';
 import 'node_design.dart';
 import 'node_feedback.dart';
-import 'node_link_terms.dart';
 import 'node_names.dart';
 import 'node_role_labels.dart';
 import 'node_scope.dart';
@@ -79,11 +78,7 @@ String nodeFailureLabel(BuildContext context, String reason) {
 
 /// Why [run] failed, in one sentence; empty when it did not.
 String nodeRunFailure(BuildContext context, NodeRun run) => run.outOfMemory
-    ? embassyText(
-        context,
-        'Model belleğe sığmadı, yüklenemedi.',
-        'The model did not fit in memory and could not load.',
-      )
+    ? context.l10n.embassyRunTheModelDidNotFitInMemoryAndCouldNotLoad
     : nodeFailureLabel(context, run.failureReason);
 
 class NodeRunStatePill extends StatelessWidget {
@@ -230,15 +225,12 @@ class NodeRunTrace extends StatelessWidget {
   /// The node's error kinds in words; an unknown kind stays as it is.
   static String _callError(BuildContext context, String kind) => switch (kind) {
         '' || 'error' => context.l10n.embassyRunCallError,
-        'denied' => embassyText(context, 'İzin verilmedi', 'Not allowed'),
-        'unknown_tool' => embassyText(context, 'Araç yok', 'Unknown tool'),
-        'bad_args' =>
-          embassyText(context, 'Geçersiz parametre', 'Invalid arguments'),
-        'timeout' => embassyText(context, 'Zaman aşımı', 'Timed out'),
-        'ssrf_blocked' =>
-          embassyText(context, 'Adres engellendi', 'Address blocked'),
-        'upstream_error' =>
-          embassyText(context, 'Araç yanıt vermedi', 'Tool did not answer'),
+        'denied' => context.l10n.embassyRunNotAllowed,
+        'unknown_tool' => context.l10n.embassyRunUnknownTool,
+        'bad_args' => context.l10n.embassyRunInvalidArguments,
+        'timeout' => context.l10n.embassyRunTimedOut,
+        'ssrf_blocked' => context.l10n.embassyRunAddressBlocked,
+        'upstream_error' => context.l10n.embassyRunToolDidNotAnswer,
         _ => kind,
       };
 
@@ -297,7 +289,7 @@ class NodeDryRunVerdict extends StatelessWidget {
             child: InlineNote(l.embassyDryRunning, tone: NoteTone.info),
           ),
           TextLinkButton(
-            label: embassyText(context, 'İzle', 'Watch'),
+            label: context.l10n.embassyRunnerWatch,
             onPressed: () =>
                 context.pushNode('/jobs/${Uri.encodeComponent(run.id)}'),
           ),

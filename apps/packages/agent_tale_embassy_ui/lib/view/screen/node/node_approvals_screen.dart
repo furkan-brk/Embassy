@@ -17,7 +17,6 @@ import '../../widget/node/node_design.dart';
 import '../../widget/node/node_devices_widgets.dart';
 import '../../widget/node/node_feedback.dart';
 import '../../widget/node/node_job_approvals_view.dart';
-import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_scope.dart';
 import '../../widget/node/node_shell.dart';
 
@@ -208,7 +207,7 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
     final isOfficer = _isOfficer(context);
     final isOperator = _isOperator(context);
     final title = widget.showPairDeviceAction
-        ? embassyText(context, 'Onaylar', 'Approvals')
+        ? context.l10n.embassyApprovalsApprovals
         : l.embassyNodeNavApprovals;
 
     if (!isOfficer && (!widget.showPairDeviceAction || !isOperator)) {
@@ -231,9 +230,9 @@ class _NodeApprovalsScreenState extends State<NodeApprovalsScreen> {
     final activeTab = _effectiveTab(context);
     final page = _page;
     final statusLabels = [
-      embassyText(context, 'Bekleyen', 'Pending'),
-      embassyText(context, 'Onaylanan', 'Approved'),
-      embassyText(context, 'Reddedilen', 'Rejected'),
+      context.l10n.embassyApprovalsPending,
+      context.l10n.embassyApprovalsApproved,
+      context.l10n.embassyApprovalsRejected,
     ];
 
     return ModulePage(

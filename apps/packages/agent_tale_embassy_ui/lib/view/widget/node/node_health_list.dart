@@ -101,7 +101,9 @@ class NodeHealthList extends StatelessWidget {
                                 if (latency[e.key] != null) ...[
                                   const Gap(AppSpacing.x2),
                                   Text(
-                                    [latency[e.key], 'ms'].join(' '),
+                                    l.embassyUiLatency(
+                                      latency[e.key].toString(),
+                                    ),
                                     style: context.type.monoMicro,
                                   ),
                                 ],

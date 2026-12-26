@@ -38,7 +38,11 @@ import '../../../service/node/node_session.dart';
   if (e.isTransport) {
     return (l.embassyNodeErrUnreachable, l.embassyNodeErrUnreachableNext);
   }
-  if (e.message.isNotEmpty) return (e.message, e.nextStep);
+  // Keep more specific server guidance while its language matches the UI.
+  if (e.message.isNotEmpty &&
+      (e.language.isEmpty || e.language == l.localeName)) {
+    return (e.message, e.nextStep);
+  }
   final entry = EmbassyErrorCatalogue.entries[e.code.toUpperCase()];
   if (entry != null) {
     final locale = Localizations.localeOf(context).languageCode;
@@ -49,6 +53,23 @@ import '../../../service/node/node_session.dart';
   }
   return (l.embassyNodeErrUnknown, '');
 }
+
+String embassyErrorDetail(AppLocalizations l, NodeError error) =>
+    switch (error.detailCode) {
+      'endpoint_format' => l.embassyDetailEndpointFormat,
+      'settings' => l.embassyDetailSettings,
+      'provider_locked' => l.embassyDetailProviderLocked,
+      'provider_unknown' => l.embassyDetailProviderUnknown,
+      'cloud_disabled' => l.embassyDetailCloudDisabled,
+      'model_id' => l.embassyDetailModelId,
+      'data_class' => l.embassyDetailDataClass,
+      'cidr' => l.embassyDetailCidr,
+      'model_test' => l.embassyDetailModelTest,
+      'model_endpoint' => l.embassyDetailModelEndpoint,
+      'identity' => l.embassyDetailIdentity,
+      'dispute' => l.embassyDetailDispute,
+      _ => error.detail,
+    };
 
 /// Code, status and request id: what to quote when asking for help.
 String embassyErrorMeta(NodeError e, {String Function(String id)? requestId}) =>
@@ -89,8 +110,10 @@ class EmbassyErrorNote extends StatelessWidget {
                 left: AppSpacing.x14,
                 top: AppSpacing.x4,
               ),
-              child:
-                  SelectableText(error.detail, style: context.type.monoSmall),
+              child: SelectableText(
+                embassyErrorDetail(context.l10n, error),
+                style: context.type.monoSmall,
+              ),
             ),
           if (meta.isNotEmpty)
             Padding(

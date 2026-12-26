@@ -10,7 +10,6 @@ import '../../../model/node/node_ops_models.dart';
 import '../../../service/node/node_api_ops.dart';
 import 'embassy_error_note.dart';
 import 'node_feedback.dart';
-import 'node_link_terms.dart';
 import 'node_scope.dart';
 import 'node_table.dart';
 
@@ -369,9 +368,9 @@ class _NodeToolTestSheetState extends State<NodeToolTestSheet> {
 
 /// Columns of the design's tool catalogue table.
 List<NodeColumn> nodeToolColumns(BuildContext context) => [
-      NodeColumn(embassyText(context, 'Araç', 'Tool'), flex: 4),
+      NodeColumn(context.l10n.embassyToolLabel, flex: 4),
       NodeColumn(
-        embassyText(context, 'Uç nokta', 'Endpoint'),
+        context.l10n.embassyToolEndpoint,
         flex: 3,
       ),
       NodeColumn(context.l10n.embassyToolClass),
@@ -430,8 +429,8 @@ NodeTableRow nodeToolTableRow(
           Flexible(
             child: Text(
               allowed
-                  ? embassyText(context, 'İzinli', 'Allowed')
-                  : embassyText(context, 'Engelli', 'Blocked'),
+                  ? context.l10n.embassyToolAllowed
+                  : context.l10n.embassyToolBlocked,
               style: context.type.small
                   .copyWith(color: allowed ? c.success : c.textM),
             ),

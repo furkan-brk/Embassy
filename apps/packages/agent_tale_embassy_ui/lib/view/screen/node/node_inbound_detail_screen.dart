@@ -16,7 +16,6 @@ import '../../widget/node/node_delivery_path.dart';
 import '../../widget/node/node_delivery_widgets.dart';
 import '../../widget/node/node_design.dart';
 import '../../widget/node/node_feedback.dart';
-import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_names.dart';
 import '../../widget/node/node_role_labels.dart';
 import '../../widget/node/node_scope.dart';
@@ -346,7 +345,7 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
             ),
           if (r.canToggleLore)
             (
-              'Lore',
+              context.l10n.navLore,
               r.inLore ? l.embassyInbBadgeInLore : l.embassyInbBadgeNotInLore,
             ),
         ],
@@ -398,7 +397,7 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
     bool isOfficer,
   ) {
     final l = context.l10n;
-    String t(String tr, String en) => embassyText(context, tr, en);
+
     Widget small(String text) => Padding(
           padding: const EdgeInsets.only(top: AppSpacing.x8),
           child: Text(text, style: context.type.small),
@@ -425,8 +424,8 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
         if (!loreOff)
           TextLinkButton(
             label: r.inLore
-                ? t('Lore’dan çıkar', 'Remove from Lore')
-                : t('Lore’a ekle', 'Add to Lore'),
+                ? context.l10n.embassyInboundDetailRemoveFromLore
+                : context.l10n.embassyInboundDetailAddToLore,
             onPressed: _togglingLore ? null : () => _toggleLore(!r.inLore),
           ),
         PrimaryButton(

@@ -12,6 +12,7 @@ import '../../../service/node/node_api_ops.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_feedback.dart';
 import '../../widget/node/node_health_list.dart';
+import '../../widget/node/node_language_menu.dart';
 import '../../widget/node/node_scope.dart';
 import '../../widget/node/sign_summary_sheet.dart';
 
@@ -217,6 +218,7 @@ class _NodeSetupScreenState extends State<NodeSetupScreen> {
           ModulePageHeader(
             eyebrow: '',
             title: l.embassySetupTitle,
+            actions: const [NodeLanguageMenu()],
             subtitle: l.embassySetupLede,
           ),
           if (s != null) ...[
@@ -349,7 +351,7 @@ class _NodeSetupScreenState extends State<NodeSetupScreen> {
               AppTextField(
                 controller: _blob,
                 label: l.embassySetupBlobEndpoint,
-                hint: 'https://node.example:8098',
+                hint: context.l10n.embassyUiNodeUrl,
                 helper: l.embassySetupBlobHelper,
                 keyboardType: TextInputType.url,
                 onChanged: (_) => setState(() {}),

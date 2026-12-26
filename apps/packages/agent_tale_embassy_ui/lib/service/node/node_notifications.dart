@@ -15,7 +15,6 @@ class NodeNotificationSource extends NotificationSource {
   NodeNotificationSource({
     required this.session,
     required this.events,
-    required this.turkish,
     this.routePrefix = '',
     this.debounce = AppAnimations.inputDebounce,
   });
@@ -23,8 +22,6 @@ class NodeNotificationSource extends NotificationSource {
   final NodeSession session;
   final NodeEventStream events;
 
-  /// Read at load time, so a language change needs no new source.
-  final bool Function() turkish;
   final String routePrefix;
   final Duration debounce;
 
@@ -47,7 +44,7 @@ class NodeNotificationSource extends NotificationSource {
   }
 
   @override
-  Future<NotificationInbox?> inbox() async {
+  Future<NotificationInbox?> inbox(AppLocalizations l) async {
     final res = await session.api.send<List<NotificationItem>>(
       'GET',
       _path,
@@ -56,7 +53,7 @@ class NodeNotificationSource extends NotificationSource {
         for (final row in NodeApi.list(j, 'notifications'))
           nodeNotificationItem(
             row,
-            turkish: turkish(),
+            l: l,
             routePrefix: routePrefix,
             roles: session.roles,
           ),
@@ -106,11 +103,10 @@ class NodeNotificationSource extends NotificationSource {
 /// One API row as a panel row: `{id, kind, event, created_at, refs, read}`.
 NotificationItem nodeNotificationItem(
   Map<String, dynamic> j, {
-  required bool turkish,
+  required AppLocalizations l,
   required Set<NodeRole> roles,
   String routePrefix = '',
 }) {
-  String t(String tr, String en) => turkish ? tr : en;
   final kind = '${j['kind'] ?? ''}';
   final event = '${j['event'] ?? ''}';
   final refs = NodeApi.map(j['refs'] ?? const <String, dynamic>{});
@@ -139,14 +135,14 @@ NotificationItem nodeNotificationItem(
     'report_pending' => (
         'approvals',
         LineIconGlyph.verified,
-        t('Bir rapor onayını bekliyor', 'A report awaits your approval'),
-        t('İmzalamak için aç.', 'Open it to sign.'),
+        l.embassyNotificationsAReportAwaitsYourApproval,
+        l.embassyNotificationsOpenItToSign,
         page('/approvals', report),
       ),
     'run_failed' => (
         'security',
         alert,
-        t('Çalıştırma başarısız', 'Run failed'),
+        l.embassyRunLiveEventFailed,
         '',
         page('/runs', report),
       ),
@@ -154,52 +150,43 @@ NotificationItem nodeNotificationItem(
         ? (
             'security',
             alert,
-            t('Teslimat durduruldu', 'Delivery stopped'),
-            t(
-              'Rapor içeriği onaylanan özetle uyuşmuyor.',
-              'The report no longer matches its approved hash.',
-            ),
+            l.embassyNotificationsDeliveryStopped,
+            l.embassyNotificationsHashMismatch,
             '/delivery?tab=outbox',
           )
         : (
             'security',
             alert,
-            t('Teslim edilemedi', 'Not delivered'),
-            t(
-              'Karşı düğüme ulaşılamadı. Yeniden denenebilir.',
-              'The peer node could not be reached. It can be retried.',
-            ),
+            l.embassyNotificationsNotDelivered,
+            l.embassyNotificationsPeerUnavailable,
             '/delivery?tab=outbox&status=dead',
           ),
     'inbound_received' => switch (status) {
         'disputed' => (
             'security',
             alert,
-            t('Gelen rapora itiraz edildi', 'Received report disputed'),
-            t(
-              'İçerik zincirdeki özetle aynı değil.',
-              'The content does not match the hash on chain.',
-            ),
+            l.embassyNotificationsReceivedReportDisputed,
+            l.embassyNotificationsTheContentDoesNotMatchTheHashOnChain,
             page('/delivery/inbound', report),
           ),
         'verified_with_violations' => (
             'approvals',
             alert,
-            t('Gelen raporda ihlal var', 'Received report has violations'),
-            t('Şemaya uymayan alanlar var.', 'Some fields break the schema.'),
+            l.embassyNotificationsReceivedReportHasViolations,
+            l.embassyNotificationsSomeFieldsBreakTheSchema,
             page('/delivery/inbound', report),
           ),
         'verified' => (
             'runs',
             ok,
-            t('Yeni rapor doğrulandı', 'New report verified'),
+            l.embassyNotificationsNewReportVerified,
             who,
             page('/delivery/inbound', report),
           ),
         _ => (
             'social',
             LineIconGlyph.mailCheck,
-            t('Yeni rapor geldi', 'New report received'),
+            l.embassyNotificationsNewReportReceived,
             who,
             page('/delivery/inbound', report),
           ),
@@ -216,14 +203,11 @@ NotificationItem nodeNotificationItem(
                 ? LineIconGlyph.verified
                 : alert,
         switch (status) {
-          'waiting_approval' => t(
-              'Bir iş onayını bekliyor',
-              'A job awaits your approval',
-            ),
-          'completed' => t('Uzak iş tamamlandı', 'Remote job completed'),
-          'rejected' => t('Uzak iş reddedildi', 'Remote job rejected'),
-          'expired' => t('Uzak işin süresi doldu', 'Remote job expired'),
-          _ => t('İş başarısız', 'Job failed'),
+          'waiting_approval' => l.embassyNotificationsAJobAwaitsYourApproval,
+          'completed' => l.embassyNotificationsRemoteJobCompleted,
+          'rejected' => l.embassyNotificationsRemoteJobRejected,
+          'expired' => l.embassyNotificationsRemoteJobExpired,
+          _ => l.embassyNotificationsJobFailed,
         },
         who,
         status == 'waiting_approval' && operates
@@ -238,47 +222,20 @@ NotificationItem nodeNotificationItem(
                 : 'social',
         event == 'AGREEMENT_ACTIVATED' ? ok : LineIconGlyph.receipt,
         switch (event) {
-          'AGREEMENT_RECEIVED' => t(
-              'Yeni anlaşma önerisi',
-              'New agreement proposal',
-            ),
-          'AGREEMENT_ACTIVATED' => t(
-              'Anlaşma yürürlüğe girdi',
-              'Agreement is active',
-            ),
-          'AGREEMENT_REJECTED' => t(
-              'Anlaşma reddedildi',
-              'Agreement rejected',
-            ),
-          'AGREEMENT_CANCELLED' => t(
-              'Anlaşma iptal edildi',
-              'Agreement cancelled',
-            ),
-          'AGREEMENT_EXPIRED' => t(
-              'Anlaşmanın süresi doldu',
-              'Agreement expired',
-            ),
-          'AGREEMENT_SUSPENDED' => t(
-              'Anlaşma askıya alındı',
-              'Agreement suspended',
-            ),
-          'AGREEMENT_TERMS_MISMATCH' => t(
-              'Anlaşma şartları uyuşmuyor',
-              'Agreement terms do not match',
-            ),
-          'AGREEMENT_CHANGE_REQUESTED' => t(
-              'Anlaşmada değişiklik istendi',
-              'Agreement change requested',
-            ),
-          'AGREEMENT_WITHDRAWN' => t(
-              'Anlaşma önerisi geri çekildi',
-              'Agreement proposal withdrawn',
-            ),
-          'AGREEMENT_CANCEL_REQUESTED' => t(
-              'Anlaşmanın iptali istendi',
-              'Agreement cancellation requested',
-            ),
-          _ => t('Anlaşma güncellendi', 'Agreement updated'),
+          'AGREEMENT_RECEIVED' => l.embassyNotificationsNewAgreementProposal,
+          'AGREEMENT_ACTIVATED' => l.embassyNotificationsAgreementIsActive,
+          'AGREEMENT_REJECTED' => l.embassyEventAgreementRejected,
+          'AGREEMENT_CANCELLED' => l.embassyEventAgreementCancelled,
+          'AGREEMENT_EXPIRED' => l.embassyEventAgreementExpired,
+          'AGREEMENT_SUSPENDED' => l.embassyEventAgreementSuspended,
+          'AGREEMENT_TERMS_MISMATCH' =>
+            l.embassyNotificationsAgreementTermsDoNotMatch,
+          'AGREEMENT_CHANGE_REQUESTED' =>
+            l.embassyNotificationsAgreementChangeRequested,
+          'AGREEMENT_WITHDRAWN' => l.embassyEventAgreementWithdrawn,
+          'AGREEMENT_CANCEL_REQUESTED' =>
+            l.embassyNotificationsAgreementCancellationRequested,
+          _ => l.embassyNotificationsAgreementUpdated,
         },
         who,
         page('/agreements', agreement),
@@ -287,18 +244,12 @@ NotificationItem nodeNotificationItem(
         event == 'PEER_PAIR_REQUESTED' ? 'approvals' : 'social',
         LineIconGlyph.guilds,
         switch (event) {
-          'PEER_PAIR_REQUESTED' => t(
-              'Yeni eşleşme isteği',
-              'New pairing request',
-            ),
-          'PEER_PAIRED' => t('Eşleşme tamamlandı', 'Pairing complete'),
-          'PEER_REJECTED' => t('Eşleşme reddedildi', 'Pairing rejected'),
-          'PEER_REVOKED' => t('Eşleşme kaldırıldı', 'Pairing removed'),
-          'PEER_PAIR_EXPIRED' => t(
-              'Eşleşme isteğinin süresi doldu',
-              'Pairing request expired',
-            ),
-          _ => t('Eşleşme güncellendi', 'Pairing updated'),
+          'PEER_PAIR_REQUESTED' => l.embassyNotificationsNewPairingRequest,
+          'PEER_PAIRED' => l.embassyNotificationsPairingComplete,
+          'PEER_REJECTED' => l.embassyNotificationsPairingRejected,
+          'PEER_REVOKED' => l.embassyNotificationsPairingRemoved,
+          'PEER_PAIR_EXPIRED' => l.embassyNotificationsPairingRequestExpired,
+          _ => l.embassyNotificationsPairingUpdated,
         },
         who,
         '/agreements?tab=partners',
@@ -309,27 +260,12 @@ NotificationItem nodeNotificationItem(
             : 'social',
         LineIconGlyph.wrench,
         switch (event) {
-          'LINK_PROPOSED' => t(
-              'Yeni araç bağlantısı önerisi',
-              'New tool link proposal',
-            ),
-          'LINK_COUNTERED' => t(
-              'Araç bağlantısına karşı öneri',
-              'Counter-offer on a tool link',
-            ),
-          'LINK_ACTIVATED' => t(
-              'Araç bağlantısı açıldı',
-              'Tool link is active',
-            ),
-          'LINK_REJECTED' => t(
-              'Araç bağlantısı reddedildi',
-              'Tool link rejected',
-            ),
-          'LINK_REVOKED' => t(
-              'Araç bağlantısı kaldırıldı',
-              'Tool link removed',
-            ),
-          _ => t('Araç bağlantısı güncellendi', 'Tool link updated'),
+          'LINK_PROPOSED' => l.embassyNotificationsNewToolLinkProposal,
+          'LINK_COUNTERED' => l.embassyNotificationsCounterOfferOnAToolLink,
+          'LINK_ACTIVATED' => l.embassyNotificationsToolLinkIsActive,
+          'LINK_REJECTED' => l.embassyNotificationsToolLinkRejected,
+          'LINK_REVOKED' => l.embassyNotificationsToolLinkRemoved,
+          _ => l.embassyNotificationsToolLinkUpdated,
         },
         who,
         '/tools?tab=links',
@@ -337,29 +273,16 @@ NotificationItem nodeNotificationItem(
     'health' => (
         'security',
         alert,
-        t('Düğüm sağlığı bozuldu', 'Node health problem'),
+        l.embassyNotificationsNodeHealthProblem,
         switch (ref(const ['component'])) {
-          'llm' =>
-            t('Dil modeli yanıt vermiyor.', 'The model is not responding.'),
-          'rpc' =>
-            t('Zincir bağlantısı sorunlu.', 'The chain RPC has a problem.'),
-          'audit' => t(
-              'Denetim kaydı bütünlük kontrolünden geçmedi.',
-              'The audit log failed its integrity check.',
-            ),
-          'db' => t('Veritabanı yanıt vermiyor.', 'The database is down.'),
-          'peers' => t(
-              'Eş düğümlere ulaşılamıyor.',
-              'Peer nodes cannot be reached.',
-            ),
-          'chain_worker' => t(
-              'Zincir işlemleri gönderilemiyor.',
-              'Chain transactions are not being sent.',
-            ),
-          'listener_lag' => t(
-              'Zincir olayları geriden geliyor.',
-              'Chain events are lagging behind.',
-            ),
+          'llm' => l.embassyNotificationsTheModelIsNotResponding,
+          'rpc' => l.embassyNotificationsTheChainRPCHasAProblem,
+          'audit' => l.embassyNotificationsTheAuditLogFailedItsIntegrityCheck,
+          'db' => l.embassyNotificationsTheDatabaseIsDown,
+          'peers' => l.embassyNotificationsPeerNodesCannotBeReached,
+          'chain_worker' =>
+            l.embassyNotificationsChainTransactionsAreNotBeingSent,
+          'listener_lag' => l.embassyNotificationsChainEventsAreLaggingBehind,
           final other => other,
         },
         roles.contains(NodeRole.owner) || roles.contains(NodeRole.operator)

@@ -1,10 +1,9 @@
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
 import '../../../model/embassy_models.dart';
 import '../embassy/embassy_shared.dart';
-
-String embassyText(BuildContext context, String tr, String en) =>
-    Localizations.localeOf(context).languageCode == 'tr' ? tr : en;
 
 class LinkTermsSummary extends StatelessWidget {
   const LinkTermsSummary(this.terms, {super.key, this.remaining, this.nextAt});
@@ -12,17 +11,21 @@ class LinkTermsSummary extends StatelessWidget {
   final int? remaining, nextAt;
   @override
   Widget build(BuildContext context) {
-    String t(String tr, String en) => embassyText(context, tr, en);
     final until = terms.validUntil;
+    final date = DateFormat.yMd(context.l10n.localeName).add_jm();
     return Text(
       [
-        '${terms.callsPerHour} ${t("iş / son 60 dk", "jobs / rolling hour")}',
+        context.l10n.embassyUiRollingQuota(terms.callsPerHour),
         if (remaining != null && !terms.expired)
-          '${t("Kalan", "Remaining")} $remaining',
+          context.l10n.embassyUiQuotaRemaining(remaining!),
         if (nextAt != null && !terms.expired)
-          '${t("Sonraki hak", "Next slot")} ${DateTime.fromMillisecondsSinceEpoch(nextAt! * 1000)}',
-        terms.expired ? t("Süresi doldu", "Expired") : t("Bitiş", "Expires"),
-        '${until.toLocal()} (${until.toIso8601String()})',
+          context.l10n.embassyUiNextSlot(
+            date.format(DateTime.fromMillisecondsSinceEpoch(nextAt! * 1000)),
+          ),
+        terms.expired
+            ? context.l10n.embassyJobStateExpired
+            : context.l10n.embassyLinkTermsExpires,
+        '${date.format(until.toLocal())} (${until.toIso8601String()})',
       ].join(' · '),
       style: context.type.small
           .copyWith(color: terms.expired ? context.colors.error : null),
@@ -93,43 +96,34 @@ class LinkTermsEditorState extends State<LinkTermsEditor> {
 
   @override
   Widget build(BuildContext context) {
-    String t(String tr, String en) => embassyText(context, tr, en);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (!widget.required)
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text(t('Kota ve bitiş tarihi', 'Quota and expiry')),
+            title: Text(context.l10n.embassyLinkTermsQuotaAndExpiry),
             value: enabled,
             onChanged: (v) => setState(() => enabled = v),
           ),
         if (enabled) ...[
           EmbassyField(
             controller: limit,
-            label: t(
-              'Son 60 dakikada kabul edilebilecek iş sayısı',
-              'Maximum accepted jobs in a rolling hour',
-            ),
+            label:
+                context.l10n.embassyLinkTermsMaximumAcceptedJobsInARollingHour,
           ),
           TextButton.icon(
             icon: const LineIcon(LineIconGlyph.clock),
             label: Text(
               expiry == null
-                  ? t(
-                      'Bitiş tarihini ve saatini seçin',
-                      'Choose expiry date and time',
-                    )
-                  : '$expiry · ${expiry!.toUtc().toIso8601String()}',
+                  ? context.l10n.embassyLinkTermsChooseExpiryDateAndTime
+                  : '${DateFormat.yMd(context.l10n.localeName).add_jm().format(expiry!)} · ${expiry!.toUtc().toIso8601String()}',
             ),
             onPressed: pick,
           ),
           if (invalid)
             InlineNote(
-              t(
-                'Pozitif bir kota ve ileri bir tarih girin.',
-                'Enter a positive quota and a future date.',
-              ),
+              context.l10n.embassyLinkTermsEnterAPositiveQuotaAndAFutureDate,
               tone: NoteTone.warn,
             ),
         ],

@@ -10,7 +10,6 @@ import 'node_agreement_widgets.dart';
 import 'node_approval_widgets.dart';
 import 'node_delivery_widgets.dart';
 import 'node_design.dart';
-import 'node_link_terms.dart';
 import 'node_names.dart';
 import 'node_role_labels.dart';
 
@@ -148,12 +147,11 @@ class DeliveryPath extends StatelessWidget {
         : step.tx.isNotEmpty
             ? ''
             : switch (step.state) {
-                DeliveryStepState.done =>
-                  embassyText(context, 'Tamamlandı', 'Completed'),
+                DeliveryStepState.done => context.l10n.embassyJobStateCompleted,
                 DeliveryStepState.waiting =>
-                  embassyText(context, 'Bekliyor', 'Pending'),
+                  context.l10n.embassyPeerTrustPending,
                 DeliveryStepState.problem =>
-                  embassyText(context, 'Sorun', 'Issue'),
+                  context.l10n.embassyDeliveryPathIssue,
               };
     final detailStyle = context.type.small.copyWith(
       color: step.state == DeliveryStepState.problem ? c.error : c.textM,
@@ -270,7 +268,7 @@ class DeliveryReader extends StatelessWidget {
     final subtitle = peer.isEmpty
         ? null
         : inbound == null
-            ? embassyText(context, 'Alıcı $peer', 'To $peer') + stamp
+            ? context.l10n.embassyDeliveryPathToPeer(peer) + stamp
             : context.l10n.embassyInbSender(peer) + stamp;
     final pill = inbound == null
         ? NodeOutboxStatePill(item.outbound!)
@@ -409,16 +407,8 @@ class _DeliveryTechnicalDetailsState extends State<DeliveryTechnicalDetails> {
               child: TextLinkButton(
                 flush: true,
                 label: _open
-                    ? embassyText(
-                        context,
-                        'Teknik ayrıntıları gizle',
-                        'Hide technical details',
-                      )
-                    : embassyText(
-                        context,
-                        'Teknik ayrıntıları göster',
-                        'Show technical details',
-                      ),
+                    ? context.l10n.embassyDeliveryPathHideTechnicalDetails
+                    : context.l10n.embassyDeliveryPathShowTechnicalDetails,
                 onPressed: () => setState(() => _open = !_open),
               ),
             ),
@@ -547,7 +537,7 @@ class DeliveryReport extends StatelessWidget {
             runSpacing: AppSpacing.x8,
             children: [
               Text(
-                embassyText(context, 'Rapor', 'Report'),
+                context.l10n.embassyAppSignReport,
                 style: context.type.h3,
               ),
               Wrap(
@@ -594,7 +584,7 @@ class NodeOutboxDetail extends StatelessWidget {
   Widget build(BuildContext context) {
     final e = item.outbound!;
     final l = context.l10n;
-    String tr(String a, String b) => embassyText(context, a, b);
+
     final message = e.peerWallet.isNotEmpty;
     // A report's finishedAt is the end of its run, not of its delivery.
     final first = message ? e.startedAt : e.finishedAt ?? e.startedAt;
@@ -610,21 +600,21 @@ class NodeOutboxDetail extends StatelessWidget {
       steps: [
         DeliveryStep(
           message
-              ? tr('İleti kuyruğa alındı', 'Message queued')
-              : tr('Rapor hazırlandı', 'Report prepared'),
+              ? context.l10n.embassyDeliveryPathMessageQueued
+              : context.l10n.embassyDeliveryPathReportPrepared,
           first == null ? '' : deliveryTime(context, first, full: true),
           DeliveryStepState.done,
         ),
         if (e.anchorTx.isNotEmpty)
           DeliveryStep(
-            tr('Özet zincire yazıldı', 'Hash written on chain'),
+            context.l10n.embassyDeliveryPathHashWrittenOnChain,
             '',
             DeliveryStepState.done,
             tx: e.anchorTx,
           ),
         if (e.isDelivered)
           DeliveryStep(
-            tr('Karşı düğüm aldı', 'Received by the peer node'),
+            context.l10n.embassyDeliveryPathReceivedByThePeerNode,
             message && e.finishedAt != null
                 ? deliveryTime(context, e.finishedAt, full: true)
                 : '',
@@ -632,19 +622,16 @@ class NodeOutboxDetail extends StatelessWidget {
           )
         else if (e.isDead)
           DeliveryStep(
-            tr('Teslim edilemedi', 'Not delivered'),
-            tr(
-              '$attempts deneme yapıldı. Kendiliğinden yeniden denenmeyecek.',
-              '$attempts attempts made. It will not retry on its own.',
-            ),
+            context.l10n.embassyNotificationsNotDelivered,
+            context.l10n.embassyDeliveryNoRetry(attempts),
             DeliveryStepState.problem,
             child: _retry(context, e),
           )
         else if (e.isPending || e.isDelivering)
           DeliveryStep(
-            tr('Teslimat', 'Delivery'),
+            context.l10n.embassyNodeNavDelivery,
             [
-              tr('$attempts deneme', '$attempts attempts'),
+              context.l10n.embassyDeliveryAttemptCount(attempts),
               if (e.isPending) next,
             ].join(' · '),
             DeliveryStepState.waiting,
@@ -652,7 +639,7 @@ class NodeOutboxDetail extends StatelessWidget {
           )
         else
           DeliveryStep(
-            tr('Teslimat', 'Delivery'),
+            context.l10n.embassyNodeNavDelivery,
             nodeOutboxStatusLabel(context, e.status),
             e.status == 'tampered'
                 ? DeliveryStepState.problem
@@ -661,26 +648,26 @@ class NodeOutboxDetail extends StatelessWidget {
           ),
       ],
       facts: [
-        if (message) (tr('Alıcı', 'Recipient'), item.peer(context)),
+        if (message) (context.l10n.embassyAppRecipient, item.peer(context)),
         if (e.agreementId.isNotEmpty)
           (l.embassyAgrSignAgreement, shortAddress(e.agreementId)),
-        (tr('Deneme', 'Attempts'), attempts),
+        (context.l10n.embassyDeliveryPathAttempts, attempts),
         if (item.date != null)
           (
-            tr('Son hareket', 'Last activity'),
+            context.l10n.embassyDeliveryPathLastActivity,
             deliveryTime(context, item.date, full: true),
           ),
       ],
       technical: DeliveryTechnical(
         ids: [
-          (tr('İleti kimliği', 'Envelope ID'), e.envelopeId),
+          (context.l10n.embassyDeliveryPathEnvelopeID, e.envelopeId),
           (l.embassyAppSignReport, e.reportId),
           (l.embassyAgrSignAgreement, e.agreementId),
-          (tr('Alıcı', 'Recipient'), item.address),
+          (context.l10n.embassyAppRecipient, item.address),
         ],
-        hashes: [(tr('İçerik özeti', 'Content hash'), e.contentHash)],
+        hashes: [(context.l10n.embassyRunContentHash, e.contentHash)],
         transactions: [
-          (tr('Özet kaydı', 'Hash record'), e.anchorTx),
+          (context.l10n.embassyDeliveryPathHashRecord, e.anchorTx),
         ],
       ),
     );
@@ -720,7 +707,7 @@ List<DeliveryStep> inboundDeliverySteps(
   Widget? decision,
 }) {
   final l = context.l10n;
-  String tr(String a, String b) => embassyText(context, a, b);
+
   final hash = r.hashesMatch;
   final disputed = r.isDisputed || r.hasManualDispute || r.disputeTx.isNotEmpty;
   final disputeTx =
@@ -729,14 +716,14 @@ List<DeliveryStep> inboundDeliverySteps(
   final openDecision = schemaFailed ? null : decision;
   return [
     DeliveryStep(
-      tr('Rapor alındı', 'Report received'),
+      context.l10n.embassyEventReportReceived,
       r.receivedAt == null
           ? ''
           : deliveryTime(context, r.receivedAt, full: true),
       DeliveryStepState.done,
     ),
     DeliveryStep(
-      tr('Özet zincirle karşılaştırıldı', 'Hash compared with the chain'),
+      context.l10n.embassyDeliveryPathHashComparedWithTheChain,
       switch (hash) {
         true => l.embassyInbBadgeHashOk,
         false => l.embassyInbBadgeHashMismatch,
@@ -751,7 +738,7 @@ List<DeliveryStep> inboundDeliverySteps(
     // Without a schema result there is nothing to claim about it.
     if (schemaFailed || r.schemaOk == true)
       DeliveryStep(
-        tr('Şema denetlendi', 'Schema checked'),
+        context.l10n.embassyDeliveryPathSchemaChecked,
         schemaFailed ? l.embassyAppSchemaFail : l.embassyAppSchemaOk,
         schemaFailed ? DeliveryStepState.problem : DeliveryStepState.done,
         child: !schemaFailed
@@ -776,14 +763,14 @@ List<DeliveryStep> inboundDeliverySteps(
       ),
     if (r.receiptTx.isNotEmpty)
       DeliveryStep(
-        tr('Makbuz zincire yazıldı', 'Receipt written on chain'),
+        context.l10n.embassyDeliveryPathReceiptWrittenOnChain,
         l.embassyInbBadgeReceiptOk,
         DeliveryStepState.done,
         tx: r.receiptTx,
       ),
     if (disputed)
       DeliveryStep(
-        tr('İtiraz', 'Dispute'),
+        context.l10n.embassyInbDisputeSection,
         r.hasManualDispute
             ? l.embassyInbBadgeManualDispute
             : disputeTx.isEmpty
@@ -794,15 +781,15 @@ List<DeliveryStep> inboundDeliverySteps(
       )
     else if (r.receiptTx.isEmpty)
       DeliveryStep(
-        tr('Zincir kaydı', 'Chain record'),
+        context.l10n.embassyPathOnChainNext,
         l.embassyInbBadgeChainPending,
         DeliveryStepState.waiting,
         child: openDecision,
       )
     else if (r.canManualDispute)
       DeliveryStep(
-        tr('Karar bekleniyor', 'Awaiting a decision'),
-        tr('Yetkili itiraz edebilir', 'An Officer can dispute it'),
+        context.l10n.embassyDeliveryPathAwaitingADecision,
+        context.l10n.embassyDeliveryPathAnOfficerCanDisputeIt,
         DeliveryStepState.waiting,
         child: openDecision,
       ),
@@ -810,16 +797,8 @@ List<DeliveryStep> inboundDeliverySteps(
 }
 
 String _violationText(BuildContext context, String kind) => switch (kind) {
-      'type' => embassyText(context, 'Türü uymuyor', 'Wrong type'),
-      'required' => embassyText(
-          context,
-          'Zorunlu alan eksik',
-          'Required field missing',
-        ),
-      'enum' => embassyText(
-          context,
-          'İzin verilen değerlerden değil',
-          'Not an allowed value',
-        ),
+      'type' => context.l10n.embassyDeliveryPathWrongType,
+      'required' => context.l10n.embassyDeliveryPathRequiredFieldMissing,
+      'enum' => context.l10n.embassyDeliveryPathNotAnAllowedValue,
       _ => kind,
     };

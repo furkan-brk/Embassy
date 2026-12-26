@@ -11,7 +11,6 @@ import '../../../service/node/node_api_delivery.dart';
 import '../../../service/node/node_session.dart';
 import 'node_agreement_widgets.dart';
 import 'node_design.dart';
-import 'node_link_terms.dart';
 import 'node_names.dart';
 import 'node_role_labels.dart';
 import 'node_scope.dart';
@@ -132,18 +131,14 @@ class DeliveryItem {
   String title(BuildContext context) {
     if (outbound != null && address.isNotEmpty) {
       final number = id.split(':').last;
-      return embassyText(
-        context,
-        'Eş iletisi #$number',
-        'Peer message #$number',
-      );
+      return context.l10n.embassyDeliveryPeerMessageNumber(number);
     }
     final name = NodeNames.of(context).template(agreementId: agreement);
     if (name.isNotEmpty) return name;
     final summary = inbound?.summary.trim() ?? '';
     if (summary.isNotEmpty) return summary;
     final short = shortAddress(id);
-    return embassyText(context, 'Rapor $short', 'Report $short');
+    return context.l10n.embassyDeliveryReportShort(short);
   }
 
   bool matches(BuildContext context, String query) =>

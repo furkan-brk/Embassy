@@ -5,46 +5,45 @@ import 'package:flutter/material.dart';
 
 import 'node_chat_actions.dart';
 import 'node_design.dart';
-import 'node_link_terms.dart';
 
-const _queries = {
-  'health': ('Düğüm sağlığı', 'Health'),
-  'identity': ('Düğüm kimliği', 'Identity'),
-  'overview': ('Genel bakış', 'Overview'),
-  'settings': ('Ayarlar', 'Settings'),
-  'officers': ('Yetkili listesi', 'Officers'),
-  'tools': ('Araçlar', 'Tools'),
-  'peers': ('Eşleşmeler', 'Peers'),
-  'directory': ('Kurum dizini', 'Directory'),
-  'links': ('Bağlantılar', 'Links'),
-  'capabilities': ('Yetenekler', 'Capabilities'),
-  'jobs': ('İşler', 'Jobs'),
-  'pendingJobs': ('Bekleyen işler', 'Pending Jobs'),
-  'job': ('İş ayrıntıları', 'Job'),
-  'policies': ('Politikalar', 'Policies'),
-  'templates': ('Şablonlar', 'Templates'),
-  'versions': ('Şablon sürümleri', 'Versions'),
-  'workspace': ('Şablon taslakları', 'Workspace'),
-  'agreements': ('Anlaşmalar', 'Agreements'),
-  'agreement': ('Anlaşma ayrıntıları', 'Agreement'),
-  'assignments': ('Atamalar', 'Assignments'),
-  'runs': ('Çalıştırmalar', 'Runs'),
-  'run': ('Çalıştırma ayrıntıları', 'Run'),
-  'approvals': ('Onaylar', 'Approvals'),
-  'approval': ('Onay ayrıntıları', 'Approval'),
-  'outbox': ('Teslimat kuyruğu', 'Outbox'),
-  'inbound': ('Gelen raporlar', 'Inbound'),
-  'report': ('Rapor ayrıntıları', 'Report'),
-  'previewReport': ('Rapor önizlemesi', 'Report preview'),
-  'searchLore': ('Lore’da ara', 'Search Lore'),
-  'audit': ('Denetim kayıtları', 'Audit'),
-  'devices': ('Cihazlar', 'Devices'),
-  'verifyAudit': ('Denetimi doğrula', 'Verify Audit'),
+final _queries = <String, String Function(AppLocalizations)>{
+  'health': (l) => l.embassyChatEditorHealth,
+  'identity': (l) => l.embassyChatEditorIdentity,
+  'overview': (l) => l.embassyChatEditorOverview,
+  'settings': (l) => l.embassyNodeNavSettings,
+  'officers': (l) => l.embassyChatEditorOfficers,
+  'tools': (l) => l.embassyScopeLabel,
+  'peers': (l) => l.embassyChatEditorPeers,
+  'directory': (l) => l.embassyChatEditorDirectory,
+  'links': (l) => l.embassyToolsLinks,
+  'capabilities': (l) => l.embassyChatEditorCapabilities,
+  'jobs': (l) => l.embassyNodeNavRuns,
+  'pendingJobs': (l) => l.embassyChatEditorPendingJobs,
+  'job': (l) => l.embassyChatEditorJob,
+  'policies': (l) => l.embassyTabPolicies,
+  'templates': (l) => l.embassyAgrTabTemplates,
+  'versions': (l) => l.embassyChatEditorVersions,
+  'workspace': (l) => l.embassyChatEditorWorkspace,
+  'agreements': (l) => l.embassyNodeNavAgreements,
+  'agreement': (l) => l.embassyChatEditorAgreement,
+  'assignments': (l) => l.embassyChatEditorAssignments,
+  'runs': (l) => l.embassyAgrRunsLabel,
+  'run': (l) => l.embassyChatEditorRun,
+  'approvals': (l) => l.embassyApprovalsApprovals,
+  'approval': (l) => l.embassyChatEditorApproval,
+  'outbox': (l) => l.embassyChatEditorOutbox,
+  'inbound': (l) => l.embassyChatEditorInbound,
+  'report': (l) => l.embassyChatEditorReport,
+  'previewReport': (l) => l.embassyChatEditorReportPreview,
+  'searchLore': (l) => l.embassyChatEditorSearchLore,
+  'audit': (l) => l.embassyChatEditorAudit,
+  'devices': (l) => l.embassyChatEditorDevices,
+  'verifyAudit': (l) => l.embassyChatEditorVerifyAudit,
 };
 
 String chatLabel(BuildContext context, String name) {
   final labels = nodeActionLabels[name] ?? _queries[name];
-  return labels == null ? name : embassyText(context, labels.$1, labels.$2);
+  return labels == null ? name : labels(context.l10n);
 }
 
 // Both manual edits and model proposals return to the same gateway validator.
@@ -54,11 +53,10 @@ Future<NodeChatAction?> editChatStep(
   NodeChatAction? step,
   bool onlyChanges = false,
 }) async {
-  String t(String tr, String en) => embassyText(context, tr, en);
   final name = step?.name ??
       await showNodeModalDialog<String>(
         context,
-        title: t('İşlem seç', 'Choose an action'),
+        title: context.l10n.embassyChatEditorChooseAnAction,
         builder: (inner) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -66,8 +64,8 @@ Future<NodeChatAction?> editChatStep(
               if (changes || !onlyChanges) ...[
                 Text(
                   changes
-                      ? t('Onay gerektirir', 'Requires review')
-                      : t('Sorgular', 'Queries'),
+                      ? context.l10n.embassyChatEditorRequiresReview
+                      : context.l10n.embassyChatEditorQueries,
                   style: inner.type.label,
                 ),
                 for (final key in (catalog.keys.toList()..sort()))
@@ -115,17 +113,18 @@ class _FieldsState extends State<_Fields> {
       e.key: e.value is String ? e.value as String : jsonEncode(e.value),
   };
   String? invalid;
-  String t(String tr, String en) => embassyText(context, tr, en);
+
   String keyOf(String spec) => spec.split(':').first.replaceAll('?', '');
   String kindOf(String spec) =>
       spec.contains(':') ? spec.split(':').last.replaceAll('?', '') : '';
   String hint(String spec) => switch (kindOf(spec)) {
-        'b' => 'true / false',
-        'i' =>
-          keyOf(spec) == 'validUntil' ? 'Unix (UTC)' : t('Tam sayı', 'Integer'),
-        'l' => t('Virgülle ayırın', 'Comma separated'),
-        'm' => 'JSON {…}',
-        'any' => 'JSON',
+        'b' => context.l10n.embassyUiBooleanHint,
+        'i' => keyOf(spec) == 'validUntil'
+            ? context.l10n.embassyUiUnix
+            : context.l10n.embassyChatEditorInteger,
+        'l' => context.l10n.embassyChatEditorCommaSeparated,
+        'm' => context.l10n.embassyUiJsonObject,
+        'any' => context.l10n.embassyUiJson,
         final kind => kind.replaceAll(',', ' / '),
       };
   void submit() {
@@ -161,10 +160,7 @@ class _FieldsState extends State<_Fields> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            t(
-              'Yıldızlı alanlar zorunludur. Gizli bilgi girmeyin.',
-              'Starred fields are required. Do not enter secrets.',
-            ),
+            context.l10n.embassyChatEditorRequiredHint,
             style: context.type.small,
           ),
           for (final spec in widget.fields) ...[
@@ -176,15 +172,15 @@ class _FieldsState extends State<_Fields> {
               onChanged: (v) => values[keyOf(spec)] = v,
               maxLines: kindOf(spec) == 'm' ? 4 : 1,
               errorText: invalid == keyOf(spec)
-                  ? t('Değeri kontrol edin', 'Check this value')
+                  ? context.l10n.embassyChatEditorCheckThisValue
                   : null,
             ),
           ],
           const Gap(AppSpacing.x16),
           PrimaryButton(
             label: nodeActionLabels.containsKey(widget.name)
-                ? t('Özeti göster', 'Review')
-                : t('Sorgula', 'Query'),
+                ? context.l10n.embassyChatEditorReview
+                : context.l10n.embassyChatEditorQuery,
             onPressed: submit,
           ),
         ],

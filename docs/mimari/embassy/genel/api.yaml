@@ -28,6 +28,12 @@ components:
           type: string
         request_id:
           type: string
+        detail:
+          type: string
+          description: Public validation context on selected 4xx errors. Technical parser diagnostics retain their original text.
+        detail_code:
+          type: string
+          description: Optional stable identifier for a localized validation detail. Clients can use it to redisplay the detail after a language change.
         error:
           type: string
           description: Transitional compatibility mirror of message (F-GW-04 §4)

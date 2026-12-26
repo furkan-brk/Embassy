@@ -11,7 +11,7 @@ import 'node_approval_widgets.dart';
 import 'node_chat.dart';
 import 'node_chat_bubble.dart';
 import 'node_design.dart';
-import 'node_link_terms.dart';
+import 'node_language_menu.dart';
 import 'node_live_status.dart';
 import 'node_names.dart';
 import 'node_notification_bell.dart';
@@ -63,16 +63,16 @@ String nodePageLabel(BuildContext context, String path) {
   return switch (path) {
     '/dashboard' => l.embassyNodeNavDashboard,
     '/tools' => l.embassyNodeNavTools,
-    '/approvals' => embassyText(context, 'Onaylar', 'Approvals'),
+    '/approvals' => context.l10n.embassyApprovalsApprovals,
     '/agreements?tab=templates' => l.embassyAgrTabTemplates,
     '/agreements?tab=partners' => l.embassyAgrTabPartners,
     '/agreements' => l.embassyNodeNavAgreements,
     '/jobs' || '/runs' => l.embassyNodeNavRuns,
     '/delivery' => l.embassyNodeNavDelivery,
     '/policies' => l.embassyTabPolicies,
-    '/lore' => 'Lore',
+    '/lore' => context.l10n.navLore,
     '/dungeon-master' => l.dungeonMasterTitle,
-    '/terminal' => embassyText(context, 'Çoklu düğüm', 'Multi-node'),
+    '/terminal' => context.l10n.embassyShellMultiNode,
     '/audit' => l.embassyNodeNavAudit,
     '/settings' => l.embassyNodeNavSettings,
     '/profile' => l.embassyProfileTitle,
@@ -462,9 +462,10 @@ class _NodeShellState extends State<NodeShell> {
                         ],
                         AppIconButton(
                           icon: LineIconGlyph.chat,
-                          tooltip: 'Dungeon Master',
+                          tooltip: context.l10n.dungeonMasterTitle,
                           onPressed: () => _showChat(!_chatOpen),
                         ),
+                        const NodeLanguageMenu(),
                         const NodeNotificationBell(),
                         if (compact) ...[
                           if (trailing != null) Flexible(child: trailing),
@@ -551,7 +552,7 @@ class _NodeShellState extends State<NodeShell> {
     final groups = [
       ('', {'/dashboard': LineIconGlyph.grid}),
       (
-        embassyText(context, 'Raporlama', 'Reporting'),
+        context.l10n.embassyShellReporting,
         {
           '/agreements': LineIconGlyph.receipt,
           templates: LineIconGlyph.file,
@@ -560,7 +561,7 @@ class _NodeShellState extends State<NodeShell> {
         }
       ),
       (
-        embassyText(context, 'Çalışma alanı', 'Workspace'),
+        context.l10n.embassyShellWorkspace,
         {
           '/jobs': LineIconGlyph.playCircle,
           '/tools': LineIconGlyph.wrench,
@@ -569,7 +570,7 @@ class _NodeShellState extends State<NodeShell> {
         }
       ),
       (
-        embassyText(context, 'Ağ ve güvenlik', 'Network & security'),
+        context.l10n.embassyShellNetworkSecurity,
         {
           partners: LineIconGlyph.guilds,
           '/terminal': LineIconGlyph.terminal,

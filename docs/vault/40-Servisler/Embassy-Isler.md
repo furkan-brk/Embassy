@@ -10,6 +10,16 @@ etiketler: [servis, backend, federasyon, temporal, e9]
 > `services/embassy-service/embassyjobs/` + `cmd/embassyjobs`. Kurallar: `docs/mimari/rfc/zincir-federasyonu.md` §5.
 > Veri katmanı: [[Elcilik-Sifreleme-ve-Blob]]. Zincir yazımı: [[Temporal-Orkestrasyon]] `chain-tq`.
 
+## Web panelinin dili
+
+Her iki web giriş noktası ortak `LocaleController` ile tarayıcı dilini izler.
+Kullanıcı bir dil seçtiğinde `app_locale_v1` anahtarı aynı origin için saklanır.
+Agent Tale kökündeki dil seçimi tüm modüllere uygulanır. Oturum ve canlı olay
+akışı korunur. Terminalde her açık düğüm bundan sonraki isteklerde aynı
+`Accept-Language` değerini gönderir. Bildirimlerin başlık ve metinleri
+olay kodlarıyla yerel ARB kaynaklarından üretilir. Ayrıntılar için
+[ön yüz kurallarına](../../rehber/genel/FRONTEND_RULES.md) bakın.
+
 ## Koşullu araç bağlantıları
 
 `link_terms.go` v1 listelerini ve v2 belgelerini kapsam özetiyle doğrular. Güvenilir eşlerin desteklediği v2 teklifte araçlar, saatlik kota ve UTC bitiş anı birlikte onaylanır. Düğüm ve Temporal iş akışında sağlayıcının kabul ettiği benzersiz gelen işler yön başına kayan 60 dakikada sayılır. Ret, kabul öncesi iptal ve başarısız kabul sayılmaz. Ayrıntılar [federasyon kararında](../../mimari/rfc/zincir-federasyonu.md) ve [düğüm API tanımında](../../mimari/embassy/genel/api.yaml).

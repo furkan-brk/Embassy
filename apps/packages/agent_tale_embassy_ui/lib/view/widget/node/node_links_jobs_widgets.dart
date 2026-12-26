@@ -113,7 +113,10 @@ class NodeLinkRow extends StatelessWidget {
               if (link.pendingTerms != null)
                 LinkTermsSummary(link.pendingTerms!),
               if (link.version > 0)
-                Text('v${link.version}', style: context.type.monoMicro),
+                Text(
+                  context.l10n.embassyUiVersion(link.version),
+                  style: context.type.monoMicro,
+                ),
             ],
           ),
           if (tools.isNotEmpty) ...[

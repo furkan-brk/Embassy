@@ -128,6 +128,7 @@ class NodeApi {
       final err = NodeError.fromJson(
         res.statusCode,
         json,
+        language: req.headers['Accept-Language'] ?? '',
         requestId: res.headers['x-request-id'] ?? '',
       );
       if (res.statusCode == 401 &&

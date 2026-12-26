@@ -3,6 +3,7 @@ import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../../service/node/node_api.dart';
+import '../../widget/node/node_language_menu.dart';
 
 class NodeConnectScreen extends StatefulWidget {
   const NodeConnectScreen({
@@ -47,6 +48,10 @@ class _NodeConnectScreenState extends State<NodeConnectScreen> {
       child: AuthCardFrame(
         contentAlignment: CrossAxisAlignment.start,
         children: [
+          const Align(
+            alignment: Alignment.centerRight,
+            child: NodeLanguageMenu(),
+          ),
           const BrandWordmark(
             product: BrandProduct.embassyTail,
             showMark: true,

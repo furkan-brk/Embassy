@@ -13,9 +13,9 @@ import '../../../service/node/node_event_stream.dart';
 import 'embassy_error_note.dart';
 import 'node_design.dart';
 import 'node_feedback.dart';
-import 'node_link_terms.dart';
 import 'node_partner_dialogs.dart';
 import 'node_role_labels.dart';
+import 'node_run_widgets.dart';
 import 'node_scope.dart';
 
 String nodeTrustLabel(BuildContext context, PeerTrust t) {
@@ -454,11 +454,7 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              embassyText(
-                ctx,
-                '${list.length} sürüm · Detay ve kıyas için bir sürüme tıklayın.',
-                '${list.length} versions · Select a version to inspect and compare.',
-              ),
+              ctx.l10n.embassyPartnerVersionsHint(list.length),
               style: ctx.type.small,
             ),
             const Gap(AppSpacing.x12),
@@ -467,13 +463,15 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
                 key: ValueKey(
                   'tpl-ver-${version.templateId}-${version.version}',
                 ),
-                title:
-                    'v${version.version} · ${version.name.isNotEmpty ? version.name : version.templateId}',
+                title: context.l10n.embassyUiVersionTitle(
+                  version.version,
+                  version.name.isNotEmpty ? version.name : version.templateId,
+                ),
                 subtitle: [
                   version.format.toUpperCase(),
-                  '${version.maxBytes} B',
+                  context.l10n.embassyUiBytes(version.maxBytes),
                   if (version.createdAt != null)
-                    formatNodeLocalDateTime(version.createdAt),
+                    nodeDateTime(context, version.createdAt),
                   if (version.templateHash.isNotEmpty)
                     shortAddress(version.templateHash),
                 ].join(' · '),
@@ -482,7 +480,7 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
                   children: [
                     if (version.version == latestVersion) ...[
                       NodeStatusLabel(
-                        label: embassyText(ctx, 'Güncel', 'Latest'),
+                        label: ctx.l10n.embassyPartnerLatest,
                         color: c.success,
                       ),
                       const Gap(AppSpacing.x8),
@@ -600,11 +598,8 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
                                   crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
                                     TextLinkButton(
-                                      label: embassyText(
-                                        context,
-                                        'Sürümler',
-                                        'Versions',
-                                      ),
+                                      label:
+                                          context.l10n.embassyPartnerVersions,
                                       onPressed: () => _versions(t),
                                     ),
                                     if (!t.hashVerified)
@@ -1224,12 +1219,8 @@ class _NodeTemplateVersionDetailState extends State<NodeTemplateVersionDetail> {
                           ),
                           NodeStatusLabel(
                             label: isLatest
-                                ? embassyText(context, 'Güncel', 'Latest')
-                                : embassyText(
-                                    context,
-                                    'Eski sürüm',
-                                    'Older version',
-                                  ),
+                                ? context.l10n.embassyPartnerLatest
+                                : context.l10n.embassyPartnerOlderVersion,
                             color: isLatest ? c.success : c.textM,
                           ),
                         ],
@@ -1254,26 +1245,19 @@ class _NodeTemplateVersionDetailState extends State<NodeTemplateVersionDetail> {
                         ? box.maxWidth
                         : 320,
                     child: AppDropdown<int>(
-                      label: embassyText(
-                        context,
-                        'Kıyaslanan sürüm',
-                        'Compare with',
-                      ),
+                      label: context.l10n.embassyPartnerCompareWith,
                       value: _compareVersion,
                       items: [
                         AppDropdownItem(
                           _noCompare,
-                          embassyText(
-                            context,
-                            'Kıyaslama yok (yalnız bu sürüm)',
-                            'No comparison (this version only)',
-                          ),
+                          context
+                              .l10n.embassyPartnerNoComparisonThisVersionOnly,
                         ),
                         for (final o in others)
                           AppDropdownItem(
                             o.version,
-                            'v${o.version} · ${o.name.isNotEmpty ? o.name : o.templateId}'
-                            '${o.version == latestVersion ? embassyText(context, ' (Güncel)', ' (Latest)') : ''}',
+                            '${context.l10n.embassyUiVersionTitle(o.version, o.name.isNotEmpty ? o.name : o.templateId)}'
+                            '${o.version == latestVersion ? context.l10n.embassyPartnerLatestDetail : ''}',
                           ),
                       ],
                       onChanged: (val) {
@@ -1299,7 +1283,7 @@ class _NodeTemplateVersionDetailState extends State<NodeTemplateVersionDetail> {
                     SizedBox(
                       width: 140,
                       child: Text(
-                        embassyText(context, 'ALAN', 'FIELD'),
+                        context.l10n.embassyPartnerFIELD,
                         style: context.type.monoCaps,
                       ),
                     ),
@@ -1308,7 +1292,7 @@ class _NodeTemplateVersionDetailState extends State<NodeTemplateVersionDetail> {
                       child: Text(
                         [
                           l.embassyTplVersion(v.version),
-                          embassyText(context, '(Seçili)', '(Selected)'),
+                          context.l10n.embassyPartnerSelected,
                         ].join(' '),
                         style: context.type.monoCaps.copyWith(color: c.textH),
                       ),
@@ -1318,7 +1302,7 @@ class _NodeTemplateVersionDetailState extends State<NodeTemplateVersionDetail> {
                       child: Text(
                         [
                           l.embassyTplVersion(compare.version),
-                          embassyText(context, '(Kıyas)', '(Compare)'),
+                          context.l10n.embassyPartnerCompare,
                         ].join(' '),
                         style: context.type.monoCaps,
                       ),
@@ -1353,11 +1337,11 @@ class _NodeTemplateVersionDetailState extends State<NodeTemplateVersionDetail> {
             if (v.createdAt != null || compare?.createdAt != null)
               _metaRow(
                 context,
-                label: embassyText(context, 'Oluşturulma', 'Created'),
-                left: formatNodeLocalDateTime(v.createdAt),
+                label: context.l10n.embassyPartnerCreated,
+                left: nodeDateTime(context, v.createdAt),
                 right: compare == null
                     ? null
-                    : formatNodeLocalDateTime(compare.createdAt),
+                    : nodeDateTime(context, compare.createdAt),
               ),
             _metaRow(
               context,
@@ -1369,17 +1353,13 @@ class _NodeTemplateVersionDetailState extends State<NodeTemplateVersionDetail> {
             if (diff != null) ...[
               const Gap(AppSpacing.x14),
               Text(
-                embassyText(context, 'ALAN FARKLARI', 'FIELD CHANGES'),
+                context.l10n.embassyPartnerFIELDCHANGES,
                 style: context.type.monoCaps,
               ),
               const Gap(AppSpacing.x6),
               if (!hasFieldDiff)
                 Text(
-                  embassyText(
-                    context,
-                    'Şema / sütun alanlarında fark yok.',
-                    'No field or column differences.',
-                  ),
+                  context.l10n.embassyPartnerNoFieldOrColumnDifferences,
                   style: context.type.small,
                 )
               else
@@ -1970,9 +1950,9 @@ class _NodeTemplateEditorState extends State<NodeTemplateEditor> {
                   final formatField = AppDropdown<String>(
                     label: l.embassyTplFormat,
                     value: _format,
-                    items: const [
-                      AppDropdownItem('json', 'JSON'),
-                      AppDropdownItem('csv', 'CSV'),
+                    items: [
+                      AppDropdownItem('json', l.embassyUiJson),
+                      AppDropdownItem('csv', l.embassyAgrFormatCsv),
                     ],
                     onChanged: (v) {
                       _clearValidation();
@@ -2101,11 +2081,8 @@ class _NodeTemplateEditorState extends State<NodeTemplateEditor> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   SecondaryButton(
-                    label: embassyText(
-                      context,
-                      'Örneği doğrula ve özeti göster',
-                      'Validate example and preview hash',
-                    ),
+                    label: context
+                        .l10n.embassyPartnerValidateExampleAndPreviewHash,
                     icon: LineIconGlyph.checkCircle,
                     size: AppButtonSize.compact,
                     isLoading: _previewing,

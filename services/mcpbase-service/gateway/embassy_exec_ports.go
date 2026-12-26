@@ -379,7 +379,7 @@ func (p *embassyDeliveryPort) DisputeInbound(ctx context.Context, actor, id stri
 	}
 	result, err := service.ManualDispute(ctx, actor, id, reason, int64(deadline), signature)
 	if errors.Is(err, embassyports.ErrInvalidState) {
-		return nil, NewPublicCatalogError(ErrCodeConflict, "manual dispute requires a finalized receipt and a verified report that is not already disputed")
+		return nil, NewValidationError(ErrCodeConflict, "dispute")
 	}
 	return result, reportError(err)
 }

@@ -5,8 +5,6 @@ import 'dart:convert';
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
-import 'node_link_terms.dart';
-
 class ReportTable {
   const ReportTable(this.columns, this.rows);
   final List<String> columns;
@@ -162,8 +160,7 @@ String reportFieldLabel(BuildContext context, String name) {
   }).toList();
   if (words.isEmpty) return name;
   final first = words.first;
-  final tr = Localizations.localeOf(context).languageCode == 'tr';
-  final initial = tr && first.startsWith('i') ? 'İ' : first[0].toUpperCase();
+  final initial = context.upper(first[0]);
   return ['$initial${first.substring(1)}', ...words.skip(1)].join(' ');
 }
 
@@ -274,10 +271,9 @@ class _NodeReportTableState extends State<NodeReportTable> {
           Align(
             alignment: Alignment.centerLeft,
             child: TextLinkButton(
-              label: embassyText(
-                context,
-                'Daha fazla satır göster ($_shown/${table.rows.length})',
-                'Show more rows ($_shown/${table.rows.length})',
+              label: context.l10n.embassyReportTableShowMoreRowsShownTotal(
+                _shown,
+                table.rows.length,
               ),
               onPressed: () => setState(() => _shown += widget.pageSize),
             ),

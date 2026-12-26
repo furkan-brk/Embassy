@@ -271,7 +271,7 @@ void main() {
     expect(find.text('{"sku":"BEV-12","qty":42}'), findsOneWidget);
     expect(find.text('{"sku":"BEV-12","qty":1}'), findsNothing);
     expect(find.text('Chunk #2'), findsOneWidget);
-    expect(find.text('1 chunks · 1 reports'), findsOneWidget);
+    expect(find.text('1 chunk · 1 report'), findsOneWidget);
     // Tabs give way to results while searching.
     expect(find.text('Not indexed'), findsNothing);
 

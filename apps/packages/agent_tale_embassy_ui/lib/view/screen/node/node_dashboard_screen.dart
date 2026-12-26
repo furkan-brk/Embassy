@@ -6,7 +6,6 @@ import 'dart:async';
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
-import '../../../model/node/node_fed_models.dart';
 import '../../../model/node/node_models.dart';
 import '../../../model/node/node_ops_models.dart';
 import '../../../service/node/node_api.dart';
@@ -16,7 +15,7 @@ import '../../widget/node/node_audit_list.dart';
 import '../../widget/node/node_design.dart';
 import '../../widget/node/node_health_list.dart';
 import '../../widget/node/node_identity_list.dart';
-import '../../widget/node/node_link_terms.dart';
+import '../../widget/node/node_run_widgets.dart';
 import '../../widget/node/node_scope.dart';
 
 class NodeDashboardScreen extends StatefulWidget {
@@ -178,10 +177,7 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
           if (checkedAt != null) ...[
             const Gap(AppSpacing.x8),
             Text(
-              [
-                embassyText(context, 'Son kontrol', 'Last check'),
-                formatNodeLocalDateTime(checkedAt),
-              ].join(': '),
+              context.l10n.embassyUiLastCheck(nodeDateTime(context, checkedAt)),
               style: context.type.small,
             ),
           ],
@@ -200,12 +196,11 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
     final setup = _setup?.data;
     final disputes = (_stats['disputes'] as num?)?.toInt();
 
-    final metricAgreements =
-        embassyText(context, 'Aktif anlaşmalar', 'Active agreements');
+    final metricAgreements = context.l10n.embassyDashboardActiveAgreements;
     final metricTools = l.embassyNodeNavTools;
-    final metricDelivered = embassyText(context, 'Teslim edilen', 'Delivered');
-    final metricReceived = embassyText(context, 'Alınan', 'Received');
-    final metricDisputes = embassyText(context, 'İtirazlı', 'Disputed');
+    final metricDelivered = context.l10n.embassyDashboardDelivered;
+    final metricReceived = context.l10n.embassyDashboardReceived;
+    final metricDisputes = context.l10n.embassyInbStateDisputed;
 
     return ModulePage(
       maxWidth: AppSizing.pageMaxWide,
@@ -241,28 +236,14 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
                 if (_stats.containsKey('disputes')) metricDisputes: disputes,
               },
               subtitles: {
-                metricAgreements: embassyText(
-                  context,
-                  'Zincir üstü aktif',
-                  'Active on chain',
-                ),
-                metricTools:
-                    embassyText(context, 'Katalogda kayıtlı', 'In catalogue'),
-                metricDelivered:
-                    embassyText(context, 'Eşlere iletilen', 'Sent to peers'),
-                metricReceived: embassyText(
-                  context,
-                  'Doğrulanan rapor',
-                  'Verified reports',
-                ),
+                metricAgreements: context.l10n.embassyDashboardActiveOnChain,
+                metricTools: context.l10n.embassyDashboardInCatalogue,
+                metricDelivered: context.l10n.embassyDashboardSentToPeers,
+                metricReceived: context.l10n.embassyDashboardVerifiedReports,
                 if (_stats.containsKey('disputes'))
                   metricDisputes: (disputes ?? 0) > 0
-                      ? embassyText(
-                          context,
-                          'İnceleme bekliyor',
-                          'Needs review',
-                        )
-                      : embassyText(context, 'Sorun yok', 'All clear'),
+                      ? context.l10n.embassyDashboardNeedsReview
+                      : context.l10n.embassyDashboardAllClear,
               },
               onTap: {
                 if (isOperator || isOfficer)

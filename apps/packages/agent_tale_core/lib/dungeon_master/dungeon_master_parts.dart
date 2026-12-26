@@ -963,8 +963,8 @@ class GmSessionTile extends StatelessWidget {
                       icon: LineIconGlyph.folder,
                       size: AppIconButtonSize.xs,
                       tooltip: s.projectId != null
-                          ? 'Change project'
-                          : 'Move to project',
+                          ? context.l10n.embassyUiChangeProject
+                          : context.l10n.embassyUiMoveProject,
                       onPressed: onMoveToProject!,
                     ),
                   if (onRename != null)
@@ -3419,10 +3419,10 @@ class _ProjectContextCard extends StatelessWidget {
               children: [
                 if (hasLore)
                   AppBadge(
-                    label: 'Lore #${project.loreId}',
+                    label: context.l10n.embassyUiLoreId(project.loreId!),
                     color: c.gold,
                     icon: LineIconGlyph.sparkles,
-                    tooltip: 'Bound Lore Knowledge Base #${project.loreId}',
+                    tooltip: context.l10n.embassyUiLoreBound(project.loreId!),
                   ),
                 if (hasToolsets)
                   for (final slug in project.toolsetSlugs)
@@ -3431,7 +3431,7 @@ class _ProjectContextCard extends StatelessWidget {
                       color: c.olive,
                       icon: LineIconGlyph.wrench,
                       mono: true,
-                      tooltip: 'Bound MCP Toolset: $slug',
+                      tooltip: context.l10n.embassyUiToolsBound(slug),
                     ),
               ],
             ),

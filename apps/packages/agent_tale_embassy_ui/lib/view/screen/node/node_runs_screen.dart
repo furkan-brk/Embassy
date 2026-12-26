@@ -17,7 +17,6 @@ import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_design.dart';
 import '../../widget/node/node_feedback.dart';
 import '../../widget/node/node_jobs_board.dart';
-import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_runner_widgets.dart';
 import '../../widget/node/node_scope.dart';
 import '../../widget/node/node_send_job_dialog.dart';
@@ -143,7 +142,7 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
   Future<void> _trigger(Map<String, dynamic> a, bool dry) async {
     // A dry run sends nothing, so only a real run asks first.
     if (!dry) {
-      final label = embassyText(context, 'Şimdi çalıştır', 'Run now');
+      final label = context.l10n.embassyBindRunNow;
       final ok = await ConfirmDialog.show(
         context,
         title: label,
@@ -186,15 +185,11 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
       ].join(' · ');
 
   Future<void> _remove(Map<String, dynamic> a) async {
-    String t(String tr, String en) => embassyText(context, tr, en);
     final ok = await ConfirmDialog.show(
       context,
-      title: t('Görevi sil', 'Remove assignment'),
-      message: '${_name(a)}\n\n${t(
-        'Görev bir daha çalışmaz. Geçmişi ve denetim kaydı kalır.',
-        'It will not run again. Its history and audit entries stay.',
-      )}',
-      confirmLabel: t('Sil', 'Remove'),
+      title: context.l10n.embassyRunsRemoveAssignment,
+      message: '${_name(a)}\n\n${context.l10n.embassyRunsDisableWarning}',
+      confirmLabel: context.l10n.embassyRunsRemove,
       cancelLabel: context.l10n.commonCancel,
       isDestructive: true,
     );
@@ -207,7 +202,7 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
     if (!mounted) return;
     setState(() => _running = false);
     if (!r.ok) return showEmbassyError(context, r.error!);
-    AppSnackBar.success(context, t('Görev silindi', 'Assignment removed'));
+    AppSnackBar.success(context, context.l10n.embassyEventAgentUnbound);
     await _load();
   }
 
@@ -283,7 +278,6 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
   }
 
   Widget _assignments(BuildContext context) {
-    String t(String tr, String en) => embassyText(context, tr, en);
     final runs = _runs;
     if (runs == null) return const NodeTableSkeleton();
     final items = nodeAssignmentItems(_items, runs);
@@ -293,11 +287,8 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
         child: ModuleStateView(
           kind: ModuleStateKind.empty,
           eyebrow: '',
-          message: t('Henüz görev yok', 'No assignments yet'),
-          detail: t(
-            'Görev, bir anlaşmanın raporunu zamanında üreten ajandır. Etkin bir anlaşma seçerek başlayın.',
-            'An assignment is an agent that produces an agreement’s report on time. Start by choosing an active agreement.',
-          ),
+          message: context.l10n.embassyRunsNoAssignmentsYet,
+          detail: context.l10n.embassyRunsAssignmentHelp,
           showMark: false,
         ),
       );
@@ -361,11 +352,7 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
           style: context.type.h3,
         ),
         TextLinkButton(
-          label: embassyText(
-            context,
-            'Tüm geçmişi göster',
-            'Show all history',
-          ),
+          label: context.l10n.embassyRunsShowAllHistory,
           onPressed: () => context.goNode('/jobs?tab=history'),
         ),
       ],
@@ -375,7 +362,7 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    String t(String tr, String en) => embassyText(context, tr, en);
+
     final session = NodeScope.of(context).session;
     final isOperator = session.has(NodeRole.operator);
     final showRemote = isOperator || session.has(NodeRole.officer);
@@ -394,27 +381,18 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
             eyebrow: '',
             title: l.embassyNodeNavRuns,
             subtitle: requester
-                ? t(
-                    'Eş düğümlerin araçlarına gönderilen uzak işler.',
-                    'Remote jobs sent to peer nodes’ tools.',
-                  )
-                : t(
-                    'Ortaklarınıza rapor üreten görevler ve çalıştırmaları.',
-                    'Assignments that produce reports for your partners, and their runs.',
-                  ),
+                ? context.l10n.embassyRunsRemoteJobsSentToPeerNodesTools
+                : context.l10n.embassyRunsSubtitle,
             actions: [
               if (showRemote && isOperator)
                 SecondaryButton(
-                  label: t('Uzak iş gönder', 'Send remote job'),
+                  label: context.l10n.embassySendJobTitle,
                   icon: LineIconGlyph.send,
                   onPressed: _sendRemote,
                 ),
             ],
             ctaLabel: views
-                ? t(
-                    'Anlaşmadan görev oluştur',
-                    'New assignment from agreement',
-                  )
+                ? context.l10n.embassyRunsNewAssignmentFromAgreement
                 : null,
             onCta: views ? () => context.goNode('/agreements') : null,
           ),
@@ -433,8 +411,8 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
           if (views)
             AppTabs(
               tabs: [
-                AppTab(label: t('Görevler', 'Assignments')),
-                AppTab(label: t('Geçmiş', 'History')),
+                AppTab(label: context.l10n.embassyRunsAssignments),
+                AppTab(label: context.l10n.embassyRunsHistory),
               ],
               selected: history ? 1 : 0,
               onChanged: (i) => _show(history: i == 1),
