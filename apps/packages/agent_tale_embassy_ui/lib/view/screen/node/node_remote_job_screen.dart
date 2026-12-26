@@ -140,7 +140,8 @@ class _NodeRemoteJobScreenState extends State<NodeRemoteJobScreen> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final j = _job;
-    void back() => context.backToNodeList('/jobs', const []);
+    // Sent jobs are listed under History.
+    void back() => context.selectNodeTab('/jobs', 'history');
     if (j == null) {
       return ModulePage(
         child: Column(

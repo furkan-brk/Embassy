@@ -24,9 +24,9 @@ Düğümde bağımsız panel `apps/embassy` ile derlenir. Cüzdan oturumu için 
 
 Çalıştırma olaylarının HTTP örneği `services/mcpbase-service/cmd/mcpbase/testdata/runner.sse` dosyasındadır. Go testi üretilen olayları bu örnekle karşılaştırır. Flutter testi parçalı akışı okuyarak son olay kimliğini doğrular. İmzalı ret ve tekrar çalıştırmada `report` eski raporu, `rerun` yeni çalıştırmayı gösterir.
 
-## Görev satırı ve arka plan denemesi
+## İşler sayfası ve arka plan denemesi
 
-İşler sayfasında görevin sıradaki adımını `nodeAssignmentStep` atamadan ve son çalıştırmalarından çıkarır. Satırda tek durum ve tek ana düğme vardır.
+İşler sayfasında (`/jobs`) iki görünüm vardır. **Görevler** solda liste, sağda seçilen görevin panelidir (`NodeAssignmentTable`, `NodeAssignmentPanel`). Sıradaki adımı `nodeAssignmentStep` atamadan ve son çalıştırmalarından çıkarır; ilgi bekleyenler üstte durur, panelde tek ana düğme vardır. **Geçmiş** (`?tab=history`, `NodeJobsBoard`) raporları, denemeleri ve gönderilen uzak işleri tek tabloda gösterir. `?assignment=` geçmişi tek göreve süzer. Görevleri yalnız Operatör okuyabildiği için diğer roller ve talep eden düğümler yalnız Geçmiş'i görür. Kendiliğinden süren durumlar mavi, birini bekleyenler sarıdır.
 
 Panel deneme isteğine `background: true` ekler. Düğüm, çalıştırma kaydı oluşunca yanıt verir; panel sonucu `dryRunVerdict` ile `GET /runs/{id}` üzerinden izler. Alan gönderilmezse düğüm sonucu bekler. Eski düğüm alanı yok sayar, yeni panel iki yanıtı da okur. Deneme, isteğin iptalinden etkilenmez (`context.WithoutCancel`), ama düğüm yeniden başlarsa yarıda kalır.
 

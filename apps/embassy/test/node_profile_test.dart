@@ -107,9 +107,13 @@ void main() {
       location: '/jobs?assignment=3',
     );
     expect(_paths, isNot(contains('/api/v1/jobs')));
-    router.go('/jobs');
+    await t.tap(find.text('Tüm geçmişi göster'));
     await t.pumpAndSettle();
+    expect(router.state.uri.toString(), '/jobs?tab=history');
     expect(_paths, contains('/api/v1/jobs'));
+    await t.tap(find.text('Görevler'));
+    await t.pumpAndSettle();
+    expect(router.state.uri.toString(), '/jobs');
   });
 
   testWidgets('the send address opens the dialog on an open page', (t) async {
@@ -136,7 +140,7 @@ void main() {
     await _pump(t, roles: {NodeRole.officer}, location: '/jobs');
     expect(find.byType(EmbassyErrorNote), findsOneWidget);
     expect(find.text('Rapor'), findsOneWidget);
-    expect(find.text('Bağlı ajan görevi yok.'), findsNothing);
+    expect(find.text('Henüz görev yok'), findsNothing);
   });
 
   testWidgets('a remote job has its own address', (t) async {
