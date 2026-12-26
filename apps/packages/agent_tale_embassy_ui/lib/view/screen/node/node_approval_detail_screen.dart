@@ -18,6 +18,7 @@ import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_agreement_widgets.dart';
 import '../../widget/node/node_approval_widgets.dart';
 import '../../widget/node/node_expandable_section.dart';
+import '../../widget/node/node_feedback.dart';
 import '../../widget/node/node_names.dart';
 import '../../widget/node/node_role_labels.dart';
 import '../../widget/node/node_run_widgets.dart';
@@ -44,7 +45,6 @@ class _NodeApprovalDetailScreenState extends State<NodeApprovalDetailScreen> {
   NodeTemplate? _template;
   NodeError? _error;
   String _busy = '';
-  String _doneDecision = '';
   NodeRun? _rerunReport;
   NodeLiveRefresher? _live;
 
@@ -80,7 +80,11 @@ class _NodeApprovalDetailScreenState extends State<NodeApprovalDetailScreen> {
     final res = await api.approval(widget.id);
     if (!mounted) return;
     if (!res.ok) {
+      final previous = _error;
       setState(() => _error = res.error);
+      if (_report != null) {
+        showEmbassyRefreshError(context, res.error, previous: previous);
+      }
       return;
     }
     final report = res.data!;
@@ -116,10 +120,9 @@ class _NodeApprovalDetailScreenState extends State<NodeApprovalDetailScreen> {
     final r = _report;
     if (r == null) return;
     final busyKey = rerun ? 'reject_rerun' : decision;
+    NodeError? error;
     setState(() {
       _busy = busyKey;
-      _error = null;
-      _doneDecision = '';
       _rerunReport = null;
     });
     final done = await runNodeApprovalDecision(
@@ -128,19 +131,29 @@ class _NodeApprovalDetailScreenState extends State<NodeApprovalDetailScreen> {
       decision: decision,
       rerun: rerun,
       reason: reason,
-      onError: (e) => _error = e,
+      onError: (e) => error = e,
     );
     if (!mounted) return;
     setState(() {
       _busy = '';
       if (done != null) {
-        _doneDecision = done.decision.isNotEmpty ? done.decision : busyKey;
         if (done.report != null) {
           _report = _mergeUpdatedState(r, done.report!);
         }
         _rerunReport = done.rerun;
       }
     });
+    if (error case final e?) showEmbassyError(context, e);
+    if (done == null) return;
+    final l = context.l10n;
+    switch (done.decision.isNotEmpty ? done.decision : busyKey) {
+      case 'approve':
+        AppSnackBar.success(context, l.embassyAppApprovedNotice);
+      case 'reject':
+        AppSnackBar.warning(context, l.embassyAppRejectedNotice);
+      case 'reject_rerun':
+        AppSnackBar.success(context, l.embassyAppRerunNotice);
+    }
   }
 
   /// Preserves Officer detail fields (content, trace, hashes) while updating
@@ -265,24 +278,16 @@ class _NodeApprovalDetailScreenState extends State<NodeApprovalDetailScreen> {
             ),
           ],
         ),
-        if (_error != null) EmbassyErrorNote(_error!),
-        if (_doneDecision == 'approve')
-          InlineNote(l.embassyAppApprovedNotice, tone: NoteTone.ok),
-        if (_doneDecision == 'reject')
-          InlineNote(l.embassyAppRejectedNotice, tone: NoteTone.warn),
-        if (_doneDecision == 'reject_rerun') ...[
-          InlineNote(l.embassyAppRerunNotice, tone: NoteTone.ok),
-          if (_rerunReport != null && _rerunReport!.id.isNotEmpty)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextLinkButton(
-                label: l.embassyAppViewRerunCta,
-                onPressed: () => context.pushNode(
-                  '/jobs/${Uri.encodeComponent(_rerunReport!.id)}',
-                ),
+        if (_rerunReport != null && _rerunReport!.id.isNotEmpty)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextLinkButton(
+              label: l.embassyAppViewRerunCta,
+              onPressed: () => context.pushNode(
+                '/jobs/${Uri.encodeComponent(_rerunReport!.id)}',
               ),
             ),
-        ],
+          ),
         if (tampered)
           InlineNote(l.embassyAppTamperWarning, tone: NoteTone.error),
         if (r.failureReason.isNotEmpty)

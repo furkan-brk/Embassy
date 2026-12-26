@@ -5,7 +5,7 @@ import '../../../model/node/node_models.dart';
 import '../../../model/node/node_settings_models.dart';
 import '../../../service/node/node_api_settings.dart';
 import '../embassy/embassy_shared.dart';
-import 'embassy_error_note.dart';
+import 'node_feedback.dart';
 import 'node_scope.dart';
 import 'node_settings_rows.dart';
 
@@ -24,7 +24,6 @@ class NodeRegistrySettings extends StatefulWidget {
 }
 
 class _RegistrySettingsState extends State<NodeRegistrySettings> {
-  NodeError? _error;
   bool _busy = false;
   NodeIdentitySummary? _submitted;
 
@@ -43,7 +42,6 @@ class _RegistrySettingsState extends State<NodeRegistrySettings> {
     if (_busy || !session.roles.contains(NodeRole.operator)) return;
     setState(() {
       _busy = true;
-      _error = null;
       _submitted = null;
     });
     final before = widget.identity;
@@ -51,10 +49,10 @@ class _RegistrySettingsState extends State<NodeRegistrySettings> {
     if (!mounted) return;
     setState(() {
       _busy = false;
-      _error = result.error;
       if (result.ok) _submitted = before;
     });
-    if (result.ok) widget.onRefresh();
+    if (!result.ok) return showEmbassyError(context, result.error!);
+    widget.onRefresh();
   }
 
   Future<void> _edit(bool name) async {
@@ -132,7 +130,6 @@ class _RegistrySettingsState extends State<NodeRegistrySettings> {
         NodeSettingNote(l.embassyKeyMismatchTitle, color: c.error)
       else if (_awaitingConfirmation)
         NodeSettingNote(l.embassyPendingOnChain, color: c.info),
-      if (_error != null) EmbassyErrorNote(_error!),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

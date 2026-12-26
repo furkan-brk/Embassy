@@ -475,7 +475,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Remove'));
       await t.pumpAndSettle();
-      expect(find.byType(EmbassyErrorNote), findsOneWidget);
+      expect(find.byType(SnackBar), findsOneWidget);
       expect(find.text('Assignment removed'), findsNothing);
     });
 

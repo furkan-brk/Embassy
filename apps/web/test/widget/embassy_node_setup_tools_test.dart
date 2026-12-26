@@ -523,10 +523,9 @@ void main() {
       await tapSwitch(t);
       await answer(t, 0, json({'code': 'INTERNAL'}, 500));
       expect(on(t), isFalse);
-      expect(find.byType(EmbassyErrorNote), findsOneWidget);
+      expect(find.byType(SnackBar), findsOneWidget);
       expect(gets(), hasLength(2));
       await tapSwitch(t);
-      expect(find.byType(EmbassyErrorNote), findsNothing);
       await answer(t, 1, json(tool('a', agent: true)));
       expect(on(t), isTrue);
     });
@@ -538,7 +537,7 @@ void main() {
       await tapSwitch(t);
       await answer(t, 0, json({'code': 'INTERNAL'}, 500));
       expect(on(t), isFalse);
-      expect(find.byType(EmbassyErrorNote), findsOneWidget);
+      expect(find.byType(SnackBar), findsOneWidget);
     });
 
     testWidgets('quick clicks are sent in order, only the last one waits',

@@ -15,6 +15,7 @@ import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_delivery_path.dart';
 import '../../widget/node/node_delivery_widgets.dart';
 import '../../widget/node/node_design.dart';
+import '../../widget/node/node_feedback.dart';
 import '../../widget/node/node_link_terms.dart';
 import '../../widget/node/node_names.dart';
 import '../../widget/node/node_role_labels.dart';
@@ -86,16 +87,13 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
     _content = null;
   }
 
-  String _downloadNotice = '';
   bool _downloading = false;
 
   bool _togglingLore = false;
   bool _enablingAgreementLore = false;
-  String _loreNotice = '';
 
   bool _disputing = false;
   String _reasonHint = '';
-  String _disputeNotice = '';
 
   NodeLiveRefresher? _live;
 
@@ -166,11 +164,7 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
   Future<void> _download() async {
     final r = _report;
     if (r == null || !r.canDownload) return;
-    setState(() {
-      _downloading = true;
-      _error = null;
-      _downloadNotice = '';
-    });
+    setState(() => _downloading = true);
     final res = await NodeScope.of(
       context,
     ).session.api.downloadInbound(r.reportId);
@@ -180,10 +174,8 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
       return;
     }
     if (!res.ok) {
-      setState(() {
-        _downloading = false;
-        _error = res.error;
-      });
+      setState(() => _downloading = false);
+      showEmbassyError(context, res.error!);
       return;
     }
     final dl = res.data!;
@@ -194,66 +186,61 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
       _downloading = false;
       _clearContent();
       _content = dl;
-      _downloadNotice = context.l10n.embassyInbDownloadReady(
-        dl.suggestedFilename,
-      );
     });
+    AppSnackBar.success(
+      context,
+      context.l10n.embassyInbDownloadReady(dl.suggestedFilename),
+    );
   }
 
   Future<void> _enableAgreementLore() async {
     final r = _report;
     if (r == null || r.agreementId.isEmpty) return;
-    setState(() {
-      _enablingAgreementLore = true;
-      _error = null;
-      _loreNotice = '';
-    });
+    setState(() => _enablingAgreementLore = true);
     final res = await NodeScope.of(
       context,
     ).session.api.setAgreementLore(r.agreementId, enabled: true);
     if (!mounted) return;
     if (!res.ok) {
-      setState(() {
-        _enablingAgreementLore = false;
-        _error = res.error;
-      });
+      setState(() => _enablingAgreementLore = false);
+      showEmbassyError(context, res.error!);
       return;
     }
     setState(() {
       _enablingAgreementLore = false;
       _agreementLoreEnabled = res.data ?? true;
-      _loreNotice = context.l10n.embassyInbLoreAgreementEnabledNotice;
     });
+    AppSnackBar.success(
+      context,
+      context.l10n.embassyInbLoreAgreementEnabledNotice,
+    );
   }
 
   Future<void> _toggleLore(bool enable) async {
     final r = _report;
     if (r == null || !r.canToggleLore) return;
-    setState(() {
-      _togglingLore = true;
-      _error = null;
-      _loreNotice = '';
-    });
+    setState(() => _togglingLore = true);
     final api = NodeScope.of(context).session.api;
     final res = enable
         ? await api.addInboundLore(r.reportId)
         : await api.removeInboundLore(r.reportId);
     if (!mounted) return;
     if (!res.ok) {
-      setState(() {
-        _togglingLore = false;
-        _error = res.error;
-      });
+      setState(() => _togglingLore = false);
+      showEmbassyError(context, res.error!);
       return;
     }
     final lore = res.data!;
     setState(() {
       _togglingLore = false;
       _report = r.copyWith(loreStatus: lore.loreStatus);
-      _loreNotice = enable
-          ? context.l10n.embassyInbLoreAddedNotice(lore.chunks)
-          : context.l10n.embassyInbLoreRemovedNotice;
     });
+    AppSnackBar.success(
+      context,
+      enable
+          ? context.l10n.embassyInbLoreAddedNotice(lore.chunks)
+          : context.l10n.embassyInbLoreRemovedNotice,
+    );
   }
 
   Future<void> _dispute() async {
@@ -268,34 +255,36 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
     }
     setState(() {
       _disputing = true;
-      _error = null;
       _reasonHint = '';
-      _disputeNotice = '';
     });
+    NodeError? error;
     final done = await runNodeManualDispute(
       context,
       report: r,
       reason: reason,
-      onError: (e) => _error = e,
+      onError: (e) => error = e,
     );
     if (!mounted) return;
     final l = context.l10n;
     setState(() {
       _disputing = false;
-      if (done != null) {
-        if (done.txHash.isNotEmpty) {
-          _report = r.copyWith(manualDisputeTx: done.txHash);
-          _disputeNotice = l.embassyInbDisputeConfirmedNotice(
-            shortAddress(done.txHash),
-          );
-        } else if (done.taskId.isNotEmpty) {
-          _disputeNotice = l.embassyInbDisputePendingNotice(done.taskId);
-        } else {
-          _report = r.copyWith(status: 'disputed');
-          _disputeNotice = l.embassyInbDisputeRecordedNotice;
-        }
+      if (done == null) return;
+      if (done.txHash.isNotEmpty) {
+        _report = r.copyWith(manualDisputeTx: done.txHash);
+      } else if (done.taskId.isEmpty) {
+        _report = r.copyWith(status: 'disputed');
       }
     });
+    if (error case final e?) showEmbassyError(context, e);
+    if (done == null) return;
+    AppSnackBar.warning(
+      context,
+      done.txHash.isNotEmpty
+          ? l.embassyInbDisputeConfirmedNotice(shortAddress(done.txHash))
+          : done.taskId.isNotEmpty
+              ? l.embassyInbDisputePendingNotice(done.taskId)
+              : l.embassyInbDisputeRecordedNotice,
+    );
   }
 
   Widget _frame({required Widget child}) {
@@ -338,15 +327,6 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
         compact: widget.embedded,
         backLabel: widget.embedded ? null : l.embassyInbBackToList,
         onBack: () => context.backToNodeList('/inbound', const ['status']),
-        notes: [
-          if (_error != null) EmbassyErrorNote(_error!),
-          if (_downloadNotice.isNotEmpty)
-            InlineNote(_downloadNotice, tone: NoteTone.ok),
-          if (_loreNotice.isNotEmpty)
-            InlineNote(_loreNotice, tone: NoteTone.ok),
-          if (_disputeNotice.isNotEmpty)
-            InlineNote(_disputeNotice, tone: NoteTone.warn),
-        ],
         steps: inboundDeliverySteps(
           context,
           r,

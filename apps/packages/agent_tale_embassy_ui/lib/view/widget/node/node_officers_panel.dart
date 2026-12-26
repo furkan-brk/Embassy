@@ -1,5 +1,5 @@
 // Owner & Officer section of Settings (F-UI-20, ADR-K01, ADR-K02), top to bottom:
-// - Notes, only when something needs attention (frozen, unregistered, errors)
+// - Notes, only when something needs attention (frozen, unregistered, freeze pending)
 // - Owner wallet, plus the Monad Testnet switch while the Owner's wallet is on another network
 // - One Officer list: pending changes first (Admin proposes -> awaiting_owner_sig -> Owner EIP-712 SetOfficer -> pending_chain -> OfficerSet active), then finalized Officers; adding opens a dialog
 // - Emergency Freeze Node (Owner-only double confirmation + FreezeNode EIP-712 signature)
@@ -16,6 +16,7 @@ import '../../../service/node/node_api_settings.dart';
 import '../../../service/node/node_event_stream.dart';
 import '../../../service/node/node_wallet.dart';
 import 'embassy_error_note.dart';
+import 'node_feedback.dart';
 import 'node_link_terms.dart';
 import 'node_officers_widgets.dart';
 import 'node_scope.dart';
@@ -39,7 +40,6 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
 
   /// Address kept for another try after the node refused the change.
   String _retryWallet = '';
-  NodeError? _actionError;
   String _freezeTxHash = '';
   NodeLiveRefresher? _live;
 
@@ -101,7 +101,11 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
   Future<void> _addMonadNetwork() async {
     setState(() => _switchingNetwork = true);
     try {
-      await NodeScope.of(context).session.wallet.switchToMonad();
+      await switchWalletToMonad(
+        context,
+        NodeScope.of(context).session.wallet,
+      );
+      if (!mounted) return;
       await _checkChain();
     } finally {
       if (mounted) setState(() => _switchingNetwork = false);
@@ -122,8 +126,8 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
       ),
     );
     if (wallet == null || !mounted || _busy || _frozen) return;
+    _retryWallet = '';
     await _runOfficerChange(officer: wallet, active: true);
-    if (mounted) _retryWallet = _actionError == null ? '' : wallet;
   }
 
   Future<bool> _runOfficerChange({
@@ -133,10 +137,7 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
     final scope = NodeScope.of(context);
     final api = scope.session.api;
     final l = context.l10n;
-    setState(() {
-      _busy = true;
-      _actionError = null;
-    });
+    setState(() => _busy = true);
 
     final challenge = await api.proposeOfficerChange(
       officer: officer,
@@ -144,10 +145,9 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
     );
     if (!mounted) return false;
     if (!challenge.ok) {
-      setState(() {
-        _busy = false;
-        _actionError = challenge.error;
-      });
+      setState(() => _busy = false);
+      if (active) _retryWallet = officer;
+      showEmbassyError(context, challenge.error!);
       return false;
     }
 
@@ -192,10 +192,9 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
     );
     if (!mounted) return false;
     if (!submitted.ok) {
-      setState(() {
-        _busy = false;
-        _actionError = submitted.error;
-      });
+      setState(() => _busy = false);
+      if (active) _retryWallet = officer;
+      showEmbassyError(context, submitted.error!);
       return false;
     }
     await _loadAll();
@@ -209,20 +208,15 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
     if (_busy) return;
     final api = NodeScope.of(context).session.api;
     final l = context.l10n;
-    setState(() {
-      _busy = true;
-      _actionError = null;
-    });
+    setState(() => _busy = true);
     final res = await api.cancelOfficerProposal(
       officer: proposal.officer,
       active: proposal.active,
     );
     if (!mounted) return;
     if (!res.ok) {
-      setState(() {
-        _busy = false;
-        _actionError = res.error;
-      });
+      setState(() => _busy = false);
+      showEmbassyError(context, res.error!);
       return;
     }
     await _loadAll();
@@ -239,19 +233,17 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
     final scope = NodeScope.of(context);
     final api = scope.session.api;
     final l = context.l10n;
-    setState(() {
-      _busy = true;
-      _actionError = null;
-    });
+    setState(() => _busy = true);
 
     final challenge = await api.requestFreezeChallenge();
     if (!mounted) return;
     if (!challenge.ok || challenge.data?.typedData == null) {
-      setState(() {
-        _busy = false;
-        _actionError = challenge.error ??
-            const NodeError(status: 0, code: NodeApi.badResponse);
-      });
+      setState(() => _busy = false);
+      showEmbassyError(
+        context,
+        challenge.error ??
+            const NodeError(status: 0, code: NodeApi.badResponse),
+      );
       return;
     }
 
@@ -281,10 +273,8 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
     );
     if (!mounted) return;
     if (!submitted.ok) {
-      setState(() {
-        _busy = false;
-        _actionError = submitted.error;
-      });
+      setState(() => _busy = false);
+      showEmbassyError(context, submitted.error!);
       return;
     }
 
@@ -336,7 +326,6 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
             tone: NoteTone.warn,
           ),
       ],
-      if (_actionError != null) EmbassyErrorNote(_actionError!),
     ];
     final wrongNetwork =
         _isOwner && _chainId != null && _chainId != kMonadTestnetChainId;

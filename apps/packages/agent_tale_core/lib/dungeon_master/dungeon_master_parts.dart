@@ -2452,6 +2452,9 @@ class GmEmptyChatPrompt extends StatefulWidget {
   /// Shown above the composer: why sending is off, or what went wrong.
   final Widget? notice;
 
+  /// Placeholder of the composer; null shows the usual invitation.
+  final String? hint;
+
   /// Starter prompts; null shows the platform's own four.
   final List<String>? examples;
 
@@ -2464,6 +2467,7 @@ class GmEmptyChatPrompt extends StatefulWidget {
     this.onSelectPrompt,
     this.onSend,
     this.notice,
+    this.hint,
     this.examples,
     this.subtitle,
   });
@@ -2621,7 +2625,8 @@ class _GmEmptyChatPromptState extends State<GmEmptyChatPrompt> {
                           onSubmitted: (_) => _submit(),
                           style:
                               context.text.bodyLarge!.copyWith(color: c.textH),
-                          hint: context.l10n.dungeonMasterInputHint,
+                          hint: widget.hint ??
+                              context.l10n.dungeonMasterInputHint,
                         ),
                       ),
                     ),
@@ -3451,6 +3456,9 @@ class GmChatComposer extends StatefulWidget {
   final FocusNode? focusNode;
   final bool enabled;
 
+  /// Placeholder; null shows the usual invitation.
+  final String? hint;
+
   const GmChatComposer({
     super.key,
     required this.controller,
@@ -3460,6 +3468,7 @@ class GmChatComposer extends StatefulWidget {
     this.onSelectTarget,
     this.focusNode,
     this.enabled = true,
+    this.hint,
   });
 
   @override
@@ -3686,7 +3695,8 @@ class _GmChatComposerState extends State<GmChatComposer> {
                             fieldStyle: AppFieldStyle.bare,
                             style: context.text.bodyMedium!
                                 .copyWith(color: c.textH),
-                            hint: context.l10n.dungeonMasterInputHint,
+                            hint: widget.hint ??
+                                context.l10n.dungeonMasterInputHint,
                             onSubmitted: (_) {
                               if (!_showPopup) widget.onSend();
                             },

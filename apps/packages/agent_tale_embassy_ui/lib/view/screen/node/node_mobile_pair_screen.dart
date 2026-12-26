@@ -8,11 +8,10 @@ import 'package:agent_tale_core/embassy/embassy_error_catalogue.dart';
 import 'package:flutter/material.dart';
 
 import '../../../model/node/node_mobile_models.dart';
-import '../../../model/node/node_models.dart';
 import '../../node_mobile_app.dart';
-import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/embassy_qr_scanner.dart';
 import '../../widget/node/node_devices_widgets.dart';
+import '../../widget/node/node_feedback.dart';
 
 /// Optional test/platform override for the camera QR scanner widget.
 typedef QrScannerBuilder = Widget Function(
@@ -41,8 +40,6 @@ class _NodeMobilePairScreenState extends State<NodeMobilePairScreen> {
   bool _scannerOpen = false;
   bool _pairing = false;
   EmbassyPairingPayload? _preview;
-  String? _parseError;
-  NodeError? _apiError;
 
   @override
   void dispose() {
@@ -55,25 +52,17 @@ class _NodeMobilePairScreenState extends State<NodeMobilePairScreen> {
     final l = context.l10n;
     final parsed = EmbassyPairingPayload.tryParse(raw);
     if (parsed == null) {
-      setState(() {
-        _preview = null;
-        _apiError = null;
-        _parseError = l.embassyMobErrInvalidQr;
-      });
+      setState(() => _preview = null);
+      AppSnackBar.error(context, l.embassyMobErrInvalidQr);
       return;
     }
     if (parsed.isExpired()) {
-      setState(() {
-        _preview = null;
-        _apiError = null;
-        _parseError = l.embassyMobErrExpiredQr;
-      });
+      setState(() => _preview = null);
+      AppSnackBar.error(context, l.embassyMobErrExpiredQr);
       return;
     }
     setState(() {
       _scannerOpen = false;
-      _parseError = null;
-      _apiError = null;
       _preview = parsed;
       _manualController.text = parsed.toQrUri();
     });
@@ -83,27 +72,19 @@ class _NodeMobilePairScreenState extends State<NodeMobilePairScreen> {
     final payload = _preview;
     if (payload == null || _pairing) return;
     if (payload.isExpired()) {
-      setState(() {
-        _preview = null;
-        _parseError = context.l10n.embassyMobErrExpiredQr;
-      });
+      setState(() => _preview = null);
+      AppSnackBar.error(context, context.l10n.embassyMobErrExpiredQr);
       return;
     }
-    setState(() {
-      _pairing = true;
-      _apiError = null;
-      _parseError = null;
-    });
+    setState(() => _pairing = true);
     final name = _deviceNameController.text.trim();
     final err = await widget.controller.pairWithPayload(
       payload,
       deviceName: name.isEmpty ? null : name,
     );
     if (!mounted) return;
-    setState(() {
-      _pairing = false;
-      _apiError = err;
-    });
+    setState(() => _pairing = false);
+    if (err != null) showEmbassyError(context, err);
   }
 
   String? _bannerMessage(BuildContext context) {
@@ -147,14 +128,6 @@ class _NodeMobilePairScreenState extends State<NodeMobilePairScreen> {
             InlineNote(banner, tone: NoteTone.error),
             const Gap(AppSpacing.x12),
           ],
-          if (_apiError != null) ...[
-            EmbassyErrorNote(_apiError!),
-            const Gap(AppSpacing.x12),
-          ],
-          if (_parseError != null) ...[
-            InlineNote(_parseError!, tone: NoteTone.error),
-            const Gap(AppSpacing.x12),
-          ],
           if (preview != null)
             NodeMobilePairPreviewCard(
               payload: preview,
@@ -165,8 +138,6 @@ class _NodeMobilePairScreenState extends State<NodeMobilePairScreen> {
                 _manualController.clear();
                 _deviceNameController.clear();
                 _preview = null;
-                _apiError = null;
-                _parseError = null;
               }),
             )
           else ...[
@@ -180,11 +151,7 @@ class _NodeMobilePairScreenState extends State<NodeMobilePairScreen> {
                       : l.embassyMobScanQr,
                   icon:
                       _scannerOpen ? LineIconGlyph.close : LineIconGlyph.focus,
-                  onPressed: () => setState(() {
-                    _scannerOpen = !_scannerOpen;
-                    _parseError = null;
-                    _apiError = null;
-                  }),
+                  onPressed: () => setState(() => _scannerOpen = !_scannerOpen),
                 ),
               ],
             ),
@@ -204,9 +171,6 @@ class _NodeMobilePairScreenState extends State<NodeMobilePairScreen> {
               autocorrect: false,
               enableSuggestions: false,
               style: context.type.monoSmall,
-              onChanged: (_) {
-                if (_parseError != null) setState(() => _parseError = null);
-              },
               onSubmitted: _handleScannedOrPasted,
             ),
             const Gap(AppSpacing.x12),
