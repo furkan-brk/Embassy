@@ -1,6 +1,7 @@
-// The Delivery reader: one skeleton for received and sent items. The path a
-// message took comes first; where it broke, the explanation and the action sit
-// on that step. The report, the facts and the raw ids follow.
+// The Delivery reader: one skeleton for received and sent items. The report
+// comes first, then the checks a message passed; a check that needs someone
+// moves above the report with its explanation and action. Facts and raw ids
+// follow, all on the label – value grid of node_detail_row.dart.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +11,7 @@ import 'node_agreement_widgets.dart';
 import 'node_approval_widgets.dart';
 import 'node_delivery_widgets.dart';
 import 'node_design.dart';
+import 'node_detail_row.dart';
 import 'node_names.dart';
 import 'node_role_labels.dart';
 
@@ -36,43 +38,12 @@ class DeliveryStep {
 
 /// Vertical path of steps joined by a hairline.
 class DeliveryPath extends StatelessWidget {
-  const DeliveryPath({super.key, required this.steps, this.compact = false});
+  const DeliveryPath({super.key, required this.steps});
   final List<DeliveryStep> steps;
-  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final iconSize = compact ? _iconCompact : _icon;
-    final horizontal = compact && steps.length >= 2 && steps.length <= 4;
-    if (horizontal) {
-      final children = [
-        for (final step in steps)
-          if (step.child != null) step.child!,
-      ];
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (i, step) in steps.indexed) ...[
-                  if (i > 0) const Gap(AppSpacing.x12),
-                  Expanded(
-                    child: _stepCard(context, step, i, iconSize),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          for (final child in children) ...[
-            const Gap(AppSpacing.x16),
-            child,
-          ],
-        ],
-      );
-    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -81,22 +52,20 @@ class DeliveryPath extends StatelessWidget {
             children: [
               if (i < steps.length - 1)
                 Positioned(
-                  left: iconSize / 2 - 0.5,
-                  top: iconSize + AppSpacing.x4,
+                  left: _icon / 2 - 0.5,
+                  top: _icon + AppSpacing.x4,
                   bottom: AppSpacing.x4,
                   child: VerticalDivider(width: 1, color: c.border),
                 ),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _marker(c, step.state, iconSize),
-                  Gap(compact ? AppSpacing.x12 : AppSpacing.x16),
+                  _marker(c, step.state),
+                  const Gap(AppSpacing.x16),
                   Expanded(
                     child: Padding(
                       padding: EdgeInsets.only(
-                        bottom: i < steps.length - 1
-                            ? (compact ? AppSpacing.x10 : AppSpacing.x20)
-                            : 0,
+                        bottom: i < steps.length - 1 ? AppSpacing.x20 : 0,
                       ),
                       child: _body(context, step),
                     ),
@@ -110,105 +79,18 @@ class DeliveryPath extends StatelessWidget {
   }
 
   static const _icon = 22.0;
-  static const _iconCompact = 18.0;
 
-  static Color _color(AppColors c, DeliveryStepState state) => switch (state) {
-        DeliveryStepState.done => c.success,
-        DeliveryStepState.problem => c.error,
-        DeliveryStepState.waiting => c.textM,
-      };
-
-  Widget _marker(AppColors c, DeliveryStepState state, double size) =>
-      ExcludeSemantics(
-        child: LineIcon(
-          switch (state) {
-            DeliveryStepState.done => LineIconGlyph.checkCircle,
-            DeliveryStepState.problem => LineIconGlyph.alertCircle,
-            DeliveryStepState.waiting => LineIconGlyph.clock,
-          },
-          size: size,
-          color: _color(c, state),
-        ),
+  Widget _marker(AppColors c, DeliveryStepState state) => ExcludeSemantics(
+        child: LineIcon(_glyph(state), size: _icon, color: _color(c, state)),
       );
 
-  Widget _stepCard(
-    BuildContext context,
-    DeliveryStep step,
-    int index,
-    double iconSize,
-  ) {
+  Widget _body(BuildContext context, DeliveryStep step) {
     final c = context.colors;
     final titleStyle = context.type.body.copyWith(
       color: c.textH,
       fontWeight: FontWeight.w600,
     );
-    final detail = step.detail.isNotEmpty
-        ? step.detail
-        : step.tx.isNotEmpty
-            ? ''
-            : switch (step.state) {
-                DeliveryStepState.done => context.l10n.embassyJobStateCompleted,
-                DeliveryStepState.waiting =>
-                  context.l10n.embassyPeerTrustPending,
-                DeliveryStepState.problem =>
-                  context.l10n.embassyDeliveryPathIssue,
-              };
-    final detailStyle = context.type.small.copyWith(
-      color: step.state == DeliveryStepState.problem ? c.error : c.textM,
-    );
-    return Container(
-      key: ValueKey('delivery-step-card-$index'),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.x16,
-        vertical: AppSpacing.x14,
-      ),
-      decoration: BoxDecoration(
-        color: c.elevated,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: c.hairline),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.x2),
-                child: _marker(c, step.state, iconSize),
-              ),
-              const Gap(AppSpacing.x8),
-              Expanded(child: Text(step.title, style: titleStyle)),
-            ],
-          ),
-          if (detail.isNotEmpty || step.tx.isNotEmpty) ...[
-            const Gap(AppSpacing.x6),
-            Padding(
-              padding: const EdgeInsets.only(left: AppSpacing.x26),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (detail.isNotEmpty) Text(detail, style: detailStyle),
-                  if (step.tx.isNotEmpty) NodeAgreementTxLink(txHash: step.tx),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _body(
-    BuildContext context,
-    DeliveryStep step, {
-    bool includeChild = true,
-  }) {
-    final c = context.colors;
-    final titleStyle =
-        context.type.body.copyWith(color: c.textH, fontWeight: FontWeight.w600);
-    final detailStyle =
-        (compact ? context.type.small : context.type.body).copyWith(
+    final detailStyle = context.type.body.copyWith(
       color: step.state == DeliveryStepState.problem ? c.error : c.textM,
     );
     return Column(
@@ -221,12 +103,63 @@ class DeliveryPath extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: NodeAgreementTxLink(txHash: step.tx),
           ),
-        if (includeChild && step.child != null) ...[
-          Gap(compact ? AppSpacing.x8 : AppSpacing.x12),
-          step.child!,
-        ],
+        if (step.child != null) ...[const Gap(AppSpacing.x12), step.child!],
       ],
     );
+  }
+}
+
+Color _color(AppColors c, DeliveryStepState state) => switch (state) {
+      DeliveryStepState.done => c.success,
+      DeliveryStepState.problem => c.error,
+      DeliveryStepState.waiting => c.textM,
+    };
+
+LineIconGlyph _glyph(DeliveryStepState state) => switch (state) {
+      DeliveryStepState.done => LineIconGlyph.checkCircle,
+      DeliveryStepState.problem => LineIconGlyph.alertCircle,
+      DeliveryStepState.waiting => LineIconGlyph.clock,
+    };
+
+/// The same steps as rows of the reader's grid.
+class DeliveryChecks extends StatelessWidget {
+  const DeliveryChecks({super.key, required this.steps});
+  final List<DeliveryStep> steps;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final c = context.colors;
+    return NodeDetailRows([
+      for (final (i, step) in steps.indexed)
+        NodeDetailRow(
+          key: ValueKey('delivery-step-$i'),
+          icon: _glyph(step.state),
+          iconColor: _color(c, step.state),
+          label: step.title,
+          value: step.detail.isNotEmpty
+              ? step.detail
+              : switch (step.state) {
+                  DeliveryStepState.done => l.embassyJobStateCompleted,
+                  DeliveryStepState.waiting => l.embassyPeerTrustPending,
+                  DeliveryStepState.problem => l.embassyDeliveryPathIssue,
+                },
+          valueColor: step.state == DeliveryStepState.problem ? c.error : null,
+          trailing: step.tx.isEmpty || !NodeNames.of(context).hasExplorer
+              ? null
+              : NodeAgreementTxLink(txHash: step.tx),
+          // Without an explorer the whole hash is shown, on its own line.
+          below: step.tx.isNotEmpty && !NodeNames.of(context).hasExplorer
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    NodeAgreementTxLink(txHash: step.tx),
+                    if (step.child != null) step.child!,
+                  ],
+                )
+              : step.child,
+        ),
+    ]);
   }
 }
 
@@ -237,6 +170,7 @@ class DeliveryReader extends StatelessWidget {
     required this.steps,
     required this.facts,
     required this.technical,
+    this.checksLabel,
     this.notes = const [],
     this.report,
     this.backLabel,
@@ -246,8 +180,11 @@ class DeliveryReader extends StatelessWidget {
 
   final DeliveryItem item;
   final List<DeliveryStep> steps;
-  final List<(String, String)> facts;
+  final List<NodeDetailRow> facts;
   final DeliveryTechnical technical;
+
+  /// Heading of [steps]; "Verification" when null.
+  final String? checksLabel;
 
   /// Outcome of the last action on this item.
   final List<Widget> notes;
@@ -273,7 +210,16 @@ class DeliveryReader extends StatelessWidget {
     final pill = inbound == null
         ? NodeOutboxStatePill(item.outbound!)
         : NodeInboundStatePill(inbound);
-    final sectionGap = compact ? AppSpacing.x16 : AppSpacing.x28;
+    // Work to do, or a report nobody may read, puts the checks first; a clean
+    // record of checks follows the report.
+    final attention = inbound?.canDownload == false ||
+        steps.any((s) => s.state != DeliveryStepState.done || s.child != null);
+    final checks = ModuleSection(
+      label: checksLabel ?? context.l10n.embassyReaderVerification,
+      topGap: _sectionGap,
+      contentGap: 0,
+      child: DeliveryChecks(steps: steps),
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -310,61 +256,24 @@ class DeliveryReader extends StatelessWidget {
           Align(alignment: Alignment.centerLeft, child: pill),
         ],
         ...notes,
-        Gap(sectionGap),
-        DeliveryPath(steps: steps, compact: compact),
-        if (report != null) ...[Gap(sectionGap), report!],
-        Gap(sectionGap),
-        const HairlineRule(),
-        const Gap(AppSpacing.x16),
-        DeliveryFacts(facts, compact: compact),
-        Gap(compact ? AppSpacing.x12 : AppSpacing.x8),
+        if (attention) checks,
+        if (report != null) report!,
+        if (!attention) checks,
+        if (facts.isNotEmpty)
+          ModuleSection(
+            label: context.l10n.embassyReaderFacts,
+            topGap: _sectionGap,
+            contentGap: 0,
+            child: NodeDetailRows(facts),
+          ),
+        const Gap(AppSpacing.x8),
         DeliveryTechnicalDetails(technical),
       ],
     );
   }
 }
 
-/// Short facts side by side; two per row when narrow.
-class DeliveryFacts extends StatelessWidget {
-  const DeliveryFacts(this.facts, {super.key, this.compact = false});
-  final List<(String, String)> facts;
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, box) {
-          final room = box.maxWidth / MediaQuery.textScalerOf(context).scale(1);
-          final gap = compact ? AppSpacing.x24 : AppSpacing.x20;
-          final columns = AppBreakpoints.isMobile(room)
-              ? 2
-              : (room ~/ (compact ? 150 : 190)).clamp(2, compact ? 5 : 4);
-          final width = (box.maxWidth - gap * (columns - 1)) / columns;
-          return Wrap(
-            spacing: gap,
-            runSpacing: compact ? AppSpacing.x12 : AppSpacing.x16,
-            children: [
-              for (final (label, value) in facts)
-                SizedBox(
-                  width: width.floorToDouble(),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(label, style: context.type.small),
-                      const Gap(AppSpacing.x4),
-                      Text(
-                        value,
-                        style: context.type.body.copyWith(
-                          color: context.colors.textH,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          );
-        },
-      );
-}
+const _sectionGap = AppSpacing.x24;
 
 /// The raw values of a delivery, grouped the same way for received and sent
 /// items. Rows without a value are left out.
@@ -450,6 +359,7 @@ class _DeliveryTechnicalDetailsState extends State<DeliveryTechnicalDetails> {
           KeyValueList(
             adaptive: true,
             centered: true,
+            keyWidth: NodeDetailRow.labelWidth,
             rows: [
               for (final (label, value) in rows)
                 (label, _value(context, label, value, transactions)),
@@ -477,10 +387,8 @@ class _DeliveryTechnicalDetailsState extends State<DeliveryTechnicalDetails> {
                 ? NodeAgreementTxLink(txHash: value)
                 : Tooltip(
                     message: value,
-                    child: Text(
-                      shortAddress(value),
-                      style: context.type.monoSmall,
-                    ),
+                    child: Text(shortAddress(value),
+                        style: context.type.monoSmall),
                   ),
           ),
           const Gap(AppSpacing.x4),
@@ -503,7 +411,7 @@ class _DeliveryTechnicalDetailsState extends State<DeliveryTechnicalDetails> {
   }
 }
 
-/// The report itself: the page's one raised surface.
+/// The report itself, on the page's own edges.
 class DeliveryReport extends StatelessWidget {
   const DeliveryReport({
     super.key,
@@ -511,53 +419,39 @@ class DeliveryReport extends StatelessWidget {
     this.children = const [],
     this.content,
     this.pageSize = 40,
-    this.compact = false,
   });
   final List<Widget> actions;
 
-  /// Loading, error and Lore notes above the content.
+  /// Loading, error and access notes above the content.
   final List<Widget> children;
+
   final NodeInboundDownload? content;
   final int pageSize;
-  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final text = content?.formattedText;
     final format = content?.normalizedFormat ?? '';
-    return NodePanel(
-      padding: compact ? AppSpacing.x18 : AppSpacing.x20,
+    return ModuleSection(
+      label: context.l10n.embassyAppSignReport,
+      topGap: _sectionGap,
+      contentGap: 0,
+      trailing: actions.isEmpty
+          ? null
+          : Wrap(spacing: AppSpacing.x8, children: actions),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppSpacing.x8,
-            runSpacing: AppSpacing.x8,
-            children: [
-              Text(
-                context.l10n.embassyAppSignReport,
-                style: context.type.h3,
-              ),
-              Wrap(
-                spacing: AppSpacing.x8,
-                runSpacing: AppSpacing.x8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: actions,
-              ),
-            ],
-          ),
           ...children,
-          if (text != null && text.isNotEmpty) ...[
-            const Gap(AppSpacing.x12),
+          if (text != null && text.isNotEmpty)
             NodeReportView(
               content: text,
               format: format,
               pageSize: pageSize,
               framed: false,
+              readableNames: true,
+              onGrid: true,
             ),
-          ],
         ],
       ),
     );
@@ -647,16 +541,15 @@ class NodeOutboxDetail extends StatelessWidget {
             child: e.lastError.isEmpty ? null : _error(context, e),
           ),
       ],
+      checksLabel: l.embassyNodeNavDelivery,
       facts: [
-        if (message) (context.l10n.embassyAppRecipient, item.peer(context)),
+        // The recipient and the last activity are already under the title.
         if (e.agreementId.isNotEmpty)
-          (l.embassyAgrSignAgreement, shortAddress(e.agreementId)),
-        (context.l10n.embassyDeliveryPathAttempts, attempts),
-        if (item.date != null)
-          (
-            context.l10n.embassyDeliveryPathLastActivity,
-            deliveryTime(context, item.date, full: true),
+          NodeDetailRow(
+            label: l.embassyAgrSignAgreement,
+            value: shortAddress(e.agreementId),
           ),
+        NodeDetailRow(label: l.embassyDeliveryPathAttempts, value: attempts),
       ],
       technical: DeliveryTechnical(
         ids: [
@@ -747,13 +640,17 @@ List<DeliveryStep> inboundDeliverySteps(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (r.violations.isNotEmpty)
-                    KeyValueList(
-                      adaptive: true,
-                      rows: [
-                        for (final v in r.violations)
-                          (v.path, Text(_violationText(context, v.kind))),
-                      ],
-                    ),
+                    for (final v in r.violations)
+                      Wrap(
+                        spacing: AppSpacing.x8,
+                        children: [
+                          Text(v.path, style: context.type.monoSmall),
+                          Text(
+                            _violationText(context, v.kind),
+                            style: context.type.small,
+                          ),
+                        ],
+                      ),
                   if (decision != null) ...[
                     if (r.violations.isNotEmpty) const Gap(AppSpacing.x16),
                     decision,

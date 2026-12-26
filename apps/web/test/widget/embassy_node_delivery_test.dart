@@ -8,10 +8,12 @@
 // - Responsive zero-overflow checks at 360px TR, 768px TR, and 1440px EN.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
 import 'package:agent_tale_embassy_ui/view/widget/node/node_delivery_path.dart';
+import 'package:agent_tale_embassy_ui/view/widget/node/node_detail_row.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -139,6 +141,18 @@ class _FakeWallet implements NodeWallet {
 http.Response _j(Object o, [int status = 200]) =>
     http.Response(jsonEncode(o), status);
 
+/// The panel's own fonts: the test font is far wider and wraps every label.
+Future<void> _loadPanelFonts() async {
+  for (final name in ['Hanken', 'HankenExt', 'JetBrains']) {
+    final bytes = await File(
+      '../packages/agent_tale_embassy_ui/assets/fonts/$name.ttf',
+    ).readAsBytes();
+    await (FontLoader('packages/agent_tale_embassy_ui/$name')
+          ..addFont(Future.value(ByteData.view(bytes.buffer))))
+        .load();
+  }
+}
+
 Future<void> _frames(WidgetTester t) async {
   for (var i = 0; i < 10; i++) {
     await t.pump(const Duration(milliseconds: 60));
@@ -154,7 +168,9 @@ Future<({List<http.Request> requests, _FakeWallet wallet, NodeSession session})>
   Size size = const Size(1440, 1400),
   Locale locale = const Locale('en'),
   ThemeData? theme,
+  bool panelFonts = false,
 }) async {
+  if (panelFonts) await t.runAsync(_loadPanelFonts);
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
@@ -185,7 +201,11 @@ Future<({List<http.Request> requests, _FakeWallet wallet, NodeSession session})>
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
-        body: NodeScope(session: session, events: events, child: child),
+        body: NodeScope(
+          session: session,
+          events: events,
+          child: panelFonts ? NodeDesign(child: child) : child,
+        ),
       ),
     ),
   );
@@ -460,7 +480,7 @@ void main() {
     });
 
     testWidgets(
-      'Desktop split detail pane fits without vertical scroll and equal step card sizes',
+      'Desktop split detail pane fits without vertical scroll and equal check rows',
       (t) async {
         final pending = _inboundJson(
           status: 'disputed',
@@ -488,6 +508,7 @@ void main() {
           },
           size: const Size(1440, 960),
           locale: const Locale('tr'),
+          panelFonts: true,
         );
         final readerScroll =
             find.byKey(const ValueKey('reader-1-$_reportIdOk'));
@@ -501,18 +522,18 @@ void main() {
           0.0,
           reason: 'Delivery detail pane should fit cleanly without scroll',
         );
-        final c0 =
-            t.getRect(find.byKey(const ValueKey('delivery-step-card-0')));
-        final c1 =
-            t.getRect(find.byKey(const ValueKey('delivery-step-card-1')));
-        final c2 =
-            t.getRect(find.byKey(const ValueKey('delivery-step-card-2')));
+        final c0 = t.getRect(find.byKey(const ValueKey('delivery-step-0')));
+        final c1 = t.getRect(find.byKey(const ValueKey('delivery-step-1')));
+        final c2 = t.getRect(find.byKey(const ValueKey('delivery-step-2')));
         expect(c0.height, closeTo(c1.height, 0.5));
         expect(c1.height, closeTo(c2.height, 0.5));
-        expect(c0.top, closeTo(c1.top, 0.5));
-        expect(c1.top, closeTo(c2.top, 0.5));
-        expect(c0.width, closeTo(c1.width, 1));
-        expect(c1.width, closeTo(c2.width, 1));
+        expect(c0.left, c1.left);
+        expect(c1.left, c2.left);
+        expect(c0.right, c1.right);
+        expect(c1.top, greaterThanOrEqualTo(c0.bottom));
+        expect(c2.top, greaterThanOrEqualTo(c1.bottom));
+        // Something is still open, so the checks come before the report.
+        expect(c2.bottom, lessThan(t.getTopLeft(find.text('RAPOR')).dy));
         expect(find.text('Teknik ayrıntıları göster'), findsOneWidget);
       },
     );
@@ -796,7 +817,7 @@ void main() {
       expect(find.text('On-chain record verified'), findsOneWidget);
       expect(find.text('Schema valid'), findsOneWidget);
       expect(find.textContaining('Receipt confirmed'), findsOneWidget);
-      expect(find.textContaining('Data stays on this node'), findsOneWidget);
+      expect(find.text('Data stays on this node.'), findsOneWidget);
 
       expect(savedName, isNull);
       expect(find.byType(NodeReportView), findsOneWidget);
@@ -806,7 +827,7 @@ void main() {
         isFalse,
       );
       // Download verified report
-      await t.tap(find.widgetWithText(PrimaryButton, 'Download report'));
+      await t.tap(find.widgetWithText(SecondaryButton, 'Download report'));
       await _frames(t);
       expect(savedName, 'embassy-report-cd00000000000000.json');
       expect(savedMime, 'application/json;charset=utf-8');
@@ -814,6 +835,13 @@ void main() {
       expect(find.textContaining('Downloaded embassy-report-'), findsOneWidget);
 
       // Agreement Lore initially off → enable agreement Lore, then toggle report Lore ON & OFF
+      expect(find.text('Off for this agreement'), findsOneWidget);
+      expect(find.text('Add to Lore'), findsNothing);
+      // The Lore row sits under the report, not above it.
+      expect(
+        t.getTopLeft(find.text('Off for this agreement')).dy,
+        greaterThan(t.getBottomLeft(find.byType(NodeReportView)).dy),
+      );
       await t.ensureVisible(find.text('Enable local Lore for agreement'));
       await t.tap(find.text('Enable local Lore for agreement'));
       await _frames(t);
@@ -934,10 +962,13 @@ void main() {
               return _j({
                 'reportId': _reportIdOk,
                 'format': 'json',
-                'content': [
-                  {'sku': 'BEV-12', 'qty': 4},
-                  {'sku': 'BEV-13', 'qty': 7},
-                ],
+                'content': {
+                  'ozet': '54 birim',
+                  'satirlar': [
+                    {'sku': 'BEV-12', 'depo': 'TUZLA-01', 'depo_stogu': 4},
+                    {'sku': 'BEV-13', 'depo': 'BURSA-01', 'depo_stogu': 7},
+                  ],
+                },
               });
             }
             if (r.url.path == '/api/v1/inbound/$_reportIdOk') {
@@ -947,9 +978,47 @@ void main() {
           },
           size: size,
           locale: const Locale('tr'),
+          panelFonts: true,
         );
         expect(find.byType(NodeReportTable), findsOneWidget);
         expect(find.text('BEV-13'), findsOneWidget);
+        expect(find.text('Depo stogu'), findsOneWidget);
+        expect(find.text('depo_stogu'), findsNothing);
+        // Sender and time are under the title, not repeated as facts.
+        final reader = t.widget<DeliveryReader>(find.byType(DeliveryReader));
+        expect(
+          reader.facts.map((f) => f.label),
+          ['Anlaşma', 'Biçim', 'Lore'],
+        );
+        // One grid: every section shares its edges and its value column.
+        final rows = find.byType(NodeDetailRow);
+        final edges = [
+          for (final e in rows.evaluate()) t.getRect(find.byWidget(e.widget)),
+          t.getRect(find.byType(NodeReportTable)),
+        ];
+        for (final rect in edges) {
+          expect(rect.left, closeTo(edges.first.left, 0.5));
+          expect(rect.right, closeTo(edges.first.right, 0.5));
+        }
+        if (size.width > 1000) {
+          double x(String text) => t.getTopLeft(find.text(text)).dx;
+          expect(x('54 birim'), closeTo(x('JSON'), 0.5));
+          expect(x('Zincir kaydı doğrulandı'), closeTo(x('JSON'), 0.5));
+          expect(x('TUZLA-01'), closeTo(x('JSON'), 0.5));
+          final heights = {
+            for (var i = 0; i < 4; i++)
+              t
+                  .getSize(find.byKey(ValueKey('delivery-step-$i')))
+                  .height
+                  .round(),
+          };
+          expect(heights, hasLength(1));
+        }
+        // A clean record of checks follows the report.
+        expect(
+          t.getTopLeft(find.text('DOĞRULAMA')).dy,
+          greaterThan(t.getBottomLeft(find.byType(NodeReportTable)).dy),
+        );
         expect(find.text('Makbuz zincire yazıldı'), findsOneWidget);
         // Ids stay out of the way until asked for.
         expect(find.text(_reportIdOk), findsNothing);
@@ -1024,7 +1093,7 @@ void main() {
       expect(find.text('On-chain record verified'), findsOneWidget);
       expect(find.textContaining('Only an Officer'), findsOneWidget);
       expect(
-        find.widgetWithText(PrimaryButton, 'Download report'),
+        find.widgetWithText(SecondaryButton, 'Download report'),
         findsNothing,
       );
       expect(find.text('Add to Lore'), findsNothing);

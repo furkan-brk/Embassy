@@ -11,6 +11,7 @@ import '../../../service/node/node_api.dart';
 import '../../../service/node/node_api_approvals.dart';
 import '../../../service/node/node_session.dart';
 import 'node_design.dart';
+import 'node_detail_row.dart';
 import 'node_names.dart';
 import 'node_report_table.dart';
 import 'node_role_labels.dart';
@@ -62,10 +63,7 @@ class NodeApprovalRow extends StatelessWidget {
         if (r.format.isNotEmpty) r.format.toUpperCase(),
         nodeDateTime(context, stamp),
       ].join(' · '),
-      trailing: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: NodeRunStatePill(r),
-      ),
+      trailing: FittedBox(fit: BoxFit.scaleDown, child: NodeRunStatePill(r)),
       onTap: onTap,
     );
   }
@@ -225,10 +223,7 @@ class _NodePaginatedContentViewerState
                   border: Border.all(color: c.border),
                 )
               : null,
-          child: SelectableText(
-            slice.text,
-            style: context.type.monoSmall,
-          ),
+          child: SelectableText(slice.text, style: context.type.monoSmall),
         ),
       ],
     );
@@ -244,6 +239,7 @@ class NodeReportView extends StatelessWidget {
     this.pageSize = 40,
     this.framed = true,
     this.readableNames = false,
+    this.onGrid = false,
   });
   final String content;
   final String format;
@@ -252,6 +248,9 @@ class NodeReportView extends StatelessWidget {
 
   /// Shows field names through [reportFieldLabel].
   final bool readableNames;
+
+  /// Lines values and the table's second column up with [NodeDetailRow].
+  final bool onGrid;
 
   @override
   Widget build(BuildContext context) {
@@ -268,7 +267,16 @@ class NodeReportView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (report.facts.isNotEmpty)
+        if (report.facts.isNotEmpty && onGrid)
+          NodeDetailRows([
+            for (final (name, value) in report.facts)
+              NodeDetailRow(
+                label: readableNames ? reportFieldLabel(context, name) : name,
+                value: value,
+                selectable: true,
+              ),
+          ])
+        else if (report.facts.isNotEmpty)
           KeyValueList(
             adaptive: true,
             rows: [
@@ -285,6 +293,7 @@ class NodeReportView extends StatelessWidget {
             table,
             pageSize: pageSize,
             readableNames: readableNames,
+            secondColumnAt: onGrid ? NodeDetailRow.valueStart : null,
           ),
       ],
     );
