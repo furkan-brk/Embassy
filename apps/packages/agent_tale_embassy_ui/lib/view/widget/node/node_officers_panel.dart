@@ -1,7 +1,7 @@
-// Owner & Officer section of Settings (F-UI-20, ADR-K01, ADR-K02):
-// - Node status, Owner wallet, Monad Testnet one-click switch, Owner key backup note
-// - Pending Officer changes (Admin proposes -> awaiting_owner_sig -> Owner EIP-712 SetOfficer -> pending_chain -> OfficerSet active)
-// - Add / Remove Officer flows with Who / What / Which node pre-signature summary
+// Owner & Officer section of Settings (F-UI-20, ADR-K01, ADR-K02), top to bottom:
+// - Notes, only when something needs attention (frozen, unregistered, errors)
+// - Owner wallet, plus the Monad Testnet switch while the Owner's wallet is on another network
+// - One Officer list: pending changes first (Admin proposes -> awaiting_owner_sig -> Owner EIP-712 SetOfficer -> pending_chain -> OfficerSet active), then finalized Officers; adding opens a dialog
 // - Emergency Freeze Node (Owner-only double confirmation + FreezeNode EIP-712 signature)
 // - Live SSE refresh via NodeLiveRefresher on node.governance / health.alert
 import 'package:agent_tale_core/agent_tale_core.dart';
@@ -14,11 +14,12 @@ import '../../../service/node/node_api.dart';
 import '../../../service/node/node_api_officers.dart';
 import '../../../service/node/node_api_settings.dart';
 import '../../../service/node/node_event_stream.dart';
+import '../../../service/node/node_wallet.dart';
 import 'embassy_error_note.dart';
-import 'node_design.dart';
 import 'node_link_terms.dart';
 import 'node_officers_widgets.dart';
 import 'node_scope.dart';
+import 'node_settings_rows.dart';
 import 'sign_summary_sheet.dart';
 
 class NodeOfficersPanel extends StatefulWidget {
@@ -29,15 +30,15 @@ class NodeOfficersPanel extends StatefulWidget {
 }
 
 class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
-  final _walletInput = TextEditingController();
-
   NodeResult<NodeIdentitySummary>? _identity;
   NodeResult<NodeOfficersSnapshot>? _officers;
   int? _chainId;
   bool _loaded = false;
   bool _busy = false;
   bool _switchingNetwork = false;
-  String? _inputError;
+
+  /// Address kept for another try after the node refused the change.
+  String _retryWallet = '';
   NodeError? _actionError;
   String _freezeTxHash = '';
   NodeLiveRefresher? _live;
@@ -60,7 +61,6 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
   @override
   void dispose() {
     _live?.cancel();
-    _walletInput.dispose();
     super.dispose();
   }
 
@@ -108,24 +108,22 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
     }
   }
 
-  Future<void> _submitAddOfficer() async {
+  Future<void> _addOfficer() async {
     if (_busy || _frozen || !_canManageOfficers) return;
-    final raw = _walletInput.text.trim();
-    final issue = validateOfficerCandidate(
-      raw,
-      operatorAddr: _id?.operatorAddr ?? '',
-      existingOfficers: _finalized,
-      pendingProposals: _pending,
+    final wallet = await NodeAddOfficerDialog.show(
+      context,
+      isOwner: _isOwner,
+      initial: _retryWallet,
+      validate: (raw) => validateOfficerCandidate(
+        raw,
+        operatorAddr: _id?.operatorAddr ?? '',
+        existingOfficers: _finalized,
+        pendingProposals: _pending,
+      ),
     );
-    if (issue != null) {
-      setState(() => _inputError = officerValidationMessage(context, issue));
-      return;
-    }
-    setState(() => _inputError = null);
-    final ok = await _runOfficerChange(officer: raw, active: true);
-    if (ok && mounted) {
-      _walletInput.clear();
-    }
+    if (wallet == null || !mounted || _busy || _frozen) return;
+    await _runOfficerChange(officer: wallet, active: true);
+    if (mounted) _retryWallet = _actionError == null ? '' : wallet;
   }
 
   Future<bool> _runOfficerChange({
@@ -323,179 +321,129 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
     return _body(context);
   }
 
-  Widget _body(BuildContext context) => LayoutBuilder(
-        builder: (context, constraints) {
-          final l = context.l10n;
-          final c = context.colors;
-          final isNarrow = AppBreakpoints.isNarrow(constraints.maxWidth);
-          final id = _id;
-          final statusLabel = _frozen
-              ? l.embassyOfficersStatusFrozen
-              : (id?.registered == true
-                  ? l.embassyOfficersStatusActive
-                  : l.embassyOfficersStatusUnregistered);
-          final statusColor = _frozen
-              ? c.error
-              : (id?.registered == true ? c.success : c.warning);
-
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (_frozen)
-                InlineNote(
-                  l.embassyOfficersFreezeActiveBanner,
-                  tone: NoteTone.error,
-                ),
-              if (_freezeTxHash.isNotEmpty && !_frozen)
-                InlineNote(
-                  l.embassyOfficersFreezePendingNote(_freezeTxHash),
-                  tone: NoteTone.warn,
-                ),
-              if (_actionError != null) EmbassyErrorNote(_actionError!),
-              FormSection(
-                label: embassyText(context, 'Sahip', 'Owner'),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Wrap(
-                      spacing: AppSpacing.x8,
-                      runSpacing: AppSpacing.x6,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        if (id != null && id.displayName.isNotEmpty)
-                          Text(id.displayName, style: context.type.h3),
-                        NodeStatusLabel(
-                          label: statusLabel,
-                          color: statusColor,
-                          icon: _frozen
-                              ? LineIconGlyph.alertCircle
-                              : LineIconGlyph.checkCircle,
-                        ),
-                      ],
-                    ),
-                    const Gap(AppSpacing.x12),
-                    KeyValueList(
-                      adaptive: true,
-                      keyWidth: isNarrow ? 110 : 160,
-                      rows: [
-                        if (id != null && id.ownerAddr.isNotEmpty)
-                          (
-                            l.embassySetupOwner,
-                            SelectableText(
-                              id.ownerAddr,
-                              style: context.type.monoSmall,
-                            ),
-                          ),
-                      ],
-                    ),
-                    const Gap(AppSpacing.x12),
-                    NodeMonadNetworkRow(
-                      chainId: _chainId,
-                      busy: _switchingNetwork,
-                      onAddMonad: _addMonadNetwork,
-                      isNarrow: isNarrow,
-                    ),
-                    const Gap(AppSpacing.x8),
-                    InlineNote(
-                      l.embassyOfficersOwnerBackupNote,
-                      tone: NoteTone.info,
-                    ),
-                  ],
-                ),
-              ),
-              FormSection(
-                label: embassyText(context, 'Yetkililer', 'Officers'),
-                description: l.embassySettingsOfficersDesc,
-                child: _finalizedOfficersBody(context),
-              ),
-              FormSection(
-                label: l.embassyOfficersPendingSection,
-                description: l.embassyOfficersPendingDesc,
-                child: _pending.isEmpty
-                    ? ModuleStateView(
-                        kind: ModuleStateKind.empty,
-                        eyebrow: '',
-                        message: l.embassyOfficersPendingEmpty,
-                        showMark: false,
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (final p in _pending)
-                            NodeOfficerPendingRow(
-                              proposal: p,
-                              isOwner: _isOwner,
-                              ownerAddr: id?.ownerAddr ?? '',
-                              busy: _busy,
-                              frozen: _frozen,
-                              onOwnerSign: () => _runOfficerChange(
-                                officer: p.officer,
-                                active: p.active,
-                              ),
-                              onCancel: () => _cancelProposal(p),
-                            ),
-                        ],
-                      ),
-              ),
-              if (_canManageOfficers)
-                FormSection(
-                  label: l.embassyOfficersAddSection,
-                  description: _isOwner
-                      ? l.embassyOfficersAddDescOwner
-                      : l.embassyOfficersAddDescOperator,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      AppTextField(
-                        controller: _walletInput,
-                        label: l.embassyOfficersWalletLabel,
-                        hint: l.embassyOfficersWalletHint,
-                        errorText: _inputError,
-                        enabled: !_busy && !_frozen,
-                        autocorrect: false,
-                        enableSuggestions: false,
-                        style: context.type.monoSmall,
-                        onChanged: (_) => setState(() => _inputError = null),
-                      ),
-                      const Gap(AppSpacing.x12),
-                      PrimaryButton(
-                        label: _isOwner
-                            ? l.embassyOfficersGrantAddCta
-                            : l.embassyOfficersProposeAddCta,
-                        icon: _isOwner ? LineIconGlyph.key : LineIconGlyph.plus,
-                        isLoading: _busy,
-                        onPressed: _busy || _frozen ? null : _submitAddOfficer,
-                      ),
-                    ],
+  Widget _body(BuildContext context) {
+    final l = context.l10n;
+    final id = _id;
+    final notes = <Widget>[
+      if (_frozen)
+        InlineNote(l.embassyOfficersFreezeActiveBanner, tone: NoteTone.error)
+      else ...[
+        if (id != null && !id.registered)
+          InlineNote(l.embassyOfficersStatusUnregistered, tone: NoteTone.warn),
+        if (_freezeTxHash.isNotEmpty)
+          InlineNote(
+            l.embassyOfficersFreezePendingNote(_freezeTxHash),
+            tone: NoteTone.warn,
+          ),
+      ],
+      if (_actionError != null) EmbassyErrorNote(_actionError!),
+    ];
+    final wrongNetwork =
+        _isOwner && _chainId != null && _chainId != kMonadTestnetChainId;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final note in notes) ...[note, const Gap(AppSpacing.x16)],
+        NodeSettingGroup(
+          children: [
+            if (id != null && id.ownerAddr.isNotEmpty)
+              NodeSettingRow(
+                label: l.embassySetupOwner,
+                description: l.embassyOfficersOwnerBackupNote,
+                control: SelectableText(
+                  id.ownerAddr,
+                  style: context.type.monoSmall.copyWith(
+                    color: context.colors.textH,
                   ),
                 ),
-              FormSection(
-                label: l.embassyOfficersFreezeSection,
-                description: l.embassyOfficersFreezeDesc,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (!_isOwner)
-                      InlineNote(
-                        l.embassyOfficersFreezeOperatorNote,
-                        tone: NoteTone.info,
-                      )
-                    else
-                      DestructiveButton(
-                        label: l.embassyOfficersFreezeCta,
-                        icon: LineIconGlyph.shieldAlert,
-                        isLoading: _busy,
-                        onPressed: _busy || _frozen ? null : _freezeNode,
-                      ),
-                  ],
+              ),
+            if (wrongNetwork)
+              NodeSettingRow(
+                label: l.embassyNetworkMonadTitle,
+                description: l.embassyNetworkMonadSwitchHint,
+                inline: true,
+                stackBelow: AppBreakpoints.mobile,
+                control: SecondaryButton(
+                  label: l.embassySignAddMonadCta,
+                  size: AppButtonSize.compact,
+                  isLoading: _switchingNetwork,
+                  onPressed: _switchingNetwork ? null : _addMonadNetwork,
                 ),
               ),
+          ],
+        ),
+        const Gap(AppSpacing.x36),
+        _officersHeader(context),
+        const Gap(AppSpacing.x12),
+        _officersList(context),
+        if (!_frozen) ...[
+          const Gap(AppSpacing.x36),
+          NodeSettingGroup(
+            children: [
+              NodeSettingRow(
+                label: l.embassyOfficersFreezeSection,
+                description: _isOwner
+                    ? l.embassyOfficersFreezeDesc
+                    : l.embassyOfficersFreezeOperatorNote,
+                inline: true,
+                stackBelow: AppBreakpoints.mobile,
+                control: _isOwner
+                    ? SecondaryButton(
+                        label: l.embassyOfficersFreezeCta,
+                        icon: LineIconGlyph.shieldAlert,
+                        color: context.colors.error,
+                        onPressed: _busy ? null : _freezeNode,
+                      )
+                    : const SizedBox.shrink(),
+              ),
             ],
-          );
-        },
-      );
+          ),
+        ],
+      ],
+    );
+  }
 
-  Widget _finalizedOfficersBody(BuildContext context) {
+  Widget _officersHeader(BuildContext context) {
+    final l = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Wraps, so large text on a phone moves the button to its own line.
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AppSpacing.x16,
+          runSpacing: AppSpacing.x8,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                embassyText(context, 'Yetkililer', 'Officers'),
+                style: context.type.body.copyWith(
+                  color: context.colors.textH,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            if (_canManageOfficers && !_frozen)
+              SecondaryButton(
+                label: _isOwner
+                    ? l.embassyOfficersActionGrant
+                    : l.embassyOfficersProposeAddCta,
+                icon: LineIconGlyph.plus,
+                size: AppButtonSize.compact,
+                isLoading: _busy,
+                onPressed: _busy ? null : _addOfficer,
+              ),
+          ],
+        ),
+        const Gap(AppSpacing.x4),
+        Text(l.embassySettingsOfficersDesc, style: context.type.small),
+      ],
+    );
+  }
+
+  Widget _officersList(BuildContext context) {
     final l = context.l10n;
     final res = _officers;
     if (res == null) {
@@ -523,17 +471,21 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
       }
       return EmbassyErrorNote(res.error!, onRetry: _loadAll);
     }
-    if (_finalized.isEmpty) {
-      return ModuleStateView(
-        kind: ModuleStateKind.empty,
-        eyebrow: l.embassySettingsSectionOfficers,
-        message: l.embassySettingsOfficersEmpty,
-        showMark: false,
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return NodeSettingGroup(
       children: [
+        for (final p in _pending)
+          NodeOfficerPendingRow(
+            proposal: p,
+            isOwner: _isOwner,
+            ownerAddr: _id?.ownerAddr ?? '',
+            busy: _busy,
+            frozen: _frozen,
+            onOwnerSign: () => _runOfficerChange(
+              officer: p.officer,
+              active: p.active,
+            ),
+            onCancel: () => _cancelProposal(p),
+          ),
         for (final entry in _finalized)
           NodeOfficerFinalizedRow(
             officer: entry,
@@ -542,6 +494,14 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
             busy: _busy,
             onRemove: () =>
                 _runOfficerChange(officer: entry.wallet, active: false),
+          ),
+        if (_finalized.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.x16),
+            child: Text(
+              l.embassySettingsOfficersEmpty,
+              style: context.type.body.copyWith(color: context.colors.textM),
+            ),
           ),
       ],
     );

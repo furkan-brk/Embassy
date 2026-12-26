@@ -10,6 +10,7 @@ class NodeSidebarFoot extends StatelessWidget {
     super.key,
     required this.address,
     required this.roles,
+    required this.rolesShort,
     required this.collapsed,
     required this.profileSelected,
     required this.settingsSelected,
@@ -22,6 +23,9 @@ class NodeSidebarFoot extends StatelessWidget {
 
   /// The wallet's roles, already in the reader's language.
   final String roles;
+
+  /// One line that always fits: the first role and how many more there are.
+  final String rolesShort;
   final bool collapsed;
   final bool profileSelected;
   final bool settingsSelected;
@@ -80,21 +84,29 @@ class NodeSidebarFoot extends StatelessWidget {
     final c = context.colors;
     final l = context.l10n;
     final name = shortAddress(address);
+    // Same icon and columns as the menu entries and the collapse row.
+    final icon = LineIcon(
+      LineIconGlyph.user,
+      size: 18,
+      color: profileSelected ? c.shellAccent : c.onShellMuted,
+    );
     return ShellControl(
       semanticLabel: '${l.embassyNodeAccount}, $name, $roles',
-      tooltip: collapsed ? '$name\n$roles' : null,
+      tooltip: collapsed
+          ? '$name\n$roles'
+          : (roles == rolesShort ? null : roles),
       selected: profileSelected,
       onTap: onProfile,
       builder: (context, s) => _box(
         context,
         lit: s.lit || profileSelected,
-        padding: collapsed ? 0 : AppSpacing.x8,
+        padding: collapsed ? 0 : AppSpacing.x12,
         child: collapsed
-            ? Center(heightFactor: 1, child: _avatar(c))
+            ? Center(heightFactor: 1, child: icon)
             : Row(
                 children: [
-                  _avatar(c),
-                  const Gap(AppSpacing.x10),
+                  icon,
+                  const Gap(AppSpacing.x12),
                   Expanded(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -110,10 +122,10 @@ class NodeSidebarFoot extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          roles,
+                          rolesShort,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: context.type.monoSmall
+                          style: context.type.small
                               .copyWith(color: c.onShellMuted),
                         ),
                       ],
@@ -124,18 +136,6 @@ class NodeSidebarFoot extends StatelessWidget {
       ),
     );
   }
-
-  Widget _avatar(AppColors c) => Container(
-        width: AppSpacing.x32,
-        height: AppSpacing.x32,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: c.shellRaised,
-          shape: BoxShape.circle,
-          border: Border.all(color: c.shellHairline),
-        ),
-        child: LineIcon(LineIconGlyph.user, size: 16, color: c.shellAccent),
-      );
 
   Widget _collapse(BuildContext context) {
     final c = context.colors;
