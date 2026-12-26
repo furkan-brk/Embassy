@@ -170,12 +170,16 @@ class NodeReportTable extends StatefulWidget {
     super.key,
     this.pageSize = 40,
     this.readableNames = false,
+    this.secondColumnAt,
   });
   final ReportTable table;
   final int pageSize;
 
   /// Shows column names through [reportFieldLabel].
   final bool readableNames;
+
+  /// Where the second column's text starts, when every column has room.
+  final double? secondColumnAt;
 
   @override
   State<NodeReportTable> createState() => _NodeReportTableState();
@@ -195,6 +199,17 @@ class _NodeReportTableState extends State<NodeReportTable> {
   void dispose() {
     _scroll.dispose();
     super.dispose();
+  }
+
+  /// Room a column needs before the first one may be widened.
+  static const _columnRoom = 104.0;
+
+  double? _firstColumn(BuildContext context, double width) {
+    final at = widget.secondColumnAt;
+    if (at == null) return null;
+    final others = widget.table.columns.length - 1;
+    final room = MediaQuery.textScalerOf(context).scale(_columnRoom) * others;
+    return width - at < room ? null : at - AppSpacing.x12;
   }
 
   @override
@@ -226,46 +241,57 @@ class _NodeReportTableState extends State<NodeReportTable> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         LayoutBuilder(
-          builder: (context, box) => Scrollbar(
-            controller: _scroll,
-            child: SingleChildScrollView(
+          builder: (context, box) {
+            final first = _firstColumn(context, box.maxWidth);
+            return Scrollbar(
               controller: _scroll,
-              scrollDirection: Axis.horizontal,
-              child: SelectionArea(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minWidth: box.maxWidth),
-                  child: Table(
-                    defaultColumnWidth: const IntrinsicColumnWidth(flex: 1),
-                    defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-                    border: TableBorder(
-                      horizontalInside: BorderSide(color: c.hairline),
-                    ),
-                    children: [
-                      TableRow(
-                        children: [
-                          for (final (i, name) in table.columns.indexed)
-                            cell(
-                              widget.readableNames
-                                  ? reportFieldLabel(context, name)
-                                  : name,
-                              i,
-                              context.type.small,
-                            ),
-                        ],
+              child: SingleChildScrollView(
+                controller: _scroll,
+                scrollDirection: Axis.horizontal,
+                child: SelectionArea(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minWidth: box.maxWidth),
+                    child: Table(
+                      defaultColumnWidth: const IntrinsicColumnWidth(flex: 1),
+                      columnWidths: {
+                        if (first != null)
+                          0: MaxColumnWidth(
+                            FixedColumnWidth(first),
+                            const IntrinsicColumnWidth(),
+                          ),
+                      },
+                      defaultVerticalAlignment:
+                          TableCellVerticalAlignment.middle,
+                      border: TableBorder(
+                        horizontalInside: BorderSide(color: c.hairline),
                       ),
-                      for (final row in rows)
+                      children: [
                         TableRow(
                           children: [
-                            for (final (i, value) in row.indexed)
-                              cell(value, i, context.type.body),
+                            for (final (i, name) in table.columns.indexed)
+                              cell(
+                                widget.readableNames
+                                    ? reportFieldLabel(context, name)
+                                    : name,
+                                i,
+                                context.type.small,
+                              ),
                           ],
                         ),
-                    ],
+                        for (final row in rows)
+                          TableRow(
+                            children: [
+                              for (final (i, value) in row.indexed)
+                                cell(value, i, context.type.body),
+                            ],
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
+            );
+          },
         ),
         if (table.rows.length > _shown)
           Align(

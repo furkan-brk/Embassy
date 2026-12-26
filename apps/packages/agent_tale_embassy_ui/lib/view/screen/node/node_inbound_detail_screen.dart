@@ -13,18 +13,15 @@ import '../../../service/node/node_api_fed.dart';
 import '../../../service/node/node_event_stream.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_delivery_path.dart';
+import '../../widget/node/node_detail_row.dart';
 import '../../widget/node/node_delivery_widgets.dart';
 import '../../widget/node/node_design.dart';
 import '../../widget/node/node_feedback.dart';
-import '../../widget/node/node_names.dart';
 import '../../widget/node/node_role_labels.dart';
 import '../../widget/node/node_scope.dart';
 
 typedef NodeFileSaver = void Function(
-  String filename,
-  String content,
-  String mimeType,
-);
+    String filename, String content, String mimeType);
 
 class NodeInboundDetailScreen extends StatefulWidget {
   const NodeInboundDetailScreen({
@@ -333,21 +330,17 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
         ),
         report: _reportPanel(context, r, isOfficer),
         facts: [
-          if (r.sender.isNotEmpty)
-            (l.embassyInbSenderLabel, NodeNames.of(context).peer(r.sender)),
+          // Who sent it and when is already under the title.
           if (r.agreementId.isNotEmpty)
-            (l.embassyAgrSignAgreement, shortAddress(r.agreementId)),
-          (l.embassyAppFormatLabel, r.format.toUpperCase()),
-          if (r.receivedAt != null)
-            (
-              l.embassyInbReceivedAtLabel,
-              deliveryTime(context, r.receivedAt, full: true),
+            NodeDetailRow(
+              label: l.embassyAgrSignAgreement,
+              value: shortAddress(r.agreementId),
             ),
-          if (r.canToggleLore)
-            (
-              context.l10n.navLore,
-              r.inLore ? l.embassyInbBadgeInLore : l.embassyInbBadgeNotInLore,
-            ),
+          NodeDetailRow(
+            label: l.embassyAppFormatLabel,
+            value: r.format.toUpperCase(),
+          ),
+          if (r.canToggleLore) _loreRow(context, r, isOfficer),
         ],
         technical: DeliveryTechnical(
           ids: [
@@ -376,16 +369,8 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
     final l = context.l10n;
     final c = context.colors;
     final (label, color, icon) = switch (r.hashesMatch) {
-      true => (
-          l.embassyTechHashesMatch,
-          c.success,
-          LineIconGlyph.checkCircle,
-        ),
-      false => (
-          l.embassyTechHashesDiffer,
-          c.error,
-          LineIconGlyph.alertCircle,
-        ),
+      true => (l.embassyTechHashesMatch, c.success, LineIconGlyph.checkCircle),
+      false => (l.embassyTechHashesDiffer, c.error, LineIconGlyph.alertCircle),
       null => (l.embassyInbBadgeHashPending, c.textM, LineIconGlyph.clock),
     };
     return NodeStatusLabel(label: label, color: color, icon: icon);
@@ -403,49 +388,26 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
           child: Text(text, style: context.type.small),
         );
     if (!isOfficer) {
-      return DeliveryReport(
-        compact: widget.embedded,
-        children: [small(l.embassyInbDownloadOfficerOnly)],
-      );
+      return DeliveryReport(children: [small(l.embassyInbDownloadOfficerOnly)]);
     }
     if (!r.canDownload) {
       return DeliveryReport(
-        compact: widget.embedded,
         children: [small(l.embassyInbDownloadVerifiedOnly)],
       );
     }
-    // Lore must be allowed on the agreement before a report can be added.
-    final loreOff = _agreementLoreEnabled == false && !r.inLore;
     return DeliveryReport(
-      compact: widget.embedded,
       pageSize: widget.contentPageSize,
       content: _content,
       actions: [
-        if (!loreOff)
-          TextLinkButton(
-            label: r.inLore
-                ? context.l10n.embassyInboundDetailRemoveFromLore
-                : context.l10n.embassyInboundDetailAddToLore,
-            onPressed: _togglingLore ? null : () => _toggleLore(!r.inLore),
-          ),
-        PrimaryButton(
+        SecondaryButton(
           label: l.embassyInbDownloadCta,
+          size: AppButtonSize.compact,
           icon: LineIconGlyph.download,
           isLoading: _downloading,
           onPressed: _downloading ? null : _download,
         ),
       ],
       children: [
-        small(l.embassyInbLoreDataStaysNote),
-        if (loreOff) small(l.embassyInbLoreAgreementDisabled),
-        if (loreOff && r.agreementId.isNotEmpty)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextLinkButton(
-              label: l.embassyInbLoreEnableAgreementCta,
-              onPressed: _enablingAgreementLore ? null : _enableAgreementLore,
-            ),
-          ),
         if (_previewing)
           const Padding(
             padding: EdgeInsets.only(top: AppSpacing.x16),
@@ -454,6 +416,47 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
         if (_previewError != null)
           EmbassyErrorNote(_previewError!, onRetry: _preview),
       ],
+    );
+  }
+
+  /// Whether the report is searchable on this node, and the one action for it.
+  NodeDetailRow _loreRow(
+    BuildContext context,
+    NodeInboundReport r,
+    bool isOfficer,
+  ) {
+    final l = context.l10n;
+    // Lore must be allowed on the agreement before a report can be added.
+    final off = _agreementLoreEnabled == false && !r.inLore;
+    final (label, busy, action) = off
+        ? (
+            l.embassyInbLoreEnableAgreementCta,
+            _enablingAgreementLore,
+            _enableAgreementLore,
+          )
+        : (
+            r.inLore
+                ? l.embassyInboundDetailRemoveFromLore
+                : l.embassyInboundDetailAddToLore,
+            _togglingLore,
+            () => _toggleLore(!r.inLore),
+          );
+    return NodeDetailRow(
+      label: l.navLore,
+      value: off
+          ? l.embassyInbLoreOffForAgreement
+          : r.inLore
+              ? l.embassyInbBadgeInLore
+              : l.embassyInbBadgeNotInLore,
+      note: l.embassyInbLoreStaysHere,
+      action: !isOfficer || (off && r.agreementId.isEmpty)
+          ? null
+          : TextLinkButton(
+              flush: true,
+              label: label,
+              isLoading: busy,
+              onPressed: busy ? null : action,
+            ),
     );
   }
 
