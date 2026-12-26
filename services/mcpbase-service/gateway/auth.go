@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"net/http"
 	"strconv"
@@ -523,6 +524,9 @@ func (g *WalletAuthGuard) HandleVerify(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// refreshRoleTimeout bounds the chain lookup during a session refresh.
+const refreshRoleTimeout = 5 * time.Second
+
 // HandleRefresh serves POST /api/v1/auth/refresh (Plan §6.1).
 // Issues a new 30-minute access token provided the current token is valid and
 // the 8-hour maximum refresh ceiling since initial login (orig_iat) has not
@@ -562,15 +566,18 @@ func (g *WalletAuthGuard) HandleRefresh(w http.ResponseWriter, r *http.Request) 
 
 	// Roles can change on chain during a session (an Officer added or removed),
 	// so a wallet session takes its role again. A paired device keeps the role
-	// it was paired with; its own revocation check ran above.
+	// it was paired with; its own revocation check ran above. When the chain
+	// does not answer (public RPCs rate-limit), the session keeps its role:
+	// signing people out would not make the node safer, because the contract
+	// checks every Officer signature itself.
 	role := claims.Role
 	if g.roleResolver != nil && claims.DeviceID == "" {
-		resolved, err := g.roleResolver(r.Context(), claims.Wallet)
+		ctx, cancel := context.WithTimeout(r.Context(), refreshRoleTimeout)
+		resolved, err := g.roleResolver(ctx, claims.Wallet)
+		cancel()
 		if err != nil {
-			WriteCatalogError(w, r, ErrCodeInternal)
-			return
-		}
-		if role = strings.TrimSpace(resolved); role == "" {
+			slog.Warn("session refresh kept the old role: role lookup failed", "error", err)
+		} else if role = strings.TrimSpace(resolved); role == "" {
 			g.emitAudit(r, claims.Wallet, AuditEventLoginDenied, map[string]string{
 				"reason": ErrCodeRoleMissing,
 			})

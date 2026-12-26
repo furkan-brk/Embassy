@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/ecdsa"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -361,10 +362,11 @@ func TestAuthBruteForce_5FailuresIn10MinLocksFor15Min(t *testing.T) {
 // new login, and a wallet that lost every role cannot extend its session.
 func TestAuthRefreshResolvesRoleAgain(t *testing.T) {
 	role := "owner,operator"
+	var lookupErr error
 	guard := NewWalletAuthGuard(WalletAuthConfig{
 		NodeAddr:       testNodeAddr,
 		SecretProvider: func() ([]byte, error) { return []byte("keyring-vault-hmac-jwt-secret-01"), nil },
-		RoleResolver:   func(context.Context, string) (string, error) { return role, nil },
+		RoleResolver:   func(context.Context, string) (string, error) { return role, lookupErr },
 	})
 	mux := http.NewServeMux()
 	guard.RegisterRoutes(mux, "/api/v1")
@@ -396,7 +398,19 @@ func TestAuthRefreshResolvesRoleAgain(t *testing.T) {
 		t.Fatalf("refreshed role = %+v (err %v), want %q", claims, err, role)
 	}
 
-	role = ""
+	// A chain that does not answer must not sign anyone out.
+	want := role
+	role, lookupErr = "", errors.New("429 Too Many Requests")
+	if rec := refresh(out.Token); rec.Code != http.StatusOK {
+		t.Fatalf("refresh without chain status = %d, want 200", rec.Code)
+	} else if err := json.NewDecoder(rec.Body).Decode(&out); err != nil {
+		t.Fatal(err)
+	}
+	if claims, err := guard.ValidateJWT(out.Token); err != nil || claims.Role != want {
+		t.Fatalf("role after a failed lookup = %+v (err %v), want %q", claims, err, want)
+	}
+
+	lookupErr = nil
 	if rec := refresh(out.Token); rec.Code == http.StatusOK {
 		t.Fatal("a wallet without any role extended its session")
 	}
