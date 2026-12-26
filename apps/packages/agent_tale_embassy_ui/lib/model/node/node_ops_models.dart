@@ -540,6 +540,7 @@ class NodeToolTest {
     this.masked = 0,
     this.preview = '',
     this.error = '',
+    this.invalidArgs = const [],
   });
   final bool ok;
   final bool called;
@@ -550,6 +551,9 @@ class NodeToolTest {
   final int masked;
   final String preview;
   final String error;
+
+  /// Where the arguments break the tool's schema; the service was not called.
+  final List<({String name, String kind})> invalidArgs;
 
   factory NodeToolTest.fromJson(Map<String, dynamic> j) {
     int n(String k) => (j[k] as num?)?.toInt() ?? 0;
@@ -570,6 +574,14 @@ class NodeToolTest {
           ? j['preview'] as String
           : '${j['preview'] ?? ''}',
       error: _s(j, 'error'),
+      invalidArgs: [
+        for (final a in (j['invalid_args'] as List?) ?? const [])
+          if (a is Map)
+            (
+              name: '${a['path'] ?? ''}'.replaceFirst(RegExp(r'^\$\.?'), ''),
+              kind: '${a['kind'] ?? ''}',
+            ),
+      ],
     );
   }
 }

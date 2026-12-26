@@ -42,6 +42,16 @@ Panel deneme isteğine `background: true` ekler. Düğüm, çalıştırma kaydı
 
 `DELETE /api/v1/assignments/{id}` yalnız yerel görevi siler (Operatör). Süren çalıştırma veya onay bekleyen rapor varsa 409 döner. Olay `AGENT_UNBOUND`. Denemesi hiç geçmemiş görev varken aynı anlaşma yeniden bağlanırsa eski görevin yerine geçer; o sırada denemesi sürüyorsa 409 döner. Silinen görevin numarası, raporu durduğu sürece yeniden kullanılmaz.
 
+## Araç testi penceresi
+
+Araçlar sayfasındaki "Test et" `showNodeToolTestDialog` ile her genişlikte
+pencere açar. Alanlar `input_schema`dan üretilir. Servisler tanımadıkları
+parametreyi çoğu zaman yok saydığı için bilinmeyen adlar istemcide durdurulur
+(`unknownToolArgs`; `additionalProperties` açıksa durdurulmaz). Düğüm en çok
+2 KB maskeli önizleme döndürür. `ToolPreview` kesilen JSON'da son tam kayda
+kadar okur, yarım kalan kaydı göstermez. `called: false` ve `invalid_args`,
+servisin hiç çağrılmadığı anlamına gelir.
+
 ## Düğüm ayarları
 
 `/settings` ve `/embassy/settings` aynı ekranı açar. `tab` değeri `model`, `data`, `notifications`, `identity`, `roles` veya `devices` olabilir. Dar alanda parametresiz adres bölüm listesini, geniş alanda dil modelini açar. Yetkiler bölümü (`?tab=roles`) sırayla Sahip cüzdanını, tek listede bekleyen değişiklikleri ve Yetkilileri, en altta düğüm dondurmayı gösterir; Yetkili ekleme pencerede açılır.

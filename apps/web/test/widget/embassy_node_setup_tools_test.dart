@@ -518,6 +518,14 @@ void main() {
       expect(gets(), hasLength(1));
     });
 
+    testWidgets('Test opens the dialog on a wide screen too', (t) async {
+      await open(t, [tool('a')]);
+      await t.tap(find.text('Test'));
+      await t.pumpAndSettle();
+      expect(find.byType(NodeModalDialog), findsOneWidget);
+      expect(find.byType(NodeToolTestForm), findsOneWidget);
+    });
+
     testWidgets('a failed save goes back, says so and reloads', (t) async {
       await open(t, [tool('a')]);
       await tapSwitch(t);
