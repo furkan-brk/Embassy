@@ -466,6 +466,14 @@ void main() {
     await t.tap(optionFinder);
     await t.pumpAndSettle();
     expect(queries.last, 'active');
+
+    // Nothing in the chosen state: the list says so and offers all of them.
+    expect(find.text('Bu durumda anlaşma yok'), findsOneWidget);
+    await t.tap(find.text('Tümünü göster'));
+    await t.pumpAndSettle();
+    expect(queries.last, '');
+    expect(find.text('Bu durumda anlaşma yok'), findsNothing);
+    expect(find.text('Henüz anlaşma yok.'), findsOneWidget);
   });
 
   test('decision paths', () async {
@@ -802,6 +810,25 @@ void main() {
           expect(find.text('CONTRACTS'), findsNothing);
           expect(find.text('2 agreements'), findsOneWidget);
 
+          final table = t.getRect(find.byType(NodeAgreementTable));
+          final card = t.getRect(find.byType(NodeAgreementInspectorCard));
+          if (size.width >= 1440) {
+            expect(card.width, kNodeAgreementCardWidth);
+            expect(card.left - table.right, AppSpacing.x20);
+            expect(card.right - table.left, AppSizing.pageMax);
+          } else {
+            expect(card.width, table.width);
+            expect(card.top, greaterThan(table.bottom));
+          }
+          final propose = t.getRect(
+            find.widgetWithText(PrimaryButton, 'Propose agreement'),
+          );
+          if (size.width < 600) {
+            expect(propose.width, table.width);
+          } else {
+            expect(propose.width, lessThan(table.width / 2));
+          }
+
           // The proposal waiting for this officer is first and selected,
           // although the node listed it second.
           final partnerInRow = find.descendant(
@@ -831,7 +858,10 @@ void main() {
           expect(find.textContaining('Local LLM only'), findsOneWidget);
           expect(find.text('r-0031 verified'), findsOneWidget);
           expect(find.text('r-0029 disputed'), findsOneWidget);
-          expect(find.text('Cancel by mutual consent'), findsOneWidget);
+          expect(
+            find.widgetWithText(TextLinkButton, 'Cancel by mutual consent'),
+            findsOneWidget,
+          );
           expect(t.takeException(), isNull);
         }
       },
