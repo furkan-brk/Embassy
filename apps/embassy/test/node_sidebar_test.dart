@@ -114,6 +114,35 @@ void main() {
     expect(_settings, findsNothing);
   });
 
+  testWidgets('the profile row shortens the roles and lines up', (t) async {
+    await _pump(
+      t,
+      roles: {NodeRole.owner, NodeRole.operator, NodeRole.officer},
+    );
+    expect(find.text('Sahip +2'), findsOneWidget);
+    // The full list stays in the tooltip and the accessible name.
+    expect(find.byTooltip('Sahip, Operatör, Yetkili'), findsOneWidget);
+    expect(
+      t
+          .widget<ShellControl>(
+            find.ancestor(
+              of: find.text('Sahip +2'),
+              matching: find.byType(ShellControl),
+            ),
+          )
+          .semanticLabel,
+      contains('Sahip, Operatör, Yetkili'),
+    );
+    expect(
+      t.getTopLeft(find.text('0x49ba…f11d')).dx,
+      t.getTopLeft(find.text('Menüyü daralt')).dx,
+    );
+
+    await _pump(t, roles: {NodeRole.auditor});
+    expect(find.text('Denetçi'), findsOneWidget);
+    expect(find.byTooltip('Denetçi'), findsNothing);
+  });
+
   testWidgets('the profile opens its page and lights no menu entry', (t) async {
     final (_, router) = await _pump(t);
     final face = find.ancestor(
