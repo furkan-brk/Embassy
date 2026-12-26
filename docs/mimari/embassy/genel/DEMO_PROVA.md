@@ -11,7 +11,7 @@ Durum: **hazır**, **düzeltilecek** ya da **videoya kalacak**.
 | 01:30 | Ayşe (A, Yetkili) | Şablonlar → Yeni anlaşma | Ne imzaladığını söyleyen imza özeti, işlem bağlantısı | | |
 | 03:00 | Mehmet (B, Yetkili) | Anlaşmalar → öneri | Koşullar doğrulandı, kabul imzası | | |
 | 04:00 | Selin (B, Operatör) | Anlaşma → ajan bağlama | Deneme sürerken "İzle" açık; bitince "Deneme çalıştırması geçti" | | |
-| 05:00 | Selin | İşler → Şimdi çalıştır | Canlı ayrıntı kendiliğinden açılır: geçen süre ve adım | | |
+| 05:00 | Selin | İşler → Şimdi çalıştır | Görevin panelinde raporun yolu canlı ilerler: geçen süre ve adım; sayfa değişmez | | |
 | 06:30 | Mehmet (telefon) | Onay | En çok üç dokunuş | | |
 | 07:30 | Ayşe | Teslimat → Gelen | Rapor tablo olarak, zincir kaydı doğrulandı | | |
 | 08:30 | | Saldırı 1: rapor kurcalama | Rapor itirazlı | | |

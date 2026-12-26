@@ -217,6 +217,55 @@ class NodeRunLiveProgress extends StatelessWidget {
   }
 }
 
+/// The newest live events of a run, newest first, one line each.
+class NodeRunLiveSteps extends StatelessWidget {
+  const NodeRunLiveSteps({super.key, required this.events});
+
+  static const shown = 3;
+
+  /// Oldest first.
+  final List<NodeEvent> events;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final small = context.type.small;
+    if (events.isEmpty) return Text(l.embassyRunLiveEmpty, style: small);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final e in events.reversed.take(shown))
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.x4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    [
+                      if ((e.refs['turn'] ?? '').isNotEmpty)
+                        l.embassyRunLiveTurnNum(e.refs['turn']!)
+                      else
+                        nodeRunLiveEventLabel(context, e),
+                      if ((e.refs['tool'] ?? '').isNotEmpty) e.refs['tool']!,
+                    ].join(' · '),
+                    style: small.copyWith(color: context.colors.textB),
+                  ),
+                ),
+                if (e.ts != null) ...[
+                  const Gap(AppSpacing.x8),
+                  Text(
+                    TimeOfDay.fromDateTime(e.ts!.toLocal()).format(context),
+                    style: small,
+                  ),
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 /// Every tool call in order, by digest, size, latency and error kind.
 class NodeRunTrace extends StatelessWidget {
   const NodeRunTrace({super.key, required this.calls});

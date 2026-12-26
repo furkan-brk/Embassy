@@ -249,7 +249,8 @@ void main() {
     expect(find.text('Database'), findsOneWidget);
   });
 
-  testWidgets('Run now opens the live run and ends at the approval', (t) async {
+  testWidgets('Run now shows the live run in place and ends at the approval',
+      (t) async {
     final node = await _pump(
       t,
       {
@@ -279,7 +280,7 @@ void main() {
     await _frames(t);
     expect(node.calls, contains('POST /api/v1/assignments/7/trigger'));
     // The old run of the same assignment is not mistaken for the new one.
-    expect(find.byType(NodeRunDetailScreen), findsNothing);
+    expect(find.text('Report path'), findsNothing);
 
     node.answers['/api/v1/runs'] = {
       'executionEnabled': true,
@@ -288,12 +289,16 @@ void main() {
     node.event('run.started', {'report_uid': 'r-1', 'assignment_id': '7'});
     await t.pump(const Duration(seconds: 3));
     await _frames(t);
-    expect(find.byType(NodeRunDetailScreen), findsOneWidget);
+    expect(find.byType(NodeRunDetailScreen), findsNothing);
     expect(find.text('Agent is working'), findsOneWidget);
     expect(find.textContaining(RegExp(r'^(.+ · )?1:\d\d$')), findsOneWidget);
 
-    node.answers['/api/v1/runs/r-1'] = _run('r-1', 'pending_approval');
+    node.answers['/api/v1/runs'] = {
+      'executionEnabled': true,
+      'runs': [_run('r-1', 'pending_approval'), _run('r-old', 'delivered')],
+    };
     node.event('run.finished', {'report_uid': 'r-1'});
+    await t.pump(const Duration(seconds: 2));
     await _frames(t);
     expect(find.text('Agent is working'), findsNothing);
     await t.tap(find.text('Go to approval'));

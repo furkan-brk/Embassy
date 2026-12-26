@@ -1,9 +1,11 @@
 // Node assignments and runs (F-UI-12): binding with the mandatory dry run,
 // real runs only after it passed, the run list and the value-free trace.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
+import 'package:agent_tale_embassy_ui/view/widget/node/node_delivery_path.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -94,8 +96,10 @@ Future<List<http.Request>> pump(
   Future<http.Response> Function(http.Request) handler, {
   Set<NodeRole> roles = const {NodeRole.operator},
   Locale locale = const Locale('en'),
+  Stream<List<int>>? sse,
+  Size size = const Size(1400, 3000),
 }) async {
-  t.view.physicalSize = const Size(1400, 3000);
+  t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
   final requests = <http.Request>[];
@@ -107,8 +111,15 @@ Future<List<http.Request>> pump(
     }),
   )..token = 'tok';
   final session = NodeSession(api: api, wallet: _Wallet())..roles = roles;
-  final events =
-      NodeEventStream(api: api, opener: (_, __) => const Stream.empty());
+  final events = NodeEventStream(
+    api: api,
+    opener: (_, __) => sse ?? const Stream.empty(),
+    delay: sse == null ? null : (_) => Completer<void>().future,
+  );
+  if (sse != null) {
+    addTearDown(events.dispose);
+    events.start();
+  }
   await t.pumpWidget(
     MaterialApp(
       locale: locale,
@@ -390,12 +401,178 @@ void main() {
       expect(jsonDecode(sent.body), {'mode': 'dry_run', 'background': true});
     });
 
-    testWidgets('dry run going: watch it', (t) async {
+    List<String> path(WidgetTester t) => t
+        .widget<DeliveryPath>(find.byType(DeliveryPath))
+        .steps
+        .map((s) => s.title)
+        .toList();
+
+    testWidgets('dry run going: the panel shows it, two steps', (t) async {
       await show(t, [asn()], [dry('running')]);
       expect(find.text('Dry run in progress'), findsNWidgets(2));
       expect(find.byType(NodeElapsed), findsOneWidget);
-      expect(find.widgetWithText(SecondaryButton, 'Watch'), findsOneWidget);
+      expect(find.text('Watch'), findsNothing);
+      expect(path(t), hasLength(2));
       expect(find.text('Start dry run'), findsNothing);
+      await t.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('live turns reach their own assignment only', (t) async {
+      final sse = StreamController<List<int>>();
+      var state = 'running';
+      await pump(
+        t,
+        const NodeRunsScreen(),
+        (r) async => switch (r.url.path) {
+          '/api/v1/assignments' => j({
+              'assignments': [
+                asn(enabled: true, title: 'First'),
+                asn(id: 8, enabled: true, title: 'Second'),
+              ],
+            }),
+          '/api/v1/runs' => j({
+              'runs': [
+                run('r-7', state: state),
+                {...run('r-8', state: 'running'), 'assignmentId': 8},
+              ],
+            }),
+          _ => j({'jobs': <Object>[]}),
+        },
+        roles: const {NodeRole.operator, NodeRole.officer},
+        sse: sse.stream,
+      );
+      expect(path(t), hasLength(5));
+      expect(
+        find.text('Steps appear here as the agent works.'),
+        findsOneWidget,
+      );
+      var n = 0;
+      void turn(int turn, {String? id}) => sse.add(
+            utf8.encode(
+              'id: ${++n}\nevent: run.turn\ndata: ${jsonEncode({
+                    'type': 'run.turn',
+                    'ts': DateTime(2026, 12, 26, 17, 51).millisecondsSinceEpoch,
+                    'refs': {
+                      if (id != null) 'run_id': id,
+                      'turn': '$turn',
+                    },
+                  })}\n\n',
+            ),
+          );
+      for (var i = 1; i <= 4; i++) {
+        turn(i, id: 'r-7');
+      }
+      turn(9, id: 'r-8');
+      turn(6);
+      await frames(t);
+      // The newest three, newest first; the path names the newest too.
+      List<String> steps() => t
+          .widgetList<Text>(
+            find.descendant(
+              of: find.byType(NodeRunLiveSteps),
+              matching: find.textContaining('Turn '),
+            ),
+          )
+          .map((w) => w.data!)
+          .toList();
+      expect(steps(), ['Turn 4', 'Turn 3', 'Turn 2']);
+      expect(find.textContaining('Turn 4 · '), findsOneWidget);
+      expect(find.text('5:51 PM'), findsNWidgets(3));
+
+      await t.tap(find.text('Second'));
+      await frames(t);
+      expect(steps(), ['Turn 9']);
+
+      await t.tap(find.text('First').first);
+      await frames(t);
+      // It ends: the outcome stays, with the way to the review.
+      state = 'pending_approval';
+      turn(5, id: 'r-7');
+      await t.pump(const Duration(seconds: 2));
+      await frames(t);
+      expect(find.byType(NodeRunLiveSteps), findsNothing);
+      expect(path(t), hasLength(5));
+      expect(find.text('Go to approval'), findsOneWidget);
+      expect(find.widgetWithText(PrimaryButton, 'Run now'), findsOneWidget);
+
+      await t.tap(find.text('Second').first);
+      await frames(t);
+      await t.tap(find.text('First').first);
+      await frames(t);
+      expect(find.byType(DeliveryPath), findsNothing);
+      await t.pumpWidget(const SizedBox());
+      unawaited(sse.close());
+    });
+
+    testWidgets('a started run shows in the panel, on the same page',
+        (t) async {
+      var runs = <Map<String, Object?>>[dry('dry_run')];
+      await pump(t, const NodeRunsScreen(), (r) async {
+        if (r.method == 'POST') {
+          // Over before the page reads the list again.
+          runs = [run('r-new'), ...runs];
+          return j({});
+        }
+        return switch (r.url.path) {
+          '/api/v1/assignments' => j({
+              'assignments': [asn(enabled: true)],
+            }),
+          _ => j({'runs': runs}),
+        };
+      });
+      expect(find.byType(DeliveryPath), findsNothing);
+      await t.tap(find.text('Run now'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Run now').last);
+      await frames(t);
+      expect(find.byType(NodeRunsScreen), findsOneWidget);
+      expect(find.byType(NodeRunDetailScreen), findsNothing);
+      expect(path(t), hasLength(5));
+      expect(find.text('Details'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a failed dry run says why once, on its path', (t) async {
+      var runs = <Map<String, Object?>>[];
+      await pump(t, const NodeRunsScreen(), (r) async {
+        if (r.method == 'POST') {
+          final failed =
+              dry('failed', error: 'cudaMalloc failed: out of memory');
+          runs = [failed];
+          return j({...bind(enabled: false), 'dryRun': failed});
+        }
+        return switch (r.url.path) {
+          '/api/v1/assignments' => j({
+              'assignments': [asn()],
+            }),
+          _ => j({'runs': runs}),
+        };
+      });
+      await t.tap(find.text('Start dry run'));
+      await frames(t);
+      expect(path(t), hasLength(1));
+      expect(find.textContaining('did not fit in memory'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+    });
+
+    testWidgets('the live panel fits a phone in Turkish', (t) async {
+      await pump(
+        t,
+        const NodeRunsScreen(),
+        (r) async => switch (r.url.path) {
+          '/api/v1/assignments' => j({
+              'assignments': [asn(enabled: true)],
+            }),
+          _ => j({
+              'runs': [run('r-7', state: 'running')],
+            }),
+        },
+        locale: const Locale('tr'),
+        size: const Size(360, 2400),
+      );
+      expect(find.text('Ayrıntılar'), findsOneWidget);
+      expect(path(t), hasLength(5));
+      expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox());
     });
 
