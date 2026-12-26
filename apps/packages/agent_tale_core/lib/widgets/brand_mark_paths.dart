@@ -13,7 +13,7 @@ const String kBrandMarkInkSmall =
 const String kBrandMarkSkySmall =
     'M 58.75 3.00 L 33.62 3.00 L 33.62 41.71 L 50.26 41.71 L 46.77 18.66 L 58.75 18.66 Z M 33.62 44.91 L 33.62 60.09 Q 41.58 56.26 53.17 61.00 L 50.74 44.91 Z M44.56 32.45 A4.71 4.71 0 1 0 35.14 32.45 A4.71 4.71 0 1 0 44.56 32.45 Z';
 
-// Embassy Tail mark (TT Bridge), copied from the brand kit
+// Embassy mark (TT Bridge), copied from the brand kit
 // (apps/showcase/brand-kit/kurum-ici/01-svg/light/embassy-tail-mark-light.svg).
 const String kEmbassyMarkInk =
     'M 3.00 3.00 L 30.40 3.00 L 30.40 18.66 L 3.00 18.66 Z M 7.31 21.86 L 30.40 21.86 L 30.40 29.17 C 24.25 30.49 19.50 39.31 19.50 50.00 L 19.50 61.00 L 5.00 61.00 Z M15.57 33.5 A2.77 2.77 0 1 0 10.03 33.5 A2.77 2.77 0 1 0 15.57 33.5 Z';

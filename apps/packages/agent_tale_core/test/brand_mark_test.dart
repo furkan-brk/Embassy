@@ -76,7 +76,7 @@ void main() {
     });
 
     for (final (size, eye) in [(64.0, 2.77), (24.0, 4.71)]) {
-      testWidgets('Embassy Tail mark at $size px: bridge, open arch and eyes',
+      testWidgets('Embassy mark at $size px: bridge, open arch and eyes',
           (tester) async {
         await tester.pumpWidget(
           MaterialApp(
@@ -84,7 +84,7 @@ void main() {
               extensions: const [AppColors.light],
             ),
             home: Center(
-              child: BrandMark(size: size, product: BrandProduct.embassyTail),
+              child: BrandMark(size: size, product: BrandProduct.embassy),
             ),
           ),
         );

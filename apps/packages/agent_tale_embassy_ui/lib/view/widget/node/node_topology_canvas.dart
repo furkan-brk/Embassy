@@ -1,6 +1,6 @@
 // Interactive multi-node topology map canvas: infinite dot-grid background,
 // draggable node cards with connection ports, animated flowing bezier links,
-// floating zoom controls, and collapsible minimap — styled in Embassy Tail's
+// floating zoom controls, and collapsible minimap — styled in Embassy's
 // warm editorial palette with standard shared controls.
 import 'dart:math' as math;
 

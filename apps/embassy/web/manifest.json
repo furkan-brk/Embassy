@@ -1,6 +1,6 @@
 {
-    "name": "Embassy Tail",
-    "short_name": "Embassy Tail",
+    "name": "Embassy",
+    "short_name": "Embassy",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0B1D36",

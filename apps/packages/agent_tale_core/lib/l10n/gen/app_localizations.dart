@@ -27485,7 +27485,7 @@ abstract class AppLocalizations {
   /// No description provided for @embassyUiAppTitle.
   ///
   /// In en, this message translates to:
-  /// **'Embassy Tail'**
+  /// **'Embassy'**
   String get embassyUiAppTitle;
 
   /// No description provided for @embassyErrorAdminCannotApprove.

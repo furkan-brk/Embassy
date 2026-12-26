@@ -3166,7 +3166,7 @@
   "embassyUiNodeUrl": "https://node.example:8098",
   "embassyUiPeerUrl": "https://node-b.example:8443",
   "embassyUiNetworkExample": "172.20.0.0/16",
-  "embassyUiAppTitle": "Embassy Tail",
+  "embassyUiAppTitle": "Embassy",
   "embassyErrorAdminCannotApprove": "Düğüm yöneticileri (Admin/Operator) rapor onaylayamaz.",
   "embassyErrorAdminCannotApproveNext": "Zincirde kayıtlı bir Yetkili (Officer) cüzdanıyla giriş yapın.",
   "embassyErrorAgreementNotActive": "Anlaşma aktif durumda değil.",

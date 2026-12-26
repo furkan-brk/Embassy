@@ -53,7 +53,7 @@ class _NodeConnectScreenState extends State<NodeConnectScreen> {
             child: NodeLanguageMenu(),
           ),
           const BrandWordmark(
-            product: BrandProduct.embassyTail,
+            product: BrandProduct.embassy,
             showMark: true,
           ),
           const Gap(AppSpacing.x24),

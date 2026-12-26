@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 930" width="1200" height="930" role="img" aria-label="İki kurumun Embassy düğümleri ve Monad testnet arasındaki bağlantılar" font-family="Hanken Grotesk, HankenExt, Segoe UI, sans-serif">
+<defs><marker id="i" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0B1D36"/></marker><marker id="u" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2F6496"/></marker></defs>
+<rect width="1200" height="930" rx="20" fill="#F5F2EA"/>
+<rect x="30" y="30" width="330" height="640" rx="16" fill="#E6E2D6" stroke="none" stroke-width="0"/>
+<text x="195" y="68" font-size="24" font-weight="700" fill="#0B1D36" text-anchor="middle">Kurum A</text>
+<text x="195" y="95" font-size="18" font-weight="450" fill="#5B6472" text-anchor="middle">talep eden</text>
+<rect x="540" y="30" width="630" height="640" rx="16" fill="#E6E2D6" stroke="none" stroke-width="0"/>
+<text x="855" y="68" font-size="24" font-weight="700" fill="#0B1D36" text-anchor="middle">Kurum B</text>
+<text x="855" y="95" font-size="18" font-weight="450" fill="#5B6472" text-anchor="middle">sağlayıcı</text>
+<rect x="65" y="120" width="260" height="70" rx="12" fill="#FBFAF6" stroke="#C9C4B6" stroke-width="1.5"/>
+<text x="195.0" y="150.0" font-size="19" font-weight="650" fill="#0B1D36" text-anchor="middle">Web paneli</text>
+<text x="195.0" y="175.0" font-size="17" font-weight="450" fill="#5B6472" text-anchor="middle">Flutter</text>
+<path d="M195 190 L195 248" fill="none" stroke="#0B1D36" stroke-width="2.2" marker-end="url(#i)"/>
+<rect x="163.05" y="203.25" width="63.900000000000006" height="29" rx="6" fill="#E6E2D6"/>
+<text x="195" y="223" font-size="17" font-weight="600" fill="#5B6472" text-anchor="middle">:8443</text>
+<rect x="65" y="250" width="260" height="200" rx="12" fill="#0B1D36" stroke="#0B1D36" stroke-width="1.5"/>
+<text x="195" y="325" font-size="22" font-weight="700" fill="#fff" text-anchor="middle">Embassy düğümü</text>
+<text x="195" y="355" font-size="18" font-weight="450" fill="#C8D3E0" text-anchor="middle">aynı yazılım,</text>
+<text x="195" y="379" font-size="18" font-weight="450" fill="#C8D3E0" text-anchor="middle">model gerekmez</text>
+<path d="M195 450 L195 558" fill="none" stroke="#0B1D36" stroke-width="2.2" marker-end="url(#i)"/>
+<rect x="65" y="560" width="260" height="75" rx="12" fill="#FBFAF6" stroke="#C9C4B6" stroke-width="1.5"/>
+<text x="195.0" y="592.5" font-size="19" font-weight="650" fill="#0B1D36" text-anchor="middle">PostgreSQL</text>
+<text x="195.0" y="617.5" font-size="17" font-weight="450" fill="#5B6472" text-anchor="middle">kayıtlar ve denetim</text>
+<rect x="570" y="120" width="270" height="70" rx="12" fill="#FBFAF6" stroke="#C9C4B6" stroke-width="1.5"/>
+<text x="705.0" y="150.0" font-size="19" font-weight="650" fill="#0B1D36" text-anchor="middle">Web paneli</text>
+<text x="705.0" y="175.0" font-size="17" font-weight="450" fill="#5B6472" text-anchor="middle">Flutter</text>
+<path d="M705 190 L705 248" fill="none" stroke="#0B1D36" stroke-width="2.2" marker-end="url(#i)"/>
+<rect x="673.05" y="203.25" width="63.900000000000006" height="29" rx="6" fill="#E6E2D6"/>
+<text x="705" y="223" font-size="17" font-weight="600" fill="#5B6472" text-anchor="middle">:8443</text>
+<rect x="870" y="120" width="270" height="70" rx="12" fill="#FBFAF6" stroke="#C9C4B6" stroke-width="1.5"/>
+<text x="1005.0" y="150.0" font-size="19" font-weight="650" fill="#0B1D36" text-anchor="middle">Yerel model</text>
+<text x="1005.0" y="175.0" font-size="17" font-weight="450" fill="#5B6472" text-anchor="middle">Ollama</text>
+<path d="M1005 250 L1005 192" fill="none" stroke="#0B1D36" stroke-width="2.2" marker-end="url(#i)"/>
+<rect x="931.74" y="203.25" width="146.52" height="29" rx="6" fill="#E6E2D6"/>
+<text x="1005" y="223" font-size="17" font-weight="600" fill="#5B6472" text-anchor="middle">istem ve yanıt</text>
+<rect x="570" y="250" width="570" height="200" rx="12" fill="#0B1D36" stroke="#0B1D36" stroke-width="1.5"/>
+<text x="855" y="282" font-size="22" font-weight="700" fill="#fff" text-anchor="middle">Embassy düğümü</text>
+<rect x="586" y="298" width="174" height="64" rx="10" fill="#1B304D" stroke="#3A516F" stroke-width="1.5"/>
+<text x="673" y="326" font-size="18" font-weight="650" fill="#fff" text-anchor="middle">Araç denetimi</text>
+<text x="673" y="348" font-size="16" font-weight="450" fill="#C8D3E0" text-anchor="middle">izin listesi</text>
+<rect x="768" y="298" width="174" height="64" rx="10" fill="#1B304D" stroke="#3A516F" stroke-width="1.5"/>
+<text x="855" y="326" font-size="18" font-weight="650" fill="#fff" text-anchor="middle">Ajan</text>
+<text x="855" y="348" font-size="16" font-weight="450" fill="#C8D3E0" text-anchor="middle">tur sınırı</text>
+<rect x="950" y="298" width="174" height="64" rx="10" fill="#1B304D" stroke="#3A516F" stroke-width="1.5"/>
+<text x="1037" y="326" font-size="18" font-weight="650" fill="#fff" text-anchor="middle">Çıkış politikası</text>
+<text x="1037" y="348" font-size="16" font-weight="450" fill="#C8D3E0" text-anchor="middle">kişisel veri</text>
+<rect x="586" y="370" width="174" height="64" rx="10" fill="#1B304D" stroke="#3A516F" stroke-width="1.5"/>
+<text x="673" y="398" font-size="18" font-weight="650" fill="#fff" text-anchor="middle">Onay kuyruğu</text>
+<text x="673" y="420" font-size="16" font-weight="450" fill="#C8D3E0" text-anchor="middle">yetkili imzası</text>
+<rect x="768" y="370" width="174" height="64" rx="10" fill="#1B304D" stroke="#3A516F" stroke-width="1.5"/>
+<text x="855" y="398" font-size="18" font-weight="650" fill="#fff" text-anchor="middle">Anahtar kasası</text>
+<text x="855" y="420" font-size="16" font-weight="450" fill="#C8D3E0" text-anchor="middle">Argon2id</text>
+<rect x="950" y="370" width="174" height="64" rx="10" fill="#1B304D" stroke="#3A516F" stroke-width="1.5"/>
+<text x="1037" y="398" font-size="18" font-weight="650" fill="#fff" text-anchor="middle">Denetim günlüğü</text>
+<text x="1037" y="420" font-size="16" font-weight="450" fill="#C8D3E0" text-anchor="middle">hash zinciri</text>
+<path d="M705 450 L705 558" fill="none" stroke="#0B1D36" stroke-width="2.2" marker-end="url(#i)"/>
+<rect x="570" y="560" width="270" height="75" rx="12" fill="#FBFAF6" stroke="#C9C4B6" stroke-width="1.5"/>
+<text x="705.0" y="592.5" font-size="19" font-weight="650" fill="#0B1D36" text-anchor="middle">PostgreSQL</text>
+<text x="705.0" y="617.5" font-size="17" font-weight="450" fill="#5B6472" text-anchor="middle">kayıtlar ve denetim</text>
+<path d="M1005 450 L1005 558" fill="none" stroke="#0B1D36" stroke-width="2.2" marker-end="url(#i)"/>
+<rect x="940.92" y="489.25" width="128.16000000000003" height="29" rx="6" fill="#E6E2D6"/>
+<text x="1005" y="509" font-size="17" font-weight="600" fill="#5B6472" text-anchor="middle">MCP araçları</text>
+<rect x="870" y="560" width="270" height="75" rx="12" fill="#FBFAF6" stroke="#C9C4B6" stroke-width="1.5"/>
+<text x="1005.0" y="592.5" font-size="19" font-weight="650" fill="#0B1D36" text-anchor="middle">Kurum sistemleri</text>
+<text x="1005.0" y="617.5" font-size="17" font-weight="450" fill="#5B6472" text-anchor="middle">ör. depo yönetimi (WMS)</text>
+<path d="M328 350 L567 350" fill="none" stroke="#2F6496" stroke-width="3" marker-end="url(#u)" marker-start="url(#u)"/>
+<text x="450" y="322" font-size="19" font-weight="650" fill="#2F6496" text-anchor="middle">şifreli rapor</text>
+<text x="450" y="385" font-size="17" font-weight="450" fill="#5B6472" text-anchor="middle">TLS :9443</text>
+<rect x="30" y="770" width="1140" height="130" rx="16" fill="#DFE8F0" stroke="none" stroke-width="0"/>
+<text x="60" y="828" font-size="24" font-weight="700" fill="#0B1D36" text-anchor="start">Monad testnet</text>
+<text x="60" y="856" font-size="18" font-weight="450" fill="#5B6472" text-anchor="start">rapor içeriği girmez</text>
+<rect x="315" y="795" width="268" height="80" rx="12" fill="#FBFAF6" stroke="#2F6496" stroke-width="1.5"/>
+<text x="449.0" y="830.0" font-size="19" font-weight="650" fill="#0B1D36" text-anchor="middle">EmbassyRegistry</text>
+<text x="449.0" y="855.0" font-size="17" font-weight="450" fill="#5B6472" text-anchor="middle">kimlik ve yetki</text>
+<rect x="597" y="795" width="268" height="80" rx="12" fill="#FBFAF6" stroke="#2F6496" stroke-width="1.5"/>
+<text x="731.0" y="830.0" font-size="19" font-weight="650" fill="#0B1D36" text-anchor="middle">EmbassyAgreements</text>
+<text x="731.0" y="855.0" font-size="17" font-weight="450" fill="#5B6472" text-anchor="middle">anlaşma ve rapor özeti</text>
+<rect x="879" y="795" width="268" height="80" rx="12" fill="#FBFAF6" stroke="#2F6496" stroke-width="1.5"/>
+<text x="1013.0" y="830.0" font-size="19" font-weight="650" fill="#0B1D36" text-anchor="middle">EmbassyJobs</text>
+<text x="1013.0" y="855.0" font-size="17" font-weight="450" fill="#5B6472" text-anchor="middle">düğümler arası işler</text>
+<path d="M325 420 L420 420 L420 768" fill="none" stroke="#0B1D36" stroke-width="2.2" marker-end="url(#i)"/>
+<path d="M570 420 L480 420 L480 768" fill="none" stroke="#0B1D36" stroke-width="2.2" marker-end="url(#i)"/>
+<rect x="382.68" y="692.5" width="134.64000000000001" height="30" rx="6" fill="#F5F2EA"/>
+<text x="450" y="713" font-size="18" font-weight="600" fill="#0B1D36" text-anchor="middle">özet ve imza</text>
+</svg>

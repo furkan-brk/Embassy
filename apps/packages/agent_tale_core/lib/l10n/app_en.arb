@@ -9069,7 +9069,7 @@
   "embassyUiNodeUrl": "https://node.example:8098",
   "embassyUiPeerUrl": "https://node-b.example:8443",
   "embassyUiNetworkExample": "172.20.0.0/16",
-  "embassyUiAppTitle": "Embassy Tail",
+  "embassyUiAppTitle": "Embassy",
   "embassyErrorAdminCannotApprove": "Administrators and Operators are not permitted to approve reports.",
   "embassyErrorAdminCannotApproveNext": "Sign in with an on-chain registered Officer wallet.",
   "embassyErrorAgreementNotActive": "Agreement is not active.",

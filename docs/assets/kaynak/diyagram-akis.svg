@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900" role="img" aria-label="Anlaşmadan alındı kaydına altı adımlık rapor akışı" font-family="Hanken Grotesk, HankenExt, Segoe UI, sans-serif">
+<defs><marker id="i" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0B1D36"/></marker><marker id="u" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2F6496"/></marker></defs>
+<rect width="1200" height="900" rx="20" fill="#F5F2EA"/>
+<rect x="40" y="30" width="370" height="840" rx="16" fill="#E6E2D6" stroke="none" stroke-width="0"/>
+<text x="225.0" y="68" font-size="24" font-weight="700" fill="#0B1D36" text-anchor="middle">NovaRetail</text>
+<text x="225.0" y="95" font-size="18" font-weight="450" fill="#5B6472" text-anchor="middle">raporu isteyen kurum</text>
+<rect x="490" y="30" width="220" height="840" rx="16" fill="#DFE8F0" stroke="none" stroke-width="0"/>
+<text x="600.0" y="68" font-size="24" font-weight="700" fill="#0B1D36" text-anchor="middle">Monad testnet</text>
+<text x="600.0" y="95" font-size="18" font-weight="450" fill="#5B6472" text-anchor="middle">rapor içeriği girmez</text>
+<rect x="790" y="30" width="370" height="840" rx="16" fill="#E6E2D6" stroke="none" stroke-width="0"/>
+<text x="975.0" y="68" font-size="24" font-weight="700" fill="#0B1D36" text-anchor="middle">Kuzey Logistics</text>
+<text x="975.0" y="95" font-size="18" font-weight="450" fill="#5B6472" text-anchor="middle">verinin sahibi kurum</text>
+<rect x="60" y="120" width="330" height="92" rx="12" fill="#FBFAF6" stroke="#C9C4B6" stroke-width="1.5"/>
+<circle cx="94" cy="166" r="18" fill="#0B1D36"/>
+<text x="94" y="173" font-size="19" font-weight="700" fill="#fff" text-anchor="middle">1</text>
+<text x="126" y="160" font-size="20" font-weight="650" fill="#0B1D36" text-anchor="start">Teklif imzalanır</text>
+<text x="126" y="186" font-size="17" font-weight="450" fill="#5B6472" text-anchor="start">şablon, kapsam, süre</text>
+<rect x="510" y="140" width="180" height="52" rx="12" fill="#FBFAF6" stroke="#2F6496" stroke-width="1.5"/>
+<text x="600.0" y="173.0" font-size="19" font-weight="600" fill="#2F6496" text-anchor="middle">Teklif</text>
+<path d="M390 166 L508 166" fill="none" stroke="#0B1D36" stroke-width="2.2" marker-end="url(#i)"/>
+<rect x="810" y="235" width="330" height="92" rx="12" fill="#FBFAF6" stroke="#C9C4B6" stroke-width="1.5"/>
+<circle cx="844" cy="281" r="18" fill="#0B1D36"/>
+<text x="844" y="288" font-size="19" font-weight="700" fill="#fff" text-anchor="middle">2</text>
+<text x="876" y="275" font-size="20" font-weight="650" fill="#0B1D36" text-anchor="start">Koşullar kabul edilir</text>
+<text x="876" y="301" font-size="17" font-weight="450" fill="#5B6472" text-anchor="start">yetkilinin imzasıyla</text>
+<rect x="510" y="255" width="180" height="52" rx="12" fill="#FBFAF6" stroke="#2F6496" stroke-width="1.5"/>
+<text x="600.0" y="288.0" font-size="19" font-weight="600" fill="#2F6496" text-anchor="middle">Kabul</text>
+<path d="M810 281 L692 281" fill="none" stroke="#0B1D36" stroke-width="2.2" marker-end="url(#i)"/>
+<rect x="810" y="350" width="330" height="92" rx="12" fill="#FBFAF6" stroke="#C9C4B6" stroke-width="1.5"/>
+<circle cx="844" cy="396" r="18" fill="#0B1D36"/>
+<text x="844" y="403" font-size="19" font-weight="700" fill="#fff" text-anchor="middle">3</text>
+<text x="876" y="390" font-size="20" font-weight="650" fill="#0B1D36" text-anchor="start">Ajan raporu üretir</text>
+<text x="876" y="416" font-size="17" font-weight="450" fill="#5B6472" text-anchor="start">yalnız izinli araçlarla</text>
+<path d="M975 327 L975 348" fill="none" stroke="#0B1D36" stroke-width="2.2" marker-end="url(#i)"/>
+<rect x="810" y="465" width="330" height="92" rx="12" fill="#FBFAF6" stroke="#C9C4B6" stroke-width="1.5"/>
+<circle cx="844" cy="511" r="18" fill="#0B1D36"/>
+<text x="844" y="518" font-size="19" font-weight="700" fill="#fff" text-anchor="middle">4</text>
+<text x="876" y="505" font-size="20" font-weight="650" fill="#0B1D36" text-anchor="start">Yetkili onaylar</text>
+<text x="876" y="531" font-size="17" font-weight="450" fill="#5B6472" text-anchor="start">içeriği görür ve imzalar</text>
+<rect x="510" y="485" width="180" height="52" rx="12" fill="#FBFAF6" stroke="#2F6496" stroke-width="1.5"/>
+<text x="600.0" y="518.0" font-size="19" font-weight="600" fill="#2F6496" text-anchor="middle">Rapor özeti</text>
+<path d="M975 442 L975 463" fill="none" stroke="#0B1D36" stroke-width="2.2" marker-end="url(#i)"/>
+<path d="M810 511 L692 511" fill="none" stroke="#0B1D36" stroke-width="2.2" marker-end="url(#i)"/>
+<rect x="810" y="580" width="330" height="92" rx="12" fill="#FBFAF6" stroke="#C9C4B6" stroke-width="1.5"/>
+<circle cx="844" cy="626" r="18" fill="#0B1D36"/>
+<text x="844" y="633" font-size="19" font-weight="700" fill="#fff" text-anchor="middle">5</text>
+<text x="876" y="620" font-size="20" font-weight="650" fill="#0B1D36" text-anchor="start">Rapor şifrelenir</text>
+<text x="876" y="646" font-size="17" font-weight="450" fill="#5B6472" text-anchor="start">alıcının anahtarıyla</text>
+<path d="M975 557 L975 578" fill="none" stroke="#0B1D36" stroke-width="2.2" marker-end="url(#i)"/>
+<path d="M810 626 L225 626 L225 723" fill="none" stroke="#2F6496" stroke-width="3" marker-end="url(#u)"/>
+<rect x="527.8199999999999" y="608.5" width="144.36" height="30" rx="6" fill="#DFE8F0"/>
+<text x="600" y="629" font-size="18" font-weight="600" fill="#2F6496" text-anchor="middle">şifreli rapor</text>
+<text x="600" y="662" font-size="17" font-weight="450" fill="#5B6472" text-anchor="middle">zincire girmez</text>
+<rect x="60" y="725" width="330" height="92" rx="12" fill="#FBFAF6" stroke="#C9C4B6" stroke-width="1.5"/>
+<circle cx="94" cy="771" r="18" fill="#0B1D36"/>
+<text x="94" y="778" font-size="19" font-weight="700" fill="#fff" text-anchor="middle">6</text>
+<text x="126" y="765" font-size="20" font-weight="650" fill="#0B1D36" text-anchor="start">Rapor doğrulanır</text>
+<text x="126" y="791" font-size="17" font-weight="450" fill="#5B6472" text-anchor="start">imza ve özet karşılaştırılır</text>
+<rect x="510" y="745" width="180" height="52" rx="12" fill="#FBFAF6" stroke="#2F6496" stroke-width="1.5"/>
+<text x="600.0" y="778.0" font-size="19" font-weight="600" fill="#2F6496" text-anchor="middle">Alındı kaydı</text>
+<path d="M390 771 L508 771" fill="none" stroke="#0B1D36" stroke-width="2.2" marker-end="url(#i)"/>
+<text x="975" y="765" font-size="20" font-weight="650" fill="#2F6496" text-anchor="middle">Ham veri bu sütundan</text>
+<text x="975" y="791" font-size="20" font-weight="650" fill="#2F6496" text-anchor="middle">hiç çıkmaz.</text>
+</svg>

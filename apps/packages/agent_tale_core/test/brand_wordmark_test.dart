@@ -22,18 +22,18 @@ Future<void> _pump(
 /// family-name Text.
 Container _box(WidgetTester t, BrandProduct p) => t.widget<Container>(
       find
-          .ancestor(of: find.text(p.family), matching: find.byType(Container))
+          .ancestor(of: find.text(p.family!), matching: find.byType(Container))
           .first,
     );
 
 void main() {
   group('BrandWordmark', () {
-    for (final p in BrandProduct.values) {
+    for (final p in BrandProduct.values.where((p) => p.family != null)) {
       for (final colors in [AppColors.midnight, AppColors.dark]) {
         testWidgets('${p.label} on ${colors.brightness.name}', (t) async {
           await _pump(t, BrandWordmark(product: p), colors: colors);
           final box = _box(t, p);
-          final family = t.widget<Text>(find.text(p.family));
+          final family = t.widget<Text>(find.text(p.family!));
           if (p.filled) {
             // Tale: filled with the text colour, letters hollow (ground).
             final d = box.decoration! as BoxDecoration;
@@ -50,6 +50,18 @@ void main() {
         });
       }
     }
+
+    testWidgets('Embassy is its name alone, without a box', (t) async {
+      final handle = t.ensureSemantics();
+      await _pump(
+        t,
+        const BrandWordmark(product: BrandProduct.embassy, showMark: true),
+      );
+      expect(find.text('Embassy'), findsOneWidget);
+      expect(find.textContaining('Tail'), findsNothing);
+      expect(find.bySemanticsLabel('Embassy'), findsOneWidget);
+      handle.dispose();
+    });
 
     testWidgets('onDark forces the dark palette on a light theme', (t) async {
       await _pump(
@@ -89,9 +101,9 @@ void main() {
     testWidgets('small sizes keep the minimums', (t) async {
       await _pump(
         t,
-        const BrandWordmark(product: BrandProduct.embassyTail, size: 10),
+        const BrandWordmark(product: BrandProduct.finterTail, size: 10),
       );
-      final box = _box(t, BrandProduct.embassyTail);
+      final box = _box(t, BrandProduct.finterTail);
       expect((box.padding! as EdgeInsets).left, 4);
       final d = box.foregroundDecoration! as BoxDecoration;
       expect((d.borderRadius! as BorderRadius).topLeft.x, 3);
@@ -122,11 +134,11 @@ void main() {
       expect(find.byType(BrandMark), findsOneWidget);
       await _pump(
         t,
-        const BrandWordmark(product: BrandProduct.embassyTail, showMark: true),
+        const BrandWordmark(product: BrandProduct.embassy, showMark: true),
       );
       expect(
         t.widget<BrandMark>(find.byType(BrandMark)).product,
-        BrandProduct.embassyTail,
+        BrandProduct.embassy,
       );
       await _pump(
         t,

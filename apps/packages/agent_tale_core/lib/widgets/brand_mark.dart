@@ -2,7 +2,7 @@
 // agents), each with one eye, their lower edges curved like the pages of an
 // open book. Geometry comes from the brand set in
 // apps/showcase/public/brand/agent-tale/l5-tt-book (see brand_mark_paths.dart).
-// Embassy Tail — the TT Bridge logo: two T's (two organisations) whose arms
+// Embassy — the TT Bridge logo: two T's (two organisations) whose arms
 // meet in one bridge deck.
 
 import 'package:agent_tale_core/tokens/ui.dart';
@@ -14,16 +14,18 @@ import 'package:path_drawing/path_drawing.dart';
 enum BrandProduct {
   agentTale('Agent', 'Tale'),
   finterTail('Finter', 'Tail'),
-  embassyTail('Embassy', 'Tail');
+  embassy('Embassy');
 
   // Brand names are proper nouns and are never translated, so they live here
   // rather than in the ARB files.
   final String first;
-  final String family;
-  const BrandProduct(this.first, this.family);
+
+  /// The boxed second word; null for Embassy, whose logo is the name alone.
+  final String? family;
+  const BrandProduct(this.first, [this.family]);
 
   /// The official name, read by screen readers as one word group.
-  String get label => '$first $family';
+  String get label => family == null ? first : '$first $family';
 
   /// Tale products get the filled box, Tail products the outlined one.
   bool get filled => this == BrandProduct.agentTale;
@@ -54,7 +56,7 @@ class BrandMark extends StatelessWidget {
     final c = onDark ? AppColors.dark : context.colors;
     // At 24 px and below the regular eyes shrink to under a pixel.
     final small = size <= 24;
-    final embassy = product == BrandProduct.embassyTail;
+    final embassy = product == BrandProduct.embassy;
     return SizedBox.square(
       dimension: size,
       child: CustomPaint(

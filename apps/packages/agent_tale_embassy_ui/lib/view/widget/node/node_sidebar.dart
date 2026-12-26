@@ -113,11 +113,11 @@ class NodeSidebar extends StatelessWidget {
               EdgeInsets.symmetric(horizontal: collapsed ? 0 : AppSpacing.x24),
           alignment: collapsed ? Alignment.center : Alignment.centerLeft,
           child: collapsed
-              ? const BrandMark(product: BrandProduct.embassyTail)
+              ? const BrandMark(product: BrandProduct.embassy)
               : const FittedBox(
                   fit: BoxFit.scaleDown,
                   child: BrandWordmark(
-                    product: BrandProduct.embassyTail,
+                    product: BrandProduct.embassy,
                     showMark: true,
                   ),
                 ),

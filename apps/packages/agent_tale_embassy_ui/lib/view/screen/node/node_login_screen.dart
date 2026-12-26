@@ -121,7 +121,7 @@ class _NodeLoginScreenState extends State<NodeLoginScreen> {
             child: NodeLanguageMenu(),
           ),
           const BrandWordmark(
-            product: BrandProduct.embassyTail,
+            product: BrandProduct.embassy,
             showMark: true,
           ),
           const Gap(AppSpacing.x24),

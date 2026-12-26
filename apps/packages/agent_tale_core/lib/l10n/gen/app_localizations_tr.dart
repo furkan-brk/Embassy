@@ -15677,7 +15677,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get embassyUiNetworkExample => '172.20.0.0/16';
 
   @override
-  String get embassyUiAppTitle => 'Embassy Tail';
+  String get embassyUiAppTitle => 'Embassy';
 
   @override
   String get embassyErrorAdminCannotApprove =>

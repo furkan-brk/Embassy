@@ -244,7 +244,7 @@ void main() {
           if (width / scale >= AppBreakpoints.tablet) {
             expect(
               find.byWidgetPredicate(
-                (w) => w is BrandMark && w.product == BrandProduct.embassyTail,
+                (w) => w is BrandMark && w.product == BrandProduct.embassy,
               ),
               findsOneWidget,
             );

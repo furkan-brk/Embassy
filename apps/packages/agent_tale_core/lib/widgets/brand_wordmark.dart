@@ -1,6 +1,6 @@
 // Product name as a logo — the brand rule: the first word, then the family in a
-// box. "Agent" + a FILLED "Tale" box for the main product; "Finter" /
-// "Embassy" + an OUTLINED "Tail" box for the products that complement it.
+// box. "Agent" + a FILLED "Tale" box for the main product; "Finter" + an
+// OUTLINED "Tail" box. Embassy is its name alone, without a box.
 // Inside a sentence the name stays plain text; use this only where the name
 // stands as a logo (sidebar brand row, loading screen, sign-in headers).
 //
@@ -89,8 +89,9 @@ class BrandWordmark extends StatelessWidget {
     final radius =
         BorderRadius.circular(math.max(_M.radius * em, _M.minRadius));
     final padX = math.max(_M.padX * em, _M.minPadX);
+    final family = product.family;
     final boxText = Text(
-      product.family,
+      family ?? '',
       maxLines: 1,
       softWrap: false,
       textScaler: TextScaler.noScaling,
@@ -125,15 +126,17 @@ class BrandWordmark extends StatelessWidget {
       TextSpan(
         style: nameStyle,
         children: [
-          TextSpan(text: '${product.first} '),
-          WidgetSpan(
-            alignment: PlaceholderAlignment.baseline,
-            baseline: TextBaseline.alphabetic,
-            child: Padding(
-              padding: EdgeInsets.only(left: math.max(_M.gap * em, _M.minGap)),
-              child: box,
+          TextSpan(text: family == null ? product.first : '${product.first} '),
+          if (family != null)
+            WidgetSpan(
+              alignment: PlaceholderAlignment.baseline,
+              baseline: TextBaseline.alphabetic,
+              child: Padding(
+                padding:
+                    EdgeInsets.only(left: math.max(_M.gap * em, _M.minGap)),
+                child: box,
+              ),
             ),
-          ),
         ],
       ),
       maxLines: 1,
