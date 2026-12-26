@@ -255,6 +255,11 @@ func TestFederation_PairProposeVerifyAcceptRun(t *testing.T) {
 	if _, err := b.svc.TemplateByHash(ctx, tpl.TemplateHash); err != nil {
 		t.Fatal("provider did not keep the template")
 	}
+	// Both sides name the agreed version (v1), though a newer one exists.
+	list, err := a.svc.AgreementList(ctx, "", "", 0)
+	if err != nil || len(list) != 1 || list[0].TemplateName != def.Name || list[0].TemplateVersion != 1 || bv.TemplateName != def.Name {
+		t.Fatalf("template name missing: %+v / %+v (%v)", list, bv, err)
+	}
 
 	// F-FED-09: proposed is not runnable.
 	if err := a.svc.CheckRunAllowed(ctx, d.AgreementID, clk.now()); !errors.Is(err, embassyports.ErrAgreementNotActive) ||
