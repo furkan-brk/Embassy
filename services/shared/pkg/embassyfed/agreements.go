@@ -294,6 +294,10 @@ type AgreementView struct {
 	TemplateName    string `json:"template_name,omitempty"`
 	TemplateVersion int    `json:"template_version,omitempty"`
 	TemplateFormat  string `json:"template_format,omitempty"`
+	// Template is the full definition of that version, as it was hashed. Only
+	// Agreement fills it in; lists and decision answers leave it out. Nil when
+	// this node does not hold the template.
+	Template *Template `json:"template,omitempty"`
 }
 
 func (r agreementRow) view() AgreementView {
@@ -780,7 +784,7 @@ func (s *Service) SetLore(ctx context.Context, actor, id string, enabled bool) (
 	return r.view(), nil
 }
 
-// Agreement returns one agreement.
+// Agreement returns one agreement with the template version it is bound to.
 func (s *Service) Agreement(ctx context.Context, id string) (AgreementView, error) {
 	r, err := s.getRow(ctx, s.cfg.DB, id)
 	if err != nil {
@@ -789,6 +793,14 @@ func (s *Service) Agreement(ctx context.Context, id string) (AgreementView, erro
 	out := []AgreementView{r.view()}
 	if err := s.nameTemplates(ctx, out); err != nil {
 		return AgreementView{}, err
+	}
+	t, err := s.TemplateByHash(ctx, r.TemplateHash)
+	if err != nil && !errors.Is(err, ErrTemplateNotFound) {
+		return AgreementView{}, err
+	}
+	if err == nil {
+		t.TemplateDef = t.hashedDef()
+		out[0].Template = &t
 	}
 	return out[0], nil
 }

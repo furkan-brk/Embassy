@@ -2282,7 +2282,6 @@ void main() {
           'Agreement ID',
           'Template hash',
           'Terms hash',
-          'Full details & agent binding',
         ]) {
           expect(
             t.getRect(find.text(label)).left,
@@ -2295,7 +2294,13 @@ void main() {
         final button = t.getRect(find.byType(PrimaryButton));
         expect(button.left, closeTo(left, 0.6));
         expect(button.right, closeTo(right, 0.6));
-        expect(button.bottom, lessThan(t.getRect(find.text('Proposer')).top));
+        final view = t.getRect(
+          find.widgetWithText(SecondaryButton, 'View agreement'),
+        );
+        expect(view.left, closeTo(left, 0.6));
+        expect(view.right, closeTo(right, 0.6));
+        expect(view.top, greaterThan(button.bottom));
+        expect(view.bottom, lessThan(t.getRect(find.text('Proposer')).top));
       });
     }
 

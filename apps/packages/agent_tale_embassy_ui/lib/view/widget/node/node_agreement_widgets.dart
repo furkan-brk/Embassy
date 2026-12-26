@@ -923,6 +923,19 @@ class NodeAgreementInspectorCard extends StatelessWidget {
               onPressed: onReviewIncoming,
             ),
           ],
+          if (onOpenFullDetail != null) ...[
+            Gap(
+              needsDecision && onReviewIncoming != null
+                  ? AppSpacing.x8
+                  : AppSpacing.x16,
+            ),
+            SecondaryButton(
+              label: l.embassyAgrView,
+              icon: LineIconGlyph.file,
+              expand: true,
+              onPressed: onOpenFullDetail,
+            ),
+          ],
           const Gap(AppSpacing.x16),
           Divider(height: 1, color: c.hairline),
           const Gap(AppSpacing.x8),
@@ -982,22 +995,14 @@ class NodeAgreementInspectorCard extends StatelessWidget {
               ],
             ),
           ),
-          if (onOpenFullDetail != null || secondary.isNotEmpty) ...[
+          if (secondary.isNotEmpty) ...[
             const Gap(AppSpacing.x8),
             Wrap(
               spacing: AppSpacing.x12,
               runSpacing: AppSpacing.x4,
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (onOpenFullDetail != null)
-                  TextLinkButton(
-                    label: l.embassyAgrOpenFullDetail,
-                    flush: true,
-                    onPressed: onOpenFullDetail,
-                  ),
-                ...secondary,
-              ],
+              children: secondary,
             ),
           ],
         ],

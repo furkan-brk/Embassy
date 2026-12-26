@@ -252,7 +252,9 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
   }
 
   void _openFullDetail(NodeAgreement agreement) {
-    context.pushNode(
+    // Not pushed: the address bar names the agreement, so it can be reloaded
+    // and shared. The list stays underneath.
+    context.goNode(
       context.nodeListPath(
         '/agreements/${Uri.encodeComponent(agreement.id)}',
         _filters,

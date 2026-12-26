@@ -619,7 +619,7 @@ paths:
             type: string
       responses:
         "200":
-          description: Agreement detail
+          description: Agreement detail; `template` holds the agreed template version
   /api/v1/agreements/{id}/decision:
     post:
       operationId: agreements_decide

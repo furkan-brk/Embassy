@@ -1,6 +1,7 @@
-// One agreement (F-UI-09, F-UI-11, F-UI-18): the terms with their hash checked
-// on this device, chain state and transactions, what this node cannot do yet
-// (feasibility), live SSE updates, and the Officer's signed decisions.
+// One agreement (F-UI-09, F-UI-11, F-UI-18) as a readable document: parties,
+// what the report contains, term and conditions with their hash checked on
+// this device, what this node cannot do yet (feasibility), live SSE updates,
+// and the Officer's signed decisions. Hashes and transactions are folded away.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
@@ -10,6 +11,7 @@ import '../../../service/node/node_api_fed.dart';
 import '../../../service/node/node_event_stream.dart';
 import '../../widget/node/embassy_error_note.dart';
 import '../../widget/node/node_agreement_dialogs.dart';
+import '../../widget/node/node_agreement_report.dart';
 import '../../widget/node/node_agreement_widgets.dart';
 import '../../widget/node/node_feedback.dart';
 import '../../widget/node/node_names.dart';
@@ -30,6 +32,9 @@ class NodeAgreementDetailScreen extends StatefulWidget {
 class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
   final _reason = TextEditingController();
   NodeAgreement? _a;
+
+  /// Kept apart from [_a]: decision answers come without the template.
+  NodeTemplate? _template;
   NodeError? _error;
   String _busy = '';
   NodeLiveRefresher? _live;
@@ -70,7 +75,10 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
     if (!mounted) return;
     final previous = _error;
     setState(() {
-      if (r.ok) _a = r.data;
+      if (r.ok) {
+        _a = r.data;
+        _template = r.data?.template ?? _template;
+      }
       _error = r.error;
     });
     if (_a != null) {
@@ -242,12 +250,15 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
         ? ''
         : '${(change['change'] is Map ? (change['change'] as Map)['note'] : null) ?? change['reason'] ?? ''}';
     final names = NodeNames.of(context);
-    final template =
-        names.template(templateHash: a.templateHash, agreementId: a.id);
-    final validity = [
-      nodeDate(context, a.validFrom),
-      nodeDate(context, nodeValidUntilDay(a.validUntil)),
-    ].join(' – ');
+    final template = _template ?? nodeResolveTemplate(a, names.templates);
+    final officer =
+        NodeScope.of(context).session.roles.contains(NodeRole.officer);
+    String party(String wallet, String name, {required bool self}) {
+      if (!self) return names.peer(wallet, fallbackName: name);
+      final own = names.selfName.isNotEmpty ? names.selfName : name;
+      return l.embassyAgrYouSuffix(own.isEmpty ? shortAddress(wallet) : own);
+    }
+
     return ModulePage(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -258,18 +269,25 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
                 () => context
                     .backToNodeList('/agreements', const ['status', 'partner']),
             eyebrow: '',
-            title: names.peer(
-              a.counterparty,
-              fallbackName: a.counterpartyName,
-            ),
+            title: nodeAgreementReportName(a, template),
             subtitle: [
+              names.peer(a.counterparty, fallbackName: a.counterpartyName),
               a.isProvider
                   ? l.embassyAgrRoleProvider
                   : l.embassyAgrRoleRequester,
-              if (template.isNotEmpty) template,
             ].join(' · '),
-            actions: [if (a.suspended) NodeAgreementStatusPill(a)],
+            actions: [
+              NodeAgreementStatusPill(
+                a,
+                needsDecision: nodeAgreementNeedsDecision(
+                  a,
+                  isOfficer: officer,
+                ),
+              ),
+            ],
           ),
+          if (a.suspended)
+            InlineNote(l.embassyAgrSuspendedNote, tone: NoteTone.error),
           InlineNote(
             a.termsVerified
                 ? l.embassyAgrTermsVerified
@@ -295,45 +313,59 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
               tone: NoteTone.warn,
             ),
           ModuleSection(
-            label: l.embassyAgrDetailTitle,
+            label: l.embassyAgrParties,
             child: KeyValueList(
               adaptive: true,
               rows: [
-                (l.embassyAgrCounterparty, SelectableText(a.counterparty)),
-                (l.embassyAgrTemplate, SelectableText(a.templateHash)),
-                (l.embassyAgrTermsHash, SelectableText(a.termsHash)),
-                (l.embassyAgrValidity, Text(validity)),
                 (
-                  l.embassyAgrRunsLabel,
+                  l.embassyAgrPartyRequester,
+                  Text(
+                    party(
+                      a.requester,
+                      a.isProvider && a.requesterName.isEmpty
+                          ? a.counterpartyName
+                          : a.requesterName,
+                      self: a.isRequester,
+                    ),
+                  ),
+                ),
+                (
+                  l.embassyAgrPartyProvider,
+                  Text(
+                    party(
+                      a.provider,
+                      a.isRequester && a.providerName.isEmpty
+                          ? a.counterpartyName
+                          : a.providerName,
+                      self: a.isProvider,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          NodeAgreementReportSection(agreement: a, template: template),
+          ModuleSection(
+            label: l.embassyAgrTermAndUsage,
+            child: KeyValueList(
+              adaptive: true,
+              rows: [
+                (
+                  l.embassyAgrStarts,
+                  Text(
+                    a.validFrom == null
+                        ? '—'
+                        : MaterialLocalizations.of(context)
+                            .formatShortDate(a.validFrom!.toLocal()),
+                  ),
+                ),
+                (l.embassyAgrColEnds, Text(nodeAgreementEndDate(context, a))),
+                (
+                  l.embassyAgrColUsage,
                   Text(l.embassyAgrRuns(a.runsConfirmed, a.maxRuns)),
                 ),
                 if (a.schedule.isNotEmpty)
                   (l.embassyAgrSchedule, Text(a.schedule)),
-                (
-                  l.embassyAgrChain,
-                  Text(
-                    a.chainStatus.isEmpty
-                        ? '—'
-                        : nodeAgreementStatusLabel(context, a.chainStatus),
-                  ),
-                ),
-                if (a.proposeTx.isNotEmpty)
-                  (
-                    l.embassyAgrTxProposed,
-                    NodeAgreementTxLink(txHash: a.proposeTx),
-                  ),
-                if (a.decisionTx.isNotEmpty)
-                  (
-                    a.effectiveStatus == 'rejected'
-                        ? l.embassyAgrTxDecision
-                        : l.embassyAgrTxAccepted,
-                    NodeAgreementTxLink(txHash: a.decisionTx),
-                  ),
-                if (a.cancelTx.isNotEmpty)
-                  (
-                    l.embassyAgrTxCancelled,
-                    NodeAgreementTxLink(txHash: a.cancelTx),
-                  ),
               ],
             ),
           ),
@@ -366,6 +398,7 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
               label: l.embassyBindTitleSection,
               child: NodeBindPanel(agreement: a),
             ),
+          NodeAgreementTechnicalSection(agreement: a, template: template),
         ],
       ),
     );

@@ -260,6 +260,18 @@ func TestFederation_PairProposeVerifyAcceptRun(t *testing.T) {
 	if err != nil || len(list) != 1 || list[0].TemplateName != def.Name || list[0].TemplateVersion != 1 || bv.TemplateName != def.Name {
 		t.Fatalf("template name missing: %+v / %+v (%v)", list, bv, err)
 	}
+	// One agreement carries the definition of the agreed version; lists do not.
+	if av, err = a.svc.Agreement(ctx, d.AgreementID); err != nil {
+		t.Fatal(err)
+	}
+	for side, v := range map[string]AgreementView{"requester": av, "provider": bv} {
+		if v.Template == nil || v.Template.Version != 1 || len(v.Template.Schema) == 0 && v.Template.CSV == nil {
+			t.Fatalf("%s: agreed template missing: %+v", side, v.Template)
+		}
+	}
+	if list[0].Template != nil {
+		t.Fatal("the list must not carry template definitions")
+	}
 
 	// F-FED-09: proposed is not runnable.
 	if err := a.svc.CheckRunAllowed(ctx, d.AgreementID, clk.now()); !errors.Is(err, embassyports.ErrAgreementNotActive) ||
@@ -411,6 +423,9 @@ func TestFederation_SameTemplateIDOnBothNodes(t *testing.T) {
 	d := send(a, b, theirs.TemplateHash)
 	if v, err := b.svc.Agreement(ctx, d.AgreementID); err != nil || v.TemplateHash != theirs.TemplateHash {
 		t.Fatalf("agreement on the provider: %+v %v", v, err)
+	} else if h, err := HashTemplate(v.Template.TemplateDef); err != nil || h != theirs.TemplateHash {
+		// Shown under the partner's own id, so a client can check the hash.
+		t.Fatalf("template of a clashing id does not hash back: %+v %v", v.Template, err)
 	}
 	if vs, err := b.svc.TemplateVersions(ctx, own.TemplateID); err != nil || len(vs) != 1 || vs[0].TemplateHash != own.TemplateHash {
 		t.Fatalf("local template changed: %+v %v", vs, err)

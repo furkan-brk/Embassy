@@ -211,6 +211,112 @@ class NodeTemplate {
   }
 }
 
+/// One field of a report, read from its template for display.
+class NodeTemplateField {
+  const NodeTemplateField({
+    required this.name,
+    required this.type,
+    required this.required,
+    this.itemType = '',
+    this.description = '',
+    this.depth = 0,
+  });
+  final String name;
+
+  /// `string`, `date`, `integer`, `number`, `boolean`, `array`, `object`, or
+  /// empty when the template does not say.
+  final String type;
+
+  /// Type of the entries of an `array`.
+  final String itemType;
+  final bool required;
+  final String description;
+
+  /// How many fields this one is nested in.
+  final int depth;
+}
+
+/// The fields a report of [template] has, in template order; nested fields
+/// follow their parent. Empty when the schema does not name any.
+List<NodeTemplateField> nodeTemplateFields(NodeTemplate template) {
+  if (template.format.toLowerCase() == 'csv') {
+    final csv = template.definition['csv'];
+    final columns = csv is Map ? csv['columns'] : null;
+    return [
+      if (columns is List)
+        for (final c in columns)
+          if (c is Map)
+            NodeTemplateField(
+              name: '${c['name'] ?? ''}',
+              type: switch ('${c['type'] ?? ''}') {
+                '' || 'string' => 'string',
+                'int' => 'integer',
+                'number' || 'decimal' => 'number',
+                'bool' => 'boolean',
+                final other => other,
+              },
+              required: c['required'] == true,
+            ),
+    ];
+  }
+
+  final root = template.definition['schema'];
+
+  /// Follows local references (`#/$defs/row`).
+  Map<dynamic, dynamic>? resolve(Object? raw) {
+    Object? node = raw;
+    for (var hops = 0; hops < 8 && node is Map; hops++) {
+      final ref = node[r'$ref'];
+      if (ref is! String) return node;
+      if (!ref.startsWith('#/')) return null;
+      node = root;
+      for (final part in ref.substring(2).split('/')) {
+        node = node is Map ? node[part] : null;
+      }
+    }
+    return null;
+  }
+
+  String typeOf(Map<dynamic, dynamic>? schema) {
+    if (schema == null) return '';
+    final raw = schema['type'];
+    final type = raw is List
+        ? raw.where((t) => t != 'null').firstOrNull ?? ''
+        : raw ?? (schema['properties'] is Map ? 'object' : '');
+    return type == 'string' && schema['format'] == 'date' ? 'date' : '$type';
+  }
+
+  final out = <NodeTemplateField>[];
+  void walk(Map<dynamic, dynamic>? schema, int depth) {
+    // A schema may refer to itself.
+    if (schema == null || depth > 5) return;
+    if (typeOf(schema) == 'array') {
+      return walk(resolve(schema['items']), depth);
+    }
+    final properties = schema['properties'];
+    if (properties is! Map) return;
+    final needed = schema['required'];
+    for (final MapEntry(:key, :value) in properties.entries) {
+      final field = resolve(value);
+      final type = typeOf(field);
+      out.add(
+        NodeTemplateField(
+          name: '$key',
+          type: type,
+          itemType: type == 'array' ? typeOf(resolve(field?['items'])) : '',
+          required: needed is List && needed.contains(key),
+          description: '${field?['description'] ?? field?['title'] ?? ''}',
+          depth: depth,
+        ),
+      );
+      walk(field, depth + 1);
+    }
+  }
+
+  walk(resolve(root), 0);
+  return out;
+}
+
 /// Agreement conditions (`Conditions`, JSON names as hashed).
 class NodeConditions {
   const NodeConditions({
@@ -371,6 +477,7 @@ class NodeAgreement {
     this.cancelRequestedBy = const [],
     this.cancelWindowEndsAt,
     this.loreEnabled = false,
+    this.template,
   });
   final String id;
 
@@ -408,6 +515,10 @@ class NodeAgreement {
   final List<String> cancelRequestedBy;
   final DateTime? cancelWindowEndsAt;
   final bool loreEnabled;
+
+  /// The template version agreed on. Only a single agreement carries it;
+  /// null in lists, in decision answers and from older nodes.
+  final NodeTemplate? template;
 
   bool get isProvider => localRole == 'provider';
   bool get isRequester => localRole == 'requester';
@@ -491,6 +602,9 @@ class NodeAgreement {
         ],
         cancelWindowEndsAt: _ms(_i(j, 'cancel_window_ends_at')),
         loreEnabled: j['lore_enabled'] == true,
+        template: j['template'] is Map<String, dynamic>
+            ? NodeTemplate.fromJson(j['template'] as Map<String, dynamic>)
+            : null,
       );
 }
 
