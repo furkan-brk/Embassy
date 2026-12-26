@@ -259,6 +259,16 @@ func TestDashboardExecutionModes(t *testing.T) {
 			t.Setenv("EMBASSY_JWT_SECRET", strings.Repeat("k", minJWTSecretBytes))
 			t.Setenv("EMBASSY_OPERATOR_WALLETS", wallet)
 			t.Setenv("EMBASSY_REQUESTER_ONLY", strconv.FormatBool(mode == "requester"))
+			var officerKey *ecdsa.PrivateKey
+			var officerWallet string
+			if mode == "requester" {
+				officerKey, err = crypto.GenerateKey()
+				if err != nil {
+					t.Fatal(err)
+				}
+				officerWallet = strings.ToLower(crypto.PubkeyToAddress(officerKey.PublicKey).Hex())
+				t.Setenv("EMBASSY_OFFICER_WALLETS", officerWallet)
+			}
 			node, err := newNodeAPI()
 			if err != nil {
 				t.Fatal(err)
@@ -296,7 +306,12 @@ func TestDashboardExecutionModes(t *testing.T) {
 				}
 			}
 			if mode == "requester" {
-				rec := get(t, h, "/api/v1/approvals?page=1&size=20&status=approved", token)
+				const approvals = "/api/v1/approvals?page=1&size=20&status=approved"
+				if rec := get(t, h, approvals, token); rec.Code != http.StatusForbidden {
+					t.Fatalf("operator approvals = %d, want 403", rec.Code)
+				}
+				officerToken := loginOfficer(t, h, officerKey, officerWallet)
+				rec := get(t, h, approvals, officerToken)
 				if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"items":[]`) {
 					t.Fatalf("requester approvals = %d %s", rec.Code, rec.Body)
 				}

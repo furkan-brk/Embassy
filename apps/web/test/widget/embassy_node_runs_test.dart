@@ -573,7 +573,7 @@ void main() {
     expect(find.text('get_stock'), findsOneWidget);
     expect(
       find.byWidgetPredicate(
-        (w) => w is NodeStatusLabel && w.label == 'timeout',
+        (w) => w is NodeStatusLabel && w.label == 'Timed out',
       ),
       findsOneWidget,
     );
