@@ -1,3 +1,5 @@
+// Jobs and links with partner nodes.
+
 package embassydb
 
 import (

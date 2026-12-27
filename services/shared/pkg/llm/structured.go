@@ -1,3 +1,5 @@
+// Structured output: response formats, schemas and older request styles.
+
 package llm
 
 import (

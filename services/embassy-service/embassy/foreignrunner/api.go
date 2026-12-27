@@ -1,3 +1,5 @@
+// HTTP API of the foreign runner.
+
 package foreignrunner
 
 // api.go is the runner's entire externally reachable surface: two routes, both
@@ -22,6 +24,7 @@ type API struct {
 	r *Runner
 }
 
+// NewAPI returns the HTTP API of r.
 func NewAPI(r *Runner) *API { return &API{r: r} }
 
 // RegisterRoutes mounts the internal API on rt. token is the shared

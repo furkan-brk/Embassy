@@ -1,3 +1,5 @@
+// Database stores for job keys, encrypted blobs and job lookups.
+
 package embassyjobs
 
 import (

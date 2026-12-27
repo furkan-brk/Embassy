@@ -1,3 +1,5 @@
+// Finds OpenAPI files in a project folder.
+
 package pathfinder
 
 // project.go walks a source tree for OpenAPI/Swagger spec files and turns each

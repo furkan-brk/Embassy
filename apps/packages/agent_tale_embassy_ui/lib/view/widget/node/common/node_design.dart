@@ -1,3 +1,4 @@
+// The panel's basic parts: dialog, status label, panel and figures.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 

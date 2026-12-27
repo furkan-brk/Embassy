@@ -1,3 +1,6 @@
+// Starts cross-organisation jobs on the node: keys from the vault, tools
+// through toolgate.
+
 package main
 
 import (
@@ -124,6 +127,7 @@ func (s vaultBlobSigner) SignDigest(_ context.Context, d [32]byte) ([]byte, erro
 // tools run (the catalogue's own rule).
 type gateRunner struct{ gate *toolgate.Gate }
 
+// RunTool runs a job's tool through the tool gate.
 func (r gateRunner) RunTool(ctx context.Context, slug, tool string, args map[string]any) ([]byte, bool, error) {
 	if r.gate == nil {
 		return nil, false, errors.New("no MCP upstream on this node")

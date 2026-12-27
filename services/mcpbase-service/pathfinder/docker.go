@@ -1,3 +1,5 @@
+// Finds services in local Docker containers.
+
 package pathfinder
 
 // docker.go scans the Docker Engine API for running containers and derives a

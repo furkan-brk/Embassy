@@ -1,3 +1,5 @@
+// Reads the Registry without a key: nodes, roles, balance and gas price.
+
 package chain
 
 import (

@@ -1,3 +1,4 @@
+// Screen shown when a part of the page fails to build.
 import 'package:agent_tale_core/tokens/ui.dart';
 import 'package:agent_tale_core/widgets/line_icon.dart';
 import 'package:flutter/foundation.dart';

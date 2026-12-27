@@ -23,8 +23,11 @@ var (
 	ErrUncertain = errors.New("external operation needs receipt reconciliation")
 )
 
+// State is the folder that holds the pause marker and the receipts.
 type State struct{ Dir string }
 
+// FromEnv returns the state folder of this node; an empty one turns the
+// fence off.
 func FromEnv() State { return State{Dir: os.Getenv(EnvDir)} }
 
 func (s State) lock(name string, exclusive bool) (*os.File, error) {
@@ -84,11 +87,13 @@ func (s State) unpause() error {
 	return atomicfs.SyncDir(s.Dir)
 }
 
+// Receipt is the proof that an outside call was made.
 type Receipt struct {
 	Reference string    `json:"reference"`
 	At        time.Time `json:"at"`
 }
 
+// DispatchError is the error of the outside call itself.
 type DispatchError struct{ Cause error }
 
 func (e *DispatchError) Error() string { return e.Cause.Error() }

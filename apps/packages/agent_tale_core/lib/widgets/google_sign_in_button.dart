@@ -1,3 +1,4 @@
+// Google's sign-in button in the app's style.
 import 'package:agent_tale_core/tokens/ui.dart';
 import 'package:agent_tale_core/widgets/line_icon.dart';
 import 'package:flutter/material.dart';

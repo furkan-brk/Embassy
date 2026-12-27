@@ -1,3 +1,5 @@
+// Opens the local model of the platform or of a node.
+
 package aiconfig
 
 import (

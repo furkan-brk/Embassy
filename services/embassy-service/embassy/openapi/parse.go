@@ -9,8 +9,8 @@
 //   - query parameters → remaining top-level properties (marked "x-location":"query")
 //   - request body     → a single top-level "body" object property
 //
-// The executor (services/embassy/executor.go) routes call arguments back to
-// the HTTP request using the same convention.
+// The executor (embassy-service/embassy/executor.go) routes call arguments
+// back to the HTTP request using the same convention.
 package openapi
 
 import (

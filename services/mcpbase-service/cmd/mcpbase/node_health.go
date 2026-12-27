@@ -1,3 +1,5 @@
+// Health probes for the RPC, wallet balance, chain listener and partners.
+
 package main
 
 import (

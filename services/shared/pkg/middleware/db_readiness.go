@@ -1,3 +1,5 @@
+// Answers 503 until the database is connected.
+
 package middleware
 
 import (

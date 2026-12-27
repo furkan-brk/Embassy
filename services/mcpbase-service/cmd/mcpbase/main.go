@@ -3,8 +3,13 @@
 // SPEC_FILE / SPEC_URL, or by probing UPSTREAM_BASE_URL's well-known paths) and
 // exposes the API as an MCP server at POST /mcp — tools/list from the spec,
 // tools/call forwarded to the upstream, plus a built-in `describe_project`
-// tool. No database, no registration handshake, no heartbeat: the platform's
-// /check endpoint probes liveness from the other side.
+// tool. In that mode it needs no database; the platform's /check endpoint
+// probes liveness from the other side.
+//
+// With the EMBASSY_LISTEN_* addresses set, the same binary is a full Embassy
+// node: the panel API, the partner listener, the database, the vault and the
+// chain client. node_api.go puts these together and the node_*.go files connect
+// each panel area to its business rules.
 //
 // Env:
 //
@@ -301,9 +306,7 @@ func listenAndServeMaybeTLS(addr string, handler http.Handler) error {
 	return httpserver.Run(srv)
 }
 
-// startOptionalNodeEdges starts the dedicated dashboard (:8443), peer (:9443),
-// and blob (:8098) TLS/HTTP edge listeners when configured via EMBASSY_LISTEN_*
-// environment variables (Plan §3.5, §8 F-GW-01/F-GW-04/F-GW-09, §16.3).
+// nodeLocalModel opens the local model runs use, or the stub for demos.
 func nodeLocalModel(cfg embassy.Config) (llm.Provider, error) {
 	if os.Getenv("MANAGED_MODEL_CATALOG_JSON") == "" &&
 		(strings.EqualFold(cfg.LLMProvider, "stub") || strings.EqualFold(os.Getenv("LLM_MODE"), "stub") ||
@@ -324,6 +327,9 @@ func nodeLocalModel(cfg embassy.Config) (llm.Provider, error) {
 	return local.ToolProvider(), nil
 }
 
+// startOptionalNodeEdges starts the dedicated dashboard (:8443), peer (:9443),
+// and blob (:8098) TLS/HTTP edge listeners when configured via EMBASSY_LISTEN_*
+// environment variables (Plan §3.5, §8 F-GW-01/F-GW-04/F-GW-09, §16.3).
 func startOptionalNodeEdges(ctx context.Context, node *nodeAPI, adminHandler *embassy.AdminHandler, provider llm.Provider, rcfg embassy.Config) error {
 	if apiAddr := strings.TrimSpace(os.Getenv("EMBASSY_LISTEN_API")); apiAddr != "" {
 		addr := normalizeListenAddr(apiAddr, gateway.DefaultListenAPI)

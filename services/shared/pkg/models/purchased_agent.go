@@ -1,3 +1,5 @@
+// Agents a user bought.
+
 package models
 
 import "time"

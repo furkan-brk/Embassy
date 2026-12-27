@@ -1,3 +1,5 @@
+// Client for the CaseBridgeConsensus contract.
+
 package chain
 
 import (

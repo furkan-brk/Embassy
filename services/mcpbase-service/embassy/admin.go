@@ -1,3 +1,6 @@
+// Node maintenance tools offered over MCP (status, runs, approvals,
+// backup), behind an admin token.
+
 package embassy
 
 import (

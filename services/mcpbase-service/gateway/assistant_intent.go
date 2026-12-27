@@ -1,3 +1,5 @@
+// Narrows the assistant's actions to the ones a question is about.
+
 package gateway
 
 import (

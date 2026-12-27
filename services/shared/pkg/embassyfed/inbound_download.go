@@ -1,3 +1,5 @@
+// Opens a verified received report for preview or download.
+
 package embassyfed
 
 import (

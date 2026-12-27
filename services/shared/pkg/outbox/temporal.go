@@ -1,3 +1,5 @@
+// Outbox handler that starts a Temporal workflow.
+
 package outbox
 
 import (

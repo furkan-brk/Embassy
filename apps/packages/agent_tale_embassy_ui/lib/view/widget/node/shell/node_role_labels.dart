@@ -1,3 +1,4 @@
+// Names of the roles.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/widgets.dart';
 

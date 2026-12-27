@@ -157,6 +157,7 @@ func (s *Store) Write(_ context.Context, name string, data []byte) error {
 	return WriteFile(p, data, s.perm)
 }
 
+// Read returns the content of name.
 func (s *Store) Read(_ context.Context, name string) ([]byte, error) {
 	p, err := s.Path(name)
 	if err != nil {
@@ -193,6 +194,7 @@ func (s *Store) List(_ context.Context, prefix string) ([]string, error) {
 	return out, err
 }
 
+// Delete removes name.
 func (s *Store) Delete(_ context.Context, name string) error {
 	p, err := s.Path(name)
 	if err != nil {

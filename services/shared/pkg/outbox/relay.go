@@ -1,3 +1,5 @@
+// Delivers outbox events, with retries and a dead state.
+
 package outbox
 
 import (

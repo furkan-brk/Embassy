@@ -1,3 +1,5 @@
+// Builds the tool gate: address rules, credentials and the first catalogue.
+
 package main
 
 import (
@@ -104,11 +106,11 @@ func upstreamCredential() toolgate.Credential {
 	return toolgate.Credential{}
 }
 
-// newToolGate builds the catalogue + executor for the configured upstream and
-// bootstraps the catalogue from raw.
 // upstreamServiceID keys the upstream credential in the sealed store.
 const upstreamServiceID = "upstream"
 
+// newToolGate builds the catalogue + executor for the configured upstream and
+// bootstraps the catalogue from raw.
 func newToolGate(ctx context.Context, upstream, stateDir string, raw []byte, guard *netguard.Guard,
 	audit *gateway.MemoryAuditRecorder, creds *toolgate.CredentialStore) (*toolgate.Gate, error) {
 	record := func(ctx context.Context, r embassyports.AuditRecord) {

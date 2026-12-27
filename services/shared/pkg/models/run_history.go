@@ -1,3 +1,5 @@
+// Events and receipts of runs.
+
 package models
 
 import "time"

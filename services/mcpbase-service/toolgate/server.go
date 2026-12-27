@@ -1,3 +1,5 @@
+// Serves the agent-enabled tools as an MCP server.
+
 package toolgate
 
 import (

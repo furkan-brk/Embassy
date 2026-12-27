@@ -1,3 +1,6 @@
+// A report's way to the partner: approval, anchor, envelope, check and
+// receipt.
+
 package embassyfed
 
 import (
@@ -165,7 +168,7 @@ func (s *Service) ApprovalTypedData(ctx context.Context, agreementID, uid, conte
 	return eip712.TypedData(d, eip712.ReportApprovalType, aid, ReportID32(uid), ch, big.NewInt(s.deadline(deadline)))
 }
 
-// DecisionDigest is what the Officer signs to reject (decision 2) or
+// RejectDigest is what the Officer signs to reject (decision 2) or
 // reject-and-rerun (3) a report.
 func (s *Service) RejectDigest(ctx context.Context, agreementID, uid, contentHash string, rerun bool, reason string, deadline int64) (string, int64, error) {
 	if _, err := s.providerRow(ctx, agreementID); err != nil {
@@ -636,7 +639,7 @@ func (s *Service) InboundReports(ctx context.Context, limit int) ([]InboundRepor
 	return out, err
 }
 
-// InboundReport returns one received report by uid or on-chain id.
+// Inbound returns one received report by uid or on-chain id.
 func (s *Service) Inbound(ctx context.Context, id string) (InboundReport, error) {
 	rid := strings.TrimPrefix(strings.ToLower(id), "0x")
 	if len(rid) != 64 {

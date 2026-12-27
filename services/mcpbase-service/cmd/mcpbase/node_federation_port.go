@@ -1,3 +1,5 @@
+// Pairing and tool links behind the embassyports.IFederation interface.
+
 package main
 
 import (

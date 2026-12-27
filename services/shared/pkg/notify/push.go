@@ -1,3 +1,5 @@
+// Whether and when a notification also goes to the browser.
+
 package notify
 
 // push.go — deciding which inbox rows also go out as a browser Web Push

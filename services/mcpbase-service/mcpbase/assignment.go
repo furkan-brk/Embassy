@@ -1,3 +1,5 @@
+// Agents assigned to an organisation's node: create, edit, list and delete.
+
 package mcpbase
 
 import (

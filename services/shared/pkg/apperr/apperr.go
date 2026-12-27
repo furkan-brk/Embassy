@@ -88,9 +88,15 @@ func Wrap(k Kind, msg string, err error) *Error { return &Error{Kind: k, Msg: ms
 
 // Shorthands for the common kinds.
 func InvalidInput(msg string) *Error { return New(Invalid, msg) }
-func NotFoundf(msg string) *Error    { return New(NotFound, msg) }
-func Forbid(msg string) *Error       { return New(Forbidden, msg) }
-func Conflicted(msg string) *Error   { return New(Conflict, msg) }
+
+// NotFoundf returns a not-found error.
+func NotFoundf(msg string) *Error { return New(NotFound, msg) }
+
+// Forbid returns a forbidden error.
+func Forbid(msg string) *Error { return New(Forbidden, msg) }
+
+// Conflicted returns a conflict error.
+func Conflicted(msg string) *Error { return New(Conflict, msg) }
 
 // As returns the *Error in err's chain, if any.
 func As(err error) (*Error, bool) {

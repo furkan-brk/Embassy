@@ -1,3 +1,5 @@
+// Link, job and policy actions of the panel.
+
 package main
 
 import (
@@ -87,6 +89,7 @@ func (p *fedPorts) jobsOn() (*nodeJobs, error) {
 	return *p.jobs, nil
 }
 
+// ListLinks lists the tool links with partners.
 func (p *fedPorts) ListLinks(ctx context.Context) (map[string]any, error) {
 	j, err := p.jobsOn()
 	if err != nil {
@@ -215,6 +218,7 @@ func (p *fedPorts) offeredTools(ctx context.Context, j *nodeJobs, peer, op strin
 	return tools, nil
 }
 
+// GrantLink chooses the tools a partner may call.
 func (p *fedPorts) GrantLink(ctx context.Context, actor, peer string, req map[string]any) (map[string]any, error) {
 	j, err := p.jobsOn()
 	if err != nil {
@@ -230,6 +234,7 @@ func (p *fedPorts) GrantLink(ctx context.Context, actor, peer string, req map[st
 	return map[string]any{"link": res}, nil
 }
 
+// RevokeLink ends a tool link.
 func (p *fedPorts) RevokeLink(ctx context.Context, actor, peer string, req map[string]any) (map[string]any, error) {
 	j, err := p.jobsOn()
 	if err != nil {
@@ -245,6 +250,7 @@ func (p *fedPorts) RevokeLink(ctx context.Context, actor, peer string, req map[s
 	return map[string]any{"link": res}, nil
 }
 
+// PendingJobs lists the partners' jobs that wait for an Officer.
 func (p *fedPorts) PendingJobs(ctx context.Context, actor string, before uint, limit int, summary bool) (map[string]any, error) {
 	if actor == "" {
 		return nil, gateway.ErrBadRequest
@@ -265,6 +271,7 @@ func (p *fedPorts) PendingJobs(ctx context.Context, actor string, before uint, l
 	return out, nil
 }
 
+// ListJobs lists sent or received jobs, newest first.
 func (p *fedPorts) ListJobs(ctx context.Context, actor, direction string, before uint, limit int) (map[string]any, error) {
 	j, err := p.jobsOn()
 	if err != nil {
@@ -358,6 +365,7 @@ func (p *fedPorts) DecideJob(ctx context.Context, actor, id string, req map[stri
 	return map[string]any{"jobId": id, "status": row.State}, nil
 }
 
+// Job returns one job with its result.
 func (p *fedPorts) Job(ctx context.Context, actor string, id uint) (map[string]any, error) {
 	j, err := p.jobsOn()
 	if err != nil {
@@ -373,6 +381,7 @@ func (p *fedPorts) Job(ctx context.Context, actor string, id uint) (map[string]a
 	return map[string]any{"job": view}, nil
 }
 
+// CancelJob cancels a job this node sent.
 func (p *fedPorts) CancelJob(ctx context.Context, actor string, id uint) (map[string]any, error) {
 	j, err := p.jobsOn()
 	if err != nil {
@@ -386,6 +395,7 @@ func (p *fedPorts) CancelJob(ctx context.Context, actor string, id uint) (map[st
 	return map[string]any{"status": row.State}, nil
 }
 
+// AttachScope attaches the readable terms to a link known only by its hash.
 func (p *fedPorts) AttachScope(ctx context.Context, actor, peer string, body map[string]any) (map[string]any, error) {
 	j, err := p.jobsOn()
 	if err != nil {
@@ -402,6 +412,7 @@ func (p *fedPorts) AttachScope(ctx context.Context, actor, peer string, body map
 	return map[string]any{"link": view}, nil
 }
 
+// ListPolicies lists the job rules.
 func (p *fedPorts) ListPolicies(ctx context.Context) (map[string]any, error) {
 	j, err := p.jobsOn()
 	if err != nil {
@@ -411,6 +422,7 @@ func (p *fedPorts) ListPolicies(ctx context.Context) (map[string]any, error) {
 	return map[string]any{"policies": rows}, jobsError(err)
 }
 
+// PutPolicy adds or changes a job rule.
 func (p *fedPorts) PutPolicy(ctx context.Context, actor string, body map[string]any) (map[string]any, error) {
 	j, err := p.jobsOn()
 	if err != nil {
@@ -427,6 +439,7 @@ func (p *fedPorts) PutPolicy(ctx context.Context, actor string, body map[string]
 	return map[string]any{"policy": rule}, jobsError(err)
 }
 
+// DeletePolicy removes a job rule.
 func (p *fedPorts) DeletePolicy(ctx context.Context, actor string, id uint) (map[string]any, error) {
 	j, err := p.jobsOn()
 	if err != nil {
@@ -436,6 +449,7 @@ func (p *fedPorts) DeletePolicy(ctx context.Context, actor string, id uint) (map
 	return map[string]any{"deleted": err == nil}, jobsError(err)
 }
 
+// LinkCapabilities asks a trusted partner which tools it offers.
 func (p *fedPorts) LinkCapabilities(ctx context.Context, peer string) (map[string]any, error) {
 	j, err := p.jobsOn()
 	if err != nil {

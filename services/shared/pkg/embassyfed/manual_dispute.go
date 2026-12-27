@@ -1,3 +1,5 @@
+// Dispute an Officer raises on a received report.
+
 package embassyfed
 
 import (

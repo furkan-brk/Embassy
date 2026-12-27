@@ -1,3 +1,5 @@
+// Previews and imports a command-line MCP server as a toolset.
+
 package embassy
 
 // stdio_import.go is the third way a ToolSet comes into existence (after

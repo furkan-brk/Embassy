@@ -1,3 +1,6 @@
+// Reads the node's settings from a YAML file and rejects unknown or secret
+// keys.
+
 package embassy
 
 import (

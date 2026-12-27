@@ -1,3 +1,5 @@
+// A user's own model key.
+
 package models
 
 import "time"

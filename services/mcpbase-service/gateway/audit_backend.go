@@ -1,3 +1,5 @@
+// Connects the panel's audit recorder to the hash-chained log in embassydb.
+
 package gateway
 
 import (

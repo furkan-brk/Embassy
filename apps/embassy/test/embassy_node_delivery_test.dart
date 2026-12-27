@@ -12,8 +12,8 @@ import 'dart:io';
 
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
-import 'package:agent_tale_embassy_ui/view/widget/node/delivery/node_delivery_path.dart';
 import 'package:agent_tale_embassy_ui/view/widget/node/common/node_detail_row.dart';
+import 'package:agent_tale_embassy_ui/view/widget/node/delivery/node_delivery_path.dart';
 import 'package:agent_tale_embassy_ui/view/widget/node/delivery/node_outbox_detail.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';

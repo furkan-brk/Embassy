@@ -1,3 +1,5 @@
+// Log of tool calls.
+
 package models
 
 import "time"

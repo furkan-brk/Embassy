@@ -1,3 +1,5 @@
+// Temporal workflows for outgoing and incoming jobs on the platform side.
+
 package jobwf
 
 import (

@@ -1,3 +1,5 @@
+// Lets only admin wallets through.
+
 package middleware
 
 import (

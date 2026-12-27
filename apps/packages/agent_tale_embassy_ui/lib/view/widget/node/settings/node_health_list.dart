@@ -1,3 +1,4 @@
+// Health of the node's components.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 

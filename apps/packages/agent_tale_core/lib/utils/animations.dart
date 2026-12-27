@@ -1,3 +1,4 @@
+// Durations and curves.
 import 'package:flutter/material.dart';
 
 /// Centralised animation tokens. Prefer these over ad-hoc Duration literals

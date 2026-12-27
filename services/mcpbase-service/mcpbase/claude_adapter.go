@@ -1,3 +1,5 @@
+// Adapts the Claude client to this package's interface.
+
 package mcpbase
 
 import (

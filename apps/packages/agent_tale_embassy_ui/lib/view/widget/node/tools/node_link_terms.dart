@@ -1,3 +1,4 @@
+// Terms of a tool link: view and edit.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';

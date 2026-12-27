@@ -1,3 +1,6 @@
+// Actions the assistant may suggest or read, each tied to a panel
+// permission.
+
 package gateway
 
 import (

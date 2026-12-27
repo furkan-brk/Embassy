@@ -1,3 +1,6 @@
+// One company in the experiment: its guild, its agents and its border
+// gateway.
+
 package company
 
 import (

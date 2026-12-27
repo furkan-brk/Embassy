@@ -1,3 +1,5 @@
+// Sends the tool request, with address checks, a timeout and a size limit.
+
 package toolgate
 
 import (

@@ -1,3 +1,5 @@
+// Queue of agreement and anchor writes that survives a restart.
+
 package chaintq
 
 import (

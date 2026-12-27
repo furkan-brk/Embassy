@@ -1,3 +1,5 @@
+// Package database holds the shared GORM connection and waits for the
+// database at start-up.
 package database
 
 import (

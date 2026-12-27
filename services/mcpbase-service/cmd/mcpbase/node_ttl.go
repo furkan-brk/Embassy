@@ -1,3 +1,5 @@
+// Deletes received envelopes after their retention period.
+
 package main
 
 import (

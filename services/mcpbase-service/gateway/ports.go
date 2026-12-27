@@ -1,3 +1,6 @@
+// The interfaces the panel API calls, one per area, and mock versions for
+// tests.
+
 package gateway
 
 import (

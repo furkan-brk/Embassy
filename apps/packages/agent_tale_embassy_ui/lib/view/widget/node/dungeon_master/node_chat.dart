@@ -1,3 +1,4 @@
+// Dungeon Master chat about this node.
 import 'dart:convert';
 
 import 'package:agent_tale_core/agent_tale_core.dart';

@@ -1,3 +1,5 @@
+// Sends approved reports, with retries and a give-up time.
+
 package embassy
 
 import (

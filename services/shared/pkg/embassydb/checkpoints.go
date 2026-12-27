@@ -1,3 +1,5 @@
+// The last block the listener finished.
+
 package embassydb
 
 import (

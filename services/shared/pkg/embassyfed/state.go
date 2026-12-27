@@ -1,3 +1,5 @@
+// Answers whether an agreement allows a run or a delivery now.
+
 package embassyfed
 
 import (

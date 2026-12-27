@@ -1,3 +1,5 @@
+// What a Dungeon Master session learned from a run.
+
 package models
 
 import "time"

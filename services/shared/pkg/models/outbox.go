@@ -1,3 +1,5 @@
+// Events written with a business row and delivered later.
+
 package models
 
 import "time"

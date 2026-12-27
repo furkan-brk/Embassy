@@ -1,3 +1,6 @@
+// Signed offline catalogue that limits which organisations, nodes and
+// workspaces this node works with.
+
 package embassyfed
 
 import (
@@ -28,6 +31,7 @@ type NetworkPolicy struct {
 	Workspace   string
 }
 
+// NetworkCatalog lists the organisations of a private network.
 type NetworkCatalog struct {
 	Version       int                   `json:"version"`
 	Domain        string                `json:"domain"`
@@ -36,11 +40,13 @@ type NetworkCatalog struct {
 	Organizations []NetworkOrganization `json:"organizations"`
 }
 
+// SignedNetworkCatalog is a catalogue with its issuer's signature.
 type SignedNetworkCatalog struct {
 	Catalog   NetworkCatalog `json:"catalog"`
 	Signature []byte         `json:"signature"`
 }
 
+// NetworkOrganization is one organisation and its nodes.
 type NetworkOrganization struct {
 	ID        string        `json:"id"`
 	Name      string        `json:"name"`
@@ -48,6 +54,7 @@ type NetworkOrganization struct {
 	Nodes     []NetworkNode `json:"nodes"`
 }
 
+// NetworkNode is one node, its owner and its workspaces.
 type NetworkNode struct {
 	Address    string           `json:"address"`
 	Owner      string           `json:"owner"`
@@ -55,6 +62,7 @@ type NetworkNode struct {
 	Listings   []NetworkListing `json:"listings"`
 }
 
+// NetworkListing is a service an organisation offers to the network.
 type NetworkListing struct {
 	ID           string `json:"id"`
 	Name         string `json:"name"`
@@ -81,12 +89,14 @@ type DirectoryMarket struct {
 	Profiles []MarketProfile `json:"profiles"`
 }
 
+// MarketProfile is an organisation as other members see it.
 type MarketProfile struct {
 	Organization string          `json:"organization"`
 	Name         string          `json:"name"`
 	Services     []MarketService `json:"services"`
 }
 
+// MarketService is an offered service and the node behind it.
 type MarketService struct {
 	Node string `json:"node"`
 	NetworkListing
@@ -97,6 +107,7 @@ var (
 	errCatalog = errors.New("invalid network catalogue")
 )
 
+// NewNetworkPolicy returns the policy, or nil when no network is configured.
 func NewNetworkPolicy(pub, file, domain, workspace string) (*NetworkPolicy, error) {
 	if pub == "" && file == "" && workspace == "" {
 		return nil, nil

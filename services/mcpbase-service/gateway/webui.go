@@ -1,3 +1,5 @@
+// Serves the web panel's files with their cache and security headers.
+
 package gateway
 
 import (

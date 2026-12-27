@@ -1,3 +1,5 @@
+// Credit and case agreement writes run by the chain worker.
+
 package chaintq
 
 import (

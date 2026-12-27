@@ -1,3 +1,5 @@
+// Cache hit, miss and latency counters.
+
 package cachex
 
 import (

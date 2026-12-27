@@ -1,3 +1,4 @@
+// The chosen language, or the browser's language until one is chosen.
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 

@@ -1,3 +1,4 @@
+// Credit balance in the top bar.
 import 'package:agent_tale_core/auth/auth_controller.dart';
 import 'package:agent_tale_core/tokens/ui.dart';
 import 'package:agent_tale_core/utils/animations.dart';

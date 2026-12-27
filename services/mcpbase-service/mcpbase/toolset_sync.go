@@ -1,13 +1,15 @@
+// Keeps a node's toolset in embassy-service in step with the registry.
+
 package mcpbase
 
 // toolset_sync.go keeps every McpBase mirrored as a Kind=="embassy" ToolSet
 // (E9 #13), so a registered node is callable through the platform's ordinary
-// toolset path (/mcp/:slug, agent grants, quota, spend gate) without a second
-// registration. The ToolSet side is owned by embassy-service and reached only
-// through the ToolSetSync bridge interface: in-process (*embassy.Service
-// satisfies it structurally, wired in cmd/monolith and cmd/embassysvc) or over
-// HTTP (HTTPToolSetSync → POST /internal/embassy-sync) for a deployment that
-// hosts this package without embassy-service in the same process.
+// toolset path (/mcp/:slug, agent grants, quota, spend gate) without a
+// second registration. The ToolSet side is owned by embassy-service and
+// reached only through the ToolSetSync bridge interface: in-process
+// (*embassy.Service satisfies it structurally, wired in cmd/embassysvc) or
+// over HTTP (HTTPToolSetSync → POST /internal/embassy-sync) for a deployment
+// that hosts this package without embassy-service in the same process.
 //
 // The node token's single source of truth is the linked ToolSet's
 // CredentialEnc. McpBase.AuthTokenEnc is legacy: it is written only when no

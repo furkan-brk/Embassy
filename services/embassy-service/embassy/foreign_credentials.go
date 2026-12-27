@@ -1,3 +1,6 @@
+// Named secrets a wallet stores for imported Langflow and Python nodes;
+// values never leave encrypted storage.
+
 package embassy
 
 // foreign_credentials.go keeps the named secrets that imported components

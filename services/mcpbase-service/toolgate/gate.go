@@ -1,3 +1,6 @@
+// Joins catalogue, credentials and executor: import, approve, resync and
+// call.
+
 package toolgate
 
 import (

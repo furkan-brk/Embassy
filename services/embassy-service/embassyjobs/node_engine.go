@@ -1,3 +1,6 @@
+// Moves cross-organisation jobs forward on a node without Temporal, one
+// step at a time.
+
 package embassyjobs
 
 import (
@@ -548,6 +551,8 @@ func (e *NodeEngine) Decide(ctx context.Context, operator string, rowID uint, ap
 	return e.DecideNote(ctx, operator, rowID, approve, reason, "")
 }
 
+// DecideNote records an approval or a rejection with a note; the engine
+// sends it to the chain.
 func (e *NodeEngine) DecideNote(ctx context.Context, operator string, rowID uint, approve bool, reason uint8, note string) (*models.EmbassyJob, error) {
 	row, err := embassydb.NewJobs(e.A.DB).Get(ctx, rowID, models.EmbassyJobIn)
 	if err != nil {
@@ -605,6 +610,7 @@ func (e *NodeEngine) claimDecision(ctx context.Context, row *models.EmbassyJob, 
 	return e.reject(ctx, row, reason, actor)
 }
 
+// Cancel cancels an outgoing job that has not finished.
 func (e *NodeEngine) Cancel(ctx context.Context, actor string, id uint) (*models.EmbassyJob, error) {
 	e.outbound.Lock()
 	defer e.outbound.Unlock()

@@ -1,3 +1,5 @@
+// Reports against a rating.
+
 package models
 
 import "time"

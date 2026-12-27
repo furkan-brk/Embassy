@@ -1,3 +1,5 @@
+// Platform roles and their history.
+
 package models
 
 import "time"

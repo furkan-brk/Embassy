@@ -1,3 +1,4 @@
+// Live event stream outside the browser.
 import 'package:http/http.dart' as http;
 
 import 'sse_http_error.dart';

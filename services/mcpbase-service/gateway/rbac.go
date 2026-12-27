@@ -1,3 +1,6 @@
+// Roles and the permission matrix: which role may call which panel
+// endpoint.
+
 package gateway
 
 import (

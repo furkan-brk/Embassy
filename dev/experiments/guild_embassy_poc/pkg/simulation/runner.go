@@ -1,3 +1,5 @@
+// Runs the scenarios and prints the report.
+
 package simulation
 
 import (

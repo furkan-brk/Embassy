@@ -1,3 +1,5 @@
+// Registry and agreement contracts behind the embassyports interfaces.
+
 package chain
 
 import (

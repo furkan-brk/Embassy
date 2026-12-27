@@ -1,3 +1,5 @@
+// Lore: bases, documents, chunks, entities, access rights, skills and wiki.
+
 package models
 
 import (

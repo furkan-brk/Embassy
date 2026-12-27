@@ -1,3 +1,6 @@
+// Reads Owner and Officer roles from the Registry's finalized state, with a
+// cache.
+
 package gateway
 
 import (

@@ -1,3 +1,5 @@
+// Chain writes waiting to be sent, with their state.
+
 package embassydb
 
 import (

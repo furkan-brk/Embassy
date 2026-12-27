@@ -1,3 +1,5 @@
+// Node and Officer actions of the panel: identity, freeze, Officer list.
+
 package main
 
 import (
@@ -29,6 +31,7 @@ type dashboardNodePort struct {
 
 var _ gateway.NodePort = (*dashboardNodePort)(nil)
 
+// GetHealth returns the health of every component.
 func (p *dashboardNodePort) GetHealth(context.Context) (map[string]any, error) {
 	return toMap(p.health.Snapshot()), nil
 }
@@ -40,6 +43,7 @@ func (p *dashboardNodePort) setupStatus() gateway.StatusResponse {
 	return p.node.wizard.Status()
 }
 
+// GetNode returns the node's identity and its state on the Registry.
 func (p *dashboardNodePort) GetNode(ctx context.Context) (map[string]any, error) {
 	status := p.setupStatus()
 	view := toMap(status)
@@ -95,6 +99,7 @@ func (p *dashboardNodePort) GetNode(ctx context.Context) (map[string]any, error)
 	return view, nil
 }
 
+// RegisterNode registers the node with the Owner's signature.
 func (p *dashboardNodePort) RegisterNode(ctx context.Context, _ string, body map[string]any) (map[string]any, error) {
 	if p.node.wizard == nil {
 		return nil, gateway.ErrChainWritesDisabled
@@ -134,6 +139,7 @@ func (p *dashboardNodePort) registryClient() (*chain.EmbassyRegistryClient, erro
 	return client, nil
 }
 
+// UpdateNode changes the node's name or address on the Registry.
 func (p *dashboardNodePort) UpdateNode(ctx context.Context, actor string, body map[string]any) (map[string]any, error) {
 	name, hasName := body["displayName"].(string)
 	endpoint, hasEndpoint := body["blobEndpoint"].(string)
@@ -165,10 +171,13 @@ func (p *dashboardNodePort) UpdateNode(ctx context.Context, actor string, body m
 	return p.registryOutcome(ctx, actor, "NODE_UPDATE_SUBMITTED", hash, err)
 }
 
+// FreezeNode stops the node on-chain with the Owner's signature.
 func (p *dashboardNodePort) FreezeNode(ctx context.Context, actor string, body map[string]any) (map[string]any, error) {
 	return p.ownerDecision(ctx, actor, body, eip712.FreezeNodeType)
 }
 
+// UpdateOfficers proposes, cancels or sends an Officer change; the Owner
+// signs it.
 func (p *dashboardNodePort) UpdateOfficers(ctx context.Context, actor string, body map[string]any) (map[string]any, error) {
 	if cancel, _ := body["cancelProposal"].(bool); cancel {
 		wallet, _ := body["officer"].(string)
@@ -296,6 +305,7 @@ func ownerDeadline(v any) (int64, error) {
 	return 0, gateway.ErrSignatureInvalid
 }
 
+// ListOfficers lists the Officers on-chain and the changes still waiting.
 func (p *dashboardNodePort) ListOfficers(ctx context.Context) (map[string]any, error) {
 	address := p.setupStatus().OperatorAddr
 	if p.node.db == nil || p.node.checkpoints == nil || !common.IsHexAddress(address) {

@@ -1,3 +1,4 @@
+// The one transition used for pages, tabs and dialogs.
 import 'package:agent_tale_core/utils/animations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';

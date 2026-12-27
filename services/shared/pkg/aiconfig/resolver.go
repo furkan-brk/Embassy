@@ -1,3 +1,5 @@
+// Finds the model to use for a slot: admin setting first, then the default.
+
 package aiconfig
 
 import (

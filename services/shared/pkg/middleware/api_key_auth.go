@@ -192,8 +192,8 @@ func APIKeyAuth(requiredScope string) gin.HandlerFunc {
 // inbound requests and skip both JWT and API key auth entirely. The fix is
 // to trust *only* the gin-context value written by JWTExtractor. The
 // StripInboundWalletHeader middleware (mounted at the top of the chain in
-// monolith + gateway) deletes any forged inbound header so even code that
-// later reads the raw header sees a clean slate.
+// core-service) deletes any forged inbound header so even code that later
+// reads the raw header sees a clean slate.
 //
 // Both branches abort with 401/403 on failure — the caller never sees a
 // half-authed request.

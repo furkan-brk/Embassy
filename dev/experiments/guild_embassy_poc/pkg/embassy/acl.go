@@ -1,3 +1,5 @@
+// Which partner may call which exported tool.
+
 package embassy
 
 import (

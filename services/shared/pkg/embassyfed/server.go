@@ -1,3 +1,6 @@
+// The peer API other nodes call: checks the sender, signature, nonce and
+// size.
+
 package embassyfed
 
 import (

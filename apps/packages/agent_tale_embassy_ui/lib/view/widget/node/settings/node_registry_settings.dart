@@ -1,3 +1,4 @@
+// Registry actions: update, rotate the key, deregister.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 import '../../../../model/embassy_logic.dart';

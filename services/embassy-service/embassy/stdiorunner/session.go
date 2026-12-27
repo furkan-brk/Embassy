@@ -1,3 +1,6 @@
+// Life of a sandbox session: start, reuse, idle clean-up and orphan
+// removal.
+
 package stdiorunner
 
 // session.go owns the container lifecycle: one sandbox container per ToolSet,

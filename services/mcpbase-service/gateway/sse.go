@@ -1,3 +1,5 @@
+// Live event stream of the panel, filtered by the caller's roles.
+
 package gateway
 
 import (

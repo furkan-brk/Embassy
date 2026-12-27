@@ -1,3 +1,4 @@
+// Exports the helpers.
 export 'animations.dart';
 export 'app_snack_bar.dart';
 export 'chain.dart';

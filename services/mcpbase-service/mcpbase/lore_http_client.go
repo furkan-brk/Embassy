@@ -1,8 +1,10 @@
+// HTTP client for lore-service: context for prompts, and capture of
+// results.
+
 package mcpbase
 
 // lore_http_client.go implements LoreContextBuilder + MemorySink over
-// lore-service's public HTTP surface for the standalone embassysvc binary
-// (the monolith wires *lore.Service in-process instead). The platform side of
+// lore-service's public HTTP surface for embassysvc. The platform side of
 // the embassy uses these to inject the agent's Lore context into the
 // assignment prompt at sync and to capture the returned report as L0 memory.
 //
@@ -27,6 +29,7 @@ type HTTPLoreClient struct {
 	http    *http.Client
 }
 
+// NewHTTPLoreClient returns a client for the lore-service at loreBaseURL.
 func NewHTTPLoreClient(loreBaseURL string) *HTTPLoreClient {
 	return &HTTPLoreClient{
 		baseURL: strings.TrimRight(loreBaseURL, "/"),
@@ -34,6 +37,7 @@ func NewHTTPLoreClient(loreBaseURL string) *HTTPLoreClient {
 	}
 }
 
+// BuildContext returns Lore text for an agent's prompt.
 func (c *HTTPLoreClient) BuildContext(ctx context.Context, wallet string, agentID uint, query string) (string, error) {
 	body, _ := json.Marshal(map[string]any{"query": query})
 	raw, err := c.do(ctx, "/api/v1/lore/agents/"+strconv.FormatUint(uint64(agentID), 10)+"/context", wallet, body)
@@ -49,6 +53,7 @@ func (c *HTTPLoreClient) BuildContext(ctx context.Context, wallet string, agentI
 	return parsed.Context, nil
 }
 
+// Capture stores one question and answer as agent memory.
 func (c *HTTPLoreClient) Capture(ctx context.Context, wallet, sessionID string, agentID uint, userText, assistantText string) {
 	go func() {
 		defer func() { _ = recover() }()

@@ -1,3 +1,5 @@
+// Checks a CSV report against the agreed columns.
+
 package llm
 
 import (

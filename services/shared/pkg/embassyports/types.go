@@ -1,3 +1,6 @@
+// Data types, typed errors and endpoint tables used by the interfaces in
+// ports.go.
+
 package embassyports
 
 import (
@@ -153,6 +156,7 @@ type NodeEvent struct {
 
 // ─── 4.2 tool layer
 
+// DataClass is a tool's sensitivity.
 type DataClass string
 
 const (
@@ -239,6 +243,7 @@ type ToolTrace struct {
 
 // ─── 4.3 federation
 
+// AgreementStatus is where an agreement stands.
 type AgreementStatus string
 
 const (
@@ -407,6 +412,7 @@ type PeerAck struct {
 
 // ─── 4.4 execution
 
+// RunMode says what started a run.
 type RunMode string
 
 const (
@@ -663,6 +669,7 @@ type AgreementTxPayload struct {
 	Deadline     int64  `json:"deadline,omitempty"`
 }
 
+// AnchorRequest asks for a report's hash to be written on-chain.
 type AnchorRequest struct {
 	AgreementID       string `json:"agreement_id"`
 	ReportID          string `json:"report_id"`
@@ -690,7 +697,6 @@ type ChainTask struct {
 	Version   int64  `json:"version"`
 }
 
-// ChainEvent is ContractEventDTO.
 // EventFilter selects finalized events by contract address and event name
 // (empty = all).
 type EventFilter struct {
@@ -698,6 +704,7 @@ type EventFilter struct {
 	Events    []string `json:"events,omitempty"`
 }
 
+// ChainEvent is a finalized contract event (ContractEventDTO in the SDD).
 type ChainEvent struct {
 	ChainID     uint64          `json:"chain_id"`
 	TxHash      string          `json:"tx_hash"`

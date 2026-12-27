@@ -1,3 +1,5 @@
+// The Python script that runs a Langflow component inside the sandbox.
+
 package foreignrunner
 
 // langflowBootstrap is passed as `python -I -c <langflowBootstrap>` inside the

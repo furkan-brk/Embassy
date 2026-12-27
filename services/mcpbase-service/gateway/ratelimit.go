@@ -1,3 +1,5 @@
+// Request limit per IP address.
+
 package gateway
 
 import (

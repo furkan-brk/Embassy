@@ -1,3 +1,5 @@
+// Lists and shows reports the nodes sent.
+
 package mcpbase
 
 import (

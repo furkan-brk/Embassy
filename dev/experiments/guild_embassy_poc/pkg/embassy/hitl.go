@@ -1,3 +1,5 @@
+// Requests that wait for a person's approval.
+
 package embassy
 
 import (

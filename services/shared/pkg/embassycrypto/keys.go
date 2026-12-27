@@ -1,3 +1,5 @@
+// X25519 key pairs, and sealing the private key.
+
 package embassycrypto
 
 import (

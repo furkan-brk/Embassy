@@ -1,3 +1,4 @@
+// Wallet service for platforms without a browser wallet.
 import 'package:agent_tale_core/storage/local_kv_store.dart';
 
 const _kWalletKey = 'wallet_address';

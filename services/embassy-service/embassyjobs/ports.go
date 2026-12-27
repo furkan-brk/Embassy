@@ -1,3 +1,5 @@
+// Adapter that answers "is this tool in scope?" for a job (embassyports).
+
 package embassyjobs
 
 import (

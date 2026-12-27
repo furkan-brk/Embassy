@@ -1,3 +1,5 @@
+// Claude as a provider.
+
 package llm
 
 import (

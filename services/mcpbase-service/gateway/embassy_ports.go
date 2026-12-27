@@ -1,3 +1,6 @@
+// Run, approval and delivery lists for the panel, backed by the report
+// store.
+
 package gateway
 
 import (
@@ -175,6 +178,7 @@ func parseRunFilter(assignmentID string) (uint64, error) {
 	return v, nil
 }
 
+// ListRuns lists the agent runs.
 func (p *embassyExecutionPort) ListRuns(_ context.Context, assignmentID string) (map[string]any, error) {
 	want, err := parseRunFilter(assignmentID)
 	if err != nil {
@@ -189,6 +193,7 @@ func (p *embassyExecutionPort) ListRuns(_ context.Context, assignmentID string) 
 	return map[string]any{"runs": summaries(reports), "assignment": assignmentID, "total": len(reports), "executionEnabled": true}, nil
 }
 
+// GetRun returns one run with its steps.
 func (p *embassyExecutionPort) GetRun(_ context.Context, runID string) (map[string]any, error) {
 	r, ok, err := p.store.LoadReport(runID)
 	if err != nil {
@@ -259,6 +264,7 @@ type embassyApprovalPort struct {
 	decider ReportDecider
 }
 
+// ListApprovals lists the reports that wait for an Officer.
 func (p *embassyApprovalPort) ListApprovals(_ context.Context) (map[string]any, error) {
 	pending, err := p.listPendingOldestFirst()
 	if err != nil {
@@ -351,6 +357,7 @@ func (p *embassyApprovalPort) listPendingOldestFirst() ([]embassy.Report, error)
 	return pending, nil
 }
 
+// GetApproval returns one waiting report with its content.
 func (p *embassyApprovalPort) GetApproval(_ context.Context, reportID string) (map[string]any, error) {
 	r, ok, err := p.store.LoadReport(reportID)
 	if err != nil {
@@ -384,6 +391,7 @@ type embassyDeliveryPort struct {
 // ':' is outside the report UID alphabet, so IDs cannot collide across stores.
 const peerEnvelopePrefix = "peer:"
 
+// ListOutbox lists the approved reports and where each delivery stands.
 func (p *embassyDeliveryPort) ListOutbox(ctx context.Context) (map[string]any, error) {
 	if p.outbox.Store == nil && p.peers == nil {
 		return nil, ErrServiceUnavailable
@@ -485,10 +493,12 @@ type recorderAuditPort struct {
 	integrity AuditIntegrity
 }
 
+// QueryEntries returns the audit entries that match the filters.
 func (p *recorderAuditPort) QueryEntries(ctx context.Context, eventType, actor, agreement, from, to string) (map[string]any, error) {
 	return p.queryPage(ctx, eventType, actor, agreement, from, to, 0, -1, false)
 }
 
+// QueryEntriesPage is QueryEntries, one page at a time.
 func (p *recorderAuditPort) QueryEntriesPage(ctx context.Context, eventType, actor, agreement, from, to string, after int64, limit int) (map[string]any, error) {
 	return p.queryPage(ctx, eventType, actor, agreement, from, to, after, limit, false)
 }
@@ -680,6 +690,7 @@ func parseAuditTime(v string) (int64, error) {
 	return t.UTC().UnixMilli(), nil
 }
 
+// ListAssignments lists the agents bound to agreements.
 func (p *embassyExecutionPort) ListAssignments(context.Context) (map[string]any, error) {
 	if p.store == nil {
 		return nil, NewCatalogError(ErrCodeServiceUnavailable, "no runner")

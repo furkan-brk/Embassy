@@ -1,3 +1,5 @@
+// Tool catalogue actions of the panel.
+
 package main
 
 import (
@@ -21,41 +23,51 @@ type mcpAdminPort struct{ g *toolgate.Gate }
 
 var _ gateway.MCPAdminPort = mcpAdminPort{}
 
+// ImportService reads an API description and returns the tools found;
+// nothing is added yet.
 func (p mcpAdminPort) ImportService(ctx context.Context, actor string, req map[string]any) (map[string]any, error) {
 	out, err := p.g.ImportService(ctx, actor, req)
 	return out, toolErr(err)
 }
 
+// ConfirmImport adds the tools the operator chose from the preview.
 func (p mcpAdminPort) ConfirmImport(ctx context.Context, actor string, req map[string]any) (map[string]any, error) {
 	out, err := p.g.ConfirmImport(ctx, actor, req)
 	return out, toolErr(err)
 }
 
+// DiscoverServices looks for services on the allowed network ranges.
 func (p mcpAdminPort) DiscoverServices(ctx context.Context, actor string, req map[string]any) (map[string]any, error) {
 	out, err := p.g.DiscoverServices(ctx, actor, req)
 	return out, toolErr(err)
 }
 
+// ResyncService reads a service's description again and returns the
+// differences.
 func (p mcpAdminPort) ResyncService(ctx context.Context, actor, serviceID string) (map[string]any, error) {
 	out, err := p.g.ResyncService(ctx, actor, serviceID)
 	return out, toolErr(err)
 }
 
+// SetServiceAuth stores a service's credential, encrypted.
 func (p mcpAdminPort) SetServiceAuth(ctx context.Context, actor, serviceID string, req map[string]any) (map[string]any, error) {
 	out, err := p.g.SetServiceAuth(ctx, actor, serviceID, req)
 	return out, toolErr(err)
 }
 
+// ListTools lists the tools by data class and agent access.
 func (p mcpAdminPort) ListTools(ctx context.Context, dataClass, agentAllowed string) (map[string]any, error) {
 	out, err := p.g.ListTools(ctx, dataClass, agentAllowed)
 	return out, toolErr(err)
 }
 
+// UpdateTool changes a tool's data class or agent access.
 func (p mcpAdminPort) UpdateTool(ctx context.Context, actor, toolID string, req map[string]any) (map[string]any, error) {
 	out, err := p.g.UpdateTool(ctx, actor, toolID, req)
 	return out, toolErr(err)
 }
 
+// TestTool calls a tool once and returns a masked preview.
 func (p mcpAdminPort) TestTool(ctx context.Context, actor, toolID string, req map[string]any) (map[string]any, error) {
 	out, err := p.g.TestTool(ctx, actor, toolID, req)
 	return out, toolErr(err)
@@ -143,6 +155,7 @@ func wireToolCaller(r *embassy.Runner, store embassy.Store, g *toolgate.Gate, lo
 // start after the tool caller is wired); until then a job call is refused.
 type lazyScope func() embassyports.IToolScopeVerifier
 
+// IsToolInScope checks a tool against the assignment's allow-list.
 func (f lazyScope) IsToolInScope(ctx context.Context, c embassyports.CallerContext, toolID string) (embassyports.ScopeDecision, error) {
 	if f != nil {
 		if v := f(); v != nil {

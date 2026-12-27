@@ -1,3 +1,5 @@
+// Which toolsets an agent may use.
+
 package models
 
 import (

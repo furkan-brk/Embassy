@@ -1,3 +1,5 @@
+// Starts an HTTP server and lets open requests finish on shutdown.
+
 package httpserver
 
 import (

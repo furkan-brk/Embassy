@@ -1,3 +1,5 @@
+// Task and event channel inside a guild.
+
 package guild
 
 import (

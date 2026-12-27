@@ -1,3 +1,5 @@
+// Looks up partner nodes on the Registry, with a cache.
+
 package embassyjobs
 
 import (

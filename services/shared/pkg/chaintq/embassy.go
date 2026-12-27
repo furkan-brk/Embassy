@@ -1,3 +1,5 @@
+// Job writes: create, accept, reject, complete and expire.
+
 package chaintq
 
 import (
@@ -238,6 +240,7 @@ type NodeInput struct {
 	ChainQueue string
 }
 
+// NodeInfo is a Registry node in a form Temporal can store.
 type NodeInfo struct {
 	EncPubKey      string // 0x hex
 	KeyVersion     uint32
@@ -270,6 +273,7 @@ type LinkInput struct {
 	ChainQueue string
 }
 
+// LinkInfo is a link in a form Temporal can store.
 type LinkInfo struct {
 	State            string // chain.LinkState.String()
 	Version          uint32
@@ -343,6 +347,7 @@ func EmbassyWriteCtx(ctx workflow.Context, chainQueue string) workflow.Context {
 	return writeCtx(ctx, chainQueue)
 }
 
+// EmbassyReadCtx sets the timeouts and retries for chain reads.
 func EmbassyReadCtx(ctx workflow.Context, chainQueue string) workflow.Context {
 	return readCtx(ctx, chainQueue)
 }

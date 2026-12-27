@@ -1,3 +1,5 @@
+// Turns contract reverts into Go errors.
+
 package chain
 
 import (

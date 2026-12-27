@@ -1,3 +1,6 @@
+// Runs an approved inbound job on the local tool executor and logs it as
+// "embassy-inbound".
+
 package main
 
 import (

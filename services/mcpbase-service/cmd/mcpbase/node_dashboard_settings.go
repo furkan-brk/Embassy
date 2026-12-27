@@ -1,3 +1,6 @@
+// Settings page of the panel: read, validate, test and save the model and
+// network settings.
+
 package main
 
 import (
@@ -195,6 +198,7 @@ func (p *dashboardNodePort) settingsView(s dashboardSettings) map[string]any {
 	}
 }
 
+// GetSettings returns the settings in use and the saved ones.
 func (p *dashboardNodePort) GetSettings(context.Context) (map[string]any, error) {
 	if p.node.stateDir == "" {
 		return nil, gateway.ErrServiceUnavailable
@@ -206,6 +210,7 @@ func (p *dashboardNodePort) GetSettings(context.Context) (map[string]any, error)
 	return p.settingsView(s), nil
 }
 
+// UpdateSettings checks and saves the settings of one section.
 func (p *dashboardNodePort) UpdateSettings(ctx context.Context, actor string, body map[string]any) (map[string]any, error) {
 	if p.node.stateDir == "" {
 		return nil, gateway.ErrServiceUnavailable

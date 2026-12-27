@@ -1,3 +1,5 @@
+// Projects, sessions and messages of the Dungeon Master page.
+
 package embassydb
 
 import (

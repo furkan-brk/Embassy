@@ -1,3 +1,5 @@
+// Runs a function in one transaction.
+
 package database
 
 import (

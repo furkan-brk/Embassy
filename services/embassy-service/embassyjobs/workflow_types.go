@@ -1,3 +1,5 @@
+// Names, signals and inputs of the job workflows, shared with jobwf.
+
 package embassyjobs
 
 // Types and names shared by the platform workflows (package jobwf) and the

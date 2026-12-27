@@ -1,3 +1,6 @@
+// Accepts the short method names of the admin JSON-RPC endpoint and turns
+// them into MCP calls.
+
 package gateway
 
 import (

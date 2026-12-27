@@ -1,3 +1,6 @@
+// Entry point of the panel API: checks the module and the live ports, then
+// hands over to a routes_*.go file.
+
 package gateway
 
 import (

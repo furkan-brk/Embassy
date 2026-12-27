@@ -1,3 +1,4 @@
+// Checks that Dart computes the same signatures and hashes as Go.
 import 'dart:convert';
 import 'dart:io';
 

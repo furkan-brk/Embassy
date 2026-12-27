@@ -1,3 +1,4 @@
+// Language choice.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';

@@ -1,3 +1,6 @@
+// Dungeon Master bubble: answers a question about the node, reading only
+// what the caller's role allows.
+
 package gateway
 
 import (

@@ -1,3 +1,5 @@
+// HTTP handlers for the approved package catalogue and its admin decisions.
+
 package embassy
 
 import (

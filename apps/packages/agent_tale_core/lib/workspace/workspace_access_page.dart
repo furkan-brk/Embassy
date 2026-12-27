@@ -1,3 +1,4 @@
+// Page to choose a workspace, or to see why access is missing.
 import 'package:agent_tale_core/tokens/ui.dart';
 import 'package:agent_tale_core/widgets/app_dialogs.dart';
 import 'package:agent_tale_core/widgets/app_form_fields.dart';

@@ -1,3 +1,4 @@
+// Frame of a search field.
 import 'package:agent_tale_core/tokens/ui.dart';
 import 'package:agent_tale_core/widgets/app_form_fields.dart';
 import 'package:flutter/material.dart';

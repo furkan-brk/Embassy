@@ -1,3 +1,5 @@
+// HTTP client for the Agent Tale platform: fetch assignments, send reports.
+
 package embassy
 
 import (

@@ -1,3 +1,5 @@
+// The scenarios of the experiment.
+
 package simulation
 
 import (

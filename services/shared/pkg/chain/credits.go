@@ -1,3 +1,5 @@
+// Client for the AgentTaleCredits contract: read a balance and spend.
+
 package chain
 
 import (

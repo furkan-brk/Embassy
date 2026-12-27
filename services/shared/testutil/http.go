@@ -1,3 +1,5 @@
+// Local HTTP server for tests.
+
 package testutil
 
 import (

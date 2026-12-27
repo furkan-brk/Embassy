@@ -1,3 +1,5 @@
+// Provider for tests and demos that needs no model.
+
 package llm
 
 import (

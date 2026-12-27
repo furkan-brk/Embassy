@@ -1,3 +1,5 @@
+// Submits, lists, approves and cancels cross-organisation jobs.
+
 package embassyjobs
 
 import (

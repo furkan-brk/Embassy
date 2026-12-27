@@ -1,3 +1,5 @@
+// Tool links between two nodes: propose, accept, counter, grant and revoke.
+
 package embassyjobs
 
 import (

@@ -1,3 +1,4 @@
+// The one place snackbars are shown from.
 import 'dart:async';
 import 'dart:math' as math;
 

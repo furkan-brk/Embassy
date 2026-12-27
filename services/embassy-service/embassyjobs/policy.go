@@ -1,3 +1,5 @@
+// Rules and limits an inbound job must pass before a tool runs.
+
 package embassyjobs
 
 import (
@@ -77,6 +79,7 @@ type InboundLimiter interface {
 	Allow(ctx context.Context, in LimitInput) (bool, error)
 }
 
+// AllowAll is a limiter that never refuses; used when no limiter is set.
 type AllowAll struct{}
 
 func (AllowAll) Allow(context.Context, LimitInput) (bool, error) { return true, nil }
@@ -85,6 +88,8 @@ func (AllowAll) Allow(context.Context, LimitInput) (bool, error) { return true, 
 // No row for the version ⇒ empty scope ⇒ nothing allowed.
 type DBScopeProvider struct{ DB *gorm.DB }
 
+// EffectiveScope returns the tools both sides agreed on for that link
+// version.
 func (p *DBScopeProvider) EffectiveScope(ctx context.Context, from, to common.Address, linkVersion uint32) ([]string, error) {
 	var rows []models.EmbassyLinkScope
 	err := p.DB.WithContext(ctx).

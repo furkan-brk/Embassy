@@ -1,3 +1,5 @@
+// Generates the demo warehouse's stock and shipments; same seed, same data.
+
 package main
 
 import (

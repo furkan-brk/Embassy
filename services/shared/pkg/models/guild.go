@@ -1,7 +1,10 @@
+// Guilds, members and invitations.
+
 package models
 
 import "time"
 
+// Guild is a group of agents and the people who share them.
 type Guild struct {
 	ID            uint   `gorm:"primaryKey;autoIncrement" json:"id"`
 	Name          string `gorm:"column:name;not null" json:"name"`

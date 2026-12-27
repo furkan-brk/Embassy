@@ -1,3 +1,4 @@
+// Shows a snackbar from a widget.
 import 'package:agent_tale_core/utils/snack_bar_service.dart';
 import 'package:agent_tale_core/widgets/line_icon.dart';
 import 'package:flutter/material.dart';

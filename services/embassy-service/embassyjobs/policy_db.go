@@ -1,3 +1,6 @@
+// Database-backed job rules per partner and tool, and the inbound rate
+// limit.
+
 package embassyjobs
 
 import (
@@ -26,6 +29,7 @@ import (
 //  3. no rule → require operator approval
 type DBPolicy struct{ DB *gorm.DB }
 
+// Decide applies the most specific rule for the partner and tool.
 func (p *DBPolicy) Decide(ctx context.Context, in PolicyInput) (PolicyDecision, error) {
 	var rows []models.EmbassyToolPolicy
 	err := p.DB.WithContext(ctx).

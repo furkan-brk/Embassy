@@ -1,3 +1,6 @@
+// Terms of a tool link (tools, limits, expiry) and the usage counted
+// against them.
+
 package embassyjobs
 
 import (
@@ -23,6 +26,8 @@ type LinkTerms struct {
 	ValidUntil   int64    `json:"validUntil"`
 }
 
+// Canonical returns the terms' canonical JSON and its Keccak-256 hash, the
+// value both nodes compare.
 func (t LinkTerms) Canonical() (string, [32]byte, error) {
 	tools, _, err := NormalizeScope(t.Tools, false)
 	if err != nil {
@@ -37,6 +42,8 @@ func (t LinkTerms) Canonical() (string, [32]byte, error) {
 	return raw, chain.Keccak256Hash([]byte(raw)), nil
 }
 
+// DecodeScope reads stored terms and refuses them when they do not match
+// hash. Terms are nil for the older list-of-tools form.
 func DecodeScope(raw, hash string) ([]string, *LinkTerms, error) {
 	if strings.HasPrefix(strings.TrimSpace(raw), "[") {
 		var tools []string

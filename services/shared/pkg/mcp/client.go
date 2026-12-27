@@ -1,3 +1,5 @@
+// MCP client: connects to a server, lists its tools and calls them.
+
 package mcp
 
 // client.go is the client-side counterpart of server.go: an MCP client that can

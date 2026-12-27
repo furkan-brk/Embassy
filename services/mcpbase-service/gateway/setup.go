@@ -1,3 +1,5 @@
+// State of the first-run setup wizard, and the registration step.
+
 package gateway
 
 import (

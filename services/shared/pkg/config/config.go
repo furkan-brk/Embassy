@@ -1,3 +1,5 @@
+// Package config reads the settings shared by all services from the
+// environment.
 package config
 
 import (

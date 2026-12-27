@@ -1,3 +1,5 @@
+// Merges the endpoints of several projects into one proposed toolset.
+
 package mcpbase
 
 import (

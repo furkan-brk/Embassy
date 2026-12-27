@@ -1,3 +1,4 @@
+// Side panel of the full-screen editors.
 import 'package:agent_tale_core/tokens/ui.dart';
 import 'package:flutter/material.dart';
 

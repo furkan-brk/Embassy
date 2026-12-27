@@ -1,3 +1,5 @@
+// HTTP endpoint that returns model output matching a JSON Schema.
+
 package embassy
 
 import (

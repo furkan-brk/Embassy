@@ -1,3 +1,6 @@
+// Generates the demo market's products, stock, sales and orders; same seed,
+// same data.
+
 package main
 
 // Deterministic synthetic data for NovaRetail, the store chain on Embassy

@@ -1,3 +1,5 @@
+// OAuth clients, requests and refresh tokens.
+
 package models
 
 import "time"

@@ -1,3 +1,5 @@
+// HTTP handlers for MCP bases and case runs.
+
 package mcpbase
 
 import (

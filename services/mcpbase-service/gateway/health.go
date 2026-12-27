@@ -1,3 +1,5 @@
+// Collects component health and announces a change.
+
 package gateway
 
 import (

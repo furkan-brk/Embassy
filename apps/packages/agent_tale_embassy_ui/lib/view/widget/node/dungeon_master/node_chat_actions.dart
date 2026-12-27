@@ -1,3 +1,4 @@
+// Actions the chat may offer, and the form of each.
 import 'dart:convert';
 
 import 'package:agent_tale_core/agent_tale_core.dart';

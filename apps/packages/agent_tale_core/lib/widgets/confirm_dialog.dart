@@ -1,3 +1,4 @@
+// Dialog that asks before an action.
 import 'package:agent_tale_core/tokens/ui.dart';
 import 'package:agent_tale_core/widgets/app_dialogs.dart';
 import 'package:agent_tale_core/widgets/line_icon.dart';

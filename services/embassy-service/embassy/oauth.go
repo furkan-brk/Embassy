@@ -1,3 +1,5 @@
+// Refreshes the OAuth access token of a toolset when it is about to expire.
+
 package embassy
 
 // oauth.go implements the NON-INTERACTIVE half of OAuth 2.0 for toolsets:

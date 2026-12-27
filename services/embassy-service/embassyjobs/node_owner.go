@@ -1,3 +1,6 @@
+// The owner wallet's signature on a node registration: message, checks and
+// nonce.
+
 package embassyjobs
 
 import (
@@ -73,6 +76,7 @@ type RegisterTypedData struct {
 	Note        string                 `json:"note"`
 }
 
+// TypedDomain is the EIP-712 domain as a wallet expects it.
 type TypedDomain struct {
 	Name              string `json:"name"`
 	Version           string `json:"version"`
@@ -80,6 +84,7 @@ type TypedDomain struct {
 	VerifyingContract string `json:"verifyingContract"`
 }
 
+// TypedSlot is one field of an EIP-712 type.
 type TypedSlot struct {
 	Name string `json:"name"`
 	Type string `json:"type"`

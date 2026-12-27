@@ -1,3 +1,5 @@
+// Deletes old received envelopes.
+
 package embassyfed
 
 import (

@@ -1,3 +1,5 @@
+// Encrypts report content before it is written to disk.
+
 package embassy
 
 import (

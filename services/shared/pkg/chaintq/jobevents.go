@@ -1,3 +1,5 @@
+// Stores job events so a restarted workflow can catch up.
+
 package chaintq
 
 import (

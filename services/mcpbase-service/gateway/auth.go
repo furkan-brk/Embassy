@@ -1,3 +1,6 @@
+// Wallet sign-in: nonce, signature check, session token, refresh and
+// lockout.
+
 package gateway
 
 import (

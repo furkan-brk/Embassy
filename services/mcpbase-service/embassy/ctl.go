@@ -1,3 +1,6 @@
+// The embassyctl command line: status, runs, outbox, audit, backup and
+// export check.
+
 package embassy
 
 import (

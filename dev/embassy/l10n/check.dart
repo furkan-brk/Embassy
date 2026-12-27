@@ -1,3 +1,5 @@
+// Checks that the panel has no hard-coded text and that both languages have
+// the same keys.
 import 'dart:convert';
 import 'dart:io';
 

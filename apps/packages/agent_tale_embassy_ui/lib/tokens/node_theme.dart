@@ -1,3 +1,4 @@
+// Colours and fonts of the Embassy panel.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 

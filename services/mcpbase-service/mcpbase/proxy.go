@@ -1,3 +1,5 @@
+// Lists and calls a registered server's tools on the user's behalf.
+
 package mcpbase
 
 // proxy.go is the server-side MCP proxy for owned bases: it lets a client

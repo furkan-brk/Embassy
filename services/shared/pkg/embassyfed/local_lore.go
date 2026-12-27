@@ -1,3 +1,5 @@
+// Search index of received reports, kept only on this node.
+
 package embassyfed
 
 import (
@@ -31,6 +33,7 @@ func (LoreChunk) TableName() string { return "embassy_lore_chunks" }
 
 var _ embassyports.ILoreIngestion = (*Service)(nil)
 
+// ChunkVerifiedReport adds a verified report to this node's search index.
 func (s *Service) ChunkVerifiedReport(ctx context.Context, id, agreementID string) (embassyports.ChunkingResult, error) {
 	report, err := s.Inbound(ctx, id)
 	if err != nil {
@@ -97,6 +100,7 @@ func (s *Service) indexLore(ctx context.Context, report InboundReport, body []by
 	return embassyports.ChunkingResult{ReportID: report.ReportID, Chunks: len(chunks)}, nil
 }
 
+// RemoveReportFromLore removes a report from the search index.
 func (s *Service) RemoveReportFromLore(ctx context.Context, id string) error {
 	report, err := s.Inbound(ctx, id)
 	if err != nil {

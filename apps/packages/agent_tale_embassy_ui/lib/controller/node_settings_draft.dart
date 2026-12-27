@@ -1,3 +1,4 @@
+// Unsaved changes on the node settings page.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/widgets.dart';
 

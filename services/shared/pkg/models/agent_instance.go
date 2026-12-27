@@ -1,3 +1,5 @@
+// A buyer's private copy of an agent, tied to a published revision.
+
 package models
 
 import "time"

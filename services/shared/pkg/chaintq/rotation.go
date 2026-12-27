@@ -1,3 +1,5 @@
+// Sends a key rotation, or resends one that was interrupted.
+
 package chaintq
 
 import (
@@ -11,6 +13,7 @@ import (
 	"github.com/ethereum/go-ethereum/core/types"
 )
 
+// RotationWriter sends a key rotation, or resends a signed one.
 type RotationWriter interface {
 	JournalRotation(context.Context, [32]byte, bool, func(*types.Transaction) error) error
 	ReplayRotation(context.Context, *types.Transaction) error
@@ -24,6 +27,7 @@ type rotationInput struct {
 	Signed    []byte
 }
 
+// SubmitRotation queues a key rotation and returns the task id.
 func (p *AnchorPort) SubmitRotation(ctx context.Context, version uint32, pub [32]byte, emergency bool) (string, error) {
 	if version == 0 || pub == [32]byte{} || p.cfg.Rotation == nil {
 		return "", errors.New("invalid registry rotation")

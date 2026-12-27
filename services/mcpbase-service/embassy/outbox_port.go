@@ -1,3 +1,5 @@
+// Shows the report outbox behind embassyports.IOutboxService.
+
 package embassy
 
 import (

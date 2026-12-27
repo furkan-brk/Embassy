@@ -1,3 +1,5 @@
+// Agents, library entries, trial tokens and use logs.
+
 package models
 
 import (
@@ -10,6 +12,7 @@ import (
 	"gorm.io/gorm"
 )
 
+// CharacterRarity is an agent's rarity.
 type CharacterRarity string
 
 const (
@@ -20,6 +23,7 @@ const (
 	RarityLegendary CharacterRarity = "legendary"
 )
 
+// Agent is a prompt published on the platform, with its character and image.
 type Agent struct {
 	ID                 uint            `gorm:"primaryKey;autoIncrement" json:"id"`
 	Title              string          `gorm:"column:title;not null" json:"title"`
@@ -166,6 +170,7 @@ type TrialToken struct {
 	ExpiresAt   time.Time `gorm:"column:expires_at;not null" json:"expires_at"`
 }
 
+// LibraryEntry is an agent saved in a user's Collection.
 type LibraryEntry struct {
 	ID         uint      `gorm:"primaryKey;autoIncrement" json:"id"`
 	UserWallet string    `gorm:"column:user_wallet;not null" json:"user_wallet"`

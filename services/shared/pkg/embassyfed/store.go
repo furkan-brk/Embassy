@@ -1,3 +1,5 @@
+// Tables for partners, used nonces and seen messages.
+
 package embassyfed
 
 import (

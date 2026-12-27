@@ -1,3 +1,5 @@
+// Conversations that feed Lore memory.
+
 package models
 
 import "time"

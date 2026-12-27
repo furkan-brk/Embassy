@@ -1,3 +1,5 @@
+// Client for the EmbassyJobs contract: links and jobs.
+
 package chain
 
 import (

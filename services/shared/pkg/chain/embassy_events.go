@@ -1,3 +1,5 @@
+// Decodes Registry and EmbassyJobs events.
+
 package chain
 
 import (
@@ -57,6 +59,7 @@ var (
 // Event structs. Indexed fields come from topics, the rest from data; Raw is
 // the source log (block number, tx hash, log index for idempotent indexing).
 
+// NodeRegisteredEvent is emitted when a node registers.
 type NodeRegisteredEvent struct {
 	Node         common.Address
 	EncPubKey    [32]byte
@@ -66,6 +69,7 @@ type NodeRegisteredEvent struct {
 	Raw          types.Log
 }
 
+// NodeKeyRotatedEvent is emitted when a node replaces its encryption key.
 type NodeKeyRotatedEvent struct {
 	Node        common.Address
 	EncPubKey   [32]byte
@@ -74,6 +78,7 @@ type NodeKeyRotatedEvent struct {
 	Raw         types.Log
 }
 
+// NodeUpdatedEvent is emitted when a node changes its name or address.
 type NodeUpdatedEvent struct {
 	Node         common.Address
 	BlobEndpoint string
@@ -81,23 +86,28 @@ type NodeUpdatedEvent struct {
 	Raw          types.Log
 }
 
+// NodeDeregisteredEvent is emitted when a node leaves the Registry.
 type NodeDeregisteredEvent struct {
 	Node common.Address
 	Raw  types.Log
 }
 
+// LinkProposedEvent is emitted when a node asks for a tool link.
 type LinkProposedEvent struct {
 	From, To  common.Address
 	ScopeHash [32]byte
 	Raw       types.Log
 }
 
+// LinkCounteredEvent is emitted when the other node answers with different
+// terms.
 type LinkCounteredEvent struct {
 	From, To  common.Address
 	ScopeHash [32]byte
 	Raw       types.Log
 }
 
+// LinkActivatedEvent is emitted when both nodes agree on a link.
 type LinkActivatedEvent struct {
 	From, To        common.Address
 	AgreedScopeHash [32]byte
@@ -105,12 +115,14 @@ type LinkActivatedEvent struct {
 	Raw             types.Log
 }
 
+// LinkRejectedEvent is emitted when a link is refused.
 type LinkRejectedEvent struct {
 	From, To common.Address
 	By       common.Address
 	Raw      types.Log
 }
 
+// LinkGrantSetEvent is emitted when the granted tools change.
 type LinkGrantSetEvent struct {
 	From, To       common.Address
 	GrantScopeHash [32]byte
@@ -118,6 +130,7 @@ type LinkGrantSetEvent struct {
 	Raw            types.Log
 }
 
+// LinkRevokedEvent is emitted when a link ends.
 type LinkRevokedEvent struct {
 	From, To common.Address
 	By       common.Address
@@ -125,6 +138,7 @@ type LinkRevokedEvent struct {
 	Raw      types.Log
 }
 
+// JobCreatedEvent is emitted when a node sends a job.
 type JobCreatedEvent struct {
 	JobID         *big.Int
 	From, To      common.Address
@@ -136,12 +150,14 @@ type JobCreatedEvent struct {
 	Raw           types.Log
 }
 
+// JobAcceptedEvent is emitted when the receiver accepts a job.
 type JobAcceptedEvent struct {
 	JobID    *big.Int
 	From, To common.Address
 	Raw      types.Log
 }
 
+// JobRejectedEvent is emitted when the receiver refuses a job.
 type JobRejectedEvent struct {
 	JobID    *big.Int
 	From, To common.Address
@@ -153,12 +169,14 @@ type JobRejectedEvent struct {
 // Reason returns the typed ADR §3.3 reason code.
 func (e *JobRejectedEvent) Reason() ReasonCode { return ReasonCode(e.ReasonCode) }
 
+// JobCancelledEvent is emitted when the sender cancels a job.
 type JobCancelledEvent struct {
 	JobID    *big.Int
 	From, To common.Address
 	Raw      types.Log
 }
 
+// JobCompletedEvent is emitted when the receiver delivers a result.
 type JobCompletedEvent struct {
 	JobID        *big.Int
 	From, To     common.Address

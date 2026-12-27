@@ -1,3 +1,5 @@
+// Offline embedder that needs no model.
+
 package embed
 
 import (

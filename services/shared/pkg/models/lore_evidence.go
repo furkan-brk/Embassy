@@ -1,3 +1,5 @@
+// Excerpts kept as evidence for a decision.
+
 package models
 
 import "time"

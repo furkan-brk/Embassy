@@ -188,6 +188,7 @@ func (v *Vault) Lock() {
 	v.mu.Unlock()
 }
 
+// Unlocked reports whether the keys are available.
 func (v *Vault) Unlocked() bool {
 	v.mu.RLock()
 	defer v.mu.RUnlock()
@@ -357,7 +358,9 @@ func (v *Vault) MarshalJSON() ([]byte, error) {
 
 // LogValue / RedactInLogs: slog and elog print a placeholder.
 func (v *Vault) LogValue() slog.Value { return slog.StringValue("[REDACTED]") }
-func (v *Vault) RedactInLogs()        {}
+
+// RedactInLogs marks the vault as secret for the logger.
+func (v *Vault) RedactInLogs() {}
 
 // ─── plaintext layout: version ‖ count ‖ (len(name) ‖ name ‖ len(key) ‖ key)*
 

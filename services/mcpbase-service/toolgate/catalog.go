@@ -1,3 +1,6 @@
+// Catalogue of services and tools: data class, agent access and pending
+// changes.
+
 package toolgate
 
 import (
@@ -355,8 +358,7 @@ func renamed(svc Service, doc *openapi.Doc) []openapi.Tool {
 	return out
 }
 
-// Sync compares doc with the default service's tools (SyncService with
-// DefaultService).
+// classify suggests a data class, never below the configured default.
 func (c *Catalog) classify(t openapi.Tool) DataClass {
 	class := Classify(t)
 	switch {
@@ -369,6 +371,8 @@ func (c *Catalog) classify(t openapi.Tool) DataClass {
 	}
 }
 
+// Sync compares doc with the tools of the default service (SyncService with
+// DefaultService).
 func (c *Catalog) Sync(ctx context.Context, doc *openapi.Doc, actor string) (*Diff, error) {
 	return c.SyncService(ctx, Service{ID: DefaultService}, doc, actor)
 }

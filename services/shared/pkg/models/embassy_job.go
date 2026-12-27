@@ -1,3 +1,5 @@
+// Cross-organisation jobs, their events, keys, scopes and blobs.
+
 package models
 
 import "time"

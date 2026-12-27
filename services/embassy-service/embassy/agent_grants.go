@@ -1,3 +1,5 @@
+// Grants that narrow which toolsets and tools one agent may use.
+
 package embassy
 
 // agent_grants.go is the CRUD half of the agent authority model (the read/

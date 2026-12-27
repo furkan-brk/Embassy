@@ -1,3 +1,5 @@
+// Follows and the activity feed.
+
 package models
 
 import "time"

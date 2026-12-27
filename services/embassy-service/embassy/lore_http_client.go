@@ -1,10 +1,10 @@
+// HTTP client for lore-service, used by Lore toolsets.
+
 package embassy
 
 // lore_http_client.go implements LoreBridge over lore-service's public HTTP
-// surface for the standalone embassysvc binary — the same bridge pattern
-// agent_grants.go's HTTPAgentOwnerLookup uses to reach agent-service. Before
-// this existed, a KindLore toolset always returned "lore bridge not
-// available on this deployment" outside the monolith.
+// surface for embassysvc and embassyjobs — the same bridge pattern
+// agent_grants.go's HTTPAgentOwnerLookup uses to reach agent-service.
 //
 // No Go import of services/lore-service exists here (nor may it) — only
 // plain HTTP and local request/response shapes mirroring its JSON API.
@@ -81,8 +81,7 @@ func (b *HTTPLoreBridge) Search(ctx context.Context, wallet, slug, query string,
 	return strings.TrimSpace(sb.String()), nil
 }
 
-// ListDocuments mirrors the monolith's loreBridgeAdapter.ListDocuments
-// formatting exactly, so the tool result looks identical in both modes.
+// ListDocuments returns a Lore's documents as one line of text each.
 func (b *HTTPLoreBridge) ListDocuments(ctx context.Context, wallet, slug string) (string, error) {
 	respBody, err := b.do(ctx, http.MethodGet, "/api/v1/lore/bases/"+slug+"/documents", wallet, nil)
 	if err != nil {

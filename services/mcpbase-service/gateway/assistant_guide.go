@@ -1,3 +1,5 @@
+// Short help text the assistant gets about the open page.
+
 package gateway
 
 import "strings"

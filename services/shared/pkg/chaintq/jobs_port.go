@@ -1,3 +1,5 @@
+// Link and job writes through the node's own queue, without Temporal.
+
 package chaintq
 
 import (

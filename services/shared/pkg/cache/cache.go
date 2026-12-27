@@ -1,3 +1,5 @@
+// Package cache is an in-memory key-value store with expiry, private to one
+// process.
 package cache
 
 import (

@@ -1,3 +1,6 @@
+// Writes and lists audit entries for links, jobs and policies, without
+// arguments or results.
+
 package embassyjobs
 
 import (

@@ -1,3 +1,6 @@
+// Binds an agent to an agreement: checks the template and tools and freezes
+// the prompt.
+
 package embassy
 
 import (

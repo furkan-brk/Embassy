@@ -1,3 +1,4 @@
+// The user's workspaces and the products they may open.
 import 'dart:convert';
 import 'dart:math';
 

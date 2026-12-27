@@ -1,3 +1,5 @@
+// The chain listener's position, and the events it has seen.
+
 package models
 
 import "time"

@@ -1,3 +1,5 @@
+// Provider for OpenAI-compatible servers such as Ollama and vLLM.
+
 package llm
 
 import (

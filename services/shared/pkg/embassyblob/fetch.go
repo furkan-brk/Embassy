@@ -1,3 +1,5 @@
+// Fetches an encrypted blob from a partner and checks its hash.
+
 package embassyblob
 
 import (

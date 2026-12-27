@@ -1,3 +1,5 @@
+// File store for assignments and reports.
+
 package embassy
 
 import (
@@ -194,6 +196,8 @@ func (s *FileStore) ListReports(filter func(Report) bool) ([]Report, error) {
 	return s.listReports(filter, true)
 }
 
+// ListRunningReports lists runs that were not finished, to recover after a
+// restart.
 func (s *FileStore) ListRunningReports() ([]Report, error) {
 	return s.listReports(func(r Report) bool { return r.State == StateReportRunning }, false)
 }

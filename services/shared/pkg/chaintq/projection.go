@@ -1,3 +1,5 @@
+// Copies finalized Registry and agreement events into local tables.
+
 package chaintq
 
 import (
@@ -58,6 +60,7 @@ func (p *Projector) Addresses() []common.Address {
 	return out
 }
 
+// Topics returns the events the projector handles.
 func (p *Projector) Topics() []common.Hash {
 	return append(chain.RegistryTopics(), chain.AgreementTopics()...)
 }

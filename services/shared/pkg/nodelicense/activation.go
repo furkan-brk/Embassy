@@ -1,3 +1,5 @@
+// Stores and replaces the node's licence file.
+
 package nodelicense
 
 import (
@@ -29,6 +31,7 @@ type Store struct {
 	CheckInstalledRelease func(License) error
 }
 
+// Current returns the active licence after checking its signature.
 func (s Store) Current() (License, error) {
 	file, err := os.Open(s.Path)
 	if err != nil {

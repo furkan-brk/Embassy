@@ -1,3 +1,6 @@
+// Internal endpoints mcpbase-service calls to add or remove a node's
+// toolset.
+
 package embassy
 
 import (

@@ -1,3 +1,5 @@
+// Shared errors of the experiment.
+
 package models
 
 import "errors"

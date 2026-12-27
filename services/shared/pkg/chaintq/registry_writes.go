@@ -1,3 +1,5 @@
+// Registry writes: register, update, rotate and deregister.
+
 package chaintq
 
 import (
@@ -149,6 +151,7 @@ type RegistrySelfInput struct {
 	ChainQueue string
 }
 
+// RegistrySelfInfo is this node's own Registry record.
 type RegistrySelfInfo struct {
 	Signer         string
 	EncPubKey      string // 0x hex

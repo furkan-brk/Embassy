@@ -1,3 +1,4 @@
+// Live events in the browser.
 import 'dart:convert';
 import 'dart:js_interop';
 

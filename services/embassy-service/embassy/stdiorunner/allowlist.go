@@ -1,3 +1,5 @@
+// Which commands and environment variables a sandboxed MCP server may use.
+
 package stdiorunner
 
 // allowlist.go is the security boundary's front door. Everything that reaches

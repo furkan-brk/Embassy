@@ -1,3 +1,5 @@
+// Brings local agreements in line with the chain.
+
 package embassyfed
 
 import (

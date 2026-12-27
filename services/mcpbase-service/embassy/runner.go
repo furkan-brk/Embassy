@@ -1,3 +1,6 @@
+// Runs an assignment: the model and tool loop, turn by turn, until there is
+// a valid report.
+
 package embassy
 
 import (

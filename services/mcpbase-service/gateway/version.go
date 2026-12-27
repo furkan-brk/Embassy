@@ -1,3 +1,5 @@
+// The node's version.
+
 package gateway
 
 // NodeVersion is the canonical Embassy node semantic version shared between

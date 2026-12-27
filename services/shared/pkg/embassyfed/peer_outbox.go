@@ -1,3 +1,5 @@
+// Messages waiting to reach a partner, and a retry for them.
+
 package embassyfed
 
 import (
@@ -26,6 +28,7 @@ type PeerDelivery struct {
 	AgreementID   string // 0x-prefixed; empty for messages without one
 }
 
+// PeerDeliveries lists the messages still on their way to partners.
 func (s *Service) PeerDeliveries(ctx context.Context) ([]PeerDelivery, error) {
 	var events []models.OutboxEvent
 	err := s.cfg.DB.WithContext(ctx).
@@ -70,6 +73,7 @@ func peerSubject(payload string) (kind, agreement string) {
 	return p.Envelope.Kind, agreement
 }
 
+// RetryPeerDelivery sends a failed message again.
 func (s *Service) RetryPeerDelivery(ctx context.Context, id uint) error {
 	// Keep both constraints on the UPDATE. A concurrent retry must not
 	// reset an active relay lease or requeue a different service's event.

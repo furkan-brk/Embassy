@@ -1,3 +1,5 @@
+// Compares the APIs of several projects and groups what they share.
+
 package mcpbase
 
 import (

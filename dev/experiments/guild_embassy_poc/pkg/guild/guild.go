@@ -1,3 +1,5 @@
+// A guild: members and the life of a task.
+
 package guild
 
 import (
