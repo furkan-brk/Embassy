@@ -191,7 +191,7 @@ void main() {
       'controller/'
     ])
       for (final file in Directory.fromUri(node.resolve(folder))
-          .listSync()
+          .listSync(recursive: true)
           .whereType<File>())
         if (file.path.endsWith('.dart')) file.uri,
     node.resolve('view/node_app.dart'),
@@ -200,6 +200,10 @@ void main() {
     node.resolve('view/widget/embassy/embassy_shared.dart'),
     apps.resolve('embassy/lib/main.dart'),
     core.resolve('dungeon_master/dungeon_master_parts.dart'),
+    for (final file in Directory.fromUri(core.resolve('dungeon_master/parts/'))
+        .listSync()
+        .whereType<File>())
+      file.uri,
     for (final file in Directory.fromUri(core.resolve('widgets/notifications/'))
         .listSync()
         .whereType<File>())
