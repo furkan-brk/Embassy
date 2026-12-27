@@ -37,8 +37,7 @@ class _NodeExpandableSectionState extends State<NodeExpandableSection> {
   Widget _header(BuildContext context) {
     final c = context.colors;
     final material = MaterialLocalizations.of(context);
-    final hint =
-        _open ? material.expandedIconTapHint : material.collapsedIconTapHint;
+    final hint = _open ? material.expandedIconTapHint : material.collapsedIconTapHint;
     return Tooltip(
       message: '$hint · ${widget.label}',
       excludeFromSemantics: true,
@@ -103,7 +102,7 @@ class _NodeExpandableSectionState extends State<NodeExpandableSection> {
         }
         return Padding(
           padding: EdgeInsets.only(top: widget.topGap),
-          child: Container(
+          child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: _corners,
               border: Border.all(color: context.colors.hairline),
