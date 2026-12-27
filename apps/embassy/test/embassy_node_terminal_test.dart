@@ -197,6 +197,16 @@ Future<({NodeSession session, NodeEventStream stream, List<http.Request> reqs})>
   return (session: session, stream: stream, reqs: reqs);
 }
 
+double _mapScale(WidgetTester t) =>
+    t.widget<NodeTopologyZoomBar>(find.byType(NodeTopologyZoomBar)).scale;
+
+/// Lets a panel slide or window resize finish and the map refit after it.
+Future<void> _settleMap(WidgetTester t) async {
+  for (var i = 0; i < 20; i++) {
+    await t.pump(const Duration(milliseconds: 50));
+  }
+}
+
 void main() {
   group('Pure-Dart topology model, layout & minimap geometry', () {
     test('builds edges from peers/agreements/links and deduplicates managed',
@@ -314,7 +324,18 @@ void main() {
         viewport: const Size(800, 600),
       );
       final scale = fit.getMaxScaleOnAxis();
-      expect(scale, inInclusiveRange(kTopologyMinScale, 1.05));
+      expect(scale, inInclusiveRange(kTopologyMinScale, kTopologyMaxFitScale));
+    });
+
+    test('fitting enlarges a small graph on a wide canvas up to 150%', () {
+      double fit(Size viewport) => fitTopologyTransform(
+            bounds: const Rect.fromLTWH(0, 0, 592, 266),
+            viewport: viewport,
+          ).storage[0];
+
+      expect(fit(const Size(1640, 1000)), kTopologyMaxFitScale);
+      expect(kTopologyMaxFitScale, 1.5);
+      expect(fit(const Size(697, 1000)), closeTo((697 - 96) / 592, 0.001));
     });
   });
 
@@ -464,6 +485,72 @@ void main() {
         expect(t.takeException(), isNull);
       },
     );
+
+    testWidgets('map uses the full page width on a wide window', (t) async {
+      await _pumpTerminal(t, size: const Size(2296, 1200));
+      // Page gutters and both side panels are all that is left out.
+      expect(
+        t.getSize(find.byType(NodeTopologyCanvas)).width,
+        greaterThan(1600),
+      );
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('map refits after a panel closes', (t) async {
+      await _pumpTerminal(t);
+      final before = _mapScale(t);
+      await t.tap(find.byTooltip('Denetçiyi gizle'));
+      await _settleMap(t);
+      expect(_mapScale(t), greaterThan(before));
+    });
+
+    testWidgets('map refits after the window grows', (t) async {
+      await _pumpTerminal(t);
+      final before = _mapScale(t);
+      t.view.physicalSize = const Size(2296, 1200);
+      await _settleMap(t);
+      expect(_mapScale(t), greaterThan(before));
+    });
+
+    testWidgets('manual zoom is kept until the map is fitted again', (t) async {
+      await _pumpTerminal(t);
+      t
+          .widget<NodeTopologyZoomBar>(find.byType(NodeTopologyZoomBar))
+          .onZoomOut();
+      await _settleMap(t);
+      final zoomed = _mapScale(t);
+
+      await t.tap(find.byTooltip('Denetçiyi gizle'));
+      await _settleMap(t);
+      expect(_mapScale(t), zoomed);
+
+      t.widget<NodeTopologyZoomBar>(find.byType(NodeTopologyZoomBar)).onFit();
+      await _settleMap(t);
+      final fitted = _mapScale(t);
+      expect(fitted, greaterThan(zoomed));
+
+      await t.tap(find.byTooltip('Listeyi gizle'));
+      await _settleMap(t);
+      expect(_mapScale(t), greaterThan(fitted));
+    });
+
+    testWidgets('panning keeps the view, a plain click does not', (t) async {
+      await _pumpTerminal(t);
+      final canvas = find.byType(NodeTopologyCanvas);
+      final empty = t.getBottomLeft(canvas) + const Offset(30, -30);
+
+      final before = _mapScale(t);
+      await t.tapAt(empty);
+      await t.tap(find.byTooltip('Denetçiyi gizle'));
+      await _settleMap(t);
+      final refitted = _mapScale(t);
+      expect(refitted, greaterThan(before));
+
+      await t.dragFrom(empty, const Offset(60, -40));
+      await t.tap(find.byTooltip('Listeyi gizle'));
+      await _settleMap(t);
+      expect(_mapScale(t), refitted);
+    });
 
     testWidgets('narrow mobile viewport switches cleanly across 3 tabs',
         (t) async {
