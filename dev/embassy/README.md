@@ -204,7 +204,7 @@ Agent Tale içinde aşağıdaki adreslerin başına `/embassy` ekleyin. Bağıms
 | 10 | MCP araçları | `/tools` |
 | 11 | Ajan çalıştırma | `/runs` |
 | 12 | Rapor onayları | `/approvals` |
-| 13 | Mobil onay | `/approvals/{id}` ve eşlenmiş cihazdaki onay ayrıntısı |
+| 13 | Onay ayrıntısı | `/approvals/{id}` |
 | 14 | Teslimat ve gelen raporlar | `/delivery` ve `/delivery?tab=inbound` |
 | 15 | Eşler ve uzak işler | `/links-jobs` |
 | 16 | Araç bağlantısı teklifi | Bağlantı ve İşler içinde eş adresi, araçlar ve koşul seçimi |
