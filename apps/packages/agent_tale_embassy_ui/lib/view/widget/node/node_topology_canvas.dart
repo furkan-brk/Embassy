@@ -2,6 +2,7 @@
 // draggable node cards with connection ports, animated flowing bezier links,
 // floating zoom controls, and collapsible minimap — styled in Embassy's
 // warm editorial palette with standard shared controls.
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:agent_tale_core/agent_tale_core.dart';
@@ -107,6 +108,8 @@ class NodeTopologyCanvas extends StatefulWidget {
     required this.onZoomIn,
     required this.onZoomOut,
     required this.onFitToCanvas,
+    required this.autoFit,
+    required this.onViewMoved,
     this.selectedNodeId,
     this.selectedEdgeId,
     this.showMiniMap = true,
@@ -125,6 +128,12 @@ class NodeTopologyCanvas extends StatefulWidget {
   final VoidCallback onZoomIn;
   final VoidCallback onZoomOut;
   final VoidCallback onFitToCanvas;
+
+  /// Whether the map keeps refitting itself as nodes or the canvas size change.
+  final bool autoFit;
+
+  /// The user panned or zoomed the map directly.
+  final VoidCallback onViewMoved;
   final bool showMiniMap;
 
   /// Extra end inset for the top-right zoom bar when the right inspector is
@@ -149,8 +158,9 @@ class _NodeTopologyCanvasState extends State<NodeTopologyCanvas>
 
   String? _draggingNodeId;
   int _lastAutoFitNodeCount = 0;
-  bool _userMovedViewport = false;
+  Size _lastFitViewport = Size.zero;
   Size _lastViewport = Size.zero;
+  Timer? _refitTimer;
   Offset? _bgDownPos;
 
   void _syncAnimation() {
@@ -177,6 +187,7 @@ class _NodeTopologyCanvasState extends State<NodeTopologyCanvas>
 
   @override
   void dispose() {
+    _refitTimer?.cancel();
     _dashCtrl.dispose();
     super.dispose();
   }
@@ -193,22 +204,32 @@ class _NodeTopologyCanvasState extends State<NodeTopologyCanvas>
 
   void _scheduleAutoFit(Size viewport) {
     final count = widget.graph.nodes.length;
-    if (_userMovedViewport ||
+    if (!widget.autoFit ||
         viewport.width <= 0 ||
         viewport.height <= 0 ||
-        count == 0 ||
-        count == _lastAutoFitNodeCount) {
+        count == 0) {
       return;
     }
+    final nodesChanged = count != _lastAutoFitNodeCount;
+    if (!nodesChanged && viewport == _lastFitViewport) return;
     _lastAutoFitNodeCount = count;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _userMovedViewport) return;
-      final bounds = topologyBounds(widget.graph.nodes);
-      widget.viewCtrl.value = fitTopologyTransform(
-        bounds: bounds,
-        viewport: viewport,
-      );
-    });
+    _lastFitViewport = viewport;
+    _refitTimer?.cancel();
+    if (nodesChanged) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _autoFitNow());
+    } else {
+      // Every frame of a window resize or panel slide restarts the wait, so the
+      // map refits once, when the canvas size has settled.
+      _refitTimer = Timer(AppAnimations.hoverDuration, _autoFitNow);
+    }
+  }
+
+  void _autoFitNow() {
+    if (!mounted || !widget.autoFit) return;
+    widget.viewCtrl.value = fitTopologyTransform(
+      bounds: topologyBounds(widget.graph.nodes),
+      viewport: _lastViewport,
+    );
   }
 
   @override
@@ -287,7 +308,13 @@ class _NodeTopologyCanvasState extends State<NodeTopologyCanvas>
                   maxScale: kTopologyMaxScale,
                   boundaryMargin: const EdgeInsets.all(kTopologyCanvasOffset),
                   panEnabled: _draggingNodeId == null,
-                  onInteractionStart: (_) => _userMovedViewport = true,
+                  // A plain click also starts an interaction; only real movement
+                  // counts as the user taking over the view.
+                  onInteractionUpdate: (d) {
+                    if (d.scale != 1 || d.focalPointDelta != Offset.zero) {
+                      widget.onViewMoved();
+                    }
+                  },
                   child: SizedBox(
                     key: _contentKey,
                     width: kTopologyCanvasSize,
@@ -411,6 +438,7 @@ class _NodeTopologyCanvasState extends State<NodeTopologyCanvas>
                     graph: graph,
                     viewCtrl: widget.viewCtrl,
                     viewport: _lastViewport,
+                    onViewMoved: widget.onViewMoved,
                     selectedNodeId: widget.selectedNodeId,
                   ),
                 ),
@@ -871,12 +899,14 @@ class NodeTopologyMiniMap extends StatefulWidget {
     required this.graph,
     required this.viewCtrl,
     required this.viewport,
+    required this.onViewMoved,
     this.selectedNodeId,
   });
 
   final TopologyGraph graph;
   final TransformationController viewCtrl;
   final Size viewport;
+  final VoidCallback onViewMoved;
   final String? selectedNodeId;
 
   @override
@@ -894,6 +924,7 @@ class _NodeTopologyMiniMapState extends State<NodeTopologyMiniMap> {
       scale: scale,
     );
     widget.viewCtrl.value = topologyTransformMatrix(scale, t.dx, t.dy);
+    widget.onViewMoved();
   }
 
   @override
