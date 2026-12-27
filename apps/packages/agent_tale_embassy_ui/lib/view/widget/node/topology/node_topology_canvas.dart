@@ -15,39 +15,41 @@ import '../../../../model/node/node_topology_models.dart';
 import '../partners/node_partner_widgets.dart';
 import '../settings/node_health_list.dart';
 
-/// Semantic accent color for a node card and its ports.
-Color topologyNodeAccent(AppColors c, TopologyNode node) {
+/// Identity color of a node card, its ports, roster icon and minimap block:
+/// it says whose node it is and never changes with health or trust. State has
+/// its own color, see [topologyNodeStatusColor].
+Color topologyNodeAccent(AppColors c, TopologyNode node) => switch (node.kind) {
+      TopologyNodeKind.primary || TopologyNodeKind.managed => c.info,
+      TopologyNodeKind.peer => c.peerNode,
+      TopologyNodeKind.directory => c.textM,
+    };
+
+/// State color of a node: health for managed nodes, trust for partners.
+Color topologyNodeStatusColor(AppColors c, TopologyNode node) {
   if (node.frozen || node.compromised) return c.error;
-  return switch (node.kind) {
-    TopologyNodeKind.primary => switch (node.health) {
-        NodeHealthState.down => c.error,
-        NodeHealthState.degraded => c.warning,
-        _ => c.primary,
-      },
-    TopologyNodeKind.managed => !node.signedIn
-        ? c.textM
-        : switch (node.health) {
-            NodeHealthState.down => c.error,
-            NodeHealthState.degraded => c.warning,
-            NodeHealthState.ok => c.primary,
-            _ => c.textM,
-          },
-    TopologyNodeKind.peer => switch (node.trust) {
-        PeerTrust.trusted => c.success,
-        PeerTrust.pending => c.warning,
-        PeerTrust.revoked || PeerTrust.rejected => c.error,
-        _ => c.textM,
-      },
-    TopologyNodeKind.directory => c.textM,
-  };
+  if (node.isManaged) {
+    if (!node.signedIn) return c.textM;
+    return nodeHealthColor(c, node.health ?? NodeHealthState.unknown);
+  }
+  return nodeTrustColor(c, node.trust ?? PeerTrust.unknown);
 }
 
-/// Semantic stroke color for a topology connection edge.
+/// State color of a connection, for its status label in the inspector.
 Color topologyEdgeColor(AppColors c, TopologyEdge edge) => switch (edge.state) {
       TopologyEdgeState.active => c.success,
       TopologyEdgeState.trusted => c.primary,
       TopologyEdgeState.pending => c.warning,
       TopologyEdgeState.problem => c.error,
+    };
+
+/// Line color of a connection on the map. A working connection stays neutral;
+/// only a pending or broken one is colored.
+Color topologyEdgeLineColor(AppColors c, TopologyEdge edge) =>
+    switch (edge.state) {
+      TopologyEdgeState.active || TopologyEdgeState.trusted => c.textM,
+      TopologyEdgeState.pending ||
+      TopologyEdgeState.problem =>
+        topologyEdgeColor(c, edge),
     };
 
 /// Concise human-readable badge text placed at an edge midpoint.
@@ -245,7 +247,7 @@ class _NodeTopologyCanvasState extends State<NodeTopologyCanvas>
       final to = nodesById[e.toId];
       if (from == null || to == null) continue;
       final pts = topologyEdgeEndpoints(from, to);
-      final color = topologyEdgeColor(c, e);
+      final color = topologyEdgeLineColor(c, e);
       final selected = e.id == widget.selectedEdgeId;
       drawnEdges.add(
         (
@@ -714,7 +716,7 @@ class _NodeTopologyCardState extends State<NodeTopologyCard> {
                             LineIcon(
                               _statusIcon(node),
                               size: 14,
-                              color: accent,
+                              color: topologyNodeStatusColor(c, node),
                             ),
                           ],
                         ),
@@ -1017,7 +1019,7 @@ class _NodeTopologyMiniMapState extends State<NodeTopologyMiniMap> {
                               (
                                 from: nodesById[e.fromId]!.rect.center,
                                 to: nodesById[e.toId]!.rect.center,
-                                color: topologyEdgeColor(c, e),
+                                color: topologyEdgeLineColor(c, e),
                               ),
                         ],
                         visible: visible,

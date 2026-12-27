@@ -486,6 +486,98 @@ void main() {
       },
     );
 
+    test('node color follows the kind, status color follows the state', () {
+      TopologyNode node(
+        TopologyNodeKind kind, {
+        NodeHealthState? health,
+        PeerTrust? trust,
+        bool signedIn = true,
+        bool frozen = false,
+      }) =>
+          TopologyNode(
+            id: 'n',
+            kind: kind,
+            title: 'n',
+            subtitle: '',
+            position: Offset.zero,
+            health: health,
+            trust: trust,
+            signedIn: signedIn,
+            frozen: frozen,
+          );
+
+      for (final c in [AppColors.midnight, AppColors.light, AppColors.dark]) {
+        void check(TopologyNode n, Color accent, Color status) {
+          expect(topologyNodeAccent(c, n), accent);
+          expect(topologyNodeStatusColor(c, n), status);
+        }
+
+        const primary = TopologyNodeKind.primary;
+        const managed = TopologyNodeKind.managed;
+        const peer = TopologyNodeKind.peer;
+        check(node(primary, health: NodeHealthState.ok), c.info, c.success);
+        check(node(primary, health: NodeHealthState.down), c.info, c.error);
+        check(
+          node(managed, health: NodeHealthState.degraded),
+          c.info,
+          c.warning,
+        );
+        check(node(managed, signedIn: false), c.info, c.textM);
+        check(node(managed, frozen: true), c.info, c.error);
+        check(node(peer, trust: PeerTrust.trusted), c.peerNode, c.success);
+        check(node(peer, trust: PeerTrust.pending), c.peerNode, c.warning);
+        check(node(peer, trust: PeerTrust.revoked), c.peerNode, c.error);
+        check(node(TopologyNodeKind.directory), c.textM, c.textM);
+        expect(c.info, isNot(c.peerNode));
+
+        Color line(TopologyEdgeState s) => topologyEdgeLineColor(
+              c,
+              TopologyEdge(
+                id: 'e',
+                fromId: 'a',
+                toId: 'b',
+                state: s,
+                animated: true,
+              ),
+            );
+        expect(line(TopologyEdgeState.active), c.textM);
+        expect(line(TopologyEdgeState.trusted), c.textM);
+        expect(line(TopologyEdgeState.pending), c.warning);
+        expect(line(TopologyEdgeState.problem), c.error);
+      }
+    });
+
+    testWidgets('cards and roster keep kind and status colors apart',
+        (t) async {
+      await _pumpTerminal(t);
+      final card = find.byKey(const ValueKey('topology-node-peer:$_nodeC'));
+      final c = t.element(card).colors;
+      final icons = t
+          .widgetList<LineIcon>(
+            find.descendant(of: card, matching: find.byType(LineIcon)),
+          )
+          .map((i) => i.color)
+          .toList();
+      expect(icons, [c.peerNode, c.warning]);
+
+      Color? rosterStatus(String name) {
+        final row = find.ancestor(
+          of: find.text(name),
+          matching: find.byType(TopologyRosterRow),
+        );
+        return t
+            .widgetList<Text>(
+              find.descendant(of: row, matching: find.byType(Text)),
+            )
+            .last
+            .style
+            ?.color;
+      }
+
+      expect(rosterStatus('Delta Finance'), c.warning);
+      expect(rosterStatus('Kuzey Logistics'), c.textM);
+    });
+
     testWidgets('map uses the full page width on a wide window', (t) async {
       await _pumpTerminal(t, size: const Size(2296, 1200));
       // Page gutters and both side panels are all that is left out.

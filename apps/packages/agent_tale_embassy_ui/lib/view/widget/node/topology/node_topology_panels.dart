@@ -227,6 +227,9 @@ class TopologyRosterRow extends StatelessWidget {
     final c = context.colors;
     final l = context.l10n;
     final accent = topologyNodeAccent(c, node);
+    final status = topologyNodeStatusColor(c, node);
+    // Only a problem is colored; a healthy or trusted node reads as plain text.
+    final statusText = status == c.success ? c.textM : status;
     final icon = switch (node.kind) {
       TopologyNodeKind.primary || TopologyNodeKind.managed => LineIconGlyph.db,
       TopologyNodeKind.peer => LineIconGlyph.globe,
@@ -300,7 +303,7 @@ class TopologyRosterRow extends StatelessWidget {
                         subtitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: context.type.micro.copyWith(color: c.textM),
+                        style: context.type.micro.copyWith(color: statusText),
                       ),
                     ],
                   ),
@@ -747,7 +750,6 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
   Widget _buildPeerInspector(BuildContext context, TopologyNode node) {
     final c = context.colors;
 
-    final accent = topologyNodeAccent(c, node);
     final trustLabel = node.frozen
         ? context.l10n.embassyTopologyCanvasFrozen
         : node.trust != null
@@ -771,7 +773,7 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
             SelectableText(node.title, style: context.type.h3),
             NodeStatusLabel(
               label: trustLabel,
-              color: accent,
+              color: topologyNodeStatusColor(c, node),
               icon: node.frozen
                   ? LineIconGlyph.alertCircle
                   : node.trust == PeerTrust.trusted

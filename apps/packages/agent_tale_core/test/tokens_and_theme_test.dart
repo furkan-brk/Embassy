@@ -143,6 +143,7 @@ void main() {
           'warning': c.warning,
           'error': c.error,
           'info': c.info,
+          'peerNode': c.peerNode,
         };
         for (final t in texts.entries) {
           for (final s in surfaces.entries) {

@@ -49,6 +49,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.error,
     required this.warning,
     required this.info,
+    required this.peerNode,
     required this.textH,
     required this.textB,
     required this.textM,
@@ -109,6 +110,10 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color error;
   final Color warning;
   final Color info;
+
+  /// Identity of a partner (peer) node on the Embassy node map — says whose
+  /// node it is, never how it is doing. Managed nodes use [info].
+  final Color peerNode;
 
   // Text ramp
   final Color textH; // headings, emphasised values
@@ -172,6 +177,7 @@ class AppColors extends ThemeExtension<AppColors> {
     error: Color(0xFF8C2D2D),
     warning: Color(0xFF8A5A19),
     info: Color(0xFF2C5B87),
+    peerNode: Color(0xFF6B4A8A),
     textH: Color(0xFF0B1D36),
     textB: Color(0xFF383E42),
     textM: Color(0xFF5C6368), // cathedral-muted darkened for bone-deep
@@ -213,6 +219,7 @@ class AppColors extends ThemeExtension<AppColors> {
     error: Color(0xFF8C2D2D),
     warning: Color(0xFF8A5A19),
     info: Color(0xFF2C5B87),
+    peerNode: Color(0xFF6B4A8A),
     textH: Color(0xFF0B1D36),
     textB: Color(0xFF383E42),
     textM: Color(0xFF5C6368),
@@ -254,6 +261,7 @@ class AppColors extends ThemeExtension<AppColors> {
     error: Color(0xFFEC8A7C),
     warning: Color(0xFFE2B457),
     info: Color(0xFFA3C1E1),
+    peerNode: Color(0xFFC9B2E0),
     textH: Color(0xFFF5F2EB),
     textB: Color(0xFFCCD7E3),
     textM: Color(0xFFA9BCD0),
@@ -332,6 +340,7 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? error,
     Color? warning,
     Color? info,
+    Color? peerNode,
     Color? textH,
     Color? textB,
     Color? textM,
@@ -371,6 +380,7 @@ class AppColors extends ThemeExtension<AppColors> {
       error: error ?? this.error,
       warning: warning ?? this.warning,
       info: info ?? this.info,
+      peerNode: peerNode ?? this.peerNode,
       textH: textH ?? this.textH,
       textB: textB ?? this.textB,
       textM: textM ?? this.textM,
@@ -416,6 +426,7 @@ class AppColors extends ThemeExtension<AppColors> {
       error: l(error, other.error),
       warning: l(warning, other.warning),
       info: l(info, other.info),
+      peerNode: l(peerNode, other.peerNode),
       textH: l(textH, other.textH),
       textB: l(textB, other.textB),
       textM: l(textM, other.textM),
