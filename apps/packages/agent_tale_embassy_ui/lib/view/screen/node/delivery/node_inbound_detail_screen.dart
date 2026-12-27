@@ -452,7 +452,6 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
       action: !isOfficer || (off && r.agreementId.isEmpty)
           ? null
           : TextLinkButton(
-              flush: true,
               label: label,
               isLoading: busy,
               onPressed: busy ? null : action,

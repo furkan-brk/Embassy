@@ -285,7 +285,6 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
   Widget? _refresh() => _section == SettingsSection.identity
       ? NodeSettingAction(
           label: context.l10n.embassyAppRefresh,
-          color: context.colors.textB,
           onPressed: _loadIdentity,
         )
       : null;

@@ -341,7 +341,6 @@ class _NodeChatState extends State<NodeChat> {
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: TextLinkButton(
-                  flush: true,
                   label: plan.isEmpty
                       ? context.l10n.embassyChatAllActions
                       : context.l10n.embassyChatAddStep,
@@ -450,9 +449,10 @@ class _NodeChatState extends State<NodeChat> {
             ),
             NodeChatFields(a.args, full: true),
             Wrap(
+              spacing: AppSpacing.x8,
+              runSpacing: AppSpacing.x6,
               children: [
                 TextLinkButton(
-                  flush: true,
                   label: context.l10n.embassyPolicyEdit,
                   onPressed: busy ? null : () => edit(i),
                 ),

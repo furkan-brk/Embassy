@@ -182,16 +182,16 @@ class SecondaryButton extends StatelessWidget {
   }
 }
 
-/// Low-emphasis text/link action.
+/// Low-emphasis action: back, cancel, row actions. Filled with the soft button
+/// colour at rest, so it reads as a button without a pointer over it.
 class TextLinkButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
   final LineIconGlyph? icon;
   final AppButtonSize size;
-  final Color? color;
 
-  /// Starts the text on the column's edge, in line with the copy around it.
-  final bool flush;
+  /// Red label for a delete / remove action.
+  final bool destructive;
   final bool isLoading;
   const TextLinkButton({
     super.key,
@@ -199,30 +199,40 @@ class TextLinkButton extends StatelessWidget {
     required this.onPressed,
     this.icon,
     this.size = AppButtonSize.compact,
-    this.color,
-    this.flush = false,
+    this.destructive = false,
     this.isLoading = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final fg = color ?? c.textB;
+    final fg = destructive ? c.buttonSoftError : c.textH;
     final btn = TextButton(
       onPressed: isLoading ? null : onPressed,
       style: TextButton.styleFrom(
         foregroundColor: fg,
-        padding:
-            flush ? _padding(size).copyWith(left: 0, right: 0) : _padding(size),
+        padding: _padding(size),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
-      ).copyWith(side: _focusSide(c)),
+      ).copyWith(
+        side: _focusSide(c),
+        backgroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) {
+            return c.buttonSoft.withValues(alpha: 0.4);
+          }
+          return states.contains(WidgetState.hovered)
+              ? c.buttonSoftHover
+              : c.buttonSoft;
+        }),
+        overlayColor: const WidgetStatePropertyAll(AppColors.transparent),
+      ),
       child: _ButtonContent(
         label: label,
         icon: icon,
         isLoading: isLoading,
-        foreground: fg,
+        foreground:
+            onPressed == null && !isLoading ? fg.withValues(alpha: 0.5) : fg,
       ),
     );
     return _semanticButton(

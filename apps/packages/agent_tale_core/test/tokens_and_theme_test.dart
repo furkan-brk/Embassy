@@ -180,6 +180,13 @@ void main() {
           'onPrimary/error (onError)': (c.onPrimary, c.error),
           'onPrimary/gold (onSecondary)': (c.onPrimary, c.gold),
           'onPrimary/olive (onTertiary)': (c.onPrimary, c.olive),
+          'textH/buttonSoft': (c.textH, c.buttonSoft),
+          'textH/buttonSoftHover': (c.textH, c.buttonSoftHover),
+          'buttonSoftError/buttonSoft': (c.buttonSoftError, c.buttonSoft),
+          'buttonSoftError/buttonSoftHover': (
+            c.buttonSoftError,
+            c.buttonSoftHover,
+          ),
         }.entries) {
           final (fg, bg) = pair.value;
           expect(

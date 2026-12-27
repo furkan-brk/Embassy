@@ -342,7 +342,6 @@ class NodeOfficerPendingRow extends StatelessWidget {
         if (proposal.awaitingOwnerSig) ...[
           NodeSettingAction(
             label: l.embassyOfficersCancelProposalCta,
-            color: c.textB,
             onPressed: busy ? null : onCancel,
           ),
           if (isOwner)
@@ -402,7 +401,6 @@ class NodeOfficerFinalizedRow extends StatelessWidget {
             label: isOwner
                 ? l.embassyOfficersRemoveSignCta
                 : l.embassyOfficersRemoveProposeCta,
-            color: c.textB,
             onPressed: busy ? null : onRemove,
           ),
       ],

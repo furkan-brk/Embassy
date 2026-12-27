@@ -1,5 +1,6 @@
 // Page to choose a workspace, or to see why access is missing.
 import 'package:agent_tale_core/tokens/ui.dart';
+import 'package:agent_tale_core/widgets/app_buttons.dart';
 import 'package:agent_tale_core/widgets/app_dialogs.dart';
 import 'package:agent_tale_core/widgets/app_form_fields.dart';
 import 'package:agent_tale_core/widgets/app_spinner.dart';
@@ -27,10 +28,11 @@ class WorkspaceAccessPage extends StatelessWidget {
       appBar: AppBar(
         title: Text(l10n.workspaceAccessTitle),
         actions: [
-          TextButton(
+          TextLinkButton(
+            label: l10n.workspaceAccessSignOut,
             onPressed: onSignOut,
-            child: Text(l10n.workspaceAccessSignOut),
           ),
+          const SizedBox(width: AppSpacing.x16),
         ],
       ),
       body: Center(
@@ -44,11 +46,12 @@ class WorkspaceAccessPage extends StatelessWidget {
             if (status == WorkspaceAccessStatus.failed) {
               return Column(
                 mainAxisSize: MainAxisSize.min,
+                spacing: AppSpacing.x12,
                 children: [
                   Text(l10n.workspaceAccessUnavailable),
-                  TextButton(
+                  TextLinkButton(
+                    label: l10n.workspaceAccessRetry,
                     onPressed: controller.refresh,
-                    child: Text(l10n.workspaceAccessRetry),
                   ),
                 ],
               );
@@ -105,16 +108,19 @@ class WorkspaceAccessPage extends StatelessWidget {
                 if (controller.nodeProducts.contains(
                   WorkspaceProduct.agentTale,
                 ))
-                  TextButton(
+                  TextLinkButton(
+                    label: l10n.workspaceAccessPersonal,
                     onPressed: working ? null : controller.createPersonal,
-                    child: Text(l10n.workspaceAccessPersonal),
                   ),
-                TextButton(
+                const SizedBox(height: AppSpacing.x8),
+                TextLinkButton(
+                  label: l10n.workspaceAccessOrganization,
                   onPressed:
                       working ? null : () => _createOrganization(context),
-                  child: Text(l10n.workspaceAccessOrganization),
                 ),
-                TextButton(
+                const SizedBox(height: AppSpacing.x8),
+                TextLinkButton(
+                  label: l10n.workspaceAccessInvite,
                   onPressed: working
                       ? null
                       : () => _ask(
@@ -123,7 +129,6 @@ class WorkspaceAccessPage extends StatelessWidget {
                             43,
                             controller.acceptInvite,
                           ),
-                  child: Text(l10n.workspaceAccessInvite),
                 ),
               ],
             );

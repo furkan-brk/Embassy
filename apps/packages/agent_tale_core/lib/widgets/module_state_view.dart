@@ -110,7 +110,13 @@ class ModuleStateView extends StatelessWidget {
             : Row(
                 children: [
                   Expanded(child: text),
-                  TextLinkButton(label: actionLabel!, onPressed: onAction),
+                  Padding(
+                    padding: const EdgeInsets.only(left: AppSpacing.x12),
+                    child: TextLinkButton(
+                      label: actionLabel!,
+                      onPressed: onAction,
+                    ),
+                  ),
                 ],
               ),
       );

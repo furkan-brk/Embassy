@@ -443,7 +443,6 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
                 alignment: Alignment.centerLeft,
                 child: TextLinkButton(
                   label: l.embassyRunViewDelivery,
-                  flush: true,
                   onPressed: () => context.goNode('/delivery?tab=inbound'),
                 ),
               ),

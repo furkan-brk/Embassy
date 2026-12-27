@@ -573,7 +573,6 @@ class GmClarifyQuestion extends StatelessWidget {
             if (open && onSkip != null)
               TextLinkButton(
                 label: context.l10n.gmClarifySkip,
-                color: c.gold,
                 onPressed: onSkip,
               ),
           ],

@@ -266,7 +266,6 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
         Row(
           children: [
             TextLinkButton(
-              flush: true,
               icon: LineIconGlyph.arrowL,
               label: l.embassyNodeNavAgreements,
               onPressed: widget.onClose ??

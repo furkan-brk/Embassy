@@ -337,10 +337,13 @@ class NodeDryRunVerdict extends StatelessWidget {
           Expanded(
             child: InlineNote(l.embassyDryRunning, tone: NoteTone.info),
           ),
-          TextLinkButton(
-            label: context.l10n.embassyRunnerWatch,
-            onPressed: () =>
-                context.pushNode('/jobs/${Uri.encodeComponent(run.id)}'),
+          Padding(
+            padding: const EdgeInsets.only(left: AppSpacing.x12),
+            child: TextLinkButton(
+              label: context.l10n.embassyRunnerWatch,
+              onPressed: () =>
+                  context.pushNode('/jobs/${Uri.encodeComponent(run.id)}'),
+            ),
           ),
         ],
       );

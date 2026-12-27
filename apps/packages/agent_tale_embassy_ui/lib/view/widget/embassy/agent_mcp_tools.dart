@@ -116,7 +116,6 @@ class _AgentMcpToolsState extends State<AgentMcpTools> {
                 : _toolsets.isEmpty
                     ? LineIconGlyph.plus
                     : LineIconGlyph.sliders,
-            color: widget.accent,
             onPressed: _toggle,
           ),
         ],

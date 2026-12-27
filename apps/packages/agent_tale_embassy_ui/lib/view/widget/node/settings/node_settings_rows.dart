@@ -194,61 +194,45 @@ class NodeSettingLead extends StatelessWidget {
   }
 }
 
-/// Text action inside a settings row. Unlike a Material text button it has no
-/// minimum width, so a short label still sits on the edge of its column.
-/// [semanticLabel] tells apart rows whose visible action is the same word.
+/// Action inside a settings row. Keeps its own width where the column
+/// stretches its children. [semanticLabel] tells apart rows whose visible
+/// action is the same word.
 class NodeSettingAction extends StatelessWidget {
   const NodeSettingAction({
     super.key,
     required this.label,
     required this.onPressed,
-    this.color,
+    this.destructive = false,
     this.semanticLabel,
     this.busy = false,
   });
 
   final String label;
   final VoidCallback? onPressed;
-  final Color? color;
+  final bool destructive;
   final String? semanticLabel;
 
-  /// Shows a spinner after the label and blocks the action.
+  /// Shows a spinner in the button and blocks the action.
   final bool busy;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final onTap = busy ? null : onPressed;
-    return Semantics(
-      button: true,
-      enabled: onTap != null,
-      label: semanticLabel ?? label,
-      onTap: onTap,
-      excludeSemantics: true,
-      child: AppFocusRing(
-        radius: AppRadius.sm,
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      widthFactor: 1,
+      heightFactor: 1,
+      child: Semantics(
+        button: true,
+        enabled: onTap != null,
+        label: semanticLabel ?? label,
         onTap: onTap,
-        child: Container(
-          color: AppColors.transparent,
-          constraints: const BoxConstraints(minHeight: AppSizing.minTapTarget),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  label,
-                  style: context.type.body.copyWith(
-                    color: onTap == null ? c.textM : color ?? c.primaryText,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              if (busy) ...[
-                const Gap(AppSpacing.x8),
-                const AppSpinner(size: AppSpinnerSize.sm),
-              ],
-            ],
-          ),
+        excludeSemantics: true,
+        child: TextLinkButton(
+          label: label,
+          destructive: destructive,
+          isLoading: busy,
+          onPressed: onPressed,
         ),
       ),
     );

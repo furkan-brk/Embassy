@@ -113,14 +113,15 @@ class LinkTermsEditorState extends State<LinkTermsEditor> {
             label:
                 context.l10n.embassyLinkTermsMaximumAcceptedJobsInARollingHour,
           ),
-          TextButton.icon(
-            icon: const LineIcon(LineIconGlyph.clock),
-            label: Text(
-              expiry == null
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.x8),
+            child: TextLinkButton(
+              icon: LineIconGlyph.clock,
+              label: expiry == null
                   ? context.l10n.embassyLinkTermsChooseExpiryDateAndTime
                   : '${DateFormat.yMd(context.l10n.localeName).add_jm().format(expiry!)} · ${expiry!.toUtc().toIso8601String()}',
+              onPressed: pick,
             ),
-            onPressed: pick,
           ),
           if (invalid)
             InlineNote(

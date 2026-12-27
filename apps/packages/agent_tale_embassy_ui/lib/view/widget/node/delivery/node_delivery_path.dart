@@ -319,7 +319,6 @@ class _DeliveryTechnicalDetailsState extends State<DeliveryTechnicalDetails> {
             child: Semantics(
               expanded: _open,
               child: TextLinkButton(
-                flush: true,
                 label: _open
                     ? context.l10n.embassyDeliveryPathHideTechnicalDetails
                     : context.l10n.embassyDeliveryPathShowTechnicalDetails,

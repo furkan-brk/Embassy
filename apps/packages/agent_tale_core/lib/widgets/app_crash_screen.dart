@@ -99,6 +99,11 @@ class AppCrashScreen extends StatelessWidget {
     final copyLabel = _t(context, (l) => l.crashCopy, _fallbackCopy);
     final reloadLabel = _t(context, (l) => l.crashReload, _fallbackReload);
 
+    // Drawn without the shared buttons: this screen must survive a broken theme.
+    final buttonStyle = ButtonStyle(
+      backgroundColor: WidgetStatePropertyAll(p.accent.withValues(alpha: 0.12)),
+    );
+
     return Directionality(
       textDirection: TextDirection.ltr,
       child: Material(
@@ -138,9 +143,11 @@ class AppCrashScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 20),
                     Row(
+                      spacing: 8,
                       children: [
                         if (onReload != null)
                           TextButton(
+                            style: buttonStyle,
                             onPressed: onReload,
                             child: Text(
                               reloadLabel,
@@ -148,6 +155,7 @@ class AppCrashScreen extends StatelessWidget {
                             ),
                           ),
                         TextButton(
+                          style: buttonStyle,
                           onPressed: () => Clipboard.setData(
                             ClipboardData(text: _diagnostics),
                           ),

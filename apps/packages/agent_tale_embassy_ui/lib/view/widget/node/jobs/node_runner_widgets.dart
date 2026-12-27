@@ -329,26 +329,6 @@ class NodeAssignmentPanel extends StatelessWidget {
     };
   }
 
-  /// A link at the panel's right edge. A text button would centre the word in
-  /// its minimum width.
-  Widget _edgeLink(BuildContext context, String label, VoidCallback onTap) =>
-      AppPressable(
-        onTap: onTap,
-        button: false,
-        radius: AppRadius.sm,
-        builder: (context, _) => Container(
-          constraints: const BoxConstraints(
-            minWidth: AppSizing.minTapTarget,
-            minHeight: AppSizing.minTapTarget,
-          ),
-          alignment: AlignmentDirectional.centerEnd,
-          child: Text(
-            label,
-            style: context.type.body.copyWith(color: context.colors.textB),
-          ),
-        ),
-      );
-
   /// The report's path and, while the agent works, its newest steps.
   Widget _live(BuildContext context, NodeRun r) {
     final label = context.type.body.copyWith(
@@ -366,10 +346,9 @@ class NodeAssignmentPanel extends StatelessWidget {
                 style: label,
               ),
             ),
-            _edgeLink(
-              context,
-              context.l10n.embassyRunnerRunDetails,
-              () => onOpenRun(r),
+            TextLinkButton(
+              label: context.l10n.embassyRunnerRunDetails,
+              onPressed: () => onOpenRun(r),
             ),
           ],
         ),
@@ -462,6 +441,12 @@ class NodeAssignmentPanel extends StatelessWidget {
               ),
               const Gap(AppSpacing.x8),
               NodeRunOutcome(r),
+              const Gap(AppSpacing.x8),
+              LineIcon(
+                LineIconGlyph.chevronRight,
+                size: 16,
+                color: context.colors.textM,
+              ),
             ],
           ),
         ),
@@ -634,10 +619,9 @@ class NodeAssignmentPanel extends StatelessWidget {
                 ),
               ),
               if (item.runs.isNotEmpty)
-                _edgeLink(
-                  context,
-                  context.l10n.embassyAgrFilterAll,
-                  onHistory,
+                TextLinkButton(
+                  label: context.l10n.embassyAgrFilterAll,
+                  onPressed: onHistory,
                 ),
             ],
           ),
@@ -659,19 +643,18 @@ class NodeAssignmentPanel extends StatelessWidget {
             const Gap(AppSpacing.x8),
             Wrap(
               spacing: AppSpacing.x16,
+              runSpacing: AppSpacing.x8,
               alignment: WrapAlignment.spaceBetween,
               children: [
                 // Elsewhere the dry run is the panel's own action.
                 if (item.step == NodeAssignmentStep.ready)
                   TextLinkButton(
                     label: context.l10n.embassyRunnerDryRunAgain,
-                    flush: true,
                     onPressed: busy ? null : onDryRun,
                   ),
                 TextLinkButton(
                   label: context.l10n.embassyRunsRemoveAssignment,
-                  color: c.error,
-                  flush: true,
+                  destructive: true,
                   onPressed: busy || item.step == NodeAssignmentStep.running
                       ? null
                       : onRemove,

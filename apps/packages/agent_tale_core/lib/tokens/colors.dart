@@ -42,6 +42,9 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.primaryHover,
     required this.primaryText,
     required this.onPrimary,
+    required this.buttonSoft,
+    required this.buttonSoftHover,
+    required this.buttonSoftError,
     required this.focusRing,
     required this.gold,
     required this.olive,
@@ -93,6 +96,13 @@ class AppColors extends ThemeExtension<AppColors> {
   /// surface.
   final Color primaryText;
   final Color onPrimary;
+
+  // Fill of every action that is not the primary one (TextLinkButton: back,
+  // row actions, cancel). Labels on it are `textH`, or `buttonSoftError` for
+  // a destructive action.
+  final Color buttonSoft;
+  final Color buttonSoftHover;
+  final Color buttonSoftError;
 
   /// Keyboard focus ring on CONTENT surfaces — 3:1 against every content
   /// surface. On shell surfaces use [shellAccent].
@@ -170,6 +180,9 @@ class AppColors extends ThemeExtension<AppColors> {
     primaryHover: Color(0xFF1A3358),
     primaryText: Color(0xFF0B1D36),
     onPrimary: Color(0xFFF5F2EB),
+    buttonSoft: Color(0xFFCFDDEB),
+    buttonSoftHover: Color(0xFFBCCEE1),
+    buttonSoftError: Color(0xFF8C2D2D),
     focusRing: Color(0xFF0B1D36),
     gold: Color(0xFF0B1D36),
     olive: Color(0xFF4A5868),
@@ -212,6 +225,9 @@ class AppColors extends ThemeExtension<AppColors> {
     primaryHover: Color(0xFF1A3358),
     primaryText: Color(0xFF0B1D36),
     onPrimary: Color(0xFFF5F2EB),
+    buttonSoft: Color(0xFFCFDDEB),
+    buttonSoftHover: Color(0xFFBCCEE1),
+    buttonSoftError: Color(0xFF8C2D2D),
     focusRing: Color(0xFF0B1D36),
     gold: Color(0xFF0B1D36),
     olive: Color(0xFF4A5868),
@@ -254,6 +270,9 @@ class AppColors extends ThemeExtension<AppColors> {
     primaryHover: Color(0xFFA3C1E1),
     primaryText: Color(0xFF8FB3D9),
     onPrimary: Color(0xFF0B1D36),
+    buttonSoft: Color(0xFF345889),
+    buttonSoftHover: Color(0xFF3A6094),
+    buttonSoftError: Color(0xFFF9D5CE),
     focusRing: Color(0xFF8FB3D9),
     gold: Color(0xFF8FB3D9),
     olive: Color(0xFFB3C2D1),
@@ -304,6 +323,9 @@ class AppColors extends ThemeExtension<AppColors> {
       primaryHover: shellAccent,
       primaryText: shellAccent,
       onPrimary: onAccent,
+      buttonSoft: darkShell ? dark.buttonSoft : buttonSoft,
+      buttonSoftHover: darkShell ? dark.buttonSoftHover : buttonSoftHover,
+      buttonSoftError: darkShell ? dark.buttonSoftError : buttonSoftError,
       focusRing: shellAccent,
       gold: shellAccent,
       error: shellDanger,
@@ -333,6 +355,9 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? primaryHover,
     Color? primaryText,
     Color? onPrimary,
+    Color? buttonSoft,
+    Color? buttonSoftHover,
+    Color? buttonSoftError,
     Color? focusRing,
     Color? gold,
     Color? olive,
@@ -373,6 +398,9 @@ class AppColors extends ThemeExtension<AppColors> {
       primaryHover: primaryHover ?? this.primaryHover,
       primaryText: primaryText ?? this.primaryText,
       onPrimary: onPrimary ?? this.onPrimary,
+      buttonSoft: buttonSoft ?? this.buttonSoft,
+      buttonSoftHover: buttonSoftHover ?? this.buttonSoftHover,
+      buttonSoftError: buttonSoftError ?? this.buttonSoftError,
       focusRing: focusRing ?? this.focusRing,
       gold: gold ?? this.gold,
       olive: olive ?? this.olive,
@@ -419,6 +447,9 @@ class AppColors extends ThemeExtension<AppColors> {
       primaryHover: l(primaryHover, other.primaryHover),
       primaryText: l(primaryText, other.primaryText),
       onPrimary: l(onPrimary, other.onPrimary),
+      buttonSoft: l(buttonSoft, other.buttonSoft),
+      buttonSoftHover: l(buttonSoftHover, other.buttonSoftHover),
+      buttonSoftError: l(buttonSoftError, other.buttonSoftError),
       focusRing: l(focusRing, other.focusRing),
       gold: l(gold, other.gold),
       olive: l(olive, other.olive),

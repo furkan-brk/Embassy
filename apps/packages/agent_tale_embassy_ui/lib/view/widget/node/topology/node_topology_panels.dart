@@ -575,7 +575,6 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
               child: TextLinkButton(
                 label: l.embassyNodeSignOut,
                 icon: LineIconGlyph.logOut,
-                flush: true,
                 onPressed: widget.onSignOutManaged,
               ),
             ),

@@ -194,7 +194,7 @@ class _RegistrySettingsState extends State<NodeRegistrySettings> {
                 inline: true,
                 control: NodeSettingAction(
                   label: l.embassyDeregister,
-                  color: c.error,
+                  destructive: true,
                   onPressed: enabled ? _leave : null,
                 ),
               ),

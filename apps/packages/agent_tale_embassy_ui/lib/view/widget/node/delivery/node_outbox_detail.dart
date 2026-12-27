@@ -174,7 +174,6 @@ class _NodeOutboxDetailState extends State<NodeOutboxDetail> {
       action: !e.isMessage || names.agreement(e.agreementId) == null
           ? null
           : TextLinkButton(
-              flush: true,
               label: l.embassyAgrView,
               onPressed: () => context.goNode(
                 '/agreements/${Uri.encodeComponent(e.agreementId)}',

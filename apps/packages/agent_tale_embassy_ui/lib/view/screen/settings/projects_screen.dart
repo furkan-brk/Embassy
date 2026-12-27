@@ -1410,19 +1410,32 @@ class _BaseToolsSheetState extends State<_BaseToolsSheet> {
                   borderRadius: BorderRadius.circular(AppRadius.md),
                   border: Border.all(color: c.hairline),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
                   children: [
-                    Text(
-                      t.name,
-                      style: context.text.bodySmall!.copyWith(color: c.textH),
-                    ),
-                    if (t.description.isNotEmpty)
-                      Text(
-                        t.description,
-                        style:
-                            context.text.labelSmall!.copyWith(color: c.textM),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            t.name,
+                            style: context.text.bodySmall!
+                                .copyWith(color: c.textH),
+                          ),
+                          if (t.description.isNotEmpty)
+                            Text(
+                              t.description,
+                              style: context.text.labelSmall!
+                                  .copyWith(color: c.textM),
+                            ),
+                        ],
                       ),
+                    ),
+                    const Gap(AppSpacing.x8),
+                    LineIcon(
+                      LineIconGlyph.chevronRight,
+                      size: 16,
+                      color: c.textM,
+                    ),
                   ],
                 ),
               ),

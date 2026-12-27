@@ -76,12 +76,21 @@ class NodeCardColumns extends StatelessWidget {
     super.key,
     required this.columns,
     required this.cells,
+    this.end,
   });
   final List<NodeColumn> columns;
   final List<Widget> cells;
 
+  /// After the last cell: the arrow that marks a row as clickable. The column
+  /// names above such rows keep its place empty.
+  final Widget? end;
+
   /// The column names.
-  static Widget names(BuildContext context, List<NodeColumn> columns) =>
+  static Widget names(
+    BuildContext context,
+    List<NodeColumn> columns, {
+    Widget? end,
+  }) =>
       NodeCardBand(
         vertical: AppSpacing.x10,
         child: NodeCardColumns(
@@ -95,6 +104,7 @@ class NodeCardColumns extends StatelessWidget {
                 ),
               ),
           ],
+          end: end,
         ),
       );
 
@@ -113,6 +123,7 @@ class NodeCardColumns extends StatelessWidget {
                 ),
               ),
             ),
+          if (end != null) end!,
         ],
       );
 }
@@ -165,6 +176,8 @@ class NodeListCard extends StatelessWidget {
   /// Shown instead of the column names and rows.
   final Widget? placeholder;
 
+  static const double _chevron = 16;
+
   Widget _row(BuildContext context, NodeListCardRow row, bool narrow) {
     final c = context.colors;
     final quiet = context.type.small;
@@ -188,6 +201,11 @@ class NodeListCard extends StatelessWidget {
           Text(row.narrowSub, style: quiet),
       ],
     );
+    final chevron = LineIcon(
+      LineIconGlyph.chevronRight,
+      size: _chevron,
+      color: c.textM,
+    );
     return AppPressable(
       key: row.key,
       onTap: row.onTap,
@@ -202,9 +220,17 @@ class NodeListCard extends StatelessWidget {
                 ? c.card2.withValues(alpha: 0.55)
                 : null,
         child: narrow
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [first, const Gap(AppSpacing.x6), row.state],
+            ? Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [first, const Gap(AppSpacing.x6), row.state],
+                    ),
+                  ),
+                  const Gap(AppSpacing.x8),
+                  chevron,
+                ],
               )
             : NodeCardColumns(
                 columns: columns,
@@ -217,6 +243,7 @@ class NodeListCard extends StatelessWidget {
                     ),
                   row.state,
                 ],
+                end: chevron,
               ),
       ),
     );
@@ -237,7 +264,12 @@ class NodeListCard extends StatelessWidget {
               child: placeholder,
             )
           else ...[
-            if (!narrow) NodeCardColumns.names(context, columns),
+            if (!narrow)
+              NodeCardColumns.names(
+                context,
+                columns,
+                end: const SizedBox(width: _chevron),
+              ),
             for (final row in rows) _row(context, row, narrow),
           ],
         ],

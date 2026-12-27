@@ -165,7 +165,8 @@ class GmGuildBlock extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Wrap(
-                  spacing: AppSpacing.x4,
+                  spacing: AppSpacing.x8,
+                  runSpacing: AppSpacing.x8,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
@@ -180,13 +181,11 @@ class GmGuildBlock extends StatelessWidget {
                     if (onRegenerate != null)
                       TextLinkButton(
                         label: l.gmRegenerate,
-                        color: c.gold,
                         onPressed: busy ? null : onRegenerate,
                       ),
                     if (onStartOver != null)
                       TextLinkButton(
                         label: l.gmStartOver,
-                        color: c.textM,
                         onPressed: busy ? null : onStartOver,
                       ),
                   ],
@@ -294,7 +293,6 @@ class GmMemberCard extends StatelessWidget {
               ),
               TextLinkButton(
                 label: l.dungeonMasterSwap,
-                color: c.gold,
                 onPressed: onSwap,
               ),
             ],

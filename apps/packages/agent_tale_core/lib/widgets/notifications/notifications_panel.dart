@@ -400,12 +400,13 @@ class _NotificationsOverlayState extends State<_NotificationsOverlay>
                             ),
                           ),
                           if (_authed && (_items?.isNotEmpty ?? false))
-                            TextButton(
-                              onPressed: _markAllRead,
-                              child: Text(
-                                context.l10n.notifMarkAllRead,
-                                style: context.text.labelMedium!
-                                    .copyWith(color: c.gold),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.x8,
+                              ),
+                              child: TextLinkButton(
+                                label: context.l10n.notifMarkAllRead,
+                                onPressed: _markAllRead,
                               ),
                             ),
                           AppIconButton(

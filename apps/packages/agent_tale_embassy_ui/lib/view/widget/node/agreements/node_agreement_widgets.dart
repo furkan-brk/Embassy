@@ -518,7 +518,6 @@ class NodeAgreementTable extends StatelessWidget {
           const Gap(AppSpacing.x4),
           TextLinkButton(
             label: l.embassyAgrShowAll,
-            color: c.textH,
             onPressed: () => onStatusChanged(''),
           ),
         ],
@@ -562,6 +561,11 @@ class NodeAgreementTable extends StatelessWidget {
       a,
       needsDecision: nodeAgreementNeedsDecision(a, isOfficer: isOfficer),
     );
+    final chevron = LineIcon(
+      LineIconGlyph.chevronRight,
+      size: AppSpacing.x16,
+      color: c.textM,
+    );
 
     return Semantics(
       button: true,
@@ -583,15 +587,24 @@ class NodeAgreementTable extends StatelessWidget {
               border: Border(top: BorderSide(color: c.hairline)),
             ),
             child: narrow
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [report, const Gap(AppSpacing.x6), state],
+                ? Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [report, const Gap(AppSpacing.x6), state],
+                        ),
+                      ),
+                      const Gap(AppSpacing.x8),
+                      chevron,
+                    ],
                   )
                 : _columns(
                     report: report,
                     usage: Text(runs, style: body),
                     ends: Text(ends, style: body),
                     state: state,
+                    end: chevron,
                   ),
           ),
         ),
@@ -604,6 +617,7 @@ class NodeAgreementTable extends StatelessWidget {
     required Widget usage,
     required Widget ends,
     required Widget state,
+    Widget? end,
   }) {
     Widget cell(int flex, Widget child) => Expanded(
           flex: flex,
@@ -622,6 +636,7 @@ class NodeAgreementTable extends StatelessWidget {
         cell(_flex.usage, usage),
         cell(_flex.ends, ends),
         cell(_flex.state, state),
+        SizedBox(width: AppSpacing.x16, child: end),
       ],
     );
   }
@@ -910,8 +925,7 @@ class NodeAgreementInspectorCard extends StatelessWidget {
       if (isOfficer && a.canRequestCancel && onCancelMutual != null)
         TextLinkButton(
           label: l.embassyAgrCancelMutual,
-          color: c.error,
-          flush: true,
+          destructive: true,
           isLoading: busyAction == 'request_cancellation',
           onPressed: busyAction.isEmpty ? onCancelMutual : null,
         ),
