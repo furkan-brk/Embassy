@@ -37,7 +37,8 @@ class _NodeExpandableSectionState extends State<NodeExpandableSection> {
   Widget _header(BuildContext context) {
     final c = context.colors;
     final material = MaterialLocalizations.of(context);
-    final hint = _open ? material.expandedIconTapHint : material.collapsedIconTapHint;
+    final hint =
+        _open ? material.expandedIconTapHint : material.collapsedIconTapHint;
     return Tooltip(
       message: '$hint · ${widget.label}',
       excludeFromSemantics: true,
@@ -107,30 +108,34 @@ class _NodeExpandableSectionState extends State<NodeExpandableSection> {
               borderRadius: _corners,
               border: Border.all(color: context.colors.hairline),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _header(context),
-                Visibility(
-                  visible: _open,
-                  maintainState: widget.maintainState,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const HairlineRule(),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSpacing.x12,
-                          AppSpacing.x16,
-                          AppSpacing.x12,
-                          AppSpacing.x12,
+            // DecoratedBox leaves no room for its border.
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.x1),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _header(context),
+                  Visibility(
+                    visible: _open,
+                    maintainState: widget.maintainState,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const HairlineRule(),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.x12,
+                            AppSpacing.x16,
+                            AppSpacing.x12,
+                            AppSpacing.x12,
+                          ),
+                          child: widget.child,
                         ),
-                        child: widget.child,
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         );
