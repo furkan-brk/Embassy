@@ -118,6 +118,17 @@ class _SignSummarySheetState extends State<SignSummarySheet> {
       _error = null;
     });
     final want = widget.data.domain.chainId;
+    if (want == kHardhatChainId && await widget.wallet.chainId() != want) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = const NodeError(
+          status: 0,
+          code: NodeLocalError.localNetworkRequired,
+        );
+      });
+      return;
+    }
     if (want == kMonadTestnetChainId && await widget.wallet.chainId() != want) {
       await widget.wallet.switchToMonad();
     }

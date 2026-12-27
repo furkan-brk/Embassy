@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 class _Wallet implements NodeWallet {
   String? signedJson;
+  int activeChain = kMonadTestnetChainId;
   @override
   Future<String?> connect() async => null;
   @override
@@ -20,7 +21,7 @@ class _Wallet implements NodeWallet {
   }
 
   @override
-  Future<int?> chainId() async => kMonadTestnetChainId;
+  Future<int?> chainId() async => activeChain;
   @override
   Future<void> switchToMonad() async {}
 }
@@ -58,6 +59,28 @@ void main() {
       jsonDecode(w.signedJson!)['message']['owner'],
       registerVector()['message']['owner'],
     );
+  });
+
+  testWidgets('local registration waits for Hardhat and permits a retry', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(1000, 1600);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final w = _Wallet();
+    final v = registerVector();
+    v['domain']['chainId'] = 31337;
+    v['digest'] = NodeTypedData.fromJson(v)!.localDigest();
+    await pump(
+        t, SignSummarySheet(data: NodeTypedData.fromJson(v)!, wallet: w));
+    await t.tap(find.text('Sign with wallet'));
+    await t.pumpAndSettle();
+    expect(w.signedJson, isNull);
+    expect(find.textContaining('http://127.0.0.1:18545'), findsOneWidget);
+    w.activeChain = 31337;
+    await t.tap(find.text('Sign with wallet'));
+    await t.pumpAndSettle();
+    expect(jsonDecode(w.signedJson!)['domain']['chainId'], 31337);
   });
 
   testWidgets('digest mismatch: sign stays disabled', (t) async {

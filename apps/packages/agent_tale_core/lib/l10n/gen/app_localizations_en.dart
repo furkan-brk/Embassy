@@ -10433,11 +10433,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Install or unlock MetaMask, then try again.';
 
   @override
-  String get embassyNodeErrSignCancelled => 'The signature was cancelled.';
+  String get embassyNodeErrSignCancelled =>
+      'The wallet did not return a signature.';
 
   @override
   String get embassyNodeErrSignCancelledNext =>
-      'Nothing was changed. Sign again when you are ready.';
+      'Nothing was changed. Check the selected account and pending wallet requests, then try again.';
+
+  @override
+  String get embassyLocalNetworkRequired =>
+      'This signature requires the local Hardhat network.';
+
+  @override
+  String get embassyLocalNetworkNext =>
+      'Select Hardhat (31337) in your wallet and sign again. To add the network, use http://127.0.0.1:18545 and the ETH symbol.';
 
   @override
   String get embassyNodeErrMessageMismatch =>

@@ -6,6 +6,8 @@ import 'package:agent_tale_core/agent_tale_core.dart';
 
 /// Monad testnet chain id; typed-data domains on the node carry it.
 const kMonadTestnetChainId = 10143;
+const kEmbassyLocalChain = bool.fromEnvironment('EMBASSY_LOCAL_CHAIN');
+const kHardhatChainId = 31337;
 
 abstract class NodeWallet {
   Future<String?> connect();
@@ -27,7 +29,8 @@ class BrowserNodeWallet implements NodeWallet {
   WalletService get _w => _session ?? WalletService.instance;
 
   @override
-  Future<String?> connect() => _w.connectWallet();
+  Future<String?> connect() =>
+      _w.connectWallet(switchToMonad: !kEmbassyLocalChain);
 
   @override
   Future<String?> personalSign(String message) => _w.signMessage(message);

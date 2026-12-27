@@ -28,7 +28,7 @@ class WalletService {
     }
   }
 
-  Future<String?> connectWallet() async => null;
+  Future<String?> connectWallet({bool switchToMonad = true}) async => null;
 
   Future<String?> signMessage(String message) async => null;
 

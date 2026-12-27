@@ -10336,11 +10336,19 @@ class AppLocalizationsTr extends AppLocalizations {
       'MetaMask’ı kurun veya kilidini açıp yeniden deneyin.';
 
   @override
-  String get embassyNodeErrSignCancelled => 'İmza iptal edildi.';
+  String get embassyNodeErrSignCancelled => 'Cüzdandan imza alınamadı.';
 
   @override
   String get embassyNodeErrSignCancelledNext =>
-      'Bir değişiklik yapılmadı. Hazır olduğunuzda yeniden imzalayabilirsiniz.';
+      'Bir değişiklik yapılmadı. Cüzdanda seçili hesabı ve bekleyen istekleri kontrol edip tekrar deneyin.';
+
+  @override
+  String get embassyLocalNetworkRequired =>
+      'Bu imza için yerel Hardhat ağı gerekiyor.';
+
+  @override
+  String get embassyLocalNetworkNext =>
+      'Cüzdanda Hardhat ağını (31337) seçip tekrar imzalayın. Ağ eklemek için http://127.0.0.1:18545 adresini ve ETH simgesini kullanın.';
 
   @override
   String get embassyNodeErrMessageMismatch =>

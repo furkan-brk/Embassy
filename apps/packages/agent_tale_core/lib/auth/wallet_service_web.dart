@@ -115,14 +115,14 @@ class WalletService {
     }
   }
 
-  /// Requests MetaMask accounts and switches to Monad Testnet.
+  /// Requests accounts, preserving the current network for local nodes.
   /// Returns the connected wallet address, or null on failure.
-  Future<String?> connectWallet() async {
+  Future<String?> connectWallet({bool switchToMonad = true}) async {
     if (!kIsWeb) return null;
     try {
       // Switch chain first so MetaMask settles on the correct account for that chain.
       // Non-throwing in JS side — failures are logged as warnings only.
-      await _jsSwitchToMonad();
+      if (switchToMonad) await _jsSwitchToMonad();
       // Request accounts AFTER the chain switch so MetaMask returns the
       // account that is currently active on Monad (not on a different chain).
       final addr = await _jsRequestAccounts();

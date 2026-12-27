@@ -326,8 +326,10 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
           ),
       ],
     ];
-    final wrongNetwork =
-        _isOwner && _chainId != null && _chainId != kMonadTestnetChainId;
+    final wrongNetwork = !kEmbassyLocalChain &&
+        _isOwner &&
+        _chainId != null &&
+        _chainId != kMonadTestnetChainId;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

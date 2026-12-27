@@ -20,6 +20,7 @@ import 'node_wallet.dart';
 abstract final class NodeLocalError {
   static const walletUnavailable = 'WALLET_UNAVAILABLE';
   static const signCancelled = 'SIGN_CANCELLED';
+  static const localNetworkRequired = 'LOCAL_NETWORK_REQUIRED';
   static const messageMismatch = 'LOGIN_MESSAGE_MISMATCH';
   static const roleMissing = 'ROLE_MISSING';
   static const digestMismatch = 'DIGEST_MISMATCH';

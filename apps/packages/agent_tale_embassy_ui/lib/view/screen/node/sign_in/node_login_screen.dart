@@ -79,7 +79,7 @@ class _NodeLoginScreenState extends State<NodeLoginScreen> {
   }
 
   Future<void> _checkChain() async {
-    if (const bool.fromEnvironment('EMBASSY_LOCAL_CHAIN')) return;
+    if (kEmbassyLocalChain) return;
     final id = await NodeScope.of(context).session.wallet.chainId();
     if (!mounted) return;
     final wrong = id != null && id != kMonadTestnetChainId;
@@ -200,7 +200,9 @@ class _NodeLoginScreenState extends State<NodeLoginScreen> {
             onPressed:
                 session.busy || _wrongChain || _setup == null ? null : _signIn,
           ),
-          if (!_wrongChain && _chainId != kMonadTestnetChainId) ...[
+          if (!kEmbassyLocalChain &&
+              !_wrongChain &&
+              _chainId != kMonadTestnetChainId) ...[
             const Gap(AppSpacing.x8),
             TextLinkButton(
               label: l.embassySignAddMonadCta,

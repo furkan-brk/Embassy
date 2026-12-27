@@ -18204,14 +18204,26 @@ abstract class AppLocalizations {
   /// No description provided for @embassyNodeErrSignCancelled.
   ///
   /// In en, this message translates to:
-  /// **'The signature was cancelled.'**
+  /// **'The wallet did not return a signature.'**
   String get embassyNodeErrSignCancelled;
 
   /// No description provided for @embassyNodeErrSignCancelledNext.
   ///
   /// In en, this message translates to:
-  /// **'Nothing was changed. Sign again when you are ready.'**
+  /// **'Nothing was changed. Check the selected account and pending wallet requests, then try again.'**
   String get embassyNodeErrSignCancelledNext;
+
+  /// No description provided for @embassyLocalNetworkRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'This signature requires the local Hardhat network.'**
+  String get embassyLocalNetworkRequired;
+
+  /// No description provided for @embassyLocalNetworkNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Hardhat (31337) in your wallet and sign again. To add the network, use http://127.0.0.1:18545 and the ETH symbol.'**
+  String get embassyLocalNetworkNext;
 
   /// No description provided for @embassyNodeErrMessageMismatch.
   ///
