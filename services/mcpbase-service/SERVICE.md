@@ -6,6 +6,8 @@ handshake + OpenAPI fallback ile introspect eden ve N≥2 base üzerinde Case 1
 tarafta çalışan `pathfinder/` otomatik keşif motorunu (E9 #12'ye kadar adı
 `discover/`) barındırır.
 
+Klasör haritaları: [`cmd/mcpbase`](cmd/mcpbase/README.md) · [`embassy`](embassy/README.md) · [`gateway`](gateway/README.md) · [`toolgate`](toolgate/README.md) · [`mcpbase`](mcpbase/README.md) · [`pathfinder`](pathfinder/README.md).
+
 ## Sahiplik
 - Agent: `mcpbase-service-dev` (`.claude/agents/mcpbase-service-dev.md`)
 - Takım: `backend-core-team` (`.claude/teams/agent-tale/backend-core-team.json`)

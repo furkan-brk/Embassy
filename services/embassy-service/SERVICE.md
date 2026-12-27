@@ -1,4 +1,6 @@
-# MCPBridge Service
+# Embassy Service (araç köprüsü)
+
+Eski adı MCPBridge. Klasör haritası: [`embassy/README.md`](embassy/README.md) · [`embassyjobs/README.md`](embassyjobs/README.md).
 
 Kayıtlı HTTP API'leri MCP toolset'lerine çeviren yürütme köprüsü: `/mcp/:slug`
 JSON-RPC 2.0 yüzeyi, OpenAPI import, şifreli credential saklama, per-toolset
