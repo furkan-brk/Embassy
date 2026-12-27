@@ -185,7 +185,7 @@ void main() {
     // Ids and hashes wait in the closed technical section.
     expect(find.text(_id), findsNothing);
     final toggle = find.byWidgetPredicate(
-      (w) => w is AppIconButton && w.tooltip.contains('Teknik ayrıntılar'),
+      (w) => w is Tooltip && (w.message ?? '').contains('Teknik ayrıntılar'),
     );
     await t.ensureVisible(toggle);
     await t.tap(toggle);

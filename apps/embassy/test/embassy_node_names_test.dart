@@ -139,7 +139,7 @@ Future<List<String>> _pump(
 
 Future<void> _openTechnical(WidgetTester t) async {
   final toggle = find.byWidgetPredicate(
-    (w) => w is AppIconButton && w.tooltip.contains('Technical details'),
+    (w) => w is Tooltip && (w.message ?? '').contains('Technical details'),
   );
   await t.ensureVisible(toggle);
   await t.tap(toggle);

@@ -8,7 +8,9 @@
 import 'dart:convert';
 
 import 'package:agent_tale_core/agent_tale_core.dart';
+import 'package:agent_tale_core/widgets/app_pressable.dart';
 import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
+import 'package:agent_tale_embassy_ui/view/widget/node/common/node_expandable_section.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -125,6 +127,12 @@ Future<({List<http.Request> requests, NodeSession session})> _pumpAudit(
   await _frames(t);
   return (requests: requests, session: session);
 }
+
+/// The folded audit tools' row on narrow screens.
+final _toolsToggle = find.descendant(
+  of: find.byType(NodeExpandableSection),
+  matching: find.byType(AppPressable),
+);
 
 void main() {
   // ── 1. Pure-Dart Unit Tests ───────────────────────────────────────────────
@@ -347,7 +355,7 @@ void main() {
                 await t.tap(find.byKey(NodeAuditFilterDropdown.triggerKey));
                 await _frames(t);
                 expect(find.byType(AppTextField), findsNWidgets(5));
-                await t.tap(find.byType(AppIconButton).first);
+                await t.tap(_toolsToggle);
                 await _frames(t);
                 expect(find.byType(PrimaryButton), findsOneWidget);
               }
@@ -373,7 +381,7 @@ void main() {
             size: Size(width, 1800),
           );
           if (find.byType(PrimaryButton).evaluate().isEmpty) {
-            await t.tap(find.byType(AppIconButton).first);
+            await t.tap(_toolsToggle);
             await t.pumpAndSettle();
           }
           expect(find.byType(AppTextField), findsNothing);
@@ -460,7 +468,7 @@ void main() {
         // there is no room for two columns), with sensitive
         // wallets masked by default and toggled via eye buttons.
         final identityToggle = find.byWidgetPredicate(
-          (w) => w is AppIconButton && w.tooltip.contains('Düğüm kimliği'),
+          (w) => w is Tooltip && (w.message ?? '').contains('Düğüm kimliği'),
         );
         expect(identityToggle, findsNothing);
         expect(find.text('Kayıtlı'), findsOneWidget);
@@ -1038,7 +1046,7 @@ void main() {
         );
 
         if (find.byType(PrimaryButton).evaluate().isEmpty) {
-          await t.tap(find.byType(AppIconButton).first);
+          await t.tap(_toolsToggle);
           await _frames(t);
         }
         await t.tap(find.byType(PrimaryButton));
