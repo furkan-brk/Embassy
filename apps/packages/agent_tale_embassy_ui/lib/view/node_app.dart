@@ -22,6 +22,7 @@ import 'screen/node/jobs/node_remote_job_screen.dart';
 import 'screen/node/jobs/node_run_detail_screen.dart';
 import 'screen/node/jobs/node_runs_screen.dart';
 import 'screen/node/policies/node_policies_screen.dart';
+import 'screen/node/settings/node_external_screen.dart';
 import 'screen/node/settings/node_profile_screen.dart';
 import 'screen/node/settings/node_settings_screen.dart';
 import 'screen/node/sign_in/node_login_screen.dart';
@@ -137,13 +138,35 @@ Widget buildNodeScreen(NodeDestination destination, GoRouterState state) {
     NodeDestination.policies => const NodePoliciesScreen(),
     NodeDestination.settings => NodeSettingsScreen(tab: tab),
     NodeDestination.profile => const NodeProfileScreen(),
+    NodeDestination.external => NodeExternalScreen(
+        key: ValueKey(state.uri.toString()),
+        mode: state.pathParameters['mode'] ?? 'list',
+        id: id,
+        code: query['code'] ?? '',
+      ),
   };
 }
 
 GoRouter buildNodeRouter(NodeSession session) => GoRouter(
       initialLocation: '/login',
       refreshListenable: session,
-      redirect: (_, state) => nodeRedirect(session, state.matchedLocation),
+      redirect: (_, state) {
+        final pending = state.uri.queryParameters['review'];
+        if (session.signedIn &&
+            state.uri.path == '/login' &&
+            pending != null &&
+            RegExp(r'^/external/(pair|review)/[a-f0-9]{32}(\?code=[0-9a-f]{8})?$')
+                .hasMatch(pending)) {
+          return pending;
+        }
+        if (!session.signedIn && state.uri.path.startsWith('/external/')) {
+          return Uri(
+            path: '/login',
+            queryParameters: {'review': state.uri.toString()},
+          ).toString();
+        }
+        return nodeRedirect(session, state.matchedLocation);
+      },
       routes: [
         GoRoute(path: '/', redirect: (_, __) => '/login'),
         ShellRoute(

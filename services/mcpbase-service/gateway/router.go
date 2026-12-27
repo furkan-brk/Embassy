@@ -20,6 +20,7 @@ import (
 
 // RouterConfig configures DashboardRouter (Plan §6.1, §8 F-GW-04..10).
 type RouterConfig struct {
+	External         *ExternalMCP
 	Assistant        ChatModel
 	NotificationRead NotificationReadStore // nil = in memory
 	License          *nodelicense.Guard
@@ -39,6 +40,7 @@ type RouterConfig struct {
 // DashboardRouter implements the Plan §6.1 REST facade over subsystem ports,
 // guarded by RBACAuthorizer and ApprovalServiceGuard.
 type DashboardRouter struct {
+	external          *ExternalMCP
 	assistant         ChatModel
 	dungeonMaster     *embassydb.DungeonMaster
 	dungeonMasterBusy sync.Map // wallet -> turn in flight
@@ -85,6 +87,7 @@ func NewDashboardRouter(cfg RouterConfig) *DashboardRouter {
 		})
 	}
 	dr := &DashboardRouter{
+		external:      cfg.External,
 		assistant:     cfg.Assistant,
 		dungeonMaster: cfg.DungeonMaster,
 		notifications: newNotificationFeed(memAudit, cfg.NotificationRead),
@@ -198,6 +201,10 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Each group lives in its own routes_*.go file; the first match answers.
+	if cleanPath == externalPanel && dr.external != nil {
+		dr.external.panel(w, r, actor)
+		return
+	}
 	if dr.routeSetup(w, r, cleanPath, method) ||
 		dr.routeNode(w, r, cleanPath, method, actor) ||
 		dr.routeTools(w, r, cleanPath, method, actor) ||

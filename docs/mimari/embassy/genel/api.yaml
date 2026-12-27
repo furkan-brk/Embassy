@@ -292,6 +292,29 @@ paths:
           description: Running settings, savedOverrides and restartRequired
         "400":
           description: Invalid setting or deployment policy violation
+  /api/v1/external-mcp:
+    post:
+      operationId: external_mcp_panel
+      summary: Manage the signed-in wallet's MCP devices and single-use reviews
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [op]
+              properties:
+                op: {type: string, enum: [list, view, edit, message, authorize, revoke, review, claim, reject, finish]}
+                id: {type: string}
+                code: {type: string}
+                grants: {type: array, items: {type: string}}
+                signature: {type: string, writeOnly: true}
+                state: {type: string, enum: [submitted, completed, cancelled, failed]}
+      responses:
+        '200': {description: Device or review result}
+        '403': {description: Unauthorized or expired}
+        '404': {description: Disabled or unknown device}
+        '409': {description: Already consumed}
   /api/v1/assistant/chat:
     post:
       operationId: dungeon_master_chat

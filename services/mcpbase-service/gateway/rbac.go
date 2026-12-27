@@ -378,6 +378,7 @@ type RoutePermission struct {
 // Plan §6.1 Dashboard REST route × role matrix. Automated matrix tests iterate
 // directly over this table for every role.
 var DefaultRouteMatrix = []RoutePermission{
+	{Method: http.MethodPost, Pattern: externalPanel, AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
 	{Method: http.MethodPost, Pattern: "/api/v1/assistant/chat", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
 	// Dungeon Master: each wallet only reaches its own conversations.
 	{Method: http.MethodGet, Pattern: "/api/v1/dungeon-master/sessions", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
@@ -642,7 +643,7 @@ func (a *RBACAuthorizer) Wrap(next http.Handler) http.Handler {
 			return
 		}
 
-		if cleanPath == chatPath || strings.HasPrefix(cleanPath, "/api/v1/notifications") {
+		if cleanPath == chatPath || cleanPath == externalPanel || strings.HasPrefix(cleanPath, "/api/v1/notifications") {
 			r = r.WithContext(context.WithValue(r.Context(), chatRolesKey{}, activeRoles))
 		}
 		next.ServeHTTP(w, r)

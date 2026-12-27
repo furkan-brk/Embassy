@@ -267,6 +267,13 @@ func main() {
 
 	node.wireAdminAudit(adminHandler)
 	mux := newMux(h, mcpToken, adminHandler, rcfg.MCPAdminToken, runnerStore, provider)
+	if envTrue("EMBASSY_EXTERNAL_MCP") {
+		if node.db == nil || os.Getenv("EMBASSY_LISTEN_API") == "" || os.Getenv("EMBASSY_TLS_CERT") == "" || os.Getenv("EMBASSY_TLS_KEY") == "" {
+			log.Fatal("external MCP requires node DB, dashboard and TLS")
+		}
+		node.external = &gateway.ExternalMCP{DB: node.db, Gate: node.gate}
+		mux.Handle("/external/mcp", node.external)
+	}
 	edgeHandler := gateway.NewEdgeReverseProxy(mux, node.edgeConfig(gateway.SurfaceDashboard))
 
 	if err := startOptionalNodeEdges(context.Background(), node, adminHandler, provider, rcfg); err != nil {

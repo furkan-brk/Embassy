@@ -98,6 +98,15 @@ class NodeProfileScreen extends StatelessWidget {
                 ],
               ),
               ModuleSection(
+                label: 'MCP',
+                child: SecondaryButton(
+                  label: Localizations.localeOf(context).languageCode == 'tr'
+                      ? 'Dış MCP bağlantıları'
+                      : 'External MCP connections',
+                  onPressed: () => context.goNode('/external'),
+                ),
+              ),
+              ModuleSection(
                 label: l.embassyProfileRoles,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

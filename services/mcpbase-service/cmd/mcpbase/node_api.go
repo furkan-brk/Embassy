@@ -70,8 +70,9 @@ const (
 // nodeAPI bundles what the dashboard edge needs; one audit recorder is shared
 // by every edge, guard, the health monitor and the SSE stream.
 type nodeAPI struct {
-	audit   *gateway.MemoryAuditRecorder
-	limiter *gateway.IPRateLimiter
+	external *gateway.ExternalMCP
+	audit    *gateway.MemoryAuditRecorder
+	limiter  *gateway.IPRateLimiter
 
 	// Set by attachRunner when the runner is enabled; the dashboard ports
 	// then read this store instead of the mocks (F-GW-04 Step 2).
@@ -362,7 +363,8 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 		reads = embassydb.NewNotificationReads(n.db)
 		dungeonMaster = embassydb.NewDungeonMaster(n.db)
 	}
-	return gateway.NewDashboardRouter(gateway.RouterConfig{
+	router := gateway.NewDashboardRouter(gateway.RouterConfig{
+		External:         n.external,
 		NotificationRead: reads,
 		DungeonMaster:    dungeonMaster,
 		Assistant:        nodeChatModel(nodeAddr),
@@ -377,7 +379,11 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 		EventsHandler:    events,
 		AdminMCPHandler:  adminFacade,
 		SetupWizard:      n.wizard,
-	}), nil
+	})
+	if n.external != nil {
+		n.external.Router = router
+	}
+	return router, nil
 }
 
 // The requester can open this transport without enabling /ai/structured,

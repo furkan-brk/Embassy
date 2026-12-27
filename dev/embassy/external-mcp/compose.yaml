@@ -1,0 +1,106 @@
+name: embassy-mcp-local
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: embassy
+      POSTGRES_PASSWORD: ${DB_PASS:?run local.ps1 first}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 3s
+      retries: 30
+  wms:
+    image: alpine:3.19
+    command: /wms
+    volumes:
+      - ../../../build/mcp-local/wms:/wms:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 3s
+      retries: 30
+  hardhat:
+    image: node:20-alpine
+    working_dir: /contracts
+    ports: ["127.0.0.1:18545:8545"]
+    volumes:
+      - ../../../contracts/package.json:/contracts/package.json:ro
+      - ../../../contracts/package-lock.json:/contracts/package-lock.json:ro
+      - ../../../contracts/hardhat.config.js:/contracts/hardhat.config.js:ro
+      - ../../../contracts/contracts:/contracts/contracts:ro
+      - ../../../contracts/scripts:/contracts/scripts:ro
+      - ../../../contracts/artifacts:/contracts/artifacts:ro
+      - modules:/contracts/node_modules
+      - deployment:/deployments
+    environment:
+      HARDHAT_RPC_URL: http://127.0.0.1:8545
+      EMBASSY_DEPLOYMENTS_DIR: /deployments
+    command:
+      - sh
+      - -ec
+      - |
+        if [ ! -x node_modules/.bin/hardhat ]; then npm ci --no-audit --no-fund; fi
+        npx hardhat node --hostname 0.0.0.0 > /tmp/local-chain.log 2>&1 &
+        pid=$$!
+        until wget -qO- --header 'Content-Type: application/json' --post-data '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}' http://127.0.0.1:8545 >/dev/null; do kill -0 $$pid; sleep 1; done
+        npx hardhat run --no-compile scripts/deploy-embassy-local.js --network localhost
+        wait $$pid
+  node:
+    image: alpine:3.19
+    networks:
+      default:
+        aliases: [node-b]
+    command: /app/service
+    ports: ["127.0.0.1:18090:8090"]
+    depends_on:
+      db: {condition: service_healthy}
+      wms: {condition: service_healthy}
+    volumes:
+      - ../../../build/mcp-local/service:/app/service:ro
+      - ../../../apps/embassy/build/web:/app/web:ro
+      - ../certs/node-b.pem:/certs/node-b.pem:ro
+      - ../certs/node-b-key.pem:/certs/node-b-key.pem:ro
+      - ../certs/ca.pem:/certs/ca.pem:ro
+      - state:/data
+      - deployment:/deployments:ro
+    environment:
+      PROJECT_NAME: Embassy MCP Local
+      UPSTREAM_BASE_URL: http://wms:8080
+      SPEC_URL: http://wms:8080/openapi.json
+      ALLOWED_TOOL_CIDRS: "172.16.0.0/12,192.168.0.0/16,10.0.0.0/8"
+      PORT: 8090
+      EMBASSY_LISTEN_API: ":8443"
+      EMBASSY_LISTEN_PEER: ":9443"
+      EMBASSY_LISTEN_BLOB: ":8098"
+      EMBASSY_EXTERNAL_MCP: "true"
+      EMBASSY_TLS_CERT: /certs/node-b.pem
+      EMBASSY_TLS_KEY: /certs/node-b-key.pem
+      STATE_DIR: /data/state
+      EMBASSY_WEB_DIR: /app/web
+      EMBASSY_DB_DSN: postgres://postgres:${DB_PASS}@db:5432/embassy?sslmode=disable
+      EMBASSY_DEV_KEYS: "true"
+      EMBASSY_KEYRING_PASSPHRASE: ${VAULT_PASS}
+      EMBASSY_JWT_SECRET: ${JWT_SECRET}
+      MCP_TOKEN: ${INTERNAL_TOKEN}
+      EMBASSY_LLM_PROVIDER: stub
+      EMBASSY_LLM_MODEL: local-demo
+      EMBASSY_AGREEMENT_RUNNER: "true"
+      EMBASSY_OPERATOR_WALLETS: ${LOCAL_WALLET:-}
+      EMBASSY_CHAIN: ${LOCAL_CHAIN:-}
+      EMBASSY_CONTRACTS_FILE: /deployments/embassy-chain.json
+      EMBASSY_PEER_PUBLIC_URL: https://node-b:9443
+      EMBASSY_PEER_CA_FILE: /certs/ca.pem
+      EMBASSY_KEY_ENCRYPTION_KEY: ${JOB_KEY}
+  panel:
+    image: nginx:alpine
+    depends_on: [node]
+    ports: ["127.0.0.1:18443:80"]
+    volumes:
+      - ./panel.conf:/etc/nginx/conf.d/default.conf:ro
+      - ../certs/ca.pem:/certs/ca.pem:ro
+volumes:
+  db:
+  state:
+  modules:
+  deployment:

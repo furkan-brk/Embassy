@@ -90,6 +90,7 @@ func TestRouter_AllDashboardEndpointsWorkWithContractFirstMocks(t *testing.T) {
 		// Auth, stateful cold-start Setup mutations have dedicated
 		// sequences in auth_test.go and setup_test.go.
 		if strings.Contains(perm.Pattern, "/auth/") ||
+			perm.Pattern == externalPanel || // external_test.go, requires live device storage
 			(strings.Contains(perm.Pattern, "/setup/") && !strings.HasSuffix(perm.Pattern, "/status")) ||
 			perm.Pattern == "/api/v1/notifications/{id}/read" || // notifications_test.go
 			strings.HasPrefix(perm.Pattern, dungeonMasterPrefix) { // dungeonmaster_test.go

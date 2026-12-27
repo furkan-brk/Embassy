@@ -719,5 +719,32 @@ erDiagram
   }
 ```
 
-_49 tables · schema version 16 · types as the SQLite test dialect renders them; Postgres types are in the migration files._
+### External MCP devices and operations (0017)
+
+```mermaid
+erDiagram
+  embassy_mcp_devices {
+    text id PK
+    text node
+    text client
+    text wallet
+    text secret_hash
+    text challenge
+    bigint challenge_until
+    bigint remember_until
+    bigint access_until
+    bigint last_used
+    text grants
+  }
+  embassy_mcp_operations {
+    text id PK
+    text device
+    text wallet
+    text action
+    text state
+    bigint expires
+  }
+```
+
+_51 tables · schema version 17 · types as the SQLite test dialect renders them; Postgres types are in the migration files._
 <!-- schema:end -->

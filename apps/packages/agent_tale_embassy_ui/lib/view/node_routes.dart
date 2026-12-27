@@ -28,6 +28,7 @@ enum NodeDestination {
   jobs,
   settings,
   profile,
+  external,
 }
 
 /// Each router owns its settings guard, including when the screen is deferred.
@@ -132,6 +133,8 @@ List<GoRoute> nodeRoutes({
       (_, state) => settings.changeTab?.call(state.uri.queryParameters['tab']),
     ),
     route('/profile', NodeDestination.profile),
+    route('/external', NodeDestination.external),
+    route('/external/:mode/:id', NodeDestination.external),
     // Officers moved into Settings.
     GoRoute(
       path: '$prefix/officers',

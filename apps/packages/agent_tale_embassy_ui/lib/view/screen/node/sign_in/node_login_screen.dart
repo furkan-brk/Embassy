@@ -79,6 +79,7 @@ class _NodeLoginScreenState extends State<NodeLoginScreen> {
   }
 
   Future<void> _checkChain() async {
+    if (const bool.fromEnvironment('EMBASSY_LOCAL_CHAIN')) return;
     final id = await NodeScope.of(context).session.wallet.chainId();
     if (!mounted) return;
     final wrong = id != null && id != kMonadTestnetChainId;

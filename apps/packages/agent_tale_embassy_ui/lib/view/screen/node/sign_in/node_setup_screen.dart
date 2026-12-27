@@ -44,10 +44,13 @@ class NodeSetupScreen extends StatefulWidget {
 }
 
 class _NodeSetupScreenState extends State<NodeSetupScreen> {
+  static const _localChain = bool.fromEnvironment('EMBASSY_LOCAL_CHAIN');
   final _pass = TextEditingController();
   final _pass2 = TextEditingController();
   final _name = TextEditingController();
-  final _blob = TextEditingController();
+  final _blob = TextEditingController(
+    text: _localChain ? 'https://node-b:8098' : '',
+  );
   SetupStatus? _status;
   NodeError? _error;
   String? _passError;
@@ -106,7 +109,8 @@ class _NodeSetupScreenState extends State<NodeSetupScreen> {
       res.error,
       previous: polled ? previous : null,
     );
-    if (nodeSetupStep(status) == 2 &&
+    if (!_localChain &&
+        nodeSetupStep(status) == 2 &&
         (before == null || nodeSetupStep(before) != 2)) {
       AppSnackBar.show(
         context,
@@ -332,15 +336,19 @@ class _NodeSetupScreenState extends State<NodeSetupScreen> {
               if (_owner != null && _owner == s.operatorAddr.toLowerCase())
                 InlineNote(l.embassySetupOwnerIsOperator, tone: NoteTone.warn),
               const Gap(AppSpacing.x12),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: SecondaryButton(
-                  label: l.embassySignAddMonadCta,
-                  icon: LineIconGlyph.network,
-                  size: AppButtonSize.compact,
-                  onPressed: _busy ? null : _addMonadNetwork,
+              if (_localChain)
+                const SelectableText(
+                    'Hardhat · 31337 · ETH · http://127.0.0.1:18545')
+              else
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: SecondaryButton(
+                    label: l.embassySignAddMonadCta,
+                    icon: LineIconGlyph.network,
+                    size: AppButtonSize.compact,
+                    onPressed: _busy ? null : _addMonadNetwork,
+                  ),
                 ),
-              ),
               const Gap(AppSpacing.x12),
               AppTextField(
                 controller: _name,
