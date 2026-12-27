@@ -81,6 +81,10 @@ class _Terminal extends State<NodeTerminalScreen> {
   int _mobileTab = 0; // 0 = map, 1 = nodes, 2 = inspector
   Size _canvasViewport = Size.zero;
 
+  /// The map refits itself until the user moves the view or a card; "Fit" and
+  /// "Auto-layout" turn this back on.
+  bool _autoFit = true;
+
   bool working = false;
 
   String _cleanOrigin(NodeSession s) =>
@@ -460,6 +464,10 @@ class _Terminal extends State<NodeTerminalScreen> {
     }
   }
 
+  void _setAutoFit(bool value) {
+    if (_autoFit != value) setState(() => _autoFit = value);
+  }
+
   void _zoomBy(double factor) {
     final current = _viewCtrl.value;
     final oldScale = current.storage[0];
@@ -475,6 +483,7 @@ class _Terminal extends State<NodeTerminalScreen> {
     final newTx = focal.dx - (focal.dx - oldTx) * ratio;
     final newTy = focal.dy - (focal.dy - oldTy) * ratio;
     _viewCtrl.value = topologyTransformMatrix(newScale, newTx, newTy);
+    _setAutoFit(false);
   }
 
   void _fitToCanvas(TopologyGraph graph) {
@@ -493,7 +502,10 @@ class _Terminal extends State<NodeTerminalScreen> {
   }
 
   void _resetLayout() {
-    setState(_customPositions.clear);
+    setState(() {
+      _customPositions.clear();
+      _autoFit = true;
+    });
     _fitSoon();
   }
 
@@ -543,7 +555,7 @@ class _Terminal extends State<NodeTerminalScreen> {
         : context.l10n.embassyTerminalNodesSummary(nodeCount);
 
     return ModulePage(
-      maxWidth: AppSizing.pageMaxWide,
+      fullWidth: true,
       scrollable: false,
       bottomPadding: AppSpacing.x16,
       child: LayoutBuilder(
@@ -582,10 +594,16 @@ class _Terminal extends State<NodeTerminalScreen> {
                     },
                     onNodeMoved: (id, pos) => setState(() {
                       _customPositions[id] = pos;
+                      _autoFit = false;
                     }),
                     onZoomIn: () => _zoomBy(1.2),
                     onZoomOut: () => _zoomBy(1 / 1.2),
-                    onFitToCanvas: () => _fitToCanvas(graph),
+                    onFitToCanvas: () {
+                      _fitToCanvas(graph);
+                      _setAutoFit(true);
+                    },
+                    autoFit: _autoFit,
+                    onViewMoved: () => _setAutoFit(false),
                   );
                 },
               );

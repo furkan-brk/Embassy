@@ -28,6 +28,10 @@ const Size kTopologyMiniMapSize = Size(168, 108);
 const double kTopologyMinScale = 0.45;
 const double kTopologyMaxScale = 1.75;
 
+/// Largest zoom that fitting may pick, so a few nodes fill a wide canvas
+/// without their cards becoming oversized.
+const double kTopologyMaxFitScale = 1.5;
+
 enum TopologyNodeKind { primary, managed, peer, directory }
 
 enum TopologyEdgeState { active, trusted, pending, problem }
@@ -609,14 +613,15 @@ Matrix4 topologyTransformMatrix(double scale, double tx, double ty) =>
 Matrix4 fitTopologyTransform({
   required Rect bounds,
   required Size viewport,
-  double padding = 72.0,
+  double padding = 48.0,
 }) {
   if (viewport.width <= 0 || viewport.height <= 0) return Matrix4.identity();
   final availW = math.max(1.0, viewport.width - padding * 2);
   final availH = math.max(1.0, viewport.height - padding * 2);
   final fitX = availW / math.max(1.0, bounds.width);
   final fitY = availH / math.max(1.0, bounds.height);
-  final scale = math.min(fitX, fitY).clamp(kTopologyMinScale, 1.0);
+  final scale =
+      math.min(fitX, fitY).clamp(kTopologyMinScale, kTopologyMaxFitScale);
   final center = bounds.center;
   final tx = viewport.width / 2 - (center.dx + kTopologyCanvasOffset) * scale;
   final ty = viewport.height / 2 - (center.dy + kTopologyCanvasOffset) * scale;
