@@ -392,8 +392,10 @@ class _DeliveryTechnicalDetailsState extends State<DeliveryTechnicalDetails> {
                 ? NodeAgreementTxLink(txHash: value)
                 : Tooltip(
                     message: value,
-                    child: Text(shortAddress(value),
-                        style: context.type.monoSmall),
+                    child: Text(
+                      shortAddress(value),
+                      style: context.type.monoSmall,
+                    ),
                   ),
           ),
           const Gap(AppSpacing.x4),
