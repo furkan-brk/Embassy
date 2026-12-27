@@ -656,6 +656,7 @@ class NodeAssignmentPanel extends StatelessWidget {
             child: _technical(context),
           ),
           if (item.local) ...[
+            const Gap(AppSpacing.x8),
             Wrap(
               spacing: AppSpacing.x16,
               alignment: WrapAlignment.spaceBetween,

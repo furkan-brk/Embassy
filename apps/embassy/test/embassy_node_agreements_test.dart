@@ -145,6 +145,9 @@ Future<void> frames(WidgetTester t) async {
   }
 }
 
+/// Border and side padding of an open [NodeExpandableSection].
+const _foldInset = 1 + AppSpacing.x12;
+
 void main() {
   group('hashes match the Go node', () {
     test('terms hash', () {
@@ -1014,10 +1017,12 @@ void main() {
         // The limits are a section of their own, closed at first.
         final limits = find.byWidgetPredicate(
           (w) =>
-              w is AppIconButton &&
-              w.tooltip.contains('Advanced egress limits'),
+              w is Tooltip &&
+              (w.message ?? '').contains('Advanced egress limits'),
         );
-        expect(t.getRect(limits).right, closeTo(r2.right, 0.5));
+        // Its frame shares the fields' edges; what it holds sits inside.
+        expect(t.getRect(limits).left - 1, closeTo(r0.left, 0.5));
+        expect(t.getRect(limits).right + 1, closeTo(r2.right, 0.5));
         await t.tap(limits);
         await t.pumpAndSettle();
         final allStep2Fields = find.descendant(
@@ -1030,8 +1035,11 @@ void main() {
           for (var i = 3; i < 7; i++) t.getRect(allStep2Fields.at(i)),
         ];
         for (final i in [0, 2]) {
-          expect(limitFields[i].left, closeTo(r0.left, 0.5));
-          expect(limitFields[i + 1].right, closeTo(r2.right, 0.5));
+          expect(limitFields[i].left, closeTo(r0.left + _foldInset, 0.5));
+          expect(
+            limitFields[i + 1].right,
+            closeTo(r2.right - _foldInset, 0.5),
+          );
           expect(limitFields[i].top, closeTo(limitFields[i + 1].top, 0.5));
           expect(limitFields[i].width, closeTo(limitFields[i + 1].width, 0.5));
         }
@@ -1096,7 +1104,8 @@ void main() {
             of: find.byType(NodeProposeWizardContent),
             matching: find.byWidgetPredicate(
               (w) =>
-                  w is AppIconButton && w.tooltip.contains('Technical details'),
+                  w is Tooltip &&
+                  (w.message ?? '').contains('Technical details'),
             ),
           ),
         );
@@ -2174,7 +2183,7 @@ void main() {
 
   group('inspector card layout', () {
     final technical = find.byWidgetPredicate(
-      (w) => w is AppIconButton && w.tooltip.contains('Technical details'),
+      (w) => w is Tooltip && (w.message ?? '').contains('Technical details'),
     );
 
     Future<void> pumpCard(
@@ -2277,15 +2286,15 @@ void main() {
         }
 
         final left = t.getRect(find.text('Proposer')).left;
-        for (final label in [
-          'Weekly stock replenishment report',
-          'Agreement ID',
-          'Template hash',
-          'Terms hash',
+        for (final (label, inset) in [
+          ('Weekly stock replenishment report', 0),
+          ('Agreement ID', _foldInset),
+          ('Template hash', _foldInset),
+          ('Terms hash', _foldInset),
         ]) {
           expect(
             t.getRect(find.text(label)).left,
-            closeTo(left, 0.6),
+            closeTo(left + inset, 0.6),
             reason: label,
           );
         }
