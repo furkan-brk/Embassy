@@ -1,6 +1,7 @@
 // The agreement as a document: opened from the list under its own address,
-// with the report's purpose and fields from the agreed template version.
+// with the agreed report on one card and as a PDF.
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
@@ -171,13 +172,21 @@ void main() {
       'Stock',
       'Etkin',
       'Daily stock',
-      'JSON Schema · v2',
+      'RAPOR',
+      'v2 · JSON Schema',
+      'SKU',
       'sku',
-      'metin · zorunlu',
-      'qty',
-      'tam sayı · isteğe bağlı',
+      'metin',
+      'Zorunlu',
+      'Qty',
+      'tam sayı',
+      'İsteğe bağlı',
       'Kuzey Logistics',
+      '26 Ara 2026 – 24 Oca 2027',
       '1 / 8 çalıştırma',
+      'Kişisel veri içermez',
+      'Bulut modeli kullanılamaz',
+      'PDF indir',
     ]) {
       expect(find.text(text), findsWidgets, reason: text);
     }
@@ -197,11 +206,13 @@ void main() {
   testWidgets('a template of another hash is flagged', (t) async {
     await _open(t, _agreement(withTemplate: true, hash: 'c' * 64));
     expect(find.textContaining('Rapor içeriği anlaşmadaki'), findsOneWidget);
+    expect(find.text('PDF indir'), findsNothing);
   });
 
   testWidgets('without the template the agreement still opens', (t) async {
     await _open(t, _agreement());
     expect(find.text('Rapor içeriği bu düğümde yok.'), findsOneWidget);
+    expect(find.text('PDF indir'), findsNothing);
     expect(find.text('1 / 8 çalıştırma'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
@@ -214,10 +225,130 @@ void main() {
         size: const Size(375, 3200),
         textScale: scale,
       );
-      expect(find.text('metin · zorunlu'), findsOneWidget);
+      expect(find.text('metin · sku'), findsOneWidget);
+      expect(find.byTooltip('PDF indir'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   }
+
+  testWidgets('the card puts lists last and downloads as a PDF', (t) async {
+    t.view.physicalSize = const Size(1000, 1600);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final template = NodeTemplate.fromJson({
+      ...jsonDecode(_tplJson) as Map<String, dynamic>,
+    });
+    final saved = <(String, Uint8List, String)>[];
+    await t.pumpWidget(
+      MaterialApp(
+        locale: const Locale('tr'),
+        theme: NodeDesign.themeFor(AppColors.light),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: NodeAgreementReportCard(
+              agreement: NodeAgreement.fromJson(_agreement()),
+              template: template,
+              preparedBy: 'Kuzey',
+              requestedBy: 'Ege',
+              onSaveFile: (name, bytes, mime) => saved.add((name, bytes, mime)),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.runAsync(() async {
+      await t.tap(find.text('PDF indir'));
+      for (var i = 0; i < 100 && saved.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+    });
+    await t.pumpAndSettle();
+    final (name, bytes, mime) = saved.single;
+    expect(name, 'stock-v2.pdf');
+    expect(mime, 'application/pdf');
+    expect(ascii.decode(bytes.sublist(0, 5)), '%PDF-');
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('the sheet lists single values before lists', (t) async {
+    late NodeReportSheet sheet;
+    await t.pumpWidget(
+      MaterialApp(
+        locale: const Locale('tr'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) {
+            sheet = nodeReportSheet(
+              context,
+              agreement: NodeAgreement.fromJson({
+                ..._agreement(),
+                'conditions': {
+                  'cloudLlm': true,
+                  'maxBytes': 65536,
+                  'requiredTools': ['get_low_stock'],
+                },
+              }),
+              template: _template('json', {
+                'schema': {
+                  'type': 'object',
+                  'required': ['kalemler'],
+                  'properties': {
+                    'kalemler': {
+                      'type': 'array',
+                      'items': {
+                        'type': 'object',
+                        'properties': {
+                          'depo_stogu': {'type': 'integer'},
+                        },
+                      },
+                    },
+                    'ozet': {'type': 'string'},
+                  },
+                },
+              }),
+              preparedBy: 'Kuzey',
+              requestedBy: 'Ege',
+            );
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    expect(
+      [
+        for (final f in sheet.fields)
+          '${'-' * f.depth}${f.label}:${f.type}'
+              '${f.isGroup ? '+' : ''}${f.required ? '*' : ''}',
+      ],
+      ['Ozet:metin', 'Kalemler:liste (grup)+*', '-Depo stogu:tam sayı'],
+    );
+    expect(
+      [
+        for (final c in sheet.conditions) '${c.protects ? '+' : '-'}${c.text}',
+      ],
+      [
+        '-Kişisel veri içerebilir',
+        '-Yerel model şartı yok',
+        '-Bulut modeli kullanılabilir',
+        '-Yetkili onayı gerekmez',
+        '+En büyük rapor boyutu 65.536 bayt',
+        '+Raporun gerektirdiği araçlar: get_low_stock',
+      ],
+    );
+  });
+
+  test('the file is named after the report', () {
+    expect(
+      nodeReportFileName('Haftalık stok yenileme raporu', 2),
+      'haftalik-stok-yenileme-raporu-v2.pdf',
+    );
+    expect(nodeReportFileName('İĞÜŞÖÇ / I', 1), 'igusoc-i-v1.pdf');
+    expect(nodeReportFileName('報告', 3), 'report-v3.pdf');
+  });
 
   test('fields of a nested JSON schema', () {
     expect(

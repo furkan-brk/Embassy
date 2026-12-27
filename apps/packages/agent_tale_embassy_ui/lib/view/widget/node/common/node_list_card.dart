@@ -6,6 +6,117 @@ import 'package:flutter/material.dart';
 
 import 'node_table.dart';
 
+/// The card behind a [NodeListCard]. [builder] gets whether its box is too
+/// narrow for columns.
+class NodeCardFrame extends StatelessWidget {
+  const NodeCardFrame({super.key, required this.builder});
+  final List<Widget> Function(BuildContext context, bool narrow) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: c.hairline),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: LayoutBuilder(
+        builder: (context, box) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: builder(
+            context,
+            AppBreakpoints.isMobile(
+              box.maxWidth / MediaQuery.textScalerOf(context).scale(1),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A full-width part of a [NodeCardFrame], under a hairline.
+class NodeCardBand extends StatelessWidget {
+  const NodeCardBand({
+    super.key,
+    this.vertical = AppSpacing.x14,
+    this.color,
+    this.ruled = true,
+    required this.child,
+  });
+  final double vertical;
+  final Color? color;
+
+  /// False for the first part, which has the card's own edge above it.
+  final bool ruled;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        padding: EdgeInsets.symmetric(
+          horizontal: AppSpacing.x16,
+          vertical: vertical,
+        ),
+        decoration: BoxDecoration(
+          color: color,
+          border: ruled
+              ? Border(top: BorderSide(color: context.colors.hairline))
+              : null,
+        ),
+        child: child,
+      );
+}
+
+/// One line of cells under the same [columns] as the lines around it.
+class NodeCardColumns extends StatelessWidget {
+  const NodeCardColumns({
+    super.key,
+    required this.columns,
+    required this.cells,
+  });
+  final List<NodeColumn> columns;
+  final List<Widget> cells;
+
+  /// The column names.
+  static Widget names(BuildContext context, List<NodeColumn> columns) =>
+      NodeCardBand(
+        vertical: AppSpacing.x10,
+        child: NodeCardColumns(
+          columns: columns,
+          cells: [
+            for (final column in columns)
+              Text(
+                column.label,
+                style: context.type.small.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+          ],
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => Row(
+        children: [
+          for (var i = 0; i < columns.length; i++)
+            Expanded(
+              flex: columns[i].flex,
+              child: Padding(
+                padding: const EdgeInsets.only(right: AppSpacing.x10),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  heightFactor: 1,
+                  child: cells[i],
+                ),
+              ),
+            ),
+        ],
+      );
+}
+
 class NodeListCardRow {
   const NodeListCardRow({
     this.key,
@@ -54,25 +165,6 @@ class NodeListCard extends StatelessWidget {
   /// Shown instead of the column names and rows.
   final Widget? placeholder;
 
-  static const _side = EdgeInsets.symmetric(horizontal: AppSpacing.x16);
-
-  Widget _columns(List<Widget> cells) => Row(
-        children: [
-          for (var i = 0; i < columns.length; i++)
-            Expanded(
-              flex: columns[i].flex,
-              child: Padding(
-                padding: const EdgeInsets.only(right: AppSpacing.x10),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  heightFactor: 1,
-                  child: cells[i],
-                ),
-              ),
-            ),
-        ],
-      );
-
   Widget _row(BuildContext context, NodeListCardRow row, bool narrow) {
     final c = context.colors;
     final quiet = context.type.small;
@@ -103,93 +195,53 @@ class NodeListCard extends StatelessWidget {
       // Inside the card, which clips.
       ringGap: -kFocusRingWidth,
       selected: row.selected,
-      builder: (_, hovered) => Container(
-        width: double.infinity,
-        padding: _side.copyWith(top: AppSpacing.x14, bottom: AppSpacing.x14),
-        decoration: BoxDecoration(
-          color: row.selected ?? false
-              ? c.card2
-              : hovered
-                  ? c.card2.withValues(alpha: 0.55)
-                  : null,
-          border: Border(top: BorderSide(color: c.hairline)),
-        ),
+      builder: (_, hovered) => NodeCardBand(
+        color: row.selected ?? false
+            ? c.card2
+            : hovered
+                ? c.card2.withValues(alpha: 0.55)
+                : null,
         child: narrow
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [first, const Gap(AppSpacing.x6), row.state],
               )
-            : _columns([
-                first,
-                for (final cell in row.cells)
-                  Text(
-                    cell,
-                    style: context.type.body.copyWith(color: c.textB),
-                  ),
-                row.state,
-              ]),
+            : NodeCardColumns(
+                columns: columns,
+                cells: [
+                  first,
+                  for (final cell in row.cells)
+                    Text(
+                      cell,
+                      style: context.type.body.copyWith(color: c.textB),
+                    ),
+                  row.state,
+                ],
+              ),
       ),
     );
   }
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: c.hairline),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final narrow = AppBreakpoints.isMobile(
-            box.maxWidth / MediaQuery.textScalerOf(context).scale(1),
-          );
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: _side.copyWith(
-                  top: AppSpacing.x12,
-                  bottom: AppSpacing.x12,
-                ),
-                child: header,
+  Widget build(BuildContext context) => NodeCardFrame(
+        builder: (context, narrow) => [
+          NodeCardBand(vertical: AppSpacing.x12, ruled: false, child: header),
+          if (placeholder != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.x16,
+                0,
+                AppSpacing.x16,
+                AppSpacing.x16,
               ),
-              if (placeholder != null)
-                Padding(
-                  padding: _side.copyWith(bottom: AppSpacing.x16),
-                  child: placeholder,
-                )
-              else ...[
-                if (!narrow)
-                  Container(
-                    padding: _side.copyWith(
-                      top: AppSpacing.x10,
-                      bottom: AppSpacing.x10,
-                    ),
-                    decoration: BoxDecoration(
-                      border: Border(top: BorderSide(color: c.hairline)),
-                    ),
-                    child: _columns([
-                      for (final column in columns)
-                        Text(
-                          column.label,
-                          style: context.type.small.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                    ]),
-                  ),
-                for (final row in rows) _row(context, row, narrow),
-              ],
-            ],
-          );
-        },
-      ),
-    );
-  }
+              child: placeholder,
+            )
+          else ...[
+            if (!narrow) NodeCardColumns.names(context, columns),
+            for (final row in rows) _row(context, row, narrow),
+          ],
+        ],
+      );
 }
 
 /// The count that heads a [NodeListCard].

@@ -194,9 +194,15 @@ class FileDropListener {
 /// Triggers a real browser download of [content] as a file named [filename]
 /// (standard Blob + object-URL + synthetic-click pattern — Flutter Web has
 /// no other way to save a file to the user's disk).
-void downloadTextFile(String filename, String content, String mimeType) {
-  final blob =
-      web.Blob([content.toJS].toJS, web.BlobPropertyBag(type: mimeType));
+void downloadTextFile(String filename, String content, String mimeType) =>
+    _download(filename, content.toJS, mimeType);
+
+/// [downloadTextFile] for binary content.
+void downloadBinaryFile(String filename, Uint8List bytes, String mimeType) =>
+    _download(filename, bytes.toJS, mimeType);
+
+void _download(String filename, web.BlobPart content, String mimeType) {
+  final blob = web.Blob([content].toJS, web.BlobPropertyBag(type: mimeType));
   final url = web.URL.createObjectURL(blob);
   final anchor = web.document.createElement('a') as web.HTMLAnchorElement
     ..href = url

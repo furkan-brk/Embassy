@@ -33,6 +33,9 @@ Future<PickedFile?> pickTextFile({
 void downloadTextFile(String filename, String content, String mimeType) {}
 
 /// Fallback stub for non-web environments (no-op).
+void downloadBinaryFile(String filename, Uint8List bytes, String mimeType) {}
+
+/// Fallback stub for non-web environments (no-op).
 class FileDropListener {
   final void Function(PickedFile file) onFile;
   final void Function(bool isOver) onDragStateChanged;

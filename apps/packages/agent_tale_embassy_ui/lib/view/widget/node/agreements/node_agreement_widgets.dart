@@ -1323,28 +1323,6 @@ class NodeDraftChecks extends StatelessWidget {
   }
 }
 
-/// The conditions as read-only rows.
-List<(String, Widget)> nodeConditionRows(
-  BuildContext context,
-  NodeConditions c,
-) {
-  final l = context.l10n;
-  String yes(bool b) => b ? l.embassyYes : l.embassyNo;
-  return [
-    (l.embassyCondNoPii, Text(yes(c.noPii))),
-    (l.embassyCondLocalLlm, Text(yes(c.localLlmOnly))),
-    (l.embassyCondCloud, Text(yes(c.cloudLlm))),
-    (l.embassyCondHuman, Text(yes(c.humanApproval))),
-    (l.embassyCondMaxBytes, Text(c.maxBytes.toString())),
-    if (c.forbiddenFields.isNotEmpty)
-      (l.embassyCondForbidden, Text(c.forbiddenFields.join(', '))),
-    if (c.minGroupSize > 0)
-      (l.embassyCondMinGroup, Text(c.minGroupSize.toString())),
-    if (c.requiredTools.isNotEmpty)
-      (l.embassyCondTools, Text(c.requiredTools.join(', '))),
-  ];
-}
-
 String nodeDecisionLabel(BuildContext context, String decision) {
   final l = context.l10n;
   return switch (decision) {

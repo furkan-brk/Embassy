@@ -1,6 +1,5 @@
-// One agreement (F-UI-09, F-UI-11, F-UI-18) as a readable document: parties,
-// what the report contains, term and conditions with their hash checked on
-// this device, what this node cannot do yet (feasibility), live SSE updates,
+// One agreement (F-UI-09, F-UI-11, F-UI-18) as a readable document: the
+// agreed report on one card, its terms' hash checked on this device, what this node cannot do yet (feasibility), live SSE updates,
 // and the Officer's signed decisions. Hashes and transactions are folded away.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
@@ -30,6 +29,8 @@ class NodeAgreementDetailScreen extends StatefulWidget {
 }
 
 class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
+  static const _maxWidth = 960.0;
+
   final _reason = TextEditingController();
   NodeAgreement? _a;
 
@@ -259,147 +260,115 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
       return l.embassyAgrYouSuffix(own.isEmpty ? shortAddress(wallet) : own);
     }
 
-    return ModulePage(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ModulePageHeader(
-            backLabel: l.embassyNodeNavAgreements,
-            onBack: widget.onClose ??
-                () => context
-                    .backToNodeList('/agreements', const ['status', 'partner']),
-            eyebrow: '',
-            title: nodeAgreementReportName(a, template),
-            subtitle: [
-              names.peer(a.counterparty, fallbackName: a.counterpartyName),
-              a.isProvider
-                  ? l.embassyAgrRoleProvider
-                  : l.embassyAgrRoleRequester,
-            ].join(' · '),
-            actions: [
-              NodeAgreementStatusPill(
-                a,
-                needsDecision: nodeAgreementNeedsDecision(
+    final page = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            TextLinkButton(
+              flush: true,
+              icon: LineIconGlyph.arrowL,
+              label: l.embassyNodeNavAgreements,
+              onPressed: widget.onClose ??
+                  () => context.backToNodeList(
+                        '/agreements',
+                        const ['status', 'partner'],
+                      ),
+            ),
+            const Gap(AppSpacing.x16),
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: NodeAgreementStatusPill(
                   a,
-                  isOfficer: officer,
+                  needsDecision: nodeAgreementNeedsDecision(
+                    a,
+                    isOfficer: officer,
+                  ),
                 ),
               ),
-            ],
+            ),
+          ],
+        ),
+        const Gap(AppSpacing.x12),
+        NodeAgreementReportCard(
+          agreement: a,
+          template: template,
+          preparedBy: party(
+            a.provider,
+            a.isRequester && a.providerName.isEmpty
+                ? a.counterpartyName
+                : a.providerName,
+            self: a.isProvider,
           ),
-          if (a.suspended)
-            InlineNote(l.embassyAgrSuspendedNote, tone: NoteTone.error),
+          requestedBy: party(
+            a.requester,
+            a.isProvider && a.requesterName.isEmpty
+                ? a.counterpartyName
+                : a.requesterName,
+            self: a.isRequester,
+          ),
+        ),
+        const Gap(AppSpacing.x8),
+        if (a.suspended)
+          InlineNote(l.embassyAgrSuspendedNote, tone: NoteTone.error),
+        InlineNote(
+          a.termsVerified
+              ? l.embassyAgrTermsVerified
+              : l.embassyAgrTermsNotVerified,
+          tone: a.termsVerified ? NoteTone.ok : NoteTone.error,
+        ),
+        if (a.termsMismatch.isNotEmpty)
           InlineNote(
-            a.termsVerified
-                ? l.embassyAgrTermsVerified
-                : l.embassyAgrTermsNotVerified,
-            tone: a.termsVerified ? NoteTone.ok : NoteTone.error,
+            l.embassyAgrMismatch(a.termsMismatch),
+            tone: NoteTone.error,
           ),
-          if (a.termsMismatch.isNotEmpty)
-            InlineNote(
-              l.embassyAgrMismatch(a.termsMismatch),
-              tone: NoteTone.error,
+        if (changeNote.isNotEmpty)
+          InlineNote(
+            l.embassyAgrChangeRequested(changeNote),
+            tone: NoteTone.warn,
+          ),
+        if (a.cancelRequestedBy.isNotEmpty)
+          InlineNote(
+            l.embassyAgrCancelPending(
+              a.cancelRequestedBy.map(shortAddress).join(', '),
+              nodeDate(context, a.cancelWindowEndsAt),
             ),
-          if (changeNote.isNotEmpty)
-            InlineNote(
-              l.embassyAgrChangeRequested(changeNote),
-              tone: NoteTone.warn,
-            ),
-          if (a.cancelRequestedBy.isNotEmpty)
-            InlineNote(
-              l.embassyAgrCancelPending(
-                a.cancelRequestedBy.map(shortAddress).join(', '),
-                nodeDate(context, a.cancelWindowEndsAt),
-              ),
-              tone: NoteTone.warn,
-            ),
+            tone: NoteTone.warn,
+          ),
+        if (a.isProvider)
           ModuleSection(
-            label: l.embassyAgrParties,
-            child: KeyValueList(
-              adaptive: true,
-              rows: [
-                (
-                  l.embassyAgrPartyRequester,
-                  Text(
-                    party(
-                      a.requester,
-                      a.isProvider && a.requesterName.isEmpty
-                          ? a.counterpartyName
-                          : a.requesterName,
-                      self: a.isRequester,
-                    ),
+            label: l.embassyAgrFeasibility,
+            child: a.feasibility.isEmpty
+                ? InlineNote(l.embassyAgrFeasibilityOk, tone: NoteTone.ok)
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final f in a.feasibility)
+                        InlineNote(f, tone: NoteTone.warn),
+                    ],
                   ),
-                ),
-                (
-                  l.embassyAgrPartyProvider,
-                  Text(
-                    party(
-                      a.provider,
-                      a.isRequester && a.providerName.isEmpty
-                          ? a.counterpartyName
-                          : a.providerName,
-                      self: a.isProvider,
-                    ),
-                  ),
-                ),
-              ],
-            ),
           ),
-          NodeAgreementReportSection(agreement: a, template: template),
+        ..._actions(context, a),
+        if (a.isProvider &&
+            a.chainActive &&
+            !a.suspended &&
+            NodeScope.of(context).session.roles.contains(NodeRole.operator))
           ModuleSection(
-            label: l.embassyAgrTermAndUsage,
-            child: KeyValueList(
-              adaptive: true,
-              rows: [
-                (
-                  l.embassyAgrStarts,
-                  Text(
-                    a.validFrom == null
-                        ? '—'
-                        : MaterialLocalizations.of(context)
-                            .formatShortDate(a.validFrom!.toLocal()),
-                  ),
-                ),
-                (l.embassyAgrColEnds, Text(nodeAgreementEndDate(context, a))),
-                (
-                  l.embassyAgrColUsage,
-                  Text(l.embassyAgrRuns(a.runsConfirmed, a.maxRuns)),
-                ),
-                if (a.schedule.isNotEmpty)
-                  (l.embassyAgrSchedule, Text(a.schedule)),
-              ],
-            ),
+            label: l.embassyBindTitleSection,
+            child: NodeBindPanel(agreement: a),
           ),
-          ModuleSection(
-            label: l.embassyAgrConditions,
-            child: KeyValueList(
-              adaptive: true,
-              rows: nodeConditionRows(context, a.conditions),
-            ),
-          ),
-          if (a.isProvider)
-            ModuleSection(
-              label: l.embassyAgrFeasibility,
-              child: a.feasibility.isEmpty
-                  ? InlineNote(l.embassyAgrFeasibilityOk, tone: NoteTone.ok)
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (final f in a.feasibility)
-                          InlineNote(f, tone: NoteTone.warn),
-                      ],
-                    ),
-            ),
-          ..._actions(context, a),
-          if (a.isProvider &&
-              a.chainActive &&
-              !a.suspended &&
-              NodeScope.of(context).session.roles.contains(NodeRole.operator))
-            ModuleSection(
-              label: l.embassyBindTitleSection,
-              child: NodeBindPanel(agreement: a),
-            ),
-          NodeAgreementTechnicalSection(agreement: a, template: template),
-        ],
+        NodeAgreementTechnicalSection(agreement: a, template: template),
+      ],
+    );
+    return ModulePage(
+      maxWidth: AppSizing.pageMaxWide,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _maxWidth),
+          child: page,
+        ),
       ),
     );
   }

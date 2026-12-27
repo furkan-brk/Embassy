@@ -18,6 +18,7 @@ export 'model/node/node_links_jobs_models.dart';
 export 'model/node/node_models.dart';
 export 'model/node/node_officers_models.dart';
 export 'model/node/node_ops_models.dart';
+export 'model/node/node_report_sheet.dart';
 export 'model/node/node_run_models.dart';
 export 'model/node/node_settings_models.dart';
 export 'model/node/node_topology_models.dart';

@@ -30,7 +30,9 @@ Rapor, kurum ve şablon adları kabuktaki `NodeNamesHost` ile bir kez yüklenir,
 
 ## Düğüm paneli ve olaylar
 
-Düğümde bağımsız panel `apps/embassy` ile derlenir. Cüzdan oturumu için `embassy_wallet_only` Google Identity betiğinin başlatılmasını önler. Yerel CanvasKit ile derlemeden sonra `dev/embassy/fingerprint-web.py` çalışır. Hanken varsayılan font olarak da kaydedilir.
+Düğümde bağımsız panel `apps/embassy` ile derlenir. Cüzdan oturumu için `embassy_wallet_only` Google Identity betiğinin başlatılmasını önler. Yerel CanvasKit ile derlemeden sonra `dev/embassy/fingerprint-web.py` çalışır. Hanken varsayılan font olarak da kaydedilir. Betik `main.dart.js` ile ertelenmiş `.part.js` parçalarını da özet adıyla kaydeder.
+
+Anlaşma ayrıntısında rapor tek karttır (`NodeAgreementReportCard`, İşler listesiyle ortak `NodeCardFrame`). Kart ve PDF aynı `NodeReportSheet` verisini çizer. PDF'i `service/node/node_report_pdf.dart` tarayıcıda üretir; bu kitaplık yalnız `deferred` içe aktarılır, düz import ya da barrel export `pdf` paketini ana pakete sokar. `pdf` değişken yazı tipini desteklemediği için `HankenPdf-Regular.ttf` ve `HankenPdf-SemiBold.ttf` ayrı durur. PDF indirme yalnız şablon düğümde varsa ve özeti anlaşmayla eşleşiyorsa görünür.
 
 Çalıştırma olaylarının HTTP örneği `services/mcpbase-service/cmd/mcpbase/testdata/runner.sse` dosyasındadır. Go testi üretilen olayları bu örnekle karşılaştırır. Flutter testi parçalı akışı okuyarak son olay kimliğini doğrular. İmzalı ret ve tekrar çalıştırmada `report` eski raporu, `rerun` yeni çalıştırmayı gösterir.
 

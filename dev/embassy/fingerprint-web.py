@@ -7,8 +7,8 @@ What it does:
   2. Verifies local CanvasKit is bundled (`canvaskit/canvaskit.wasm`) and
      `"useLocalCanvasKit":true` is set in `flutter_bootstrap.js` (so CanvasKit
      is never fetched from gstatic.com).
-  3. Content-hashes entry JS files (`main.dart.js` when no deferred `.part.js`
-     chunks exist, `wallet_bridge.js`, `push_bridge.js`, and
+  3. Content-hashes entry JS files (`main.dart.js` and its deferred
+     `.part.js` chunks, `wallet_bridge.js`, `push_bridge.js`, and
      `flutter_bootstrap.js`) into `<name>.<sha256_12>.<ext>` and rewrites their
      references in `flutter_bootstrap.*.js` and `index.html`, enabling
      `Cache-Control: public, max-age=31536000, immutable` on the node server.
@@ -96,25 +96,29 @@ def fingerprint_build(build_dir: Path) -> dict[str, str]:
 
     renames: dict[str, str] = {}
 
-    # 1. Fingerprint main.dart.js when the compiled bundle does not reference
-    #    deferred .part.js chunks (dart2js hardcodes the main.dart.js prefix
-    #    for deferred library URIs).
+    # 1. Fingerprint main.dart.js. dart2js writes the names of the deferred
+    #    chunks into it, so those are renamed (and rewritten) first.
     bootstrap_path = build_dir / "flutter_bootstrap.js"
     bootstrap = bootstrap_path.read_text(encoding="utf-8") if bootstrap_path.is_file() else ""
 
     main_path = build_dir / "main.dart.js"
     if main_path.is_file():
-        main_js = main_path.read_text(encoding="utf-8", errors="ignore")
+        main_js = main_path.read_text(encoding="utf-8")
         if "accounts.google.com/gsi/client" in main_js:
             raise RuntimeError(
                 "CSP check failed: Google Identity loader in wallet-only node. "
                 "Check the web plugin registrant and rebuild from a clean Flutter cache."
             )
-        if ".part.js" not in main_js:
-            hashed_main = rename_hashed(build_dir, "main.dart.js")
-            renames["main.dart.js"] = hashed_main
-            if bootstrap:
-                bootstrap = bootstrap.replace('"main.dart.js"', f'"{hashed_main}"')
+        for part in sorted(build_dir.glob("main.dart.js_*.part.js")):
+            if f'"{part.name}"' not in main_js:
+                raise RuntimeError(f"main.dart.js does not name its chunk {part.name}")
+            renames[part.name] = rename_hashed(build_dir, part.name)
+            main_js = main_js.replace(f'"{part.name}"', f'"{renames[part.name]}"')
+        main_path.write_bytes(main_js.encode("utf-8"))
+        hashed_main = rename_hashed(build_dir, "main.dart.js")
+        renames["main.dart.js"] = hashed_main
+        if bootstrap:
+            bootstrap = bootstrap.replace('"main.dart.js"', f'"{hashed_main}"')
 
     # 2. Ensure local CanvasKit flag is enabled in flutter_bootstrap.js.
     if bootstrap:

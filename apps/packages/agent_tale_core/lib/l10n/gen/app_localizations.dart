@@ -63,7 +63,7 @@ import 'app_localizations_tr.dart';
 /// property.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
-      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -86,16 +86,16 @@ abstract class AppLocalizations {
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-    delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ];
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
-    Locale('tr')
+    Locale('tr'),
   ];
 
   /// No description provided for @runDispatch.
@@ -14929,7 +14929,10 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Yesterday {receipts} receipts were issued. On its morning round the agent prepared {decisions, plural, =1{one decision} other{{decisionsWord} decisions}}; nothing you don\'t approve reaches the till.'**
   String finterTodayLedeReceipts(
-      String receipts, int decisions, String decisionsWord);
+    String receipts,
+    int decisions,
+    String decisionsWord,
+  );
 
   /// Today lede before / without yesterday's receipt count; decisionsWord is finterTodayCountWord(decisions).
   ///
@@ -15104,7 +15107,11 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{alias}, {segment}, {visits, plural, =1{1 visit} other{{visits} visits}}, last {last}'**
   String finterCustomersRowAria(
-      String alias, String segment, int visits, String last);
+    String alias,
+    String segment,
+    int visits,
+    String last,
+  );
 
   /// Line under the customer table.
   ///
@@ -15441,7 +15448,11 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{fromMonth} {from} – {toMonth} {to}'**
   String finterSalesSpanCross(
-      int from, String fromMonth, int to, String toMonth);
+    int from,
+    String fromMonth,
+    int to,
+    String toMonth,
+  );
 
   /// Month name.
   ///
@@ -16222,7 +16233,11 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{points} points more than the control group (range {low} to {high}); extra revenue {extra}.'**
   String finterCampaignsLift(
-      String points, String low, String high, String extra);
+    String points,
+    String low,
+    String high,
+    String extra,
+  );
 
   /// Remote campaign message counts.
   ///
@@ -20687,7 +20702,11 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{format} · {bytes} B · page {page} / {totalPages}'**
   String embassyAppContentMeta(
-      String format, int bytes, int page, int totalPages);
+    String format,
+    int bytes,
+    int page,
+    int totalPages,
+  );
 
   /// No description provided for @embassyAppCoverageSection.
   ///
@@ -20700,7 +20719,11 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} v{version} · {covered} / {expected} fields covered'**
   String embassyAppCoverageSummary(
-      String name, int version, int covered, int expected);
+    String name,
+    int version,
+    int covered,
+    int expected,
+  );
 
   /// No description provided for @embassyAppCoverageMissingReq.
   ///
@@ -20977,7 +21000,11 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pending {pending} · Delivering {delivering} · Delivered {delivered} · Dead {dead}'**
   String embassyOutboxSummary(
-      int pending, int delivering, int delivered, int dead);
+    int pending,
+    int delivering,
+    int delivered,
+    int dead,
+  );
 
   /// No description provided for @embassyInbEmpty.
   ///
@@ -21440,7 +21467,10 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The local log does not match the on-chain record (on chain: {chainHead}, local #{idx}: {anchorHead}).'**
   String embassyAuditChainMismatch(
-      String chainHead, int idx, String anchorHead);
+    String chainHead,
+    int idx,
+    String anchorHead,
+  );
 
   /// No description provided for @embassyAuditChainNotAnchored.
   ///
@@ -23434,12 +23464,6 @@ abstract class AppLocalizations {
   /// **'View agreement'**
   String get embassyAgrView;
 
-  /// No description provided for @embassyAgrParties.
-  ///
-  /// In en, this message translates to:
-  /// **'Parties'**
-  String get embassyAgrParties;
-
   /// No description provided for @embassyAgrPartyRequester.
   ///
   /// In en, this message translates to:
@@ -23451,12 +23475,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Prepares the report'**
   String get embassyAgrPartyProvider;
-
-  /// No description provided for @embassyAgrReportContent.
-  ///
-  /// In en, this message translates to:
-  /// **'Report content'**
-  String get embassyAgrReportContent;
 
   /// No description provided for @embassyAgrReportMissing.
   ///
@@ -23470,47 +23488,149 @@ abstract class AppLocalizations {
   /// **'The report content does not match the hash in the agreement. Do not sign anything for this agreement.'**
   String get embassyAgrTemplateNotVerified;
 
-  /// No description provided for @embassyAgrPurpose.
-  ///
-  /// In en, this message translates to:
-  /// **'Purpose'**
-  String get embassyAgrPurpose;
-
-  /// No description provided for @embassyAgrFields.
-  ///
-  /// In en, this message translates to:
-  /// **'Fields'**
-  String get embassyAgrFields;
-
   /// No description provided for @embassyAgrFieldsUnknown.
   ///
   /// In en, this message translates to:
   /// **'The template does not list its fields. See its definition under Technical details.'**
   String get embassyAgrFieldsUnknown;
 
+  /// No description provided for @embassyAgrReportKicker.
+  ///
+  /// In en, this message translates to:
+  /// **'Report'**
+  String get embassyAgrReportKicker;
+
+  /// No description provided for @embassyAgrColPreparedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Prepared by'**
+  String get embassyAgrColPreparedBy;
+
+  /// No description provided for @embassyAgrColRequestedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Requested by'**
+  String get embassyAgrColRequestedBy;
+
+  /// No description provided for @embassyAgrColValidity.
+  ///
+  /// In en, this message translates to:
+  /// **'Validity'**
+  String get embassyAgrColValidity;
+
+  /// No description provided for @embassyAgrColField.
+  ///
+  /// In en, this message translates to:
+  /// **'Field'**
+  String get embassyAgrColField;
+
+  /// No description provided for @embassyAgrColType.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get embassyAgrColType;
+
+  /// No description provided for @embassyAgrDownloadPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Download PDF'**
+  String get embassyAgrDownloadPdf;
+
+  /// No description provided for @embassyAgrPdfReady.
+  ///
+  /// In en, this message translates to:
+  /// **'{filename} downloaded.'**
+  String embassyAgrPdfReady(String filename);
+
+  /// No description provided for @embassyAgrPdfFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The PDF could not be prepared. Try again.'**
+  String get embassyAgrPdfFailed;
+
+  /// No description provided for @embassyAgrRuleNoPii.
+  ///
+  /// In en, this message translates to:
+  /// **'Contains no personal data'**
+  String get embassyAgrRuleNoPii;
+
+  /// No description provided for @embassyAgrRulePii.
+  ///
+  /// In en, this message translates to:
+  /// **'May contain personal data'**
+  String get embassyAgrRulePii;
+
+  /// No description provided for @embassyAgrRuleLocalOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Local model only'**
+  String get embassyAgrRuleLocalOnly;
+
+  /// No description provided for @embassyAgrRuleLocalNotRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'A local model is not required'**
+  String get embassyAgrRuleLocalNotRequired;
+
+  /// No description provided for @embassyAgrRuleNoCloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud models may not be used'**
+  String get embassyAgrRuleNoCloud;
+
+  /// No description provided for @embassyAgrRuleCloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud models may be used'**
+  String get embassyAgrRuleCloud;
+
+  /// No description provided for @embassyAgrRuleApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'An officer approves every report'**
+  String get embassyAgrRuleApproval;
+
+  /// No description provided for @embassyAgrRuleNoApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'No officer approval is needed'**
+  String get embassyAgrRuleNoApproval;
+
+  /// No description provided for @embassyAgrRuleMaxBytes.
+  ///
+  /// In en, this message translates to:
+  /// **'Largest report size: {bytes} bytes'**
+  String embassyAgrRuleMaxBytes(String bytes);
+
+  /// No description provided for @embassyAgrRuleForbidden.
+  ///
+  /// In en, this message translates to:
+  /// **'May not appear in the report: {fields}'**
+  String embassyAgrRuleForbidden(String fields);
+
+  /// No description provided for @embassyAgrRuleMinGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Smallest group size: {size}'**
+  String embassyAgrRuleMinGroup(String size);
+
+  /// No description provided for @embassyAgrRuleTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools the report needs: {tools}'**
+  String embassyAgrRuleTools(String tools);
+
   /// No description provided for @embassyAgrFieldRequired.
   ///
   /// In en, this message translates to:
-  /// **'required'**
+  /// **'Required'**
   String get embassyAgrFieldRequired;
 
   /// No description provided for @embassyAgrFieldOptional.
   ///
   /// In en, this message translates to:
-  /// **'optional'**
+  /// **'Optional'**
   String get embassyAgrFieldOptional;
-
-  /// No description provided for @embassyAgrTermAndUsage.
-  ///
-  /// In en, this message translates to:
-  /// **'Term and usage'**
-  String get embassyAgrTermAndUsage;
-
-  /// No description provided for @embassyAgrStarts.
-  ///
-  /// In en, this message translates to:
-  /// **'Starts'**
-  String get embassyAgrStarts;
 
   /// No description provided for @embassyAgrTemplateDefinition.
   ///
@@ -25845,7 +25965,8 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{activeAgreementCount, plural, =1{1 agreement} other{{activeAgreementCount} agreements}}'**
   String embassyTopologyCanvasActiveAgreementCountAgreements(
-      num activeAgreementCount);
+    num activeAgreementCount,
+  );
 
   /// No description provided for @embassyTopologyCanvasProposalPending.
   ///
@@ -25912,7 +26033,8 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{activeAgreementCount} agr.'**
   String embassyTopologyCanvasActiveAgreementCountAgr(
-      Object activeAgreementCount);
+    Object activeAgreementCount,
+  );
 
   /// No description provided for @embassyTopologyCanvasLinkCountLinks.
   ///
@@ -27880,8 +28002,9 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   }
 
   throw FlutterError(
-      'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
-      'an issue with the localizations generation tool. Please file an issue '
-      'on GitHub with a reproducible sample app and the gen-l10n configuration '
-      'that was used.');
+    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
 }
