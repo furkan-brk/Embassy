@@ -73,7 +73,7 @@ try {
   if (!(Select-String -LiteralPath $envFile -Pattern '^LOCAL_CHAIN=')) {
     Add-Content -Encoding ascii -LiteralPath $envFile -Value 'LOCAL_CHAIN=local'
   }
-  docker @compose up -d hardhat db wms
+  docker @compose up -d --wait hardhat db wms
   Assert-EmbassyStep
   for ($i=0; $i -lt 100; $i++){
     docker @compose exec -T hardhat test -s /deployments/embassy-chain.json

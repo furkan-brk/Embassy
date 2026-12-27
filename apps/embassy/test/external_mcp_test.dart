@@ -18,13 +18,15 @@ void main() {
     final api = NodeApi(
       baseUrl: 'https://node.test',
       client: MockClient((req) async {
-        if (req.url.path != '/api/v1/external-mcp')
+        if (req.url.path != '/api/v1/external-mcp') {
           return http.Response('{}', 503);
+        }
         final b = jsonDecode(req.body) as Map<String, dynamic>;
         final op = b['op'] as String;
         requests.add(op);
         return http.Response(
-            jsonEncode(op == 'view'
+          jsonEncode(
+            op == 'view'
                 ? {
                     'device': {'Client': 'codex', 'Grants': '["read"]'},
                     'choices': {'read': 'Read', 'write': 'Write'},
@@ -35,10 +37,12 @@ void main() {
                     'client': 'codex',
                     'action': {
                       'name': 'decideReport',
-                      'args': {'id': 'r1', 'decision': 'approve'}
+                      'args': {'id': 'r1', 'decision': 'approve'},
                     },
-                  }),
-            200);
+                  },
+          ),
+          200,
+        );
       }),
     );
     final session = NodeSession(api: api);
@@ -53,18 +57,20 @@ void main() {
     const id = '11111111111111111111111111111111';
     const link = '/external/pair/$id?code=abcdef12';
     router.go(link);
-    await t.pumpWidget(MaterialApp.router(
-      theme: NodeDesign.themeFor(AppColors.dark),
-      locale: const Locale('en'),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      routerConfig: router,
-      builder: (_, child) => NodeScope(
-        session: session,
-        events: stream,
-        child: NodeDesign(child: Scaffold(body: child)),
+    await t.pumpWidget(
+      MaterialApp.router(
+        theme: NodeDesign.themeFor(AppColors.dark),
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        routerConfig: router,
+        builder: (_, child) => NodeScope(
+          session: session,
+          events: stream,
+          child: NodeDesign(child: Scaffold(body: child)),
+        ),
       ),
-    ));
+    );
     await t.pumpAndSettle();
     expect(router.state.uri.queryParameters['review'], link);
     api.token = 'test';

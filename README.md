@@ -98,6 +98,8 @@ Ana klasörlerin her birinde ayrıca README var.
 
 ## Hızlı başlangıç
 
+Codex, Claude Code ve Claude Desktop ile kullanım için [yerel dış MCP kurulum rehberini](dev/embassy/external-mcp/README.md) izleyin. Bu profil ayrı bir test düğümü çalıştırır. Seçtiğiniz araçların sonuçları ve izin verdiğiniz raporlar dış istemcinin model sağlayıcısına iletilebilir.
+
 Gerekenler: Docker, Go 1.25, Node.js 20, Flutter 3.32 veya üstü, isteğe bağlı [Task](https://taskfile.dev).
 
 **1. Derleyici imajını ve geliştirme sertifikalarını hazırlayın**

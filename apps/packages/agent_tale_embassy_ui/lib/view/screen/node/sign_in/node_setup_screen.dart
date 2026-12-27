@@ -338,7 +338,8 @@ class _NodeSetupScreenState extends State<NodeSetupScreen> {
               const Gap(AppSpacing.x12),
               if (_localChain)
                 const SelectableText(
-                    'Hardhat · 31337 · ETH · http://127.0.0.1:18545')
+                  'Hardhat · 31337 · ETH · http://127.0.0.1:18545',
+                )
               else
                 Align(
                   alignment: Alignment.centerLeft,
