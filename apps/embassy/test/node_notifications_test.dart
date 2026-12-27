@@ -1,7 +1,7 @@
 // The node bell: count, panel, words, target pages and account changes.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
-import 'package:agent_tale_embassy_ui/view/widget/node/node_notification_bell.dart';
+import 'package:agent_tale_embassy_ui/view/widget/node/shell/node_notification_bell.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';

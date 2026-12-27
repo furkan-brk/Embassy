@@ -1,6 +1,6 @@
 import 'package:agent_tale_core/tokens/ui.dart';
 import 'package:agent_tale_core/widgets/app_form_fields.dart';
-import 'package:agent_tale_embassy_ui/view/widget/node/node_table.dart';
+import 'package:agent_tale_embassy_ui/view/widget/node/common/node_table.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

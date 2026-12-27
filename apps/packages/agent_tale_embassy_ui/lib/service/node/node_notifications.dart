@@ -6,7 +6,7 @@ import 'dart:async';
 import 'package:agent_tale_core/agent_tale_core.dart';
 
 import '../../model/node/node_models.dart';
-import '../../view/widget/node/node_role_labels.dart' show shortAddress;
+import '../../view/widget/node/shell/node_role_labels.dart' show shortAddress;
 import 'node_api.dart';
 import 'node_event_stream.dart';
 import 'node_session.dart';
