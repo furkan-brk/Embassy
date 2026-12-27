@@ -141,6 +141,7 @@ Paneli düğüm imajının içine koymak için `dev/builders/flutter` ve `dev/em
 - **Tasarım:** [Uygulama planı ve mimari](docs/mimari/embassy/genel/EMBASSY_NIHAI_PLAN.md) · [Mimari kararlar](docs/mimari/embassy/adr) · [Diyagramlar](docs/urun/diagrams/embassy/README.md)
 - **Başvuru:** [Panel API'si](docs/mimari/embassy/genel/api.yaml) · [Veritabanı şeması](docs/mimari/embassy/genel/schema.md)
 - **Proje belgeleri:** [RAD ve SDD](docs/mimari/embassy/kaynak/README.md) · [Belgelerin kodla karşılaştırması](docs/mimari/embassy/genel/RAD_SDD_UYUM.md)
+- [Agent Tale’deki Embassy PR arşivi](docs/arsiv/pr-gecmisi/README.md)
 
 ## Lisans
 
@@ -171,6 +172,6 @@ Embassy, Agent Tale projesinin içinde geliştirildi ve sonra bu depoya ayrıld�
 
 Bu depo yalnız Embassy ile ilgili commit'leri içerir. Agent Tale'den gelen ortak dosyalar ilk commit'te güncel halleriyle toplu olarak eklendi; bu yüzden ara commit'ler tek başına derlenmeyebilir. Ekip dışındaki yazarların Embassy dosyalarındaki değişiklikleri "Agent Tale'den aktarılan değişiklikler" başlıklı commit'lerde durur; o commit'lerdeki yazar adı kodu yazanı değil, aktaranı gösterir.
 
-Ekibin kendi commit'lerinde tarihler ve mesajlar korundu, commit kimlikleri değişti. Eski mesajlar bu depoda olmayan Agent Tale parçalarına ve PR numaralarına değinebilir.
+Ekibin kendi commit'lerinde tarihler ve mesajlar korundu, commit kimlikleri değişti. Eski mesajlarda geçen PR numaralarını [Agent Tale PR arşivinde](docs/arsiv/pr-gecmisi/README.md) arayabilirsiniz. Arşiv, özgün PR’ları bu depoda doğrulanabilen commit’lerle eşleştirir. Kaynak PR’ları GitHub’da açmak için Agent Tale deposuna erişim gerekir.
 
 </details>
