@@ -236,7 +236,7 @@ dev/embassy/demo-audit-tamper.sh break <postgres-konteyneri> <veritabanı> [idx]
 dev/embassy/demo-audit-tamper.sh restore <postgres-konteyneri> <veritabanı>
 ```
 
-Panelde **Denetim → Bütünlüğü doğrula → Bozuk kayda git** ile gösterilir. Bütün demo adımları: [DEMO_PROVA.md](../../docs/mimari/embassy/genel/DEMO_PROVA.md).
+Panelde **Denetim → Bütünlüğü doğrula → Bozuk kayda git** ile gösterilir.
 
 ## Çoklu düğüm terminali
 

@@ -82,7 +82,7 @@ Raporlar X25519 anahtar değişimi ve XChaCha20-Poly1305 ile şifrelenir. Kurulu
 
 ### Klasörler
 
-Bir özelliğin kodunu arıyorsanız [kod haritasına](KOD_HARITASI.md) bakın: özellik → ekran → API → iş kuralı → test. Bir raporun kod içindeki yolu [sunum rehberindedir](KOD_SUNUMU.md). Ana klasörlerin her birinde ayrıca README var.
+Ana klasörlerin her birinde ayrıca README var.
 
 | Klasör | İçerik |
 |---|---|
