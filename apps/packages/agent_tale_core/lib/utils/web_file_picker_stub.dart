@@ -1,3 +1,4 @@
+// File picker outside the browser: none.
 import 'dart:typed_data';
 
 /// A file the user picked or dropped. [content] holds the text form (empty for

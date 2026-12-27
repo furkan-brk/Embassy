@@ -1,3 +1,4 @@
+// The platform API client: session, cache and error handling.
 import 'dart:async';
 import 'dart:convert';
 

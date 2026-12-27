@@ -1,3 +1,5 @@
+// The list of registered nodes, read from the local copy of the Registry.
+
 package embassyfed
 
 import (

@@ -1,3 +1,5 @@
+// Partner, template and agreement actions of the panel.
+
 package main
 
 import (
@@ -98,6 +100,7 @@ func newFedPorts(svc *embassyfed.Service, jobs **nodeJobs) *fedPorts {
 
 // ── peers (F-FED-03)
 
+// ListPeers lists the partner nodes.
 func (p *fedPorts) ListPeers(ctx context.Context) (map[string]any, error) {
 	peers, err := p.svc.Peers(ctx)
 	if err != nil {
@@ -106,6 +109,7 @@ func (p *fedPorts) ListPeers(ctx context.Context) (map[string]any, error) {
 	return map[string]any{"peers": peers}, nil
 }
 
+// PairPeer asks another node to pair.
 func (p *fedPorts) PairPeer(ctx context.Context, actor string, req map[string]any) (map[string]any, error) {
 	link, err := p.svc.Pair(ctx, actor, str(req, "wallet"), str(req, "endpoint"))
 	if err != nil {
@@ -114,6 +118,7 @@ func (p *fedPorts) PairPeer(ctx context.Context, actor string, req map[string]an
 	return map[string]any{"status": "pairing_requested", "peer": link}, nil
 }
 
+// ConfirmPeer accepts a pairing request.
 func (p *fedPorts) ConfirmPeer(ctx context.Context, actor, wallet string, req map[string]any) (map[string]any, error) {
 	accept := true
 	if v, ok := req["accept"].(bool); ok {
@@ -126,6 +131,7 @@ func (p *fedPorts) ConfirmPeer(ctx context.Context, actor, wallet string, req ma
 	return map[string]any{"peer": link, "status": link.TrustState}, nil
 }
 
+// RevokePeer ends a pairing; its agreements stop.
 func (p *fedPorts) RevokePeer(ctx context.Context, actor, wallet string, _ map[string]any) (map[string]any, error) {
 	if err := p.svc.RevokePeer(ctx, actor, wallet); err != nil {
 		return nil, fedError(err)
@@ -148,6 +154,7 @@ func exampleBytes(raw json.RawMessage) []byte {
 	return raw
 }
 
+// ListTemplates lists the report templates.
 func (p *fedPorts) ListTemplates(ctx context.Context) (map[string]any, error) {
 	t, err := p.svc.Templates(ctx)
 	if err != nil {
@@ -156,6 +163,7 @@ func (p *fedPorts) ListTemplates(ctx context.Context) (map[string]any, error) {
 	return map[string]any{"templates": t}, nil
 }
 
+// CreateTemplate adds a report template.
 func (p *fedPorts) CreateTemplate(ctx context.Context, actor string, req map[string]any) (map[string]any, error) {
 	var r templateReq
 	if err := decode(req, &r); err != nil {
@@ -168,6 +176,7 @@ func (p *fedPorts) CreateTemplate(ctx context.Context, actor string, req map[str
 	return toMap(t), nil
 }
 
+// ListTemplateVersions lists the versions of a template.
 func (p *fedPorts) ListTemplateVersions(ctx context.Context, id string) (map[string]any, error) {
 	t, err := p.svc.TemplateVersions(ctx, id)
 	if err != nil {
@@ -176,6 +185,7 @@ func (p *fedPorts) ListTemplateVersions(ctx context.Context, id string) (map[str
 	return map[string]any{"templateId": id, "versions": t}, nil
 }
 
+// CreateTemplateVersion adds a version; older ones never change.
 func (p *fedPorts) CreateTemplateVersion(ctx context.Context, actor, id string, req map[string]any) (map[string]any, error) {
 	req["templateId"] = id
 	return p.CreateTemplate(ctx, actor, req)
@@ -183,6 +193,7 @@ func (p *fedPorts) CreateTemplateVersion(ctx context.Context, actor, id string, 
 
 // ── agreements (F-FED-05..08)
 
+// ListAgreements lists agreements by status and partner.
 func (p *fedPorts) ListAgreements(ctx context.Context, status, counterparty, _ string) (map[string]any, error) {
 	list, err := p.svc.AgreementList(ctx, status, counterparty, 0)
 	if err != nil {
@@ -191,6 +202,7 @@ func (p *fedPorts) ListAgreements(ctx context.Context, status, counterparty, _ s
 	return map[string]any{"agreements": list}, nil
 }
 
+// GetAgreement returns one agreement with its terms.
 func (p *fedPorts) GetAgreement(ctx context.Context, id string) (map[string]any, error) {
 	a, err := p.svc.Agreement(ctx, id)
 	if err != nil {
@@ -251,18 +263,23 @@ func (p *fedPorts) decide(ctx context.Context, actor, id, decision string, req m
 	return toMap(a), nil
 }
 
+// DecideAgreement accepts or rejects a proposal with the Officer's
+// signature.
 func (p *fedPorts) DecideAgreement(ctx context.Context, actor, id string, req map[string]any) (map[string]any, error) {
 	return p.decide(ctx, actor, id, "", req)
 }
 
+// WithdrawAgreement takes back a proposal that was not answered.
 func (p *fedPorts) WithdrawAgreement(ctx context.Context, actor, id string, req map[string]any) (map[string]any, error) {
 	return p.decide(ctx, actor, id, "withdraw", req)
 }
 
+// RequestCancelAgreement asks to end an active agreement.
 func (p *fedPorts) RequestCancelAgreement(ctx context.Context, actor, id string, req map[string]any) (map[string]any, error) {
 	return p.decide(ctx, actor, id, "request_cancellation", req)
 }
 
+// RequestChangeAgreement asks the proposer for other terms.
 func (p *fedPorts) RequestChangeAgreement(ctx context.Context, actor, id string, req map[string]any) (map[string]any, error) {
 	if c := str(req, "comment"); c != "" && str(req, "reason") == "" {
 		req["reason"] = c
@@ -299,6 +316,8 @@ func (p *fedPorts) ListDirectory(ctx context.Context) (map[string]any, error) {
 	return out, nil
 }
 
+// TemplateWorkspace returns the template page's data, or runs one operation
+// on it.
 func (p *fedPorts) TemplateWorkspace(ctx context.Context, actor string, req map[string]any) (map[string]any, error) {
 	var r templateReq
 	op := ""

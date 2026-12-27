@@ -1,3 +1,5 @@
+// Settles payments and attestations whose outcome was unknown.
+
 package chaintq
 
 import (
@@ -69,6 +71,8 @@ type ReconcileResult struct {
 
 // CheckTxInput / TxCheck are the read activity's I/O.
 type CheckTxInput struct{ TxHash string }
+
+// TxCheck is what the chain says about a transaction.
 type TxCheck struct {
 	State string
 	Block uint64

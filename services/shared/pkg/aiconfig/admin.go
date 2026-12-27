@@ -1,3 +1,5 @@
+// Admin side of model settings: view, save and test one slot.
+
 package aiconfig
 
 // admin.go — the read/write/test side of the admin AI configuration surface.

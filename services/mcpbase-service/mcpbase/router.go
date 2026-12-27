@@ -1,3 +1,5 @@
+// Registers the HTTP routes of the MCP registry.
+
 package mcpbase
 
 import (

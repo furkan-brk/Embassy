@@ -1,3 +1,5 @@
+// Provider list and test call for a user's own model key.
+
 package aiconfig
 
 // exports.go — additive public surface for callers outside the admin

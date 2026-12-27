@@ -1,3 +1,5 @@
+// Addresses of the API.
+
 class ApiConstants {
   static const String baseUrl = String.fromEnvironment(
     'API_BASE_URL',
@@ -97,8 +99,8 @@ class ApiConstants {
   static const String aiConfig = '$apiV1/ai-config';
   static const String roles = '$apiV1/roles';
 
-  // ── Embassy federation (E9 #17–#21) — embassyjobs behind core-service;
-  // microservice mode only (the monolith does not mount it → 404).
+  // ── Embassy federation (E9 #17–#21) — embassyjobs behind core-service; 404
+  // when the deployment runs without it.
   static const String embassy = '$apiV1/embassy';
 
   // ── Assistant (v3.42 in-app "Zephyr-style" chat) ──────────────────────────

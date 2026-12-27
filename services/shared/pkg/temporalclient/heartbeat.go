@@ -1,3 +1,5 @@
+// Keeps a long activity alive with heartbeats.
+
 package temporalclient
 
 import (

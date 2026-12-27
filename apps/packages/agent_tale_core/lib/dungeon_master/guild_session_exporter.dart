@@ -1,3 +1,4 @@
+// Exports a Dungeon Master session as text.
 import 'package:agent_tale_core/dungeon_master/guild_session_model.dart';
 import 'package:agent_tale_core/dungeon_master/guild_suggestion_model.dart';
 

@@ -1,3 +1,6 @@
+// Rate limits per IP, wallet or key, shared through Redis when it is
+// available.
+
 package middleware
 
 import (

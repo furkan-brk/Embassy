@@ -1,3 +1,5 @@
+// Passes finalized job events to the workflow that waits for them.
+
 package chaintq
 
 import (
@@ -58,7 +60,9 @@ type JobEvent struct {
 // workflow that drives a job from the sender's / receiver's side. Deterministic
 // so a replayed log reaches the same workflow, and start is REJECT_DUPLICATE.
 func OutboundJobWorkflowID(jobID string) string { return "embassy-job-out-" + jobID }
-func InboundJobWorkflowID(jobID string) string  { return "embassy-job-in-" + jobID }
+
+// InboundJobWorkflowID names the workflow on the receiver's side.
+func InboundJobWorkflowID(jobID string) string { return "embassy-job-in-" + jobID }
 
 // InboundJobWorkflowName is the registered type name of the receiver's job
 // workflow (embassy-service/embassyjobs). The chain worker starts it by NAME

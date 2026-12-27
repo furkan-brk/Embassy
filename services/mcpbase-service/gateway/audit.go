@@ -1,3 +1,6 @@
+// Records who did what in the panel, and keeps recent entries for live
+// updates.
+
 package gateway
 
 import (

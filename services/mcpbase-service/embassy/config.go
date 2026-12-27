@@ -1,3 +1,5 @@
+// Reads the runner's settings from the environment.
+
 package embassy
 
 import (

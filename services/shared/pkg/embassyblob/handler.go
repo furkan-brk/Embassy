@@ -1,3 +1,5 @@
+// Serves encrypted blobs to the partner the job names.
+
 package embassyblob
 
 import (
@@ -231,6 +233,7 @@ type MemReplayGuard struct {
 	used map[[32]byte]time.Time
 }
 
+// NewMemReplayGuard returns a replay guard kept in memory.
 func NewMemReplayGuard() *MemReplayGuard { return &MemReplayGuard{used: map[[32]byte]time.Time{}} }
 
 func (g *MemReplayGuard) Use(sig [32]byte, expiresAt, now time.Time) bool {

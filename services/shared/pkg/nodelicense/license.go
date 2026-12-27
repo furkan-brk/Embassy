@@ -17,6 +17,7 @@ import (
 const MaxFileSize = 1 << 20
 const signingDomain = "agent-tale/node-license/v1\x00"
 
+// Mode says how much of a module is available.
 type Mode string
 
 const (
@@ -26,12 +27,14 @@ const (
 	Full     Mode = "full"
 )
 
+// Module is a part of a product that can be licensed.
 type Module struct {
 	Code     string   `json:"code"`
 	Product  string   `json:"product"`
 	Requires []string `json:"requires,omitempty"`
 }
 
+// Grant gives one module for a time, with limits.
 type Grant struct {
 	Module          string           `json:"module"`
 	Mode            Mode             `json:"mode"`
@@ -41,23 +44,27 @@ type Grant struct {
 	Limits          map[string]int64 `json:"limits,omitempty"`
 }
 
+// Package is a fixed revision of a set of grants.
 type Package struct {
 	ID       string  `json:"id"`
 	Revision uint64  `json:"revision"`
 	Grants   []Grant `json:"grants"`
 }
 
+// Identity names the organisation and node a licence belongs to.
 type Identity struct {
 	OrganizationID string `json:"organization_id"`
 	NodeID         string `json:"node_id"`
 }
 
+// Subscription says until when updates and support are included.
 type Subscription struct {
 	PurchasedVersion string     `json:"purchased_version"`
 	UpdatesUntil     *time.Time `json:"updates_until,omitempty"`
 	SupportUntil     *time.Time `json:"support_until,omitempty"`
 }
 
+// Contract is what a customer bought: a package and the changes to it.
 type Contract struct {
 	Identity
 	LicenseID       string       `json:"license_id"`
@@ -68,11 +75,13 @@ type Contract struct {
 	Overrides       []Grant      `json:"overrides,omitempty"`
 }
 
+// Entitlement is a grant together with the module it was issued for.
 type Entitlement struct {
 	Grant
 	Definition Module `json:"definition"`
 }
 
+// License is the signed file a node reads.
 type License struct {
 	Contract
 	SchemaVersion int           `json:"schema_version"`
@@ -148,6 +157,7 @@ func Issue(catalog []Module, packages []Package, contract Contract, keyID string
 	return signed, err
 }
 
+// Verify checks the signature and that the licence belongs to identity.
 func Verify(data []byte, identity Identity, trusted map[string]ed25519.PublicKey) (License, error) {
 	var l License
 	var file envelope

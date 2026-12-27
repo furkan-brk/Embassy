@@ -1,3 +1,5 @@
+// Agreements: draft, terms hash, propose, decide, withdraw and cancel.
+
 package embassyfed
 
 import (

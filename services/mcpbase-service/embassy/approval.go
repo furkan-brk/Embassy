@@ -1,3 +1,6 @@
+// Officer decision on a report: the message to sign, signature check,
+// approve or reject with a rerun.
+
 package embassy
 
 import (

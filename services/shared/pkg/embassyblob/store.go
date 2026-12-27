@@ -339,6 +339,7 @@ type MemCatalog struct {
 	recs map[[32]byte]Record
 }
 
+// NewMemCatalog returns an empty catalogue kept in memory.
 func NewMemCatalog() *MemCatalog { return &MemCatalog{recs: map[[32]byte]Record{}} }
 
 func (c *MemCatalog) Insert(_ context.Context, r Record) error {
@@ -411,6 +412,7 @@ type MemObjectStore struct {
 	objs map[string][]byte
 }
 
+// NewMemObjectStore returns an empty object store kept in memory.
 func NewMemObjectStore() *MemObjectStore { return &MemObjectStore{objs: map[string][]byte{}} }
 
 func (m *MemObjectStore) Put(_ context.Context, key string, data []byte, _ string) error {

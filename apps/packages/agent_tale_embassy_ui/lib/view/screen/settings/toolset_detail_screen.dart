@@ -237,7 +237,8 @@ class _Header extends StatelessWidget {
       actions: [
         StatusDot(color: badgeColor, label: badgeLabel),
         // Marks a platform-curated (admin-set) default toolset — see
-        // mcpbridge's authority.go resolver for what this actually grants.
+        // embassy-service's authority.go resolver for what this actually
+        // grants.
         if (!isDemo && toolset!.isDefault)
           StatusPill(
             label: l10n.toolsetDefaultBadge,
@@ -307,7 +308,7 @@ class _CallableTools extends StatelessWidget {
               _ToolRow(
                 tool: t,
                 // Empty allow-list means "every tool callable" — the same rule
-                // mcpbridge's toolEnabled() applies server-side.
+                // embassy-service's toolEnabled() applies server-side.
                 enabled: enabledTools.isEmpty || enabledTools.contains(t.name),
                 onChanged: onToggleTool == null || saving
                     ? null

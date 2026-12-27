@@ -1,8 +1,5 @@
-// Package gateway implements EPIC 3 (EmbassyAPIGateway) for the on-prem
-// Embassy node: the TLS 1.3 edge reverse proxy (F-GW-01), wallet auth guard
-// (F-GW-02), RBAC authorizer (F-GW-03), REST/SSE/Health surfaces (F-GW-04..06),
-// unified error catalogue (F-GW-07), node init (F-GW-08), and operator tools
-// (F-GW-09..10).
+// Error catalogue of the panel API: every code, its HTTP status and its message.
+
 package gateway
 
 import (

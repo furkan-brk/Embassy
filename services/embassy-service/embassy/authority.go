@@ -1,3 +1,6 @@
+// Decides which toolsets a wallet or agent can see and which tools it may
+// call.
+
 package embassy
 
 // authority.go is the single place that answers "may this wallet — optionally

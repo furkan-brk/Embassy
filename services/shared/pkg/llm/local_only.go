@@ -1,3 +1,5 @@
+// Model client that only talks to a local address.
+
 package llm
 
 import (
@@ -131,6 +133,8 @@ func (m *LocalText) ToolProvider() Provider { return localToolProvider{m.p} }
 
 type localToolProvider struct{ *openAICompatProvider }
 
+// ProbeLocal asks the model server for its model list and returns the HTTP
+// status.
 func (p localToolProvider) ProbeLocal(ctx context.Context) (int, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.baseURL+"/models", nil)
 	if err != nil {
@@ -147,7 +151,9 @@ func (p localToolProvider) ProbeLocal(ctx context.Context) (int, error) {
 	return resp.StatusCode, nil
 }
 
-func (m *LocalText) Model() string    { return m.p.model }
+func (m *LocalText) Model() string { return m.p.model }
+
+// Endpoint returns the address of the model.
 func (m *LocalText) Endpoint() string { return m.p.baseURL }
 
 func (m *LocalText) Complete(ctx context.Context, system, prompt string) (string, error) {

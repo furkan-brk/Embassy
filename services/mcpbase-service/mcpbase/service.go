@@ -123,12 +123,17 @@ type DocumentSink interface {
 
 // SetLoreContext / SetMemorySink / SetDocumentSink wire the E8 hooks.
 func (s *Service) SetLoreContext(b LoreContextBuilder) { s.loreCtx = b }
-func (s *Service) SetMemorySink(m MemorySink)          { s.memorySink = m }
-func (s *Service) SetDocumentSink(d DocumentSink)      { s.documentSink = d }
 
-// NewService wires the mcp-base service. db may be nil at construction (the
-// monolith connects to Postgres asynchronously); the live global database.DB
-// is resolved per-call via gdb().
+// SetMemorySink sets where report summaries are stored as memory; nil turns
+// it off.
+func (s *Service) SetMemorySink(m MemorySink) { s.memorySink = m }
+
+// SetDocumentSink sets where reports are stored as documents; nil turns it
+// off.
+func (s *Service) SetDocumentSink(d DocumentSink) { s.documentSink = d }
+
+// NewService wires the mcp-base service. db may be nil at construction; the
+// live global database.DB is resolved per-call via gdb().
 func NewService(db *gorm.DB, ai ClaudeClient, encKey string) *Service {
 	return &Service{db: db, ai: ai, encKey: encKey}
 }

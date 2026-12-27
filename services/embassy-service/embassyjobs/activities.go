@@ -1,3 +1,6 @@
+// Steps of a cross-organisation job: seal, fetch, decrypt, run the tool,
+// and store the result.
+
 package embassyjobs
 
 import (

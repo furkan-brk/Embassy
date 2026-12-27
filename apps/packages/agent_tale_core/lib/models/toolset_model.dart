@@ -18,7 +18,7 @@ class ToolSetModel {
   final String authParamName; // e.g. Authorization, x-api-key
 
   /// Admin-curated (v3.85) — usable by every agent without an explicit grant.
-  /// Always implies [isPublished]; see mcpbridge's authority.go resolver.
+  /// Always implies [isPublished]; see embassy-service's authority.go resolver.
   final bool isDefault;
   final int spendCost;
   final int dailyCreditQuota; // 0 = unlimited

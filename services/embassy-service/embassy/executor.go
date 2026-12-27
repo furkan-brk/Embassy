@@ -1,3 +1,6 @@
+// Runs one tool call: access and quota checks, the upstream request, the
+// spend and the log row.
+
 package embassy
 
 import (
@@ -29,10 +32,10 @@ const maxResultChars = 10_000
 // maxUpstreamBody caps how much of the upstream response we even read.
 const maxUpstreamBody = 256 << 10 // 256 KiB
 
-// SpendGate charges a wallet for tool usage. Two implementations are wired in
-// cmd/monolith: chain.CreditsClient (on-chain, when CREDITS_CONTRACT_ADDRESS +
-// REGISTRY_PRIVATE_KEY are set) and localSpendGate (DB ledger fallback for
-// air-gapped installs).
+// SpendGate charges a wallet for tool usage. NewSpendGate picks one of two
+// implementations: chain.CreditsClient (on-chain, when
+// CREDITS_CONTRACT_ADDRESS + REGISTRY_PRIVATE_KEY are set) or LocalSpendGate
+// (DB ledger fallback for air-gapped installs).
 type SpendGate interface {
 	HasEnough(ctx context.Context, wallet string, amount int64) (bool, error)
 	// Spend returns a reference for the audit log: a tx hash on-chain, "local"
@@ -50,8 +53,8 @@ type Executor struct {
 }
 
 // LoreBridge dispatches a KindLore toolset's tool calls to the Lore service.
-// Implemented by an adapter over lore.Service (monolith, in-process); nil in
-// deployments without the Lore service, where a KindLore call reports an error.
+// Implemented by HTTPLoreBridge; nil in deployments without the Lore
+// service, where a KindLore call reports an error.
 type LoreBridge interface {
 	Search(ctx context.Context, wallet, slug, query string, topK int) (string, error)
 	ListDocuments(ctx context.Context, wallet, slug string) (string, error)

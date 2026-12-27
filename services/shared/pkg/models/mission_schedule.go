@@ -1,3 +1,5 @@
+// Mission schedules.
+
 package models
 
 import "time"

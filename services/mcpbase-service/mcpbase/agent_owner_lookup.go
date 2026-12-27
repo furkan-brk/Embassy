@@ -1,3 +1,5 @@
+// Asks agent-service which wallet owns an agent.
+
 package mcpbase
 
 // agent_owner_lookup.go mirrors embassy's HTTPAgentOwnerLookup: a per-consumer

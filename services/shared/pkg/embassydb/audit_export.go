@@ -1,3 +1,5 @@
+// Signed audit export, and the check of one.
+
 package embassydb
 
 import (

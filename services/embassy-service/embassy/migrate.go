@@ -1,3 +1,5 @@
+// Creates the tables this service owns.
+
 package embassy
 
 import (

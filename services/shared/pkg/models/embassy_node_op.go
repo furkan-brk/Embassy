@@ -1,3 +1,5 @@
+// Registry operations this node sent.
+
 package models
 
 import "time"

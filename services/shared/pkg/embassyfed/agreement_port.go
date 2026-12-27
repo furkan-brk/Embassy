@@ -1,3 +1,5 @@
+// Agreement actions behind embassyports.IAgreement.
+
 package embassyfed
 
 import (

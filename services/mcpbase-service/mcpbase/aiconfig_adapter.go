@@ -1,3 +1,5 @@
+// Uses the model an admin configured, or the default one.
+
 package mcpbase
 
 import (

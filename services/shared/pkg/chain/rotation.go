@@ -1,3 +1,6 @@
+// Keeps the signed key-rotation transaction so a retry sends the same
+// bytes.
+
 package chain
 
 import (
@@ -15,6 +18,7 @@ func (c *EmbassyRegistryClient) JournalRotation(ctx context.Context, pub [32]byt
 	return err
 }
 
+// ReplayRotation sends a key rotation that was signed earlier, unchanged.
 func (c *EmbassyRegistryClient) ReplayRotation(ctx context.Context, tx *types.Transaction) error {
 	signer := types.LatestSignerForChainID(c.signer.chainID)
 	sender, err := types.Sender(signer, tx)

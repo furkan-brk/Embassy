@@ -1,3 +1,6 @@
+// Starts federation: the peer API, the chain listener and the agreement
+// service.
+
 package main
 
 import (

@@ -1,3 +1,5 @@
+// Marks a notification's request as handled on every device.
+
 package notify
 
 // resolve.go — closing actionable notifications.

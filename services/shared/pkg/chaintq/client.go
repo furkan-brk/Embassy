@@ -1,3 +1,5 @@
+// Starts chain writes from other services and waits for the result.
+
 package chaintq
 
 import (

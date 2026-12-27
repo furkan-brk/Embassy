@@ -1,3 +1,5 @@
+// Cross-origin rules.
+
 package middleware
 
 import (

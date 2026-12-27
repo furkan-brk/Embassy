@@ -1,3 +1,5 @@
+// Hash-chained audit log: append, verify, query and subscribe.
+
 package embassydb
 
 import (

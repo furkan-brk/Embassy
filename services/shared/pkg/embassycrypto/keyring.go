@@ -1,3 +1,5 @@
+// The node's encryption keys, with old versions kept until they expire.
+
 package embassycrypto
 
 import (

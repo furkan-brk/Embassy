@@ -1,3 +1,6 @@
+// Test-calls a new toolset and checks the health of active ones
+// periodically.
+
 package embassy
 
 import (

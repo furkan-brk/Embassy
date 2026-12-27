@@ -1,7 +1,11 @@
+// Model budget and calls of an agent instance.
+
 package models
 
 import "time"
 
+// InstanceModelBudget is the tokens a workspace reserved for a product in
+// one period.
 type InstanceModelBudget struct {
 	WorkspaceID    string `gorm:"primaryKey"`
 	Product        string `gorm:"primaryKey"`
@@ -10,6 +14,7 @@ type InstanceModelBudget struct {
 	ReservedTokens int64
 }
 
+// InstanceModelCall is one model call booked against that budget.
 type InstanceModelCall struct {
 	ID             uint `gorm:"primaryKey"`
 	WorkspaceID    string

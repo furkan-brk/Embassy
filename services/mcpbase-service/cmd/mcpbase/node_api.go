@@ -1,3 +1,6 @@
+// Builds the panel API and joins it with sessions, live events, the chat
+// model and the web panel.
+
 package main
 
 import (

@@ -1,3 +1,6 @@
+// Stores for agreements, reports, envelopes, runs, chain tasks and
+// Officers.
+
 package embassydb
 
 import (

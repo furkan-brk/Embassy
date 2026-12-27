@@ -1,3 +1,5 @@
+// The signature a node makes to fetch a blob.
+
 package embassyblob
 
 import (
@@ -79,6 +81,7 @@ type Signer interface {
 // KeySigner signs with an in-memory secp256k1 key.
 type KeySigner struct{ key *ecdsa.PrivateKey }
 
+// NewKeySigner returns a signer for key.
 func NewKeySigner(key *ecdsa.PrivateKey) *KeySigner { return &KeySigner{key: key} }
 
 func (s *KeySigner) Address() common.Address { return crypto.PubkeyToAddress(s.key.PublicKey) }

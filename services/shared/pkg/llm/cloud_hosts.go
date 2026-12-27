@@ -1,3 +1,5 @@
+// Tells whether a model endpoint is a public cloud service.
+
 package llm
 
 import (

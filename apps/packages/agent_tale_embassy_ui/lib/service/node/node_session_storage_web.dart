@@ -1,3 +1,4 @@
+// Session storage in the browser tab.
 import 'package:web/web.dart' as web;
 
 import 'node_session_storage.dart';

@@ -1,3 +1,6 @@
+// The node's front door: routes by surface and applies origin, size and
+// header rules.
+
 package gateway
 
 import (

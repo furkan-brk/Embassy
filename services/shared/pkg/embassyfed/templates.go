@@ -1,3 +1,5 @@
+// Report templates and their versions: validate, hash and store.
+
 package embassyfed
 
 import (

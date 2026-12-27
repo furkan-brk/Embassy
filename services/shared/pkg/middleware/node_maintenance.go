@@ -1,3 +1,5 @@
+// Refuses new work while the node is being upgraded.
+
 package middleware
 
 import (

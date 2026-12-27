@@ -1,3 +1,5 @@
+// Follows the chain and hands over each finalized event once.
+
 package chaintq
 
 import (

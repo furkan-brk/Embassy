@@ -1,3 +1,5 @@
+// Which models may handle which class of data, and where they run.
+
 package aiconfig
 
 import (
@@ -20,6 +22,7 @@ const (
 	CapabilityVision   = "vision"
 )
 
+// ModelLocation says whether a model runs locally or in the cloud.
 type ModelLocation string
 
 const (
@@ -27,6 +30,7 @@ const (
 	ModelCloud ModelLocation = "cloud"
 )
 
+// ModelDataClass says how far the data of a request may travel.
 type ModelDataClass string
 
 const (
@@ -40,6 +44,8 @@ var (
 	ErrNoModel      = errors.New("no eligible model")
 )
 
+// ModelRegistration is one model the operator made available, with its
+// limits.
 type ModelRegistration struct {
 	ID                       string           `json:"id"`
 	Provider                 string           `json:"provider"`
@@ -71,6 +77,7 @@ type ModelRequest struct {
 	Provider   string // Optional filter for the caller’s available adapter.
 }
 
+// ModelCatalog is the list of registered models.
 type ModelCatalog struct {
 	registrations []ModelRegistration
 }

@@ -26,10 +26,14 @@ const (
 	resyncInterval      = 30 * time.Second
 )
 
+// RedisBackend is the shared second level of the cache.
 type RedisBackend interface {
 	Get(context.Context, string) ([]byte, error)
 	Set(context.Context, string, []byte, time.Duration) error
 }
+
+// GenerationBackend adds a version number per namespace, which makes
+// clearing a namespace a single write.
 type GenerationBackend interface {
 	RedisBackend
 	Generation(context.Context, string) (uint64, error)
@@ -37,10 +41,14 @@ type GenerationBackend interface {
 	PublishInvalidation(context.Context, Invalidation) error
 	Subscribe(context.Context, string) (RedisSubscription, error)
 }
+
+// RedisSubscription receives the clear messages of other processes.
 type RedisSubscription interface {
 	Receive(context.Context, time.Duration) (*Invalidation, error)
 	Close() error
 }
+
+// Invalidation says that a namespace moved to a new generation.
 type Invalidation struct {
 	Namespace  string `json:"namespace"`
 	Generation uint64 `json:"generation"`
@@ -138,6 +146,7 @@ func (s goRedisSubscription) Receive(ctx context.Context, timeout time.Duration)
 }
 func (s goRedisSubscription) Close() error { return s.pubsub.Close() }
 
+// Cache keeps values in memory (L1) and in Redis (L2).
 type Cache struct {
 	l1          *cache.Store
 	l2          RedisBackend
@@ -152,12 +161,15 @@ type Cache struct {
 	listeners   []func(Invalidation)
 }
 
+// New returns a cache; a nil l2 means memory only.
 func New(l1 *cache.Store, l2 RedisBackend) *Cache {
 	if l1 == nil {
 		l1 = cache.NewStore()
 	}
 	return &Cache{l1: l1, l2: l2, generations: make(map[string]uint64), known: make(map[string]bool), active: make(map[string]struct{}), inflight: make(map[string]int)}
 }
+
+// NewWithRedisClient is New with a Redis client.
 func NewWithRedisClient(l1 *cache.Store, client *redis.Client) *Cache {
 	if client == nil {
 		return New(l1, nil)
@@ -213,10 +225,14 @@ func (c *Cache) authoritativeGeneration(ctx context.Context, namespace string) (
 	}
 	return generation, true
 }
+
+// Key returns the Redis key of a value.
 func Key(namespace, logicalKey string) string { return keyForGeneration(namespace, 0, logicalKey) }
 func keyForGeneration(namespace string, generation uint64, logicalKey string) string {
 	return redisx.CacheKey(fmt.Sprintf("%s:%s:%d", namespace, schemaVersion, generation), logicalKey)
 }
+
+// Get returns a value, from memory first and then from Redis.
 func (c *Cache) Get(ctx context.Context, namespace, logicalKey string, ttl time.Duration) ([]byte, bool) {
 	return c.get(ctx, namespace, logicalKey, ttl, true)
 }
@@ -283,6 +299,8 @@ func (c *Cache) get(ctx context.Context, namespace, logicalKey string, ttl time.
 	c.l1.Set(key, d, l1TTL)
 	return d, true
 }
+
+// Set stores a value in both levels.
 func (c *Cache) Set(ctx context.Context, namespace, logicalKey string, data []byte, ttl time.Duration) error {
 	recordCounter(metricSets, namespace)
 	g, ok := c.generationForRead(ctx, namespace)
@@ -321,6 +339,8 @@ func (c *Cache) setAtGeneration(ctx context.Context, namespace string, g uint64,
 // its own upper bound.
 const loadTimeout = 30 * time.Second
 
+// GetOrLoad returns a value, or loads it once for all callers that wait for
+// it.
 func (c *Cache) GetOrLoad(ctx context.Context, namespace, logicalKey string, ttl time.Duration, load func(context.Context) ([]byte, bool, error)) ([]byte, error) {
 	if d, ok := c.Get(ctx, namespace, logicalKey, ttl); ok {
 		return d, nil
@@ -415,6 +435,9 @@ func (c *Cache) Bust(ctx context.Context, namespaces ...string) error {
 	}
 	return firstErr
 }
+
+// Resync reads the current generations again, in case a clear message was
+// missed.
 func (c *Cache) Resync(ctx context.Context) error {
 	b, ok := c.l2.(GenerationBackend)
 	if !ok {
@@ -443,6 +466,8 @@ func (c *Cache) Resync(ctx context.Context) error {
 	}
 	return firstErr
 }
+
+// StartSubscriber starts listening for clear messages.
 func (c *Cache) StartSubscriber(ctx context.Context) error {
 	if _, ok := c.l2.(GenerationBackend); !ok {
 		return nil

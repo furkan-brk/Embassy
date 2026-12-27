@@ -1,3 +1,6 @@
+// Protects the blob endpoint against replayed signatures and too many
+// requests.
+
 package embassyjobs
 
 import (
@@ -122,6 +125,8 @@ type RedisRateLimiter struct {
 	Fallback *embassyblob.MemRateLimiter
 }
 
+// NewRedisRateLimiter allows limit fetches per wallet in each window,
+// counted in Redis.
 func NewRedisRateLimiter(c *redis.Client, limit int, window time.Duration) *RedisRateLimiter {
 	return &RedisRateLimiter{Client: c, Limit: limit, Window: window, Fallback: embassyblob.NewMemRateLimiter(limit, window)}
 }

@@ -1,3 +1,5 @@
+// Browser push subscriptions.
+
 package models
 
 import "time"

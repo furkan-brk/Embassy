@@ -1,3 +1,5 @@
+// An agent and its tools.
+
 package guild
 
 import (

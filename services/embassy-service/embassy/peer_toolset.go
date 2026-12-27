@@ -1,3 +1,5 @@
+// Toolsets whose tools run on a linked node of another organisation.
+
 package embassy
 
 // peer_toolset.go executes Kind "embassy_peer" toolsets (E9 #A1): the way an
@@ -61,7 +63,7 @@ type PeerCaller interface {
 }
 
 // SetPeerCaller wires the jobs API into Kind "embassy_peer" execution. Left
-// unset (the embassyjobs worker itself, the monolith), such a call is refused.
+// unset (the embassyjobs worker itself), such a call is refused.
 func (e *Executor) SetPeerCaller(c PeerCaller) { e.peer = c }
 
 // peerOf extracts the peer address from a peer toolset's BaseURL.

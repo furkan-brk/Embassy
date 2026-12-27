@@ -1,3 +1,5 @@
+// Decodes EmbassyAgreements and Registry v2 events.
+
 package chain
 
 import (
@@ -44,11 +46,13 @@ func RegistryTopics() []common.Hash {
 	}
 }
 
+// NodeOwnerBoundEvent is emitted when a node gets its Owner.
 type NodeOwnerBoundEvent struct {
 	Node, Owner common.Address
 	Raw         types.Log
 }
 
+// OfficerSetEvent is emitted when an Officer is added or removed.
 type OfficerSetEvent struct {
 	Node, Officer common.Address
 	Active        bool
@@ -56,11 +60,13 @@ type OfficerSetEvent struct {
 	Raw           types.Log
 }
 
+// NodeFrozenEvent is emitted when the Owner stops a node.
 type NodeFrozenEvent struct {
 	Node, Owner common.Address
 	Raw         types.Log
 }
 
+// AgreementProposedEvent is emitted when a requester proposes an agreement.
 type AgreementProposedEvent struct {
 	AgreementID         [32]byte
 	Requester, Provider common.Address
@@ -83,12 +89,16 @@ type AgreementDecisionEvent struct {
 	Raw         types.Log
 }
 
+// AgreementFulfilledEvent is emitted when the agreed number of reports is
+// confirmed.
 type AgreementFulfilledEvent struct {
 	AgreementID [32]byte
 	Confirmed   uint32
 	Raw         types.Log
 }
 
+// ReportAnchoredEvent is emitted when a provider writes a report's hash on-
+// chain.
 type ReportAnchoredEvent struct {
 	AgreementID, ReportID [32]byte
 	Provider              common.Address
@@ -97,6 +107,7 @@ type ReportAnchoredEvent struct {
 	Raw                   types.Log
 }
 
+// ReceiptConfirmedEvent is emitted when the requester confirms a report.
 type ReceiptConfirmedEvent struct {
 	AgreementID, ReportID [32]byte
 	Requester             common.Address
@@ -104,12 +115,16 @@ type ReceiptConfirmedEvent struct {
 	Raw                   types.Log
 }
 
+// ReportManuallyDisputedEvent is emitted when a requester's Officer disputes
+// a report.
 type ReportManuallyDisputedEvent struct {
 	AgreementID, ReportID common.Hash
 	Requester, Officer    common.Address
 	ReasonHash            common.Hash
 }
 
+// ReportDisputedEvent is emitted when the received content does not match
+// the anchored hash.
 type ReportDisputedEvent struct {
 	AgreementID, ReportID [32]byte
 	Requester             common.Address
@@ -117,6 +132,8 @@ type ReportDisputedEvent struct {
 	Raw                   types.Log
 }
 
+// AuditHeadAnchoredEvent is emitted when a node writes the head of its audit
+// log on-chain.
 type AuditHeadAnchoredEvent struct {
 	Node     common.Address
 	Index    uint64

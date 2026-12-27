@@ -1,3 +1,5 @@
+// Queues agreement writes and applies their result to the local row.
+
 package embassyfed
 
 import (

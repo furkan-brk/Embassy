@@ -1,3 +1,5 @@
+// Runs every scenario of the early Guild and Embassy experiment.
+
 package main
 
 import (

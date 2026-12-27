@@ -1,3 +1,4 @@
+// Heading of a detail page.
 import 'package:agent_tale_core/tokens/ui.dart';
 import 'package:agent_tale_core/widgets/app_icon_button.dart';
 import 'package:agent_tale_core/widgets/line_icon.dart';

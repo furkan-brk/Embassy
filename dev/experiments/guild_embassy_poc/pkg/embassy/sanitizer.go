@@ -1,3 +1,5 @@
+// Masks sensitive data before it leaves the company.
+
 package embassy
 
 import (

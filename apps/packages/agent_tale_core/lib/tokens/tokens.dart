@@ -1,3 +1,4 @@
+// Exports the design tokens.
 export 'app_theme.dart';
 export 'breakpoints.dart';
 export 'colors.dart';

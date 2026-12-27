@@ -1,3 +1,5 @@
+// Signed and encrypted envelope that carries a report to the partner node.
+
 package embassycrypto
 
 import (

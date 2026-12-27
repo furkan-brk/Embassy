@@ -1,3 +1,5 @@
+// Sends link writes through the node's own signer queue.
+
 package embassyjobs
 
 import (

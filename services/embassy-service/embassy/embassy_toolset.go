@@ -1,12 +1,15 @@
+// Toolsets backed by an organisation's own Embassy node.
+
 package embassy
 
 // embassy_toolset.go makes every registered McpBase ("elçilik" node) a
-// first-class ToolSet of Kind=="embassy" (E9 #13). The node already speaks MCP,
-// so execution is exactly the native_mcp path (callNativeMCP — same quota,
-// spend gate, credential and audit tail); what differs is ownership: the row is
-// created, updated and removed by the McpBase registration in mcpbase-service,
-// through the ToolSetSync bridge interface that *Service satisfies structurally
-// (mcpbase never imports this package; the monolith and embassysvc wire it).
+// first-class ToolSet of Kind=="embassy" (E9 #13). The node already speaks
+// MCP, so execution is exactly the native_mcp path (callNativeMCP — same
+// quota, spend gate, credential and audit tail); what differs is ownership:
+// the row is created, updated and removed by the McpBase registration in
+// mcpbase-service, through the ToolSetSync bridge interface that *Service
+// satisfies structurally (mcpbase never imports this package; embassysvc
+// wires it).
 //
 // ToolSet.CredentialEnc is the single source of truth for the node token.
 // McpBase.AuthTokenEnc is legacy: it is only read here as the migration source

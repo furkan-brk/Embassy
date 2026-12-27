@@ -1,3 +1,6 @@
+// Builds the outgoing HTTP request for a tool that came from an OpenAPI
+// operation.
+
 package openapi
 
 import (

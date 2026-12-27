@@ -1,3 +1,5 @@
+// Imports a remote MCP server as a toolset and re-reads its tools later.
+
 package embassy
 
 // mcp_import.go adds the second way a ToolSet can come into existence: wrapping

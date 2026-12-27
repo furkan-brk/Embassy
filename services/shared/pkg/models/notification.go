@@ -1,3 +1,5 @@
+// Notifications and their preferences.
+
 package models
 
 import (

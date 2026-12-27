@@ -1,3 +1,5 @@
+// Connector tokens.
+
 package models
 
 import "time"

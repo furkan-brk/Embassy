@@ -1,3 +1,5 @@
+// Announces new chain events inside the process.
+
 package chaintq
 
 import (

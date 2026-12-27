@@ -1,3 +1,5 @@
+// The gateway every cross-company request passes.
+
 package embassy
 
 import (

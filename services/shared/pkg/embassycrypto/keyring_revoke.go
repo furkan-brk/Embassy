@@ -1,3 +1,5 @@
+// Destroys an old key at once.
+
 package embassycrypto
 
 // Revoke destroys the private key held for version (if any) and remembers the

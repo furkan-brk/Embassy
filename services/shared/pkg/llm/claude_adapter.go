@@ -1,3 +1,5 @@
+// Lets any provider stand in for the Claude client.
+
 package llm
 
 import (

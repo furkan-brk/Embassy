@@ -1,3 +1,5 @@
+// Signs login nonces in tests.
+
 package testutil
 
 import (

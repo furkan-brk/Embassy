@@ -1,3 +1,6 @@
+// Sends agreement reports to the partner node and all others to the
+// platform.
+
 package embassy
 
 import (

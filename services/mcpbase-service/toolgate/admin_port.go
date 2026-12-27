@@ -1,3 +1,5 @@
+// Catalogue management behind embassyports.IMCPAdminService.
+
 package toolgate
 
 import (

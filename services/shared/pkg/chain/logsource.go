@@ -1,3 +1,5 @@
+// Reads contract logs up to the finalized block.
+
 package chain
 
 import (

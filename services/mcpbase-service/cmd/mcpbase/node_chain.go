@@ -1,3 +1,5 @@
+// Chain side of setup: sends the registration and waits until it is final.
+
 package main
 
 import (
@@ -65,6 +67,8 @@ func chainSetupFromEnv() (*chainSetup, error) {
 	return &chainSetup{rpcURL: rpcURL, registry: registry, chainID: chainID, reader: reader}, nil
 }
 
+// RegistryPort returns the Registry client, or nil when the chain is not
+// configured.
 func (c *chainSetup) RegistryPort() embassyports.IChainRegistry {
 	return chainpkg.RegistryPort{R: c.reader}
 }
@@ -88,6 +92,8 @@ type vaultRegistrar struct {
 	wizard func() *gateway.SetupWizard
 }
 
+// SubmitRegister signs the registration with the vault's wallet and sends
+// it.
 func (r *vaultRegistrar) SubmitRegister(ctx context.Context, in gateway.RegisterNodeTxInput) (gateway.RegisterNodeTxResult, error) {
 	v := r.vault()
 	if v == nil || !v.Unlocked() {

@@ -1,3 +1,6 @@
+// Reads the chain settings: contract addresses and RPC for the local chain
+// or Monad testnet.
+
 package main
 
 import (

@@ -1,3 +1,6 @@
+// Every typed message of the Embassy contracts: registration, Officers,
+// proposals and decisions.
+
 package eip712
 
 import (

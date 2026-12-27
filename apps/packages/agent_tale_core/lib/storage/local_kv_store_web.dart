@@ -1,3 +1,4 @@
+// Local store in the browser.
 import 'package:web/web.dart' as web;
 
 class LocalKvStore {

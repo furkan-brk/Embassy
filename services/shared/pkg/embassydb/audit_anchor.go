@@ -1,3 +1,5 @@
+// Writes the head of the audit log on-chain at intervals.
+
 package embassydb
 
 import (

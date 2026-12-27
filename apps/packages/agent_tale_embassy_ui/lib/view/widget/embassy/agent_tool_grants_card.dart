@@ -1,8 +1,8 @@
 // "Tools & authority" card — Card Editor's agent↔toolset grant surface. Lists
 // every toolset this wallet can already see (owned + published) with a toggle
 // that grants/revokes this specific agent's access to it; a grant can only
-// narrow a toolset's own tool list, never widen it (mcpbridge enforces the
-// same rule server-side — this UI mirrors it, it doesn't police it).
+// narrow a toolset's own tool list, never widen it (embassy-service enforces
+// the same rule server-side — this UI mirrors it, it doesn't police it).
 //
 // Self-contained (own loading/error/saving state) so it drops into any screen
 // that owns an agent id, matching the styling of the surrounding
@@ -60,9 +60,9 @@ class _AgentToolGrantsCardState extends State<AgentToolGrantsCard> {
     });
   }
 
-  /// A platform-default toolset (v3.85) is usable by every agent with no
-  /// grant row at all — see mcpbridge's authority.go resolver. An explicit
-  /// row (either direction) always wins over that implicit default.
+  /// A platform-default toolset (v3.85) is usable by every agent with no grant
+  /// row at all — see embassy-service's authority.go resolver. An explicit row
+  /// (either direction) always wins over that implicit default.
   bool _granted(ToolSetModel ts) => _grants[ts.slug]?.enabled ?? ts.isDefault;
 
   Future<void> _setGranted(ToolSetModel ts, bool on) async {

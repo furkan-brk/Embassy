@@ -1,3 +1,5 @@
+// Request log that hides wallets and tokens.
+
 package middleware
 
 import (

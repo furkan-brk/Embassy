@@ -1,3 +1,5 @@
+// Replaces the Google sign-in plugin with an empty one, so the panel never
+// contacts Google.
 import 'package:flutter_web_plugins/flutter_web_plugins.dart';
 
 /// The default web implementation downloads Google Identity at registration,

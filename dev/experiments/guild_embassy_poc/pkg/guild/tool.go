@@ -1,3 +1,5 @@
+// The tool interface.
+
 package guild
 
 import (

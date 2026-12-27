@@ -1,3 +1,5 @@
+// Test call from the panel, with personal data masked in the answer.
+
 package toolgate
 
 import (

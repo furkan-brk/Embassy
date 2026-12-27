@@ -1,3 +1,6 @@
+// Client for the EmbassyRegistry contract: register, update and rotate a
+// node.
+
 package chain
 
 import (

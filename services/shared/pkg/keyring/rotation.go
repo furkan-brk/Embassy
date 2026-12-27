@@ -1,3 +1,5 @@
+// Key rotation, with old keys kept in the same vault file.
+
 package keyring
 
 import (
@@ -66,6 +68,7 @@ func (v *Vault) retained(now time.Time) records {
 	return next
 }
 
+// EnsureArchive creates the key that protects archived reports, once.
 func (v *Vault) EnsureArchive() error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
@@ -90,6 +93,7 @@ func (v *Vault) EnsureArchive() error {
 	return err
 }
 
+// Archive seals body for local storage, or opens it when open is true.
 func (v *Vault) Archive(body, binding []byte, open bool) (out []byte, err error) {
 	err = v.withKey(archive, func(key []byte) error {
 		if open {
@@ -102,6 +106,8 @@ func (v *Vault) Archive(body, binding []byte, open bool) (out []byte, err error)
 	return
 }
 
+// Version returns the key version, and whether the last rotation was an
+// emergency.
 func (v *Vault) Version() (version uint32, emergency bool) {
 	v.mu.RLock()
 	defer v.mu.RUnlock()
@@ -111,6 +117,7 @@ func (v *Vault) Version() (version uint32, emergency bool) {
 	return 1, false
 }
 
+// RotateKeys replaces the encryption key and returns the new version.
 func (v *Vault) RotateKeys(ctx context.Context, reason embassyports.RotationReason) (int, error) {
 	version, _ := v.Version()
 	if reason != embassyports.RotationScheduled && reason != embassyports.RotationCompromised {

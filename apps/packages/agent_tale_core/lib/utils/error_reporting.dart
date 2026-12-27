@@ -1,3 +1,4 @@
+// Catches unhandled errors and keeps the recent ones.
 import 'package:agent_tale_core/utils/snack_bar_service.dart';
 import 'package:agent_tale_core/widgets/app_crash_screen.dart';
 import 'package:flutter/foundation.dart';

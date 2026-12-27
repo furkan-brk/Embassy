@@ -1,3 +1,5 @@
+// Ledger of credit changes.
+
 package models
 
 import "time"

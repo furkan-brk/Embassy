@@ -1,3 +1,5 @@
+// Personal API keys, stored as hashes.
+
 package models
 
 import "time"

@@ -1,3 +1,5 @@
+// The Python script that starts user code inside the sandbox.
+
 package foreignrunner
 
 // bootstrap.go holds the two constants that decide what actually runs inside a

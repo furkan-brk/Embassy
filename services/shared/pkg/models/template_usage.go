@@ -1,3 +1,5 @@
+// How often a workflow template is used.
+
 package models
 
 import "time"

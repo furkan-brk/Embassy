@@ -1,3 +1,5 @@
+// Blob store behind embassyports.IBlobStore.
+
 package embassyblob
 
 import (

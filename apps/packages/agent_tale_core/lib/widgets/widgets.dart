@@ -1,3 +1,4 @@
+// Exports the shared widgets.
 export 'agent_visual.dart';
 export 'app_buttons.dart';
 export 'app_chips.dart';

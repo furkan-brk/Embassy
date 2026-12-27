@@ -1,3 +1,5 @@
+// Refuses a request when the node's licence does not cover its module.
+
 package gateway
 
 import (

@@ -1,3 +1,6 @@
+// HTTP API of the stdio runner: start a session, call a tool, drop the
+// session.
+
 package stdiorunner
 
 // api.go is the runner's entire externally reachable surface: three routes,
@@ -21,6 +24,7 @@ type API struct {
 	mgr *Manager
 }
 
+// NewAPI returns the HTTP API of mgr.
 func NewAPI(mgr *Manager) *API { return &API{mgr: mgr} }
 
 // SessionRequest is the POST /internal/stdio/sessions payload.

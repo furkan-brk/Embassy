@@ -1,3 +1,5 @@
+// Toolsets.
+
 package models
 
 import (
@@ -41,21 +43,21 @@ func (e *EnabledToolsJSON) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// ToolSet is an external HTTP API "learned" by the MCP bridge and surfaced as a
-// Model Context Protocol toolset. One ToolSet maps to one upstream API (a base
-// URL + auth) and owns N ToolDef rows (one per operation).
-//
-// Ownership mirrors the Agent model: a ToolSet belongs to OwnerWallet, starts
-// private, and can be published to the store so other users add it to their
-// library. When a non-owner invokes a tool, the call goes out with the owner's
-// (encrypted) credential but the *spend* is charged to the caller on-chain
-// (see services/embassy/executor.go).
 // ToolSetKindEmbassyPeer marks a toolset the embassyjobs worker keeps in sync
 // with one Active outbound federation link: it fronts the remote node's tools
 // behind a generic call_remote_tool / get_remote_job pair. embassyjobs writes
 // the rows (it owns the links); embassy-service executes them.
 const ToolSetKindEmbassyPeer = "embassy_peer"
 
+// ToolSet is an external HTTP API "learned" by the MCP bridge and surfaced as a
+// Model Context Protocol toolset. One ToolSet maps to one upstream API (a base
+// URL + auth) and owns N ToolDef rows (one per operation).
+//
+// Ownership mirrors the Agent model: a ToolSet belongs to OwnerWallet,
+// starts private, and can be published to the store so other users add it to
+// their library. When a non-owner invokes a tool, the call goes out with the
+// owner's (encrypted) credential but the *spend* is charged to the caller
+// on-chain (see embassy-service/embassy/executor.go).
 type ToolSet struct {
 	ID          uint   `gorm:"primaryKey;autoIncrement" json:"id"`
 	Slug        string `gorm:"column:slug;uniqueIndex;size:80;not null" json:"slug"` // lower-kebab, /mcp/:slug
@@ -146,8 +148,9 @@ type ToolSet struct {
 	// through this toolset within the current UTC day / month (0 = unlimited).
 	// This is a per-toolset budget ceiling, distinct from the spend gate (which
 	// checks the *caller's* wallet balance): the quota is enforced BEFORE any
-	// spend so a saturated toolset is rejected without charging. Owner calls are
-	// free and never consume the budget. See services/embassy/quota.go.
+	// spend so a saturated toolset is rejected without charging. Owner calls
+	// are free and never consume the budget. See
+	// embassy-service/embassy/quota.go.
 	DailyCreditQuota   int64 `gorm:"column:daily_credit_quota;default:0" json:"daily_credit_quota"`
 	MonthlyCreditQuota int64 `gorm:"column:monthly_credit_quota;default:0" json:"monthly_credit_quota"`
 

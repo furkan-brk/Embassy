@@ -1,3 +1,6 @@
+// Hashes both organisations must compute alike: template, terms, scope,
+// report and audit entry.
+
 package canon
 
 import (

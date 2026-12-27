@@ -54,9 +54,9 @@ var (
 	ErrUnknownProvider = errors.New("embed: unknown provider")
 )
 
-// AdapterFunc builds an Embedder for a model id. Registered by the cmd layer
-// (lore-service / monolith) which is allowed to import aipipeline's Gemini
-// client. shared must not import aipipeline (import cycle), hence this hook.
+// AdapterFunc builds an Embedder for a model id. Registered by cmd/loresvc,
+// whose adapter calls aipipeline-service over HTTP. shared must not import
+// aipipeline, hence this hook.
 type AdapterFunc func(model string) (Embedder, error)
 
 var geminiAdapter AdapterFunc

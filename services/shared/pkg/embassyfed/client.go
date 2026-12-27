@@ -1,3 +1,5 @@
+// Sends signed messages to a partner node.
+
 package embassyfed
 
 import (
@@ -287,6 +289,7 @@ func (c *Client) LinkCapabilities(ctx context.Context, endpoint string, peer com
 	return out.Tools, nil
 }
 
+// FetchTerms asks a partner for the link terms behind hash.
 func (c *Client) FetchTerms(ctx context.Context, endpoint string, from, to common.Address, hash string) (json.RawMessage, error) {
 	path := "/peer/v1/links/" + from.Hex() + "/" + to.Hex() + "/scope"
 	resp, raw, err := c.doQuery(ctx, endpoint, path, "hash="+strings.TrimPrefix(hash, "0x"))

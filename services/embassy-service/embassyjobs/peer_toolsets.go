@@ -1,3 +1,6 @@
+// Mirrors active outgoing links into toolsets, so agents can call a
+// partner's tools.
+
 package embassyjobs
 
 // peer_toolsets.go mirrors every Active outbound federation link as a

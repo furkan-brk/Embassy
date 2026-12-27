@@ -1,3 +1,5 @@
+// Starts assignments on their cron schedule.
+
 package embassy
 
 import (

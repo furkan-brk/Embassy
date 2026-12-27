@@ -1,3 +1,4 @@
+// Package claude is a small client for the Anthropic Messages API.
 package claude
 
 import (

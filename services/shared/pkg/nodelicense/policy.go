@@ -1,3 +1,5 @@
+// Answers whether the licence covers a product or module now.
+
 package nodelicense
 
 import (
@@ -28,6 +30,7 @@ const (
 	EmbassyDelivery  = "em.delivery"
 )
 
+// Action is what a request wants to do with a module.
 type Action string
 
 const (
@@ -48,6 +51,7 @@ type Guard struct {
 	now  func() time.Time
 }
 
+// NewGuard returns a guard that reads the licence with load on every check.
 func NewGuard(load func() (License, error), now func() time.Time) *Guard {
 	if now == nil {
 		now = time.Now
@@ -86,6 +90,7 @@ func FromEnv(getenv func(string) string) *Guard {
 	}, nil)
 }
 
+// Check refuses action when the licence does not cover module now.
 func (g *Guard) Check(module string, action Action) error {
 	return g.check(module, action, "")
 }
@@ -147,6 +152,7 @@ func productModule(product string) string {
 	}
 }
 
+// CheckProduct is Check for the module a product cannot run without.
 func (g *Guard) CheckProduct(product string, action Action) error {
 	return g.Check(productModule(product), action)
 }

@@ -1,3 +1,6 @@
+// Wires the node service: registry reads through RPC, registry writes
+// through the chain-tq queue.
+
 package main
 
 import (

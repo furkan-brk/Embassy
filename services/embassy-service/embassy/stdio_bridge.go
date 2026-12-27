@@ -1,3 +1,6 @@
+// Client for the stdio runner, which starts command-line MCP servers in a
+// sandbox.
+
 package embassy
 
 // stdio_bridge.go is embassy-service's half of the stdio-MCP feature: a thin

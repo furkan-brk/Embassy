@@ -1,3 +1,6 @@
+// Client for the EmbassyAgreements contract: agreements, anchors, receipts
+// and disputes.
+
 package chain
 
 import (
@@ -336,6 +339,7 @@ func (c *EmbassyAgreementsClient) DisputeReport(ctx context.Context, agreementID
 	return c.write(ctx, "disputeReport", embassyGasDisputeReport, agreementID, reportID, computedHash)
 }
 
+// ManuallyDisputeReport records an Officer's dispute of a report on-chain.
 func (c *EmbassyAgreementsClient) ManuallyDisputeReport(ctx context.Context, agreementID, reportID, reasonHash [32]byte, auth OfficerAuth) (string, error) {
 	if err := auth.validate(); err != nil {
 		return "", err

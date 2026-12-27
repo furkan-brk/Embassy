@@ -1,3 +1,6 @@
+// This node's Registry record and gas balance: register, update, rotate key
+// and deregister.
+
 package embassyjobs
 
 import (

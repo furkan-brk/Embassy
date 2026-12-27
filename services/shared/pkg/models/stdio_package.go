@@ -1,3 +1,5 @@
+// Approved command-line MCP packages.
+
 package models
 
 import "time"

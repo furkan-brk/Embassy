@@ -1,3 +1,5 @@
+// Missions, Legend workflows, their versions, checkpoints and executions.
+
 package models
 
 import (
@@ -6,6 +8,7 @@ import (
 	"gorm.io/gorm"
 )
 
+// UserMission is a reusable prompt a user can run or schedule.
 type UserMission struct {
 	InstanceID       uint   `gorm:"not null;default:0" json:"instance_id,omitempty"`
 	InstanceRevision uint64 `gorm:"not null;default:0" json:"instance_revision,omitempty"`
@@ -47,6 +50,7 @@ func (m *UserMission) BeforeUpdate(tx *gorm.DB) error {
 	return nil
 }
 
+// UserLegendWorkflow is a Legend workflow with its graph.
 type UserLegendWorkflow struct {
 	ID         uint   `gorm:"primaryKey;autoIncrement" json:"-"`
 	UserWallet string `gorm:"column:user_wallet;not null;index;uniqueIndex:idx_user_workflow_client" json:"-"`

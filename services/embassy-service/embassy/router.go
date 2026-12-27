@@ -1,3 +1,5 @@
+// Registers the HTTP routes of the tool bridge.
+
 package embassy
 
 import (
@@ -11,8 +13,7 @@ import (
 )
 
 // RegisterRoutes mounts the toolset REST + MCP endpoints on an existing
-// router group structure. Shared between the monolith (PRIMARY mode) and the
-// standalone embassysvc so the surface can't drift.
+// router group structure.
 //
 //   - v1: the authenticated /api/v1 group (dbReady applied by caller's group)
 //   - root: the engine root for /mcp/:slug
@@ -69,8 +70,8 @@ func RegisterRoutes(v1 *gin.RouterGroup, root gin.IRouter, h *Handler, mh *MCPHa
 
 	// Agent → toolset grants (v3.67). Auth only: ownership is enforced in the
 	// service layer, so no admin gate here. The wildcard is ":id" to match
-	// agent-service's /agents/:id tree — gin panics on a name clash and both
-	// mount on the same engine in monolith mode.
+	// agent-service's /agents/:id tree — so the path reads the same in both
+	// services.
 	agents := v1.Group("/agents")
 	agents.GET("/:id/toolsets", authMW, h.ListAgentGrants)
 	agents.POST("/:id/toolsets", authMW, h.CreateAgentGrant)

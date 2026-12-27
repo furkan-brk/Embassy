@@ -20,6 +20,21 @@ Demo, katalogdan üretilen `embassy-two-node` profiliyle kalkar (`dev/deployment
 - **ollama**: yerel model. Hiçbir portu host'a açılmaz. Ollama varsayılan olarak araç çağrısını destekleyen `qwen2.5:1.5b` modelini indirir ve düğümün `EMBASSY_LLM_MODEL` takma adıyla sunar. `OLLAMA_PULL_MODEL` indirilecek modeli seçer.
 - **hardhat** (isteğe bağlı): yerel zincir.
 
+### Klasörde ne var
+
+| Dosya veya klasör | Görevi |
+| --- | --- |
+| `Dockerfile.node` | Düğüm imajı (program ve panel birlikte) |
+| `embassy.example.yaml`, `example.env`, `prod.example.env` | Örnek ayarlar |
+| `certs/` | Geliştirme sertifikaları |
+| `wms-sim/`, `retail-sim/` | Örnek kurum sistemleri: depo ve mağaza |
+| `demo-templates/` | Örnek rapor şablonları |
+| `local-ai/`, `docker-compose.local-ai.yml`, `smoke-local-ai.sh` | Yerel model ve denemesi |
+| `cloudflared/` | Düğümleri internete açan tünel örnekleri |
+| `demo-audit-tamper.sh` | Denetim kaydını bilerek bozar |
+| `testnet-check.sh`, `verify/` | Testnet ve MCP uyum denemeleri |
+| `l10n/` | Çeviri denetimi |
+
 ### Üçüncü düğüm (node-c)
 
 `embassy-node-c-prod`, modelsiz ve araçsız ikinci bir talep düğümüdür (Ege Market). Kendi veritabanı, tüneli ve eş portu (9445) vardır; A ile aynı sunucuda ayrı bir compose projesi olarak çalışır.

@@ -4,10 +4,10 @@
 // Those routes (cross-service calls like credit deduction, agent lookup)
 // carry no JWT/API-key auth of their own — they have always relied solely on
 // network isolation: microservice ports are meant to be reachable only from
-// the gateway/monolith over a private network, never from the public
-// internet. That assumption has no enforcement inside the Go code itself; a
-// misconfigured deployment (a port accidentally published, a proxy rule
-// change) would leave credit deduction/grant and agent data open to anyone.
+// core-service over a private network, never from the public internet. That
+// assumption has no enforcement inside the Go code itself; a misconfigured
+// deployment (a port accidentally published, a proxy rule change) would
+// leave credit deduction/grant and agent data open to anyone.
 //
 // InternalServiceAuth closes that gap with a shared-secret header, checked in
 // constant time, so a network-isolation failure alone is not enough to reach

@@ -1,3 +1,5 @@
+// Tool links between nodes, with policies, audit and rate buckets.
+
 package models
 
 import "time"

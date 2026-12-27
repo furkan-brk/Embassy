@@ -1,3 +1,5 @@
+// Trusts the wallet header only when the internal token is right.
+
 package middleware
 
 import (
@@ -7,17 +9,16 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// InternalAuth reads the X-Wallet-Address header injected by the API Gateway
-// (or, in the monolith, by JWTExtractor + the wallet-injection middleware)
+// InternalAuth reads the X-Wallet-Address header injected by core-service
 // after JWT validation.
 //
 // SECURITY (v3.12-P0-1): the X-Wallet-Address header is INTERNAL ONLY.
 // Trusting it is safe ONLY if every public-facing entry point strips inbound
 // values via middleware.StripInboundWalletHeader before any handler runs.
-// monolith/main.go and gateway/main.go both mount that strip middleware at
-// the top of the chain. Microservices binaries (cmd/agentsvc etc.) MUST NOT
-// be exposed to the public network — they trust the header from the
-// gateway, and they have no JWT verification of their own.
+// core-service (cmd/core) mounts that strip middleware at the top of the
+// chain. Microservices binaries (cmd/agentsvc etc.) MUST NOT be exposed to
+// the public network — they trust the header from core-service, and they
+// have no JWT verification of their own.
 //
 // If you add a new entry-point binary, mount StripInboundWalletHeader before
 // any auth middleware or you will reintroduce the auth-bypass.

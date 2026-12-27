@@ -1,3 +1,6 @@
+// Checks a JSON or CSV report against its template and lists every
+// violation.
+
 package llm
 
 import (

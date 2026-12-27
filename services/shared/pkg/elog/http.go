@@ -1,3 +1,5 @@
+// Gives every request an id and a trace id.
+
 package elog
 
 import (

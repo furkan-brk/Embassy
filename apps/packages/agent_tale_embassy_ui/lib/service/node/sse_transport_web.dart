@@ -1,3 +1,4 @@
+// Live event stream in the browser, with the session header.
 import 'dart:async';
 import 'dart:js_interop';
 

@@ -1,3 +1,5 @@
+// Dungeon Master page: asks the local model for a plan and a team of roles.
+
 package gateway
 
 import (

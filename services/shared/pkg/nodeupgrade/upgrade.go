@@ -1,3 +1,6 @@
+// Upgrades a node: pause, back up, migrate, check, and roll back on
+// failure.
+
 package nodeupgrade
 
 import (
@@ -31,6 +34,7 @@ type Driver interface {
 	Resume(context.Context, string) error
 }
 
+// Updater moves a node from one release to another.
 type Updater struct {
 	State
 	LicenseFile string
@@ -46,6 +50,7 @@ type checkpoint struct {
 const activeFile = "active-release"
 const recoveryFile = "recovery.json"
 
+// Active returns the release that is running.
 func (u Updater) Active() (string, error) {
 	raw, err := os.ReadFile(filepath.Join(u.Dir, activeFile))
 	if err != nil {
@@ -58,6 +63,7 @@ func (u Updater) Active() (string, error) {
 	return path, nil
 }
 
+// Run upgrades from previous to target, and goes back when a step fails.
 func (u Updater) Run(ctx context.Context, previous, target string) error {
 	if u.Dir == "" || u.LicenseFile == "" || u.Driver == nil || previous == target ||
 		!filepath.IsAbs(previous) || !filepath.IsAbs(target) {

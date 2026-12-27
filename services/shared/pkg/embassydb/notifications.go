@@ -1,3 +1,5 @@
+// Which notifications a wallet has read.
+
 package embassydb
 
 import (

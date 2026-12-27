@@ -1,3 +1,5 @@
+// Shared data types of the experiment.
+
 package models
 
 import "time"

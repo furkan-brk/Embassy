@@ -1,3 +1,5 @@
+// Pairing with another node: request, confirm, revoke and expire.
+
 package embassyfed
 
 import (

@@ -1,3 +1,5 @@
+// One log line per HTTP request.
+
 package elog
 
 import (

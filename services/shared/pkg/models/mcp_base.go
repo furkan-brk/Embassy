@@ -1,3 +1,5 @@
+// Registered MCP servers, assignments, reports and case runs.
+
 package models
 
 import "time"

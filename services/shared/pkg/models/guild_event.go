@@ -1,3 +1,5 @@
+// History of guild membership.
+
 package models
 
 import "time"

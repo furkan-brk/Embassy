@@ -1,3 +1,6 @@
+// Asks a model to draft a toolset from sample endpoints when there is no
+// OpenAPI spec.
+
 package embassy
 
 import (

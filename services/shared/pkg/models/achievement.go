@@ -1,3 +1,5 @@
+// Badges a wallet earned.
+
 package models
 
 import "time"

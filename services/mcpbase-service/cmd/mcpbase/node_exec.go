@@ -1,3 +1,5 @@
+// Connects the agent runner to the vault, the model and the agreements.
+
 package main
 
 import (
@@ -87,6 +89,7 @@ func (n *nodeAPI) bindSource() embassy.BindSource {
 	return nodeBindSource{fed: n.fed, gate: n.gate}
 }
 
+// BindContext returns what an agent needs to know about an agreement.
 func (s nodeBindSource) BindContext(ctx context.Context, agreementID string) (embassy.BindContext, error) {
 	v, err := s.fed.Agreement(ctx, agreementID)
 	if err != nil {
@@ -115,6 +118,7 @@ func (s nodeBindSource) BindContext(ctx context.Context, agreementID string) (em
 	}, nil
 }
 
+// ToolClass returns a tool's data class and whether agents may use it.
 func (s nodeBindSource) ToolClass(name string) (string, bool, bool) {
 	if s.gate == nil || s.gate.Catalog == nil {
 		return "", false, false

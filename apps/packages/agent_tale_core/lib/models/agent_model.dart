@@ -1,3 +1,4 @@
+// An agent as the API returns it.
 import 'dart:convert';
 import 'character_types.dart';
 

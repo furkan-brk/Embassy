@@ -1,3 +1,6 @@
+// The federation service: its dependencies, and the entry point for peer
+// messages.
+
 package embassyfed
 
 import (

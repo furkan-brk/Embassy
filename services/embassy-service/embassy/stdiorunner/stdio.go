@@ -1,3 +1,5 @@
+// JSON-RPC over the sandboxed process's stdin and stdout.
+
 package stdiorunner
 
 // stdio.go implements MCP's stdio transport: newline-delimited JSON-RPC 2.0

@@ -1,3 +1,5 @@
+// Toolsets that expose a Lore knowledge base as tools.
+
 package embassy
 
 import (

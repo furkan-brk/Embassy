@@ -1,3 +1,5 @@
+// Credit transactions shown to the user.
+
 package models
 
 import "time"

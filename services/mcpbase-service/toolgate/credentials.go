@@ -1,3 +1,5 @@
+// Encrypted credentials of the services behind the tools.
+
 package toolgate
 
 import (

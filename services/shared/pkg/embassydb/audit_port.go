@@ -1,3 +1,5 @@
+// Audit log behind the embassyports interface.
+
 package embassydb
 
 import (

@@ -1,3 +1,5 @@
+// HTTP handlers for the node's Registry record; operators only.
+
 package embassyjobs
 
 import (

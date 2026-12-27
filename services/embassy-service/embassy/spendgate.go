@@ -1,3 +1,6 @@
+// Picks how a call is paid for: local credits, on-chain credits, or refused
+// when neither works.
+
 package embassy
 
 import (

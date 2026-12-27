@@ -1,3 +1,4 @@
+// Message and next step for every error code of an Embassy node.
 import 'package:flutter/widgets.dart';
 
 import '../l10n/gen/app_localizations.dart';

@@ -1,3 +1,5 @@
+// Serves one toolset as an MCP server at /mcp/:slug.
+
 package embassy
 
 import (

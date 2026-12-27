@@ -1,3 +1,6 @@
+// Backs up and restores the node database and reports gaps in the audit
+// log.
+
 package embassydb
 
 import (

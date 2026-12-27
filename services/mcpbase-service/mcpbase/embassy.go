@@ -1,3 +1,5 @@
+// Node side of the platform: hands out assignments and accepts reports.
+
 package mcpbase
 
 import (

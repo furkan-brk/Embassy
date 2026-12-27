@@ -1,3 +1,5 @@
+// Gemini as a chat provider.
+
 package aiconfig
 
 import (

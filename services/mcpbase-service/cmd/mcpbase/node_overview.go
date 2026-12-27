@@ -1,3 +1,5 @@
+// Numbers on the panel's Overview page.
+
 package main
 
 import (

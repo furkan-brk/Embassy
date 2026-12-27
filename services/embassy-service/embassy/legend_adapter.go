@@ -1,3 +1,5 @@
+// Lets a Legend agent node list and call toolset tools.
+
 package embassy
 
 import (
@@ -14,9 +16,10 @@ import (
 // sees "<slug>__<tool>" and CallTool routes it back.
 const legendToolSeparator = "__"
 
-// LegendToolRunner exposes MCP toolsets to Legend agent nodes. It structurally
-// satisfies workspace.NodeToolRunner — workspace defines the interface and
-// never imports this package (bridge pattern; wired in cmd/monolith).
+// LegendToolRunner exposes MCP toolsets to Legend agent nodes. It
+// structurally satisfies workspace.NodeToolRunner — workspace defines the
+// interface and never imports this package (bridge pattern). It is the
+// in-process form; workspacesvc uses workspace.HTTPToolRunner instead.
 type LegendToolRunner struct {
 	svc  *Service
 	exec *Executor

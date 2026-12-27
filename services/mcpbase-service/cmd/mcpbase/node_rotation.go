@@ -1,3 +1,6 @@
+// Rotates or removes the node's keys and recovers a rotation that was
+// interrupted.
+
 package main
 
 import (
@@ -49,6 +52,7 @@ func (p *dashboardNodePort) checkGas(ctx context.Context, addr common.Address, l
 	return nil
 }
 
+// DeregisterNode removes the node from the Registry.
 func (p *dashboardNodePort) DeregisterNode(ctx context.Context, actor string, body map[string]any) (map[string]any, error) {
 	p.node.rotationMu.Lock()
 	defer p.node.rotationMu.Unlock()
@@ -74,6 +78,8 @@ func (p *dashboardNodePort) DeregisterNode(ctx context.Context, actor string, bo
 	return p.registryOutcome(ctx, actor, "NODE_DEREGISTER_SUBMITTED", hash, err)
 }
 
+// RotateNodeKey replaces the node's encryption key, on the Registry and in
+// the vault.
 func (p *dashboardNodePort) RotateNodeKey(ctx context.Context, actor string, body map[string]any) (map[string]any, error) {
 	emergency, ok := body["compromised"].(bool)
 	if !ok {

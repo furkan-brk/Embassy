@@ -1,3 +1,5 @@
+// Live events outside the browser: none.
+
 typedef InvalidationCallback = void Function(String namespace, int generation);
 typedef SigilStatusCallback = void Function(int agentId, String status);
 

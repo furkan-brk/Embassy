@@ -1,3 +1,5 @@
+// The runtimes on offer (Python, Langflow) and the image each one uses.
+
 package foreignrunner
 
 // runtimes.go holds what differs between the runtimes this runner can start: the

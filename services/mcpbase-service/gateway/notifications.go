@@ -1,3 +1,6 @@
+// Panel notifications, derived from the audit log, with a read state per
+// wallet.
+
 package gateway
 
 import (

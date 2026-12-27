@@ -1,3 +1,5 @@
+// All tables of Finter Tail.
+
 package models
 
 import (

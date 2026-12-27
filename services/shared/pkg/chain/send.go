@@ -1,3 +1,5 @@
+// Signs and sends transactions, one nonce at a time per wallet.
+
 package chain
 
 import (

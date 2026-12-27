@@ -1,3 +1,4 @@
+// Interface for sending HTTP requests.
 import 'dart:async';
 
 /// Base contract for HTTP transport dispatching across Agent Tale.

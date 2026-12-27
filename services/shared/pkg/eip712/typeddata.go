@@ -1,3 +1,5 @@
+// Typed data as the JSON a wallet shows and signs.
+
 package eip712
 
 import (

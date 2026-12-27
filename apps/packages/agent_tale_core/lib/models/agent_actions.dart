@@ -1,3 +1,4 @@
+// Which actions a viewer has on an agent: save, use, fork, edit.
 import 'agent_model.dart';
 
 /// Why "Use" is unavailable to the viewer.

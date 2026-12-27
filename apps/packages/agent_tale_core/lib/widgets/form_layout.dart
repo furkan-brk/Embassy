@@ -1,3 +1,4 @@
+// Building blocks of forms: section, row, action bar and steps.
 import 'package:agent_tale_core/tokens/ui.dart';
 import 'package:agent_tale_core/widgets/confirm_dialog.dart';
 import 'package:agent_tale_core/widgets/line_icon.dart';

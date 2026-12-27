@@ -1,3 +1,5 @@
+// Finds services on the allowed network ranges.
+
 package pathfinder
 
 // network.go sweeps the operator-configured CIDRs for open TCP ports and

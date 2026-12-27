@@ -1,3 +1,4 @@
+// Checks of tool arguments and tool scopes, without any UI.
 import 'dart:convert';
 
 import 'package:agent_tale_embassy_ui/model/embassy_models.dart';

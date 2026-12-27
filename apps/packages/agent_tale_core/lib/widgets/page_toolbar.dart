@@ -1,3 +1,4 @@
+// Row with search, filters and sorting.
 import 'package:agent_tale_core/tokens/ui.dart';
 import 'package:flutter/material.dart';
 

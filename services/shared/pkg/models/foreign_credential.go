@@ -1,3 +1,5 @@
+// Secrets for imported workflow nodes.
+
 package models
 
 import "time"

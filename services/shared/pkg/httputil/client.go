@@ -1,3 +1,5 @@
+// Package httputil is the HTTP client services use to call each other's
+// internal endpoints.
 package httputil
 
 import (

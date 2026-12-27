@@ -1,3 +1,5 @@
+// HTTP handlers that create, list, edit and test toolsets.
+
 package embassy
 
 import (
@@ -363,10 +365,9 @@ func (h *Handler) UpdateEnabledTools(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"status": "updated"})
 }
 
-// agentIDParam parses the agent id path param, replying 400 itself on failure.
-// The param is named ":id" to match agent-service's /agents/:id routes — gin
-// panics on two different wildcard names at the same tree position, and in
-// monolith mode both services mount under the same engine.
+// agentIDParam parses the agent id path param, replying 400 itself on
+// failure. The param is named ":id" to match agent-service's /agents/:id
+// routes — so the path reads the same in both services.
 func agentIDParam(c *gin.Context) (uint, bool) {
 	n, err := strconv.ParseUint(c.Param("id"), 10, 32)
 	if err != nil || n == 0 {

@@ -1,3 +1,6 @@
+// Reads what a server offers, from its OpenAPI document or its MCP tool
+// list.
+
 package mcpbase
 
 // introspect.go builds a ProjectProfile for one registered MCP base ("elçilik").
@@ -9,7 +12,7 @@ package mcpbase
 // the retired casebridge package).
 //
 // This file imports only leaf utilities (pkg/mcp, pkg/netguard,
-// services/embassy/openapi) — never the embassy service.
+// embassy-service/embassy/openapi) — never the bridge itself.
 
 import (
 	"context"

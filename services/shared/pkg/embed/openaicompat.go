@@ -1,3 +1,5 @@
+// Embedder for any OpenAI-compatible endpoint.
+
 package embed
 
 import (

@@ -1,3 +1,6 @@
+// Assignment, run and approval-decision actions, backed by the agent
+// runner.
+
 package gateway
 
 import (
@@ -248,6 +251,7 @@ func inboundView(r embassyfed.InboundReport) map[string]any {
 		"disputeTx": r.DisputeTx, "loreStatus": r.LoreStatus, "receivedAt": r.ReceivedAt}
 }
 
+// ListInbound lists the reports partners sent.
 func (p *embassyDeliveryPort) ListInbound(ctx context.Context) (map[string]any, error) {
 	if p.inbound == nil {
 		return nil, NewCatalogError(ErrCodeServiceUnavailable, "inbound delivery is not configured")
@@ -263,6 +267,7 @@ func (p *embassyDeliveryPort) ListInbound(ctx context.Context) (map[string]any, 
 	return map[string]any{"reports": out, "total": len(out)}, nil
 }
 
+// GetInbound returns one received report without its content.
 func (p *embassyDeliveryPort) GetInbound(ctx context.Context, reportID string) (map[string]any, error) {
 	if p.inbound == nil {
 		return nil, NewCatalogError(ErrCodeServiceUnavailable, "inbound delivery is not configured")
@@ -286,6 +291,7 @@ func (p *embassyDeliveryPort) GetInbound(ctx context.Context, reportID string) (
 	return view, nil
 }
 
+// DownloadInbound returns the original of a verified report.
 func (p *embassyDeliveryPort) DownloadInbound(ctx context.Context, actor, reportID string) (map[string]any, error) {
 	if p.inbound == nil {
 		return nil, NewCatalogError(ErrCodeServiceUnavailable, "inbound delivery is not configured")
@@ -295,6 +301,8 @@ func (p *embassyDeliveryPort) DownloadInbound(ctx context.Context, actor, report
 	})
 }
 
+// PreviewInbound returns a verified report's content for reading in the
+// panel.
 func (p *embassyDeliveryPort) PreviewInbound(ctx context.Context, actor, reportID string) (map[string]any, error) {
 	if p.inbound == nil {
 		return nil, NewCatalogError(ErrCodeServiceUnavailable, "inbound delivery is not configured")
@@ -321,6 +329,7 @@ func inboundContent(reportID string, read func() ([]byte, string, error)) (map[s
 	return map[string]any{"reportId": reportID, "format": format, "content": content}, nil
 }
 
+// AddInboundLore adds a verified report to the node's search index.
 func (p *embassyDeliveryPort) AddInboundLore(ctx context.Context, _, reportID string) (map[string]any, error) {
 	if p.inbound == nil {
 		return nil, NewCatalogError(ErrCodeServiceUnavailable, "inbound delivery is not configured")
@@ -337,6 +346,7 @@ func (p *embassyDeliveryPort) AddInboundLore(ctx context.Context, _, reportID st
 	return map[string]any{"reportId": reportID, "loreStatus": "InLore", "chunks": result.Chunks}, nil
 }
 
+// RemoveInboundLore removes a report from the search index.
 func (p *embassyDeliveryPort) RemoveInboundLore(ctx context.Context, _, reportID string) (map[string]any, error) {
 	if p.inbound == nil {
 		return nil, NewCatalogError(ErrCodeServiceUnavailable, "inbound delivery is not configured")
@@ -347,6 +357,7 @@ func (p *embassyDeliveryPort) RemoveInboundLore(ctx context.Context, _, reportID
 	return map[string]any{"reportId": reportID, "loreStatus": "Confirmed"}, nil
 }
 
+// SearchInboundLore searches the received reports.
 func (p *embassyDeliveryPort) SearchInboundLore(ctx context.Context, query string) (map[string]any, error) {
 	if p.inbound == nil {
 		return nil, NewCatalogError(ErrCodeServiceUnavailable, "inbound delivery is not configured")
@@ -361,6 +372,7 @@ func (p *embassyDeliveryPort) SearchInboundLore(ctx context.Context, query strin
 	return map[string]any{"chunks": chunks}, nil
 }
 
+// DisputeInbound raises an Officer's dispute on a received report.
 func (p *embassyDeliveryPort) DisputeInbound(ctx context.Context, actor, id string, body map[string]any) (map[string]any, error) {
 	service, ok := p.inbound.(interface {
 		ManualDispute(context.Context, string, string, string, int64, string) (map[string]any, error)

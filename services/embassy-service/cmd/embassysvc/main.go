@@ -1,3 +1,5 @@
+// Command embassysvc serves the MCP tool bridge: toolset management,
+// /mcp/:slug calls and health checks.
 package main
 
 import (
@@ -104,9 +106,7 @@ func main() {
 
 	exec := embassy.NewExecutor(svc, gate)
 	// E8: KindLore toolset dispatch, same HTTP-bridge treatment as the agent
-	// owner lookup above. Before this existed, a KindLore toolset always
-	// returned "lore bridge not available on this deployment" outside the
-	// monolith.
+	// owner lookup above.
 	exec.SetLoreBridge(embassy.NewHTTPLoreBridge(cfg.LoreServiceURL))
 	// E9 #A1: Kind "embassy_peer" toolsets submit federation jobs through the
 	// opt-in embassyjobs worker's internal API. Without that component the
@@ -126,9 +126,9 @@ func main() {
 	mcpBaseSvc := mcpbase.NewService(nil, localCaseModel{}, cfg.ToolsetEncryptionKey)
 	mcpBaseSvc.SetIntrospector(mcpbase.NewIntrospector(netguard.New(cfg.AllowedToolCIDRs)))
 	// E9 #13: McpBase rows are mirrored as Kind=="embassy" toolsets. Both
-	// services live in this binary, so the sync is in-process (same as the
-	// monolith); mcpbase.NewHTTPToolSetSync is the adapter for a deployment
-	// that hosts mcpbase without embassy-service.
+	// services live in this binary, so the sync is in-process;
+	// mcpbase.NewHTTPToolSetSync is the adapter for a deployment that hosts
+	// mcpbase without embassy-service.
 	mcpBaseSvc.SetToolSetSync(svc)
 	safego.Go("mcpbase-toolset-backfill", func() {
 		<-schemaReady

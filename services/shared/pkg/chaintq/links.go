@@ -1,3 +1,5 @@
+// Link writes: propose, accept, counter, grant and revoke.
+
 package chaintq
 
 import (

@@ -1,3 +1,5 @@
+// Messages with tools: definitions, tool-use blocks and results.
+
 package claude
 
 import (

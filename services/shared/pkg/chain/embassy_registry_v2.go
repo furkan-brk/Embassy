@@ -1,3 +1,5 @@
+// Owner, Officer and freeze calls of EmbassyRegistry v2.
+
 package chain
 
 import (

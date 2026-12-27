@@ -1,3 +1,5 @@
+// Looks for an OpenAPI document at the usual paths of a base URL.
+
 package embassy
 
 import (

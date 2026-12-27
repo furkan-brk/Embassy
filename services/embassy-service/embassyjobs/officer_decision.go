@@ -1,3 +1,5 @@
+// Checks that a job decision is signed by an active Officer.
+
 package embassyjobs
 
 import (
@@ -19,16 +21,20 @@ var ErrOfficerRequired = errors.New("embassyjobs: finalized recipient Officer si
 // Officer. Admins never approve or reject inbound jobs (ADR-K01 / K-14).
 var ErrAdminCannotApprove = errors.New("embassyjobs: admin or operator cannot decide inbound jobs")
 
+// OfficerReader reads Officers from the Registry's finalized state.
 type OfficerReader interface {
 	IsOfficerFinalized(context.Context, common.Address, common.Address) (bool, error)
 }
 
+// OfficerDecisions checks job decisions signed by an Officer of Recipient.
 type OfficerDecisions struct {
 	Registry  OfficerReader
 	Recipient common.Address
 	Domain    eip712.Domain
 }
 
+// OfficerDecisionRequest is the decision a panel sends. Without a signature
+// it asks for the message to sign.
 type OfficerDecisionRequest struct {
 	ReasonCode uint8  `json:"reason_code"`
 	Note       string `json:"note"`
@@ -36,6 +42,7 @@ type OfficerDecisionRequest struct {
 	Signature  string `json:"signature"`
 }
 
+// OfficerChallenge is the message an Officer has to sign.
 type OfficerChallenge struct {
 	Digest    string         `json:"digest"`
 	Deadline  int64          `json:"deadline"`
@@ -44,6 +51,7 @@ type OfficerChallenge struct {
 
 var jobDecisionType = eip712.JobDecisionType
 
+// IsOfficer reports whether actor is an Officer of this node on-chain.
 func (d *OfficerDecisions) IsOfficer(ctx context.Context, actor string) (bool, error) {
 	if d == nil || d.Registry == nil || d.Recipient == (common.Address{}) {
 		return false, ErrUnavailable

@@ -1,3 +1,6 @@
+// Wires report approval and delivery: reminders, the check before sending,
+// and alarms.
+
 package main
 
 import (
@@ -117,6 +120,7 @@ func (n *nodeAPI) agreementOpen(ctx context.Context, id string, now time.Time) b
 // guardFed adapts the federation for DeliveryGuard (nil-safe).
 type guardFed struct{ n *nodeAPI }
 
+// AnchorState returns where the report's on-chain anchor stands.
 func (g guardFed) AnchorState(ctx context.Context, agreementID, uid string) (string, string, error) {
 	if g.n.fed == nil {
 		return "", "", errFederationOff
@@ -124,6 +128,8 @@ func (g guardFed) AnchorState(ctx context.Context, agreementID, uid string) (str
 	return g.n.fed.AnchorState(ctx, agreementID, uid)
 }
 
+// CheckDeliveryAllowed refuses delivery when the agreement no longer allows
+// it.
 func (g guardFed) CheckDeliveryAllowed(ctx context.Context, agreementID string, now time.Time) error {
 	if g.n.fed == nil {
 		return errFederationOff
@@ -187,6 +193,7 @@ type runnerDecider struct {
 	n *nodeAPI
 }
 
+// DecisionRequest returns the message an Officer signs for a decision.
 func (d runnerDecider) DecisionRequest(ctx context.Context, uid, decision, reason string) (embassy.SigningRequest, error) {
 	fed := d.n.reportFed()
 	if fed == nil {
@@ -199,6 +206,7 @@ func (d runnerDecider) DecisionRequest(ctx context.Context, uid, decision, reaso
 	return sr, err
 }
 
+// Decide applies a signed decision to the report.
 func (d runnerDecider) Decide(ctx context.Context, uid string, dec embassy.Decision) (embassy.Report, error) {
 	fed := d.n.reportFed()
 	if fed == nil {

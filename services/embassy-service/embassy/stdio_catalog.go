@@ -1,3 +1,6 @@
+// Catalogue of approved MCP packages; only a pinned, approved package can
+// be started.
+
 package embassy
 
 // stdio_catalog.go is the security boundary of the "local command" feature.

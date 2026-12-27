@@ -1,3 +1,6 @@
+// Data bound to a ciphertext, so an envelope cannot be reused for another
+// job.
+
 package embassycrypto
 
 import (

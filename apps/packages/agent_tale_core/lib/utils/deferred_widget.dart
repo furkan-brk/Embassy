@@ -1,3 +1,4 @@
+// Loads a screen's code the first time it is opened.
 import 'package:agent_tale_core/tokens/motion/app_transitions.dart';
 import 'package:agent_tale_core/tokens/spacing.dart';
 import 'package:agent_tale_core/tokens/typography.dart';

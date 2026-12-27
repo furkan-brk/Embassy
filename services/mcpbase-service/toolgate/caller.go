@@ -1,3 +1,6 @@
+// Calls a tool for an agent run and records a hash of its arguments, never
+// the values.
+
 package toolgate
 
 import (

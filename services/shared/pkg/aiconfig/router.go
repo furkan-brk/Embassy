@@ -1,3 +1,5 @@
+// Registers the admin routes for model settings.
+
 package aiconfig
 
 import (

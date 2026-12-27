@@ -1,3 +1,4 @@
+// Splits a Dungeon Master answer into headings, lists, code and text.
 import 'package:flutter/foundation.dart';
 
 enum GmMarkdownNodeType {

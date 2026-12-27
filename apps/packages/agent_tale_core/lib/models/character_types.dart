@@ -1,3 +1,4 @@
+// Character types, rarities and subclasses with their names and colours.
 import 'dart:math';
 import 'package:flutter/material.dart';
 

@@ -1,3 +1,5 @@
+// Minimal MCP server for the services' own tool endpoints.
+
 package mcp
 
 import (

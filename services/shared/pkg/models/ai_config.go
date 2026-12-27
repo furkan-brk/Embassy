@@ -1,3 +1,5 @@
+// Model settings per slot.
+
 package models
 
 import "time"

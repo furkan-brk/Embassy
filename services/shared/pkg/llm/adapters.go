@@ -1,3 +1,5 @@
+// Lets a provider stand in for older one-method interfaces.
+
 package llm
 
 import "context"

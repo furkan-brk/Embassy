@@ -1,3 +1,5 @@
+// Names of the Temporal task queues.
+
 package temporalclient
 
 // Task queue names (ADR: GENEL_MIMARI B.3). Config carries the deployable

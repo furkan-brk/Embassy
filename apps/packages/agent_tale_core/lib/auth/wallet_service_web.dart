@@ -1,3 +1,4 @@
+// MetaMask in the browser: connect, sign and switch network.
 import 'dart:js_interop';
 
 import 'package:agent_tale_core/auth/wallet_errors.dart';

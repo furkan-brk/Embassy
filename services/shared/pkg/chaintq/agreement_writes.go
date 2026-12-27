@@ -1,3 +1,5 @@
+// Agreement writes: propose, decide, anchor a report, receipt and dispute.
+
 package chaintq
 
 import (

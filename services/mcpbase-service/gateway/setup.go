@@ -1,23 +1,18 @@
+// State of the first-run setup wizard, and the registration step.
+
 package gateway
 
 import (
 	"context"
-	"crypto/ecdsa"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
-	"math/big"
-	"net/http"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/agenttale/shared/pkg/atomicfs"
 	"github.com/agenttale/shared/pkg/embassyports"
 	"github.com/agenttale/shared/pkg/keyring"
 	"github.com/agenttale/shared/pkg/walletauth"
@@ -58,115 +53,6 @@ var (
 	)
 )
 
-// RegisterNodeDomain defines the EIP-712 domain for EmbassyRegistry v2
-// (Plan §5, §7, ADR-K01/K02).
-type RegisterNodeDomain struct {
-	ChainID           int64
-	VerifyingContract common.Address
-}
-
-// Separator computes the EIP-712 domain separator for EmbassyRegistry v2.
-func (d RegisterNodeDomain) Separator() [32]byte {
-	chainID := d.ChainID
-	if chainID <= 0 {
-		chainID = DefaultMonadChainID
-	}
-	buf := make([]byte, 0, 5*32)
-	buf = append(buf, eip712DomainTypeHash[:]...)
-	buf = append(buf, crypto.Keccak256([]byte(registryDomainName))...)
-	buf = append(buf, crypto.Keccak256([]byte(registryDomainVersion))...)
-	buf = append(buf, common.LeftPadBytes(big.NewInt(chainID).Bytes(), 32)...)
-	buf = append(buf, common.LeftPadBytes(d.VerifyingContract.Bytes(), 32)...)
-
-	var out [32]byte
-	copy(out[:], crypto.Keccak256(buf))
-	return out
-}
-
-// RegisterNodeTypedDigest computes the EIP-712 digest
-// keccak256("\x19\x01" ‖ domainSeparator ‖ structHash) for:
-//
-//	RegisterNode(address node,address owner,bytes32 encPubKey,uint256 nonce,uint256 deadline)
-func RegisterNodeTypedDigest(
-	domain RegisterNodeDomain,
-	nodeAddr, ownerAddr common.Address,
-	encPubKey [32]byte,
-	nonce, deadline uint64,
-) [32]byte {
-	sep := domain.Separator()
-
-	st := make([]byte, 0, 6*32)
-	st = append(st, registerNodeTypeHash[:]...)
-	st = append(st, common.LeftPadBytes(nodeAddr.Bytes(), 32)...)
-	st = append(st, common.LeftPadBytes(ownerAddr.Bytes(), 32)...)
-	st = append(st, encPubKey[:]...)
-	st = append(st, common.LeftPadBytes(new(big.Int).SetUint64(nonce).Bytes(), 32)...)
-	st = append(st, common.LeftPadBytes(new(big.Int).SetUint64(deadline).Bytes(), 32)...)
-	structHash := crypto.Keccak256(st)
-
-	msg := make([]byte, 0, 2+32+32)
-	msg = append(msg, 0x19, 0x01)
-	msg = append(msg, sep[:]...)
-	msg = append(msg, structHash...)
-
-	var out [32]byte
-	copy(out[:], crypto.Keccak256(msg))
-	return out
-}
-
-// SignRegisterNodeTypedData signs the RegisterNode EIP-712 digest with ownerPriv
-// and returns a 0x-prefixed 65-byte hex signature (v in [27, 28]).
-func SignRegisterNodeTypedData(
-	ownerPriv *ecdsa.PrivateKey,
-	domain RegisterNodeDomain,
-	nodeAddr, ownerAddr common.Address,
-	encPubKey [32]byte,
-	nonce, deadline uint64,
-) (string, error) {
-	digest := RegisterNodeTypedDigest(domain, nodeAddr, ownerAddr, encPubKey, nonce, deadline)
-	sig, err := crypto.Sign(digest[:], ownerPriv)
-	if err != nil {
-		return "", err
-	}
-	sig[64] += 27
-	return "0x" + hex.EncodeToString(sig), nil
-}
-
-// VerifyRegisterNodeOwnerSignature verifies that signatureHex was produced by
-// expectedOwner over the EIP-712 RegisterNode typed data (ADR-K01 §2).
-func VerifyRegisterNodeOwnerSignature(
-	domain RegisterNodeDomain,
-	nodeAddr, expectedOwner common.Address,
-	encPubKey [32]byte,
-	nonce, deadline uint64,
-	signatureHex string,
-) (bool, error) {
-	raw := strings.TrimPrefix(strings.TrimSpace(signatureHex), "0x")
-	raw = strings.TrimPrefix(raw, "0X")
-	sigBytes, err := hex.DecodeString(raw)
-	if err != nil || len(sigBytes) != 65 {
-		return false, walletauth.ErrInvalidSignature
-	}
-	v := sigBytes[64]
-	if v >= 27 {
-		v -= 27
-	}
-	if v > 1 {
-		return false, walletauth.ErrInvalidSignature
-	}
-	sigCopy := make([]byte, 65)
-	copy(sigCopy, sigBytes)
-	sigCopy[64] = v
-
-	digest := RegisterNodeTypedDigest(domain, nodeAddr, expectedOwner, encPubKey, nonce, deadline)
-	pub, err := crypto.SigToPub(digest[:], sigCopy)
-	if err != nil {
-		return false, err
-	}
-	recovered := crypto.PubkeyToAddress(*pub)
-	return strings.EqualFold(recovered.Hex(), expectedOwner.Hex()), nil
-}
-
 // RegisterNodeTxInput carries the parameters submitted to EmbassyRegistry v2's
 // register(encPubKey, blobEndpoint, displayName, owner, deadline, ownerSig).
 type RegisterNodeTxInput struct {
@@ -199,22 +85,6 @@ type ChainRegistrarFunc func(ctx context.Context, in RegisterNodeTxInput) (Regis
 // SubmitRegister calls f(ctx, in).
 func (f ChainRegistrarFunc) SubmitRegister(ctx context.Context, in RegisterNodeTxInput) (RegisterNodeTxResult, error) {
 	return f(ctx, in)
-}
-
-// setupDisk is the wizard's non-secret progress record (StateDir/setup.json).
-// Every key lives in the keyring vault (StateDir/keyring.vault, F-STO-05);
-// nothing in this file is secret.
-type setupDisk struct {
-	State        SetupState `json:"state"`
-	OperatorAddr string     `json:"operator_addr,omitempty"`
-	OwnerAddr    string     `json:"owner_addr,omitempty"`
-	X25519Pub    string     `json:"x25519_pub,omitempty"`
-	Ed25519Pub   string     `json:"ed25519_pub,omitempty"`
-	KeyVersion   uint32     `json:"key_version,omitempty"`
-	OwnerNonce   uint64     `json:"owner_nonce,omitempty"`
-	DisplayName  string     `json:"display_name,omitempty"`
-	BlobEndpoint string     `json:"blob_endpoint,omitempty"`
-	TxHash       string     `json:"tx_hash,omitempty"`
 }
 
 const (
@@ -431,81 +301,6 @@ func (w *SetupWizard) statusLocked() StatusResponse {
 	}
 }
 
-func decodePassphrase(rw http.ResponseWriter, r *http.Request) ([]byte, bool) {
-	if r.Method != http.MethodPost {
-		WriteCatalogError(rw, r, ErrCodeBadRequest)
-		return nil, false
-	}
-	var req struct {
-		Passphrase string `json:"passphrase"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		WriteCatalogError(rw, r, ErrCodeBadRequest)
-		return nil, false
-	}
-	if len(req.Passphrase) < MinVaultPassphraseLen {
-		WriteCatalogError(rw, r, ErrCodePassphraseTooShort)
-		return nil, false
-	}
-	return []byte(req.Passphrase), true
-}
-
-// writeVaultError maps a keyring error to the catalogue.
-func writeVaultError(rw http.ResponseWriter, r *http.Request, err error) {
-	switch {
-	case errors.Is(err, embassyports.ErrPassphraseIncorrect):
-		WriteCatalogError(rw, r, ErrCodePassphraseIncorrect)
-	case errors.Is(err, keyring.ErrPassphraseShort):
-		WriteCatalogError(rw, r, ErrCodePassphraseTooShort)
-	case errors.Is(err, embassyports.ErrSealed):
-		WriteCatalogError(rw, r, ErrCodeVaultLocked)
-	default:
-		WriteCatalogError(rw, r, ErrCodeInternal)
-	}
-}
-
-// HandleInit serves POST /setup/init (and /api/v1/setup/init).
-// Creates the keyring vault under the passphrase (every node key is generated
-// inside it, sealed with Argon2id → AES-256-GCM) or, when a vault already
-// exists from an interrupted setup, unlocks it. uninitialized → locked.
-func (w *SetupWizard) HandleInit(rw http.ResponseWriter, r *http.Request) {
-	pass, ok := decodePassphrase(rw, r)
-	if !ok {
-		return
-	}
-	defer clear(pass)
-
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if w.state == SetupStateRegistered {
-		WriteCatalogError(rw, r, ErrCodeSetupInvalidState)
-		return
-	}
-	if w.vault == nil {
-		WriteCatalogError(rw, r, ErrCodeConfigInvalid)
-		return
-	}
-	var err error
-	if w.vault.Exists() {
-		err = w.vault.UnsealNodeKey(r.Context(), pass)
-	} else {
-		err = w.vault.Create(r.Context(), pass)
-	}
-	if err != nil {
-		writeVaultError(rw, r, err)
-		return
-	}
-	if w.state == SetupStateUninitialized {
-		w.state = SetupStateLocked
-	}
-	if err := w.persistDiskLocked(); err != nil {
-		WriteCatalogError(rw, r, ErrCodeInternal)
-		return
-	}
-	writeJSON(rw, http.StatusOK, w.statusLocked())
-	w.afterUnlock(r.Context())
-}
-
 // afterUnlock starts the OnUnlock hook. Callers hold the wizard lock, so the
 // hook runs on its own goroutine and may call back into the wizard.
 func (w *SetupWizard) afterUnlock(ctx context.Context) {
@@ -539,192 +334,6 @@ func (w *SetupWizard) RegistrationState() (state SetupState, operator, owner, tx
 	return w.state, w.operatorAddr, w.ownerAddr, w.txHash
 }
 
-// HandleUnlock serves POST /setup/unlock: opens the existing vault after a
-// restart, in any state past uninitialized (a registered node included).
-// The vault is never unlocked from an environment variable in production
-// (ADR-K14); this endpoint is how an operator brings a node back.
-func (w *SetupWizard) HandleUnlock(rw http.ResponseWriter, r *http.Request) {
-	pass, ok := decodePassphrase(rw, r)
-	if !ok {
-		return
-	}
-	defer clear(pass)
-
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if w.vault == nil {
-		WriteCatalogError(rw, r, ErrCodeConfigInvalid)
-		return
-	}
-	if w.state == SetupStateUninitialized || !w.vault.Exists() {
-		WriteCatalogError(rw, r, ErrCodeSetupInvalidState)
-		return
-	}
-	if err := w.vault.UnsealNodeKey(r.Context(), pass); err != nil {
-		writeVaultError(rw, r, err)
-		return
-	}
-	if w.audit != nil {
-		w.audit.RecordAudit(r.Context(), AuditEvent{Timestamp: w.nowFunc().UTC().UnixMilli(),
-			EventType: AuditEventVaultUnlocked, Actor: w.operatorAddr})
-	}
-	writeJSON(rw, http.StatusOK, w.statusLocked())
-	w.afterUnlock(r.Context())
-}
-
-// HandleKeys serves POST /setup/keys (and /api/v1/setup/keys).
-// Publishes the public halves of the vault's keys (operator secp256k1 wallet,
-// X25519 envelope, Ed25519 peer signing) and moves locked → keys_ready.
-// Idempotent: the keys live in the vault, a repeat returns the same values.
-func (w *SetupWizard) HandleKeys(rw http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		WriteCatalogError(rw, r, ErrCodeBadRequest)
-		return
-	}
-
-	w.mu.Lock()
-	if w.state != SetupStateLocked && w.state != SetupStateKeysReady {
-		w.mu.Unlock()
-		WriteCatalogError(rw, r, ErrCodeSetupInvalidState)
-		return
-	}
-	if w.vault == nil || !w.vault.Unlocked() {
-		w.mu.Unlock()
-		WriteCatalogError(rw, r, ErrCodeVaultLocked)
-		return
-	}
-	opAddr, err := w.vault.Address()
-	if err != nil {
-		w.mu.Unlock()
-		writeVaultError(rw, r, err)
-		return
-	}
-	xPub, err := w.vault.PublicKey(embassyports.PurposeEnvelope)
-	if err != nil || len(xPub) != 32 {
-		w.mu.Unlock()
-		writeVaultError(rw, r, err)
-		return
-	}
-	edPub, err := w.vault.PublicKey(embassyports.PurposePeerSigning)
-	if err != nil {
-		w.mu.Unlock()
-		writeVaultError(rw, r, err)
-		return
-	}
-	copy(w.x25519PubBytes[:], xPub)
-	w.x25519PubHex = "0x" + hex.EncodeToString(xPub)
-	w.ed25519PubHex = "0x" + hex.EncodeToString(edPub)
-	w.operatorAddr = strings.ToLower(opAddr)
-	w.keyVersion = 1
-	w.state = SetupStateKeysReady
-	if err := w.persistDiskLocked(); err != nil {
-		w.mu.Unlock()
-		WriteCatalogError(rw, r, ErrCodeInternal)
-		return
-	}
-	status := w.statusLocked()
-	normOp := w.operatorAddr
-	ownAddr := w.ownerAddr
-	onIdentity := w.onIdentity
-	w.mu.Unlock()
-	if onIdentity != nil {
-		onIdentity(normOp, ownAddr)
-	}
-	writeJSON(rw, http.StatusOK, status)
-}
-
-// HandleOwnerTypedData serves GET /setup/owner-typed-data?owner=0x...&deadline=...
-// Only open in keys_ready (or registering retry) state. Returns the EIP-712
-// RegisterNode typed data structure and precomputed digest for the Owner wallet
-// to sign via eth_signTypedData_v4 (ADR-K01/K02, Plan §7, §8 F-GW-08).
-func (w *SetupWizard) HandleOwnerTypedData(rw http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		WriteCatalogError(rw, r, ErrCodeBadRequest)
-		return
-	}
-	ownerParam := walletauth.NormalizeWallet(r.URL.Query().Get("owner"))
-	if !walletauth.IsValidWalletAddress(ownerParam) {
-		WriteCatalogError(rw, r, ErrCodeBadRequest)
-		return
-	}
-
-	w.mu.Lock()
-	if w.state != SetupStateKeysReady && w.state != SetupStateRegistering {
-		w.mu.Unlock()
-		WriteCatalogError(rw, r, ErrCodeSetupInvalidState)
-		return
-	}
-	// ADR-K01 Rule 1: owner != operatorAddr.
-	if strings.EqualFold(ownerParam, w.operatorAddr) {
-		w.mu.Unlock()
-		WriteCatalogError(rw, r, ErrCodeBadRequest)
-		return
-	}
-
-	now := w.nowFunc().UTC()
-	deadline := uint64(now.Add(15 * time.Minute).Unix())
-	if dlRaw := strings.TrimSpace(r.URL.Query().Get("deadline")); dlRaw != "" {
-		parsedDL, err := strconv.ParseUint(dlRaw, 10, 64)
-		if err != nil || parsedDL <= uint64(now.Unix()) {
-			w.mu.Unlock()
-			WriteCatalogError(rw, r, ErrCodeBadRequest)
-			return
-		}
-		deadline = parsedDL
-	}
-
-	opAddr := common.HexToAddress(w.operatorAddr)
-	ownAddr := common.HexToAddress(ownerParam)
-	pubBytes := w.x25519PubBytes
-	pubHex := w.x25519PubHex
-	nonce := w.ownerNonce
-	dom := w.domain
-	nonceOf := w.nonceOf
-	w.mu.Unlock()
-	if nonceOf != nil {
-		n, err := nonceOf(r.Context(), opAddr)
-		if err != nil {
-			if code, ok := CatalogCodeForChainError(err); ok {
-				WriteCatalogError(rw, r, code)
-			} else {
-				WriteCatalogError(rw, r, ErrCodeRPCUnreachable)
-			}
-			return
-		}
-		nonce = n
-	}
-
-	digest := RegisterNodeTypedDigest(dom, opAddr, ownAddr, pubBytes, nonce, deadline)
-
-	payload := map[string]any{
-		"primaryType": "RegisterNode",
-		"domain": map[string]any{
-			"name":              registryDomainName,
-			"version":           registryDomainVersion,
-			"chainId":           dom.ChainID,
-			"verifyingContract": strings.ToLower(dom.VerifyingContract.Hex()),
-		},
-		"types": map[string]any{
-			"RegisterNode": []map[string]string{
-				{"name": "node", "type": "address"},
-				{"name": "owner", "type": "address"},
-				{"name": "encPubKey", "type": "bytes32"},
-				{"name": "nonce", "type": "uint256"},
-				{"name": "deadline", "type": "uint256"},
-			},
-		},
-		"message": map[string]any{
-			"node":      strings.ToLower(opAddr.Hex()),
-			"owner":     strings.ToLower(ownAddr.Hex()),
-			"encPubKey": pubHex,
-			"nonce":     nonce,
-			"deadline":  deadline,
-		},
-		"digest": "0x" + hex.EncodeToString(digest[:]),
-	}
-	writeJSON(rw, http.StatusOK, payload)
-}
-
 // RegisterSetupRequest is the JSON request body for POST /setup/register.
 type RegisterSetupRequest struct {
 	Owner        string `json:"owner"`
@@ -732,28 +341,6 @@ type RegisterSetupRequest struct {
 	BlobEndpoint string `json:"blobEndpoint"`
 	Deadline     uint64 `json:"deadline"`
 	OwnerSig     string `json:"ownerSig"`
-}
-
-// HandleRegister serves POST /setup/register (and /api/v1/setup/register).
-// Verifies the Owner's EIP-712 RegisterNode signature, submits the registry v2
-// transaction via ChainRegistrar, transitions keys_ready -> registering ->
-// registered (upon finalized NodeRegistered), and emits NODE_REGISTERED audit.
-func (w *SetupWizard) HandleRegister(rw http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		WriteCatalogError(rw, r, ErrCodeBadRequest)
-		return
-	}
-	var req RegisterSetupRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		WriteCatalogError(rw, r, ErrCodeBadRequest)
-		return
-	}
-	status, err := w.Register(r.Context(), req, w.requireChain)
-	if err != nil {
-		WriteCatalogError(rw, r, err.Code)
-		return
-	}
-	writeJSON(rw, http.StatusOK, status)
 }
 
 // Register uses the same onboarding state machine for both node API entry points.
@@ -913,87 +500,4 @@ func (w *SetupWizard) ConfirmFinalizedRegistration(ctx context.Context, txHash s
 			},
 		})
 	}
-}
-
-// HandleStatus serves GET /setup/status (and /api/v1/setup/status).
-func (w *SetupWizard) HandleStatus(rw http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		WriteCatalogError(rw, r, ErrCodeBadRequest)
-		return
-	}
-	writeJSON(rw, http.StatusOK, w.Status())
-}
-
-func (w *SetupWizard) setupFilePath() string {
-	if w.stateDir == "" {
-		return ""
-	}
-	return filepath.Join(w.stateDir, setupFileName)
-}
-
-func (w *SetupWizard) persistDiskLocked() error {
-	target := w.setupFilePath()
-	if target == "" {
-		return nil
-	}
-	raw, err := json.MarshalIndent(setupDisk{
-		State:        w.state,
-		OperatorAddr: w.operatorAddr,
-		OwnerAddr:    w.ownerAddr,
-		X25519Pub:    w.x25519PubHex,
-		Ed25519Pub:   w.ed25519PubHex,
-		KeyVersion:   w.keyVersion,
-		OwnerNonce:   w.ownerNonce,
-		DisplayName:  w.displayName,
-		BlobEndpoint: w.blobEndpoint,
-		TxHash:       w.txHash,
-	}, "", "  ")
-	if err != nil {
-		return err
-	}
-	return atomicfs.WriteFile(target, raw, 0o600)
-}
-
-// recoverFromDiskLocked restores progress from setup.json. A pre-vault
-// keyring.seal (whose secrets the old wizard never read back) is not
-// trusted: the node starts over at uninitialized with a log line.
-func (w *SetupWizard) recoverFromDiskLocked() error {
-	raw, err := os.ReadFile(w.setupFilePath())
-	if errors.Is(err, os.ErrNotExist) {
-		if _, lerr := os.Stat(filepath.Join(w.stateDir, legacySealedName)); lerr == nil {
-			log.Printf("embassy setup: ignoring legacy %s (pre-keyring format); run node setup again", legacySealedName)
-		}
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("setup: read %s: %w", setupFileName, err)
-	}
-	var rec setupDisk
-	if err := json.Unmarshal(raw, &rec); err != nil {
-		return fmt.Errorf("setup: %s is malformed: %w", setupFileName, err)
-	}
-	if rec.State != SetupStateUninitialized && rec.State != "" && !w.vault.Exists() {
-		return fmt.Errorf("setup: %s says %q but %s is missing", setupFileName, rec.State, vaultFileName)
-	}
-	if rec.State != "" {
-		w.state = rec.State
-	}
-	w.operatorAddr = rec.OperatorAddr
-	w.ownerAddr = rec.OwnerAddr
-	w.x25519PubHex = rec.X25519Pub
-	if pubRaw, err := hex.DecodeString(strings.TrimPrefix(rec.X25519Pub, "0x")); err == nil && len(pubRaw) == 32 {
-		copy(w.x25519PubBytes[:], pubRaw)
-	}
-	w.ed25519PubHex = rec.Ed25519Pub
-	w.keyVersion = rec.KeyVersion
-	w.ownerNonce = rec.OwnerNonce
-	w.displayName = rec.DisplayName
-	w.blobEndpoint = rec.BlobEndpoint
-	w.txHash = rec.TxHash
-	// A registration interrupted before its transaction was sent has nothing
-	// to wait for: resume at keys_ready so the owner can sign again.
-	if w.state == SetupStateRegistering && w.txHash == "" {
-		w.state = SetupStateKeysReady
-	}
-	return nil
 }

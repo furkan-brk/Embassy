@@ -1,3 +1,5 @@
+// Origin and versions of Lore records, and branch reports.
+
 package models
 
 import "time"

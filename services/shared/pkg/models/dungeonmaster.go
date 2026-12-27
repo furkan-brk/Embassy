@@ -1,3 +1,5 @@
+// Dungeon Master projects and sessions.
+
 package models
 
 import "time"

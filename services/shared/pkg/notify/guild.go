@@ -1,3 +1,5 @@
+// Notifications for guild chat mentions and digests.
+
 package notify
 
 // Guild chat hooks. The guild chat channel does not exist yet; these helpers

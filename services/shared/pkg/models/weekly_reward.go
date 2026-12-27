@@ -1,3 +1,5 @@
+// Weekly leaderboard rewards.
+
 package models
 
 import "time"

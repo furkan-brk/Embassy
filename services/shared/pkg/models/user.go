@@ -1,7 +1,10 @@
+// Users.
+
 package models
 
 import "time"
 
+// User is an account, with a wallet or an e-mail address.
 type User struct {
 	WalletAddress string `gorm:"primaryKey;column:wallet_address" json:"wallet_address"`
 	// Nonce is auth material: never serialized to clients (a leaked in-flight

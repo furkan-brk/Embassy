@@ -1,3 +1,5 @@
+// Which proxies may set the client address.
+
 package middleware
 
 import (

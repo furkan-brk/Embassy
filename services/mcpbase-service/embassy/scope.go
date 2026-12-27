@@ -1,3 +1,5 @@
+// Checks that a tool is on the assignment's allow-list.
+
 package embassy
 
 import (

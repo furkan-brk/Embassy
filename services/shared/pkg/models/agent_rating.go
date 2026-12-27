@@ -1,7 +1,10 @@
+// Ratings and "helpful" votes.
+
 package models
 
 import "time"
 
+// AgentRating is one wallet's rating of an agent.
 type AgentRating struct {
 	ID      uint   `gorm:"primaryKey;autoIncrement" json:"id"`
 	AgentID uint   `gorm:"column:agent_id;not null;index" json:"agent_id"`

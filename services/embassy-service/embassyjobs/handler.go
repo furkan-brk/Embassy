@@ -1,3 +1,5 @@
+// HTTP handlers for jobs, links and policies.
+
 package embassyjobs
 
 import (
