@@ -1299,6 +1299,13 @@ paths:
       responses:
         "200":
           description: Audit entry list
+  /api/v1/audit/view:
+    post:
+      operationId: audit_record_view
+      summary: Record one AUDIT_VIEWED event when a user opens the audit screen (FR-U1)
+      responses:
+        "200":
+          description: Audit view event recorded
   /api/v1/audit/verify:
     post:
       operationId: audit_verify

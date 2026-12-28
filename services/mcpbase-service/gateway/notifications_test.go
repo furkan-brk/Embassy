@@ -99,3 +99,45 @@ func TestNotificationEventsAreLive(t *testing.T) {
 		}
 	}
 }
+
+// FR-W5: in-panel notification preferences filter the notification feed live.
+func TestNotificationsRespectPanelSettings(t *testing.T) {
+	audit := NewMemoryAuditRecorder()
+	prefs := DefaultNotificationSettings()
+	dr := NewDashboardRouter(RouterConfig{
+		Audit:                audit,
+		NotificationSettings: func() NotificationSettings { return prefs },
+	})
+	add := func(event, actor string, refs map[string]string) {
+		audit.RecordAudit(context.Background(), AuditEvent{EventType: event, Actor: actor, PayloadRefs: refs})
+	}
+	add(AuditEventReportPending, "system", map[string]string{"report_uid": "r1"})
+	add(AuditEventApprovalReminder, "system", map[string]string{"report_uid": "r1", "waiting_hours": "24"})
+	add(AuditEventDeliveryDead, "outbox", map[string]string{"report_uid": "r2"})
+	add(AuditEventHealthAlert, "health_monitor", map[string]string{"component": "llm", "alarm_state": "firing"})
+
+	// All enabled -> officer sees all 4.
+	all := notifCall(t, dr, RoleOfficer, "0xoff", "GET", "/api/v1/notifications", 200)
+	if len(all.Notifications) != 4 || all.Unread != 4 {
+		t.Fatalf("all enabled = %+v", all)
+	}
+	// Disable approval reminders -> 3 left (REPORT_PENDING stays, APPROVAL_REMINDER hidden).
+	prefs.ApprovalReminders = false
+	noRem := notifCall(t, dr, RoleOfficer, "0xoff", "GET", "/api/v1/notifications", 200)
+	if len(noRem.Notifications) != 3 {
+		t.Fatalf("no reminders = %+v", noRem)
+	}
+	// Disable deliveries & health -> only REPORT_PENDING remains.
+	prefs.Deliveries = false
+	prefs.Health = false
+	onlyApp := notifCall(t, dr, RoleOfficer, "0xoff", "GET", "/api/v1/notifications", 200)
+	if len(onlyApp.Notifications) != 1 || onlyApp.Notifications[0].Event != AuditEventReportPending {
+		t.Fatalf("only approvals = %+v", onlyApp)
+	}
+	// Master switch off -> empty feed and 0 unread.
+	prefs.PanelEnabled = false
+	off := notifCall(t, dr, RoleOfficer, "0xoff", "GET", "/api/v1/notifications", 200)
+	if len(off.Notifications) != 0 || off.Unread != 0 {
+		t.Fatalf("panel disabled = %+v", off)
+	}
+}

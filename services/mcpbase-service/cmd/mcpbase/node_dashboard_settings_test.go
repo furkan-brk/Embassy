@@ -67,6 +67,7 @@ func TestDashboardSettingsLoadAfterRestart(t *testing.T) {
 
 // A node that saved its settings before v3.310 must still start.
 func TestDashboardSettingsIgnoreOldNotificationsSection(t *testing.T) {
+	// A node that saved its settings before v3.310 must still start.
 	dir := t.TempDir()
 	raw := `{"llm":{"model":"next"},"notifications":{"pushEnabled":false}}`
 	if err := os.WriteFile(filepath.Join(dir, settingsFile), []byte(raw), 0o600); err != nil {
@@ -75,6 +76,58 @@ func TestDashboardSettingsIgnoreOldNotificationsSection(t *testing.T) {
 	s, err := readDashboardSettings(dir)
 	if err != nil || s.LLM.Model == nil || *s.LLM.Model != "next" {
 		t.Fatalf("old settings file: %+v, %v", s, err)
+	}
+}
+
+// FR-W5: supported in-panel notification preferences save cleanly without
+// requiring a restart, report unsupported channels explicitly, and take effect live.
+func TestDashboardSettingsPanelNotifications(t *testing.T) {
+	dir := t.TempDir()
+	ctx := context.Background()
+	audit := gateway.NewMemoryAuditRecorder()
+	node := &nodeAPI{stateDir: dir, audit: audit}
+	port := &dashboardNodePort{node: node, config: embassy.Config{LLMProvider: "ollama", LLMModel: "phi-3.5-mini"}}
+
+	// Default settings enable panel notifications and list unsupported channels.
+	view, err := port.GetSettings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	notif := view["notifications"].(map[string]any)
+	if notif["panelEnabled"] != true || notif["approvalReminders"] != true {
+		t.Fatalf("default notifications = %+v", notif)
+	}
+	if !node.activeNotificationSettings().PanelEnabled {
+		t.Fatal("expected activeNotificationSettings PanelEnabled=true by default")
+	}
+
+	// Updating only notifications applies live (restartRequired=false).
+	got, err := port.UpdateSettings(ctx, "operator", map[string]any{
+		"notifications": map[string]any{
+			"panelEnabled":      true,
+			"approvals":         true,
+			"approvalReminders": false,
+			"deliveries":        false,
+			"agreements":        true,
+			"health":            true,
+		},
+	})
+	if err != nil {
+		t.Fatalf("update notifications: %v", err)
+	}
+	if got["restartRequired"] != false {
+		t.Fatalf("expected restartRequired=false for notification-only update, got %v", got["restartRequired"])
+	}
+	active := node.activeNotificationSettings()
+	if !active.PanelEnabled || active.ApprovalReminders || active.Deliveries || !active.Health {
+		t.Fatalf("active settings mismatch: %+v", active)
+	}
+
+	// Unsupported channel keys (e.g. emailEnabled) are rejected on write.
+	if _, err := port.UpdateSettings(ctx, "operator", map[string]any{
+		"notifications": map[string]any{"emailEnabled": true},
+	}); err == nil {
+		t.Fatal("unsupported channel key emailEnabled was accepted")
 	}
 }
 

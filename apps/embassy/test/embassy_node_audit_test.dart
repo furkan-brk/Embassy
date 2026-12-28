@@ -175,11 +175,30 @@ void main() {
         'valid': false,
         'checkedCount': 4,
         'firstBrokenIdx': 5,
+        'verificationScope': 'partial',
+        'verificationStatus': 'failed',
+        'partial': false,
         'chain': {
           'chain_head': '0x$_hash1',
           'anchor_idx': 4,
           'anchor_head': '0x$_hash5',
           'match': false,
+        },
+        'events': {
+          'status': 'mismatch',
+          'scope': 'finalized_projection',
+          'checked_count': 3,
+          'matched_count': 2,
+          'mismatch_count': 1,
+          'match': false,
+          'first_mismatch': {
+            'kind': 'missing_local_entry',
+            'chain_event': 'ReceiptConfirmed',
+            'block_number': 123,
+            'log_index': 0,
+            'tx_hash': '0xabc',
+            'detail': 'missing receipt confirmation',
+          },
         },
       });
       expect(broken.valid, isFalse);
@@ -187,6 +206,10 @@ void main() {
       expect(broken.firstBrokenIdx, 5);
       expect(broken.chain?.match, isFalse);
       expect(broken.chain?.anchorIdx, 4);
+      expect(broken.verificationScope, 'partial');
+      expect(broken.verificationStatus, 'failed');
+      expect(broken.events?.mismatchCount, 1);
+      expect(broken.firstMismatch?.chainEvent, 'ReceiptConfirmed');
     });
 
     test('NodeAuditExport produces valid signed JSONL lines', () {
@@ -265,7 +288,15 @@ void main() {
       await t.tap(filters);
       await _frames(t);
       expect(find.text('login'), findsOneWidget);
-      expect(result.requests, hasLength(1));
+      // One GET /api/v1/audit plus one explicit POST /api/v1/audit/view (FR-U1).
+      expect(
+        result.requests.where((r) => r.url.path == '/api/v1/audit'),
+        hasLength(1),
+      );
+      expect(
+        result.requests.where((r) => r.url.path == '/api/v1/audit/view'),
+        hasLength(1),
+      );
     });
 
     testWidgets(
@@ -708,7 +739,14 @@ void main() {
         find.text('The end must be on or after the start.'),
         findsOneWidget,
       );
-      expect(res.requests, hasLength(1));
+      expect(
+        res.requests.where((r) => r.url.path == '/api/v1/audit'),
+        hasLength(1),
+      );
+      expect(
+        res.requests.where((r) => r.url.path == '/api/v1/audit/view'),
+        hasLength(1),
+      );
       await t.tap(find.byTooltip('Start date · Choose date (UTC)'));
       await _frames(t);
       expect(find.byType(DatePickerDialog), findsOneWidget);
@@ -749,7 +787,14 @@ void main() {
       await _frames(t);
       await t.tap(find.text('Load more'));
       await _frames(t);
-      expect(res.requests, hasLength(2));
+      expect(
+        res.requests.where((r) => r.url.path == '/api/v1/audit'),
+        hasLength(2),
+      );
+      expect(
+        res.requests.where((r) => r.url.path == '/api/v1/audit/view'),
+        hasLength(1),
+      );
       expect(res.requests.last.url.queryParameters['after'], '50');
       expect(find.text('#50'), findsOneWidget);
       expect(find.text('#1'), findsNothing);
@@ -967,6 +1012,46 @@ void main() {
         (r) => r.url.path == '/api/v1/audit/export',
       );
       expect((jsonDecode(exportReq.body) as Map)['format'], 'jsonl');
+    });
+
+    testWidgets('FR-U4: partial verify and event mismatch banners render clearly',
+        (t) async {
+      await _pumpAudit(
+        t,
+        (r) async {
+          if (r.url.path == '/api/v1/audit') {
+            return _j({
+              'entries': [_entryJson(1, prevHash: _hashZero)],
+              'total': 1,
+              'integrity': 'hash_chained',
+            });
+          }
+          if (r.url.path == '/api/v1/audit/verify') {
+            return _j({
+              'valid': true,
+              'checkedCount': 1,
+              'verificationScope': 'partial',
+              'verificationStatus': 'partial',
+              'partial': true,
+              'partialReasons': ['rpc_unreachable'],
+              'chain': {'error': 'chain head could not be read'},
+              'events': {
+                'status': 'matched',
+                'scope': 'finalized_projection',
+                'checked_count': 2,
+                'matched_count': 2,
+                'mismatch_count': 0,
+                'match': true,
+              },
+            });
+          }
+          return _j({});
+        },
+      );
+      await t.tap(find.widgetWithText(PrimaryButton, 'Verify integrity'));
+      await _frames(t);
+      expect(find.textContaining('2/2 finalized events match'), findsOneWidget);
+      expect(find.textContaining('Partial verification (partial)'), findsOneWidget);
     });
 
     testWidgets('Officer-only session cannot trigger Verify or Export',

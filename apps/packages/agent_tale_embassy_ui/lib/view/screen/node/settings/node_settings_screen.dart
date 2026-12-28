@@ -144,6 +144,7 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
     switch (_section) {
       case SettingsSection.model:
       case SettingsSection.data:
+      case SettingsSection.notifications:
         final snapshot = _settings?.data;
         if (snapshot == null) {
           _loadSettings();
@@ -205,6 +206,7 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
     return switch (tab) {
       SettingsSection.model => l.embassySettingsSectionLlm,
       SettingsSection.data => l.embassySettingsSectionDataClass,
+      SettingsSection.notifications => l.settingsTabNotifications,
       SettingsSection.identity => l.embassySettingsIdentity,
       SettingsSection.roles => l.embassySettingsSectionOfficers,
     };
@@ -334,6 +336,8 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
                 health: _modelHealth,
                 onTest: () => d.test(scope.session.api, l),
               )
+            else if (_section == SettingsSection.notifications)
+              NotificationSettingsForm(draft: d, enabled: _canEdit)
             else
               NetworkSettingsForm(draft: d, enabled: _canEdit),
           ],

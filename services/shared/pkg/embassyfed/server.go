@@ -9,8 +9,11 @@ import (
 	"errors"
 	"io"
 	"log"
+	"math"
+	"net"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -28,24 +31,31 @@ type Registry interface {
 	FrozenFinalized(ctx context.Context, node common.Address) (bool, error)
 }
 
-// Server defaults (plan §6.4, NFR-P5).
+// Server defaults (plan §6.4, NFR-P5, NFR-X8).
 const (
-	DefaultRatePerSec    = 20
-	DefaultMaxConcurrent = 32
-	DefaultMaxBody       = 2 << 20 // 2 MiB (SDD §3.3)
-	registryCacheTTL     = time.Minute
+	DefaultRatePerSec        = 20
+	DefaultMaxConcurrent     = 32
+	DefaultMaxBody           = 2 << 20 // 2 MiB (SDD §3.3)
+	DefaultMaxAuthFailures   = 5
+	DefaultAuthFailureWindow = 10 * time.Minute
+	DefaultAuthBlockDuration = 15 * time.Minute
+	registryCacheTTL         = time.Minute
 )
 
 // ServerConfig wires the /peer/v1 server.
 type ServerConfig struct {
-	DB            *gorm.DB
-	Registry      Registry
-	API           embassyports.IPeerAPI
-	Self          common.Address
-	RatePerSec    int // per peer; burst = rate
-	MaxConcurrent int // bounded worker pool; a full pool answers 503
-	MaxBody       int64
-	Now           func() time.Time
+	DB                *gorm.DB
+	Registry          Registry
+	API               embassyports.IPeerAPI
+	Self              common.Address
+	RatePerSec        int           // per peer; burst = rate
+	MaxConcurrent     int           // bounded worker pool; a full pool answers 503
+	MaxBody           int64
+	MaxAuthFailures   int           // failed peer auth attempts before lockout (default 5, NFR-X8)
+	AuthFailureWindow time.Duration // sliding window for failed attempts (default 10m, NFR-X8)
+	AuthBlockDuration time.Duration // lockout duration after reaching limit (default 15m, NFR-X8)
+	OnAuthFailure     func(ctx context.Context, actor, code, reason string, blockedUntil time.Time)
+	Now               func() time.Time
 	// ScopeList answers GET /peer/v1/links/{from}/{to}/scope?hash=… (UC-19:
 	// the counterparty fetches the tool list behind an on-chain scope hash
 	// instead of typing it). It returns the list stored under hash for the
@@ -62,9 +72,15 @@ type Server struct {
 	cfg  ServerConfig
 	pool chan struct{}
 
-	mu      sync.Mutex
-	buckets map[common.Address]*bucket
-	reg     map[common.Address]regEntry
+	mu           sync.Mutex
+	buckets      map[common.Address]*bucket
+	reg          map[common.Address]regEntry
+	authFailures map[string]*authFailureState
+}
+
+type authFailureState struct {
+	attempts     []time.Time
+	blockedUntil time.Time
 }
 
 type bucket struct {
@@ -89,11 +105,21 @@ func NewServer(cfg ServerConfig) *Server {
 	if cfg.MaxBody <= 0 {
 		cfg.MaxBody = DefaultMaxBody
 	}
+	if cfg.MaxAuthFailures <= 0 {
+		cfg.MaxAuthFailures = DefaultMaxAuthFailures
+	}
+	if cfg.AuthFailureWindow <= 0 {
+		cfg.AuthFailureWindow = DefaultAuthFailureWindow
+	}
+	if cfg.AuthBlockDuration <= 0 {
+		cfg.AuthBlockDuration = DefaultAuthBlockDuration
+	}
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
 	return &Server{cfg: cfg, pool: make(chan struct{}, cfg.MaxConcurrent),
-		buckets: map[common.Address]*bucket{}, reg: map[common.Address]regEntry{}}
+		buckets: map[common.Address]*bucket{}, reg: map[common.Address]regEntry{},
+		authFailures: map[string]*authFailureState{}}
 }
 
 // Envelope is the POST /peer/v1/messages body.
@@ -109,6 +135,7 @@ const (
 	CodeStale       = "PEER_CLOCK_SKEW"
 	CodeReplay      = "PEER_REPLAY"
 	CodeUntrusted   = "PEER_UNTRUSTED"
+	CodePeerBlocked = "PEER_BLOCKED"
 	CodeRateLimited = "RATE_LIMITED"
 	CodeBusy        = "SERVICE_UNAVAILABLE"
 	CodeTooLarge    = "PAYLOAD_TOO_LARGE"
@@ -179,6 +206,97 @@ func (s *Server) registered(ctx context.Context, node common.Address, now time.T
 	return okNode, nil
 }
 
+func peerClientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(strings.TrimSpace(r.RemoteAddr))
+	if err == nil && host != "" {
+		return host
+	}
+	return strings.TrimSpace(r.RemoteAddr)
+}
+
+func peerLockKeys(claimedNode, clientIP string, verifiedNode *common.Address) []string {
+	var keys []string
+	if common.IsHexAddress(claimedNode) {
+		keys = append(keys, "peer:"+strings.ToLower(common.HexToAddress(claimedNode).Hex())+"|ip:"+clientIP)
+	} else {
+		keys = append(keys, "anon|ip:"+clientIP)
+	}
+	if verifiedNode != nil && *verifiedNode != (common.Address{}) {
+		keys = append(keys, "node:"+strings.ToLower(verifiedNode.Hex()))
+	}
+	return keys
+}
+
+func (s *Server) isAuthBlocked(keys []string, now time.Time) (bool, int, time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var maxUntil time.Time
+	for _, k := range keys {
+		st, ok := s.authFailures[k]
+		if !ok {
+			continue
+		}
+		if now.Before(st.blockedUntil) && st.blockedUntil.After(maxUntil) {
+			maxUntil = st.blockedUntil
+		}
+	}
+	if !maxUntil.IsZero() {
+		sec := int(math.Ceil(maxUntil.Sub(now).Seconds()))
+		if sec < 1 {
+			sec = 1
+		}
+		return true, sec, maxUntil
+	}
+	return false, 0, time.Time{}
+}
+
+func (s *Server) recordAuthFailure(ctx context.Context, actor, code, reason string, keys []string, now time.Time) (bool, int, time.Time) {
+	s.mu.Lock()
+	cutoff := now.Add(-s.cfg.AuthFailureWindow)
+	var blockedUntil time.Time
+	for _, k := range keys {
+		st, ok := s.authFailures[k]
+		if !ok {
+			st = &authFailureState{}
+			s.authFailures[k] = st
+		}
+		kept := st.attempts[:0]
+		for _, ts := range st.attempts {
+			if !ts.Before(cutoff) {
+				kept = append(kept, ts)
+			}
+		}
+		st.attempts = append(kept, now)
+		if len(st.attempts) >= s.cfg.MaxAuthFailures {
+			until := now.Add(s.cfg.AuthBlockDuration)
+			st.blockedUntil = until
+			if until.After(blockedUntil) {
+				blockedUntil = until
+			}
+		}
+	}
+	s.mu.Unlock()
+	if s.cfg.OnAuthFailure != nil {
+		s.cfg.OnAuthFailure(ctx, actor, code, reason, blockedUntil)
+	}
+	if !blockedUntil.IsZero() {
+		sec := int(math.Ceil(blockedUntil.Sub(now).Seconds()))
+		if sec < 1 {
+			sec = 1
+		}
+		return true, sec, blockedUntil
+	}
+	return false, 0, time.Time{}
+}
+
+func (s *Server) clearAuthFailures(keys []string) {
+	s.mu.Lock()
+	for _, k := range keys {
+		delete(s.authFailures, k)
+	}
+	s.mu.Unlock()
+}
+
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
 	if !strings.HasPrefix(path, "/peer/v1/") {
@@ -210,6 +328,19 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusServiceUnavailable, CodeBusy, "peer API is busy; retry later")
 		return
 	}
+	now := s.cfg.Now()
+	clientIP := peerClientIP(r)
+	claimedNode := strings.TrimSpace(r.Header.Get(HeaderNode))
+	var preCheckKeys []string
+	preCheckKeys = append(preCheckKeys, peerLockKeys(claimedNode, clientIP, nil)...)
+	if common.IsHexAddress(claimedNode) {
+		preCheckKeys = append(preCheckKeys, "node:"+strings.ToLower(common.HexToAddress(claimedNode).Hex()))
+	}
+	if blocked, retrySec, _ := s.isAuthBlocked(preCheckKeys, now); blocked {
+		w.Header().Set("Retry-After", strconv.Itoa(retrySec))
+		writeErr(w, http.StatusTooManyRequests, CodePeerBlocked, "peer temporarily blocked after repeated authentication failures")
+		return
+	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, s.cfg.MaxBody+1))
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, CodeBadRequest, "unreadable body")
@@ -219,16 +350,30 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusRequestEntityTooLarge, CodeTooLarge, "body too large")
 		return
 	}
-	now := s.cfg.Now()
+	actor := claimedNode
+	if actor == "" {
+		actor = clientIP
+	}
 	v, err := Verify(r.Method, path, r.Header.Get, body, now)
 	switch {
 	case errors.Is(err, ErrStale):
+		if blocked, retrySec, _ := s.recordAuthFailure(r.Context(), actor, CodeStale, err.Error(), peerLockKeys(claimedNode, clientIP, nil), now); blocked {
+			w.Header().Set("Retry-After", strconv.Itoa(retrySec))
+			writeErr(w, http.StatusTooManyRequests, CodePeerBlocked, "peer temporarily blocked after repeated authentication failures")
+			return
+		}
 		writeErr(w, http.StatusUnauthorized, CodeStale, err.Error())
 		return
 	case err != nil:
+		if blocked, retrySec, _ := s.recordAuthFailure(r.Context(), actor, CodeUnsigned, err.Error(), peerLockKeys(claimedNode, clientIP, nil), now); blocked {
+			w.Header().Set("Retry-After", strconv.Itoa(retrySec))
+			writeErr(w, http.StatusTooManyRequests, CodePeerBlocked, "peer temporarily blocked after repeated authentication failures")
+			return
+		}
 		writeErr(w, http.StatusUnauthorized, CodeUnsigned, err.Error())
 		return
 	}
+	verifiedKeys := peerLockKeys(claimedNode, clientIP, &v.Node)
 	if !s.allow(v.Node, now) {
 		w.Header().Set("Retry-After", "1")
 		writeErr(w, http.StatusTooManyRequests, CodeRateLimited, "peer rate limit exceeded")
@@ -241,17 +386,28 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !ok {
+		if blocked, retrySec, _ := s.recordAuthFailure(r.Context(), strings.ToLower(v.Node.Hex()), CodeUntrusted, "sender is not an active registered node", verifiedKeys, now); blocked {
+			w.Header().Set("Retry-After", strconv.Itoa(retrySec))
+			writeErr(w, http.StatusTooManyRequests, CodePeerBlocked, "peer temporarily blocked after repeated authentication failures")
+			return
+		}
 		writeErr(w, http.StatusForbidden, CodeUntrusted, "sender is not an active registered node")
 		return
 	}
 	if err := UseNonce(r.Context(), s.cfg.DB, v.Node.Hex(), v.Nonce, now); err != nil {
 		if errors.Is(err, ErrReplay) {
+			if blocked, retrySec, _ := s.recordAuthFailure(r.Context(), strings.ToLower(v.Node.Hex()), CodeReplay, "nonce already used", verifiedKeys, now); blocked {
+				w.Header().Set("Retry-After", strconv.Itoa(retrySec))
+				writeErr(w, http.StatusTooManyRequests, CodePeerBlocked, "peer temporarily blocked after repeated authentication failures")
+				return
+			}
 			writeErr(w, http.StatusConflict, CodeReplay, "nonce already used")
 			return
 		}
 		writeErr(w, http.StatusInternalServerError, CodeInternal, "nonce store failed")
 		return
 	}
+	s.clearAuthFailures(verifiedKeys)
 	switch {
 	case path == "/peer/v1/link-capabilities" && r.Method == http.MethodGet && s.cfg.LinkCatalog != nil:
 		tools, ok := s.cfg.LinkCatalog(r.Context(), v.Node)

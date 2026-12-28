@@ -487,7 +487,13 @@
   "embassyPolicyNodesUnavailable": "Ortaklar okunamadı. Adresi elle yazın.",
   "embassyPolicyToolsUnavailable": "Araçlar okunamadı. Adı elle yazın.",
   "embassyPolicyCount": "{count} kural",
-  "@embassyPolicyCount": {"placeholders": {"count": {"type": "int"}}},
+  "@embassyPolicyCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "embassyPolicySave": "Kuralı kaydet",
   "embassyPolicyDeleteTitle": "Kural silinsin mi?",
   "embassyPolicyDeleteBody": "{peer} · {tool} kuralı silinecek.",
@@ -1164,7 +1170,6 @@
   "finterConsentLinkInvalid": "Bu bağlantı çalışmıyor. Masa kartındaki QR'ı yeniden okut.",
   "finterConsentTextVersion": "Rıza metni sürümü {version}",
   "obsBackToLegend": "Tale'e dön",
-
   "widgetGalleryTitle": "Widget galerisi",
   "widgetGalleryDescription": "Sayfa düzenlerini, bölüm sekmelerini ve ekran durumlarını karşılaştır.",
   "widgetGalleryList": "Liste ve vitrin",
@@ -1194,7 +1199,6 @@
   "widgetGalleryResults": "Agent’lar",
   "widgetGallerySegmentExample": "Ayar seçici",
   "widgetGalleryFit": "Ekrana sığdır",
-
   "finterSetupProgress": "Kurulum durumu",
   "finterSetupFirstCampaign": "İlk kampanyayı onayla",
   "finterSetupFinished": "Kurulum tamamlandı",
@@ -3198,5 +3202,22 @@
   "embassyUiBooleanHint": "true / false",
   "embassyUiFingerprint": "SHA-256 · v{version}\n{fingerprint}",
   "embassyUiUtc": "{value} · UTC",
-  "embassyUiWebDescription": "Kurumunuzun Embassy düğümünü, anlaşmalarını, araçlarını, işlerini, raporlarını ve denetim kaydını yönetin."
+  "embassyUiWebDescription": "Kurumunuzun Embassy düğümünü, anlaşmalarını, araçlarını, işlerini, raporlarını ve denetim kaydını yönetin.",
+  "embassyAuditEventsMatched": "Zincir olayları karşılaştırıldı: kesinleşmiş {checked} olayın {matched} tanesi yerel denetim günlüğüyle eşleşiyor.",
+  "embassyAuditEventsMismatch": "Zincir olayı uyuşmazlığı ({event}): {detail}",
+  "embassyAuditEventsPartial": "Olay bazlı karşılaştırma kısmi: {reason}",
+  "embassyAuditVerifyPartial": "Kısmi doğrulama ({scope}): bazı zincir kanıtlarına ulaşılamadı.",
+  "embassySettingsNotifPanelLabel": "Panel zil bildirimleri",
+  "embassySettingsNotifPanelDesc": "Düğüm bildirimlerini paneldeki zilde göster. Değişiklikler yeniden başlatma olmadan anında uygulanır.",
+  "embassySettingsNotifApprovalsLabel": "Onay istekleri",
+  "embassySettingsNotifApprovalsDesc": "İşlem bekleyen raporlar, gelen işler, anlaşma önerileri, eşleşme istekleri ve araç bağlantıları.",
+  "embassySettingsNotifRemindersLabel": "Onay hatırlatmaları",
+  "embassySettingsNotifRemindersDesc": "Bekleyen rapor onayları için 24 ve 72 saatlik hatırlatmalar.",
+  "embassySettingsNotifDeliveriesLabel": "Çalıştırma ve teslimatlar",
+  "embassySettingsNotifDeliveriesDesc": "Başarısız çalıştırmalar, engellenen veya düşen teslimatlar ve gelen raporlar.",
+  "embassySettingsNotifAgreementsLabel": "Anlaşmalar, eşler ve bağlantılar",
+  "embassySettingsNotifAgreementsDesc": "Anlaşma, güvenilir eş, araç bağlantısı ve uzak iş durum güncellemeleri.",
+  "embassySettingsNotifHealthLabel": "Sağlık ve bütünlük uyarıları",
+  "embassySettingsNotifHealthDesc": "Bileşen kesintileri ve denetim bütünlüğü uyarıları.",
+  "embassySettingsNotifScopeNote": "Bu sürümde yalnızca panel içi bildirimler desteklenir. E-posta, Slack, webhook ve mobil anlık bildirim kanalları kapsam dışıdır."
 }

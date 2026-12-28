@@ -14,6 +14,7 @@ service:
   - PROJECT_NAME=${EMBASSY_B_NAME:-Kuzey Logistics}
   - UPSTREAM_BASE_URL=http://wms-sim:8080
   - SPEC_URL=http://wms-sim:8080/openapi.json
+  - ALLOWED_TOOL_CIDRS=${EMBASSY_B_ALLOWED_TOOL_CIDRS:-}
   - PORT=8090
   - MCP_TOKEN=${EMBASSY_B_MCP_TOKEN:-dev-mcp-token-b}
   - MCP_ADMIN_TOKEN=${EMBASSY_B_ADMIN_TOKEN:-}

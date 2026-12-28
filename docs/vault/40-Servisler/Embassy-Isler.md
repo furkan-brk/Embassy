@@ -218,3 +218,9 @@ Kurum düğümü (`mcpbase`) link, grant ve uzak işi platforma gerek kalmadan k
 [[MCPBase-Binary]] düğümündeki `NodeEngine` iş durumunu yerel satır ve zincir kuyruğundan sürdürür. Giden işler oturum cüzdanına göre süzülür. `before` önceki sayfanın `next_before` değeridir. İptal, zincirde kabulden önce mümkündür. Gelen işte eşleşen ret önceliklidir. Diğerlerinde alıcı Officer imzası gerekir. Düğüm açılışında eski `auto` kuralları `approve` olur.
 
 Platformdaki Temporal iş akışları, Rust istemcisi ve uzak araç çağrıları için korunur. [Bağımlılık incelemesi](../../mimari/embassy/genel/TEK_PANEL_BAGIMLILIKLARI.md) iki API’nin veri sınırını açıklar.
+
+
+## Savunma Güncellemesi (27 Aralık 2026)
+
+- **FR-F5 (zorunlu Officer onayı):** `services/mcpbase-service/cmd/mcpbase/node_jobs.go:203` başlangıçta legacy `auto` politika modunu `approve` değerine çevirir; reddedilmeyen her gelen iş Officer EIP-712 imzası bekler.
+- **Doğrulama:** `embassyjobs` ve `jobwf` Go testleri geçti (`docs/mimari/embassy/savunma/logs/go_embassyjobs.log`).

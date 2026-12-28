@@ -299,6 +299,118 @@ class NetworkSettingsForm extends StatelessWidget {
   }
 }
 
+class NotificationSettingsForm extends StatelessWidget {
+  const NotificationSettingsForm({
+    super.key,
+    required this.draft,
+    required this.enabled,
+  });
+  final NodeSettingsDraft draft;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final d = draft;
+    final editable = enabled && !d.busy;
+    final n = d.notifications;
+    void set(NodeNotificationSettings next) {
+      d.notifications = next;
+      d.changed();
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        NodeSettingGroup(
+          children: [
+            NodeSettingRow(
+              label: l.embassySettingsNotifPanelLabel,
+              description: l.embassySettingsNotifPanelDesc,
+              inline: true,
+              control: ToggleSwitch(
+                key: const ValueKey('settings-notif-panel'),
+                value: n.panelEnabled,
+                semanticLabel: l.embassySettingsNotifPanelLabel,
+                onChanged: editable
+                    ? (v) => set(n.copyWith(panelEnabled: v))
+                    : null,
+              ),
+            ),
+            NodeSettingRow(
+              label: l.embassySettingsNotifApprovalsLabel,
+              description: l.embassySettingsNotifApprovalsDesc,
+              inline: true,
+              control: ToggleSwitch(
+                key: const ValueKey('settings-notif-approvals'),
+                value: n.approvals,
+                semanticLabel: l.embassySettingsNotifApprovalsLabel,
+                onChanged: editable && n.panelEnabled
+                    ? (v) => set(n.copyWith(approvals: v))
+                    : null,
+              ),
+            ),
+            NodeSettingRow(
+              label: l.embassySettingsNotifRemindersLabel,
+              description: l.embassySettingsNotifRemindersDesc,
+              inline: true,
+              control: ToggleSwitch(
+                key: const ValueKey('settings-notif-reminders'),
+                value: n.approvalReminders,
+                semanticLabel: l.embassySettingsNotifRemindersLabel,
+                onChanged: editable && n.panelEnabled && n.approvals
+                    ? (v) => set(n.copyWith(approvalReminders: v))
+                    : null,
+              ),
+            ),
+            NodeSettingRow(
+              label: l.embassySettingsNotifDeliveriesLabel,
+              description: l.embassySettingsNotifDeliveriesDesc,
+              inline: true,
+              control: ToggleSwitch(
+                key: const ValueKey('settings-notif-deliveries'),
+                value: n.deliveries,
+                semanticLabel: l.embassySettingsNotifDeliveriesLabel,
+                onChanged: editable && n.panelEnabled
+                    ? (v) => set(n.copyWith(deliveries: v))
+                    : null,
+              ),
+            ),
+            NodeSettingRow(
+              label: l.embassySettingsNotifAgreementsLabel,
+              description: l.embassySettingsNotifAgreementsDesc,
+              inline: true,
+              control: ToggleSwitch(
+                key: const ValueKey('settings-notif-agreements'),
+                value: n.agreements,
+                semanticLabel: l.embassySettingsNotifAgreementsLabel,
+                onChanged: editable && n.panelEnabled
+                    ? (v) => set(n.copyWith(agreements: v))
+                    : null,
+              ),
+            ),
+            NodeSettingRow(
+              label: l.embassySettingsNotifHealthLabel,
+              description: l.embassySettingsNotifHealthDesc,
+              inline: true,
+              control: ToggleSwitch(
+                key: const ValueKey('settings-notif-health'),
+                value: n.health,
+                semanticLabel: l.embassySettingsNotifHealthLabel,
+                onChanged: editable && n.panelEnabled
+                    ? (v) => set(n.copyWith(health: v))
+                    : null,
+              ),
+            ),
+          ],
+        ),
+        const Gap(AppSpacing.x16),
+        NodeSettingNote(l.embassySettingsNotifScopeNote),
+      ],
+    );
+  }
+}
+
 String nodeOnOff(BuildContext context, bool on) => on
     ? context.l10n.embassySettingsEmailEnabled
     : context.l10n.embassySettingsEmailDisabled;

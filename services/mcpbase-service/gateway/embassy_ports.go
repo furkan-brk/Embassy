@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/agenttale/mcpbase-service/embassy"
+	"github.com/agenttale/shared/pkg/embassydb"
 	"github.com/agenttale/shared/pkg/embassyfed"
 	"github.com/agenttale/shared/pkg/embassyports"
 	"github.com/agenttale/shared/pkg/models"
@@ -605,8 +606,11 @@ func reqIdx(req map[string]any, k string) (int64, error) {
 var errNoAuditLog = NewCatalogError(ErrCodeServiceUnavailable,
 	"no hash-chained audit log on this node (set EMBASSY_DB_DSN)")
 
-// VerifyIntegrity recomputes the chain over [from, to] (entry indexes) and,
-// with a chain configured, compares the newest anchor with the chain head.
+// VerifyIntegrity recomputes the chain over [from, to] (entry indexes),
+// compares the newest anchor with the finalized on-chain audit head, and
+// cross-checks local audit entries against finalized on-chain events (FR-U4).
+// Existing top-level keys (valid, checkedCount, firstBrokenIdx, chain) are
+// preserved for backwards compatibility.
 func (p *recorderAuditPort) VerifyIntegrity(ctx context.Context, actor string, req map[string]any) (map[string]any, error) {
 	if p.integrity == nil {
 		return nil, errNoAuditLog
@@ -625,20 +629,108 @@ func (p *recorderAuditPort) VerifyIntegrity(ctx context.Context, actor string, r
 	}
 	out := map[string]any{"valid": res.Valid, "checkedCount": res.CheckedCount, "firstBrokenIdx": res.FirstBrokenIdx}
 	valid := res.Valid
+	var partialReasons []string
+	if from > 1 || to > 0 {
+		partialReasons = append(partialReasons, "subrange_only")
+	}
+
+	chainConfigured := false
 	if chk, match, ok, err := p.integrity.ChainCheck(ctx); err != nil {
+		chainConfigured = true
 		out["chain"] = map[string]any{"error": "chain head could not be read"}
+		partialReasons = append(partialReasons, "rpc_unreachable")
 		log.Printf("[audit] chain check failed: %v", err)
 	} else if ok {
+		chainConfigured = true
 		out["chain"] = chk
 		valid = valid && match
+		if cc, isCC := chk.(embassydb.ChainCheck); isCC && cc.NotAnchored {
+			partialReasons = append(partialReasons, "audit_head_not_anchored")
+		} else if cc, isCC := chk.(*embassydb.ChainCheck); isCC && cc != nil && cc.NotAnchored {
+			partialReasons = append(partialReasons, "audit_head_not_anchored")
+		}
+	} else {
+		partialReasons = append(partialReasons, "chain_not_configured")
 	}
+
+	eventsConfigured := false
+	var firstMismatch *embassydb.EventMismatch
+	if ecc, ok := p.integrity.(AuditEventCrossChecker); ok {
+		evRes, configured, evErr := ecc.EventCrossCheck(ctx)
+		if evErr != nil {
+			eventsConfigured = true
+			out["events"] = map[string]any{
+				"status": "unavailable",
+				"scope":  "error",
+				"match":  false,
+				"reason": "on-chain event cross-check could not be run",
+			}
+			partialReasons = append(partialReasons, "event_crosscheck_unavailable")
+			log.Printf("[audit] event cross-check failed: %v", evErr)
+		} else if configured {
+			eventsConfigured = true
+			out["events"] = evRes
+			if !evRes.Match {
+				valid = false
+				if evRes.FirstMismatch != nil {
+					firstMismatch = evRes.FirstMismatch
+					out["firstMismatch"] = evRes.FirstMismatch
+				}
+			}
+			if evRes.Status == "partial" {
+				partialReasons = append(partialReasons, "no_finalized_event_projection")
+			}
+		} else {
+			out["events"] = embassydb.EventCrossCheck{
+				Status: "partial",
+				Scope:  "unconfigured",
+				Match:  true,
+				Reason: "chain is not configured on this node",
+			}
+		}
+	}
+
+	scope := "full"
+	switch {
+	case !chainConfigured && !eventsConfigured:
+		scope = "local_only"
+	case len(partialReasons) > 0:
+		scope = "partial"
+	}
+	status := "verified"
+	partial := false
+	if !valid {
+		status = "failed"
+	} else if len(partialReasons) > 0 {
+		status = "partial"
+		partial = true
+	}
+
 	out["valid"] = valid
-	refs := map[string]string{"checked": strconv.FormatInt(res.CheckedCount, 10)}
+	out["verificationScope"] = scope
+	out["verificationStatus"] = status
+	out["partial"] = partial
+	if len(partialReasons) > 0 {
+		out["partialReasons"] = partialReasons
+	}
+
+	refs := map[string]string{
+		"checked": strconv.FormatInt(res.CheckedCount, 10),
+		"scope":   scope,
+		"status":  status,
+	}
 	ev := AuditEventIntegrityVerified
 	if !valid {
 		ev = AuditEventIntegrityFailure
 		if res.FirstBrokenIdx != nil {
 			refs["first_broken_idx"] = strconv.FormatInt(*res.FirstBrokenIdx, 10)
+		}
+		if firstMismatch != nil {
+			refs["mismatch_kind"] = firstMismatch.Kind
+			refs["mismatch_event"] = firstMismatch.ChainEvent
+			if firstMismatch.TxHash != "" {
+				refs["mismatch_tx"] = firstMismatch.TxHash
+			}
 		}
 	}
 	p.rec.RecordAudit(ctx, AuditEvent{EventType: ev, Actor: actor, PayloadRefs: refs})

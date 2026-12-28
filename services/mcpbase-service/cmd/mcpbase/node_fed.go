@@ -281,7 +281,16 @@ func (n *nodeAPI) startFederation(ctx context.Context) error {
 	n.fed = svc
 	n.peerClient = client
 	n.peerServer = embassyfed.NewServer(embassyfed.ServerConfig{DB: n.db, Registry: cs.reader, API: svc, Self: self,
-		LinkCatalog: n.linkCatalog, ScopeDocument: n.scopeDocument, ScopeList: scopeList(n.db)})
+		LinkCatalog: n.linkCatalog, ScopeDocument: n.scopeDocument, ScopeList: scopeList(n.db),
+		OnAuthFailure: func(ctx context.Context, actor, code, reason string, blockedUntil time.Time) {
+			ev := gateway.AuditEventLoginFailed
+			refs := map[string]string{"surface": "peer", "code": code, "reason": reason}
+			if !blockedUntil.IsZero() {
+				ev = gateway.AuditEventLoginDenied
+				refs["blocked_until"] = blockedUntil.UTC().Format(time.RFC3339)
+			}
+			n.audit.RecordAudit(ctx, gateway.AuditEvent{EventType: ev, Actor: actor, PayloadRefs: refs})
+		}})
 	log.Printf("embassy: federation on — node %s, agreements %s, peer endpoint %q", self.Hex(), agreements.Hex(), svc.PublicEndpoint())
 	return nil
 }

@@ -1,6 +1,6 @@
 # embassyports — Embassy subsystem contracts (F-FND-02)
 
-The 22 interfaces of **SDD Section 4** (`docs/mimari/embassy/kaynak/SDD_Embassy_v3.pdf`,
+The 22 interfaces of **SDD v4 Section 4** (`docs/mimari/embassy/kaynak/SDD_Embassy_v4.pdf`,
 Table 13) with the SDD's interface names, method names and parameters
 (Tables 14–35), plus three subsystem-internal interfaces (`IRepairPrompt`,
 `IFileStore`, `IBlobStore`), which the SDD mentions but does not repeat in
@@ -55,7 +55,7 @@ today; the existing code in the last column is what the owner wires next.
 | IApprovalQueue | mock only | all | `mcpbase-service/embassy` approval (`approval.go`) |
 | IOutboxService | `embassy.OutboxPort` (`mcpbase-service/embassy/outbox_port.go`) | — | — |
 | IInboundEnvelope | mock only | HandleInboundEnvelope | `embassyfed` `report.deliver` handler (`reports.go`) |
-| IChainRegistry | reads: `chain.RegistryPort`; node: `chaintq.ChainRegistryPort` (`chaintq/jobs_port.go`, `SubmitLinkOrJob` queued on the single signer) | RegisterNode, UpdateNode, SubmitProposal, SubmitDecision, SubmitCancellation → `ErrNotImplemented` on purpose | the SDD DTOs have no field for the EIP-712 deadline / owner signature the contracts require: agreement writes go through `IChainAnchorService.SubmitAgreement`, registry writes through the setup wizard (ADR-K19) |
+| IChainRegistry | reads: `chain.RegistryPort`; node: `chaintq.ChainRegistryPort` (`chaintq/jobs_port.go`, `SubmitLinkOrJob` queued on the single signer) | RegisterNode, UpdateNode → `ErrNotImplemented` on purpose | SDD v4 Table 29 reserves RegisterNode/UpdateNode because registry writes require the Owner's EIP-712 signature and deadline (setup wizard / node settings); agreement writes live on `IChainAnchorService.SubmitAgreement` (SDD v4 Table 30) |
 | IChainAnchorService | `chaintq.AnchorPort` (`chaintq/anchor_port.go`) | — | one FIFO single-signer queue (`embassy_chain_tasks`) for agreement, anchor, receipt, dispute and — on the node — link and job writes |
 | IChainCheckpoints | `embassydb.ChainCheckpoints` (`LastFinalized`/`Advance`; develop form — SDD `AnchorAuditHead`/`ListOnChainEvents` not on this port, audit anchoring is `embassydb.AuditAnchorer`) | `chaintq.Listener` | — |
 | IFinalizedEvents | `chaintq.EventBus` (`shared/pkg/chaintq/eventbus.go`) | — | `GetCheckpoint` reads `Listener.LastProcessed` when `EventBus.Checkpoint` is set |
@@ -78,9 +78,7 @@ Every place the code knowingly differs from SDD Section 4:
 |---|---|---|
 | Methods take no context | Every method that can block takes `ctx context.Context` first | Go convention: cancellation and deadlines |
 | Methods report errors only through `Err...` | Methods return `(result, error)`. Refusals that the SDD gives as `Decision{allowed, reason}` / `ScopeDecisionDTO` are values, not errors | The SDD's "—" error column is kept: a refusal is not an error |
-| `IDashboardAPI`, `IPeerAPI` are endpoint tables | Go interface with one method (`Handler`, `HandlePeerMessage`), plus `DashboardEndpoints` / `PeerEndpoints` | They are HTTP APIs (SDD §4 intro) |
-| `POST /api/v1/admin/mcp` (Table 14) | Mounted at `POST /admin/mcp` (`cmd/mcpbase/main.go`) | It is the terminal client's local surface with its own token, outside the session-token dashboard |
-| `/peer/v1/pairing/request`, `/pairing/accept`, `/agreements`, `/agreements/{id}/status`, `/reports` (Table 22) | One `POST /peer/v1/messages`, multiplexed by `kind`: `pair.request`, `pair.accept`, `pair.reject`, `pair.revoke`, `agreement.terms`, `agreement.change_request`, `report.deliver` (`embassyfed/server.go`) | One signed envelope verifier for every message. Agreement status changes come from finalized chain events (K-10) instead of a status message |
+| `IDashboardAPI`, `IPeerAPI` are endpoint tables | Go interface with one method (`Handler`, `HandlePeerMessage`), plus `DashboardEndpoints` / `PeerEndpoints` matching SDD v4 Tables 14 & 22 | They are HTTP APIs (SDD §4 intro) |
 | `SharedSecret(ephemeralPublicKey)` | Same, always with the envelope key | — |
 | `Sign(purpose, digest)` purposes PeerRequest, Envelope, Export, Session | `PurposePeerSigning` covers peer requests and exports; `PurposeSession` is HMAC; Envelope is X25519 (agreement, not signing) | ADR-K01: one key per purpose; the export is signed with the node's peer key so a peer can check it |
 | `UnsealNodeKey` returns a `KeyringHandle` | The vault itself is the handle; the method returns only `error` | No second object to leak |

@@ -5,10 +5,12 @@
 enum SettingsSection {
   model,
   data,
+  notifications,
   identity,
   roles;
 
-  bool get usesSettings => this == model || this == data;
+  bool get usesSettings =>
+      this == model || this == data || this == notifications;
 
   static SettingsSection? parse(String? tab) {
     for (final section in values) {
@@ -216,12 +218,104 @@ class NodeSettingsOverrides {
   }
 }
 
+/// Supported in-panel notification preferences (`FR-W5`). External channels
+/// (email, Slack, webhook, mobile push) are out of scope in this release.
+class NodeNotificationSettings {
+  const NodeNotificationSettings({
+    this.panelEnabled = true,
+    this.approvals = true,
+    this.approvalReminders = true,
+    this.deliveries = true,
+    this.agreements = true,
+    this.health = true,
+    this.supportedChannels = const ['panel'],
+    this.unsupportedChannels = const ['email', 'slack', 'webhook', 'mobile_push'],
+  });
+
+  final bool panelEnabled;
+  final bool approvals;
+  final bool approvalReminders;
+  final bool deliveries;
+  final bool agreements;
+  final bool health;
+  final List<String> supportedChannels;
+  final List<String> unsupportedChannels;
+
+  NodeNotificationSettings copyWith({
+    bool? panelEnabled,
+    bool? approvals,
+    bool? approvalReminders,
+    bool? deliveries,
+    bool? agreements,
+    bool? health,
+  }) =>
+      NodeNotificationSettings(
+        panelEnabled: panelEnabled ?? this.panelEnabled,
+        approvals: approvals ?? this.approvals,
+        approvalReminders: approvalReminders ?? this.approvalReminders,
+        deliveries: deliveries ?? this.deliveries,
+        agreements: agreements ?? this.agreements,
+        health: health ?? this.health,
+        supportedChannels: supportedChannels,
+        unsupportedChannels: unsupportedChannels,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'panelEnabled': panelEnabled,
+        'approvals': approvals,
+        'approvalReminders': approvalReminders,
+        'deliveries': deliveries,
+        'agreements': agreements,
+        'health': health,
+      };
+
+  @override
+  bool operator ==(Object other) =>
+      other is NodeNotificationSettings &&
+      panelEnabled == other.panelEnabled &&
+      approvals == other.approvals &&
+      approvalReminders == other.approvalReminders &&
+      deliveries == other.deliveries &&
+      agreements == other.agreements &&
+      health == other.health;
+
+  @override
+  int get hashCode => Object.hash(
+        panelEnabled,
+        approvals,
+        approvalReminders,
+        deliveries,
+        agreements,
+        health,
+      );
+
+  factory NodeNotificationSettings.fromJson(Map<String, dynamic> j) =>
+      NodeNotificationSettings(
+        panelEnabled: j['panelEnabled'] != false,
+        approvals: j['approvals'] != false,
+        approvalReminders: j['approvalReminders'] != false,
+        deliveries: j['deliveries'] != false,
+        agreements: j['agreements'] != false,
+        health: j['health'] != false,
+        supportedChannels: [
+          for (final c in (j['supportedChannels'] as List?) ?? const ['panel'])
+            '$c',
+        ],
+        unsupportedChannels: [
+          for (final c in (j['unsupportedChannels'] as List?) ??
+              const ['email', 'slack', 'webhook', 'mobile_push'])
+            '$c',
+        ],
+      );
+}
+
 /// Full `GET /api/v1/settings` / `PUT /api/v1/settings` response.
 class NodeSettingsSnapshot {
   const NodeSettingsSnapshot({
     this.llm = const NodeLlmSettings(),
     this.defaultDataClass = 'auto',
     this.cidrs = const [],
+    this.notifications = const NodeNotificationSettings(),
     this.savedOverrides = const NodeSettingsOverrides(),
     this.restartRequired = false,
   });
@@ -229,6 +323,7 @@ class NodeSettingsSnapshot {
   final NodeLlmSettings llm;
   final String defaultDataClass;
   final List<String> cidrs;
+  final NodeNotificationSettings notifications;
   final NodeSettingsOverrides savedOverrides;
   final bool restartRequired;
 
@@ -282,6 +377,9 @@ class NodeSettingsSnapshot {
     final overridesMap = j['savedOverrides'] is Map<String, dynamic>
         ? j['savedOverrides'] as Map<String, dynamic>
         : const <String, dynamic>{};
+    final notifMap = j['notifications'] is Map<String, dynamic>
+        ? j['notifications'] as Map<String, dynamic>
+        : const <String, dynamic>{};
     final rawClass = '${j['defaultDataClass'] ?? 'auto'}'.trim();
     return NodeSettingsSnapshot(
       llm: NodeLlmSettings.fromJson(llmMap),
@@ -291,6 +389,7 @@ class NodeSettingsSnapshot {
         for (final c in (j['cidrs'] as List?) ?? const [])
           if ('$c'.trim().isNotEmpty) '$c'.trim(),
       ],
+      notifications: NodeNotificationSettings.fromJson(notifMap),
       savedOverrides: NodeSettingsOverrides.fromJson(overridesMap),
       restartRequired: j['restartRequired'] == true,
     );

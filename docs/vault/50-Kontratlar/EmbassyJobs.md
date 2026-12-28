@@ -34,3 +34,8 @@ Zincirde süre yok; zaman aşımı gönderenin Temporal workflow'unda, iptal zin
 - `contracts/contracts/EmbassyJobs.sol` · `contracts/test/EmbassyJobs.{links,jobs}.test.js` · `contracts/test/vectors/`
 - `contracts/scripts/{deploy-embassy,smoke-embassy,check-coverage}.js`
 - Arayüz kararı: `docs/mimari/rfc/zincir-federasyonu.md` §3.2–3.3
+
+
+## Savunma Güncellemesi (27 Aralık 2026)
+
+- **Hardhat (rev `fc491a27`):** `EmbassyJobs` toplam **109/109** geçti (`links`: 63, `jobs`: 46). Sözleşme/ABI değişikliği yapılmadı ([SC7_DURUM_GECIS_ESLEME.md](../../mimari/embassy/savunma/SC7_DURUM_GECIS_ESLEME.md)).

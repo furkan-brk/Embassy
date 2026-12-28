@@ -354,19 +354,21 @@ func (s *Service) AnchorState(ctx context.Context, agreementID, uid string) (sta
 
 // DeliverRequest is one approved, anchored report the provider sends.
 type DeliverRequest struct {
-	AgreementID string
-	UID         string
-	ContentHash string
-	Format      string // json | csv | text
-	Body        []byte
+	AgreementID  string
+	UID          string
+	ContentHash  string
+	TemplateHash string // optional; defaults to the agreement's templateHash
+	Format       string // json | csv | text
+	Body         []byte
 }
 
 type reportDeliverBody struct {
-	AgreementID string `json:"agreementId"`
-	ReportUID   string `json:"reportUid"`
-	ContentHash string `json:"contentHash"`
-	Format      string `json:"format"`
-	Envelope    string `json:"envelope"` // base64 signed envelope v2
+	AgreementID  string `json:"agreementId"`
+	ReportUID    string `json:"reportUid"`
+	ContentHash  string `json:"contentHash"`
+	TemplateHash string `json:"templateHash,omitempty"`
+	Format       string `json:"format"`
+	Envelope     string `json:"envelope"` // base64 signed envelope v2
 }
 
 // DeliverReport seals the report to the requester and sends it over
@@ -398,8 +400,12 @@ func (s *Service) DeliverReport(ctx context.Context, req DeliverRequest) (embass
 	if err != nil {
 		return embassyports.PeerAck{}, err
 	}
+	tplHash := strings.TrimSpace(req.TemplateHash)
+	if tplHash == "" {
+		tplHash = r.TemplateHash
+	}
 	body, _ := json.Marshal(reportDeliverBody{AgreementID: "0x" + r.AgreementID, ReportUID: req.UID, ContentHash: req.ContentHash,
-		Format: req.Format, Envelope: base64.StdEncoding.EncodeToString(env)})
+		TemplateHash: tplHash, Format: req.Format, Envelope: base64.StdEncoding.EncodeToString(env)})
 	// Each attempt is its own message: the peer server caches the ACK per
 	// message id, and a "retry" refusal must not be replayed to the next
 	// attempt. The receiver deduplicates by report id.
@@ -516,18 +522,35 @@ func (s *Service) onReportDeliver(ctx context.Context, m embassyports.PeerMessag
 	if err != nil {
 		return "envelope rejected: " + err.Error(), nil
 	}
-	// 3. The agreement still allows delivery.
+	// 3. The agreement still allows delivery (FR-D6).
 	if err := s.CheckDeliveryAllowed(ctx, b.AgreementID, s.now()); err != nil {
 		return "delivery not allowed: " + err.Error(), nil
 	}
-	// 4. Template.
+	// 4. Agreement-bound template, format, and size enforcement (FR-D6).
+	if b.TemplateHash != "" && !strings.EqualFold(strings.TrimPrefix(strings.TrimSpace(b.TemplateHash), "0x"), strings.TrimPrefix(r.TemplateHash, "0x")) {
+		return "delivery not allowed: template hash does not match agreement", nil
+	}
 	tpl, err := s.TemplateByHash(ctx, r.TemplateHash)
+	if errors.Is(err, ErrTemplateNotFound) {
+		return "delivery not allowed: agreement template not found", nil
+	}
 	if err != nil {
 		return "", err
 	}
+	agreedFormat := strings.ToLower(strings.TrimSpace(tpl.Format))
+	if agreedFormat == "" {
+		agreedFormat = "json"
+	}
+	if b.Format != "" && !strings.EqualFold(strings.TrimSpace(b.Format), agreedFormat) {
+		return fmt.Sprintf("delivery not allowed: format %q does not match agreement format %q", b.Format, agreedFormat), nil
+	}
+	maxBytes := effectiveReportMaxBytes(r.CondMaxBytes, tpl.MaxBytes)
+	if maxBytes > 0 && len(plain) > maxBytes {
+		return fmt.Sprintf("delivery not allowed: report size %d bytes exceeds limit %d", len(plain), maxBytes), nil
+	}
 	var res llm.ValidationResult
 	switch {
-	case tpl.Format == "csv" && tpl.CSV != nil:
+	case agreedFormat == "csv" && tpl.CSV != nil:
 		res = llm.ValidateReportCSV(plain, *tpl.CSV)
 	default:
 		res = llm.ValidateReportJSON(plain, tpl.Schema)
@@ -541,14 +564,14 @@ func (s *Service) onReportDeliver(ctx context.Context, m embassyports.PeerMessag
 	if state == "" {
 		return RetryPrefix + "anchor not finalized on the receiver yet", nil
 	}
-	format := b.Format
-	if format == "" {
-		format = tpl.Format
-	}
+	// Always canonicalize with the agreement's template format.
+	format := agreedFormat
 	recomputed, err := canon.ReportContentHash(format, plain)
 	if err != nil {
 		recomputed = "0x" + strings.Repeat("0", 64)
 	}
+	// FR-D4: hash mismatch -> disputeReport (0 counter); hash match + schema
+	// violation -> confirmReceipt (+1 counter) while download and Lore stay closed.
 	status := InboundVerified
 	switch {
 	case !strings.EqualFold(recomputed, anchored):
@@ -584,6 +607,14 @@ func (s *Service) onReportDeliver(ctx context.Context, m embassyports.PeerMessag
 		}
 	}
 	return "", nil
+}
+
+func effectiveReportMaxBytes(condMaxBytes, templateMaxBytes int) int {
+	maxBytes := templateMaxBytes
+	if condMaxBytes > 0 && (maxBytes <= 0 || condMaxBytes < maxBytes) {
+		maxBytes = condMaxBytes
+	}
+	return maxBytes
 }
 
 func (s *Service) storeInbound(rid string, env []byte) (string, error) {

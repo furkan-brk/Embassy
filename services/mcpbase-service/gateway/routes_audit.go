@@ -43,6 +43,22 @@ func (dr *DashboardRouter) routeAudit(w http.ResponseWriter, r *http.Request, cl
 		dr.respond(w, r, http.StatusOK, res, err)
 		return true
 	}
+	if cleanPath == "/api/v1/audit/view" && method == http.MethodPost {
+		// FR-U1: explicitly record when a user opens the audit screen once,
+		// keeping GET /api/v1/audit read-only for automatic refreshes and paging.
+		if dr.audit != nil {
+			dr.audit.RecordAudit(r.Context(), AuditEvent{
+				EventType: AuditEventAuditViewed,
+				Actor:     actor,
+				PayloadRefs: map[string]string{
+					"request_id": RequestIDFromRequest(r),
+					"source":     "panel",
+				},
+			})
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"recorded": true})
+		return true
+	}
 	if cleanPath == "/api/v1/audit/verify" && method == http.MethodPost {
 		body, ok := decodeJSONMap(w, r)
 		if !ok {

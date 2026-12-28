@@ -21,6 +21,7 @@ class NodeSettingsDraft extends ChangeNotifier {
   final ranges = <TextEditingController>[];
   late String provider, classification;
   late bool cloud;
+  late NodeNotificationSettings notifications;
   bool saving = false, testing = false, _disposed = false;
   bool saved = false;
   NodeError? saveError;
@@ -48,6 +49,8 @@ class NodeSettingsDraft extends ChangeNotifier {
       SettingsSection.data =>
         classification != snapshot.effectiveDefaultDataClass ||
             !sameNetworks(networks, snapshot.effectiveCidrs),
+      SettingsSection.notifications =>
+        notifications != snapshot.notifications,
       _ => false,
     };
   }
@@ -59,6 +62,7 @@ class NodeSettingsDraft extends ChangeNotifier {
     url.text = llm.baseUrl;
     cloud = llm.cloudEnabled;
     classification = snapshot.effectiveDefaultDataClass;
+    notifications = snapshot.notifications;
     for (final c in ranges) {
       c.dispose();
     }
@@ -170,6 +174,9 @@ class NodeSettingsDraft extends ChangeNotifier {
           cidrs: sameNetworks(networks, snapshot.effectiveCidrs)
               ? null
               : networks.toSet().toList(),
+        ),
+      SettingsSection.notifications => api.updateSettings(
+          notifications: notifications,
         ),
       _ => throw StateError('No form for $section'),
     };

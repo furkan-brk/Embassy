@@ -61,6 +61,7 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
   bool _exporting = false;
   NodeAuditExport? _exportResult;
   bool _integritySseAlert = false;
+  bool _viewRecorded = false;
 
   StreamSubscription<NodeEvent>? _sub;
   StreamSubscription<void>? _reconnectSub;
@@ -87,6 +88,10 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
       });
     }
     if (_last == null && !_loading) _load(reset: true);
+    if (!_viewRecorded) {
+      _viewRecorded = true;
+      unawaited(NodeScope.of(context).session.api.recordAuditView());
+    }
   }
 
   @override

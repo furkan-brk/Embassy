@@ -109,29 +109,140 @@ class NodeAuditChainCheck {
   }
 }
 
-/// Result of `POST /api/v1/audit/verify` (`F-STO-07`, `F-UI-15`).
+/// First discrepancy returned by `POST /api/v1/audit/verify` on-chain event
+/// cross-check (`FR-U4`).
+class NodeAuditEventMismatch {
+  const NodeAuditEventMismatch({
+    this.kind = '',
+    this.chainEvent = '',
+    this.blockNumber = 0,
+    this.logIndex = 0,
+    this.txHash = '',
+    this.agreementId = '',
+    this.reportId = '',
+    this.localIdx,
+    this.field = '',
+    this.expectedValue = '',
+    this.actualValue = '',
+    this.detail = '',
+  });
+
+  final String kind;
+  final String chainEvent;
+  final int blockNumber;
+  final int logIndex;
+  final String txHash;
+  final String agreementId;
+  final String reportId;
+  final int? localIdx;
+  final String field;
+  final String expectedValue;
+  final String actualValue;
+  final String detail;
+
+  static NodeAuditEventMismatch? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final idx = raw['local_idx'] ?? raw['localIdx'];
+    return NodeAuditEventMismatch(
+      kind: _s(raw, 'kind'),
+      chainEvent: _s(raw, 'chain_event'),
+      blockNumber: (raw['block_number'] as num?)?.toInt() ?? 0,
+      logIndex: (raw['log_index'] as num?)?.toInt() ?? 0,
+      txHash: _s(raw, 'tx_hash'),
+      agreementId: _s(raw, 'agreement_id'),
+      reportId: _s(raw, 'report_id'),
+      localIdx: idx is num ? idx.toInt() : null,
+      field: _s(raw, 'field'),
+      expectedValue: _s(raw, 'expected_value'),
+      actualValue: _s(raw, 'actual_value'),
+      detail: _s(raw, 'detail'),
+    );
+  }
+}
+
+/// Event-level on-chain cross-check summary returned inside
+/// `POST /api/v1/audit/verify` (`FR-U4`).
+class NodeAuditEventsCheck {
+  const NodeAuditEventsCheck({
+    this.status = '',
+    this.scope = '',
+    this.checkedCount = 0,
+    this.matchedCount = 0,
+    this.mismatchCount = 0,
+    this.match = false,
+    this.firstMismatch,
+    this.reason = '',
+  });
+
+  final String status;
+  final String scope;
+  final int checkedCount;
+  final int matchedCount;
+  final int mismatchCount;
+  final bool match;
+  final NodeAuditEventMismatch? firstMismatch;
+  final String reason;
+
+  static NodeAuditEventsCheck? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    return NodeAuditEventsCheck(
+      status: _s(raw, 'status'),
+      scope: _s(raw, 'scope'),
+      checkedCount: (raw['checked_count'] as num?)?.toInt() ?? 0,
+      matchedCount: (raw['matched_count'] as num?)?.toInt() ?? 0,
+      mismatchCount: (raw['mismatch_count'] as num?)?.toInt() ?? 0,
+      match: raw['match'] == true,
+      firstMismatch: NodeAuditEventMismatch.fromJson(raw['first_mismatch']),
+      reason: _s(raw, 'reason'),
+    );
+  }
+}
+
+/// Result of `POST /api/v1/audit/verify` (`F-STO-07`, `F-UI-15`, `FR-U4`).
 class NodeAuditVerifyResult {
   const NodeAuditVerifyResult({
     required this.valid,
     required this.checkedCount,
     this.firstBrokenIdx,
     this.chain,
+    this.events,
+    this.firstMismatch,
+    this.verificationScope = '',
+    this.verificationStatus = '',
+    this.partial = false,
+    this.partialReasons = const [],
   });
 
   final bool valid;
   final int checkedCount;
   final int? firstBrokenIdx;
   final NodeAuditChainCheck? chain;
+  final NodeAuditEventsCheck? events;
+  final NodeAuditEventMismatch? firstMismatch;
+  final String verificationScope;
+  final String verificationStatus;
+  final bool partial;
+  final List<String> partialReasons;
 
   factory NodeAuditVerifyResult.fromJson(Map<String, dynamic> j) {
     final checked = j['checkedCount'] ?? j['checked_count'];
     final broken =
         j['firstBrokenIdx'] ?? j['first_broken_idx'] ?? j['broken_idx'];
+    final events = NodeAuditEventsCheck.fromJson(j['events']);
     return NodeAuditVerifyResult(
       valid: j['valid'] == true,
       checkedCount: checked is num ? checked.toInt() : 0,
       firstBrokenIdx: broken is num ? broken.toInt() : null,
       chain: NodeAuditChainCheck.fromJson(j['chain']),
+      events: events,
+      firstMismatch: NodeAuditEventMismatch.fromJson(j['firstMismatch']) ??
+          events?.firstMismatch,
+      verificationScope: _s(j, 'verificationScope'),
+      verificationStatus: _s(j, 'verificationStatus'),
+      partial: j['partial'] == true,
+      partialReasons: [
+        for (final r in (j['partialReasons'] as List?) ?? const []) '$r',
+      ],
     );
   }
 }

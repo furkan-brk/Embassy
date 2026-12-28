@@ -140,19 +140,21 @@ func TestRouter_AllDashboardEndpointsWorkWithContractFirstMocks(t *testing.T) {
 		})
 	}
 
-	// Verify that GET /api/v1/audit does NOT emit AUDIT_VIEWED and
-	// POST /api/v1/audit/export still emits EXPORT_CREATED (Plan §16.2).
-	var sawViewed, sawExport bool
+	// Verify that POST /api/v1/audit/view emits AUDIT_VIEWED exactly once
+	// (GET /api/v1/audit itself stays read-only) and POST /api/v1/audit/export
+	// still emits EXPORT_CREATED (FR-U1, Plan §16.2).
+	var viewedCount int
+	var sawExport bool
 	for _, ev := range audit.Events() {
 		if ev.EventType == AuditEventAuditViewed {
-			sawViewed = true
+			viewedCount++
 		}
 		if ev.EventType == AuditEventExportCreated {
 			sawExport = true
 		}
 	}
-	if sawViewed {
-		t.Fatalf("GET /api/v1/audit must not emit AUDIT_VIEWED audit events")
+	if viewedCount != 1 {
+		t.Fatalf("expected exactly 1 AUDIT_VIEWED audit event (from POST /api/v1/audit/view), got %d", viewedCount)
 	}
 	if !sawExport {
 		t.Fatalf("expected EXPORT_CREATED audit event")
@@ -355,5 +357,21 @@ func TestRouter_AuditGetDoesNotWriteAuditLog(t *testing.T) {
 		if top["idx"] != float64(2) || top["event_type"] != "POLICY_UPDATED" {
 			t.Fatalf("post-mutation refresh %d: top entry = %+v, want idx=2 POLICY_UPDATED", i+1, top)
 		}
+	}
+
+	// FR-U1: explicit POST /api/v1/audit/view records AUDIT_VIEWED once;
+	// subsequent automatic GET /api/v1/audit refreshes do not record new entries.
+	viewResp := call(http.MethodPost, "/api/v1/audit/view", `{}`)
+	if viewResp["recorded"] != true {
+		t.Fatalf("POST /api/v1/audit/view = %+v, want recorded=true", viewResp)
+	}
+	if len(audit.Events()) != 3 || audit.Events()[2].EventType != AuditEventAuditViewed {
+		t.Fatalf("expected 1 AUDIT_VIEWED after POST /api/v1/audit/view, got %+v", audit.Events())
+	}
+	for i := 0; i < 3; i++ {
+		call(http.MethodGet, "/api/v1/audit?order=desc&limit=10", "")
+	}
+	if len(audit.Events()) != 3 {
+		t.Fatalf("refreshes after view mutated audit trail: count=%d, want 3", len(audit.Events()))
 	}
 }

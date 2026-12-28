@@ -120,17 +120,88 @@ func notificationFor(ev AuditEvent, wallet string, roles []Role) (NodeNotificati
 	return NodeNotification{ID: ev.Idx, Kind: kind, Event: ev.EventType, CreatedAt: ev.Timestamp, Refs: SanitizeSSERefs(refs)}, true
 }
 
-type notificationFeed struct {
-	audit *MemoryAuditRecorder
-	reads NotificationReadStore
-	now   func() time.Time
+// NotificationSettings controls which supported in-panel notification
+// categories are displayed in the dashboard bell (FR-W5). External channels
+// (email, Slack, webhook, mobile push) are out of scope in this release.
+type NotificationSettings struct {
+	PanelEnabled      bool `json:"panelEnabled"`
+	Approvals         bool `json:"approvals"`
+	ApprovalReminders bool `json:"approvalReminders"`
+	Deliveries        bool `json:"deliveries"`
+	Agreements        bool `json:"agreements"`
+	Health            bool `json:"health"`
 }
 
-func newNotificationFeed(audit *MemoryAuditRecorder, reads NotificationReadStore) *notificationFeed {
+// DefaultNotificationSettings enables all supported in-panel categories.
+func DefaultNotificationSettings() NotificationSettings {
+	return NotificationSettings{
+		PanelEnabled:      true,
+		Approvals:         true,
+		ApprovalReminders: true,
+		Deliveries:        true,
+		Agreements:        true,
+		Health:            true,
+	}
+}
+
+func (s NotificationSettings) allows(n NodeNotification) bool {
+	if !s.PanelEnabled {
+		return false
+	}
+	if n.Event == AuditEventApprovalReminder && !s.ApprovalReminders {
+		return false
+	}
+	switch n.Kind {
+	case "report_pending":
+		return s.Approvals
+	case "job":
+		if n.Refs["status"] == "waiting_approval" {
+			return s.Approvals
+		}
+		return s.Agreements
+	case "run_failed", "delivery_failed", "inbound_received":
+		return s.Deliveries
+	case "agreement":
+		if n.Event == "AGREEMENT_RECEIVED" {
+			return s.Approvals || s.Agreements
+		}
+		return s.Agreements
+	case "peer":
+		if n.Event == "PEER_PAIR_REQUESTED" {
+			return s.Approvals || s.Agreements
+		}
+		return s.Agreements
+	case "link":
+		if n.Event == AuditEventLinkProposed || n.Event == "LINK_COUNTERED" {
+			return s.Approvals || s.Agreements
+		}
+		return s.Agreements
+	case "health":
+		return s.Health
+	default:
+		return true
+	}
+}
+
+type notificationFeed struct {
+	audit    *MemoryAuditRecorder
+	reads    NotificationReadStore
+	settings func() NotificationSettings
+	now      func() time.Time
+}
+
+func newNotificationFeed(audit *MemoryAuditRecorder, reads NotificationReadStore, settings func() NotificationSettings) *notificationFeed {
 	if reads == nil {
 		reads = &memoryNotificationReads{through: map[string]int64{}, read: map[string]map[int64]bool{}}
 	}
-	return &notificationFeed{audit: audit, reads: reads, now: time.Now}
+	return &notificationFeed{audit: audit, reads: reads, settings: settings, now: time.Now}
+}
+
+func (f *notificationFeed) activeSettings() NotificationSettings {
+	if f.settings != nil {
+		return f.settings()
+	}
+	return DefaultNotificationSettings()
 }
 
 // events returns up to notificationBatch notifiable events older than before
@@ -164,6 +235,10 @@ func (f *notificationFeed) events(ctx context.Context, before int64) ([]AuditEve
 // scan calls visit for the caller's notifications, newest first, until visit
 // returns false or the window ends.
 func (f *notificationFeed) scan(ctx context.Context, wallet string, roles []Role, before int64, visit func(NodeNotification) bool) error {
+	prefs := f.activeSettings()
+	if !prefs.PanelEnabled {
+		return nil
+	}
 	through, read, err := f.reads.ReadState(ctx, wallet)
 	if err != nil {
 		return err
@@ -176,7 +251,7 @@ func (f *notificationFeed) scan(ctx context.Context, wallet string, roles []Role
 		for _, ev := range batch {
 			before = ev.Idx
 			n, ok := notificationFor(ev, wallet, roles)
-			if !ok {
+			if !ok || !prefs.allows(n) {
 				continue
 			}
 			n.Read = n.ID <= through || read[n.ID]

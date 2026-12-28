@@ -532,6 +532,41 @@ class NodeAuditVerifyBanner extends StatelessWidget {
                 tone: NoteTone.error,
               ),
           ],
+          if (r.events case final events?) ...[
+            const Gap(AppSpacing.x8),
+            if (!events.match && events.firstMismatch != null)
+              InlineNote(
+                l.embassyAuditEventsMismatch(
+                  events.firstMismatch!.chainEvent,
+                  events.firstMismatch!.detail,
+                ),
+                tone: NoteTone.error,
+              )
+            else if (events.status == 'matched')
+              InlineNote(
+                l.embassyAuditEventsMatched(
+                  events.matchedCount,
+                  events.checkedCount,
+                ),
+                tone: NoteTone.ok,
+              )
+            else
+              InlineNote(
+                l.embassyAuditEventsPartial(
+                  events.reason.isNotEmpty
+                      ? events.reason
+                      : r.verificationScope,
+                ),
+                tone: NoteTone.info,
+              ),
+          ],
+          if (r.partial && r.valid) ...[
+            const Gap(AppSpacing.x8),
+            InlineNote(
+              l.embassyAuditVerifyPartial(r.verificationScope),
+              tone: NoteTone.warn,
+            ),
+          ],
         ],
       ),
     );

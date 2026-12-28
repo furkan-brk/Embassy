@@ -44,7 +44,7 @@ func (s RoutingSubmitter) SubmitReport(ctx context.Context, r Report) (bool, err
 		return false, errors.New("federation is off; the report waits")
 	}
 	ack, err := peer.DeliverReport(ctx, embassyfed.DeliverRequest{AgreementID: r.AgreementID, UID: r.UID,
-		ContentHash: r.ContentHash, Format: r.Format, Body: []byte(r.Summary)})
+		ContentHash: r.ContentHash, TemplateHash: r.TemplateHash, Format: r.Format, Body: []byte(r.Summary)})
 	if err != nil {
 		if errors.Is(err, embassyfed.ErrPeerRefused) {
 			return false, &SubmitError{StatusCode: 422, Body: err.Error()}

@@ -103,12 +103,9 @@ func TestRegistryPort_UnwiredMethods(t *testing.T) {
 		t.Fatalf("GetAgreement without client: %v", err)
 	}
 	calls := map[string]func() error{
-		"RegisterNode":       func() error { _, e := p.RegisterNode(ctx, embassyports.NodeRegistration{}); return e },
-		"UpdateNode":         func() error { _, e := p.UpdateNode(ctx, embassyports.NodeRegistration{}); return e },
-		"SubmitProposal":     func() error { _, e := p.SubmitProposal(ctx, embassyports.ProposalTx{}); return e },
-		"SubmitDecision":     func() error { _, e := p.SubmitDecision(ctx, "x", embassyports.DecisionAccept, nil); return e },
-		"SubmitCancellation": func() error { _, e := p.SubmitCancellation(ctx, "x", embassyports.CancelWithdraw); return e },
-		"SubmitLinkOrJob":    func() error { _, e := p.SubmitLinkOrJob(ctx, embassyports.LinkOrJobOp{}); return e },
+		"RegisterNode":    func() error { _, e := p.RegisterNode(ctx, embassyports.NodeRegistration{}); return e },
+		"UpdateNode":      func() error { _, e := p.UpdateNode(ctx, embassyports.NodeRegistration{}); return e },
+		"SubmitLinkOrJob": func() error { _, e := p.SubmitLinkOrJob(ctx, embassyports.LinkOrJobOp{}); return e },
 	}
 	for name, call := range calls {
 		if err := call(); !errors.Is(err, embassyports.ErrNotImplemented) {

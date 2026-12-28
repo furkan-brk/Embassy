@@ -80,6 +80,16 @@ class _SettingsHarness {
         },
         'defaultDataClass': 'internal',
         'cidrs': ['172.20.0.0/16'],
+        'notifications': {
+          'panelEnabled': true,
+          'approvals': true,
+          'approvalReminders': true,
+          'deliveries': true,
+          'agreements': true,
+          'health': true,
+          'supportedChannels': ['panel'],
+          'unsupportedChannels': ['email', 'slack', 'webhook', 'mobile_push'],
+        },
         if (overrides != null) 'savedOverrides': overrides,
         if (restartRequired) 'restartRequired': true,
       };
@@ -590,6 +600,7 @@ void main() {
       for (final tab in [
         'model',
         'data',
+        'notifications',
         'identity',
         'roles',
       ]) {
@@ -704,6 +715,24 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Kaydet'), findsOneWidget);
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('FR-W5: notification preferences save live and note scope',
+      (t) async {
+    final h = _SettingsHarness(roles: {NodeRole.operator});
+    addTearDown(h.dispose);
+    await _pumpScreen(t, h, tab: 'notifications');
+    expect(
+      find.textContaining('Only in-panel notifications are supported'),
+      findsOneWidget,
+    );
+    await t.tap(find.byKey(const ValueKey('settings-notif-reminders')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    final notif = h.lastPutBody?['notifications'] as Map<String, dynamic>?;
+    expect(notif?['panelEnabled'], isTrue);
+    expect(notif?['approvalReminders'], isFalse);
   });
 
   tearDownAll(() => Timer.run(() {}));

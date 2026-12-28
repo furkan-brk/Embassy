@@ -130,23 +130,8 @@ func (RegistryPort) RegisterNode(context.Context, embassyports.NodeRegistration)
 	return embassyports.TxTicket{}, embassyports.ErrNotImplemented
 }
 
-// UpdateNode implements IChainRegistry; not wired to chain_tasks yet.
+// UpdateNode implements IChainRegistry; reserved per SDD v4 Table 29.
 func (RegistryPort) UpdateNode(context.Context, embassyports.NodeRegistration) (embassyports.TxTicket, error) {
-	return embassyports.TxTicket{}, embassyports.ErrNotImplemented
-}
-
-// SubmitProposal implements IChainRegistry; not wired to chain_tasks yet.
-func (RegistryPort) SubmitProposal(context.Context, embassyports.ProposalTx) (embassyports.TxTicket, error) {
-	return embassyports.TxTicket{}, embassyports.ErrNotImplemented
-}
-
-// SubmitDecision implements IChainRegistry; not wired to chain_tasks yet.
-func (RegistryPort) SubmitDecision(context.Context, string, embassyports.DecisionKind, []byte) (embassyports.TxTicket, error) {
-	return embassyports.TxTicket{}, embassyports.ErrNotImplemented
-}
-
-// SubmitCancellation implements IChainRegistry; not wired to chain_tasks yet.
-func (RegistryPort) SubmitCancellation(context.Context, string, embassyports.CancellationKind) (embassyports.TxTicket, error) {
 	return embassyports.TxTicket{}, embassyports.ErrNotImplemented
 }
 

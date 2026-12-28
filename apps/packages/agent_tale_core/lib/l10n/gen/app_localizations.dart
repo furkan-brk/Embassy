@@ -63,7 +63,7 @@ import 'app_localizations_tr.dart';
 /// property.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
-    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -86,16 +86,16 @@ abstract class AppLocalizations {
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-        delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-      ];
+    delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+  ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
-    Locale('tr'),
+    Locale('tr')
   ];
 
   /// No description provided for @runDispatch.
@@ -14929,10 +14929,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Yesterday {receipts} receipts were issued. On its morning round the agent prepared {decisions, plural, =1{one decision} other{{decisionsWord} decisions}}; nothing you don\'t approve reaches the till.'**
   String finterTodayLedeReceipts(
-    String receipts,
-    int decisions,
-    String decisionsWord,
-  );
+      String receipts, int decisions, String decisionsWord);
 
   /// Today lede before / without yesterday's receipt count; decisionsWord is finterTodayCountWord(decisions).
   ///
@@ -15107,11 +15104,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{alias}, {segment}, {visits, plural, =1{1 visit} other{{visits} visits}}, last {last}'**
   String finterCustomersRowAria(
-    String alias,
-    String segment,
-    int visits,
-    String last,
-  );
+      String alias, String segment, int visits, String last);
 
   /// Line under the customer table.
   ///
@@ -15448,11 +15441,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{fromMonth} {from} – {toMonth} {to}'**
   String finterSalesSpanCross(
-    int from,
-    String fromMonth,
-    int to,
-    String toMonth,
-  );
+      int from, String fromMonth, int to, String toMonth);
 
   /// Month name.
   ///
@@ -16233,11 +16222,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{points} points more than the control group (range {low} to {high}); extra revenue {extra}.'**
   String finterCampaignsLift(
-    String points,
-    String low,
-    String high,
-    String extra,
-  );
+      String points, String low, String high, String extra);
 
   /// Remote campaign message counts.
   ///
@@ -20714,11 +20699,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{format} · {bytes} B · page {page} / {totalPages}'**
   String embassyAppContentMeta(
-    String format,
-    int bytes,
-    int page,
-    int totalPages,
-  );
+      String format, int bytes, int page, int totalPages);
 
   /// No description provided for @embassyAppCoverageSection.
   ///
@@ -20731,11 +20712,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} v{version} · {covered} / {expected} fields covered'**
   String embassyAppCoverageSummary(
-    String name,
-    int version,
-    int covered,
-    int expected,
-  );
+      String name, int version, int covered, int expected);
 
   /// No description provided for @embassyAppCoverageMissingReq.
   ///
@@ -21012,11 +20989,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pending {pending} · Delivering {delivering} · Delivered {delivered} · Dead {dead}'**
   String embassyOutboxSummary(
-    int pending,
-    int delivering,
-    int delivered,
-    int dead,
-  );
+      int pending, int delivering, int delivered, int dead);
 
   /// No description provided for @embassyInbEmpty.
   ///
@@ -21479,10 +21452,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The local log does not match the on-chain record (on chain: {chainHead}, local #{idx}: {anchorHead}).'**
   String embassyAuditChainMismatch(
-    String chainHead,
-    int idx,
-    String anchorHead,
-  );
+      String chainHead, int idx, String anchorHead);
 
   /// No description provided for @embassyAuditChainNotAnchored.
   ///
@@ -25977,8 +25947,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{activeAgreementCount, plural, =1{1 agreement} other{{activeAgreementCount} agreements}}'**
   String embassyTopologyCanvasActiveAgreementCountAgreements(
-    num activeAgreementCount,
-  );
+      num activeAgreementCount);
 
   /// No description provided for @embassyTopologyCanvasProposalPending.
   ///
@@ -26045,8 +26014,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{activeAgreementCount} agr.'**
   String embassyTopologyCanvasActiveAgreementCountAgr(
-    Object activeAgreementCount,
-  );
+      Object activeAgreementCount);
 
   /// No description provided for @embassyTopologyCanvasLinkCountLinks.
   ///
@@ -27985,6 +27953,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Manage your organisation’s Embassy node, agreements, tools, jobs, reports and audit log.'**
   String get embassyUiWebDescription;
+
+  /// No description provided for @embassyAuditEventsMatched.
+  ///
+  /// In en, this message translates to:
+  /// **'On-chain events cross-checked: {matched}/{checked} finalized events match the local audit log.'**
+  String embassyAuditEventsMatched(int matched, int checked);
+
+  /// No description provided for @embassyAuditEventsMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'On-chain event mismatch ({event}): {detail}'**
+  String embassyAuditEventsMismatch(String event, String detail);
+
+  /// No description provided for @embassyAuditEventsPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Event cross-check is partial: {reason}'**
+  String embassyAuditEventsPartial(String reason);
+
+  /// No description provided for @embassyAuditVerifyPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Partial verification ({scope}): some on-chain evidence was unavailable.'**
+  String embassyAuditVerifyPartial(String scope);
+
+  /// No description provided for @embassySettingsNotifPanelLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Panel bell notifications'**
+  String get embassySettingsNotifPanelLabel;
+
+  /// No description provided for @embassySettingsNotifPanelDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Show node notifications in the dashboard bell. Changes take effect immediately without restarting.'**
+  String get embassySettingsNotifPanelDesc;
+
+  /// No description provided for @embassySettingsNotifApprovalsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Approval requests'**
+  String get embassySettingsNotifApprovalsLabel;
+
+  /// No description provided for @embassySettingsNotifApprovalsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Reports, inbound jobs, agreement proposals, pairing requests, and tool links waiting for action.'**
+  String get embassySettingsNotifApprovalsDesc;
+
+  /// No description provided for @embassySettingsNotifRemindersLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Approval reminders'**
+  String get embassySettingsNotifRemindersLabel;
+
+  /// No description provided for @embassySettingsNotifRemindersDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'24-hour and 72-hour reminders for pending report approvals.'**
+  String get embassySettingsNotifRemindersDesc;
+
+  /// No description provided for @embassySettingsNotifDeliveriesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs and deliveries'**
+  String get embassySettingsNotifDeliveriesLabel;
+
+  /// No description provided for @embassySettingsNotifDeliveriesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed runs, blocked or dead deliveries, and received reports.'**
+  String get embassySettingsNotifDeliveriesDesc;
+
+  /// No description provided for @embassySettingsNotifAgreementsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Agreements, peers, and links'**
+  String get embassySettingsNotifAgreementsLabel;
+
+  /// No description provided for @embassySettingsNotifAgreementsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Lifecycle updates for agreements, trusted peers, tool links, and remote jobs.'**
+  String get embassySettingsNotifAgreementsDesc;
+
+  /// No description provided for @embassySettingsNotifHealthLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Health and integrity alerts'**
+  String get embassySettingsNotifHealthLabel;
+
+  /// No description provided for @embassySettingsNotifHealthDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Node component outages and audit integrity alerts.'**
+  String get embassySettingsNotifHealthDesc;
+
+  /// No description provided for @embassySettingsNotifScopeNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Only in-panel notifications are supported in this release. Email, Slack, webhook, and mobile push channels are out of scope.'**
+  String get embassySettingsNotifScopeNote;
 }
 
 class _AppLocalizationsDelegate
@@ -28014,9 +28084,8 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   }
 
   throw FlutterError(
-    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
-    'an issue with the localizations generation tool. Please file an issue '
-    'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.',
-  );
+      'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+      'an issue with the localizations generation tool. Please file an issue '
+      'on GitHub with a reproducible sample app and the gen-l10n configuration '
+      'that was used.');
 }

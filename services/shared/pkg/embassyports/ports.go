@@ -3,7 +3,7 @@
 // the same interface name, the same method names and the parameters of SDD
 // Tables 14–35, plus the DTOs and typed errors they exchange.
 //
-// Source: docs/mimari/embassy/kaynak/SDD_Embassy_v3.pdf, Section 4. The DTO names
+// Source: docs/mimari/embassy/kaynak/SDD_Embassy_v4.pdf, Section 4. The DTO names
 // drop the SDD's "DTO" suffix (AgreementSummaryDTO → AgreementSummary).
 // Every deviation from the SDD is listed in README.md under "SDD'den
 // sapmalar"; there must be none that is not listed there.
@@ -166,11 +166,11 @@ type IToolScopeVerifier interface {
 	IsToolInScope(ctx context.Context, caller CallerContext, toolID string) (ScopeDecision, error)
 }
 
-// IPeerAPI is the signed node-to-node HTTPS API (SDD Table 22): /peer/v1 on
+// IPeerAPI is the signed node-to-node HTTPS API (SDD v4 Table 22): /peer/v1 on
 // port 9443 and /v1/blobs on port 8098; endpoints in PeerEndpoints. It is an
 // HTTP API: failures are HTTP status codes. HandlePeerMessage receives one
 // /peer/v1 request after the PeerRestServer verified the sender node id,
-// timestamp (±2 min), nonce and Ed25519 signature (NFR-X2, NFR-E2).
+// timestamp (±2 min), nonce and node-wallet signature (NFR-X2, NFR-E2).
 type IPeerAPI interface {
 	HandlePeerMessage(ctx context.Context, msg PeerMessage) (PeerAck, error)
 }
@@ -266,19 +266,14 @@ type IInboundEnvelope interface {
 // TxTicket; the SingleSignerChainWorker sends it and the outcome arrives
 // through IFinalizedEvents (NFR-R4).
 
-// IChainRegistry is node, agreement, link and job transactions and views
-// (SDD Table 29).
+// IChainRegistry is node, link and job transactions and read-only views
+// (SDD v4 Table 29). Agreement writes go through IChainAnchorService.SubmitAgreement.
 type IChainRegistry interface {
-	// RegisterNode / UpdateNode need the keyring unsealed (FR-N2). Errors:
-	// ErrRPCUnavailable, ErrReverted.
+	// RegisterNode / UpdateNode are reserved in the interface; node registration
+	// and updates flow through the setup wizard and node settings because they
+	// require the Owner's EIP-712 signature and deadline (FR-N2).
 	RegisterNode(ctx context.Context, in NodeRegistration) (TxTicket, error)
 	UpdateNode(ctx context.Context, in NodeRegistration) (TxTicket, error)
-	// SubmitProposal calls proposeAgreement (FR-A3). Errors: ErrReverted.
-	SubmitProposal(ctx context.Context, in ProposalTx) (TxTicket, error)
-	// SubmitDecision calls acceptAgreement or rejectAgreement (FR-A5).
-	SubmitDecision(ctx context.Context, agreementID string, decision DecisionKind, officerSigOrReason []byte) (TxTicket, error)
-	// SubmitCancellation calls cancelAgreement or requestCancellation (FR-A6).
-	SubmitCancellation(ctx context.Context, agreementID string, kind CancellationKind) (TxTicket, error)
 	// SubmitLinkOrJob is a link or job transaction on EmbassyJobs.sol
 	// (FR-F2–F5).
 	SubmitLinkOrJob(ctx context.Context, op LinkOrJobOp) (TxTicket, error)

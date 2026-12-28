@@ -121,8 +121,8 @@ func main() {
 	}
 
 	// UPSTREAM_BASE_URL is required only when this embassy proxies a project.
-	// A discovery-only or AI-enabled embassy (no upstream) is valid.
-	if upstream == "" && !disc.Enabled() && !rcfg.AIEnabled() {
+	// A discovery-only, requester-only, or AI-enabled embassy (no upstream) is valid.
+	if upstream == "" && !disc.Enabled() && !rcfg.AIEnabled() && !envTrue("EMBASSY_REQUESTER_ONLY") {
 		log.Fatal("UPSTREAM_BASE_URL is required (or enable a PATHFINDER_* or LLM_* source)")
 	}
 

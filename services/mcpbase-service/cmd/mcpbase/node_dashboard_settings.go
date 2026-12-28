@@ -39,10 +39,46 @@ type modelSettings struct {
 	CloudEnabled *bool   `json:"cloudEnabled,omitempty"`
 }
 
+// notificationSettings stores genuinely supported in-panel notification
+// preferences (FR-W5). External channels (email, Slack, webhook, mobile push)
+// are out of scope in this release.
+type notificationSettings struct {
+	PanelEnabled      *bool `json:"panelEnabled,omitempty"`
+	Approvals         *bool `json:"approvals,omitempty"`
+	ApprovalReminders *bool `json:"approvalReminders,omitempty"`
+	Deliveries        *bool `json:"deliveries,omitempty"`
+	Agreements        *bool `json:"agreements,omitempty"`
+	Health            *bool `json:"health,omitempty"`
+}
+
+func (n notificationSettings) resolved() gateway.NotificationSettings {
+	out := gateway.DefaultNotificationSettings()
+	if n.PanelEnabled != nil {
+		out.PanelEnabled = *n.PanelEnabled
+	}
+	if n.Approvals != nil {
+		out.Approvals = *n.Approvals
+	}
+	if n.ApprovalReminders != nil {
+		out.ApprovalReminders = *n.ApprovalReminders
+	}
+	if n.Deliveries != nil {
+		out.Deliveries = *n.Deliveries
+	}
+	if n.Agreements != nil {
+		out.Agreements = *n.Agreements
+	}
+	if n.Health != nil {
+		out.Health = *n.Health
+	}
+	return out
+}
+
 type dashboardSettings struct {
-	LLM              modelSettings `json:"llm"`
-	DefaultDataClass *string       `json:"defaultDataClass,omitempty"`
-	CIDRs            *[]string     `json:"cidrs,omitempty"`
+	LLM              modelSettings         `json:"llm"`
+	DefaultDataClass *string               `json:"defaultDataClass,omitempty"`
+	CIDRs            *[]string             `json:"cidrs,omitempty"`
+	Notifications    *notificationSettings `json:"notifications,omitempty"`
 }
 
 func validateLLMProvider(provider string) bool {
@@ -128,19 +164,52 @@ func readDashboardSettings(dir string) (dashboardSettings, error) {
 	if err != nil {
 		return s, err
 	}
-	// Files saved by older releases carry a "notifications" section that no longer
-	// exists; the strict decoder would refuse it and the node would not start.
+	// Files saved by older releases may carry deprecated keys inside
+	// "notifications" (e.g. pushEnabled); prune unknown keys so the node still starts.
 	var saved map[string]json.RawMessage
 	if json.Unmarshal(raw, &saved) == nil {
-		if _, old := saved["notifications"]; old {
-			delete(saved, "notifications")
-			if raw, err = json.Marshal(saved); err != nil {
-				return s, err
+		if rawNotif, has := saved["notifications"]; has {
+			var notifMap map[string]json.RawMessage
+			if json.Unmarshal(rawNotif, &notifMap) == nil {
+				allowed := map[string]bool{
+					"panelEnabled":      true,
+					"approvals":         true,
+					"approvalReminders": true,
+					"deliveries":        true,
+					"agreements":        true,
+					"health":            true,
+				}
+				for k := range notifMap {
+					if !allowed[k] {
+						delete(notifMap, k)
+					}
+				}
+				if len(notifMap) == 0 {
+					delete(saved, "notifications")
+				} else if cleaned, merr := json.Marshal(notifMap); merr == nil {
+					saved["notifications"] = cleaned
+				}
+				if raw, err = json.Marshal(saved); err != nil {
+					return s, err
+				}
 			}
 		}
 	}
 	err = decodeDashboardSettings(raw, &s)
 	return s, err
+}
+
+func (n *nodeAPI) activeNotificationSettings() gateway.NotificationSettings {
+	if n == nil || n.stateDir == "" {
+		return gateway.DefaultNotificationSettings()
+	}
+	n.settingsMu.Lock()
+	defer n.settingsMu.Unlock()
+	s, err := readDashboardSettings(n.stateDir)
+	if err != nil || s.Notifications == nil {
+		return gateway.DefaultNotificationSettings()
+	}
+	return s.Notifications.resolved()
 }
 
 func loadDashboardOverrides() error {
@@ -185,6 +254,10 @@ func (p *dashboardNodePort) settingsView(s dashboardSettings) map[string]any {
 	if dataClass == "" {
 		dataClass = "auto"
 	}
+	notif := gateway.DefaultNotificationSettings()
+	if s.Notifications != nil {
+		notif = s.Notifications.resolved()
+	}
 	return map[string]any{
 		"llm": map[string]any{
 			"provider":         p.config.LLMProvider,
@@ -194,6 +267,16 @@ func (p *dashboardNodePort) settingsView(s dashboardSettings) map[string]any {
 			"credentialLocked": llmCredentialConfigured(),
 		},
 		"defaultDataClass": dataClass, "cidrs": splitList(os.Getenv("ALLOWED_TOOL_CIDRS")),
+		"notifications": map[string]any{
+			"panelEnabled":        notif.PanelEnabled,
+			"approvals":           notif.Approvals,
+			"approvalReminders":   notif.ApprovalReminders,
+			"deliveries":          notif.Deliveries,
+			"agreements":          notif.Agreements,
+			"health":              notif.Health,
+			"supportedChannels":   []string{"panel"},
+			"unsupportedChannels": []string{"email", "slack", "webhook", "mobile_push"},
+		},
 		"savedOverrides": s,
 	}
 }
@@ -245,13 +328,22 @@ func (p *dashboardNodePort) UpdateSettings(ctx context.Context, actor string, bo
 	if s.LLM.CloudEnabled != nil {
 		refs["cloud_llm_enabled"] = strconv.FormatBool(*s.LLM.CloudEnabled)
 	}
+	if _, hasNotif := body["notifications"]; hasNotif && s.Notifications != nil {
+		resolved := s.Notifications.resolved()
+		refs["notifications_panel"] = strconv.FormatBool(resolved.PanelEnabled)
+	}
 	p.node.audit.RecordAudit(ctx, gateway.AuditEvent{
 		EventType:   gateway.AuditEventNodeSettingsUpdated,
 		Actor:       actor,
 		PayloadRefs: refs,
 	})
+	// Notification preferences apply live without restarting the node;
+	// LLM / data-class / CIDR overrides take effect after restart.
+	_, hasLLM := body["llm"]
+	_, hasClass := body["defaultDataClass"]
+	_, hasCIDRs := body["cidrs"]
 	view := p.settingsView(s)
-	view["restartRequired"] = true
+	view["restartRequired"] = hasLLM || hasClass || hasCIDRs
 	return view, nil
 }
 

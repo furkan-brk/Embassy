@@ -80,3 +80,15 @@ Uçlar: `GET /toolsets/capabilities`, `POST /toolsets/stdio/{resolve,requests}` 
 **`foreignrunner` çok-runtime + credential (v3.158)**: runner artık runtime tablosuyla çalışır (`runtimes.go`): `python` (stok imaj, 256 MiB/64 PID, 10 sn) ve **`langflow`** (`FOREIGN_LANGFLOW_IMAGE` doluysa; `lfx` imajı, 1 GiB/128 PID/1 CPU, 60 sn, üst 120 sn). Langflow bootstrap'ı `lfx`'in kendi Component API'sini kullanır (`eval_custom_component_code` → `set` → `run`; tek düğümlük flow DEĞİL: `run_flow` çıktı bileşeni olmadan sonuç vermez). Girdi metnini bildirilen tipe çevirir (Data/DataFrame/Int/Bool/Message), bildirilmemiş alanları yok sayar. `/internal/foreign/manifest` yalnız etkin runtime'ları bildirir; üretimde imaj digest'siz ise runner başlamaz (`ValidateLangflowImage`). Credential'lar: `models.ForeignCredential` (cüzdan+ad benzersiz, `TOOLSET_ENCRYPTION_KEY` zarfı, değer yalnız yazılır), `GET/PUT/DELETE /api/v1/foreign-credentials[/:name]` (core-service öneki `/api/v1/foreign-credentials` → embassy) ve `POST /internal/foreign-credentials/resolve`. **Çözüm her zaman (çalıştıran cüzdan, ad)**; graf yalnız adı taşır, bu yüzden yayınlanmış/forklanmış bir workflow sahibinin sırrını taşımaz.
 (netguard'lı çıkış proxy'si) + docker-socket-proxy. Güvenlik modeli: `docs/mimari/genel/SECURITY.md`; kurulum/doğrulama:
 `docs/rehber/deploy/STDIO_GVISOR.md`. Frontend: `toolset_import_bar.dart` (çözümleme + onay isteme), `stdio_packages_panel.dart` (admin).
+
+
+## Savunma Güncellemesi (27 Aralık 2026, rev `fc491a27` + P0/P1)
+
+- **FR-U4:** `POST /api/v1/audit/verify` artık kesinleşmiş zincir olaylarını (`AgreementProposed`, `AgreementAccepted`, `ReportAnchored`, `ReceiptConfirmed`, `ReportDisputed`) karşılaştırır; RPC/projeksiyon erişilemediğinde `partial: true` döner (`embassydb/audit_crosscheck.go`, `cmd/mcpbase/node_audit.go`).
+- **NFR-X8:** Eş düğüm kimlik doğrulamasında 10 dakikada 5 başarısız deneme → 15 dakika HTTP 429 + `Retry-After` engeli (`embassyfed/server.go`).
+- **FR-D6 (FR-D4 korunarak):** Alıcı teslimat yolunda (`onReportDeliver`) anlaşmaya bağlı şablon hash, format ve etkin boyut (`min(cond_max_bytes, tpl.MaxBytes)`) kontrolü.
+- **FR-U1:** `POST /api/v1/audit/view` denetim ekranı açılışında tekil `AUDIT_VIEWED` yazar; `GET /api/v1/audit` salt okunur kalır.
+- **FR-W5:** Ayarlarda yalnız desteklenen panel içi bildirim tercihleri açıktır; dış kanallar (`email`, `slack`, `webhook`, `mobile_push`) kapsam dışı olarak reddedilir.
+- **Araç erişimi (`toolgate/catalog.go`):** `Confidential` araçlar her zaman engellidir; ilk içe aktarmada (`SyncService`/`ApplyImport`) seçilen diğer araçlar açık gelir; `ApproveServiceResync` yeni araçları kapalı ekler.
+- **TLS & Sağlık (`gateway/edge.go`, `rbac.go`):** `TLS 1.2` minimum (`1.3` tercihli), `/health` ve `/api/v1/health` public.
+- **Doğrulama:** `go_shared`, `go_mcpbase`, `go_embassyjobs`, `go_wmssim` exit 0; Flutter **478/478**; NFR-K1 (`linux/amd64`, `linux/arm64`, `windows/amd64`) OK. Kanıt: [KANIT_MATRISI.md](../../mimari/embassy/savunma/KANIT_MATRISI.md).

@@ -491,3 +491,101 @@ func TestReports_TypedDataMatchesDigests(t *testing.T) {
 	require.Equal(t, "3", rmsg["decision"])
 	require.Equal(t, "0x"+hexNo0x(ReasonHash("bad qty")), rmsg["reasonHash"])
 }
+
+// FR-D6: receiver enforces agreement-bound template hash, format, and maxBytes
+// on the real delivery path while preserving FR-D4 receipt/counter semantics.
+func TestReports_FRD6AgreementBoundChecksPreserveFRD4(t *testing.T) {
+	ctx := context.Background()
+	a, b, _, _, agr, off := activeAgreement(t, 4)
+
+	// Tighten agreement maxBytes to 48 bytes for size-limit enforcement test.
+	require.NoError(t, a.db.Exec(`UPDATE embassy_report_agreements SET cond_max_bytes = 48 WHERE agreement_id = ?`, strings.TrimPrefix(agr, "0x")).Error)
+
+	body := []byte(`{"sku":"SKU-1","qty":5}`)
+	ch, err := canon.ReportContentHash("json", body)
+	require.NoError(t, err)
+
+	// 1. Mismatched templateHash is refused before acceptance/confirmation.
+	dg1, dl1, err := b.svc.ApprovalDigest(ctx, agr, "frd6-tpl", ch, 0)
+	require.NoError(t, err)
+	_, err = b.svc.AnchorReport(ctx, off.addr.Hex(), agr, "frd6-tpl", ch, dl1, off.signHex(t, dg1))
+	require.NoError(t, err)
+	ack, err := b.svc.DeliverReport(ctx, DeliverRequest{
+		AgreementID:  agr,
+		UID:          "frd6-tpl",
+		ContentHash:  ch,
+		TemplateHash: "0x" + strings.Repeat("9", 64),
+		Format:       "json",
+		Body:         body,
+	})
+	require.NoError(t, err)
+	require.False(t, ack.Accepted)
+	require.Contains(t, ack.Reason, "template hash")
+	_, err = a.svc.Inbound(ctx, "frd6-tpl")
+	require.ErrorIs(t, err, embassyports.ErrNotFound)
+
+	// 2. Mismatched format ("csv" for a "json" agreement) is refused.
+	ack, err = b.svc.DeliverReport(ctx, DeliverRequest{
+		AgreementID: agr,
+		UID:         "frd6-tpl",
+		ContentHash: ch,
+		Format:      "csv",
+		Body:        body,
+	})
+	require.NoError(t, err)
+	require.False(t, ack.Accepted)
+	require.Contains(t, ack.Reason, "format")
+	_, err = a.svc.Inbound(ctx, "frd6-tpl")
+	require.ErrorIs(t, err, embassyports.ErrNotFound)
+
+	// 3. Payload exceeding agreement cond_max_bytes (48 B) is refused.
+	oversized := []byte(`{"sku":"SKU-1234567890123456789012345678901234567890","qty":5}`)
+	chBig, err := canon.ReportContentHash("json", oversized)
+	require.NoError(t, err)
+	dg2, dl2, err := b.svc.ApprovalDigest(ctx, agr, "frd6-big", chBig, 0)
+	require.NoError(t, err)
+	_, err = b.svc.AnchorReport(ctx, off.addr.Hex(), agr, "frd6-big", chBig, dl2, off.signHex(t, dg2))
+	require.NoError(t, err)
+	ack, err = b.svc.DeliverReport(ctx, DeliverRequest{
+		AgreementID: agr,
+		UID:         "frd6-big",
+		ContentHash: chBig,
+		Format:      "json",
+		Body:        oversized,
+	})
+	require.NoError(t, err)
+	require.False(t, ack.Accepted)
+	require.Contains(t, ack.Reason, "exceeds limit 48")
+	_, err = a.svc.Inbound(ctx, "frd6-big")
+	require.ErrorIs(t, err, embassyports.ErrNotFound)
+
+	// 4. FR-D4 preserved: matching template/format/size + matching hash + schema violation
+	// still yields InboundVerifiedViolations + confirmReceipt while download and Lore stay closed.
+	_, err = a.svc.SetLore(ctx, "officer", agr, true)
+	require.NoError(t, err)
+	schemaBad := []byte(`{"sku":"SKU-1","qty":"bad"}`)
+	chBad, err := canon.ReportContentHash("json", schemaBad)
+	require.NoError(t, err)
+	dg3, dl3, err := b.svc.ApprovalDigest(ctx, agr, "frd6-frd4", chBad, 0)
+	require.NoError(t, err)
+	_, err = b.svc.AnchorReport(ctx, off.addr.Hex(), agr, "frd6-frd4", chBad, dl3, off.signHex(t, dg3))
+	require.NoError(t, err)
+	ack, err = b.svc.DeliverReport(ctx, DeliverRequest{
+		AgreementID: agr,
+		UID:         "frd6-frd4",
+		ContentHash: chBad,
+		Format:      "json",
+		Body:        schemaBad,
+	})
+	require.NoError(t, err)
+	require.True(t, ack.Accepted)
+	in, err := a.svc.Inbound(ctx, "frd6-frd4")
+	require.NoError(t, err)
+	require.Equal(t, InboundVerifiedViolations, in.Status)
+	require.Equal(t, "0xcr", in.ReceiptTx)
+	_, _, err = a.svc.DownloadInbound(ctx, "officer", "frd6-frd4")
+	require.ErrorIs(t, err, embassyports.ErrInvalidState)
+	chunks, err := a.svc.SearchLore(ctx, "SKU-1", 5)
+	require.NoError(t, err)
+	require.Empty(t, chunks)
+}

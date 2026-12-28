@@ -127,8 +127,12 @@ func (p StatePort) CheckDeliveryAllowed(ctx context.Context, agreementID, templa
 	if !strings.EqualFold(strings.TrimPrefix(r.TemplateHash, "0x"), strings.TrimPrefix(templateHash, "0x")) {
 		return embassyports.Decision{Reason: "template does not match the agreement"}, nil
 	}
-	if r.CondMaxBytes > 0 && size > r.CondMaxBytes {
-		return embassyports.Decision{Reason: fmt.Sprintf("report is %d bytes, the agreement allows %d", size, r.CondMaxBytes)}, nil
+	maxBytes := r.CondMaxBytes
+	if tpl, err := p.S.TemplateByHash(ctx, r.TemplateHash); err == nil {
+		maxBytes = effectiveReportMaxBytes(r.CondMaxBytes, tpl.MaxBytes)
+	}
+	if maxBytes > 0 && size > maxBytes {
+		return embassyports.Decision{Reason: fmt.Sprintf("report is %d bytes, the agreement allows %d", size, maxBytes)}, nil
 	}
 	return embassyports.Decision{Allowed: true}, nil
 }

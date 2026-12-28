@@ -513,6 +513,7 @@ var DefaultRouteMatrix = []RoutePermission{
 
 	// AUDIT & EVENTS (§6.1)
 	{Method: http.MethodGet, Pattern: "/api/v1/audit", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
+	{Method: http.MethodPost, Pattern: "/api/v1/audit/view", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
 	{Method: http.MethodPost, Pattern: "/api/v1/audit/verify", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleAuditor}},
 	{Method: http.MethodPost, Pattern: "/api/v1/audit/export", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleAuditor}},
 	{Method: http.MethodGet, Pattern: "/api/v1/events", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},

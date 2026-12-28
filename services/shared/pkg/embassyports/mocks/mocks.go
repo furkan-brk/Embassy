@@ -363,14 +363,11 @@ func (m *IChainCheckpoints) Advance(ctx context.Context, chainID uint64, block u
 
 // IChainRegistry is a function-field mock of embassyports.IChainRegistry.
 type IChainRegistry struct {
-	RegisterNodeFn       func(ctx context.Context, in embassyports.NodeRegistration) (embassyports.TxTicket, error)
-	UpdateNodeFn         func(ctx context.Context, in embassyports.NodeRegistration) (embassyports.TxTicket, error)
-	SubmitProposalFn     func(ctx context.Context, in embassyports.ProposalTx) (embassyports.TxTicket, error)
-	SubmitDecisionFn     func(ctx context.Context, agreementID string, decision embassyports.DecisionKind, officerSigOrReason []byte) (embassyports.TxTicket, error)
-	SubmitCancellationFn func(ctx context.Context, agreementID string, kind embassyports.CancellationKind) (embassyports.TxTicket, error)
-	SubmitLinkOrJobFn    func(ctx context.Context, op embassyports.LinkOrJobOp) (embassyports.TxTicket, error)
-	GetNodeFn            func(ctx context.Context, nodeID string) (embassyports.NodeRecord, error)
-	GetAgreementFn       func(ctx context.Context, agreementID string) (embassyports.AgreementOnChain, error)
+	RegisterNodeFn    func(ctx context.Context, in embassyports.NodeRegistration) (embassyports.TxTicket, error)
+	UpdateNodeFn      func(ctx context.Context, in embassyports.NodeRegistration) (embassyports.TxTicket, error)
+	SubmitLinkOrJobFn func(ctx context.Context, op embassyports.LinkOrJobOp) (embassyports.TxTicket, error)
+	GetNodeFn         func(ctx context.Context, nodeID string) (embassyports.NodeRecord, error)
+	GetAgreementFn    func(ctx context.Context, agreementID string) (embassyports.AgreementOnChain, error)
 }
 
 func (m *IChainRegistry) RegisterNode(ctx context.Context, in embassyports.NodeRegistration) (embassyports.TxTicket, error) {
@@ -384,30 +381,6 @@ func (m *IChainRegistry) RegisterNode(ctx context.Context, in embassyports.NodeR
 func (m *IChainRegistry) UpdateNode(ctx context.Context, in embassyports.NodeRegistration) (embassyports.TxTicket, error) {
 	if m.UpdateNodeFn != nil {
 		return m.UpdateNodeFn(ctx, in)
-	}
-	var r0 embassyports.TxTicket
-	return r0, embassyports.ErrNotImplemented
-}
-
-func (m *IChainRegistry) SubmitProposal(ctx context.Context, in embassyports.ProposalTx) (embassyports.TxTicket, error) {
-	if m.SubmitProposalFn != nil {
-		return m.SubmitProposalFn(ctx, in)
-	}
-	var r0 embassyports.TxTicket
-	return r0, embassyports.ErrNotImplemented
-}
-
-func (m *IChainRegistry) SubmitDecision(ctx context.Context, agreementID string, decision embassyports.DecisionKind, officerSigOrReason []byte) (embassyports.TxTicket, error) {
-	if m.SubmitDecisionFn != nil {
-		return m.SubmitDecisionFn(ctx, agreementID, decision, officerSigOrReason)
-	}
-	var r0 embassyports.TxTicket
-	return r0, embassyports.ErrNotImplemented
-}
-
-func (m *IChainRegistry) SubmitCancellation(ctx context.Context, agreementID string, kind embassyports.CancellationKind) (embassyports.TxTicket, error) {
-	if m.SubmitCancellationFn != nil {
-		return m.SubmitCancellationFn(ctx, agreementID, kind)
 	}
 	var r0 embassyports.TxTicket
 	return r0, embassyports.ErrNotImplemented

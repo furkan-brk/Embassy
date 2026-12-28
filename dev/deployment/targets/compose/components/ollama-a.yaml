@@ -9,6 +9,14 @@ service:
   - OLLAMA_KEEP_ALIVE=${OLLAMA_KEEP_ALIVE:-5m}
   volumes:
   - ollama_a_data:/root/.ollama
+  healthcheck:
+    test:
+    - CMD-SHELL
+    - curl -sf http://127.0.0.1:11434/v1/models >/dev/null || curl -sf http://127.0.0.1:11434/api/tags >/dev/null
+    interval: 10s
+    timeout: 5s
+    retries: 30
+    start_period: 120s
   networks:
     # Model pull only. Never join B's default or provider networks.
     chat-a-download: {}

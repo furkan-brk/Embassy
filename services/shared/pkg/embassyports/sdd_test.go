@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// sddMethods is SDD Section 4 (docs/mimari/embassy/kaynak/SDD_Embassy_v3.pdf,
+// sddMethods is SDD v4 Section 4 (docs/mimari/embassy/kaynak/SDD_Embassy_v4.pdf,
 // Tables 13–35): every interface and exactly its methods. A change here is
 // a change to the SDD and needs the README "SDD'den sapmalar" table updated
 // in the same PR.
@@ -33,8 +33,7 @@ var sddMethods = map[string][]string{
 	"IOutboxService":   {"ListEnvelopes", "RetryEnvelope"},
 	"IInboundEnvelope": {"HandleInboundEnvelope"},
 	// 4.6
-	"IChainRegistry": {"GetAgreement", "GetNode", "RegisterNode", "SubmitCancellation", "SubmitDecision",
-		"SubmitLinkOrJob", "SubmitProposal", "UpdateNode"},
+	"IChainRegistry":      {"GetAgreement", "GetNode", "RegisterNode", "SubmitLinkOrJob", "UpdateNode"},
 	"IChainAnchorService": {"AnchorReport", "ConfirmReceipt", "DisputeReport", "GetAnchoredHash", "SubmitAgreement", "TaskStatus"},
 	"IChainCheckpoints":   {"Advance", "LastFinalized"},
 	"IFinalizedEvents":    {"GetCheckpoint", "Subscribe"},
@@ -101,10 +100,10 @@ func TestPortsMatchSDDSection4(t *testing.T) {
 }
 
 func TestHTTPEndpointsMatchSDD(t *testing.T) {
-	if len(DashboardEndpoints) != 8 {
-		t.Errorf("SDD Table 14 lists 8 dashboard endpoints, got %d", len(DashboardEndpoints))
+	if len(DashboardEndpoints) != 10 {
+		t.Errorf("SDD v4 Table 14 lists 10 dashboard endpoints, got %d", len(DashboardEndpoints))
 	}
-	if len(PeerEndpoints) != 6 {
-		t.Errorf("SDD Table 22 lists 6 peer endpoints, got %d", len(PeerEndpoints))
+	if len(PeerEndpoints) != 4 {
+		t.Errorf("SDD v4 Table 22 lists 4 peer endpoints, got %d", len(PeerEndpoints))
 	}
 }

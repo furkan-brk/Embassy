@@ -129,10 +129,30 @@ func (n *nodeAPI) startAnchoring(ctx context.Context) {
 	log.Printf("embassy: audit head anchoring every %d entries / %s", every, embassydb.DefaultAnchorMaxAge)
 }
 
-// nodeIntegrity binds verify / chain check / signed export to the node.
+// nodeIntegrity binds verify / chain check / event cross-check / signed export to the node.
 type nodeIntegrity struct{ n *nodeAPI }
 
-var _ gateway.AuditIntegrity = nodeIntegrity{}
+var (
+	_ gateway.AuditIntegrity         = nodeIntegrity{}
+	_ gateway.AuditEventCrossChecker = nodeIntegrity{}
+)
+
+func (n *nodeAPI) selfNodeAddr() string {
+	if a := strings.TrimSpace(os.Getenv("EMBASSY_NODE_ADDR")); a != "" {
+		return a
+	}
+	if n.wizard != nil {
+		if a := strings.TrimSpace(n.wizard.Status().OperatorAddr); a != "" {
+			return a
+		}
+		if v := n.wizard.Vault(); v != nil && v.Unlocked() {
+			if a, err := v.Address(); err == nil && strings.TrimSpace(a) != "" {
+				return strings.TrimSpace(a)
+			}
+		}
+	}
+	return ""
+}
 
 // Verify recomputes the hash chain between two entries.
 func (i nodeIntegrity) Verify(ctx context.Context, from, to int64) (embassyports.IntegrityReport, error) {
@@ -156,6 +176,22 @@ func (i nodeIntegrity) ChainCheck(ctx context.Context) (any, bool, bool, error) 
 		return nil, false, true, err
 	}
 	return chk, chk.Match, true, nil
+}
+
+// EventCrossCheck compares local audit entries against finalized on-chain
+// proposal, acceptance, report anchor, receipt, and dispute events (FR-U4).
+func (i nodeIntegrity) EventCrossCheck(ctx context.Context) (embassydb.EventCrossCheck, bool, error) {
+	if i.n.auditLog == nil {
+		return embassydb.EventCrossCheck{}, false, nil
+	}
+	res, err := i.n.auditLog.CrossCheckChainEvents(ctx, i.n.selfNodeAddr())
+	if err != nil {
+		return embassydb.EventCrossCheck{}, true, err
+	}
+	if !chainAuditConfigured() && res.Scope == "no_projection" {
+		return res, false, nil
+	}
+	return res, true, nil
 }
 
 // ExportSigned returns the entries signed with the vault's key.

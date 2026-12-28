@@ -7,6 +7,7 @@ import (
 	"log"
 	"strings"
 
+	"github.com/agenttale/shared/pkg/embassydb"
 	"github.com/agenttale/shared/pkg/embassyports"
 )
 
@@ -30,6 +31,12 @@ type AuditIntegrity interface {
 	// ok=false when the node has no chain configured.
 	ChainCheck(ctx context.Context) (result any, match bool, ok bool, err error)
 	ExportSigned(ctx context.Context, q embassyports.AuditFilter, format string) (any, error)
+}
+
+// AuditEventCrossChecker is an optional extension of AuditIntegrity that
+// cross-checks local audit entries against finalized on-chain events (FR-U4).
+type AuditEventCrossChecker interface {
+	EventCrossCheck(ctx context.Context) (result embassydb.EventCrossCheck, configured bool, err error)
 }
 
 // replayLimit bounds one SSE replay / dashboard list read.

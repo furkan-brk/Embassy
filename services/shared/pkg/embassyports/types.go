@@ -121,26 +121,25 @@ type Endpoint struct {
 	Path   string
 }
 
-// DashboardEndpoints are the IDashboardAPI routes of SDD Table 14, under
-// /api/v1.
+// DashboardEndpoints are the IDashboardAPI routes of SDD v4 Table 14.
 var DashboardEndpoints = []Endpoint{
 	{http.MethodPost, "/api/v1/auth/nonce"},
 	{http.MethodPost, "/api/v1/auth/verify"},
 	{http.MethodGet, "/api/v1/health"},
 	{http.MethodGet, "/api/v1/agreements"},
 	{http.MethodGet, "/api/v1/approvals"},
-	{http.MethodPost, "/api/v1/admin/mcp"},
+	{http.MethodPost, "/admin/mcp"},
 	{http.MethodGet, "/api/v1/audit"},
 	{http.MethodPost, "/api/v1/audit/export"},
+	{http.MethodGet, "/api/v1/notifications"},
+	{http.MethodPost, "/api/v1/dungeon-master/turns"},
 }
 
-// PeerEndpoints are the IPeerAPI routes of SDD Table 22.
+// PeerEndpoints are the IPeerAPI routes of SDD v4 Table 22.
 var PeerEndpoints = []Endpoint{
-	{http.MethodPost, "/peer/v1/pairing/request"},
-	{http.MethodPost, "/peer/v1/pairing/accept"},
-	{http.MethodPost, "/peer/v1/agreements"},
-	{http.MethodPost, "/peer/v1/agreements/{id}/status"},
-	{http.MethodPost, "/peer/v1/reports"},
+	{http.MethodPost, "/peer/v1/messages"},
+	{http.MethodGet, "/peer/v1/health"},
+	{http.MethodGet, "/peer/v1/links/{from}/{to}/scope"},
 	{http.MethodGet, "/v1/blobs/{blobId}"},
 }
 

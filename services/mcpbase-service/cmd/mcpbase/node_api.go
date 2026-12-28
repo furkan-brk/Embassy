@@ -364,9 +364,10 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 		dungeonMaster = embassydb.NewDungeonMaster(n.db)
 	}
 	router := gateway.NewDashboardRouter(gateway.RouterConfig{
-		External:         n.external,
-		NotificationRead: reads,
-		DungeonMaster:    dungeonMaster,
+		External:             n.external,
+		NotificationRead:     reads,
+		NotificationSettings: n.activeNotificationSettings,
+		DungeonMaster:        dungeonMaster,
 		Assistant:        nodeChatModel(nodeAddr),
 		RequireLivePorts: true,
 		License:          nodelicense.FromEnv(os.Getenv),

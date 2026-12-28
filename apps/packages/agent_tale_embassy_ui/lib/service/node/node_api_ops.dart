@@ -83,6 +83,15 @@ extension NodeOpsApi on NodeApi {
         parse: (j) => NodeAuditPage.fromJson(NodeApi.map(j)),
       );
 
+  /// Explicitly records one `AUDIT_VIEWED` entry when the user opens the
+  /// audit screen (`FR-U1`). List refreshes and pagination never call this.
+  Future<NodeResult<void>> recordAuditView() => send(
+        'POST',
+        '/api/v1/audit/view',
+        body: const {},
+        parse: (_) {},
+      );
+
   /// Verifies the hash chain over `[fromIdx, toIdx]` (0 = unbounded) and
   /// compares the latest anchor against the finalized chain head (`F-STO-07`).
   Future<NodeResult<NodeAuditVerifyResult>> verifyAudit({

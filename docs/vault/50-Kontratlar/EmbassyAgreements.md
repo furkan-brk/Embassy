@@ -41,3 +41,10 @@ Kontrol sırası: node aktif → doğru taraf → deadline → `ECDSA.recover` (
 
 - `contracts/contracts/EmbassyAgreements.sol` · `contracts/test/EmbassyAgreements.test.js` · `contracts/test/EIP712Vectors.test.js`
 - Karar: `docs/mimari/embassy/adr/ADR-K02-officer-kaydi-eip712.md`
+
+
+## Savunma Güncellemesi (27 Aralık 2026 — FR-D4 Korundu)
+
+- **ABI/sözleşme/göç değişikliği yapılmadı.**
+- **FR-D4 davranışı:** Hash eşleşip şema geçerliyse `confirmReceipt` (+1, indirme/Lore açık); hash eşleşip şema hatalıysa `confirmReceipt` (+1, `maxRuns` ise `Fulfilled`, indirme/Lore **kapalı**); hash uyuşmazlığında `disputeReport` (0, kapalı); alındı sonrası `manuallyDisputeReport` (0, önceki +1 ve erişim kuralları korunur).
+- **Hardhat (rev `fc491a27`):** `EmbassyAgreements` **31/31** geçti; toplam workspace **204/204** geçti ([SC7_DURUM_GECIS_ESLEME.md](../../mimari/embassy/savunma/SC7_DURUM_GECIS_ESLEME.md)).

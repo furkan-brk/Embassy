@@ -53,3 +53,9 @@ Panelde Owner imzası öncesinde dondurmanın kalıcı olduğu gösterilir. Yere
 
 - `contracts/contracts/EmbassyRegistry.sol` · `IEmbassyRegistry.sol` · `contracts/test/EmbassyRegistry.test.js` · `EmbassyRegistry.v2.test.js`
 - Arayüz kararı: `docs/mimari/rfc/zincir-federasyonu.md` §3.1
+
+
+## Savunma Güncellemesi (27 Aralık 2026)
+
+- **Zincir kapsamı (hash dışı meta veri):** Düğüm/cüzdan adresleri, X25519 açık anahtarı, `displayName`, `blobEndpoint`, `keyVersion`, `keyCompromised`, `frozen`, `ownerOf`, `isOfficer`, `ownerNonce` zincirde tutulur; ham iş verisi tutulmaz.
+- **Hardhat (rev `fc491a27`):** `EmbassyRegistry` v1 **31/31** + v2 **20/20** = **51/51** geçti ([SC7_DURUM_GECIS_ESLEME.md](../../mimari/embassy/savunma/SC7_DURUM_GECIS_ESLEME.md)).

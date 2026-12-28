@@ -6,6 +6,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/agenttale/shared/pkg/embassydb"
 	"github.com/agenttale/shared/pkg/embassyports"
 )
 
@@ -158,5 +159,101 @@ func TestPersistentRecorderAndAuditPort(t *testing.T) {
 	none := NewEmbassyPorts(EmbassyPortsConfig{Audit: rec}).Audit
 	if _, err := none.ExportSigned(ctx, "op", nil); err == nil {
 		t.Fatal("export without a log succeeded")
+	}
+}
+
+type fakeFullIntegrity struct {
+	fakeIntegrity
+	chainErr   error
+	chainVal   any
+	evRes      embassydb.EventCrossCheck
+	evConf     bool
+	evErr      error
+}
+
+func (f fakeFullIntegrity) ChainCheck(context.Context) (any, bool, bool, error) {
+	if f.chainErr != nil {
+		return nil, false, true, f.chainErr
+	}
+	if f.chainVal != nil {
+		return f.chainVal, f.chainMatch, f.chainOK, nil
+	}
+	return map[string]any{"match": f.chainMatch}, f.chainMatch, f.chainOK, nil
+}
+
+func (f fakeFullIntegrity) EventCrossCheck(context.Context) (embassydb.EventCrossCheck, bool, error) {
+	return f.evRes, f.evConf, f.evErr
+}
+
+func TestVerifyIntegrity_EventCrossCheckAndPartialModes(t *testing.T) {
+	ctx := context.Background()
+	b := &fakeBackend{}
+	rec := NewMemoryAuditRecorder()
+	rec.UseBackend(b)
+
+	// 1. Full verification: chain head matches + events matched.
+	port := NewEmbassyPorts(EmbassyPortsConfig{
+		Audit: rec,
+		Integrity: fakeFullIntegrity{
+			fakeIntegrity: fakeIntegrity{valid: true, chainOK: true, chainMatch: true},
+			chainVal:      embassydb.ChainCheck{ChainHead: "aa", AnchorIdx: 3, AnchorHead: "aa", EntryHash: "aa", Match: true},
+			evRes:         embassydb.EventCrossCheck{Status: "matched", Scope: "finalized_projection", CheckedCount: 4, MatchedCount: 4, Match: true},
+			evConf:        true,
+		},
+	}).Audit
+	out, err := port.VerifyIntegrity(ctx, "auditor", nil)
+	if err != nil || out["valid"] != true || out["verificationScope"] != "full" || out["verificationStatus"] != "verified" || out["partial"] != false {
+		t.Fatalf("full verify = %+v, err=%v", out, err)
+	}
+
+	// 2. RPC unreachable -> partial verification, backwards-compatible valid=true when local & events pass.
+	port = NewEmbassyPorts(EmbassyPortsConfig{
+		Audit: rec,
+		Integrity: fakeFullIntegrity{
+			fakeIntegrity: fakeIntegrity{valid: true, chainOK: true},
+			chainErr:      errors.New("dial rpc failed"),
+			evRes:         embassydb.EventCrossCheck{Status: "matched", Scope: "finalized_projection", CheckedCount: 2, MatchedCount: 2, Match: true},
+			evConf:        true,
+		},
+	}).Audit
+	out, err = port.VerifyIntegrity(ctx, "auditor", nil)
+	if err != nil || out["valid"] != true || out["verificationScope"] != "partial" || out["verificationStatus"] != "partial" || out["partial"] != true {
+		t.Fatalf("rpc down verify = %+v, err=%v", out, err)
+	}
+
+	// 3. No chain proof (not anchored yet) -> partial verification.
+	port = NewEmbassyPorts(EmbassyPortsConfig{
+		Audit: rec,
+		Integrity: fakeFullIntegrity{
+			fakeIntegrity: fakeIntegrity{valid: true, chainOK: true, chainMatch: true},
+			chainVal:      embassydb.ChainCheck{NotAnchored: true, Match: true},
+			evRes:         embassydb.EventCrossCheck{Status: "partial", Scope: "no_projection", Match: true},
+			evConf:        true,
+		},
+	}).Audit
+	out, err = port.VerifyIntegrity(ctx, "auditor", nil)
+	if err != nil || out["valid"] != true || out["verificationStatus"] != "partial" || out["partial"] != true {
+		t.Fatalf("not anchored verify = %+v, err=%v", out, err)
+	}
+
+	// 4. Event cross-check mismatch -> valid=false, failed status, firstMismatch surfaced.
+	mismatch := &embassydb.EventMismatch{
+		Kind:       "missing_local_entry",
+		ChainEvent: "ReceiptConfirmed",
+		TxHash:     "0xabc",
+		Detail:     "missing receipt",
+	}
+	port = NewEmbassyPorts(EmbassyPortsConfig{
+		Audit: rec,
+		Integrity: fakeFullIntegrity{
+			fakeIntegrity: fakeIntegrity{valid: true, chainOK: true, chainMatch: true},
+			chainVal:      embassydb.ChainCheck{ChainHead: "aa", AnchorIdx: 3, AnchorHead: "aa", EntryHash: "aa", Match: true},
+			evRes:         embassydb.EventCrossCheck{Status: "mismatch", Scope: "finalized_projection", CheckedCount: 3, MatchedCount: 2, MismatchCount: 1, Match: false, FirstMismatch: mismatch},
+			evConf:        true,
+		},
+	}).Audit
+	out, err = port.VerifyIntegrity(ctx, "auditor", nil)
+	if err != nil || out["valid"] != false || out["verificationStatus"] != "failed" || out["firstMismatch"] == nil {
+		t.Fatalf("event mismatch verify = %+v, err=%v", out, err)
 	}
 }

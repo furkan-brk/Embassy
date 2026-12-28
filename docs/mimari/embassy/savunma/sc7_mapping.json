@@ -1,0 +1,1035 @@
+{
+  "revision": "fc491a275c801e51eaca141a8c7d9fc44f01a700",
+  "total_passing": 204,
+  "suites": {
+    "Canonical form vectors (RFC 8785 + plan §7)": 10,
+    "EIP-712 vectors (contracts/test/vectors/eip712.json)": 3,
+    "EmbassyAgreements": 31,
+    "EmbassyJobs — jobs": 46,
+    "EmbassyJobs — links": 63,
+    "EmbassyRegistry": 31,
+    "EmbassyRegistry v2": 20
+  },
+  "tests": [
+    {
+      "suite": "Canonical form vectors (RFC 8785 + plan §7)",
+      "group": "",
+      "test": "jcs: rfc8785 section 3.2.2 example"
+    },
+    {
+      "suite": "Canonical form vectors (RFC 8785 + plan §7)",
+      "group": "",
+      "test": "jcs: rfc8785 section 3.2.3 member sorting (UTF-16 code units)"
+    },
+    {
+      "suite": "Canonical form vectors (RFC 8785 + plan §7)",
+      "group": "",
+      "test": "jcs: nested objects sort, arrays keep order, whitespace dropped"
+    },
+    {
+      "suite": "Canonical form vectors (RFC 8785 + plan §7)",
+      "group": "",
+      "test": "jcs: control characters and solidus"
+    },
+    {
+      "suite": "Canonical form vectors (RFC 8785 + plan §7)",
+      "group": "",
+      "test": "jcs: empty containers"
+    },
+    {
+      "suite": "Canonical form vectors (RFC 8785 + plan §7)",
+      "group": "",
+      "test": "numbers use the ECMAScript format"
+    },
+    {
+      "suite": "Canonical form vectors (RFC 8785 + plan §7)",
+      "group": "",
+      "test": "sha256: template definition"
+    },
+    {
+      "suite": "Canonical form vectors (RFC 8785 + plan §7)",
+      "group": "",
+      "test": "sha256: report"
+    },
+    {
+      "suite": "Canonical form vectors (RFC 8785 + plan §7)",
+      "group": "",
+      "test": "sha256: sorted tool list"
+    },
+    {
+      "suite": "Canonical form vectors (RFC 8785 + plan §7)",
+      "group": "",
+      "test": "audit entry hash chain"
+    },
+    {
+      "suite": "EIP-712 vectors (contracts/test/vectors/eip712.json)",
+      "group": "",
+      "test": "the committed file matches what ethers produces"
+    },
+    {
+      "suite": "EIP-712 vectors (contracts/test/vectors/eip712.json)",
+      "group": "",
+      "test": "every signature recovers to its signer"
+    },
+    {
+      "suite": "EIP-712 vectors (contracts/test/vectors/eip712.json)",
+      "group": "",
+      "test": "the contracts hash the same struct for the same message"
+    },
+    {
+      "suite": "EmbassyAgreements",
+      "group": "deployment",
+      "test": "needs a registry contract"
+    },
+    {
+      "suite": "EmbassyAgreements",
+      "group": "deployment",
+      "test": "domain is EmbassyAgreements / 1 and type hashes match the ADR"
+    },
+    {
+      "suite": "EmbassyAgreements",
+      "group": "deployment",
+      "test": "renounceOwnership is disabled and pause/unpause are owner-only"
+    },
+    {
+      "suite": "EmbassyAgreements",
+      "group": "proposeAgreement",
+      "test": "stores the agreement and names the signing officer"
+    },
+    {
+      "suite": "EmbassyAgreements",
+      "group": "proposeAgreement",
+      "test": "rejects bad inputs"
+    },
+    {
+      "suite": "EmbassyAgreements",
+      "group": "proposeAgreement",
+      "test": "only an active node, signed by one of ITS officers"
+    },
+    {
+      "suite": "EmbassyAgreements",
+      "group": "proposeAgreement",
+      "test": "the signature covers every field and has a deadline"
+    },
+    {
+      "suite": "EmbassyAgreements",
+      "group": "proposeAgreement",
+      "test": "is blocked while paused"
+    },
+    {
+      "suite": "EmbassyAgreements",
+      "group": "accept / reject / cancel",
+      "test": "provider officer accepts → Active"
+    },
+    {
+      "suite": "EmbassyAgreements",
+      "group": "accept / reject / cancel",
+      "test": "only the provider, only its officer, only the signed decision"
+    },
+    {
+      "suite": "EmbassyAgreements",
+      "group": "accept / reject / cancel",
+      "test": "cannot accept after validUntil"
+    },
+    {
+      "suite": "EmbassyAgreements",
+      "group": "accept / reject / cancel",
+      "test": "cannot accept while paused, but can reject"
+    },
+    {
+      "suite": "EmbassyAgreements",
+      "group": "accept / reject / cancel",
+      "test": "requester withdraws a Proposed agreement, not an Active one"
+    },
+    {
+      "suite": "EmbassyAgreements",
+      "group": "accept / reject / cancel",
+      "test": "reject only works on a Proposed agreement"
+    },
+    {
+      "suite": "EmbassyAgreements",
+      "group": "accept / reject / cancel",
+      "test": "cancel of an Active agreement needs requestCancellation"
+    },
+    {
+      "suite": "EmbassyAgreements",
+      "group": "accept / reject / cancel",
+      "test": "a frozen provider can no longer accept"
+    },
+    {
+      "suite": "EmbassyAgreements",
+      "group": "requestCancellation (14-day mutual)",
+      "test": "both sides within 14 days → Cancelled"
+    },
+    {
+      "suite": "EmbassyAgreements",
+      "group": "requestCancellation (14-day mutual)",
+      "test": "a request older than 14 days does not count"
+    },
+    {
+      "suite": "EmbassyAgreements",
+      "group": "requestCancellation (14-day mutual)",
+      "test": "strangers and wrong officers are refused"
+    },
+    {
+      "suite": "EmbassyAgreements",
+      "group": "reports",
+      "test": "anchorReport stores the anchor and the approving officer"
+    },
+    {
+      "suite": "EmbassyAgreements",
+      "group": "reports",
+      "test": "approval is bound to reportId and contentHash (K-11) and to the provider's officer"
+    },
+    {
+      "suite": "EmbassyAgreements",
+      "group": "reports",
+      "test": "K-04: no anchor at or after validUntil, no anchor on a Proposed agreement"
+    },
+    {
+      "suite": "EmbassyAgreements",
+      "group": "reports",
+      "test": "no anchor on a Proposed agreement or while paused"
+    },
+    {
+      "suite": "EmbassyAgreements",
+      "group": "reports",
+      "test": "K-05: confirmed receipts count runs; maxRuns → Fulfilled"
+    },
+    {
+      "suite": "EmbassyAgreements",
+      "group": "reports",
+      "test": "no receipt once the agreement is no longer Active (cancelled)"
+    },
+    {
+      "suite": "EmbassyAgreements",
+      "group": "reports",
+      "test": "a report anchored in time can be confirmed after validUntil"
+    },
+    {
+      "suite": "EmbassyAgreements",
+      "group": "reports",
+      "test": "disputeReport needs a different hash; a disputed report cannot be confirmed"
+    },
+    {
+      "suite": "EmbassyAgreements",
+      "group": "reports",
+      "test": "records a signed manual dispute without changing a fulfilled agreement or its confirmed count"
+    },
+    {
+      "suite": "EmbassyAgreements",
+      "group": "reports",
+      "test": "receipts and disputes stay open while paused"
+    },
+    {
+      "suite": "EmbassyAgreements",
+      "group": "anchorAuditHead",
+      "test": "index strictly increases per node"
+    },
+    {
+      "suite": "EmbassyAgreements",
+      "group": "anchorAuditHead",
+      "test": "rejects a zero head and inactive nodes"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "createJob",
+      "test": "creates an Open job with a sender-nonce jobId and emits JobCreated"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "createJob",
+      "test": "records the link version in force (after a grant change)"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "createJob",
+      "test": "nonces are per sender"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "createJob",
+      "test": "rejects self jobs, zero payload hash and zero size"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "createJob",
+      "test": "requires an Active link (none / reverse / zero address / revoked / pending-only)"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "createJob",
+      "test": "rejects deregistered sender or recipient"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "createJob",
+      "test": "rejects a stale (or future) recipient key version"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "createJob",
+      "test": "is blocked while paused"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "acceptJob",
+      "test": "recipient accepts an Open job"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "acceptJob",
+      "test": "only the recipient (unknown ids too)"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "acceptJob",
+      "test": "requires Open"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "acceptJob",
+      "test": "requires the link still Active"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "acceptJob",
+      "test": "requires both nodes still registered"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "acceptJob",
+      "test": "still accepts a job encrypted to a key version that has since rotated"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "acceptJob",
+      "test": "is blocked while paused"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "rejectJob",
+      "test": "recipient rejects an Open job with a reason code"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "rejectJob",
+      "test": "only the recipient, only Open"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "rejectJob",
+      "test": "a deregistered recipient can still reject (emergency key revocation, reason 6)"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "cancelJob",
+      "test": "sender cancels an Open job"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "cancelJob",
+      "test": "only the sender"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "cancelJob",
+      "test": "cannot cancel a rejected job"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "accept ↔ cancel race (ADR §5.3)",
+      "test": "accept first: cancel reverts JobNotOpen, job stays Accepted"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "accept ↔ cancel race (ADR §5.3)",
+      "test": "cancel first: accept reverts JobNotOpen, job stays Cancelled"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "accept ↔ cancel race (ADR §5.3)",
+      "test": "both in one block: exactly one wins, in tx order"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "completeJob",
+      "test": "recipient completes an Accepted job"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "completeJob",
+      "test": "emits ok=false for a failed tool call"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "completeJob",
+      "test": "requires recipient, Accepted and a non-zero result hash"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "revoke / deregister with jobs in flight",
+      "test": "after revoke an Open job can still be rejected or cancelled, not accepted"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "revoke / deregister with jobs in flight",
+      "test": "revoke → re-propose → accept does not revive a job created before the revoke"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "revoke / deregister with jobs in flight",
+      "test": "a grant change (no revoke) does not invalidate earlier Open jobs"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "revoke / deregister with jobs in flight",
+      "test": "after revoke an Accepted job can still be completed"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "revoke / deregister with jobs in flight",
+      "test": "deregister → re-register → accept an old job: accepted (documented behaviour)"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "revoke / deregister with jobs in flight",
+      "test": "after the sender deregisters, its Open job can be cancelled / rejected and its Accepted job completed"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "freezeNode",
+      "test": "createJob reverts NodeInactive when sender A is frozen"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "freezeNode",
+      "test": "createJob reverts NodeInactive when recipient B is frozen"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "freezeNode",
+      "test": "acceptJob reverts NodeInactive when sender A is frozen"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "freezeNode",
+      "test": "acceptJob reverts NodeInactive when recipient B is frozen"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "freezeNode",
+      "test": "open jobs can be rejected/cancelled and Accepted jobs completed when sender A is frozen"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "freezeNode",
+      "test": "open jobs can be rejected/cancelled and Accepted jobs completed when recipient B is frozen"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "pause keeps closing paths open (ADR K8)",
+      "test": "reject / cancel / complete / revoke / setGrant work while paused; create / accept do not"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "invariants (seeded PRNG)",
+      "test": "job state monotonic, terminal states absorbing, link version non-decreasing (seed 1)"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "invariants (seeded PRNG)",
+      "test": "job state monotonic, terminal states absorbing, link version non-decreasing (seed 12648430)"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "invariants (seeded PRNG)",
+      "test": "job state monotonic, terminal states absorbing, link version non-decreasing (seed 20261011)"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "test vectors",
+      "test": "matches contracts/test/vectors/embassy-vectors.json"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "test vectors",
+      "test": "JCS canonical form is the exact expected byte string"
+    },
+    {
+      "suite": "EmbassyJobs — jobs",
+      "group": "test vectors",
+      "test": "the on-chain derivation equals the off-chain formula"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "deployment",
+      "test": "stores the immutable registry and owner"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "deployment",
+      "test": "rejects a zero registry"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "deployment",
+      "test": "rejects a registry address without code (EOA) with NotAContract"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "deployment",
+      "test": "rejects a zero owner"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "deployment",
+      "test": "only the owner can pause/unpause"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "renounceOwnership",
+      "test": "always reverts RenounceDisabled (owner, stranger, while paused)"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "renounceOwnership",
+      "test": "a two-step ownership transfer still works and the new owner can pause/unpause"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "registry pause is independent",
+      "test": "pausing the registry does not block link negotiation, jobs or closing paths"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "proposeLink",
+      "test": "sets (·, Proposed) and emits"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "proposeLink",
+      "test": "rejects zero address, self link and zero scope"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "proposeLink",
+      "test": "requires both nodes to be active"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "proposeLink",
+      "test": "overwrites a previous proposal and a counter"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "proposeLink",
+      "test": "is blocked while paused"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "proposeLink",
+      "test": "links are directional"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "acceptLink",
+      "test": "activates with version 1"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "acceptLink",
+      "test": "reverts with ScopeMismatch on the wrong expected hash"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "acceptLink",
+      "test": "requires a Proposed pending (not None, not Countered)"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "acceptLink",
+      "test": "only the recipient can accept (A cannot accept its own proposal)"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "acceptLink",
+      "test": "requires both nodes still active"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "acceptLink",
+      "test": "is blocked while paused"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "acceptLink",
+      "test": "front-run: A swaps the proposal before B's accept lands → ScopeMismatch"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "counterLink / acceptCounter",
+      "test": "B counters, A accepts the counter"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "counterLink / acceptCounter",
+      "test": "counterLink requires Proposed, non-zero scope, active nodes, not paused"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "counterLink / acceptCounter",
+      "test": "B cannot counter its own counter"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "counterLink / acceptCounter",
+      "test": "acceptCounter requires Countered"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "counterLink / acceptCounter",
+      "test": "acceptCounter enforces ScopeMismatch, active nodes and pause"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "counterLink / acceptCounter",
+      "test": "A re-proposing invalidates B's counter (acceptCounter → NotCountered)"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "rejectLink",
+      "test": "B rejects a Proposed; non-parties may not"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "rejectLink",
+      "test": "A withdraws its own Proposed"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "rejectLink",
+      "test": "A rejects a Countered; non-parties may not"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "rejectLink",
+      "test": "B withdraws its own Countered"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "rejectLink",
+      "test": "withdrawing a stale proposal / counter on an Active link keeps the agreement"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "rejectLink",
+      "test": "reverts with nothing pending"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "rejectLink",
+      "test": "keeps an Active agreement in force when a renegotiation is rejected"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "rejectLink",
+      "test": "stays available while paused"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "renegotiation",
+      "test": "keeps B's grant across a renegotiation (grant is not cleared on activation)"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "renegotiation",
+      "test": "accepting a new proposal on an Active link bumps the version"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "setGrant",
+      "test": "requires an Active link and only acts on links[from][msg.sender]"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "setGrant",
+      "test": "sets and clears the grant, bumping the version each time"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "setGrant",
+      "test": "stays available while paused"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "setGrant",
+      "test": "reverts on a revoked link"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "revokeLink",
+      "test": "A revokes an Active link: (Revoked, None), grant cleared, version++"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "revokeLink",
+      "test": "B can revoke too"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "revokeLink",
+      "test": "revoking a pending-only link does not bump the version"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "revokeLink",
+      "test": "only parties can revoke"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "revokeLink",
+      "test": "reverts with nothing to revoke (None / already Revoked)"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "revokeLink",
+      "test": "a revoked link can be re-proposed and re-activated; version continues"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "revokeLink",
+      "test": "records revokedAtVersion only when an agreement was in force"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "revokeLink",
+      "test": "stays available while paused"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "freezeNode",
+      "test": "proposeLink reverts NodeInactive when initiator is frozen"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "freezeNode",
+      "test": "proposeLink reverts NodeInactive when counterparty is frozen"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "freezeNode",
+      "test": "acceptLink reverts NodeInactive when proposer is frozen"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "freezeNode",
+      "test": "acceptLink reverts NodeInactive when recipient is frozen"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "freezeNode",
+      "test": "counterLink reverts NodeInactive when proposer is frozen"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "freezeNode",
+      "test": "counterLink reverts NodeInactive when recipient is frozen"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "freezeNode",
+      "test": "acceptCounter reverts NodeInactive when initiator is frozen"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "freezeNode",
+      "test": "acceptCounter reverts NodeInactive when counterparty is frozen"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "freezeNode",
+      "test": "Proposed link can still be closed via rejectLink after initiator is frozen"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "freezeNode",
+      "test": "Proposed link can still be closed via rejectLink after counterparty is frozen"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "freezeNode",
+      "test": "Countered link can still be closed via rejectLink after initiator is frozen"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "freezeNode",
+      "test": "Countered link can still be closed via rejectLink after counterparty is frozen"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "freezeNode",
+      "test": "Active link can still have grants cleared and be revoked by the frozen node"
+    },
+    {
+      "suite": "EmbassyJobs — links",
+      "group": "freezeNode",
+      "test": "frozen node can still clear its grant, and the active counterparty can revoke the link"
+    },
+    {
+      "suite": "EmbassyRegistry",
+      "group": "deployment",
+      "test": "sets the initial owner"
+    },
+    {
+      "suite": "EmbassyRegistry",
+      "group": "deployment",
+      "test": "reverts with a zero initial owner"
+    },
+    {
+      "suite": "EmbassyRegistry",
+      "group": "deployment",
+      "test": "transfers ownership in two steps"
+    },
+    {
+      "suite": "EmbassyRegistry",
+      "group": "register",
+      "test": "registers a node with keyVersion 1"
+    },
+    {
+      "suite": "EmbassyRegistry",
+      "group": "register",
+      "test": "reports unknown nodes as inactive with keyVersion 0"
+    },
+    {
+      "suite": "EmbassyRegistry",
+      "group": "register",
+      "test": "reverts when already active"
+    },
+    {
+      "suite": "EmbassyRegistry",
+      "group": "register",
+      "test": "reverts on a zero encryption key"
+    },
+    {
+      "suite": "EmbassyRegistry",
+      "group": "register",
+      "test": "enforces endpoint length 1..256 bytes"
+    },
+    {
+      "suite": "EmbassyRegistry",
+      "group": "register",
+      "test": "enforces display name length 1..64 bytes (bytes, not characters)"
+    },
+    {
+      "suite": "EmbassyRegistry",
+      "group": "register",
+      "test": "accepts multibyte UTF-8 display names up to exactly 64 bytes"
+    },
+    {
+      "suite": "EmbassyRegistry",
+      "group": "register",
+      "test": "rejects ASCII control bytes (0x00–0x1F, 0x7F) in endpoint and display name"
+    },
+    {
+      "suite": "EmbassyRegistry",
+      "group": "register",
+      "test": "is blocked while paused and allowed again after unpause"
+    },
+    {
+      "suite": "EmbassyRegistry",
+      "group": "rotateKey",
+      "test": "bumps keyVersion and records a normal rotation"
+    },
+    {
+      "suite": "EmbassyRegistry",
+      "group": "rotateKey",
+      "test": "records an emergency rotation"
+    },
+    {
+      "suite": "EmbassyRegistry",
+      "group": "rotateKey",
+      "test": "reverts on a zero key"
+    },
+    {
+      "suite": "EmbassyRegistry",
+      "group": "rotateKey",
+      "test": "reverts for unregistered and deregistered nodes"
+    },
+    {
+      "suite": "EmbassyRegistry",
+      "group": "rotateKey",
+      "test": "stays available while paused"
+    },
+    {
+      "suite": "EmbassyRegistry",
+      "group": "updateEndpoint / updateDisplayName",
+      "test": "updates the endpoint and emits both fields"
+    },
+    {
+      "suite": "EmbassyRegistry",
+      "group": "updateEndpoint / updateDisplayName",
+      "test": "updates the display name and emits both fields"
+    },
+    {
+      "suite": "EmbassyRegistry",
+      "group": "updateEndpoint / updateDisplayName",
+      "test": "rejects control bytes on update"
+    },
+    {
+      "suite": "EmbassyRegistry",
+      "group": "updateEndpoint / updateDisplayName",
+      "test": "validates lengths"
+    },
+    {
+      "suite": "EmbassyRegistry",
+      "group": "updateEndpoint / updateDisplayName",
+      "test": "reverts for inactive nodes"
+    },
+    {
+      "suite": "EmbassyRegistry",
+      "group": "updateEndpoint / updateDisplayName",
+      "test": "stays available while paused"
+    },
+    {
+      "suite": "EmbassyRegistry",
+      "group": "deregister",
+      "test": "deactivates but keeps keyVersion"
+    },
+    {
+      "suite": "EmbassyRegistry",
+      "group": "deregister",
+      "test": "reverts when not active"
+    },
+    {
+      "suite": "EmbassyRegistry",
+      "group": "deregister",
+      "test": "stays available while paused"
+    },
+    {
+      "suite": "EmbassyRegistry",
+      "group": "deregister",
+      "test": "never resets keyVersion across deregister/register"
+    },
+    {
+      "suite": "EmbassyRegistry",
+      "group": "renounceOwnership",
+      "test": "always reverts RenounceDisabled (owner, stranger, while paused)"
+    },
+    {
+      "suite": "EmbassyRegistry",
+      "group": "renounceOwnership",
+      "test": "after a two-step transfer the new owner can pause/unpause but not renounce"
+    },
+    {
+      "suite": "EmbassyRegistry",
+      "group": "pause access control",
+      "test": "only the owner can pause/unpause"
+    },
+    {
+      "suite": "EmbassyRegistry",
+      "group": "pause access control",
+      "test": "the owner has no power over node records"
+    },
+    {
+      "suite": "EmbassyRegistry v2",
+      "group": "EIP-712 domain",
+      "test": "is EmbassyRegistry / 2 on this chain and contract"
+    },
+    {
+      "suite": "EmbassyRegistry v2",
+      "group": "EIP-712 domain",
+      "test": "type hashes match the ADR strings"
+    },
+    {
+      "suite": "EmbassyRegistry v2",
+      "group": "register with owner signature",
+      "test": "binds the owner, consumes the nonce and emits NodeOwnerBound"
+    },
+    {
+      "suite": "EmbassyRegistry v2",
+      "group": "register with owner signature",
+      "test": "rejects a zero owner and owner == operator"
+    },
+    {
+      "suite": "EmbassyRegistry v2",
+      "group": "register with owner signature",
+      "test": "rejects a signature by anyone but the named owner"
+    },
+    {
+      "suite": "EmbassyRegistry v2",
+      "group": "register with owner signature",
+      "test": "binds the signature to node, key, nonce and contract"
+    },
+    {
+      "suite": "EmbassyRegistry v2",
+      "group": "register with owner signature",
+      "test": "rejects an expired deadline and accepts deadline == now"
+    },
+    {
+      "suite": "EmbassyRegistry v2",
+      "group": "register with owner signature",
+      "test": "rejects malformed and high-s signatures"
+    },
+    {
+      "suite": "EmbassyRegistry v2",
+      "group": "register with owner signature",
+      "test": "a used signature cannot be replayed after deregister"
+    },
+    {
+      "suite": "EmbassyRegistry v2",
+      "group": "register with owner signature",
+      "test": "keeps the bound owner: re-registration with another owner fails"
+    },
+    {
+      "suite": "EmbassyRegistry v2",
+      "group": "register with owner signature",
+      "test": "the owner wallet cannot edit the node record"
+    },
+    {
+      "suite": "EmbassyRegistry v2",
+      "group": "setOfficer",
+      "test": "adds and removes an officer with the owner's signature"
+    },
+    {
+      "suite": "EmbassyRegistry v2",
+      "group": "setOfficer",
+      "test": "the operator alone cannot add an officer"
+    },
+    {
+      "suite": "EmbassyRegistry v2",
+      "group": "setOfficer",
+      "test": "a signature is bound to officer, flag and nonce (no replay)"
+    },
+    {
+      "suite": "EmbassyRegistry v2",
+      "group": "setOfficer",
+      "test": "rejects a zero officer, the operator itself and expired signatures"
+    },
+    {
+      "suite": "EmbassyRegistry v2",
+      "group": "setOfficer",
+      "test": "only an active node can call it"
+    },
+    {
+      "suite": "EmbassyRegistry v2",
+      "group": "freezeNode",
+      "test": "anyone relays the owner's signature; the node goes inactive for good"
+    },
+    {
+      "suite": "EmbassyRegistry v2",
+      "group": "freezeNode",
+      "test": "works while paused and after the operator deregistered"
+    },
+    {
+      "suite": "EmbassyRegistry v2",
+      "group": "freezeNode",
+      "test": "rejects the operator's own signature, stale nonces, unknown nodes and expiry"
+    },
+    {
+      "suite": "EmbassyRegistry v2",
+      "group": "freezeNode",
+      "test": "EmbassyJobs sees a frozen node as inactive"
+    }
+  ]
+}

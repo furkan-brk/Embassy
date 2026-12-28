@@ -22,7 +22,8 @@ import (
 type RouterConfig struct {
 	External         *ExternalMCP
 	Assistant        ChatModel
-	NotificationRead NotificationReadStore // nil = in memory
+	NotificationRead     NotificationReadStore       // nil = in memory
+	NotificationSettings func() NotificationSettings // nil = all in-panel categories enabled (FR-W5)
 	License          *nodelicense.Guard
 	RequireLivePorts bool // Refuse unwired subsystem routes in the node process.
 	RequesterOnly    bool // Local execution is intentionally disabled.
@@ -90,7 +91,7 @@ func NewDashboardRouter(cfg RouterConfig) *DashboardRouter {
 		external:      cfg.External,
 		assistant:     cfg.Assistant,
 		dungeonMaster: cfg.DungeonMaster,
-		notifications: newNotificationFeed(memAudit, cfg.NotificationRead),
+		notifications: newNotificationFeed(memAudit, cfg.NotificationRead, cfg.NotificationSettings),
 		license:       cfg.License,
 		auth:          cfg.Auth,
 		resolver:      cfg.Resolver,

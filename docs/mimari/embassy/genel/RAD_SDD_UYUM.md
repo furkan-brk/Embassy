@@ -153,3 +153,27 @@ Windows'ta, yerel olarak:
 - `contracts`: beş Embassy test dosyası, 191 test geçti.
 
 Koşulmadı: `-race`, Postgres ile entegrasyon testleri, Flutter testleri, testnet, gerçek telefon. Matristeki arayüz satırları önceki sprintlerin test kayıtlarına dayanıyor.
+
+
+---
+
+## 10. Savunma Hazırlığı Güncellemesi (27 Aralık 2026 — rev `fc491a27` + P0/P1)
+
+Yukarıdaki 24 Aralık tablosunda **kısmi** görünen aşağıdaki maddeler kod ve testlerle kapatılmış, üç belge (`Thesis_Agent_Tale_Embassy`, `RAD_Agent_Tale_Embassy_v3`, `SDD_Embassy_v4`) güncellenip yeniden PDF olarak dışa aktarılmıştır.
+
+| Gereksinim | Yeni Durum | Özet ve Kanıt |
+|---|---|---|
+| **FR-U4** | **Tamam (P0)** | `POST /api/v1/audit/verify` kesinleşmiş zincir olaylarını (`AgreementProposed`, `AgreementAccepted`, `ReportAnchored`, `ReceiptConfirmed`, `ReportDisputed`) karşılaştırır; RPC/projeksiyon yoksa `partial: true` döner. |
+| **NFR-X8** | **Tamam (P0)** | Eş düğüm kimlik doğrulamasında 10 dk içinde 5 hata → 15 dk HTTP 429 + `Retry-After` engeli (`embassyfed/server.go`, `TestServer_AuthFailureLockoutNFRX8`). |
+| **FR-D6** | **Tamam (P0)** | Alıcı teslimat yolunda (`onReportDeliver`) anlaşmaya bağlı şablon hash, format ve etkin boyut (`min(cond_max_bytes, tpl.MaxBytes)`) kontrolü; FR-D4 korunmuştur. |
+| **FR-U1** | **Tamam (P1)** | `POST /api/v1/audit/view` denetim ekranı açılışında tekil `AUDIT_VIEWED` yazar; `GET /api/v1/audit` salt okunur kalır. |
+| **FR-W5** | **Tamam (P1)** | Panel içi bildirim ayarları kalıcı ve canlı filtreli; `email`, `slack`, `webhook`, `mobile_push` kapsam dışı olarak API'de reddedilir. |
+| **NFR-K1** | **Tamam (P1)** | `linux/amd64`, `linux/arm64`, `windows/amd64` Go derlemeleri doğrulandı ([cross_platform_builds.log](../savunma/logs/cross_platform_builds.log)). |
+| **NFR-K2** | **Tamam (P1)** | `embassy-two-node` compose profili temizlendi, `ollama-a` healthcheck ve boş CIDR varsayılanları eklendi. |
+| **SDD v4** | **Tamam (P1)** | `embassyports`, mock'lar, `sdd_endpoints_test.go` ve SDD Tablo 3 `FR-N7`/`FR-N8` eşlendi; Tablo 5 dürüst kanıt durumlarıyla yeniden yazıldı. |
+| **SC-6 / NFR-P4** | **Tamam (Ölçüldü)** | 1.000 kayıt × 150 deneme: **150/150 (%100)** tespit ve tam ilk indeks (ort. **10.56 ms**). 10.000 kayıt doğrulaması: **165.08 ms**. |
+| **SC-7** | **Tamam (Ölçüldü)** | `npx hardhat test`: **204/204** geçti (191 kontrat + 10 RFC 8785 + 3 EIP-712 vektör testi). |
+| **SC-1..SC-3, SC-5, SC-8** | **Tarihsel / Kısmi** | Temiz tekrar koşusu ve ağ trafiği kaydı (SC-2 pcap) bekleniyor. |
+| **SC-9, SC-10, SC-11 (yük/testnet), SC-12** | **Not measured** | Gerçek deneyler yapılana kadar dürüstçe açık bırakıldı. |
+
+Ayrıntılı kanıtlar: [KANIT_MATRISI.md](../savunma/KANIT_MATRISI.md) · [DENEY_PROTOKOLLERI_VE_KAYITLAR.md](../savunma/DENEY_PROTOKOLLERI_VE_KAYITLAR.md) · [SAVUNMA_REHBERI_TR.md](../savunma/SAVUNMA_REHBERI_TR.md) · [SC7_DURUM_GECIS_ESLEME.md](../savunma/SC7_DURUM_GECIS_ESLEME.md).

@@ -30,6 +30,7 @@ extension NodeSettingsApi on NodeApi {
     bool? cloudEnabled,
     String? defaultDataClass,
     List<String>? cidrs,
+    NodeNotificationSettings? notifications,
   }) {
     final llm = <String, dynamic>{
       if (provider != null && provider.isNotEmpty) 'provider': provider,
@@ -45,6 +46,7 @@ extension NodeSettingsApi on NodeApi {
         if (defaultDataClass != null && defaultDataClass.isNotEmpty)
           'defaultDataClass': defaultDataClass,
         if (cidrs != null) 'cidrs': cidrs,
+        if (notifications != null) 'notifications': notifications.toJson(),
       },
       parse: (j) => NodeSettingsSnapshot.fromJson(NodeApi.map(j)),
     );

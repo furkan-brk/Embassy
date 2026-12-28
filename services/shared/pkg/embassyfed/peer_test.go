@@ -309,3 +309,109 @@ func TestOutbox_RetriesUntilPeerUp(t *testing.T) {
 		t.Fatalf("peer schedule: %+v", OutboxOptions)
 	}
 }
+
+// NFR-X8: 5 failed peer auth attempts within 10 minutes trigger a 15-minute lockout,
+// while preserving per-peer rate limiting and isolating spoofed IPs.
+func TestServer_AuthFailureLockoutNFRX8(t *testing.T) {
+	db := testDB(t)
+	self, a, stranger := newKey(t), newKey(t), newKey(t)
+	now := time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC)
+	var auditEvents int
+	var lastBlocked time.Time
+	srv := NewServer(ServerConfig{
+		DB:       db,
+		Registry: newRegistry(self.addr, a.addr),
+		API:      &echoAPI{},
+		Self:     self.addr,
+		Now:      func() time.Time { return now },
+		OnAuthFailure: func(_ context.Context, _, _, _ string, blockedUntil time.Time) {
+			auditEvents++
+			if !blockedUntil.IsZero() {
+				lastBlocked = blockedUntil
+			}
+		},
+	})
+	nonceSeq := 0
+	nextNonce := func() string {
+		nonceSeq++
+		return strings.Repeat("f", 28) + strconv.Itoa(1000+nonceSeq)
+	}
+	body := []byte(`{"message_id":"m1","kind":"ping"}`)
+	badReq := func(ip string) *http.Request {
+		r := signedReq(t, stranger, "POST", "/peer/v1/messages", body, now, nextNonce())
+		r.Header.Set(HeaderNode, a.addr.Hex()) // bad signature for claimed node a
+		r.RemoteAddr = ip + ":5555"
+		return r
+	}
+	goodReq := func(ip string) *http.Request {
+		r := signedReq(t, a, "GET", "/peer/v1/ping", nil, now, nextNonce())
+		r.RemoteAddr = ip + ":5555"
+		return r
+	}
+
+	// 4 failures from attacker IP -> 401; 5th failure triggers 15m lockout (429 + Retry-After).
+	for i := 1; i <= 4; i++ {
+		rec := httptest.NewRecorder()
+		srv.ServeHTTP(rec, badReq("10.0.0.99"))
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("attempt %d = %d, want 401", i, rec.Code)
+		}
+		now = now.Add(time.Minute)
+	}
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, badReq("10.0.0.99"))
+	if rec.Code != http.StatusTooManyRequests || !strings.Contains(rec.Body.String(), CodePeerBlocked) {
+		t.Fatalf("5th failure = %d %s, want 429 %s", rec.Code, rec.Body.String(), CodePeerBlocked)
+	}
+	if rec.Header().Get("Retry-After") != "900" {
+		t.Fatalf("Retry-After = %q, want 900", rec.Header().Get("Retry-After"))
+	}
+	if auditEvents != 5 || !lastBlocked.Equal(now.Add(15*time.Minute)) {
+		t.Fatalf("audit callback: count=%d blockedUntil=%v", auditEvents, lastBlocked)
+	}
+
+	// Even a valid request from the locked-out IP+peer is blocked during the 15-minute window.
+	rec = httptest.NewRecorder()
+	srv.ServeHTTP(rec, goodReq("10.0.0.99"))
+	if rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("during lockout = %d, want 429", rec.Code)
+	}
+
+	// Legitimate peer at its own IP is NOT locked out by the spoofed attacker IP.
+	rec = httptest.NewRecorder()
+	srv.ServeHTTP(rec, goodReq("10.0.0.10"))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("legitimate peer IP = %d, want 200", rec.Code)
+	}
+
+	// After 15 minutes, lockout expires and valid auth succeeds.
+	now = now.Add(15*time.Minute + time.Second)
+	rec = httptest.NewRecorder()
+	srv.ServeHTTP(rec, goodReq("10.0.0.99"))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("after lockout expiry = %d, want 200", rec.Code)
+	}
+
+	// Sliding window check: 4 failures, wait >10m, 4 more failures -> still not locked.
+	for i := 0; i < 4; i++ {
+		rec = httptest.NewRecorder()
+		srv.ServeHTTP(rec, badReq("10.0.0.88"))
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("window1 attempt %d = %d, want 401", i+1, rec.Code)
+		}
+	}
+	now = now.Add(10*time.Minute + time.Second)
+	for i := 0; i < 4; i++ {
+		rec = httptest.NewRecorder()
+		srv.ServeHTTP(rec, badReq("10.0.0.88"))
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("window2 attempt %d = %d, want 401", i+1, rec.Code)
+		}
+	}
+	// Successful auth clears prior failures.
+	rec = httptest.NewRecorder()
+	srv.ServeHTTP(rec, goodReq("10.0.0.88"))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("valid after 4 failures = %d, want 200", rec.Code)
+	}
+}

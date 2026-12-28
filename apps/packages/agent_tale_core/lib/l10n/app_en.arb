@@ -90,25 +90,103 @@
   "finterHistoryCashier": "Till",
   "finterNavMore": "More",
   "finterOfferForCustomer": "{alias} · {offer}",
-  "@finterOfferForCustomer": {"placeholders": {"alias": {"type": "String"}, "offer": {"type": "String"}}},
+  "@finterOfferForCustomer": {
+    "placeholders": {
+      "alias": {
+        "type": "String"
+      },
+      "offer": {
+        "type": "String"
+      }
+    }
+  },
   "finterOfferNextOrderDiscount": "{discount}% off the next order",
-  "@finterOfferNextOrderDiscount": {"placeholders": {"discount": {"type": "int"}}},
+  "@finterOfferNextOrderDiscount": {
+    "placeholders": {
+      "discount": {
+        "type": "int"
+      }
+    }
+  },
   "finterOfferSecondVisitDiscount": "{discount}% off the second visit",
-  "@finterOfferSecondVisitDiscount": {"placeholders": {"discount": {"type": "int"}}},
+  "@finterOfferSecondVisitDiscount": {
+    "placeholders": {
+      "discount": {
+        "type": "int"
+      }
+    }
+  },
   "finterOfferTreat": "A {amount} treat on the next visit",
-  "@finterOfferTreat": {"placeholders": {"amount": {"type": "String"}}},
+  "@finterOfferTreat": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "finterOfferTimeSlot": "{day} {from}–{to}",
-  "@finterOfferTimeSlot": {"placeholders": {"day": {"type": "String"}, "from": {"type": "String"}, "to": {"type": "String"}}},
+  "@finterOfferTimeSlot": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
   "finterOfferHourlyDiscount": "{discount}% off on {period}",
-  "@finterOfferHourlyDiscount": {"placeholders": {"period": {"type": "String"}, "discount": {"type": "int"}}},
+  "@finterOfferHourlyDiscount": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      },
+      "discount": {
+        "type": "int"
+      }
+    }
+  },
   "finterOfferAddOn": "Offer {product} as an add-on for {price}",
-  "@finterOfferAddOn": {"placeholders": {"product": {"type": "String"}, "price": {"type": "String"}}},
+  "@finterOfferAddOn": {
+    "placeholders": {
+      "product": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
   "finterOfferProductPromotion": "Offer a tasting or discount on {product}",
-  "@finterOfferProductPromotion": {"placeholders": {"product": {"type": "String"}}},
+  "@finterOfferProductPromotion": {
+    "placeholders": {
+      "product": {
+        "type": "String"
+      }
+    }
+  },
   "finterOfferEarlyLeave": "Let one team member leave early on {period}",
-  "@finterOfferEarlyLeave": {"placeholders": {"period": {"type": "String"}}},
+  "@finterOfferEarlyLeave": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
   "finterOfferReduceProduction": "Reduce daily production of {product} by {units}",
-  "@finterOfferReduceProduction": {"placeholders": {"product": {"type": "String"}, "units": {"type": "int"}}},
+  "@finterOfferReduceProduction": {
+    "placeholders": {
+      "product": {
+        "type": "String"
+      },
+      "units": {
+        "type": "int"
+      }
+    }
+  },
   "finterOfferDetails": "Details",
   "finterOfferCalculation": "Calculation",
   "finterOfferEstimatedImpact": "Estimated impact",
@@ -120,13 +198,31 @@
   "finterBusinessWide": "Business-wide",
   "finterTodayQueueHint": "Review the evidence before approving an offer. An offer becomes active only after approval.",
   "finterTodayWaiting": "{count, plural, =0{No offers waiting} =1{1 offer waiting} other{{count} offers waiting}}",
-  "@finterTodayWaiting": {"placeholders": {"count": {"type": "int"}}},
+  "@finterTodayWaiting": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "finterTodayShowAll": "Show all {count} decisions",
-  "@finterTodayShowAll": {"placeholders": {"count": {"type": "int"}}},
+  "@finterTodayShowAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "finterTodayShowFewer": "Show fewer decisions",
   "finterTodayNoReceipts": "No receipts were recorded for this day.",
   "finterSalesNoReceipts": "No receipts were recorded for {period}.",
-  "@finterSalesNoReceipts": {"placeholders": {"period": {"type": "String"}}},
+  "@finterSalesNoReceipts": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
   "publicImportSignIn": "Sign in to import",
   "publicImportFailed": "The listing could not be imported.",
   "publicImportDone": "Task template imported.",
@@ -1136,7 +1232,13 @@
   "legendAgentChange": "Change",
   "legendAgentClear": "Remove agent",
   "legendAgentIdLabel": "Agent #{id}",
-  "@legendAgentIdLabel": {"placeholders": {"id": {"type": "String"}}},
+  "@legendAgentIdLabel": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
   "legendAgentIdHint": "Agent id, e.g. 42",
   "legendAgentPickerTitle": "Choose an agent",
   "legendAgentPickerMine": "My agents",
@@ -1147,7 +1249,13 @@
   "legendAgentPickerMineEmpty": "Your Collection has no agents yet. Look in Discover.",
   "legendAgentPickerNoResults": "No agents match.",
   "legendAgentPickerChoose": "Choose {name}",
-  "@legendAgentPickerChoose": {"placeholders": {"name": {"type": "String"}}},
+  "@legendAgentPickerChoose": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "legendHelpFind": "Find node",
   "legendHelpFindDesc": "Ctrl+F or / opens the node list with a search. Arrow keys move, Enter jumps to the node, Esc closes.",
   "legendHelpTidy": "Tidy up",
@@ -1941,7 +2049,13 @@
   "embassyPolicyNodesUnavailable": "Partners could not be read. Type the address.",
   "embassyPolicyToolsUnavailable": "Tools could not be read. Type the name.",
   "embassyPolicyCount": "{count, plural, =1{1 rule} other{{count} rules}}",
-  "@embassyPolicyCount": {"placeholders": {"count": {"type": "int"}}},
+  "@embassyPolicyCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "embassyPolicySave": "Save rule",
   "embassyPolicyDeleteTitle": "Delete this rule?",
   "embassyPolicyDeleteBody": "Rule for {peer} · {tool} is removed.",
@@ -2798,7 +2912,9 @@
   "gmRoleCount": "{p0} roles",
   "@gmRoleCount": {
     "placeholders": {
-      "p0": { "type": "String" }
+      "p0": {
+        "type": "String"
+      }
     }
   },
   "gmTeamCount": "{p0} agents",
@@ -6664,7 +6780,6 @@
       }
     }
   },
-
   "widgetGalleryTitle": "Widget gallery",
   "widgetGalleryDescription": "Compare layouts, section tabs and page states.",
   "widgetGalleryList": "List and discovery",
@@ -6694,7 +6809,6 @@
   "widgetGalleryResults": "Agents",
   "widgetGallerySegmentExample": "Settings selector",
   "widgetGalleryFit": "Fit screen",
-
   "finterSetupProgress": "Setup progress",
   "finterSetupFirstCampaign": "Approve the first campaign",
   "finterSetupFinished": "Setup complete",
@@ -6703,7 +6817,13 @@
   "settingsRolesEmpty": "No roles granted yet.",
   "settingsRolesFromEnv": "ADMIN_WALLETS",
   "settingsRolesGrantedBy": "granted by {wallet}",
-  "@settingsRolesGrantedBy": {"placeholders": {"wallet": {"type": "String"}}},
+  "@settingsRolesGrantedBy": {
+    "placeholders": {
+      "wallet": {
+        "type": "String"
+      }
+    }
+  },
   "settingsRolesWallet": "Wallet address",
   "settingsRolesRole": "Role",
   "settingsRolesAdmin": "Admin",
@@ -6712,24 +6832,75 @@
   "settingsRolesGranted": "Role granted",
   "settingsRolesRevokeTitle": "Remove this role?",
   "settingsRolesRevokeBody": "{wallet} loses the {role} role. Other servers apply it within 30 seconds.",
-  "@settingsRolesRevokeBody": {"placeholders": {"wallet": {"type": "String"}, "role": {"type": "String"}}},
+  "@settingsRolesRevokeBody": {
+    "placeholders": {
+      "wallet": {
+        "type": "String"
+      },
+      "role": {
+        "type": "String"
+      }
+    }
+  },
   "settingsRolesRevokeConfirm": "Remove role",
   "settingsRolesRevoked": "Role removed",
   "settingsRolesFailed": "Could not change the role: {error}",
-  "@settingsRolesFailed": {"placeholders": {"error": {"type": "String"}}},
+  "@settingsRolesFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "legendHelpKeyboard": "Keyboard",
   "legendHelpKeyboardDesc": "Tab moves between nodes, arrows move the selection (Shift: further), Enter opens the inspector, C then Tab and Enter connects two nodes",
   "legendKbNodeSelected": "{title}, node {index} of {count}",
-  "@legendKbNodeSelected": {"placeholders": {"title": {"type": "String"}, "index": {"type": "int"}, "count": {"type": "int"}}},
+  "@legendKbNodeSelected": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "legendKbConnectStart": "Connecting from {title}. Tab to a target, Enter to connect, Escape to cancel.",
-  "@legendKbConnectStart": {"placeholders": {"title": {"type": "String"}}},
+  "@legendKbConnectStart": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "legendKbConnectTarget": "Target {title}. Enter to connect.",
-  "@legendKbConnectTarget": {"placeholders": {"title": {"type": "String"}}},
+  "@legendKbConnectTarget": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "legendKbConnectCancelled": "Connection cancelled",
   "legendKbNoInput": "{title} has no input",
-  "@legendKbNoInput": {"placeholders": {"title": {"type": "String"}}},
+  "@legendKbNoInput": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "legendKbInspectorOpen": "Editing {title} in the inspector",
-  "@legendKbInspectorOpen": {"placeholders": {"title": {"type": "String"}}},
+  "@legendKbInspectorOpen": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "embassyNodeAppTitle": "Embassy node",
   "embassyConnectTitle": "Connect to an Embassy node",
   "embassyConnectDescription": "Enter the HTTPS address provided by your organization. You’ll sign in with a wallet on that node.",
@@ -6865,7 +7036,13 @@
   "embassyEventToolsResyncPending": "Tool update awaiting approval",
   "embassyEventToolsResynced": "Tools updated",
   "embassyNodeRequestId": "Request {id}",
-  "@embassyNodeRequestId": {"placeholders": {"id": {"type": "String"}}},
+  "@embassyNodeRequestId": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
   "embassyNodeErrUnreachable": "The node did not answer.",
   "embassyNodeErrUnreachableNext": "Check the node address and that the node is running. If this page is served from another address, add it to EMBASSY_CORS_ORIGINS on the node.",
   "embassyNodeErrWalletUnavailable": "No wallet answered.",
@@ -6906,11 +7083,23 @@
   "embassySetupStepOwner": "Owner signature",
   "embassySetupStepRegister": "Registration",
   "embassySetupVaultLede": "The passphrase encrypts the node's keys on disk. It is needed after every restart and cannot be recovered. At least {min} characters.",
-  "@embassySetupVaultLede": {"placeholders": {"min": {"type": "int"}}},
+  "@embassySetupVaultLede": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
   "embassySetupPassphrase": "Passphrase",
   "embassySetupPassphraseAgain": "Passphrase again",
   "embassySetupPassTooShort": "Use at least {min} characters.",
-  "@embassySetupPassTooShort": {"placeholders": {"min": {"type": "int"}}},
+  "@embassySetupPassTooShort": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
   "embassySetupPassMismatch": "The two passphrases differ.",
   "embassySetupVaultCta": "Create vault",
   "embassySetupUnlockTitle": "Unlock the vault",
@@ -6942,9 +7131,21 @@
   "embassyDashAllActivity": "All activity",
   "embassyDashNoActivity": "Nothing recorded yet.",
   "embassyAuditChained": "{count} entries · hash-chained",
-  "@embassyAuditChained": {"placeholders": {"count": {"type": "int"}}},
+  "@embassyAuditChained": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "embassyAuditUnchained": "{count} entries · in-memory log, not hash-chained",
-  "@embassyAuditUnchained": {"placeholders": {"count": {"type": "int"}}},
+  "@embassyAuditUnchained": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "embassyAuditType": "Event type",
   "embassyAuditActor": "Actor wallet",
   "embassyAuditApply": "Filter",
@@ -6958,12 +7159,33 @@
   "embassyToolPreview": "Preview import",
   "embassyToolService": "Service",
   "embassyToolSkipped": "{count} parts of the spec were not imported:\n{list}",
-  "@embassyToolSkipped": {"placeholders": {"count": {"type": "int"}, "list": {"type": "String"}}},
+  "@embassyToolSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "list": {
+        "type": "String"
+      }
+    }
+  },
   "embassyToolConfidentialNote": "Confidential tools are never offered to agents; they can still be tested here.",
   "embassyToolConfirm": "Import {count} tools",
-  "@embassyToolConfirm": {"placeholders": {"count": {"type": "int"}}},
+  "@embassyToolConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "embassyToolImported": "{count} tools imported.",
-  "@embassyToolImported": {"placeholders": {"count": {"type": "int"}}},
+  "@embassyToolImported": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "embassyToolResyncQueued": "The service already exists; the differences wait for approval below.",
   "embassyToolDiscover": "Find services",
   "embassyToolCidrs": "Address ranges",
@@ -6973,7 +7195,19 @@
   "embassyToolUseCandidate": "Use",
   "embassyToolPending": "Waiting for approval",
   "embassyToolPendingCounts": "{added} added · {changed} changed · {removed} removed",
-  "@embassyToolPendingCounts": {"placeholders": {"added": {"type": "int"}, "changed": {"type": "int"}, "removed": {"type": "int"}}},
+  "@embassyToolPendingCounts": {
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "changed": {
+        "type": "int"
+      },
+      "removed": {
+        "type": "int"
+      }
+    }
+  },
   "embassyToolApprove": "Approve",
   "embassyToolCatalog": "Catalogue",
   "embassyToolEmpty": "No tools yet. Add them with “Import a service”.",
@@ -6995,14 +7229,32 @@
   "embassyToolEmptyOmitted": "Fields you leave empty are not sent.",
   "embassyToolNoParams": "This tool takes no parameters.",
   "embassyToolRequiredLabel": "{name} (required)",
-  "@embassyToolRequiredLabel": {"placeholders": {"name": {"type": "String"}}},
+  "@embassyToolRequiredLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "embassyToolArgRequired": "This parameter is required.",
   "embassyToolArgType": "The value has the wrong type.",
   "embassyToolArgValue": "The tool does not accept this value.",
   "embassyToolArgsUnknown": "This tool has no such parameter: {names}. The service was not called.",
-  "@embassyToolArgsUnknown": {"placeholders": {"names": {"type": "String"}}},
+  "@embassyToolArgsUnknown": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
   "embassyToolArgsKnown": "Parameters you can use: {names}",
-  "@embassyToolArgsKnown": {"placeholders": {"names": {"type": "String"}}},
+  "@embassyToolArgsKnown": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
   "embassyToolArgsRejected": "Parameters not accepted, the service was not called",
   "embassyToolBoolUnset": "Do not send",
   "embassyToolBoolTrue": "Yes (true)",
@@ -7012,26 +7264,75 @@
   "embassyToolUnreachable": "The service could not be called",
   "embassyToolUnreachableHelp": "Check that the service is running and that this node can reach its address, then run the test again.",
   "embassyToolHttp": "HTTP {status}",
-  "@embassyToolHttp": {"placeholders": {"status": {"type": "int"}}},
+  "@embassyToolHttp": {
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
   "embassyToolSizeBytes": "{count} bytes",
-  "@embassyToolSizeBytes": {"placeholders": {"count": {"type": "int"}}},
+  "@embassyToolSizeBytes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "embassyToolSizeKb": "{size} KB",
-  "@embassyToolSizeKb": {"placeholders": {"size": {"type": "double", "format": "decimalPatternDigits", "optionalParameters": {"decimalDigits": 1}}}},
+  "@embassyToolSizeKb": {
+    "placeholders": {
+      "size": {
+        "type": "double",
+        "format": "decimalPatternDigits",
+        "optionalParameters": {
+          "decimalDigits": 1
+        }
+      }
+    }
+  },
   "embassyToolMaskedCount": "{count, plural, =1{1 value masked} other{{count} values masked}}",
-  "@embassyToolMaskedCount": {"placeholders": {"count": {"type": "int"}}},
+  "@embassyToolMaskedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "embassyToolViewTable": "Table",
   "embassyToolViewRaw": "Raw answer",
   "embassyToolCopy": "Copy answer",
   "embassyToolNoRecords": "No records for these parameters.",
   "embassyToolCutRaw": "The answer was cut at the 2 KB preview limit.",
   "embassyToolCutRows": "Only the first {shown} records arrived, because the preview holds at most 2 KB. Narrow the parameters to see the ones you need.",
-  "@embassyToolCutRows": {"placeholders": {"shown": {"type": "int"}}},
+  "@embassyToolCutRows": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      }
+    }
+  },
   "embassyToolCutRowsOf": "The first {shown} of {total} records arrived, because the preview holds at most 2 KB. Narrow the parameters to see the ones you need.",
-  "@embassyToolCutRowsOf": {"placeholders": {"total": {"type": "int"}, "shown": {"type": "int"}}},
+  "@embassyToolCutRowsOf": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "shown": {
+        "type": "int"
+      }
+    }
+  },
   "embassyToolResultOk": "Succeeded",
   "embassyToolResultFail": "Failed",
   "embassyToolMs": "{ms} ms",
-  "@embassyToolMs": {"placeholders": {"ms": {"type": "int"}}},
+  "@embassyToolMs": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
   "embassyAgrTabAgreements": "Agreements",
   "embassyAgrTabPartners": "Partners",
   "embassyAgrTabTemplates": "Templates",
@@ -7050,9 +7351,24 @@
   "embassyAgrRoleRequester": "We receive reports",
   "embassyAgrRoleProvider": "We provide reports",
   "embassyAgrRuns": "{used} of {max} runs",
-  "@embassyAgrRuns": {"placeholders": {"used": {"type": "int"}, "max": {"type": "int"}}},
+  "@embassyAgrRuns": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
   "embassyAgrUntil": "until {date}",
-  "@embassyAgrUntil": {"placeholders": {"date": {"type": "String"}}},
+  "@embassyAgrUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "embassyAgrSuspended": "Suspended",
   "embassyAgrDetailTitle": "Agreement",
   "embassyAgrCounterparty": "Other party",
@@ -7068,11 +7384,32 @@
   "embassyAgrFeasibility": "What this node cannot do yet",
   "embassyAgrFeasibilityOk": "This node can do everything the terms ask.",
   "embassyAgrMismatch": "These terms differ from the proposal on chain: {reason}",
-  "@embassyAgrMismatch": {"placeholders": {"reason": {"type": "String"}}},
+  "@embassyAgrMismatch": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "embassyAgrChangeRequested": "The provider asked for changes: {note}",
-  "@embassyAgrChangeRequested": {"placeholders": {"note": {"type": "String"}}},
+  "@embassyAgrChangeRequested": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
   "embassyAgrCancelPending": "Cancellation requested by {who}. Unless the other side also asks, the request lapses on {date}.",
-  "@embassyAgrCancelPending": {"placeholders": {"who": {"type": "String"}, "date": {"type": "String"}}},
+  "@embassyAgrCancelPending": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "embassyAgrDecide": "Decision",
   "embassyAgrAccept": "Accept",
   "embassyAgrReject": "Reject",
@@ -7114,13 +7451,31 @@
   "embassyPeerWalletInvalid": "Enter a node address: 0x and 40 characters.",
   "embassyPeerNoAgreements": "No agreements",
   "embassyPeerRevokeTitle": "Revoke {name}?",
-  "@embassyPeerRevokeTitle": {"placeholders": {"name": {"type": "String"}}},
+  "@embassyPeerRevokeTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "embassyPeerRevokeSuspends": "{count, plural, =0{There is no open agreement with this partner.} =1{1 open agreement will be suspended.} other{{count} open agreements will be suspended.}}",
-  "@embassyPeerRevokeSuspends": {"placeholders": {"count": {"type": "int"}}},
+  "@embassyPeerRevokeSuspends": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "embassyPeerRevokeSuspendsUnknown": "Every open agreement with this partner will be suspended.",
   "embassyPeerRevokeFinal": "No reports can run on a suspended agreement, and pairing again does not reopen it.",
   "embassyAgrWithPartner": "Agreements with {name}",
-  "@embassyAgrWithPartner": {"placeholders": {"name": {"type": "String"}}},
+  "@embassyAgrWithPartner": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "embassyAgrAllPartners": "Show all agreements",
   "embassyTechIds": "Identifiers",
   "embassyTechHashes": "Hashes",
@@ -7131,7 +7486,13 @@
   "embassyPeerAwaiting": "waiting for you",
   "embassyPeerDirectory": "Registry directory",
   "embassyPeerDirectoryStale": "The directory is {seconds} s behind the chain. New pairings wait until it catches up.",
-  "@embassyPeerDirectoryStale": {"placeholders": {"seconds": {"type": "int"}}},
+  "@embassyPeerDirectoryStale": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "embassyPeerSelf": "this node",
   "embassyPeerCompromised": "key compromised",
   "embassyPeerFrozen": "frozen",
@@ -7170,7 +7531,13 @@
   "embassyTplSave": "Save version",
   "embassyTplNewVersion": "New version",
   "embassyTplVersion": "v{version}",
-  "@embassyTplVersion": {"placeholders": {"version": {"type": "int"}}},
+  "@embassyTplVersion": {
+    "placeholders": {
+      "version": {
+        "type": "int"
+      }
+    }
+  },
   "embassyTplHashOk": "Hash checked",
   "embassyTplHashBad": "Hash mismatch",
   "embassyTplBadJson": "The schema or example is not valid JSON.",
@@ -7191,17 +7558,53 @@
   "embassyRunFailTools": "The node could not read the tool list.",
   "embassyRunFailNoToolCall": "The agent finished without calling any allowed tool, so its report was not trusted.",
   "embassyRunAssignment": "Assignment {id}",
-  "@embassyRunAssignment": {"placeholders": {"id": {"type": "int"}}},
+  "@embassyRunAssignment": {
+    "placeholders": {
+      "id": {
+        "type": "int"
+      }
+    }
+  },
   "embassyRunToolCalls": "{count} tool calls",
-  "@embassyRunToolCalls": {"placeholders": {"count": {"type": "int"}}},
+  "@embassyRunToolCalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "embassyRunNoCalls": "No tool calls.",
   "embassyRunCallBytes": "{args} B in, {result} B out",
-  "@embassyRunCallBytes": {"placeholders": {"args": {"type": "int"}, "result": {"type": "int"}}},
+  "@embassyRunCallBytes": {
+    "placeholders": {
+      "args": {
+        "type": "int"
+      },
+      "result": {
+        "type": "int"
+      }
+    }
+  },
   "embassyRunCallMs": "{ms} ms",
-  "@embassyRunCallMs": {"placeholders": {"ms": {"type": "int"}}},
+  "@embassyRunCallMs": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
   "embassyRunCallError": "error",
   "embassyRunViolation": "{kind} at {path}",
-  "@embassyRunViolation": {"placeholders": {"kind": {"type": "String"}, "path": {"type": "String"}}},
+  "@embassyRunViolation": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "path": {
+        "type": "String"
+      }
+    }
+  },
   "embassyRunEmpty": "No runs yet.",
   "embassyRunDisabled": "Local execution is disabled on this node",
   "embassyRunRequester": "This node requests reports from other nodes. Runs take place on the provider node.",
@@ -7233,11 +7636,38 @@
   "paginationPrevious": "Previous page",
   "paginationNext": "Next page",
   "paginationPage": "Page {page}",
-  "@paginationPage": {"placeholders": {"page": {"type": "int"}}},
+  "@paginationPage": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
   "paginationPageOf": "{page} / {pages}",
-  "@paginationPageOf": {"placeholders": {"page": {"type": "int"}, "pages": {"type": "int"}}},
+  "@paginationPageOf": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "int"
+      }
+    }
+  },
   "paginationRange": "{from}–{to} of {total}",
-  "@paginationRange": {"placeholders": {"from": {"type": "int"}, "to": {"type": "int"}, "total": {"type": "int"}}},
+  "@paginationRange": {
+    "placeholders": {
+      "from": {
+        "type": "int"
+      },
+      "to": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "embassyEventNodeRegistered": "Node registered",
   "embassyEventNodeUpdated": "Node updated",
   "embassyEventNodeSettingsUpdated": "Node settings updated",
@@ -7296,9 +7726,21 @@
   "embassyEventJobCompleted": "Job completed",
   "embassyEventStatusMessageSent": "Status message sent",
   "embassyApprovedTotal": "Approved reports · {count}",
-  "@embassyApprovedTotal": {"placeholders": {"count": {"type": "int"}}},
+  "@embassyApprovedTotal": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "embassyRejectedTotal": "Rejected reports · {count}",
-  "@embassyRejectedTotal": {"placeholders": {"count": {"type": "int"}}},
+  "@embassyRejectedTotal": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "embassyOfficerInbox": "An Officer decides on a peer's tool request before the tool runs.",
   "embassyOperatorInbox": "Review pending jobs and set rules for each peer in Policies.",
   "embassyPolicySaved": "Rule saved.",
@@ -7309,10 +7751,28 @@
   "embassyRunStateTampered": "Tampered",
   "embassyAppQueueLede": "Once an Officer signs, the hash goes on chain and the report is sent.",
   "embassyAppQueueCount": "{count, plural, =0{No pending reports} =1{1 report waiting for approval} other{{count} reports waiting for approval}}",
-  "@embassyAppQueueCount": {"placeholders": {"count": {"type": "int"}}},
+  "@embassyAppQueueCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "embassyAppQueueEmpty": "No reports waiting for approval.",
   "embassyAppPageStatus": "Page {page} of {totalPages} ({total} total)",
-  "@embassyAppPageStatus": {"placeholders": {"page": {"type": "int"}, "totalPages": {"type": "int"}, "total": {"type": "int"}}},
+  "@embassyAppPageStatus": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "totalPages": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "embassyAppPrevPage": "Previous",
   "embassyAppNextPage": "Next",
   "embassyAppRefresh": "Refresh",
@@ -7329,14 +7789,56 @@
   "embassyAppContentSection": "Report content (Officer only)",
   "embassyAppContentEmpty": "No raw report content returned.",
   "embassyAppContentMeta": "{format} · {bytes} B · page {page} / {totalPages}",
-  "@embassyAppContentMeta": {"placeholders": {"format": {"type": "String"}, "bytes": {"type": "int"}, "page": {"type": "int"}, "totalPages": {"type": "int"}}},
+  "@embassyAppContentMeta": {
+    "placeholders": {
+      "format": {
+        "type": "String"
+      },
+      "bytes": {
+        "type": "int"
+      },
+      "page": {
+        "type": "int"
+      },
+      "totalPages": {
+        "type": "int"
+      }
+    }
+  },
   "embassyAppCoverageSection": "Template coverage",
   "embassyAppCoverageSummary": "{name} v{version} · {covered} / {expected} fields covered",
-  "@embassyAppCoverageSummary": {"placeholders": {"name": {"type": "String"}, "version": {"type": "int"}, "covered": {"type": "int"}, "expected": {"type": "int"}}},
+  "@embassyAppCoverageSummary": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "version": {
+        "type": "int"
+      },
+      "covered": {
+        "type": "int"
+      },
+      "expected": {
+        "type": "int"
+      }
+    }
+  },
   "embassyAppCoverageMissingReq": "{count} required missing",
-  "@embassyAppCoverageMissingReq": {"placeholders": {"count": {"type": "int"}}},
+  "@embassyAppCoverageMissingReq": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "embassyAppCoverageExtra": "{count} extra",
-  "@embassyAppCoverageExtra": {"placeholders": {"count": {"type": "int"}}},
+  "@embassyAppCoverageExtra": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "embassyAppCoverageCovered": "Covered",
   "embassyAppCoverageMissingRequired": "Missing (required)",
   "embassyAppCoverageMissingOptional": "Missing (optional)",
@@ -7374,24 +7876,66 @@
   "embassyOutboxStateDelivered": "Delivered",
   "embassyOutboxStateDead": "Dead",
   "embassyOutboxAttempts": "Attempts {attempts}/{maxAttempts}",
-  "@embassyOutboxAttempts": {"placeholders": {"attempts": {"type": "int"}, "maxAttempts": {"type": "int"}}},
+  "@embassyOutboxAttempts": {
+    "placeholders": {
+      "attempts": {
+        "type": "int"
+      },
+      "maxAttempts": {
+        "type": "int"
+      }
+    }
+  },
   "embassyOutboxNextAttempt": "Next retry {when}",
-  "@embassyOutboxNextAttempt": {"placeholders": {"when": {"type": "String"}}},
+  "@embassyOutboxNextAttempt": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
   "embassyOutboxDueNow": "Due on next sweep",
   "embassyOutboxRetryCta": "Retry",
   "embassyOutboxRetryQueued": "Envelope re-queued for delivery.",
   "embassyOutboxOperatorOnlyRetry": "Only an Operator can retry dead deliveries.",
   "embassyOutboxDeadAlert": "{count, plural, =1{1 dead envelope needs operator retry} other{{count} dead envelopes need operator retry}}",
-  "@embassyOutboxDeadAlert": {"placeholders": {"count": {"type": "int"}}},
+  "@embassyOutboxDeadAlert": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "embassyOutboxSummary": "Pending {pending} · Delivering {delivering} · Delivered {delivered} · Dead {dead}",
-  "@embassyOutboxSummary": {"placeholders": {"pending": {"type": "int"}, "delivering": {"type": "int"}, "delivered": {"type": "int"}, "dead": {"type": "int"}}},
+  "@embassyOutboxSummary": {
+    "placeholders": {
+      "pending": {
+        "type": "int"
+      },
+      "delivering": {
+        "type": "int"
+      },
+      "delivered": {
+        "type": "int"
+      },
+      "dead": {
+        "type": "int"
+      }
+    }
+  },
   "embassyInbEmpty": "No inbound reports received yet.",
   "embassyInbFilterStatus": "Verification status",
   "embassyInbStateVerified": "Verified",
   "embassyInbStateViolations": "Verified (violations)",
   "embassyInbStateDisputed": "Disputed",
   "embassyInbSender": "From {sender}",
-  "@embassyInbSender": {"placeholders": {"sender": {"type": "String"}}},
+  "@embassyInbSender": {
+    "placeholders": {
+      "sender": {
+        "type": "String"
+      }
+    }
+  },
   "embassyInbBackToList": "Inbound reports",
   "embassyInbBadgeHashOk": "On-chain record verified",
   "embassyInbBadgeHashMismatch": "Does not match the on-chain record",
@@ -7405,7 +7949,13 @@
   "embassyInbDownloadSection": "Verified report download",
   "embassyInbDownloadCta": "Download report",
   "embassyInbDownloadReady": "Downloaded {filename} (verified on this node).",
-  "@embassyInbDownloadReady": {"placeholders": {"filename": {"type": "String"}}},
+  "@embassyInbDownloadReady": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "embassyInbDownloadVerifiedOnly": "Only fully verified reports without schema violations can be downloaded.",
   "embassyInbDownloadOfficerOnly": "Only an Officer may download raw report content, add reports to local Lore, or file a dispute.",
   "embassyInbLoreSection": "Local Lore",
@@ -7420,23 +7970,50 @@
   "embassyInbLoreEnableAgreementCta": "Enable local Lore for agreement",
   "embassyInbLoreAgreementEnabledNotice": "Local Lore enabled for this agreement (data stays on this node).",
   "embassyInbLoreAddedNotice": "Added to local Lore ({chunks} chunks). Data stays on this node.",
-  "@embassyInbLoreAddedNotice": {"placeholders": {"chunks": {"type": "int"}}},
+  "@embassyInbLoreAddedNotice": {
+    "placeholders": {
+      "chunks": {
+        "type": "int"
+      }
+    }
+  },
   "embassyInbLoreRemovedNotice": "Removed from local Lore. The encrypted envelope remains stored on this node.",
   "embassyInbLoreSearchSection": "Search local Lore",
   "embassyInbLoreSearchLabel": "Search indexed inbound reports on this node",
   "embassyInbLoreSearchCta": "Search",
   "embassyInbLoreSearchEmpty": "No local Lore chunks matched this query.",
   "embassyInbLoreChunkMeta": "Report {report} · chunk #{chunk}",
-  "@embassyInbLoreChunkMeta": {"placeholders": {"report": {"type": "String"}, "chunk": {"type": "int"}}},
+  "@embassyInbLoreChunkMeta": {
+    "placeholders": {
+      "report": {
+        "type": "String"
+      },
+      "chunk": {
+        "type": "int"
+      }
+    }
+  },
   "embassyInbDisputeSection": "Dispute",
   "embassyInbDisputeReasonLabel": "Dispute reason (required)",
   "embassyInbDisputeReasonRequired": "Enter a short reason before submitting a dispute.",
   "embassyInbDisputeCta": "Dispute report",
   "embassyInbDisputeSignAction": "Manual dispute",
   "embassyInbDisputePendingNotice": "Manual dispute signed and queued for chain submission ({taskId}).",
-  "@embassyInbDisputePendingNotice": {"placeholders": {"taskId": {"type": "String"}}},
+  "@embassyInbDisputePendingNotice": {
+    "placeholders": {
+      "taskId": {
+        "type": "String"
+      }
+    }
+  },
   "embassyInbDisputeConfirmedNotice": "Dispute confirmed on chain ({txHash}).",
-  "@embassyInbDisputeConfirmedNotice": {"placeholders": {"txHash": {"type": "String"}}},
+  "@embassyInbDisputeConfirmedNotice": {
+    "placeholders": {
+      "txHash": {
+        "type": "String"
+      }
+    }
+  },
   "embassyInbDisputeRecordedNotice": "Dispute recorded for this report.",
   "embassyInbDisputeAlreadyFinal": "This report is already disputed on chain.",
   "embassyInbDisputeCleanInfo": "This report passed hash and schema checks. Manual disputes are only available for confirmed receipts with schema violations.",
@@ -7455,7 +8032,13 @@
   "embassyAuditClearFilters": "Clear",
   "embassyAuditInvalidDate": "Enter a valid date (YYYY-MM-DD or RFC 3339).",
   "embassyAuditLoadedCount": "Showing {loaded} entries",
-  "@embassyAuditLoadedCount": {"placeholders": {"loaded": {"type": "int"}}},
+  "@embassyAuditLoadedCount": {
+    "placeholders": {
+      "loaded": {
+        "type": "int"
+      }
+    }
+  },
   "embassyAuditToolsSection": "Integrity & signed export",
   "embassyAuditVerifyCta": "Verify integrity",
   "embassyAuditExportFormat": "Export format",
@@ -7465,26 +8048,92 @@
   "embassyAuditExportCta": "Export signed",
   "embassyAuditVerifyExportRoleNote": "Verify integrity and signed export are available to Owner, Operator, and Auditor roles.",
   "embassyAuditVerifyOk": "Integrity verified: {checked} entries checked with an intact hash chain.",
-  "@embassyAuditVerifyOk": {"placeholders": {"checked": {"type": "int"}}},
+  "@embassyAuditVerifyOk": {
+    "placeholders": {
+      "checked": {
+        "type": "int"
+      }
+    }
+  },
   "embassyAuditVerifyBroken": "Tamper detected at entry #{idx} ({checked} entries checked before failure).",
-  "@embassyAuditVerifyBroken": {"placeholders": {"idx": {"type": "int"}, "checked": {"type": "int"}}},
+  "@embassyAuditVerifyBroken": {
+    "placeholders": {
+      "idx": {
+        "type": "int"
+      },
+      "checked": {
+        "type": "int"
+      }
+    }
+  },
   "embassyAuditVerifyFailedGeneric": "Integrity check failed ({checked} entries checked).",
-  "@embassyAuditVerifyFailedGeneric": {"placeholders": {"checked": {"type": "int"}}},
+  "@embassyAuditVerifyFailedGeneric": {
+    "placeholders": {
+      "checked": {
+        "type": "int"
+      }
+    }
+  },
   "embassyAuditChainMatch": "The local log matches on-chain record #{idx} ({head}).",
-  "@embassyAuditChainMatch": {"placeholders": {"idx": {"type": "int"}, "head": {"type": "String"}}},
+  "@embassyAuditChainMatch": {
+    "placeholders": {
+      "idx": {
+        "type": "int"
+      },
+      "head": {
+        "type": "String"
+      }
+    }
+  },
   "embassyAuditChainMismatch": "The local log does not match the on-chain record (on chain: {chainHead}, local #{idx}: {anchorHead}).",
-  "@embassyAuditChainMismatch": {"placeholders": {"chainHead": {"type": "String"}, "idx": {"type": "int"}, "anchorHead": {"type": "String"}}},
+  "@embassyAuditChainMismatch": {
+    "placeholders": {
+      "chainHead": {
+        "type": "String"
+      },
+      "idx": {
+        "type": "int"
+      },
+      "anchorHead": {
+        "type": "String"
+      }
+    }
+  },
   "embassyAuditChainNotAnchored": "The audit log is not on chain yet.",
   "embassyAuditBrokenBadge": "Tampered",
   "embassyAuditExportReady": "Exported {filename} ({count} entries, Ed25519 signed).",
-  "@embassyAuditExportReady": {"placeholders": {"filename": {"type": "String"}, "count": {"type": "int"}}},
+  "@embassyAuditExportReady": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "embassyAuditExportRange": "Entries #{first} – #{last}",
-  "@embassyAuditExportRange": {"placeholders": {"first": {"type": "int"}, "last": {"type": "int"}}},
+  "@embassyAuditExportRange": {
+    "placeholders": {
+      "first": {
+        "type": "int"
+      },
+      "last": {
+        "type": "int"
+      }
+    }
+  },
   "embassyAuditExportHeadHash": "Head hash",
   "embassyAuditExportSha256": "Content SHA-256",
   "embassyAuditExportSignature": "Ed25519 signature",
   "embassyAuditDetailTitle": "Audit entry #{idx}",
-  "@embassyAuditDetailTitle": {"placeholders": {"idx": {"type": "int"}}},
+  "@embassyAuditDetailTitle": {
+    "placeholders": {
+      "idx": {
+        "type": "int"
+      }
+    }
+  },
   "embassyAuditDetailEvent": "Event",
   "embassyAuditDetailTimestamp": "Timestamp",
   "embassyAuditDetailActor": "Actor",
@@ -7511,7 +8160,13 @@
   "embassyLjApproveAction": "Approve inbound job",
   "embassyLjRejectAction": "Reject inbound job",
   "embassyLjDecisionApplied": "Signed job decision recorded ({status}).",
-  "@embassyLjDecisionApplied": {"placeholders": {"status": {"type": "String"}}},
+  "@embassyLjDecisionApplied": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
   "embassyLjNoJobs": "No tool calls recorded on this node yet.",
   "embassyLjDirectionOut": "Outbound",
   "embassyLjDirectionIn": "Inbound",
@@ -7562,17 +8217,56 @@
   "embassySettingsCloudStep1Title": "Step 1 — Acknowledge external data transfer",
   "embassySettingsCloudStep1Desc": "I understand that enabling cloud LLM permits prompt data to leave this node.",
   "embassySettingsCloudStep2Label": "Step 2 — Type {keyword} to confirm",
-  "@embassySettingsCloudStep2Label": {"placeholders": {"keyword": {"type": "String"}}},
+  "@embassySettingsCloudStep2Label": {
+    "placeholders": {
+      "keyword": {
+        "type": "String"
+      }
+    }
+  },
   "embassySettingsCloudConfirmButton": "Enable cloud LLM",
   "embassySettingsTestLlm": "Test connection",
   "embassySettingsLlmTestOk": "Connection succeeded in {ms} ms ({count} models reported).",
-  "@embassySettingsLlmTestOk": {"placeholders": {"ms": {"type": "int"}, "count": {"type": "int"}}},
+  "@embassySettingsLlmTestOk": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "embassySettingsLlmTestModelMissing": "Endpoint reachable in {ms} ms ({count} models), but \"{model}\" was not listed.",
-  "@embassySettingsLlmTestModelMissing": {"placeholders": {"model": {"type": "String"}, "count": {"type": "int"}, "ms": {"type": "int"}}},
+  "@embassySettingsLlmTestModelMissing": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
   "embassySettingsLlmTestAuthFailed": "Endpoint reachable, but authentication failed (HTTP {status}).",
-  "@embassySettingsLlmTestAuthFailed": {"placeholders": {"status": {"type": "int"}}},
+  "@embassySettingsLlmTestAuthFailed": {
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
   "embassySettingsLlmTestFailed": "LLM probe reported status: {status}.",
-  "@embassySettingsLlmTestFailed": {"placeholders": {"status": {"type": "String"}}},
+  "@embassySettingsLlmTestFailed": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
   "embassySettingsSectionDataClass": "Data and network",
   "embassySettingsDataClassDesc": "The default applies to newly imported tools.",
   "embassySettingsDefaultClassLabel": "Default data class",
@@ -7581,7 +8275,13 @@
   "embassySettingsCidrsLabel": "Allowed networks (CIDR)",
   "embassySettingsCidrsHelper": "Add one IP prefix per row, for example 10.0.0.0/8.",
   "embassySettingsCidrsInvalid": "Invalid CIDR prefix: {cidr}",
-  "@embassySettingsCidrsInvalid": {"placeholders": {"cidr": {"type": "String"}}},
+  "@embassySettingsCidrsInvalid": {
+    "placeholders": {
+      "cidr": {
+        "type": "String"
+      }
+    }
+  },
   "embassySettingsEmailEnabled": "Enabled",
   "embassySettingsEmailDisabled": "Disabled",
   "embassySettingsSectionOfficers": "Permissions",
@@ -7589,7 +8289,13 @@
   "embassySettingsOfficerActive": "Active",
   "embassySettingsOfficerRevoked": "Revoked",
   "embassySettingsOfficerBlock": "Finalized at block #{block}",
-  "@embassySettingsOfficerBlock": {"placeholders": {"block": {"type": "int"}}},
+  "@embassySettingsOfficerBlock": {
+    "placeholders": {
+      "block": {
+        "type": "int"
+      }
+    }
+  },
   "embassySettingsOfficersUnavailable": "This node cannot read the Officer list from the chain.",
   "embassySettingsOfficersEmpty": "No Officers recorded on chain yet.",
   "embassySettingsBackToSettings": "Back to Settings",
@@ -7600,7 +8306,13 @@
   "embassyNodeLiveConnecting": "Connecting…",
   "embassyNodeReconnectBanner": "Live updates disconnected — reconnecting…",
   "embassyNodeReconnectBannerWithCursor": "Live updates disconnected — reconnecting from event #{id}…",
-  "@embassyNodeReconnectBannerWithCursor": {"placeholders": {"id": {"type": "String"}}},
+  "@embassyNodeReconnectBannerWithCursor": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
   "embassyNodeReconnectNow": "Reconnect now",
   "embassyRunLiveTitle": "Live progress",
   "embassyRunLiveStreaming": "Streaming live",
@@ -7614,15 +8326,33 @@
   "embassyRunLiveEventAnchored": "Written to chain",
   "embassyRunLiveEventDelivery": "Delivery update",
   "embassyRunLiveTurnNum": "Turn {turn}",
-  "@embassyRunLiveTurnNum": {"placeholders": {"turn": {"type": "String"}}},
+  "@embassyRunLiveTurnNum": {
+    "placeholders": {
+      "turn": {
+        "type": "String"
+      }
+    }
+  },
   "embassySignSummaryWho": "Signer (Who)",
   "embassySignSummaryWhat": "Action (What)",
   "embassySignSummaryNode": "Target node",
   "embassySignActionRegisterNode": "Register node on EmbassyRegistry v2",
   "embassySignActionAddOfficer": "Grant Officer role to {wallet}",
-  "@embassySignActionAddOfficer": {"placeholders": {"wallet": {"type": "String"}}},
+  "@embassySignActionAddOfficer": {
+    "placeholders": {
+      "wallet": {
+        "type": "String"
+      }
+    }
+  },
   "embassySignActionRemoveOfficer": "Revoke Officer role from {wallet}",
-  "@embassySignActionRemoveOfficer": {"placeholders": {"wallet": {"type": "String"}}},
+  "@embassySignActionRemoveOfficer": {
+    "placeholders": {
+      "wallet": {
+        "type": "String"
+      }
+    }
+  },
   "embassySignActionFreezeNode": "Emergency freeze node (stops all operations)",
   "embassySignAddMonadCta": "Add Monad Testnet to wallet",
   "embassySignNoGasNote": "Owner and Officer wallets pay zero gas — only the node Operator submits transactions.",
@@ -7635,13 +8365,31 @@
   "embassyOfficersActionGrant": "Add Officer",
   "embassyOfficersActionRevoke": "Remove Officer",
   "embassyOfficersProposedBy": "Proposed by {wallet}",
-  "@embassyOfficersProposedBy": {"placeholders": {"wallet": {"type": "String"}}},
+  "@embassyOfficersProposedBy": {
+    "placeholders": {
+      "wallet": {
+        "type": "String"
+      }
+    }
+  },
   "embassyOfficersTxHash": "Tx: {hash}",
-  "@embassyOfficersTxHash": {"placeholders": {"hash": {"type": "String"}}},
+  "@embassyOfficersTxHash": {
+    "placeholders": {
+      "hash": {
+        "type": "String"
+      }
+    }
+  },
   "embassyOfficersSignProposalCta": "Review & sign",
   "embassyOfficersCancelProposalCta": "Cancel proposal",
   "embassyOfficersWaitingOwnerHint": "Waiting for the bound Owner wallet ({owner}) to review and sign this proposal.",
-  "@embassyOfficersWaitingOwnerHint": {"placeholders": {"owner": {"type": "String"}}},
+  "@embassyOfficersWaitingOwnerHint": {
+    "placeholders": {
+      "owner": {
+        "type": "String"
+      }
+    }
+  },
   "embassyOfficersAddDescOperator": "As the Operator you propose a wallet. It waits until the Owner signs.",
   "embassyOfficersAddDescOwner": "Enter the wallet address of the new Officer. You sign with the Owner wallet in the next step.",
   "embassyOfficersWalletLabel": "Officer wallet address",
@@ -7669,11 +8417,23 @@
   "embassyOfficersFreezeStep1Title": "Step 1 — Acknowledge immediate halt",
   "embassyOfficersFreezeStep1Desc": "I understand this node will immediately stop agreements, writing reports to the chain, and peer deliveries.",
   "embassyOfficersFreezeStep2Label": "Step 2 — Type {keyword} to proceed to EIP-712 signature",
-  "@embassyOfficersFreezeStep2Label": {"placeholders": {"keyword": {"type": "String"}}},
+  "@embassyOfficersFreezeStep2Label": {
+    "placeholders": {
+      "keyword": {
+        "type": "String"
+      }
+    }
+  },
   "embassyOfficersFreezeConfirmBtn": "Continue to Owner signature",
   "embassyOfficersFreezeSubmittedSnack": "FreezeNode submitted on chain — waiting for finalized NodeFrozen.",
   "embassyOfficersFreezePendingNote": "Emergency freeze submitted on chain (tx {hash}) — waiting for finalized NodeFrozen.",
-  "@embassyOfficersFreezePendingNote": {"placeholders": {"hash": {"type": "String"}}},
+  "@embassyOfficersFreezePendingNote": {
+    "placeholders": {
+      "hash": {
+        "type": "String"
+      }
+    }
+  },
   "loreSearchPlaceholder": "Search every Lore channel",
   "loreSearchChannelLabel": "Channel",
   "loreSearchChannelAll": "All channels",
@@ -7979,7 +8739,13 @@
   "embassyAgrColType": "Type",
   "embassyAgrDownloadPdf": "Download PDF",
   "embassyAgrPdfReady": "{filename} downloaded.",
-  "@embassyAgrPdfReady": {"placeholders": {"filename": {"type": "String"}}},
+  "@embassyAgrPdfReady": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "embassyAgrPdfFailed": "The PDF could not be prepared. Try again.",
   "embassyAgrRuleNoPii": "Contains no personal data",
   "embassyAgrRulePii": "May contain personal data",
@@ -7990,13 +8756,37 @@
   "embassyAgrRuleApproval": "An officer approves every report",
   "embassyAgrRuleNoApproval": "No officer approval is needed",
   "embassyAgrRuleMaxBytes": "Largest report size: {bytes} bytes",
-  "@embassyAgrRuleMaxBytes": {"placeholders": {"bytes": {"type": "String"}}},
+  "@embassyAgrRuleMaxBytes": {
+    "placeholders": {
+      "bytes": {
+        "type": "String"
+      }
+    }
+  },
   "embassyAgrRuleForbidden": "May not appear in the report: {fields}",
-  "@embassyAgrRuleForbidden": {"placeholders": {"fields": {"type": "String"}}},
+  "@embassyAgrRuleForbidden": {
+    "placeholders": {
+      "fields": {
+        "type": "String"
+      }
+    }
+  },
   "embassyAgrRuleMinGroup": "Smallest group size: {size}",
-  "@embassyAgrRuleMinGroup": {"placeholders": {"size": {"type": "String"}}},
+  "@embassyAgrRuleMinGroup": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "embassyAgrRuleTools": "Tools the report needs: {tools}",
-  "@embassyAgrRuleTools": {"placeholders": {"tools": {"type": "String"}}},
+  "@embassyAgrRuleTools": {
+    "placeholders": {
+      "tools": {
+        "type": "String"
+      }
+    }
+  },
   "embassyAgrFieldRequired": "Required",
   "embassyAgrFieldOptional": "Optional",
   "embassyAgrTemplateDefinition": "Template definition",
@@ -8422,7 +9212,13 @@
   "embassyDeliveryMessagePairReject": "Pairing rejected",
   "embassyDeliveryMessagePairRevoke": "Pairing revoked",
   "embassyDeliveryDownloaded": "Downloaded {filename}.",
-  "@embassyDeliveryDownloaded": {"placeholders": {"filename": {"type": "String"}}},
+  "@embassyDeliveryDownloaded": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "embassyDeliveryPeerMessageNumber": "Peer message #{number}",
   "@embassyDeliveryPeerMessageNumber": {
     "placeholders": {
@@ -9177,5 +9973,56 @@
       }
     }
   },
-  "embassyUiWebDescription": "Manage your organisation’s Embassy node, agreements, tools, jobs, reports and audit log."
+  "embassyUiWebDescription": "Manage your organisation’s Embassy node, agreements, tools, jobs, reports and audit log.",
+  "embassyAuditEventsMatched": "On-chain events cross-checked: {matched}/{checked} finalized events match the local audit log.",
+  "@embassyAuditEventsMatched": {
+    "placeholders": {
+      "matched": {
+        "type": "int"
+      },
+      "checked": {
+        "type": "int"
+      }
+    }
+  },
+  "embassyAuditEventsMismatch": "On-chain event mismatch ({event}): {detail}",
+  "@embassyAuditEventsMismatch": {
+    "placeholders": {
+      "event": {
+        "type": "String"
+      },
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "embassyAuditEventsPartial": "Event cross-check is partial: {reason}",
+  "@embassyAuditEventsPartial": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "embassyAuditVerifyPartial": "Partial verification ({scope}): some on-chain evidence was unavailable.",
+  "@embassyAuditVerifyPartial": {
+    "placeholders": {
+      "scope": {
+        "type": "String"
+      }
+    }
+  },
+  "embassySettingsNotifPanelLabel": "Panel bell notifications",
+  "embassySettingsNotifPanelDesc": "Show node notifications in the dashboard bell. Changes take effect immediately without restarting.",
+  "embassySettingsNotifApprovalsLabel": "Approval requests",
+  "embassySettingsNotifApprovalsDesc": "Reports, inbound jobs, agreement proposals, pairing requests, and tool links waiting for action.",
+  "embassySettingsNotifRemindersLabel": "Approval reminders",
+  "embassySettingsNotifRemindersDesc": "24-hour and 72-hour reminders for pending report approvals.",
+  "embassySettingsNotifDeliveriesLabel": "Runs and deliveries",
+  "embassySettingsNotifDeliveriesDesc": "Failed runs, blocked or dead deliveries, and received reports.",
+  "embassySettingsNotifAgreementsLabel": "Agreements, peers, and links",
+  "embassySettingsNotifAgreementsDesc": "Lifecycle updates for agreements, trusted peers, tool links, and remote jobs.",
+  "embassySettingsNotifHealthLabel": "Health and integrity alerts",
+  "embassySettingsNotifHealthDesc": "Node component outages and audit integrity alerts.",
+  "embassySettingsNotifScopeNote": "Only in-panel notifications are supported in this release. Email, Slack, webhook, and mobile push channels are out of scope."
 }
