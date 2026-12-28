@@ -29,23 +29,19 @@ class BrowserNodeWallet implements NodeWallet {
   WalletService get _w => _session ?? WalletService.instance;
 
   @override
-  Future<String?> connect() =>
-      _w.connectWallet(switchToMonad: !kEmbassyLocalChain);
+  Future<String?> connect() => _w.connectWallet();
 
   @override
   Future<String?> personalSign(String message) => _w.signMessage(message);
 
   @override
-  Future<String?> signTypedData(String json, {String? signer}) =>
-      _w.signTypedData(json, signer: signer);
+  Future<String?> signTypedData(String json, {String? signer}) => _w.signTypedData(json, signer: signer);
 
   @override
   Future<int?> chainId() async {
     final raw = (await _w.readChainId()).trim().toLowerCase();
     if (raw.isEmpty) return null;
-    return raw.startsWith('0x')
-        ? int.tryParse(raw.substring(2), radix: 16)
-        : int.tryParse(raw);
+    return raw.startsWith('0x') ? int.tryParse(raw.substring(2), radix: 16) : int.tryParse(raw);
   }
 
   @override

@@ -72,7 +72,9 @@ void main() {
     v['domain']['chainId'] = 31337;
     v['digest'] = NodeTypedData.fromJson(v)!.localDigest();
     await pump(
-        t, SignSummarySheet(data: NodeTypedData.fromJson(v)!, wallet: w));
+      t,
+      SignSummarySheet(data: NodeTypedData.fromJson(v)!, wallet: w),
+    );
     await t.tap(find.text('Sign with wallet'));
     await t.pumpAndSettle();
     expect(w.signedJson, isNull);
