@@ -258,7 +258,7 @@ flutter build web --dart-define=EMBASSY_NODE_ORIGINS=https://a.example:8443,http
 Google ile giren kişiye Agent Tale sunucusu bir Circle cüzdanı (EOA) açar. Düğüm girişini ve onayları bu cüzdan imzalar; MetaMask girişi olduğu gibi durur. Sunucu yalnız düğüm giriş metnini ve Embassy sözleşmelerinin kendi iletilerini imzalar (`services/auth-service/auth/embassy_wallet.go`). Aynı Google hesabı her düğümde aynı adresi kullanır; adrese yetkiyi düğüm sahibi verir.
 
 1. Circle ayarları: `cd services/ops-tools && go run ./cmd/circlesetup -env <env dosyası>`. Eksik değerleri dosyaya yazar ve imzayı dener. Kurtarma dosyası `~/.agenttale-circle` altındadır.
-2. Agent Tale sunucusu: `EMBASSY_WALLET_ORIGINS` ve `ALLOWED_ORIGINS` içine her panelin adresi (`https://node-a.agenttale.com.tr` gibi), ayrıca `GOOGLE_CLIENT_ID` ve üç `EMBASSY_*_ADDRESS`.
+2. Agent Tale sunucusu: `EMBASSY_WALLET_ORIGINS` ve `ALLOWED_ORIGINS` içine her panelin adresi (`https://node-a.agenttale.com.tr` gibi), ayrıca `GOOGLE_CLIENT_ID`; üç `EMBASSY_*_ADDRESS` ise `AUTH_ENV_FILE` ile verilen ayrı dosyaya (`.env.auth`), çünkü ortak `.env` içinde `chainworker`'ı da açarlar.
 3. Google Cloud: aynı adresler istemcinin "Authorized JavaScript origins" listesine.
 4. Düğüm imajı: `--build-arg GOOGLE_CLIENT_ID=… --build-arg EMBASSY_WALLET_API_URL=https://<api>`. İkisi verilmezse panel yalnız cüzdanla çalışır ve Google'a hiç bağlanmaz.
 
