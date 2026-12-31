@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agent Tale Embassy poster</title>
+<style>
+@font-face { font-family:Jakarta; src:url(fonts/PlusJakartaSans.ttf); font-weight:200 800; }
+@page { size:420mm 594mm; margin:0; }
+* { margin:0; padding:0; }
+html, body { width:420mm; height:594mm; overflow:hidden; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+/* 3 units = 1 mm, so 15 units = 14 pt: the smallest text on the poster. */
+svg.page { display:block; width:420mm; height:594mm; font-family:Jakarta; fill:#14284b; }
+.h { font-size:40px; font-weight:800; letter-spacing:-.8px; }
+.t { font-size:25px; font-weight:800; letter-spacing:-.3px; }
+.s { font-size:18px; font-weight:500; fill:#56617a; }
+.room { font-size:18.5px; font-weight:800; }
+.sub { font-size:15px; font-weight:600; fill:#56617a; }
+.big { font-size:48px; font-weight:800; fill:#2a5ca0; letter-spacing:-2px; }
+.cap { font-size:17.5px; font-weight:600; fill:#14284b; }
+.m { text-anchor:middle; }
+.line { fill:none; stroke:#14284b; stroke-width:4; stroke-linecap:round; stroke-linejoin:round; }
+</style>
+</head>
+<body>
+<svg class="page" viewBox="0 0 1260 1782" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#eef4fc"/><stop offset="1" stop-color="#c3d7f1"/></linearGradient>
+  <linearGradient id="deep" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14284b"/><stop offset="1" stop-color="#0b1833"/></linearGradient>
+  <linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b8fc7"/><stop offset="1" stop-color="#2a5ca0"/></linearGradient>
+  <marker id="ar" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M1 1L8 5L1 9" fill="none" stroke="#2a5ca0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></marker>
+
+  <symbol id="mark" viewBox="0 0 64 64"><path fill="#0b1f3a" fill-rule="evenodd" d="M3 3L30.4 3L30.4 18.66L3 18.66ZM7.31 21.86L30.4 21.86L30.4 29.17C24.25 30.49 19.5 39.31 19.5 50L19.5 61L5 61ZM15.57 33.5A2.77 2.77 0 1 0 10.03 33.5A2.77 2.77 0 1 0 15.57 33.5Z"/><path fill="#5b8dbf" fill-rule="evenodd" d="M61 3L33.6 3L33.6 18.66L61 18.66ZM56.69 21.86L33.6 21.86L33.6 29.17C39.75 30.49 44.5 39.31 44.5 50L44.5 61L59 61ZM53.97 33.5A2.77 2.77 0 1 0 48.43 33.5A2.77 2.77 0 1 0 53.97 33.5Z"/></symbol>
+
+  <!-- sealed report -->
+  <symbol id="env" viewBox="0 0 120 90" overflow="visible">
+    <rect x="3" y="3" width="114" height="80" rx="9" fill="#fff" stroke="#14284b" stroke-width="5"/>
+    <path d="M6 79L46 42M114 79L74 42" class="line" style="stroke:#a9c4ea"/>
+    <path d="M6 9L54 49Q60 53 66 49L114 9" class="line" style="stroke-width:5"/>
+    <use href="#seal" x="40" y="30" width="40" height="40"/>
+  </symbol>
+  <symbol id="seal" viewBox="0 0 40 40" overflow="visible"><path fill="#f0b840" d="M20 0L25 4L31.8 3.8L33.800 10.300L39 14.600L36.800 20.900L38.500 27.500L32.800 31.100L30.200 37.400L23.500 36.900L18 40L13 35.900L6.200 36L4.300 29.600L-.8 25.300L1.500 19L0 12.400L5.700 8.900L8.400 2.700L15.200 3.300Z"/><circle cx="19.500" cy="20" r="13.500" fill="#f8cf6b"/><path d="M12.500 20.500L17.500 25.500L27 15.500" fill="none" stroke="#14284b" stroke-width="4.200" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+
+  <!-- report page -->
+  <symbol id="doc" viewBox="0 0 60 76" overflow="visible"><path d="M4 2H40L56 18V70Q56 74 52 74H8Q4 74 4 70Z" fill="#fff" stroke="#14284b" stroke-width="4" stroke-linejoin="round"/><path d="M40 2V18H56" fill="#c3d7f1" stroke="#14284b" stroke-width="4" stroke-linejoin="round"/><path d="M14 30H46M14 42H46M14 54H34" stroke="#5b8dbf" stroke-width="5" stroke-linecap="round"/></symbol>
+
+  <!-- database -->
+  <symbol id="db" viewBox="0 0 80 100" overflow="visible"><path d="M4 16V84C4 92 20 97 40 97S76 92 76 84V16Z" fill="#2a5ca0"/><path d="M54 95C67 93.500 76 89.500 76 84V16H54Z" fill="#1f4a86"/><ellipse cx="40" cy="16" rx="36" ry="13" fill="#a9c4ea"/><path d="M4 40C4 47 20 52 40 52S76 47 76 40M4 63C4 70 20 75 40 75S76 70 76 63" fill="none" stroke="#e8f0fa" stroke-width="4"/><circle cx="16" cy="37" r="3" fill="#f7f9fc"/><circle cx="16" cy="60" r="3" fill="#f7f9fc"/><circle cx="16" cy="82" r="3" fill="#f7f9fc"/></symbol>
+  <symbol id="lock" viewBox="0 0 40 48" overflow="visible"><path d="M10 22V14A10 10 0 0 1 30 14V22" fill="none" stroke="#14284b" stroke-width="6"/><rect x="2" y="20" width="36" height="27" rx="6" fill="#14284b"/><circle cx="20" cy="31" r="4" fill="#fff"/><path d="M20 32V39" stroke="#fff" stroke-width="4" stroke-linecap="round"/></symbol>
+
+  <!-- the AI agent -->
+  <symbol id="bot" viewBox="0 0 100 100" overflow="visible">
+    <path d="M50 14V4" class="line"/><circle cx="50" cy="3" r="5" fill="#5b8dbf"/>
+    <rect x="16" y="14" width="68" height="50" rx="16" fill="#14284b"/><rect x="24" y="23" width="52" height="31" rx="10" fill="#e8f0fa"/>
+    <circle cx="39" cy="38" r="5.500" fill="#2a5ca0"/><circle cx="61" cy="38" r="5.500" fill="#2a5ca0"/><path d="M43 47Q50 51 57 47" fill="none" stroke="#2a5ca0" stroke-width="3" stroke-linecap="round"/>
+    <rect x="7" y="31" width="9" height="18" rx="4" fill="#5b8dbf"/><rect x="84" y="31" width="9" height="18" rx="4" fill="#5b8dbf"/>
+    <path d="M26 98V82Q26 69 40 69H60Q74 69 74 82V98Z" fill="#2a5ca0"/><path d="M42 80H58M42 89H54" stroke="#a9c4ea" stroke-width="4" stroke-linecap="round"/>
+  </symbol>
+
+  <!-- person: --c shirt, --d shirt shade, --k skin, --r hair -->
+  <symbol id="man" viewBox="0 0 80 190" overflow="visible">
+    <path d="M28 112L25 180H37L41 128L46 180H58L54 112Z" fill="#14284b"/><path d="M21 180H38V188H17Q17 181 21 180ZM45 180H62Q66 182 66 188H45Z" fill="#0b1833"/>
+    <path d="M22 62Q23 50 36 48H47Q59 50 60 62L58 118H24Z" style="fill:var(--c)"/><path d="M41 48H47Q59 50 60 62L58 118H46Z" style="fill:var(--d)"/>
+    <path d="M34 40H49V51Q41 58 34 51Z" style="fill:var(--k)"/><circle cx="41" cy="26" r="17" style="fill:var(--k)"/>
+    <path d="M23 28Q20 6 41 5Q62 5 59 25Q54 24 52 16Q42 22 29 18Q27 25 23 28Z" style="fill:var(--r)"/>
+  </symbol>
+  <symbol id="woman" viewBox="0 0 80 190" overflow="visible">
+    <path d="M22 26Q20 4 41 4Q62 4 60 28Q60 48 66 56H16Q23 46 22 26Z" style="fill:var(--r)"/>
+    <path d="M29 112L27 180H38L41 130L45 180H56L53 112Z" fill="#14284b"/><path d="M22 180H39V188H18Q18 181 22 180ZM44 180H60Q64 182 64 188H44Z" fill="#0b1833"/>
+    <path d="M22 62Q23 50 36 48H47Q59 50 60 62L58 122H24Z" style="fill:var(--c)"/><path d="M41 48H47Q59 50 60 62L58 122H46Z" style="fill:var(--d)"/>
+    <path d="M34 38H49V51Q41 58 34 51Z" style="fill:var(--k)"/><circle cx="41" cy="27" r="16" style="fill:var(--k)"/>
+    <path d="M24 28Q24 8 43 8Q58 10 58 27Q48 26 43 15Q36 26 24 28Z" style="fill:var(--r)"/>
+  </symbol>
+
+  <symbol id="tree" viewBox="0 0 60 110" overflow="visible"><path d="M30 108V56" stroke="#14284b" stroke-width="6" stroke-linecap="round"/><ellipse cx="30" cy="40" rx="25" ry="38" fill="#2a5ca0"/><path d="M30 2A25 38 0 0 1 30 78Z" fill="#1f4a86"/><path d="M30 72L42 58M30 58L19 46" stroke="#14284b" stroke-width="4" stroke-linecap="round"/></symbol>
+  <symbol id="cloud" viewBox="0 0 140 50" overflow="visible"><path d="M18 48A17 17 0 0 1 20 14A28 28 0 0 1 72 9A22 22 0 0 1 108 20A14.500 14.500 0 0 1 122 48Z" fill="#fff"/></symbol>
+  <symbol id="block" viewBox="0 0 90 90" overflow="visible"><path d="M45 4L84 24V66L45 86L6 66V24Z" fill="#2a5ca0"/><path d="M45 4L84 24L45 44L6 24Z" fill="#a9c4ea"/><path d="M45 44L84 24V66L45 86Z" fill="#1f4a86"/></symbol>
+  <symbol id="print" viewBox="0 0 40 40" overflow="visible"><g fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M8 26C7 14 12 7 20 7S33 14 32 26"/><path d="M14 31C12 18 15 13 20 13S28 18 26 32"/><path d="M20 20V35"/></g></symbol>
+</defs>
+
+<!-- ============================================ sky, header -->
+<rect width="1260" height="720" fill="url(#sky)"/>
+<use href="#mark" x="54" y="46" width="132" height="132"/>
+<text x="208" y="122" style="font-size:88px;font-weight:800;letter-spacing:-3.500px">Agent Tale Embassy</text>
+<text x="212" y="162" style="font-size:24.500px;font-weight:600;fill:#2a5ca0">Contract-Driven, Privacy-Preserving Cross-Company Reporting</text>
+<text x="212" y="193" style="font-size:24.500px;font-weight:600;fill:#2a5ca0">with On-Premise AI Agents over MCP and Blockchain</text>
+<text x="212" y="231" style="font-size:20px;font-weight:700">Furkan Berk · Arda Gül · Muhammed Yiğit Özgül<tspan dx="22" style="font-weight:500;fill:#56617a">Supervisor: </tspan>Mustafa Taner Eskil</text>
+<image href="img/isik-ceng.svg" x="1030" y="30" width="186" height="80" preserveAspectRatio="xMaxYMin meet"/>
+
+<!-- ============================================ hero -->
+<use href="#cloud" x="402" y="330" width="126" height="46" opacity=".9"/><use href="#cloud" x="768" y="322" width="112" height="40" opacity=".85"/>
+<g fill="#a9c4ea" opacity=".55"><path d="M392 640V520H432V490H470V550H506V470H548V640ZM706 640V500H744V530H780V458H822V540H868V640Z"/></g>
+<g fill="#eef4fc" opacity=".8"><path d="M402 532h8v10h-8zM418 532h8v10h-8zM442 502h8v10h-8zM442 524h8v10h-8zM518 484h8v10h-8zM534 484h8v10h-8zM518 506h8v10h-8zM716 512h8v10h-8zM730 512h8v10h-8zM792 472h8v10h-8zM806 472h8v10h-8zM792 494h8v10h-8zM840 552h8v10h-8z"/></g>
+
+<text x="630" y="298" class="m" style="font-size:42px;font-weight:800;letter-spacing:-1.200px">Share the report, <tspan fill="#2a5ca0">not the data.</tspan></text>
+
+<!-- river and banks -->
+<path d="M0 640H1260V726H0Z" fill="url(#water)"/>
+<g stroke="#a9c4ea" stroke-width="4" stroke-linecap="round" opacity=".7"><path d="M470 676h54M560 700h38M660 684h64M760 704h40M600 664h30"/></g>
+<path d="M0 634H404Q424 640 432 662Q446 700 470 726H0Z" fill="#14284b"/><path d="M1260 634H856Q836 640 828 662Q814 700 790 726H1260Z" fill="#14284b"/>
+
+<!-- bridge: the deck of the logo -->
+<path d="M360 636Q630 512 900 636V662Q868 650 842 640Q828 660 824 716H790Q786 612 712 594Q660 606 652 716H608Q600 606 548 594Q474 612 470 716H436Q432 660 418 640Q392 650 360 662Z" fill="#0b1f3a"/>
+<path d="M630 574Q765 576 900 636V662Q868 650 842 640Q828 660 824 716H790Q786 612 712 594Q660 606 652 716H630Z" fill="#5b8dbf"/>
+<path d="M360 630Q630 506 900 630" fill="none" stroke="#fff" stroke-width="7"/>
+<g stroke="#14284b" stroke-width="4" stroke-linecap="round"><path d="M400 612V588M446 596V571M492 583V557M768 583V557M814 596V571M860 612V588"/><path d="M400 588Q446 568 492 557M768 557Q814 568 860 588" fill="none"/></g>
+
+<!-- embassy, data owner -->
+<g id="left">
+  <path d="M196 350V262" stroke="#14284b" stroke-width="6" stroke-linecap="round"/><path d="M199 266Q222 254 244 266T288 264V302Q266 314 244 303T199 304Z" fill="#5b8dbf"/>
+  <rect x="134" y="452" width="128" height="184" fill="#f7f9fc"/>
+  <g transform="translate(36 332) scale(5)"><path fill="#0b1f3a" fill-rule="evenodd" d="M3 3H30.4V18.66H3ZM7.31 21.86H30.4V29.17C24.25 30.49 19.5 39.31 19.5 50V61H5ZM15.57 33.5A2.77 2.77 0 1 0 10.03 33.5A2.77 2.77 0 1 0 15.57 33.5Z"/><path fill="#5b8dbf" fill-rule="evenodd" d="M61 3H33.6V18.66H61ZM56.69 21.86H33.6V29.17C39.75 30.49 44.5 39.31 44.5 50V61H59ZM53.97 33.5A2.77 2.77 0 1 0 48.43 33.5A2.77 2.77 0 1 0 53.97 33.5Z"/></g>
+  <text x="119" y="394" class="m" style="font-size:23px;font-weight:800;fill:#fff;letter-spacing:1px">DATA</text><text x="272" y="394" class="m" style="font-size:23px;font-weight:800;fill:#fff;letter-spacing:1px">OWNER</text>
+  <circle cx="100" cy="499.500" r="13.800" fill="#fbe3a6"/><circle cx="292" cy="499.500" r="13.800" fill="#fbe3a6"/>
+  <g fill="#fbe3a6"><rect x="78" y="546" width="18" height="26" rx="9"/><rect x="104" y="546" width="18" height="26" rx="9"/><rect x="272" y="546" width="18" height="26" rx="9"/><rect x="298" y="546" width="18" height="26" rx="9"/><rect x="74" y="590" width="18" height="26" rx="9"/><rect x="102" y="590" width="18" height="26" rx="9"/><rect x="276" y="590" width="18" height="26" rx="9"/><rect x="304" y="590" width="18" height="26" rx="9"/></g>
+  <use href="#db" x="156" y="524" width="84" height="105"/><use href="#lock" x="214" y="582" width="38" height="46"/>
+  <path d="M48 632H346V642H48Z" fill="#a9c4ea"/>
+</g>
+<use href="#tree" x="4" y="540" width="54" height="100"/>
+
+<!-- embassy, partner -->
+<g id="right">
+  <path d="M1064 350V262" stroke="#14284b" stroke-width="6" stroke-linecap="round"/><path d="M1067 266Q1090 254 1112 266T1156 264V302Q1134 314 1112 303T1067 304Z" fill="#5b8dbf"/>
+  <rect x="1002" y="452" width="128" height="184" fill="#f7f9fc"/>
+  <g transform="translate(904 332) scale(5)"><path fill="#0b1f3a" fill-rule="evenodd" d="M3 3H30.4V18.66H3ZM7.31 21.86H30.4V29.17C24.25 30.49 19.5 39.31 19.5 50V61H5ZM15.57 33.5A2.77 2.77 0 1 0 10.03 33.5A2.77 2.77 0 1 0 15.57 33.5Z"/><path fill="#5b8dbf" fill-rule="evenodd" d="M61 3H33.6V18.66H61ZM56.69 21.86H33.6V29.17C39.75 30.49 44.5 39.31 44.5 50V61H59ZM53.97 33.5A2.77 2.77 0 1 0 48.43 33.5A2.77 2.77 0 1 0 53.97 33.5Z"/></g>
+  <text x="987" y="394" class="m" style="font-size:21px;font-weight:800;fill:#fff;letter-spacing:.500px">PARTNER</text><text x="1140" y="394" class="m" style="font-size:21px;font-weight:800;fill:#fff;letter-spacing:.500px">COMPANY</text>
+  <circle cx="968" cy="499.500" r="13.800" fill="#fbe3a6"/><circle cx="1160" cy="499.500" r="13.800" fill="#fbe3a6"/>
+  <g fill="#fbe3a6"><rect x="946" y="546" width="18" height="26" rx="9"/><rect x="972" y="546" width="18" height="26" rx="9"/><rect x="1140" y="546" width="18" height="26" rx="9"/><rect x="1166" y="546" width="18" height="26" rx="9"/><rect x="942" y="590" width="18" height="26" rx="9"/><rect x="970" y="590" width="18" height="26" rx="9"/><rect x="1144" y="590" width="18" height="26" rx="9"/><rect x="1172" y="590" width="18" height="26" rx="9"/></g>
+  <use href="#doc" x="1032" y="532" width="70" height="89"/><use href="#seal" x="1076" y="592" width="36" height="36"/>
+  <path d="M916 632H1214V642H916Z" fill="#a9c4ea"/>
+</g>
+<use href="#tree" x="1202" y="540" width="54" height="100"/>
+
+<!-- the only thing that crosses -->
+<path d="M396 520Q500 420 556 408M704 408Q768 420 812 472" fill="none" stroke="#2a5ca0" stroke-width="7" stroke-linecap="round" stroke-dasharray=".1 17"/>
+<path d="M793 470L814 476L816 454" class="line" style="stroke:#2a5ca0;stroke-width:7"/>
+<circle cx="630" cy="414" r="96" fill="#fff" opacity=".75"/>
+<g transform="rotate(-6 630 408)"><use href="#env" x="556" y="352" width="148" height="111"/></g>
+<text x="630" y="490" class="m" style="font-size:20px;font-weight:800">Only the approved report crosses</text>
+
+<g style="--c:#f0b840;--d:#dba32b;--k:#f2b58f;--r:#3a2418"><use href="#man" x="352" y="466" width="72" height="171"/></g>
+<path d="M372 528Q360 556 392 566" fill="none" stroke="#dba32b" stroke-width="13" stroke-linecap="round"/><use href="#doc" x="386" y="532" width="36" height="46"/><circle cx="391" cy="566" r="7" fill="#f2b58f"/>
+<g style="--c:#e8f0fa;--d:#c3d7f1;--k:#d99a6c;--r:#1c1512"><use href="#woman" x="846" y="466" width="72" height="171"/></g>
+<path d="M868 528Q846 534 838 508" fill="none" stroke="#c3d7f1" stroke-width="13" stroke-linecap="round"/><circle cx="837" cy="503" r="7.500" fill="#d99a6c"/>
+
+<!-- ============================================ journey -->
+<g transform="translate(0 -40)">
+<rect y="724" width="1260" height="256" fill="#fff"/>
+<path d="M0 722H1260V734Q945 752 630 736T0 742Z" fill="#14284b"/>
+<text x="60" y="790" class="h">How a report travels</text>
+<path d="M-20 900C70 900 80 846 180 846S320 900 405 900S540 846 630 846S770 900 855 900S990 846 1080 846S1230 890 1290 890" fill="none" stroke="#c3d7f1" stroke-width="44"/>
+<path d="M-20 900C70 900 80 846 180 846S320 900 405 900S540 846 630 846S770 900 855 900S990 846 1080 846S1230 890 1290 890" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="16 14"/>
+<g id="stops">
+  <g fill="#e8f0fa" stroke="#14284b" stroke-width="5"><circle cx="150" cy="858" r="54"/><circle cx="390" cy="858" r="54"/><circle cx="630" cy="858" r="54"/><circle cx="870" cy="858" r="54"/><circle cx="1110" cy="858" r="54"/></g>
+  <!-- agree -->
+  <use href="#doc" x="124" y="822" width="54" height="68"/><path d="M134 878q8 -12 13 0t13 -3" class="line" style="stroke:#f0b840"/><path d="M165 878L190 846L198 852L173 884L163 887Z" fill="#f0b840" stroke="#14284b" stroke-width="3" stroke-linejoin="round"/>
+  <!-- prepare -->
+  <use href="#bot" x="350" y="816" width="80" height="80"/>
+  <!-- check -->
+  <path d="M630 818L664 830V858Q664 886 630 900Q596 886 596 858V830Z" fill="#2a5ca0"/><path d="M630 818L664 830V858Q664 886 630 900Z" fill="#1f4a86"/><path d="M613 859L626 872L649 845" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- approve -->
+  <g style="--c:#f0b840;--d:#dba32b;--k:#f2b58f;--r:#3a2418"><svg x="822" y="818" width="84" height="90" viewBox="0 0 84 90"><use href="#man" x="8" y="0" width="60" height="143"/></svg></g><use href="#seal" x="886" y="864" width="42" height="42"/>
+  <!-- deliver -->
+  <g transform="rotate(-6 1110 858)"><use href="#env" x="1072" y="830" width="76" height="57"/></g>
+  <g fill="#14284b"><circle cx="106" cy="818" r="18"/><circle cx="346" cy="818" r="18"/><circle cx="586" cy="818" r="18"/><circle cx="826" cy="818" r="18"/><circle cx="1066" cy="818" r="18"/></g>
+  <g class="m" style="font-size:20px;font-weight:800;fill:#fff"><text x="106" y="825">1</text><text x="346" y="825">2</text><text x="586" y="825">3</text><text x="826" y="825">4</text><text x="1066" y="825">5</text></g>
+  <g class="m t"><text x="150" y="940">Agree</text><text x="390" y="940">Prepare</text><text x="630" y="940">Check</text><text x="870" y="940">Approve</text><text x="1110" y="940">Deliver</text></g>
+  <g class="m s"><text x="150" y="964">Both sides sign</text><text x="390" y="964">Local AI writes a draft</text><text x="630" y="964">Format and personal data</text><text x="870" y="964">A person signs</text><text x="1110" y="964">Encrypted and verified</text></g>
+</g>
+</g>
+
+<!-- ============================================ architecture -->
+<g transform="translate(0 -42)">
+<path d="M0 992Q315 976 630 990T1260 984V1450H0Z" fill="url(#deep)"/>
+<text x="60" y="1042" class="h" style="fill:#fff;font-size:46px">Inside the embassies</text>
+<text x="1200" y="1042" text-anchor="end" style="font-size:20px;font-weight:600;fill:#a9c4ea">System architecture: one node per company, nothing in the middle</text>
+<path d="M0 1336H1260V1450H0Z" fill="#0b1833"/><path d="M0 1336H1260" stroke="#5b8dbf" stroke-width="4"/>
+
+<!-- provider building -->
+<path d="M56 1066H424V1100H56ZM432 1066H800V1100H432Z" fill="#2a5ca0"/><path d="M432 1066H800V1100H432Z" fill="#5b8dbf"/>
+<text x="240" y="1090" class="m" style="font-size:19px;font-weight:800;fill:#fff;letter-spacing:1px">DATA OWNER’S NODE</text><text x="616" y="1090" class="m" style="font-size:19px;font-weight:800;fill:#fff;letter-spacing:1px">ON ITS OWN SERVER</text>
+<path d="M72 1106H784V1336H72Z" fill="#f7f9fc"/>
+<g fill="#e8f0fa"><path d="M72 1106H214V1336H72ZM357 1106H499V1336H357ZM642 1106H784V1336H642Z"/></g>
+<g stroke="#a9c4ea" stroke-width="3"><path d="M214.500 1106V1336M357 1106V1336M499.500 1106V1336M642 1106V1336"/></g>
+<g fill="#fbe3a6"><circle cx="143" cy="1118" r="5"/><circle cx="286" cy="1118" r="5"/><circle cx="428" cy="1118" r="5"/><circle cx="571" cy="1118" r="5"/><circle cx="713" cy="1118" r="5"/></g>
+<!-- room 1 data -->
+<g transform="translate(143 1136) scale(1.36) translate(-143 -1134)"><use href="#db" x="108" y="1134" width="66" height="83"/><use href="#lock" x="156" y="1178" width="32" height="39"/></g>
+<!-- room 2 ai -->
+<g transform="translate(286 1136) scale(1.36) translate(-286 -1134)"><use href="#bot" x="246" y="1134" width="80" height="84"/></g>
+<!-- room 3 checks -->
+<g transform="translate(428 1138) scale(1.2) translate(-436 -1134)"><use href="#doc" x="394" y="1136" width="58" height="76"/><circle cx="452" cy="1184" r="21" fill="#c3d7f1" fill-opacity=".85" stroke="#14284b" stroke-width="5"/><path d="M467 1200L482 1216" class="line" style="stroke-width:8"/><path d="M443 1184L450 1191L462 1177" class="line" style="stroke:#2a5ca0;stroke-width:4.500"/></g>
+<!-- room 4 sandbox -->
+<g transform="translate(571 1136) scale(1.36) translate(-571 -1134)"><path d="M530 1152L571 1134L612 1152V1200L571 1220L530 1200Z" fill="#c3d7f1" fill-opacity=".6" stroke="#2a5ca0" stroke-width="4" stroke-linejoin="round"/><use href="#doc" x="555" y="1156" width="34" height="43"/><path d="M530 1152L571 1172L612 1152M571 1172V1220" fill="none" stroke="#2a5ca0" stroke-width="4" stroke-linejoin="round" opacity=".45"/></g>
+<!-- room 5 officer -->
+<g transform="translate(712 1138) scale(1.2) translate(-715 -1134)"><g style="--c:#f0b840;--d:#dba32b;--k:#f2b58f;--r:#3a2418"><svg x="672" y="1130" width="70" height="68" viewBox="0 0 70 68"><use href="#man" x="8" y="0" width="54" height="128"/></svg></g>
+<path d="M660 1196H770V1206H660ZM670 1206H678V1220H670ZM752 1206H760V1220H752Z" fill="#14284b"/><use href="#seal" x="732" y="1160" width="36" height="36"/></g>
+<!-- flow -->
+<g stroke="#2a5ca0" stroke-width="6" stroke-linecap="round" fill="none"><path d="M201.5 1262H223.5" marker-end="url(#ar)"/><path d="M344 1262H366" marker-end="url(#ar)"/><path d="M486.5 1262H508.5" marker-end="url(#ar)"/><path d="M629 1262H651" marker-end="url(#ar)"/></g>
+<g class="m room"><text x="143" y="1292">Company data</text><text x="286" y="1292">Local AI</text><text x="428" y="1292">Checks</text><text x="571" y="1292">Sandbox</text><text x="713" y="1292">Officer</text></g>
+<g class="m sub"><text x="143" y="1316">read-only user</text><text x="286" y="1316">allowed tools only</text><text x="428" y="1316">no personal data</text><text x="571" y="1316">no network</text><text x="713" y="1316">signs or rejects</text></g>
+
+<!-- link -->
+<path d="M790 1200H808M920 1200H938" stroke="#a9c4ea" stroke-width="7" stroke-linecap="round" stroke-dasharray=".1 13" fill="none"/>
+<use href="#env" x="814" y="1160" width="100" height="75"/>
+<text x="864" y="1268" class="m" style="font-size:16.500px;font-weight:700;fill:#fff">encrypted</text>
+
+<!-- requester building -->
+<path d="M930 1066H1062V1100H930Z" fill="#2a5ca0"/><path d="M1070 1066H1204V1100H1070Z" fill="#5b8dbf"/>
+<text x="996" y="1090" class="m" style="font-size:18px;font-weight:800;fill:#fff;letter-spacing:.500px">PARTNER’S</text><text x="1137" y="1090" class="m" style="font-size:18px;font-weight:800;fill:#fff;letter-spacing:.500px">NODE</text>
+<path d="M944 1106H1190V1336H944Z" fill="#f7f9fc"/><path d="M944 1106H1067V1336H944Z" fill="#e8f0fa"/><path d="M1067 1106V1336" stroke="#a9c4ea" stroke-width="3"/>
+<g fill="#fbe3a6"><circle cx="1005" cy="1118" r="5"/><circle cx="1129" cy="1118" r="5"/></g>
+<g transform="translate(1005 1136) scale(1.32) translate(-1005 -1132)"><path d="M1005 1132L1038 1144V1172Q1038 1202 1005 1216Q972 1202 972 1172V1144Z" fill="#2a5ca0"/><path d="M1005 1132L1038 1144V1172Q1038 1202 1005 1216Z" fill="#1f4a86"/><use href="#print" x="984" y="1152" width="42" height="42"/></g>
+<path d="M1054 1262H1076" stroke="#2a5ca0" stroke-width="6" stroke-linecap="round" fill="none" marker-end="url(#ar)"/>
+<g transform="translate(1129 1136) scale(1.1) translate(-1131 -1134)"><g style="--c:#5b8dbf;--d:#2a5ca0;--k:#d99a6c;--r:#1c1512"><svg x="1092" y="1130" width="70" height="68" viewBox="0 0 70 68"><use href="#woman" x="8" y="0" width="54" height="128"/></svg></g>
+<path d="M1080 1196H1182V1206H1080ZM1090 1206H1098V1220H1090ZM1164 1206H1172V1220H1164Z" fill="#14284b"/><path d="M1146 1170H1176V1192H1146Z" fill="#14284b"/><path d="M1150 1174H1172V1188H1150Z" fill="#a9c4ea"/></g>
+<g class="m room"><text x="1005" y="1292">Verify</text><text x="1129" y="1292">Reader</text></g>
+<g class="m sub"><text x="1005" y="1316">same content?</text><text x="1129" y="1316">trusted report</text></g>
+
+<g transform="translate(0 46)">
+<!-- chain under the ground -->
+<g stroke="#f0b840" stroke-width="4.500" stroke-dasharray="3 10" stroke-linecap="round" fill="none"><path d="M713 1294V1316"/><path d="M1005 1294V1316"/></g>
+<path d="M590 1352H1210" stroke="#5b8dbf" stroke-width="7" stroke-dasharray="14 9"/>
+<g><use href="#block" x="572" y="1314" width="76" height="76"/><use href="#block" x="675" y="1314" width="76" height="76"/><use href="#block" x="778" y="1314" width="76" height="76"/><use href="#block" x="870" y="1314" width="76" height="76"/><use href="#block" x="967" y="1314" width="76" height="76"/><use href="#block" x="1068" y="1314" width="76" height="76"/></g>
+<use href="#seal" x="700" y="1316" width="27" height="27"/><use href="#seal" x="992" y="1316" width="27" height="27"/>
+<text x="60" y="1344" class="t" style="fill:#fff">Blockchain keeps the proof</text>
+<text x="60" y="1372" style="font-size:17.500px;font-weight:600;fill:#a9c4ea">Signatures and fingerprints. Never the report itself.</text>
+</g>
+</g>
+
+<!-- ============================================ panel and results -->
+<rect y="1406" width="1260" height="250" fill="#e8f0fa"/>
+<g id="laptop">
+  <rect x="82" y="1420" width="424" height="206" rx="12" fill="#14284b"/>
+  <svg x="92" y="1430" width="404" height="190" viewBox="0 82 640 301" preserveAspectRatio="xMinYMin slice"><rect y="82" width="640" height="301" fill="#f4f0e6"/><image href="img/shot-approval.png" x="0" y="0" width="929" height="505"/></svg>
+  <path d="M46 1626H542L528 1642Q526 1645 520 1645H68Q62 1645 60 1642Z" fill="#5b8dbf"/><path d="M258 1626H330V1632H258Z" fill="#14284b"/>
+  <!-- the officer's two buttons, from the same screen -->
+  <rect x="318" y="1556" width="236" height="56" rx="12" fill="#f4f0e6" stroke="#f0b840" stroke-width="5"/>
+  <svg x="328" y="1566" width="216" height="36" viewBox="648 142 216 36"><image href="img/shot-approval.png" x="0" y="0" width="929" height="505"/></svg>
+</g>
+<text x="596" y="1450" class="h">Results</text><text x="752" y="1448" class="sub">two nodes, local test chain; fixed model program in the 20 runs</text>
+<g><text x="594" y="1512" class="big">20/20</text><text x="752" y="1512" class="big">0/12</text><text x="878" y="1512" class="big">13/13</text><text x="1020" y="1512" class="big">150/150</text></g>
+<g class="cap"><text x="596" y="1538">complete runs</text><text x="596" y="1560">verified</text><text x="754" y="1538">sent without</text><text x="754" y="1560">approval</text><text x="880" y="1538">arrived once,</text><text x="880" y="1560">despite faults</text><text x="1022" y="1538">log changes</text><text x="1022" y="1560">detected</text></g>
+<g style="font-size:18.500px;font-weight:500"><text x="596" y="1606"><tspan style="font-weight:800">Conclusion</tspan><tspan dx="10">Companies share a report without giving raw data away.</tspan></text><text x="596" y="1634"><tspan style="font-weight:800">Future work</tspan><tspan dx="10">Tests with real users, more than two companies.</tspan></text></g>
+
+<!-- ============================================ footer -->
+<rect y="1656" width="1260" height="126" fill="#fff"/>
+<g><image href="img/tech/go.png" x="60" y="1674" width="44" height="44"/><image href="img/tech/flutter.png" x="162" y="1674" width="44" height="44"/><image href="img/tech/solidity.png" x="266" y="1674" width="44" height="44"/><image href="img/tech/postgresql.png" x="376" y="1674" width="44" height="44"/><image href="img/tech/docker.png" x="486" y="1674" width="44" height="44"/><image href="img/tech/ollama.png" x="588" y="1674" width="44" height="44"/><image href="img/tech/monad.png" x="690" y="1674" width="44" height="44"/><image href="img/tech/modelcontextprotocol.png" x="790" y="1674" width="44" height="44"/></g>
+<g class="m" style="font-size:15px;font-weight:700"><text x="82" y="1734">Go</text><text x="184" y="1734">Flutter</text><text x="288" y="1734">Solidity</text><text x="398" y="1734">PostgreSQL</text><text x="508" y="1734">Docker</text><text x="610" y="1734">Ollama</text><text x="712" y="1734">Monad</text><text x="812" y="1734">MCP</text></g>
+<text x="60" y="1764" style="font-size:15.500px;font-weight:500;fill:#56617a">Işık University · COMP/SOFT 4902/4912 Graduation Design Project · Contact: <tspan style="font-weight:700;fill:#14284b">furkanberk20@gmail.com</tspan></text>
+<text x="1082" y="1712" text-anchor="end" class="t">Rate this poster</text><text x="1082" y="1738" text-anchor="end" class="s">Scan the code</text>
+<image href="img/qr-poster.png" x="1098" y="1666" width="106" height="106"/>
+</svg>
+</body>
+</html>

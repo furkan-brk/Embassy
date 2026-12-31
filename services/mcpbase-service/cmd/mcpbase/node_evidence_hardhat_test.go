@@ -43,6 +43,8 @@ import (
 //	EMBASSY_EVIDENCE_LOG_DIR   where the JSONL records go
 //	EMBASSY_LIVE_LLM_URL/_MODEL  a real model for the 20 complete runs
 //	EMBASSY_EVIDENCE_RPC_CUT, EMBASSY_EVIDENCE_PEER_CUT  outage lengths
+//	EMBASSY_EVIDENCE_SETTLE  how long to wait after an outage; the node's fifth
+//	  retry waits up to 10 minutes, so give a 10 minute outage 15m
 
 // The second form is one the node's own filters do not know, so a zero cannot
 // come from masking alone.

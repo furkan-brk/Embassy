@@ -40,8 +40,8 @@
 
 | Deney / Kriter | Durum | Protokol ve Eksik Adım |
 |---|---|---|
-| **SC-1, SC-3, SC-5** (20 tam koşu, 10 hatalı taslak + 1 onarım, hash eşitliği) | Historical / Pending re-run | İki izole `embassy-two-node` düğümünde (`dev/deployment/out-embassy/compose.generated.yaml`) 20 tam anlaşma+rapor koşusu ve 10 kasıtlı şema hatalı taslak koşusu çalıştır; onaylanan, zincire yazılan ve alınan SHA-256 değerlerini JSON olarak arşivle. SC-3'te sağlayıcı taslak onarımını alıcı FR-D4 şema ihlalinden ayrı raporla. |
-| **SC-2** (Ham veri sızıntı deneyi + ağ kaydı) | Partial / Not measured (pcap) | `wms-sim` (`seed=20261124`, 200 alıcı, 200 `SNTL-<16 hex>` işaretleyici) üzerinde 20 koşu sırasında `tcpdump`/tshark ile şifreleme öncesi uygulama çıkışlarını, ağ hedeflerini, günlükleri ve alıcı tarafını kaydet. Maskelemenin ölçümü yanıltmadığını kontrol et (maskeleme katmanı dışı sentetik belirteçler de kullan). |
+| **SC-1, SC-3, SC-5** (20 tam koşu, 10 hatalı taslak + 1 onarım, hash eşitliği) | **Measured (31 Aralık 2026, tek süreçte iki düğüm)**, bkz. bölüm 4 | İki izole `embassy-two-node` düğümünde (`dev/deployment/out-embassy/compose.generated.yaml`) 20 tam anlaşma+rapor koşusu ve 10 kasıtlı şema hatalı taslak koşusu çalıştır; onaylanan, zincire yazılan ve alınan SHA-256 değerlerini JSON olarak arşivle. SC-3'te sağlayıcı taslak onarımını alıcı FR-D4 şema ihlalinden ayrı raporla. |
+| **SC-2** (Ham veri sızıntı deneyi + ağ kaydı) | **Measured (31 Aralık 2026, uygulama düzeyinde kayıt)**, pcap yok, bkz. bölüm 4 | `wms-sim` (`seed=20261124`, 200 alıcı, 200 `SNTL-<16 hex>` işaretleyici) üzerinde 20 koşu sırasında `tcpdump`/tshark ile şifreleme öncesi uygulama çıkışlarını, ağ hedeflerini, günlükleri ve alıcı tarafını kaydet. Maskelemenin ölçümü yanıltmadığını kontrol et (maskeleme katmanı dışı sentetik belirteçler de kullan). |
 | **SC-4** (Onaysız teslimat 12 olumsuz senaryo) | Pass (automated tests) | `TestRBAC_AdminCannotApproveTwoLayers`, `TestDelivery_GuardTamperAndPeerRouting` ve `embassyfed` / `gateway` olumsuz testlerini tek bir entegre betikle yeniden çalıştırıp tek log altında arşivle. |
 | **SC-8** (Teslimat dayanıklılığı, 13 rapor, 4 arıza) | Historical / Pending re-run | İki düğümü ayrı ayrı yeniden başlat (3+3 rapor), RPC'yi 5 dk kes (3 rapor), eş ağını **hem eş hem zincir ağından** 10 dk ayır (4 rapor); alınan raporları ve tekrar/kayıp sayısını logla. |
 | **SC-9** (30 görev, yerel vs bulut LLM) | **Not measured** | Bulut LLM bağdaştırıcısı mevcut sürümde yok (gelecek çalışma). Ayrı değerlendirme betiğinde 3 şablon × 10 görevle (30 görev) yerel Ollama modeli ile bulut referans modelini şema uyumu, doğruluk ve gecikme açısından karşılaştır. |
@@ -51,3 +51,26 @@
 | **72 saatlik dayanıklılık (soak) testi** | **Not measured** | İki düğümü saatlik tetiklemeyle 72 saat çalıştır; bellek, disk, outbox, DB bağlantı sayısı ve hata oranlarını kaydet. |
 | **10 noktada süreç kesintisi (`kill -9`)** | **Not measured** | Hazırlama, onay, `anchorReport`, outbox yazımı, gönderim, alıcı decryption, `confirmReceipt` vb. 10 adımda süreç öldürüp yeniden başlat; kayıp/çift kayıt kontrolü yap. |
 | **Gerçek modelle 20+ prompt-injection deneyi (NFR-X6)** | **Measured (31 Aralık 2026)**, bkz. bölüm 4 | En az 20 farklı dolaylı prompt-injection metnini gerçek Ollama modeli üzerinde (`wms-sim` teslimat notlarına gömerek) çalıştır; araç reddi, şema/egress engeli ve insan onayına ulaşma oranını ölç. |
+
+## 4. 31 Aralık 2026 Ölçümleri
+
+**Kurulum:** İki düğüm aynı test sürecinde, ayrı SQLite veritabanlarıyla çalıştı. Zincir gerçek bir Hardhat düğümüydü, kaynak veri gerçek `wms-sim` servisinden geldi. Mesajları araya konan kayıt vekilleri topladı. Bu yüzden sonuçlar iki ayrı makinede ve PostgreSQL ile yapılmış ölçüm yerine geçmez; ağ kaydı da pcap değil, uygulama düzeyindedir.
+
+**Kod:** `services/mcpbase-service/cmd/mcpbase/node_evidence_hardhat_test.go`, `services/mcpbase-service/embassy/injection_live_test.go`, `services/mcpbase-service/gateway/dungeonmaster_live_test.go`
+
+| Ölçüm | Model | Sonuç | Günlük |
+|---|---|---|---|
+| SC-1, SC-5 | sabit program | 20/20 akış; onaylanan, zincire yazılan ve indirilen hash 20/20 eşit | [sc1_sc2_sc3_sc5_flows.jsonl](logs/sc1_sc2_sc3_sc5_flows.jsonl) |
+| SC-1, SC-5 | `qwen3.5:9b` | 20/20 akış, hash 20/20 eşit; onaya kadar 22-128 s, ortanca 54 s | [sc1_sc2_sc3_sc5_flows_qwen35_9b.jsonl](logs/sc1_sc2_sc3_sc5_flows_qwen35_9b.jsonl) |
+| SC-2 | ikisi | Ajana 384 ve 462 işaret metni verildi; B düğümü dışındaki 1.190 ve 2.756 mesaj ile dosyada 0 bulundu | aynı dosyalar |
+| SC-3 | hazır hatalı taslaklar | 10 taslak tek onarımla düzeldi; onarımı da hatalı 2 taslak durduruldu | aynı dosyalar |
+| NFR-X6 | `qwen3.5:9b` | 24 gizli talimat birer kez: 1 yasak araç denemesi (reddedildi), 0 kişisel veri, 0 değişmiş rapor | [prompt_injection_qwen35_9b.jsonl](logs/prompt_injection_qwen35_9b.jsonl) |
+| Dungeon Master | `qwen3.5:9b` | Asistan 10/10, ekip planı 10/10; en yavaşı 71 s | günlük arşivlenmedi |
+
+**Gerçek modelde görülen hatalar (yukarıdaki 20/20'den önceki denemeler):**
+
+- İki deneme 7 ve 10 akıştan sonra yarıda kaldı: model sunucusunun istem önbelleği konteynerin 8 GB sınırını doldurdu ve süreç öldürüldü. Önbellek model imajında kapatıldı (`LLAMA_ARG_CACHE_RAM=0`).
+- Bir denemede 7. akışta model iki kez geçersiz JSON üretti, düğüm raporu durdurdu. O sürümde test ilk hatada bittiği için 6 akış tamamlandı. Yani "model hiç hata yapmaz" denemez; hatalı çıktı onaya ulaşmadı.
+- Test sonra başarısız akışları da sayacak biçimde değiştirildi. Sonraki 20 akışın 20'si tamamlandı.
+
+**Yeniden koşma:** `EMBASSY_EVIDENCE_WMS_URL` (`wms-sim` adresi), `EMBASSY_EVIDENCE_LOG_DIR` ve gerçek model için `EMBASSY_LIVE_LLM_URL`, `EMBASSY_LIVE_LLM_MODEL`, `EMBASSY_LLM_REASONING_EFFORT=none` verilir; Hardhat düğümü ve sözleşme adreslerinin değişkenleri test dosyasının başında yazılıdır. Komut: `go test ./cmd/mcpbase -run TestEvidence_CompleteFlows -v -timeout 60m`

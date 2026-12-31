@@ -162,11 +162,11 @@
 
 | ID | Hedef | Mevcut Kanıt | Durum |
 |---|---|---|---|
-| SC-1 | 20/20 runs succeed | Historical sprint script 20/20 | **Historical / Pending re-run** |
-| SC-2 | 0 sentinel strings found outside Node B | Historical scan 0 found; no pcap | **Partial / Not measured (pcap)** |
-| SC-3 | 100% valid after at most one repair; none delivered invalid | Unit tests + FR-D4 test | **Partial (separated)** |
+| SC-1 | 20/20 runs succeed | 20/20 sabit programla, 20/20 `qwen3.5:9b` ile (DENEY bölüm 4) | **Measured (31 Aralık 2026, in-process nodes)** |
+| SC-2 | 0 sentinel strings found outside Node B | 0 found in 1,190 and 2,756 messages/files; application-level record, no pcap | **Measured, with a limit (no pcap)** |
+| SC-3 | 100% valid after at most one repair; none delivered invalid | 10 bad drafts repaired once, 2 refused, none delivered invalid (DENEY bölüm 4) | **Measured (31 Aralık 2026)** |
 | SC-4 | 0 deliveries without a signed approval | gateway & embassyfed tests | **Pass (automated tests)** |
-| SC-5 | 100% match; any modification is detected by the requester | Contract & delivery tests | **Historical / Automated** |
+| SC-5 | 100% match; any modification is detected by the requester | Hashes equal in 20/20 flows, twice; contract & delivery tests | **Measured (31 Aralık 2026)** |
 | SC-6 | 100% of modifications detected; first broken index reported correctly | sc6_and_nfrp4.log: 150/150 (100%), exact idx, mean 10.56 ms | **Pass (measured, fc491a27)** |
 | SC-7 | 100% of defined transitions tested; 0 failing tests | hardhat_test.log & SC7_DURUM_GECIS_ESLEME.md: 204/204 | **Pass (measured, fc491a27)** |
 | SC-8 | 0 lost, 0 duplicated reports | Historical script 13/13; no raw replay log | **Historical / Pending re-run** |
