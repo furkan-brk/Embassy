@@ -36,10 +36,28 @@ type User struct {
 	CircleWalletID       string `gorm:"column:circle_wallet_id;default:''" json:"-"`
 	CircleWalletAddress  string `gorm:"column:circle_wallet_address;default:''" json:"circle_wallet_address,omitempty"`
 
+	// EmbassyWallet* is a second Circle wallet, an EOA, that signs in to
+	// Embassy nodes and signs their approvals (auth-service/embassy_wallet.go).
+	// The wallet above is a smart account, whose signatures nodes reject.
+	EmbassyIdempotencyKey string `gorm:"column:embassy_idempotency_key;default:''" json:"-"`
+	EmbassyWalletID       string `gorm:"column:embassy_wallet_id;default:''" json:"-"`
+	EmbassyWalletAddress  string `gorm:"column:embassy_wallet_address;default:''" json:"embassy_wallet_address,omitempty"`
+
 	// Email/password accounts (no on-chain wallet) — same synthetic
 	// wallet_address convention as Google-only accounts (see
 	// auth-service/auth/service.go emailWalletPrefix). PasswordHash is bcrypt
 	// and never serialized.
 	Email        string `gorm:"column:email;default:''" json:"email,omitempty"`
 	PasswordHash string `gorm:"column:password_hash;default:''" json:"-"`
+}
+
+// EmbassySignature records one signature made with a user's Embassy wallet.
+type EmbassySignature struct {
+	ID            uint      `gorm:"primaryKey" json:"id"`
+	WalletAddress string    `gorm:"column:wallet_address;index" json:"wallet_address"`
+	Signer        string    `gorm:"column:signer" json:"signer"`
+	Kind          string    `gorm:"column:kind" json:"kind"` // "Login" or the EIP-712 type
+	Digest        string    `gorm:"column:digest" json:"digest"`
+	Origin        string    `gorm:"column:origin" json:"origin"`
+	CreatedAt     time.Time `gorm:"column:created_at" json:"created_at"`
 }

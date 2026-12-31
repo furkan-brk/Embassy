@@ -242,7 +242,7 @@ class _OfficerRow extends StatelessWidget {
             );
             final side = Wrap(
               spacing: AppSpacing.x20,
-              runSpacing: AppSpacing.x6,
+              runSpacing: AppSpacing.x8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: trailing,
             );
@@ -342,6 +342,7 @@ class NodeOfficerPendingRow extends StatelessWidget {
         if (proposal.awaitingOwnerSig) ...[
           NodeSettingAction(
             label: l.embassyOfficersCancelProposalCta,
+            destructive: true,
             onPressed: busy ? null : onCancel,
           ),
           if (isOwner)
@@ -401,6 +402,7 @@ class NodeOfficerFinalizedRow extends StatelessWidget {
             label: isOwner
                 ? l.embassyOfficersRemoveSignCta
                 : l.embassyOfficersRemoveProposeCta,
+            destructive: true,
             onPressed: busy ? null : onRemove,
           ),
       ],

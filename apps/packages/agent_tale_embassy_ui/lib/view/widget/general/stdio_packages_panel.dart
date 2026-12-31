@@ -84,6 +84,7 @@ class _StdioPackagesPanelState extends State<StdioPackagesPanel> {
                   style: context.text.bodySmall?.copyWith(color: c.error),
                 ),
               ),
+              const Gap(AppSpacing.x12),
               TextLinkButton(label: context.l10n.commonRetry, onPressed: _load),
             ],
           )
@@ -300,7 +301,7 @@ class _PackageCardState extends State<_PackageCard> {
                   onPressed: _busy ? null : () => _decide(approve: true),
                 ),
               if (p.status != 'rejected')
-                SecondaryButton(
+                DestructiveButton(
                   label: p.isPending
                       ? context.l10n.stdioPkgReject
                       : context.l10n.stdioPkgRevoke,

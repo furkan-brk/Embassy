@@ -234,7 +234,7 @@ class _ExternalState extends State<NodeExternalScreen> {
             ],
             if (device.isNotEmpty) ...[
               SelectableText(
-                '${device['Client']}  ·  $code',
+                [device['Client'], code].join('  ·  '),
                 style: context.type.monoSmall,
               ),
               const Gap(AppSpacing.x12),
@@ -285,7 +285,7 @@ class _ExternalState extends State<NodeExternalScreen> {
             ],
             if (action.isNotEmpty) ...[
               Text(
-                '${d['client']} · ${d['state']} · ${date(d['expires'])}',
+                [d['client'], d['state'], date(d['expires'])].join(' · '),
                 style: context.type.body,
               ),
               ModuleSection(

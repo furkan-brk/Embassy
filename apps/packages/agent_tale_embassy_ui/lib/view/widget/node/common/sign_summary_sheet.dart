@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../model/node/node_models.dart';
 import '../../../../model/node/node_typed_data.dart';
+import '../../../../service/node/google_node_wallet.dart';
 import '../../../../service/node/node_session.dart';
 import '../../../../service/node/node_wallet.dart';
 import '../shell/node_role_labels.dart';
@@ -140,10 +141,7 @@ class _SignSummarySheetState extends State<SignSummarySheet> {
     if (sig == null || sig.isEmpty) {
       setState(() {
         _busy = false;
-        _error = const NodeError(
-          status: 0,
-          code: NodeLocalError.signCancelled,
-        );
+        _error = missingSignature(widget.wallet);
       });
       return;
     }
@@ -308,6 +306,7 @@ class _SignSummarySheetState extends State<SignSummarySheet> {
               return Row(
                 children: [
                   back,
+                  const Gap(AppSpacing.x8),
                   const Spacer(),
                   if (monad != null) ...[monad, const Gap(AppSpacing.x12)],
                   sign,

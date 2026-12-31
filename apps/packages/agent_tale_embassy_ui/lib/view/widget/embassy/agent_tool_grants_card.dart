@@ -355,6 +355,7 @@ class _AgentToolGrantsCardState extends State<AgentToolGrantsCard> {
               ],
             ),
           ),
+          const Gap(AppSpacing.x12),
           if (on && ts.isNativeMcp) ...[
             TextLinkButton(
               label: context.l10n.cardEditorToolsManage,

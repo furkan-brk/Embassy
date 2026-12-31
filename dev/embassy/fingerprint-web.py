@@ -79,7 +79,7 @@ def use_local_default_font(build_dir: Path) -> None:
     manifest.write_text(json.dumps(fonts, separators=(",", ":")), encoding="utf-8")
 
 
-def fingerprint_build(build_dir: Path) -> dict[str, str]:
+def fingerprint_build(build_dir: Path, google_login: bool = False) -> dict[str, str]:
     index_path = build_dir / "index.html"
     if not index_path.is_file():
         raise RuntimeError(f"missing {index_path}")
@@ -104,7 +104,10 @@ def fingerprint_build(build_dir: Path) -> dict[str, str]:
     main_path = build_dir / "main.dart.js"
     if main_path.is_file():
         main_js = main_path.read_text(encoding="utf-8")
-        if "accounts.google.com/gsi/client" in main_js:
+        has_google = "accounts.google.com/gsi/client" in main_js
+        if google_login and not has_google:
+            raise RuntimeError("--google-login: the build has no Google sign-in; pass GOOGLE_CLIENT_ID")
+        if has_google and not google_login:
             raise RuntimeError(
                 "CSP check failed: Google Identity loader in wallet-only node. "
                 "Check the web plugin registrant and rebuild from a clean Flutter cache."
@@ -163,11 +166,13 @@ def fingerprint_build(build_dir: Path) -> dict[str, str]:
 
 
 def main(argv: list[str]) -> int:
+    google_login = "--google-login" in argv
+    argv = [a for a in argv if a != "--google-login"]
     if len(argv) != 2:
-        print(f"usage: {argv[0]} <flutter-web-build-dir>", file=sys.stderr)
+        print(f"usage: {argv[0]} [--google-login] <flutter-web-build-dir>", file=sys.stderr)
         return 2
     build_dir = Path(argv[1]).resolve()
-    renames = fingerprint_build(build_dir)
+    renames = fingerprint_build(build_dir, google_login)
     for src, dst in sorted(renames.items()):
         print(f"fingerprinted {src} -> {dst}")
     return 0

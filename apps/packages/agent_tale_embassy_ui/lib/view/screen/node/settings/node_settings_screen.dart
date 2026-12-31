@@ -330,6 +330,17 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
             ],
             NodeSettingsStatus(draft: d),
             if (_section == SettingsSection.model)
+              ValueListenableBuilder<bool>(
+                valueListenable: scope.session.showNotificationBadge,
+                builder: (context, show, _) => SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l.embassySessionBadge),
+                  value: show,
+                  onChanged: (v) =>
+                      scope.session.showNotificationBadge.value = v,
+                ),
+              ),
+            if (_section == SettingsSection.model)
               ModelSettingsForm(
                 draft: d,
                 enabled: _canEdit,
@@ -470,8 +481,10 @@ class _NodeSettingsScreenState extends State<NodeSettingsScreen> {
                     )
                   else if (showDetail) ...[
                     _detail(d),
-                    if (_refresh() case final refresh?)
+                    if (_refresh() case final refresh?) ...[
+                      const Gap(AppSpacing.x12),
                       Align(alignment: Alignment.centerLeft, child: refresh),
+                    ],
                   ] else
                     _menu(false),
                 ],

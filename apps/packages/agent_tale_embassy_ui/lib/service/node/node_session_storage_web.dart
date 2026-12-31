@@ -55,5 +55,4 @@ class _WebSessionKvBackend implements RawSessionKvBackend {
   }
 }
 
-NodeSessionStorage createBrowserNodeSessionStorage() =>
-    KvNodeSessionStorage(_WebSessionKvBackend());
+RawSessionKvBackend createBrowserSessionKv() => _WebSessionKvBackend();

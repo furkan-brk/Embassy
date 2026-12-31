@@ -9,6 +9,7 @@ import 'package:agent_tale_core/auth/embassy_login_message.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../model/node/node_models.dart';
+import 'google_node_wallet.dart';
 import 'node_api.dart';
 import 'node_api_approvals.dart';
 import 'node_api_links_jobs.dart';
@@ -24,6 +25,8 @@ abstract final class NodeLocalError {
   static const messageMismatch = 'LOGIN_MESSAGE_MISMATCH';
   static const roleMissing = 'ROLE_MISSING';
   static const digestMismatch = 'DIGEST_MISMATCH';
+  static const googleWallet = 'GOOGLE_WALLET';
+  static const googleSignature = 'GOOGLE_SIGNATURE';
 }
 
 /// True when [message] is exactly the node login text for [wallet] and
@@ -64,6 +67,7 @@ class NodeSession extends ChangeNotifier {
   }
 
   final NodeApi api;
+  final showNotificationBadge = ValueNotifier<bool>(true);
   final pendingJobCount = ValueNotifier<int?>(null);
   int _pendingRequest = 0;
 
@@ -142,7 +146,7 @@ class NodeSession extends ChangeNotifier {
       final sig = await wallet.personalSign(n.message);
       if (generation != _generation) return null;
       if (sig == null || sig.isEmpty) {
-        return const NodeError(status: 0, code: NodeLocalError.signCancelled);
+        return missingSignature(wallet);
       }
       final verified = await api.verify(wallet: addr, nonce: n, signature: sig);
       if (generation != _generation) return null;
@@ -240,10 +244,16 @@ class NodeSession extends ChangeNotifier {
     if (_disposed) return;
     _clear();
     storage?.clearSession(storageScope);
+    // Extra terminal sessions share this wallet; only the page's own session,
+    // the one with storage, closes it.
+    if (storage != null) {
+      if (wallet case final GoogleNodeWallet w) w.clear();
+    }
     notifyListeners();
   }
 
   void _clear() {
+    showNotificationBadge.value = true;
     ++_pendingRequest;
     ++_approvalRequest;
     if (!_disposed) {
@@ -337,6 +347,7 @@ class NodeSession extends ChangeNotifier {
     _clear();
     pendingJobCount.dispose();
     pendingApprovalCount.dispose();
+    showNotificationBadge.dispose();
     super.dispose();
   }
 }

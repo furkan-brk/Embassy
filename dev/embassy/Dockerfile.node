@@ -17,13 +17,18 @@ COPY --chown=developer:developer apps/packages/ apps/packages/
 COPY --chown=developer:developer apps/embassy/ apps/embassy/
 COPY --chown=developer:developer dev/embassy/fingerprint-web.py dev/embassy/fingerprint-web.py
 
+# Google sign-in is off unless both are given (docs: dev/embassy/README.md).
+ARG GOOGLE_CLIENT_ID=
+ARG EMBASSY_WALLET_API_URL=
 RUN cd apps/embassy && \
     rm -rf build && \
     flutter pub get && \
     flutter build web --release \
       --no-web-resources-cdn \
-      --base-href / && \
-    python3 /work/dev/embassy/fingerprint-web.py /work/apps/embassy/build/web && \
+      --base-href / \
+      --dart-define=GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID" \
+      --dart-define=EMBASSY_WALLET_API_URL="$EMBASSY_WALLET_API_URL" && \
+    python3 /work/dev/embassy/fingerprint-web.py ${GOOGLE_CLIENT_ID:+--google-login} /work/apps/embassy/build/web && \
     rm -f /work/apps/embassy/build/web/.last_build_id
 
 FROM ${GO_BUILDER} AS go-builder
@@ -55,4 +60,7 @@ RUN mkdir -p /app/mcpbase-state /data && chown -R appuser:appgroup /app /data
 USER appuser
 EXPOSE 8090 8443 9443 8098
 ENV GOMEMLIMIT=64MiB GOGC=50 EMBASSY_WEB_DIR=/app/web
+# Lets the panel reach Google and Agent Tale's API (content security policy).
+ARG EMBASSY_WALLET_API_URL=
+ENV EMBASSY_WALLET_API_URL=${EMBASSY_WALLET_API_URL}
 CMD ["./service"]

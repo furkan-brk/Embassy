@@ -42,6 +42,7 @@ func NewTestDB(t *testing.T) *gorm.DB {
 
 	if err := db.AutoMigrate(
 		&models.User{},
+		&models.EmbassySignature{},
 		&models.UserRole{},
 		&models.UserRoleEvent{},
 		&models.Agent{},

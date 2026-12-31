@@ -71,6 +71,7 @@ class NodeToolRow extends StatelessWidget {
       subtitle: sub,
       trailing: Wrap(
         spacing: AppSpacing.x12,
+        runSpacing: AppSpacing.x8,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           NodeDataClassDropdown(value: tool.dataClass, onChanged: onClass),

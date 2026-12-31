@@ -20,22 +20,22 @@ import (
 
 // RouterConfig configures DashboardRouter (Plan §6.1, §8 F-GW-04..10).
 type RouterConfig struct {
-	External         *ExternalMCP
-	Assistant        ChatModel
+	External             *ExternalMCP
+	Assistant            ChatModel
 	NotificationRead     NotificationReadStore       // nil = in memory
 	NotificationSettings func() NotificationSettings // nil = all in-panel categories enabled (FR-W5)
-	License          *nodelicense.Guard
-	RequireLivePorts bool // Refuse unwired subsystem routes in the node process.
-	RequesterOnly    bool // Local execution is intentionally disabled.
-	Auth             *WalletAuthGuard
-	Resolver         *NodeRoleResolver
-	Ports            Ports
-	Audit            AuditSink
-	HealthMonitor    *HealthMonitor           // Optional live HealthMonitor (F-GW-06)
-	SetupWizard      *SetupWizard             // Optional cold-start SetupWizard (F-GW-08)
-	DungeonMaster    *embassydb.DungeonMaster // Dungeon Master conversations; nil = unavailable
-	EventsHandler    http.Handler             // Optional custom SSE handler (F-GW-05)
-	AdminMCPHandler  http.Handler             // Optional custom /admin/mcp handler (F-GW-09)
+	License              *nodelicense.Guard
+	RequireLivePorts     bool // Refuse unwired subsystem routes in the node process.
+	RequesterOnly        bool // Local execution is intentionally disabled.
+	Auth                 *WalletAuthGuard
+	Resolver             *NodeRoleResolver
+	Ports                Ports
+	Audit                AuditSink
+	HealthMonitor        *HealthMonitor           // Optional live HealthMonitor (F-GW-06)
+	SetupWizard          *SetupWizard             // Optional cold-start SetupWizard (F-GW-08)
+	DungeonMaster        *embassydb.DungeonMaster // Dungeon Master conversations; nil = unavailable
+	EventsHandler        http.Handler             // Optional custom SSE handler (F-GW-05)
+	AdminMCPHandler      http.Handler             // Optional custom /admin/mcp handler (F-GW-09)
 }
 
 // DashboardRouter implements the Plan §6.1 REST facade over subsystem ports,

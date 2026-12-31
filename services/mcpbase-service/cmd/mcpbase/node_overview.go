@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/agenttale/mcpbase-service/embassy"
+	"github.com/agenttale/shared/pkg/models"
 )
 
 // Omit disabled subsystems, so a missing source is never reported as a zero.
@@ -34,19 +35,38 @@ func (p *dashboardNodePort) Overview(ctx context.Context) (map[string]any, error
 	if n.gate != nil && n.gate.Catalog != nil {
 		out["tools"] = len(n.gate.Catalog.Entries("", nil))
 	}
-	if n.store != nil {
+	// Local reports and messages sent to peers both count as delivered, as on
+	// the Delivery screen. A requester-only node has no report store but
+	// still sends to peers, so either source alone makes the figure real.
+	if n.store != nil || n.fed != nil {
 		delivered, retries := 0, 0
-		_, err := n.store.ListReports(func(r embassy.Report) bool {
-			if r.State == embassy.StateReportDelivered {
-				delivered++
+		if n.store != nil {
+			_, err := n.store.ListReports(func(r embassy.Report) bool {
+				if r.State == embassy.StateReportDelivered {
+					delivered++
+				}
+				if r.Attempts > 1 {
+					retries += int(r.Attempts) - 1
+				}
+				return false
+			})
+			if err != nil {
+				return nil, err
 			}
-			if r.Attempts > 1 {
-				retries += int(r.Attempts) - 1
+		}
+		if n.fed != nil {
+			rows, err := n.fed.PeerDeliveries(ctx)
+			if err != nil {
+				return nil, err
 			}
-			return false
-		})
-		if err != nil {
-			return nil, err
+			for _, row := range rows {
+				if row.State == models.OutboxStateDelivered {
+					delivered++
+				}
+				if row.Attempts > 1 {
+					retries += int(row.Attempts) - 1
+				}
+			}
 		}
 		out["delivered"], out["retries"] = delivered, retries
 	}

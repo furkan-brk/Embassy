@@ -234,7 +234,7 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
     if (sig == null || sig.isEmpty) {
       setState(() {
         _busy = false;
-        _error = const NodeError(status: 0, code: NodeLocalError.signCancelled);
+        _error = missingSignature(scope.session.wallet);
       });
       return;
     }
@@ -954,7 +954,7 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
       children: [
         Wrap(
           spacing: AppSpacing.x12,
-          runSpacing: AppSpacing.x4,
+          runSpacing: AppSpacing.x8,
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
@@ -964,7 +964,7 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
             ),
             Wrap(
               spacing: AppSpacing.x12,
-              runSpacing: AppSpacing.x4,
+              runSpacing: AppSpacing.x8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 if (matches)

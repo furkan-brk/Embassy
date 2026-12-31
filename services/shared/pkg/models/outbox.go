@@ -27,6 +27,8 @@ type AgentCreatedPayload struct {
 	// AnalysisFellBack is set when create-time analysis used the random
 	// fallback classification, so the workflow re-runs it.
 	AnalysisFellBack bool `json:"analysis_fell_back"`
+	// SkipSigil leaves out the paid Sigil image (SIGIL_AUTO_GENERATE=false).
+	SkipSigil bool `json:"skip_sigil,omitempty"`
 }
 
 // OutboxEvent is a unit of follow-up work recorded in the same transaction as

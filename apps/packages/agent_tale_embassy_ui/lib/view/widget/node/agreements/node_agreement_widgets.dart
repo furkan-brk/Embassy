@@ -515,7 +515,7 @@ class NodeAgreementTable extends StatelessWidget {
               fontWeight: FontWeight.w600,
             ),
           ),
-          const Gap(AppSpacing.x4),
+          const Gap(AppSpacing.x12),
           TextLinkButton(
             label: l.embassyAgrShowAll,
             onPressed: () => onStatusChanged(''),
@@ -930,7 +930,7 @@ class NodeAgreementInspectorCard extends StatelessWidget {
           onPressed: busyAction.isEmpty ? onCancelMutual : null,
         ),
       if (isOfficer && a.canWithdraw && onWithdraw != null)
-        SecondaryButton(
+        DestructiveButton(
           label: l.embassyAgrWithdraw,
           size: AppButtonSize.compact,
           isLoading: busyAction == 'withdraw',
@@ -1048,7 +1048,7 @@ class NodeAgreementInspectorCard extends StatelessWidget {
             const Gap(AppSpacing.x8),
             Wrap(
               spacing: AppSpacing.x12,
-              runSpacing: AppSpacing.x4,
+              runSpacing: AppSpacing.x8,
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: secondary,
@@ -1236,6 +1236,7 @@ class _NodeConditionsEditorState extends State<NodeConditionsEditor> {
         child: Row(
           children: [
             Expanded(child: Text(label)),
+            const Gap(AppSpacing.x12),
             ToggleSwitch(
               value: v,
               semanticLabel: label,

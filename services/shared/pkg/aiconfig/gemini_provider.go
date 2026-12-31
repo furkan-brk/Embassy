@@ -33,7 +33,7 @@ func newGeminiChatProvider(apiKey, baseURL, model string) *geminiChatProvider {
 	return &geminiChatProvider{
 		apiKey:  apiKey,
 		baseURL: strings.TrimRight(orDefault(baseURL, geminiDefaultBase), "/"),
-		model:   orDefault(model, "gemini-2.5-flash"),
+		model:   orDefault(model, "gemini-3.8-flash"),
 		http:    &http.Client{Timeout: 60 * time.Second},
 	}
 }

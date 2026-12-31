@@ -205,6 +205,7 @@ class _NodeToolTestFormState extends State<NodeToolTestForm> {
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: AppSpacing.x16,
+            runSpacing: AppSpacing.x8,
             children: [
               Text(
                 _asJson
@@ -221,7 +222,7 @@ class _NodeToolTestFormState extends State<NodeToolTestForm> {
                 ),
             ],
           ),
-        const Gap(AppSpacing.x4),
+        const Gap(AppSpacing.x8),
         if (_asJson)
           AppTextField(
             controller: _json,
@@ -429,10 +430,12 @@ class _NodeToolTestFormState extends State<NodeToolTestForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Gap(AppSpacing.x4),
+        const Gap(AppSpacing.x8),
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AppSpacing.x12,
+          runSpacing: AppSpacing.x8,
           children: [
             if (readable)
               AppTabs(

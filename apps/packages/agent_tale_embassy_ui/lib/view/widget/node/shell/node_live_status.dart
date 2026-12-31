@@ -170,7 +170,7 @@ class NodeReconnectBanner extends StatelessWidget {
             child: Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: AppSpacing.x12,
-              runSpacing: AppSpacing.x4,
+              runSpacing: AppSpacing.x8,
               children: [
                 LineIcon(LineIconGlyph.wifiOff, size: 16, color: c.warning),
                 Text(

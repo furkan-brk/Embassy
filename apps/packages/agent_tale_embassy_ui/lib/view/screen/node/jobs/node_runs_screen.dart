@@ -384,7 +384,7 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
     final number = context.l10n.embassyRunAssignment(widget.assignment);
     return Wrap(
       spacing: AppSpacing.x12,
-      runSpacing: AppSpacing.x4,
+      runSpacing: AppSpacing.x8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Text(
@@ -447,7 +447,8 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
                 ),
               ),
           ],
-          if (views)
+          if (views) ...[
+            const Gap(AppSpacing.x12),
             AppTabs(
               tabs: [
                 AppTab(label: context.l10n.embassyRunsAssignments),
@@ -456,6 +457,7 @@ class _NodeRunsScreenState extends State<NodeRunsScreen> {
               selected: history ? 1 : 0,
               onChanged: (i) => _show(history: i == 1),
             ),
+          ],
           const Gap(AppSpacing.x20),
           if (failed) ...[
             EmbassyErrorNote(

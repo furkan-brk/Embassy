@@ -29,6 +29,7 @@ export 'model/stdio_package_model.dart';
 export 'service/api/mcp_base_api.dart';
 export 'service/api/toolset_api.dart';
 // Embassy node dashboard (F-UI-01..03)
+export 'service/node/google_node_wallet.dart';
 export 'service/node/node_api.dart';
 export 'service/node/node_api_approvals.dart';
 export 'service/node/node_api_delivery.dart';

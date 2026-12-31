@@ -63,21 +63,26 @@ Future<NodeChatAction?> editChatStep(
           children: [
             for (final changes in [false, true])
               if (changes || !onlyChanges) ...[
+                if (changes && !onlyChanges) const Gap(AppSpacing.x16),
                 Text(
                   changes
                       ? context.l10n.embassyChatEditorRequiresReview
                       : context.l10n.embassyChatEditorQueries,
                   style: inner.type.label,
                 ),
+                const Gap(AppSpacing.x8),
                 for (final key in (catalog.keys.toList()..sort()))
                   if ((changes ? nodeActionLabels : _queries)
                           .containsKey(key) &&
                       catalog[key]['preview'] == changes)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextLinkButton(
-                        label: chatLabel(inner, key),
-                        onPressed: () => Navigator.pop(inner, key),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.x8),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextLinkButton(
+                          label: chatLabel(inner, key),
+                          onPressed: () => Navigator.pop(inner, key),
+                        ),
                       ),
                     ),
               ],

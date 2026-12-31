@@ -29,6 +29,9 @@ int nodeSetupStep(SetupStatus s) => switch (s.state) {
       SetupState.registered => 4,
     };
 
+/// Network name, chain id, symbol and RPC to type into the wallet.
+const _kLocalNetwork = 'Hardhat · 31337 · ETH · http://127.0.0.1:18545';
+
 /// True when the vault exists but must be unlocked with its passphrase.
 bool nodeSetupNeedsUnlock(SetupStatus s) =>
     s.state != SetupState.uninitialized &&
@@ -257,8 +260,10 @@ class _NodeSetupScreenState extends State<NodeSetupScreen> {
               isLoading: _checking,
               onPressed: _checking ? null : _checkHealth,
             ),
-            if (_health?.data case final health?)
+            if (_health?.data case final health?) ...[
+              const Gap(AppSpacing.x12),
               NodeHealthList(health: health),
+            ],
           ],
         ],
       ),
@@ -337,9 +342,7 @@ class _NodeSetupScreenState extends State<NodeSetupScreen> {
                 InlineNote(l.embassySetupOwnerIsOperator, tone: NoteTone.warn),
               const Gap(AppSpacing.x12),
               if (_localChain)
-                const SelectableText(
-                  'Hardhat · 31337 · ETH · http://127.0.0.1:18545',
-                )
+                const SelectableText(_kLocalNetwork)
               else
                 Align(
                   alignment: Alignment.centerLeft,

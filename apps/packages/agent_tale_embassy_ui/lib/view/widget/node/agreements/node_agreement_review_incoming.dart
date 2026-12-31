@@ -207,6 +207,7 @@ class _NodeReviewIncomingContentState extends State<NodeReviewIncomingContent> {
           return Row(
             children: [
               buttons.first,
+              const Gap(AppSpacing.x8),
               const Spacer(),
               for (final (i, b) in buttons.skip(1).indexed) ...[
                 if (i > 0) const Gap(AppSpacing.x8),

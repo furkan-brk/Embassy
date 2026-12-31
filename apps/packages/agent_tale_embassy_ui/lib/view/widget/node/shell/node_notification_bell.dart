@@ -52,16 +52,21 @@ class _NodeNotificationBellState extends State<NodeNotificationBell> {
               onPressed: onPressed,
             ),
             if (badge != null)
-              PositionedDirectional(
-                top: -AppSpacing.x2,
-                end: -AppSpacing.x4,
-                child: IgnorePointer(
-                  child: ShellCountPill(
-                    text: badge,
-                    color: context.colors.primary,
-                    textColor: context.colors.onPrimary,
-                  ),
-                ),
+              ValueListenableBuilder<bool>(
+                valueListenable: NodeScope.of(context).session.showNotificationBadge,
+                builder: (_, show, __) => !show
+                    ? const SizedBox.shrink()
+                    : PositionedDirectional(
+                        top: -AppSpacing.x2,
+                        end: -AppSpacing.x4,
+                        child: IgnorePointer(
+                          child: ShellCountPill(
+                            text: badge,
+                            color: context.colors.primary,
+                            textColor: context.colors.onPrimary,
+                          ),
+                        ),
+                      ),
               ),
           ],
         ),

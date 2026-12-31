@@ -427,7 +427,7 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
               ),
           ],
         ),
-        const Gap(AppSpacing.x4),
+        const Gap(AppSpacing.x8),
         Text(l.embassySettingsOfficersDesc, style: context.type.small),
       ],
     );

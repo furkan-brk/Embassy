@@ -164,11 +164,11 @@ func TestPersistentRecorderAndAuditPort(t *testing.T) {
 
 type fakeFullIntegrity struct {
 	fakeIntegrity
-	chainErr   error
-	chainVal   any
-	evRes      embassydb.EventCrossCheck
-	evConf     bool
-	evErr      error
+	chainErr error
+	chainVal any
+	evRes    embassydb.EventCrossCheck
+	evConf   bool
+	evErr    error
 }
 
 func (f fakeFullIntegrity) ChainCheck(context.Context) (any, bool, bool, error) {

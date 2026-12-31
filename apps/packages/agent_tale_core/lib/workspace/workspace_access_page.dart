@@ -102,9 +102,14 @@ class WorkspaceAccessPage extends StatelessWidget {
                     ),
                   ),
                 const SizedBox(height: AppSpacing.x16),
-                if (controller.actionFailed.value)
+                if (controller.actionFailed.value) ...[
                   Text(l10n.workspaceAccessActionFailed),
-                if (working) const LinearProgressIndicator(),
+                  const SizedBox(height: AppSpacing.x8),
+                ],
+                if (working) ...[
+                  const LinearProgressIndicator(),
+                  const SizedBox(height: AppSpacing.x8),
+                ],
                 if (controller.nodeProducts.contains(
                   WorkspaceProduct.agentTale,
                 ))

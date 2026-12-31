@@ -318,7 +318,7 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
           const Gap(AppSpacing.x16),
           Wrap(
             spacing: AppSpacing.x12,
-            runSpacing: AppSpacing.x4,
+            runSpacing: AppSpacing.x8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(

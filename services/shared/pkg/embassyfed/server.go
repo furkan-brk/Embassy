@@ -48,8 +48,8 @@ type ServerConfig struct {
 	Registry          Registry
 	API               embassyports.IPeerAPI
 	Self              common.Address
-	RatePerSec        int           // per peer; burst = rate
-	MaxConcurrent     int           // bounded worker pool; a full pool answers 503
+	RatePerSec        int // per peer; burst = rate
+	MaxConcurrent     int // bounded worker pool; a full pool answers 503
 	MaxBody           int64
 	MaxAuthFailures   int           // failed peer auth attempts before lockout (default 5, NFR-X8)
 	AuthFailureWindow time.Duration // sliding window for failed attempts (default 10m, NFR-X8)

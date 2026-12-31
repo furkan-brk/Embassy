@@ -80,6 +80,7 @@ class _AgentMcpToolsState extends State<AgentMcpTools> {
       summary = Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: AppSpacing.x8,
+        runSpacing: AppSpacing.x8,
         children: [
           Text(l10n.agentDetailToolsLoadFailed, style: muted),
           TextLinkButton(

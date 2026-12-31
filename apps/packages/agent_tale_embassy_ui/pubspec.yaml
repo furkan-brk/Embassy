@@ -18,6 +18,7 @@ dependencies:
   web: ^1.1.1
   crypto: ^3.0.7
   url_launcher: ^6.3.1
+  google_sign_in: '>=7.0.0 <7.2.0' # keep in step with agent_tale_core
   agent_tale_core:
     path: ../agent_tale_core
 

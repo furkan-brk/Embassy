@@ -397,7 +397,7 @@ class _NodeToolLinksSectionState extends State<NodeToolLinksSection> {
             ? const Text(kNodeEmptyCell)
             : Wrap(
                 spacing: AppSpacing.x8,
-                runSpacing: AppSpacing.x4,
+                runSpacing: AppSpacing.x8,
                 children: [
                   for (final t in tools.take(2))
                     widget.onTool == null ||
@@ -442,12 +442,7 @@ class _NodeToolLinksSectionState extends State<NodeToolLinksSection> {
                         isLoading: busy,
                         onPressed: busy ? null : () => _actOnLink(link, a),
                       )
-                    else if (a == LinkAction.revoke)
-                      TextLinkButton(
-                        label: nodeLinkActionLabel(context, a),
-                        onPressed: busy ? null : () => _actOnLink(link, a),
-                      )
-                    else if (a == LinkAction.reject)
+                    else if (a == LinkAction.reject || a == LinkAction.revoke)
                       DestructiveButton(
                         label: nodeLinkActionLabel(context, a),
                         isLoading: busy,

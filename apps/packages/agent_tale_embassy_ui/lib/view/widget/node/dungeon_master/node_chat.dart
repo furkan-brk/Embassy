@@ -448,9 +448,10 @@ class _NodeChatState extends State<NodeChat> {
               ),
             ),
             NodeChatFields(a.args, full: true),
+            const Gap(AppSpacing.x8),
             Wrap(
               spacing: AppSpacing.x8,
-              runSpacing: AppSpacing.x6,
+              runSpacing: AppSpacing.x8,
               children: [
                 TextLinkButton(
                   label: context.l10n.embassyPolicyEdit,
@@ -459,6 +460,7 @@ class _NodeChatState extends State<NodeChat> {
                 if (plan.length > 1)
                   TextLinkButton(
                     label: context.l10n.embassyChatRemove,
+                    destructive: true,
                     onPressed:
                         busy ? null : () => update(() => plan.removeAt(i)),
                   ),
@@ -470,8 +472,10 @@ class _NodeChatState extends State<NodeChat> {
             label: context.l10n.embassyChatConfirmAndApply,
             onPressed: busy ? null : confirm,
           ),
+          const Gap(AppSpacing.x8),
           TextLinkButton(
             label: context.l10n.embassyReviewCancelStep,
+            destructive: true,
             onPressed: busy
                 ? null
                 : () => update(() {

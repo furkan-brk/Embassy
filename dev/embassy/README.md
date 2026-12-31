@@ -252,3 +252,14 @@ flutter build web --dart-define=EMBASSY_NODE_ORIGINS=https://a.example:8443,http
 - Her hedefte `EMBASSY_CORS_ORIGINS` panelin tam adresini içermelidir. Paneli sunan düğümün `EMBASSY_CSP_CONNECT_SRC` listesine de hedef adreslerini ekleyin. Ters vekil veya platform CSP kullanıyorsa aynı adreslere `connect-src` izni verin.
 - Her ek düğüm için cüzdanla ayrı giriş yapın. Terminalden ayrılınca ek oturumlar ve olay abonelikleri kapatılır. Ana oturum korunur. Atama çalıştırma, teslimatı yeniden deneme ve denetim doğrulama seçilen düğümdeki yetkilere göre açılır. İşlemi onaylamadan önce gösterilen adresi kontrol edin.
 - Koşullu bağlantılar için her iki düğümü güncelleyin. Başlangıçta `0013_link_quota` ve `0014_template_workspace` geçişlerinin uygulandığını doğrulayın. V1 bağlantılar çalışmaya devam eder.
+
+## Panelde Google ile giriş
+
+Google ile giren kişiye Agent Tale sunucusu bir Circle cüzdanı (EOA) açar. Düğüm girişini ve onayları bu cüzdan imzalar; MetaMask girişi olduğu gibi durur. Sunucu yalnız düğüm giriş metnini ve Embassy sözleşmelerinin kendi iletilerini imzalar (`services/auth-service/auth/embassy_wallet.go`). Aynı Google hesabı her düğümde aynı adresi kullanır; adrese yetkiyi düğüm sahibi verir.
+
+1. Circle ayarları: `cd services/ops-tools && go run ./cmd/circlesetup -env <env dosyası>`. Eksik değerleri dosyaya yazar ve imzayı dener. Kurtarma dosyası `~/.agenttale-circle` altındadır.
+2. Agent Tale sunucusu: `EMBASSY_WALLET_ORIGINS` ve `ALLOWED_ORIGINS` içine her panelin adresi (`https://node-a.agenttale.com.tr` gibi), ayrıca `GOOGLE_CLIENT_ID` ve üç `EMBASSY_*_ADDRESS`.
+3. Google Cloud: aynı adresler istemcinin "Authorized JavaScript origins" listesine.
+4. Düğüm imajı: `--build-arg GOOGLE_CLIENT_ID=… --build-arg EMBASSY_WALLET_API_URL=https://<api>`. İkisi verilmezse panel yalnız cüzdanla çalışır ve Google'a hiç bağlanmaz.
+
+Sınır: panelin kodunu düğüm sunar. İzinli listeye yalnız güvenilen düğümleri ekleyin; kötü niyetli bir panel, oturum açık kullanıcı adına Embassy imzası isteyebilir.

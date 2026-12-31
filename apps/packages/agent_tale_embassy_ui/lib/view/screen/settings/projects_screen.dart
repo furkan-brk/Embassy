@@ -268,6 +268,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
               Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: AppSpacing.x8,
+                runSpacing: AppSpacing.x8,
                 children: [
                   Text(l10n.mcpBasesCaseRunsNote, style: context.type.small),
                   TextLinkButton(
@@ -284,6 +285,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
               Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: AppSpacing.x8,
+                runSpacing: AppSpacing.x8,
                 children: [
                   Text(l10n.mcpBasesCrossLinkNote, style: context.type.small),
                   TextLinkButton(
@@ -553,8 +555,8 @@ class _BaseCard extends StatelessWidget {
               Wrap(
                 alignment: WrapAlignment.end,
                 crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: AppSpacing.x4,
-                runSpacing: AppSpacing.x4,
+                spacing: AppSpacing.x8,
+                runSpacing: AppSpacing.x8,
                 children: _actions(context),
               ),
             ],

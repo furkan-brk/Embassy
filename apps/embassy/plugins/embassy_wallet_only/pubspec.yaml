@@ -1,5 +1,5 @@
 name: embassy_wallet_only
-description: Disable Google Sign-In auto-registration on the wallet-only node.
+description: Load Google Sign-In only in node panels built with it.
 publish_to: none
 version: 1.0.0
 
@@ -11,6 +11,7 @@ dependencies:
     sdk: flutter
   flutter_web_plugins:
     sdk: flutter
+  google_sign_in_web: '>=1.0.0 <1.1.3' # keep in step with agent_tale_core
 
 flutter:
   plugin:

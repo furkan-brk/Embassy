@@ -201,7 +201,7 @@ class KvNodeSessionStorage implements NodeSessionStorage {
   }
 }
 
-class _MemoryKvBackend implements RawSessionKvBackend {
+class MemoryKvBackend implements RawSessionKvBackend {
   final Map<String, String> _data = {};
 
   @override
@@ -222,9 +222,11 @@ class _MemoryKvBackend implements RawSessionKvBackend {
 
 /// Deterministic in-memory storage for unit and widget tests.
 class MemoryNodeSessionStorage extends KvNodeSessionStorage {
-  MemoryNodeSessionStorage() : super(_MemoryKvBackend());
+  MemoryNodeSessionStorage() : super(MemoryKvBackend());
 }
 
 /// Returns browser `sessionStorage` on web, or an in-memory map on VM/mobile.
 NodeSessionStorage createBrowserNodeSessionStorage() =>
-    impl.createBrowserNodeSessionStorage();
+    KvNodeSessionStorage(createBrowserSessionKv());
+
+RawSessionKvBackend createBrowserSessionKv() => impl.createBrowserSessionKv();

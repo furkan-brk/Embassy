@@ -275,6 +275,12 @@ func TestHardhat_FederationAgreementLifecycle(t *testing.T) {
 	if err != nil || after.RunsConfirmed != 2 {
 		t.Fatalf("manual dispute changed the receipt count: after %+v, err %v", after, err)
 	}
+	for name, side := range map[string]side{"requester": a, "provider": b} {
+		check, configured, err := (nodeIntegrity{n: side.n}).EventCrossCheck(ctx)
+		if err != nil || !configured || check.MatchedCount < 2 || !check.Match {
+			t.Fatalf("%s event evidence: %+v %v", name, check, err)
+		}
+	}
 	// The whole story is in both hash-chained audit logs.
 	for name, s := range map[string]side{"A": a, "B": b} {
 		evs := s.n.audit.Events()

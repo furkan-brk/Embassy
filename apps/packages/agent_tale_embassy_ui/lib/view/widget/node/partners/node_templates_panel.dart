@@ -244,7 +244,7 @@ class _NodeTemplatesPanelState extends State<NodeTemplatesPanel> {
                                 ].join(' · '),
                                 trailing: Wrap(
                                   spacing: AppSpacing.x8,
-                                  runSpacing: AppSpacing.x6,
+                                  runSpacing: AppSpacing.x8,
                                   crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
                                     TextLinkButton(

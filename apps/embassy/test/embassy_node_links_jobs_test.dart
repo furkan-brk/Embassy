@@ -954,9 +954,9 @@ void main() {
       await t.tap(find.text('Links'));
       await _frames(t);
 
-      // Removing a link is a quiet action behind a confirmation.
-      expect(find.widgetWithText(TextLinkButton, 'Revoke'), findsOneWidget);
-      expect(find.widgetWithText(DestructiveButton, 'Revoke'), findsNothing);
+      // Removing a link is a destructive action behind a confirmation.
+      expect(find.widgetWithText(DestructiveButton, 'Revoke'), findsOneWidget);
+      expect(find.widgetWithText(TextLinkButton, 'Revoke'), findsNothing);
 
       // The propose form opens from the page's button.
       expect(

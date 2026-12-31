@@ -278,7 +278,8 @@ class _NodeApprovalDetailScreenState extends State<NodeApprovalDetailScreen> {
             ),
           ],
         ),
-        if (_rerunReport != null && _rerunReport!.id.isNotEmpty)
+        if (_rerunReport != null && _rerunReport!.id.isNotEmpty) ...[
+          const Gap(AppSpacing.x12),
           Align(
             alignment: Alignment.centerLeft,
             child: TextLinkButton(
@@ -288,6 +289,7 @@ class _NodeApprovalDetailScreenState extends State<NodeApprovalDetailScreen> {
               ),
             ),
           ),
+        ],
         if (tampered)
           InlineNote(l.embassyAppTamperWarning, tone: NoteTone.error),
         if (r.failureReason.isNotEmpty)

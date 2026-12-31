@@ -346,6 +346,7 @@ class NodeAssignmentPanel extends StatelessWidget {
                 style: label,
               ),
             ),
+            const Gap(AppSpacing.x8),
             TextLinkButton(
               label: context.l10n.embassyRunnerRunDetails,
               onPressed: () => onOpenRun(r),
@@ -618,11 +619,13 @@ class NodeAssignmentPanel extends StatelessWidget {
                   ),
                 ),
               ),
-              if (item.runs.isNotEmpty)
+              if (item.runs.isNotEmpty) ...[
+                const Gap(AppSpacing.x8),
                 TextLinkButton(
                   label: context.l10n.embassyAgrFilterAll,
                   onPressed: onHistory,
                 ),
+              ],
             ],
           ),
           if (item.runs.isEmpty)
@@ -632,7 +635,9 @@ class NodeAssignmentPanel extends StatelessWidget {
                 context.l10n.embassyRunnerItHasNotRunYet,
                 style: context.type.small,
               ),
-            ),
+            )
+          else
+            const Gap(AppSpacing.x8),
           for (final r in item.runs.take(runsShown)) _run(context, r),
           NodeExpandableSection(
             label: context.l10n.embassyTechnicalDetails,

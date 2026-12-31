@@ -308,6 +308,7 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
                     ),
             ),
           ),
+          const Gap(AppSpacing.x12),
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextLinkButton(

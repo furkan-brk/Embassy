@@ -88,13 +88,15 @@ class NodeTopologySidebar extends StatelessWidget {
                     style: context.type.label,
                   ),
                 ),
-                if (onCollapse != null)
+                if (onCollapse != null) ...[
+                  const Gap(AppSpacing.x8),
                   AppIconButton(
                     icon: LineIconGlyph.arrowL,
                     tooltip: context.l10n.embassyTopologyPanelsHideNodeList,
                     size: AppIconButtonSize.sm,
                     onPressed: onCollapse,
                   ),
+                ],
               ],
             ),
           ),
@@ -411,13 +413,15 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
                     style: context.type.label,
                   ),
                 ),
-                if (widget.onCollapse != null)
+                if (widget.onCollapse != null) ...[
+                  const Gap(AppSpacing.x8),
                   AppIconButton(
                     icon: LineIconGlyph.chevronRight,
                     tooltip: context.l10n.embassyTopologyPanelsHideInspector,
                     size: AppIconButtonSize.sm,
                     onPressed: widget.onCollapse,
                   ),
+                ],
               ],
             ),
           ),
@@ -488,6 +492,7 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
                 style: context.type.monoSmall.copyWith(color: c.textM),
               ),
             ),
+            const Gap(AppSpacing.x8),
             AppIconButton(
               tooltip: context.l10n.embassyTopologyPanelsCopyAddress,
               icon: LineIconGlyph.copy,
@@ -596,11 +601,13 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
                   style: context.type.label,
                 ),
               ),
-              if (widget.selectedLogLines.isNotEmpty)
+              if (widget.selectedLogLines.isNotEmpty) ...[
+                const Gap(AppSpacing.x8),
                 TextLinkButton(
                   label: context.l10n.embassyAuditClearFilters,
                   onPressed: widget.onClearLogs,
                 ),
+              ],
             ],
           ),
           if (multiSession) ...[
@@ -968,6 +975,7 @@ class _NodeTopologyInspectorState extends State<NodeTopologyInspector> {
                 style: context.type.monoSmall.copyWith(color: c.textH),
               ),
             ),
+            const Gap(AppSpacing.x8),
             AppIconButton(
               tooltip: context.l10n.embassyTopologyPanelsCopy,
               icon: LineIconGlyph.copy,

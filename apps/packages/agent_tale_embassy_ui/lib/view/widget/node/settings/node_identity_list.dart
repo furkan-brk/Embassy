@@ -134,7 +134,7 @@ class _NodeIdentityListState extends State<NodeIdentityList> {
               size: AppIconButtonSize.sm,
               onPressed: () => _toggleReveal(fieldKey),
             ),
-            const Gap(AppSpacing.x2),
+            const Gap(AppSpacing.x4),
             AppIconButton(
               key: NodeIdentityList.copyKey(fieldKey),
               icon: LineIconGlyph.copy,

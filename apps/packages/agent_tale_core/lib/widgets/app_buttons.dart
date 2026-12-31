@@ -182,15 +182,16 @@ class SecondaryButton extends StatelessWidget {
   }
 }
 
-/// Low-emphasis action: back, cancel, row actions. Filled with the soft button
-/// colour at rest, so it reads as a button without a pointer over it.
+/// Low-emphasis action: back, neutral cancel, row actions. Filled with the
+/// soft button colour at rest, so it reads as a button without a pointer over
+/// it. With [destructive] true it renders red-filled with white text.
 class TextLinkButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
   final LineIconGlyph? icon;
   final AppButtonSize size;
 
-  /// Red label for a delete / remove action.
+  /// Red fill with white text for a delete / remove / cancel action.
   final bool destructive;
   final bool isLoading;
   const TextLinkButton({
@@ -206,7 +207,9 @@ class TextLinkButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final fg = destructive ? c.buttonSoftError : c.textH;
+    final fg = destructive ? c.onButtonDanger : c.textH;
+    final bg = destructive ? c.buttonDanger : c.buttonSoft;
+    final bgHover = destructive ? c.buttonDangerHover : c.buttonSoftHover;
     final btn = TextButton(
       onPressed: isLoading ? null : onPressed,
       style: TextButton.styleFrom(
@@ -219,11 +222,9 @@ class TextLinkButton extends StatelessWidget {
         side: _focusSide(c),
         backgroundColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.disabled)) {
-            return c.buttonSoft.withValues(alpha: 0.4);
+            return bg.withValues(alpha: 0.4);
           }
-          return states.contains(WidgetState.hovered)
-              ? c.buttonSoftHover
-              : c.buttonSoft;
+          return states.contains(WidgetState.hovered) ? bgHover : bg;
         }),
         overlayColor: const WidgetStatePropertyAll(AppColors.transparent),
       ),
@@ -231,8 +232,9 @@ class TextLinkButton extends StatelessWidget {
         label: label,
         icon: icon,
         isLoading: isLoading,
-        foreground:
-            onPressed == null && !isLoading ? fg.withValues(alpha: 0.5) : fg,
+        foreground: onPressed == null && !isLoading
+            ? fg.withValues(alpha: destructive ? 0.7 : 0.5)
+            : fg,
       ),
     );
     return _semanticButton(
@@ -243,7 +245,7 @@ class TextLinkButton extends StatelessWidget {
   }
 }
 
-/// Filled, destructive (delete/disconnect) action.
+/// Filled, destructive (delete/disconnect/cancel/reject) action.
 class DestructiveButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -267,21 +269,30 @@ class DestructiveButton extends StatelessWidget {
     final btn = FilledButton(
       onPressed: isLoading ? null : onPressed,
       style: FilledButton.styleFrom(
-        // The primary fill, not `error`: in the dark theme `error` is the
-        // lighter text red, which the onPrimary label fails on.
-        backgroundColor: c.primary,
-        foregroundColor: c.onPrimary,
-        disabledBackgroundColor: c.primary.withValues(alpha: 0.4),
+        backgroundColor: c.buttonDanger,
+        foregroundColor: c.onButtonDanger,
+        disabledBackgroundColor: c.buttonDanger.withValues(alpha: 0.4),
+        disabledForegroundColor: c.onButtonDanger.withValues(alpha: 0.7),
         padding: _padding(size),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
         ),
-      ).copyWith(side: _focusSide(c)),
+      ).copyWith(
+        side: _focusSide(c),
+        backgroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) {
+            return c.buttonDanger.withValues(alpha: 0.4);
+          }
+          return states.contains(WidgetState.hovered)
+              ? c.buttonDangerHover
+              : c.buttonDanger;
+        }),
+      ),
       child: _ButtonContent(
         label: label,
         icon: icon,
         isLoading: isLoading,
-        foreground: c.onPrimary,
+        foreground: c.onButtonDanger,
       ),
     );
     return _semanticButton(

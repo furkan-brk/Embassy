@@ -293,7 +293,8 @@ class _NodeReportTableState extends State<NodeReportTable> {
             );
           },
         ),
-        if (table.rows.length > _shown)
+        if (table.rows.length > _shown) ...[
+          const Gap(AppSpacing.x8),
           Align(
             alignment: Alignment.centerLeft,
             child: TextLinkButton(
@@ -304,6 +305,7 @@ class _NodeReportTableState extends State<NodeReportTable> {
               onPressed: () => setState(() => _shown += widget.pageSize),
             ),
           ),
+        ],
       ],
     );
   }

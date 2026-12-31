@@ -41,15 +41,17 @@ class ModelSettingsForm extends StatelessWidget {
     final hasUrl = d.provider != 'stub';
     final probe = [
       if (d.probe case final result?) ...[
-        const Gap(AppSpacing.x6),
+        const Gap(AppSpacing.x8),
         NodeSettingsLlmTestBanner(result: result.data, error: result.error),
       ],
-      if (enabled)
+      if (enabled) ...[
+        const Gap(AppSpacing.x8),
         NodeSettingAction(
           label: l.embassySettingsTestLlm,
           busy: d.testing,
           onPressed: editable && !d.blocked ? onTest : null,
         ),
+      ],
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -281,11 +283,13 @@ class NetworkSettingsForm extends StatelessWidget {
                         : null,
                   ),
                 ),
-              if (!sameNetworks(s.cidrs, s.effectiveCidrs))
+              if (!sameNetworks(s.cidrs, s.effectiveCidrs)) ...[
                 NodeSettingLive(
                   s.cidrs.join(', '),
                   saved: s.effectiveCidrs.join(', '),
                 ),
+                const Gap(AppSpacing.x8),
+              ],
               if (enabled)
                 NodeSettingAction(
                   label: l.embassySettingsAddRange,

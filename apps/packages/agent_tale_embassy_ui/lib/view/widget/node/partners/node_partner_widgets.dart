@@ -235,7 +235,7 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
       ].join(' · '),
       trailing: Wrap(
         spacing: AppSpacing.x8,
-        runSpacing: AppSpacing.x6,
+        runSpacing: AppSpacing.x8,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           if (!trusted)
@@ -251,6 +251,7 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
             ),
             TextLinkButton(
               label: l.embassyPeerDecline,
+              destructive: true,
               onPressed: idle
                   ? () => _act(
                         'd:${p.wallet}',
@@ -268,6 +269,7 @@ class _NodePartnersPanelState extends State<NodePartnersPanel> {
           if (trusted && widget.canManage)
             TextLinkButton(
               label: l.embassyPeerRevoke,
+              destructive: true,
               onPressed: idle ? () => _revoke(p) : null,
             ),
         ],

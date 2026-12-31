@@ -453,6 +453,7 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
           ? null
           : TextLinkButton(
               label: label,
+              destructive: !off && r.inLore,
               isLoading: busy,
               onPressed: busy ? null : action,
             ),

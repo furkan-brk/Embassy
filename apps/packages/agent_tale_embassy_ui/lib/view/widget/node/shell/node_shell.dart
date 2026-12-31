@@ -478,13 +478,16 @@ class _NodeShellState extends State<NodeShell> {
                             ),
                         ] else ...[
                           if (!side) ...[
-                            const Gap(AppSpacing.x4),
+                            const Gap(AppSpacing.x8),
                             TextLinkButton(
                               label: l.embassyProfileTitle,
                               onPressed: () => context.goNode('/profile'),
                             ),
                           ],
-                          if (trailing != null) Flexible(child: trailing),
+                          if (trailing != null) ...[
+                            const Gap(AppSpacing.x8),
+                            Flexible(child: trailing),
+                          ],
                         ],
                       ],
                     ),

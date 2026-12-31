@@ -140,7 +140,7 @@ func (a *Activities) reserve(ctx context.Context, row *models.EmbassyJob, clock 
 	return reason, err
 }
 func usage(db *gorm.DB, peer string, now time.Time) *gorm.DB {
-	return db.Model(&models.EmbassyJob{}).Where("direction = ? AND peer = ? AND quota_at > ? AND state NOT IN ?", models.EmbassyJobIn, peer, now.Add(-time.Hour), []string{models.EmbassyJobCancelled, models.EmbassyJobRejected})
+	return embassydb.NewJobs(db).Query(db.Statement.Context).Where("direction = ? AND peer = ? AND quota_at > ? AND state NOT IN ?", models.EmbassyJobIn, peer, now.Add(-time.Hour), []string{models.EmbassyJobCancelled, models.EmbassyJobRejected})
 }
 
 func (s *LinksService) document(ctx context.Context, from, to, hash string) ([]string, *LinkTerms) {

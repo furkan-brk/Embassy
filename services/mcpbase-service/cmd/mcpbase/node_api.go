@@ -368,18 +368,18 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 		NotificationRead:     reads,
 		NotificationSettings: n.activeNotificationSettings,
 		DungeonMaster:        dungeonMaster,
-		Assistant:        nodeChatModel(nodeAddr),
-		RequireLivePorts: true,
-		License:          nodelicense.FromEnv(os.Getenv),
-		RequesterOnly:    envTrue("EMBASSY_REQUESTER_ONLY"),
-		Auth:             auth,
-		Resolver:         resolver,
-		Ports:            ports,
-		Audit:            n.audit,
-		HealthMonitor:    health,
-		EventsHandler:    events,
-		AdminMCPHandler:  adminFacade,
-		SetupWizard:      n.wizard,
+		Assistant:            nodeChatModel(nodeAddr),
+		RequireLivePorts:     true,
+		License:              nodelicense.FromEnv(os.Getenv),
+		RequesterOnly:        envTrue("EMBASSY_REQUESTER_ONLY"),
+		Auth:                 auth,
+		Resolver:             resolver,
+		Ports:                ports,
+		Audit:                n.audit,
+		HealthMonitor:        health,
+		EventsHandler:        events,
+		AdminMCPHandler:      adminFacade,
+		SetupWizard:          n.wizard,
 	})
 	if n.external != nil {
 		n.external.Router = router
@@ -429,6 +429,7 @@ func (n *nodeAPI) dashboardEdgeHandler(ctx context.Context, admin *embassy.Admin
 		webUI, err := gateway.NewWebUIHandler(dashRouter, gateway.WebUIConfig{
 			Dir:            webDir,
 			ConnectOrigins: connectOrigins,
+			GoogleLogin:    os.Getenv("EMBASSY_WALLET_API_URL") != "",
 		})
 		if err != nil {
 			return nil, &embassy.ConfigError{Key: "EMBASSY_WEB_DIR", Msg: err.Error()}
@@ -470,6 +471,9 @@ func webConnectOrigins() []string {
 		os.Getenv("MONAD_RPC_URL"),
 		os.Getenv("EMBASSY_RPC_URLS"),
 		os.Getenv("EMBASSY_CSP_CONNECT_SRC"),
+		// Agent Tale's API, which holds the Google sign-in wallets. The node
+		// image sets it when the panel was built with Google sign-in.
+		os.Getenv("EMBASSY_WALLET_API_URL"),
 	)
 }
 

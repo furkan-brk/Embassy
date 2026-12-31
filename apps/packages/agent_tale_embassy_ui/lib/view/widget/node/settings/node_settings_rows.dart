@@ -24,7 +24,7 @@ class NodeSettingsTitle extends StatelessWidget {
                 child: Text(text, style: context.type.h3),
               ),
             ),
-            if (trailing != null) trailing!,
+            if (trailing != null) ...[const Gap(AppSpacing.x12), trailing!],
           ],
         ),
       );

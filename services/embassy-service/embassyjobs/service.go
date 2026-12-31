@@ -121,19 +121,18 @@ func (s *JobsService) Submit(ctx context.Context, wallet, peer, tool string, arg
 	if _, _, ok := SplitTool(tool); !ok {
 		return nil, fmt.Errorf("%w: tool must be \"<toolset>/<tool>\"", ErrBadRequest)
 	}
-	var active models.EmbassyLink
-	res := s.DB.WithContext(ctx).Where("from_node = ? AND to_node = ? AND state = ?", s.Self.Hex(), peerAddr.Hex(), "active").Limit(1).Find(&active)
-	if res.Error != nil {
-		return nil, res.Error
+	link, err := embassydb.NewLinks(s.DB).Get(ctx, s.Self.Hex(), peerAddr.Hex())
+	if err != nil && !errors.Is(err, embassydb.ErrNotFound) {
+		return nil, err
 	}
-	if active.AgreedScopeHash != "" {
+	if link != nil && link.State == "active" && link.AgreedScopeHash != "" {
 		var doc models.EmbassyScopeList
-		result := s.DB.WithContext(ctx).Where("from_node=? AND to_node=? AND scope_hash=?", s.Self.Hex(), peerAddr.Hex(), active.AgreedScopeHash).Limit(1).Find(&doc)
+		result := s.DB.WithContext(ctx).Where("from_node=? AND to_node=? AND scope_hash=?", s.Self.Hex(), peerAddr.Hex(), link.AgreedScopeHash).Limit(1).Find(&doc)
 		if result.Error != nil {
 			return nil, result.Error
 		}
 		if result.RowsAffected != 0 {
-			_, terms, err := DecodeScope(doc.ToolsJSON, active.AgreedScopeHash)
+			_, terms, err := DecodeScope(doc.ToolsJSON, link.AgreedScopeHash)
 			if err != nil {
 				return nil, err
 			}

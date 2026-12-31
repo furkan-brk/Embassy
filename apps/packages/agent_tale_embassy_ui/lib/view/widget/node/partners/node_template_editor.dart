@@ -164,6 +164,7 @@ class _NodeTemplateEditorState extends State<NodeTemplateEditor> {
               Row(
                 children: [
                   Expanded(child: Text(heading, style: context.type.h3)),
+                  const Gap(AppSpacing.x12),
                   AppIconButton(
                     icon: LineIconGlyph.close,
                     tooltip: l.embassyProposeCloseTooltip,

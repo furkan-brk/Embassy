@@ -43,6 +43,10 @@ type WebUIConfig struct {
 	// ConnectOrigins lists exact RPC / API origins (http, https, ws, wss)
 	// allowed in the CSP connect-src directive alongside 'self'.
 	ConnectOrigins []string
+
+	// GoogleLogin allows Google's sign-in script and frame. Off by default:
+	// a wallet-only panel never contacts Google.
+	GoogleLogin bool
 }
 
 // WebUIHandler serves the Embassy Web UI at "/" while passing every node API
@@ -51,6 +55,7 @@ type WebUIHandler struct {
 	api          http.Handler
 	fsys         fs.FS
 	csp          string
+	googleLogin  bool
 	indexBytes   []byte
 	indexModTime time.Time
 	indexETag    string
@@ -106,11 +111,20 @@ func NormalizeConnectOrigins(raw ...string) []string {
 //   - connect-src 'self' <RPC origins...>
 //   - frame-ancestors 'none'
 //   - local CanvasKit + bundled fonts only (zero external CDN allowances)
-func BuildWebCSP(connectOrigins []string) string {
+//
+// googleLogin adds only the four entries Google Identity Services documents.
+func BuildWebCSP(connectOrigins []string, googleLogin bool) string {
 	normalized := NormalizeConnectOrigins(connectOrigins...)
 	connectSrc := "'self'"
 	if len(normalized) > 0 {
 		connectSrc += " " + strings.Join(normalized, " ")
+	}
+	scriptSrc, styleSrc, frameSrc := "'self' 'wasm-unsafe-eval'", "'self' 'unsafe-inline'", "'none'"
+	if googleLogin {
+		scriptSrc += " https://accounts.google.com/gsi/client"
+		styleSrc += " https://accounts.google.com/gsi/style"
+		frameSrc = "https://accounts.google.com/gsi/"
+		connectSrc += " https://accounts.google.com/gsi/"
 	}
 	directives := []string{
 		"default-src 'self'",
@@ -118,8 +132,9 @@ func BuildWebCSP(connectOrigins []string) string {
 		"form-action 'self'",
 		"object-src 'none'",
 		"frame-ancestors 'none'",
-		"script-src 'self' 'wasm-unsafe-eval'",
-		"style-src 'self' 'unsafe-inline'",
+		"script-src " + scriptSrc,
+		"frame-src " + frameSrc,
+		"style-src " + styleSrc,
 		"img-src 'self' data: blob:",
 		"font-src 'self' data:",
 		"worker-src 'self' blob:",
@@ -169,7 +184,8 @@ func NewWebUIHandler(api http.Handler, cfg WebUIConfig) (*WebUIHandler, error) {
 	return &WebUIHandler{
 		api:          api,
 		fsys:         fsys,
-		csp:          BuildWebCSP(cfg.ConnectOrigins),
+		googleLogin:  cfg.GoogleLogin,
+		csp:          BuildWebCSP(cfg.ConnectOrigins, cfg.GoogleLogin),
 		indexBytes:   idxBytes,
 		indexModTime: idxInfo.ModTime(),
 		indexETag:    `"` + hex.EncodeToString(sum[:16]) + `"`,
@@ -259,7 +275,12 @@ func (h *WebUIHandler) writeSecurityHeaders(w http.ResponseWriter, r *http.Reque
 	hdr.Set("Content-Security-Policy", h.csp)
 	hdr.Set("X-Frame-Options", "DENY")
 	hdr.Set("X-Content-Type-Options", "nosniff")
-	hdr.Set("Referrer-Policy", "no-referrer")
+	// Google's button identifies the page by its origin.
+	if h.googleLogin {
+		hdr.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+	} else {
+		hdr.Set("Referrer-Policy", "no-referrer")
+	}
 	hdr.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
 	if r.TLS != nil {
 		hdr.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")

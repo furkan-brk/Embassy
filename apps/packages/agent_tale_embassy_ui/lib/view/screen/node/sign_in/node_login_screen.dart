@@ -2,10 +2,14 @@
 // login text (checked before signing) → verify → role-based home. A wallet on
 // another network is offered the Monad testnet switch, since every later
 // signature on this node is typed data for that chain.
+import 'dart:async';
+
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../../../model/node/node_models.dart';
+import '../../../../service/node/google_node_wallet.dart';
 import '../../../../service/node/node_api_ops.dart';
 import '../../../../service/node/node_wallet.dart';
 import '../../../widget/node/common/embassy_error_note.dart';
@@ -29,9 +33,12 @@ class _NodeLoginScreenState extends State<NodeLoginScreen> {
   bool _started = false;
   final _pass = TextEditingController();
   bool _unlocking = false;
+  bool _openingGoogle = false;
+  StreamSubscription<GoogleSignInAuthenticationEvent>? _googleEvents;
 
   @override
   void dispose() {
+    _googleEvents?.cancel();
     _pass.dispose();
     super.dispose();
   }
@@ -66,6 +73,50 @@ class _NodeLoginScreenState extends State<NodeLoginScreen> {
     _started = true;
     _checkChain();
     _loadSetup();
+    _listenToGoogle();
+  }
+
+  GoogleNodeWallet? get _google {
+    final wallet = NodeScope.of(context).session.wallet;
+    return wallet is GoogleNodeWallet ? wallet : null;
+  }
+
+  void _listenToGoogle() {
+    final clientId = _google?.googleClientId ?? '';
+    if (clientId.isEmpty) return;
+    final google = GoogleAuthService.instance;
+    _googleEvents = google.authenticationEvents.listen(
+      (event) {
+        if (event is! GoogleSignInAuthenticationEventSignIn) return;
+        final idToken = google.idTokenFor(event.user);
+        if (idToken != null) _signInWithGoogle(idToken);
+      },
+      onError: (Object e) => SnackBarService.log('GoogleAuth: $e'),
+    );
+    unawaited(google.initialize(clientId));
+  }
+
+  Future<void> _signInWithGoogle([String? idToken]) async {
+    final google = _google;
+    if (google == null ||
+        _openingGoogle ||
+        NodeScope.of(context).session.busy) {
+      return;
+    }
+    setState(() => _openingGoogle = true);
+    final err = await google.open(idToken);
+    if (!mounted) return;
+    setState(() => _openingGoogle = false);
+    if (err != null) {
+      showEmbassyError(context, err);
+      return;
+    }
+    await _signIn();
+  }
+
+  Future<void> _signInWithBrowserWallet() {
+    _google?.clear();
+    return _signIn();
   }
 
   Future<void> _loadSetup() async {
@@ -112,6 +163,8 @@ class _NodeLoginScreenState extends State<NodeLoginScreen> {
     final l = context.l10n;
     final scope = NodeScope.of(context);
     final session = scope.session;
+    final google = _google;
+    final busy = session.busy || _openingGoogle;
     return AuthPageFrame(
       maxWidth: 480,
       child: AuthCardFrame(
@@ -147,6 +200,7 @@ class _NodeLoginScreenState extends State<NodeLoginScreen> {
           ),
           if (_connectionError != null) ...[
             EmbassyErrorNote(_connectionError!),
+            const Gap(AppSpacing.x12),
             SecondaryButton(label: l.commonRetry, onPressed: _loadSetup),
           ] else if (_setup == null)
             const AppSpinner(size: AppSpinnerSize.lg),
@@ -196,10 +250,33 @@ class _NodeLoginScreenState extends State<NodeLoginScreen> {
             label: l.embassyNodeLoginCta,
             icon: LineIconGlyph.wallet,
             expand: true,
-            isLoading: session.busy,
-            onPressed:
-                session.busy || _wrongChain || _setup == null ? null : _signIn,
+            isLoading: session.busy && !(google?.active ?? false),
+            onPressed: busy || _wrongChain || _setup == null
+                ? null
+                : _signInWithBrowserWallet,
           ),
+          if (google != null && _setup != null) ...[
+            if (google.googleClientId.isNotEmpty) ...[
+              const Gap(AppSpacing.x12),
+              IgnorePointer(ignoring: busy, child: const GoogleSignInButton()),
+            ] else if (google.hasPlatformAccount) ...[
+              const Gap(AppSpacing.x12),
+              SecondaryButton(
+                label: l.authGoogle,
+                icon: LineIconGlyph.google,
+                expand: true,
+                onPressed: busy ? null : _signInWithGoogle,
+              ),
+            ],
+            if (busy && (_openingGoogle || google.active)) ...[
+              const Gap(AppSpacing.x12),
+              const Center(child: AppSpinner(size: AppSpinnerSize.sm)),
+            ] else if (google.address case final address?) ...[
+              const Gap(AppSpacing.x12),
+              InlineNote(l.embassyGoogleWalletNoRole, tone: NoteTone.info),
+              SelectableText(address, style: context.type.monoSmall),
+            ],
+          ],
           if (!kEmbassyLocalChain &&
               !_wrongChain &&
               _chainId != kMonadTestnetChainId) ...[

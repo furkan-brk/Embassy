@@ -21,6 +21,13 @@ import '../../../../service/node/node_session.dart';
       );
     case NodeLocalError.signCancelled:
       return (l.embassyNodeErrSignCancelled, l.embassyNodeErrSignCancelledNext);
+    case NodeLocalError.googleWallet:
+      return (l.embassyNodeErrGoogleWallet, l.embassyNodeErrGoogleWalletNext);
+    case NodeLocalError.googleSignature:
+      return (
+        l.embassyNodeErrGoogleSignature,
+        l.embassyNodeErrGoogleSignatureNext,
+      );
     case NodeLocalError.localNetworkRequired:
       return (l.embassyLocalNetworkRequired, l.embassyLocalNetworkNext);
     case NodeLocalError.messageMismatch:
@@ -125,11 +132,13 @@ class EmbassyErrorNote extends StatelessWidget {
               ),
               child: SelectableText(meta, style: context.type.monoMicro),
             ),
-          if (onRetry != null)
+          if (onRetry != null) ...[
+            const Gap(AppSpacing.x8),
             TextLinkButton(
               label: context.l10n.embassySettingsRetry,
               onPressed: onRetry,
             ),
+          ],
         ],
       ),
     );

@@ -107,6 +107,7 @@ func (s *Service) ManualDispute(ctx context.Context, actor, id, reason string, d
 	if err != nil {
 		return nil, err
 	}
+	s.audit(ctx, "REPORT_MANUAL_DISPUTE_SUBMITTED", actor, map[string]string{"agreement_id": aidHex, "report_id": ridHex, "reason_hash": reasonHex, "task_id": taskID})
 	return map[string]any{"status": "pending", "taskId": taskID}, nil
 }
 

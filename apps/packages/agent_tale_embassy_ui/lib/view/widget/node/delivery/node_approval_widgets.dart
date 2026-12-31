@@ -193,7 +193,7 @@ class _NodePaginatedContentViewerState
             if (slice.totalPages > 1)
               Wrap(
                 spacing: AppSpacing.x8,
-                runSpacing: AppSpacing.x6,
+                runSpacing: AppSpacing.x8,
                 children: [
                   SecondaryButton(
                     label: l.embassyAppPrevPage,
@@ -376,13 +376,13 @@ class _NodeDecisionPanelState extends State<NodeDecisionPanel> {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: _rejecting
               ? [
-                  SecondaryButton(
+                  DestructiveButton(
                     label: l.embassyAppRejectCta,
                     icon: LineIconGlyph.close,
                     isLoading: widget.busy == 'reject',
                     onPressed: ready ? () => _reject(rerun: false) : null,
                   ),
-                  SecondaryButton(
+                  DestructiveButton(
                     label: l.embassyAppRejectRerunCta,
                     icon: LineIconGlyph.refresh,
                     isLoading: widget.busy == 'reject_rerun',
@@ -405,7 +405,7 @@ class _NodeDecisionPanelState extends State<NodeDecisionPanel> {
                     isLoading: widget.busy == 'approve',
                     onPressed: ready ? () => widget.onDecide('approve') : null,
                   ),
-                  SecondaryButton(
+                  DestructiveButton(
                     label: l.embassyAppRejectCta,
                     icon: LineIconGlyph.close,
                     onPressed:

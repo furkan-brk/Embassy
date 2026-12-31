@@ -84,7 +84,7 @@ List<Widget> _stdioVerdictLines(
             style: style?.copyWith(color: c.success),
           ),
         ] else if (v.canRequest) ...[
-          const Gap(AppSpacing.x4),
+          const Gap(AppSpacing.x8),
           Align(
             alignment: Alignment.centerLeft,
             child: SecondaryButton(
@@ -775,7 +775,7 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
             onPressed: _busy ? null : _openConfigPasteDialog,
           ),
         ),
-        const Gap(AppSpacing.x6),
+        const Gap(AppSpacing.x8),
         _field(
           context,
           controller: _mcpName,
@@ -996,12 +996,14 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
                     label: context.l10n.toolsetImportMcpArgLabel(i + 1),
                   ),
                 ),
+                const Gap(AppSpacing.x8),
                 _rowIconButton(
                   context,
                   icon: LineIconGlyph.arrowUp,
                   label: context.l10n.toolsetImportMcpArgMoveUp,
                   onPressed: _busy || i == 0 ? null : () => _moveArg(i, i - 1),
                 ),
+                const Gap(AppSpacing.x4),
                 _rowIconButton(
                   context,
                   icon: LineIconGlyph.arrowDown,
@@ -1010,6 +1012,7 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
                       ? null
                       : () => _moveArg(i, i + 1),
                 ),
+                const Gap(AppSpacing.x4),
                 _rowIconButton(
                   context,
                   icon: LineIconGlyph.close,
@@ -1049,6 +1052,7 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
                     obscure: true,
                   ),
                 ),
+                const Gap(AppSpacing.x8),
                 _rowIconButton(
                   context,
                   icon: LineIconGlyph.close,
@@ -1098,6 +1102,7 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
             ],
           ),
         ),
+        const Gap(AppSpacing.x8),
         TextLinkButton(label: addLabel, onPressed: onAdd),
       ],
     );
@@ -1170,6 +1175,7 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
                     style: context.text.labelSmall?.copyWith(color: c.textM),
                   ),
                 ),
+                const Gap(AppSpacing.x8),
                 TextLinkButton(
                   label: context.l10n.toolsetImportMcpSelectAll,
                   onPressed: _busy

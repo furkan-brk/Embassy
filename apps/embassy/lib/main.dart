@@ -45,11 +45,27 @@ Future<void> main() async {
     baseUrl: defaultNodeBaseUrl(),
     language: locale.languageCode,
   );
-  final session = NodeSession(api: api, storage: storage)..restore();
+  final session = NodeSession(
+    api: api,
+    storage: storage,
+    wallet: _nodeWallet(),
+  )..restore();
   final events = NodeEventStream(api: api);
   bindNodeEvents(session, events);
 
   runApp(EmbassyNodeApp(session: session, events: events));
+}
+
+/// With Google sign-in when the node image is built with both values.
+NodeWallet _nodeWallet() {
+  const googleClientId = String.fromEnvironment('GOOGLE_CLIENT_ID');
+  const walletApi = String.fromEnvironment('EMBASSY_WALLET_API_URL');
+  if (googleClientId == '' || walletApi == '') {
+    return const BrowserNodeWallet();
+  }
+  // The analyzer sees both values empty.
+  // ignore: avoid_redundant_argument_values
+  return GoogleNodeWallet(apiUrl: walletApi, googleClientId: googleClientId);
 }
 
 class EmbassyNodeApp extends StatefulWidget {

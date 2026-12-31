@@ -88,8 +88,24 @@ func TestNormalizeConnectOrigins(t *testing.T) {
 	}
 }
 
+func TestBuildWebCSP_GoogleOnlyWhenEnabled(t *testing.T) {
+	if csp := BuildWebCSP(nil, false); strings.Contains(csp, "google") || !strings.Contains(csp, "frame-src 'none'") {
+		t.Errorf("wallet-only panel must not reach Google: %q", csp)
+	}
+	csp := BuildWebCSP([]string{"https://api.example"}, true)
+	for _, want := range []string{
+		"script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client;",
+		"frame-src https://accounts.google.com/gsi/;",
+		"connect-src 'self' https://api.example https://accounts.google.com/gsi/",
+	} {
+		if !strings.Contains(csp, want) {
+			t.Errorf("CSP misses %q: %q", want, csp)
+		}
+	}
+}
+
 func TestBuildWebCSP(t *testing.T) {
-	csp := BuildWebCSP([]string{"https://testnet-rpc.monad.xyz/v1/key"})
+	csp := BuildWebCSP([]string{"https://testnet-rpc.monad.xyz/v1/key"}, false)
 
 	directives := map[string]string{}
 	for _, part := range strings.Split(csp, ";") {

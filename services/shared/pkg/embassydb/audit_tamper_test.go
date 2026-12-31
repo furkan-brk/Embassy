@@ -11,15 +11,15 @@ import (
 	"gorm.io/gorm"
 )
 
-// SC-6 / F-TST-08 tamper bench (plan §7 Doğrulama, §12.1): on a 200-entry
-// chain, k ∈ {1, 2, 10} distinct entries are modified in one of six ways,
+// SC-6 / F-TST-08 tamper bench (plan §7 Doğrulama, §12.1): on a 1000-entry
+// chain, k ∈ {1, 2, 10} distinct entries are edited, deleted or moved one position,
 // 50 trials per k. Every trial must be detected (100 %) and Verify must
 // report the lowest tampered index as FirstBrokenIdx. Each trial runs in a
 // transaction that is rolled back, so the chain is pristine again before
 // the next one. The seed is fixed so a failure is reproducible.
 
 const (
-	tamperChainLen = 200
+	tamperChainLen = 1000
 	tamperTrials   = 50
 	tamperSeed     = 0x5c6
 )
@@ -64,10 +64,11 @@ func TestAuditLog_TamperBench(t *testing.T) {
 		for _, k := range []int{1, 2, 10} {
 			detected, exact := 0, 0
 			for trial := 0; trial < tamperTrials; trial++ {
-				picked := rng.Perm(tamperChainLen)[:k]
+				// Keep a successor as witness. A move exchanges an entry with its neighbour.
+				picked := rng.Perm(tamperChainLen / 2)[:k]
 				idxs := make([]int64, k)
 				for i, p := range picked {
-					idxs[i] = int64(p + 1)
+					idxs[i] = int64(2*p + 1)
 				}
 				sort.Slice(idxs, func(a, b int) bool { return idxs[a] < idxs[b] })
 
@@ -77,6 +78,25 @@ func TestAuditLog_TamperBench(t *testing.T) {
 				}
 				var kinds []string
 				for _, idx := range idxs {
+					if trial%3 != 0 {
+						query := "DELETE FROM embassy_audit_entries WHERE idx = ?"
+						args := []any{idx}
+						if trial%3 == 2 {
+							// An unused positive index avoids unique-key conflicts during the swap.
+							for _, pair := range [][2]int64{{idx, tamperChainLen + 1}, {idx + 1, idx}, {tamperChainLen + 1, idx + 1}} {
+								if err := tx.Exec("UPDATE embassy_audit_entries SET idx=? WHERE idx=?", pair[1], pair[0]).Error; err != nil {
+									tx.Rollback()
+									t.Fatal(err)
+								}
+							}
+							continue
+						}
+						if err := tx.Exec(query, args...).Error; err != nil {
+							tx.Rollback()
+							t.Fatal(err)
+						}
+						continue
+					}
 					m := tamperKinds[rng.IntN(len(tamperKinds))]
 					kinds = append(kinds, m.name)
 					args := []any{idx}

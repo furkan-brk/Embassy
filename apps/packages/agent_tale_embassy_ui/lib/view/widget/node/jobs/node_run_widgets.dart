@@ -586,12 +586,14 @@ class _NodeBindPanelState extends State<NodeBindPanel> {
         else ...[
           NodeDryRunVerdict(result: res),
           const Gap(AppSpacing.x12),
-          if (_started && _liveEvents.isNotEmpty)
+          if (_started && _liveEvents.isNotEmpty) ...[
             NodeRunLiveProgress(
               events: _liveEvents,
               running: _liveEvents.last.type != 'run.finished' &&
                   _liveEvents.last.type != 'run.failed',
             ),
+            const Gap(AppSpacing.x12),
+          ],
           Wrap(
             spacing: AppSpacing.x12,
             runSpacing: AppSpacing.x8,

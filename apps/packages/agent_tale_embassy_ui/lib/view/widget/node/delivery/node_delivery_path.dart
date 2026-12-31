@@ -159,7 +159,10 @@ class DeliveryChecks extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     NodeAgreementTxLink(txHash: step.tx),
-                    if (step.child != null) step.child!,
+                    if (step.child != null) ...[
+                      const Gap(AppSpacing.x8),
+                      step.child!,
+                    ],
                   ],
                 )
               : step.child,
@@ -444,7 +447,11 @@ class DeliveryReport extends StatelessWidget {
       contentGap: 0,
       trailing: actions.isEmpty
           ? null
-          : Wrap(spacing: AppSpacing.x8, children: actions),
+          : Wrap(
+              spacing: AppSpacing.x8,
+              runSpacing: AppSpacing.x8,
+              children: actions,
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

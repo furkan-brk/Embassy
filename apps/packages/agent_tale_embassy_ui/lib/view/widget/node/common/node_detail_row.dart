@@ -101,6 +101,7 @@ class NodeDetailRow extends StatelessWidget {
                   alignment: WrapAlignment.spaceBetween,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   spacing: AppSpacing.x16,
+                  runSpacing: AppSpacing.x8,
                   children: [valueView, if (end != null) end],
                 ),
               ),
@@ -119,11 +120,7 @@ class NodeDetailRow extends StatelessWidget {
           );
         }
         return Padding(
-          // A button brings its own space above its text.
-          padding: EdgeInsets.only(
-            top: action != null && !stacked ? AppSpacing.x2 : AppSpacing.x10,
-            bottom: AppSpacing.x10,
-          ),
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.x10),
           child: below == null
               ? row
               : Column(

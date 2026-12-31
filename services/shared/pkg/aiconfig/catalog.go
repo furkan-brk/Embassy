@@ -114,7 +114,7 @@ const geminiDefaultBase = "https://generativelanguage.googleapis.com/v1beta"
 // listed here; the UI renders it as a "Default" option.
 var chatProviderSpecs = []ProviderSpec{
 	{ID: "anthropic", RequiresAPIKey: true, DefaultBaseURL: "https://api.anthropic.com", DefaultModel: "claude-3-5-haiku-20241022"},
-	{ID: "gemini", RequiresAPIKey: true, DefaultBaseURL: geminiDefaultBase, DefaultModel: "gemini-2.5-flash"},
+	{ID: "gemini", RequiresAPIKey: true, DefaultBaseURL: geminiDefaultBase, DefaultModel: "gemini-3.8-flash"},
 	{ID: "openai_compat", RequiresAPIKey: true, RequiresBaseURL: true},
 	{ID: "disabled"},
 }

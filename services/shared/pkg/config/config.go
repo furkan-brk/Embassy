@@ -160,6 +160,11 @@ type Config struct {
 	// atoms per session). 0 disables the sweeper entirely.
 	LoreRetentionIntervalMin int
 
+	// EmbassyWalletOrigins lists the panel origins that may use Google sign-in
+	// and signing for Embassy (EMBASSY_WALLET_ORIGINS, comma list, exact).
+	// Empty turns the feature off.
+	EmbassyWalletOrigins string
+
 	// Vertex AI — when GoogleCloudProject is set, Gemini/Imagen calls go through
 	// Vertex AI (OAuth2 ADC bearer) instead of the Generative Language API key.
 	GoogleCloudProject  string
@@ -185,6 +190,9 @@ type Config struct {
 	// only, public allowed).
 	AdminWallets         []string
 	ToolsetEncryptionKey string
+	// SigilAutoGenerate makes a Sigil image for every new agent. Set
+	// SIGIL_AUTO_GENERATE=false where the web app is built with FORGE=true.
+	SigilAutoGenerate bool
 	// DiscoverHiddenWallets keeps test/probe accounts' agents out of the
 	// public Discover listing (DISCOVER_HIDDEN_WALLETS, comma separated,
 	// lower-cased). A creator's own listing (?creator_wallet=) still shows them.
@@ -378,6 +386,8 @@ func Load() *Config {
 		ImagePendingTimeoutMin:   getEnvInt("IMAGE_PENDING_TIMEOUT_MIN", 15),
 		LoreRetentionIntervalMin: getEnvInt("LORE_RETENTION_INTERVAL_MIN", 10),
 
+		EmbassyWalletOrigins: getEnv("EMBASSY_WALLET_ORIGINS", ""),
+
 		GoogleCloudProject:  getEnv("GOOGLE_CLOUD_PROJECT", ""),
 		GoogleCloudLocation: getEnv("GOOGLE_CLOUD_LOCATION", "us-central1"),
 
@@ -391,6 +401,7 @@ func Load() *Config {
 		UseTemporal:                getEnvBool("USE_TEMPORAL", false),
 
 		AdminWallets:          lowerCSV(getEnv("ADMIN_WALLETS", "")),
+		SigilAutoGenerate:     getEnv("SIGIL_AUTO_GENERATE", "true") != "false",
 		DiscoverHiddenWallets: lowerCSV(getEnv("DISCOVER_HIDDEN_WALLETS", "")),
 		ToolsetEncryptionKey:  toolsetEncryptionKey,
 		AllowedToolCIDRs:      splitCSV(getEnv("ALLOWED_TOOL_CIDRS", "")),

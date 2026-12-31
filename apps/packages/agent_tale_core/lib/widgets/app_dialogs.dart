@@ -148,13 +148,19 @@ class AppDialog extends StatelessWidget {
           child: content,
         ),
       ),
+      actionsOverflowButtonSpacing: AppSpacing.x8,
       actions: [for (final a in actions) _buildAction(context, a)],
     );
   }
 
   Widget _buildAction(BuildContext context, DialogAction a) {
     if (!a.isPrimary) {
-      return TextLinkButton(label: a.label, onPressed: a.onPressed);
+      return TextLinkButton(
+        label: a.label,
+        onPressed: a.onPressed,
+        destructive: a.isDestructive,
+        isLoading: a.isLoading,
+      );
     }
     return a.isDestructive
         ? DestructiveButton(

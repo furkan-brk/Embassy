@@ -153,7 +153,7 @@ class NodePolicyTable extends StatelessWidget {
 
   Widget _actions(BuildContext context, EmbassyPolicy rule) => Wrap(
         spacing: AppSpacing.x12,
-        runSpacing: AppSpacing.x4,
+        runSpacing: AppSpacing.x8,
         children: [
           TextLinkButton(
             label: context.l10n.embassyPolicyEdit,
@@ -161,6 +161,7 @@ class NodePolicyTable extends StatelessWidget {
           ),
           TextLinkButton(
             label: context.l10n.commonDelete,
+            destructive: true,
             onPressed: enabled ? () => onDelete(rule) : null,
           ),
         ],

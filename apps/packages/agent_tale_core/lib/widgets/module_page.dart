@@ -439,7 +439,7 @@ class ModuleSectionHeader extends StatelessWidget {
                   ),
                 ),
               ),
-              if (trailing != null) trailing!,
+              if (trailing != null) ...[const Gap(AppSpacing.x12), trailing!],
             ],
           ),
           Gap(ruleGap),

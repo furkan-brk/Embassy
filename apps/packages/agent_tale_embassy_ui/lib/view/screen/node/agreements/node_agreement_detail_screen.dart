@@ -136,7 +136,7 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
                     label: nodeDecisionLabel(context, 'accept'),
                     onPressed: null,
                   ),
-                  SecondaryButton(
+                  DestructiveButton(
                     label: nodeDecisionLabel(context, 'reject'),
                     onPressed: null,
                   ),
@@ -181,6 +181,14 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
                 for (final d in decisions)
                   if (d == 'accept')
                     PrimaryButton(
+                      label: nodeDecisionLabel(context, d),
+                      isLoading: _busy == d,
+                      onPressed: _busy.isEmpty ? () => _decide(d) : null,
+                    )
+                  else if (d == 'reject' ||
+                      d == 'withdraw' ||
+                      d == 'request_cancellation')
+                    DestructiveButton(
                       label: nodeDecisionLabel(context, d),
                       isLoading: _busy == d,
                       onPressed: _busy.isEmpty ? () => _decide(d) : null,

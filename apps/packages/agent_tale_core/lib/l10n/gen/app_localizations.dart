@@ -63,7 +63,7 @@ import 'app_localizations_tr.dart';
 /// property.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
-      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -86,16 +86,16 @@ abstract class AppLocalizations {
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-    delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ];
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
-    Locale('tr')
+    Locale('tr'),
   ];
 
   /// No description provided for @runDispatch.
@@ -14929,7 +14929,10 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Yesterday {receipts} receipts were issued. On its morning round the agent prepared {decisions, plural, =1{one decision} other{{decisionsWord} decisions}}; nothing you don\'t approve reaches the till.'**
   String finterTodayLedeReceipts(
-      String receipts, int decisions, String decisionsWord);
+    String receipts,
+    int decisions,
+    String decisionsWord,
+  );
 
   /// Today lede before / without yesterday's receipt count; decisionsWord is finterTodayCountWord(decisions).
   ///
@@ -15104,7 +15107,11 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{alias}, {segment}, {visits, plural, =1{1 visit} other{{visits} visits}}, last {last}'**
   String finterCustomersRowAria(
-      String alias, String segment, int visits, String last);
+    String alias,
+    String segment,
+    int visits,
+    String last,
+  );
 
   /// Line under the customer table.
   ///
@@ -15441,7 +15448,11 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{fromMonth} {from} – {toMonth} {to}'**
   String finterSalesSpanCross(
-      int from, String fromMonth, int to, String toMonth);
+    int from,
+    String fromMonth,
+    int to,
+    String toMonth,
+  );
 
   /// Month name.
   ///
@@ -16222,7 +16233,11 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{points} points more than the control group (range {low} to {high}); extra revenue {extra}.'**
   String finterCampaignsLift(
-      String points, String low, String high, String extra);
+    String points,
+    String low,
+    String high,
+    String extra,
+  );
 
   /// Remote campaign message counts.
   ///
@@ -18185,6 +18200,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Install or unlock MetaMask, then try again.'**
   String get embassyNodeErrWalletUnavailableNext;
+
+  /// No description provided for @embassyNodeErrGoogleWallet.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Google wallet could not be opened.'**
+  String get embassyNodeErrGoogleWallet;
+
+  /// No description provided for @embassyNodeErrGoogleWalletNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again in a minute, or sign in with MetaMask.'**
+  String get embassyNodeErrGoogleWalletNext;
+
+  /// No description provided for @embassyNodeErrGoogleSignature.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Google wallet did not sign.'**
+  String get embassyNodeErrGoogleSignature;
+
+  /// No description provided for @embassyNodeErrGoogleSignatureNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was changed. Try again; if it repeats, sign out and continue with Google again.'**
+  String get embassyNodeErrGoogleSignatureNext;
+
+  /// No description provided for @embassyGoogleWalletNoRole.
+  ///
+  /// In en, this message translates to:
+  /// **'This is your Google wallet. To use this node, its owner must give this address a role.'**
+  String get embassyGoogleWalletNoRole;
 
   /// No description provided for @embassyNodeErrSignCancelled.
   ///
@@ -20705,7 +20750,11 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{format} · {bytes} B · page {page} / {totalPages}'**
   String embassyAppContentMeta(
-      String format, int bytes, int page, int totalPages);
+    String format,
+    int bytes,
+    int page,
+    int totalPages,
+  );
 
   /// No description provided for @embassyAppCoverageSection.
   ///
@@ -20718,7 +20767,11 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} v{version} · {covered} / {expected} fields covered'**
   String embassyAppCoverageSummary(
-      String name, int version, int covered, int expected);
+    String name,
+    int version,
+    int covered,
+    int expected,
+  );
 
   /// No description provided for @embassyAppCoverageMissingReq.
   ///
@@ -20995,7 +21048,11 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pending {pending} · Delivering {delivering} · Delivered {delivered} · Dead {dead}'**
   String embassyOutboxSummary(
-      int pending, int delivering, int delivered, int dead);
+    int pending,
+    int delivering,
+    int delivered,
+    int dead,
+  );
 
   /// No description provided for @embassyInbEmpty.
   ///
@@ -21429,6 +21486,18 @@ abstract class AppLocalizations {
   /// **'Verify integrity and signed export are available to Owner, Operator, and Auditor roles.'**
   String get embassyAuditVerifyExportRoleNote;
 
+  /// No description provided for @embassySessionBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the unread count during this session'**
+  String get embassySessionBadge;
+
+  /// No description provided for @embassyPartialAudit.
+  ///
+  /// In en, this message translates to:
+  /// **'Local entries are consistent. Chain verification is incomplete. Check connectivity and finalised events.'**
+  String get embassyPartialAudit;
+
   /// No description provided for @embassyAuditVerifyOk.
   ///
   /// In en, this message translates to:
@@ -21458,7 +21527,10 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The local log does not match the on-chain record (on chain: {chainHead}, local #{idx}: {anchorHead}).'**
   String embassyAuditChainMismatch(
-      String chainHead, int idx, String anchorHead);
+    String chainHead,
+    int idx,
+    String anchorHead,
+  );
 
   /// No description provided for @embassyAuditChainNotAnchored.
   ///
@@ -25953,7 +26025,8 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{activeAgreementCount, plural, =1{1 agreement} other{{activeAgreementCount} agreements}}'**
   String embassyTopologyCanvasActiveAgreementCountAgreements(
-      num activeAgreementCount);
+    num activeAgreementCount,
+  );
 
   /// No description provided for @embassyTopologyCanvasProposalPending.
   ///
@@ -26020,7 +26093,8 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{activeAgreementCount} agr.'**
   String embassyTopologyCanvasActiveAgreementCountAgr(
-      Object activeAgreementCount);
+    Object activeAgreementCount,
+  );
 
   /// No description provided for @embassyTopologyCanvasLinkCountLinks.
   ///
@@ -28090,8 +28164,9 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   }
 
   throw FlutterError(
-      'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
-      'an issue with the localizations generation tool. Please file an issue '
-      'on GitHub with a reproducible sample app and the gen-l10n configuration '
-      'that was used.');
+    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
 }

@@ -7047,6 +7047,11 @@
   "embassyNodeErrUnreachableNext": "Check the node address and that the node is running. If this page is served from another address, add it to EMBASSY_CORS_ORIGINS on the node.",
   "embassyNodeErrWalletUnavailable": "No wallet answered.",
   "embassyNodeErrWalletUnavailableNext": "Install or unlock MetaMask, then try again.",
+  "embassyNodeErrGoogleWallet": "Your Google wallet could not be opened.",
+  "embassyNodeErrGoogleWalletNext": "Try again in a minute, or sign in with MetaMask.",
+  "embassyNodeErrGoogleSignature": "Your Google wallet did not sign.",
+  "embassyNodeErrGoogleSignatureNext": "Nothing was changed. Try again; if it repeats, sign out and continue with Google again.",
+  "embassyGoogleWalletNoRole": "This is your Google wallet. To use this node, its owner must give this address a role.",
   "embassyNodeErrSignCancelled": "The wallet did not return a signature.",
   "embassyNodeErrSignCancelledNext": "Nothing was changed. Check the selected account and pending wallet requests, then try again.",
   "embassyLocalNetworkRequired": "This signature requires the local Hardhat network.",
@@ -8048,6 +8053,8 @@
   "embassyAuditFormatCsv": "Signed CSV",
   "embassyAuditExportCta": "Export signed",
   "embassyAuditVerifyExportRoleNote": "Verify integrity and signed export are available to Owner, Operator, and Auditor roles.",
+  "embassySessionBadge": "Show the unread count during this session",
+  "embassyPartialAudit": "Local entries are consistent. Chain verification is incomplete. Check connectivity and finalised events.",
   "embassyAuditVerifyOk": "Integrity verified: {checked} entries checked with an intact hash chain.",
   "@embassyAuditVerifyOk": {
     "placeholders": {

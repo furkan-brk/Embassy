@@ -351,7 +351,8 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
                   },
                 ),
               ),
-              if (compact && _incoming && officer && !lore)
+              if (compact && _incoming && officer && !lore) ...[
+                const Gap(AppSpacing.x8),
                 Tooltip(
                   message: l.embassyInbLoreSearchSection,
                   child: TextLinkButton(
@@ -360,6 +361,7 @@ class _NodeDeliveryScreenState extends State<NodeDeliveryScreen> {
                     onPressed: () => setState(() => _showLore = true),
                   ),
                 ),
+              ],
             ],
           ),
         ),

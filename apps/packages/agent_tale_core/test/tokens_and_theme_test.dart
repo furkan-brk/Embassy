@@ -182,10 +182,10 @@ void main() {
           'onPrimary/olive (onTertiary)': (c.onPrimary, c.olive),
           'textH/buttonSoft': (c.textH, c.buttonSoft),
           'textH/buttonSoftHover': (c.textH, c.buttonSoftHover),
-          'buttonSoftError/buttonSoft': (c.buttonSoftError, c.buttonSoft),
-          'buttonSoftError/buttonSoftHover': (
-            c.buttonSoftError,
-            c.buttonSoftHover,
+          'onButtonDanger/buttonDanger': (c.onButtonDanger, c.buttonDanger),
+          'onButtonDanger/buttonDangerHover': (
+            c.onButtonDanger,
+            c.buttonDangerHover,
           ),
         }.entries) {
           final (fg, bg) = pair.value;

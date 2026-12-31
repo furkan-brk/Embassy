@@ -14,6 +14,7 @@ import 'package:intl/intl.dart';
 import '../../../../model/node/node_fed_models.dart';
 import '../../../../model/node/node_models.dart';
 import '../../../../model/node/node_typed_data.dart';
+import '../../../../service/node/google_node_wallet.dart';
 import '../../../../service/node/node_api_fed.dart';
 import '../../../../service/node/node_session.dart';
 import '../../../../service/node/node_wallet.dart';

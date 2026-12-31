@@ -281,6 +281,7 @@ class GmMemberCard extends StatelessWidget {
         if (onSwap != null) ...[
           const Gap(AppSpacing.x6),
           Divider(height: 1, color: c.hairline),
+          const Gap(AppSpacing.x8),
           Row(
             children: [
               Expanded(
@@ -291,6 +292,7 @@ class GmMemberCard extends StatelessWidget {
                   style: context.text.bodySmall!.copyWith(color: c.textM),
                 ),
               ),
+              const Gap(AppSpacing.x8),
               TextLinkButton(
                 label: l.dungeonMasterSwap,
                 onPressed: onSwap,

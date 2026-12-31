@@ -2,6 +2,7 @@ import 'package:agent_tale_core/l10n/gen/app_localizations.dart';
 import 'package:agent_tale_core/tokens/app_theme.dart';
 import 'package:agent_tale_core/tokens/colors.dart';
 import 'package:agent_tale_core/widgets/app_buttons.dart';
+import 'package:agent_tale_core/widgets/app_dialogs.dart';
 import 'package:agent_tale_core/widgets/app_form_fields.dart';
 import 'package:agent_tale_core/widgets/module_page.dart';
 import 'package:agent_tale_core/widgets/module_state_view.dart';
@@ -181,6 +182,89 @@ void main() {
       expect(tag.left, greaterThan(title.right));
       expect(tag.bottom, lessThanOrEqualTo(title.bottom));
       expect(tag.top, greaterThan(title.top));
+    });
+
+    testWidgets(
+        'DestructiveButton and destructive TextLinkButton use red fill and white text',
+        (tester) async {
+      for (final (theme, colors) in [
+        (AppTheme.midnightTheme, AppColors.midnight),
+        (AppTheme.lightTheme, AppColors.light),
+        (AppTheme.darkTheme, AppColors.dark),
+      ]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            themeAnimationDuration: Duration.zero,
+            home: Scaffold(
+              body: Column(
+                children: [
+                  DestructiveButton(label: 'Cancel job', onPressed: () {}),
+                  TextLinkButton(
+                    label: 'Remove item',
+                    destructive: true,
+                    onPressed: () {},
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        final filled = tester.widget<FilledButton>(find.byType(FilledButton));
+        expect(
+          filled.style?.backgroundColor?.resolve({}),
+          colors.buttonDanger,
+        );
+        expect(
+          tester.widget<Text>(find.text('Cancel job')).style?.color,
+          colors.onButtonDanger,
+        );
+
+        final textBtn = tester.widget<TextButton>(find.byType(TextButton));
+        expect(
+          textBtn.style?.backgroundColor?.resolve({}),
+          colors.buttonDanger,
+        );
+        expect(
+          tester.widget<Text>(find.text('Remove item')).style?.color,
+          colors.onButtonDanger,
+        );
+      }
+    });
+
+    testWidgets('AppDialog forwards isDestructive for non-primary actions',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.midnightTheme,
+          home: Scaffold(
+            body: AppDialog(
+              title: 'Leave?',
+              content: const Text('Unsaved'),
+              actions: [
+                DialogAction(label: 'Stay', onPressed: () {}),
+                DialogAction(
+                  label: 'Discard',
+                  isDestructive: true,
+                  onPressed: () {},
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      final alert = tester.widget<AlertDialog>(find.byType(AlertDialog));
+      expect(alert.actionsOverflowButtonSpacing, 8);
+      final discard = tester.widget<TextLinkButton>(
+        find.widgetWithText(TextLinkButton, 'Discard'),
+      );
+      expect(discard.destructive, isTrue);
+      final stay = tester.widget<TextLinkButton>(
+        find.widgetWithText(TextLinkButton, 'Stay'),
+      );
+      expect(stay.destructive, isFalse);
     });
   });
 }
