@@ -1,4 +1,5 @@
-# Synthetic WMS for the two-node Embassy demo (F-FND-07). Go stdlib binary;
+# Synthetic WMS for the two-node Embassy demo (F-FND-07). It reads wms-db as
+# embassy_reader (SELECT only) and refuses to start with a user that can write;
 # planted sentinels land in /data/sentinels.txt for the leak test (F-TST-03).
 service:
   build:
@@ -9,11 +10,16 @@ service:
   - PORT=8080
   - WMS_SEED=${WMS_SEED:-20261124}
   - SENTINEL_FILE=/data/sentinels.txt
+  - WMS_DB_DSN=postgres://embassy_reader:${WMS_DB_READER_PASSWORD:-dev-wms-reader}@wms-db:5432/wms?sslmode=disable
   expose:
   - "8080"
   volumes:
   - embassy_wms_data:/data
+  depends_on:
+    wms-db-init:
+      condition: service_completed_successfully
   networks:
+    wms-data: {}
     net-b:
       aliases:
       - wms-sim

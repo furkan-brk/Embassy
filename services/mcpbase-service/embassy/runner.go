@@ -76,6 +76,10 @@ type Runner struct {
 	// (IToolScopeVerifier, see ScopeVerifier) and the trace comes back as
 	// digests only. nil keeps the in-process handler path.
 	ToolCaller embassyports.IMCPToolCaller
+	// Documents, when set, writes every finished report in a sandbox
+	// container; a failure there fails the run. nil keeps the checked draft
+	// as the document.
+	Documents DocumentRenderer
 
 	slotMu sync.Mutex
 	slots  map[uint]*runSlot
@@ -308,6 +312,13 @@ func (r *Runner) execute(ctx context.Context, a Assignment, opt runOptions) (Rep
 		} else {
 			note += "; repaired output on retry 1"
 		}
+	}
+	if r.Documents != nil {
+		doc, err := r.renderDocument(ctx, report.UID, output, a)
+		if err != nil {
+			return r.fail(ctx, report, FailSandbox, "writing the document failed: "+err.Error())
+		}
+		output = doc
 	}
 	r.auditRun(ctx, report, "REPORT_VALIDATED", 0)
 	report.Status = StatusSuccess

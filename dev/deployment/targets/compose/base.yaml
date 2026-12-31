@@ -19,6 +19,7 @@ volumes:
   ollama_a_data: {}
   # Two-node Embassy demo (embassy-two-node profile, F-FND-08).
   embassy_wms_data: {}
+  embassy_wms_db_data: {}
   embassy_node_a_data: {}
   embassy_node_b_data: {}
   embassy_node_c_data: {}
@@ -45,6 +46,15 @@ networks:
   net-b:
     internal: true
   net-c:
+    internal: true
+  # The WMS and its database only; no node joins it.
+  wms-data:
+    internal: true
+  # Node B to its document sandbox service, and that service to the Docker API
+  # filter.
+  sandbox-net:
+    internal: true
+  sandbox-control:
     internal: true
   peer-net: {}
   chain-net: {}

@@ -11351,6 +11351,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Ajan izin verilen araçlardan hiçbirini çağırmadan işlemi tamamladığı için rapor güvenilir kabul edilmedi.';
 
   @override
+  String get embassyRunFailSandbox =>
+      'Rapor belgesi yalıtılmış ortamda oluşturulamadığı için çalışma durduruldu.';
+
+  @override
   String embassyRunAssignment(int id) {
     return 'Atama $id';
   }

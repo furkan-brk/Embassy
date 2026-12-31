@@ -59,6 +59,12 @@ service:
   - EMBASSY_LLM_MODEL=${EMBASSY_LLM_MODEL:-phi-3.5-mini}
   - EMBASSY_LLM_CLOUD_ENABLED=${EMBASSY_LLM_CLOUD_ENABLED:-false}
   - EMBASSY_LLM_MODE=${EMBASSY_LLM_MODE:-}
+  # qwen3.5 thinks before it answers and then outruns the 120 s turn limit.
+  - EMBASSY_LLM_REASONING_EFFORT=${EMBASSY_LLM_REASONING_EFFORT:-}
+  # Report documents are written in a throw-away container; if that service is
+  # down a run fails, it never writes the document itself.
+  - EMBASSY_SANDBOX_URL=${EMBASSY_B_SANDBOX_URL-http://embassy-sandbox:8091}
+  - EMBASSY_SANDBOX_TOKEN=${EMBASSY_SANDBOX_TOKEN:-dev_internal_token_change_me}
   - MAX_TOOL_TURNS=${EMBASSY_MAX_TURNS:-5}
   - EMBASSY_LOG_LEVEL=${EMBASSY_LOG_LEVEL:-info}
   ports:
@@ -75,6 +81,8 @@ service:
       condition: service_healthy
     wms-sim:
       condition: service_healthy
+    embassy-sandbox:
+      condition: service_healthy
     # Only in embassy-node-b-prod; the renderer drops it elsewhere.
     embassy-db-b:
       condition: service_healthy
@@ -84,6 +92,7 @@ service:
       aliases:
       - embassy-node-b
     chain-net: {}
+    sandbox-net: {}
   healthcheck:
     test: ["CMD-SHELL", "curl -fsk https://127.0.0.1:8090/health >/dev/null"]
     interval: 10s

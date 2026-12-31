@@ -1,7 +1,8 @@
-# Synthetic WMS (F-FND-07) — Go standard library only.
+# Synthetic WMS (F-FND-07) — reads its Postgres as a SELECT-only user.
 FROM golang:1.25-alpine AS build
 WORKDIR /src
-COPY go.mod ./
+COPY go.mod go.sum ./
+RUN GOWORK=off go mod download
 COPY *.go openapi.json ./
 RUN CGO_ENABLED=0 GOWORK=off go build -ldflags="-s -w" -o /out/wms-sim .
 

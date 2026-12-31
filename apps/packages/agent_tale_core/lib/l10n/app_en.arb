@@ -7557,6 +7557,7 @@
   "embassyRunFailEgress": "The report broke the agreement's data rules, even after one repair.",
   "embassyRunFailTools": "The node could not read the tool list.",
   "embassyRunFailNoToolCall": "The agent finished without calling any allowed tool, so its report was not trusted.",
+  "embassyRunFailSandbox": "The report document could not be written in the sandbox, so the run was stopped.",
   "embassyRunAssignment": "Assignment {id}",
   "@embassyRunAssignment": {
     "placeholders": {

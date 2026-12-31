@@ -188,8 +188,12 @@ func (r *Runner) finish(ctx context.Context, report Report, summary, format, not
 	if err := r.store.SaveReport(report); err != nil {
 		return report, fmt.Errorf("embassy: save report: %w", err)
 	}
-	r.audit(ctx, "RUN_FINISHED", map[string]string{"report_uid": report.UID, "assignment_id": fmt.Sprint(report.AssignmentID),
-		"agreement_id": report.AgreementID, "content_hash": report.ContentHash, "trace_digest": report.TraceDigest, "state": string(report.State)})
+	refs := map[string]string{"report_uid": report.UID, "assignment_id": fmt.Sprint(report.AssignmentID),
+		"agreement_id": report.AgreementID, "content_hash": report.ContentHash, "trace_digest": report.TraceDigest, "state": string(report.State)}
+	if r.Documents != nil {
+		refs["document"] = "sandbox"
+	}
+	r.audit(ctx, "RUN_FINISHED", refs)
 	if report.State == StateReportPendingApproval {
 		r.auditRun(ctx, report, "REPORT_PENDING", 0)
 	}

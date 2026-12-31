@@ -1707,6 +1707,7 @@
   "embassyRunFailEgress": "Düzeltme denemesinden sonra da rapor anlaşmanın veri kurallarına uymadı.",
   "embassyRunFailTools": "Düğüm araç listesini okuyamadı.",
   "embassyRunFailNoToolCall": "Ajan izin verilen araçlardan hiçbirini çağırmadan işlemi tamamladığı için rapor güvenilir kabul edilmedi.",
+  "embassyRunFailSandbox": "Rapor belgesi yalıtılmış ortamda oluşturulamadığı için çalışma durduruldu.",
   "embassyRunAssignment": "Atama {id}",
   "embassyRunToolCalls": "{count} araç çağrısı",
   "embassyRunNoCalls": "Araç çağrısı yok.",

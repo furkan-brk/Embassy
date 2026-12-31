@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -190,8 +191,33 @@ func TestEmbassyTwoNodeProfile(t *testing.T) {
 	if !a["net-a"] || a["net-b"] || !b["net-b"] || b["net-a"] || !a["peer-net"] || !b["peer-net"] {
 		t.Fatalf("network isolation wrong: node-a %v, node-b %v", a, b)
 	}
-	if w := nets("wms-sim"); !w["net-b"] || len(w) != 1 {
-		t.Fatalf("wms-sim must sit only on node B's network: %v", w)
+	if w := nets("wms-sim"); !w["net-b"] || !w["wms-data"] || len(w) != 2 {
+		t.Fatalf("wms-sim must sit only on node B's network and its database's: %v", w)
+	}
+	for svc := range services {
+		if nets(svc)["wms-data"] && !slices.Contains([]string{"wms-sim", "wms-db", "wms-db-init"}, svc) {
+			t.Errorf("%s can reach the WMS database", svc)
+		}
+	}
+	// The Docker socket stays behind the filter, which only the sandbox service
+	// can reach; the sandbox service answers node B alone.
+	reach := map[string][]string{"sandbox-net": {"embassy-node-b", "embassy-sandbox"}, "sandbox-control": {"embassy-sandbox", "embassy-sandbox-proxy"}}
+	for svc, raw := range services {
+		for n, allowed := range reach {
+			if nets(svc)[n] && !slices.Contains(allowed, svc) {
+				t.Errorf("%s is on %s", svc, n)
+			}
+		}
+		if strings.Contains(fmt.Sprint(raw.(map[string]interface{})["volumes"]), "docker.sock") && svc != "embassy-sandbox-proxy" {
+			t.Errorf("%s mounts the Docker socket", svc)
+		}
+	}
+	// Only the loader and the database itself know the owner's password.
+	for svc, raw := range services {
+		env := fmt.Sprint(raw.(map[string]interface{})["environment"])
+		if strings.Contains(env, "WMS_DB_OWNER_PASSWORD") && svc != "wms-db" && svc != "wms-db-init" {
+			t.Errorf("%s holds the WMS owner password", svc)
+		}
 	}
 	for _, svc := range []string{"embassy-node-a", "embassy-node-b"} {
 		for _, p := range services[svc].(map[string]interface{})["ports"].([]interface{}) {
@@ -216,7 +242,7 @@ func TestEmbassyProdNodeProfiles(t *testing.T) {
 		want          []string
 	}{
 		"embassy-node-a-prod": {"embassy-node-a", "agent-tale-embassy-a", []string{"embassy-node-a", "embassy-db-a", "embassy-tunnel-a", "embassy-peer-proxy-a", "retail-sim", "ollama-a"}},
-		"embassy-node-b-prod": {"embassy-node-b", "agent-tale-embassy-b", []string{"embassy-node-b", "embassy-db-b", "embassy-tunnel-b", "ollama", "wms-sim"}},
+		"embassy-node-b-prod": {"embassy-node-b", "agent-tale-embassy-b", []string{"embassy-node-b", "embassy-db-b", "embassy-tunnel-b", "ollama", "wms-sim", "wms-db", "wms-db-init", "embassy-sandbox", "embassy-sandbox-proxy"}},
 		"embassy-node-c-prod": {"embassy-node-c", "agent-tale-embassy-c", []string{"embassy-node-c", "embassy-db-c", "embassy-tunnel-c", "embassy-peer-proxy-c"}},
 	}
 	for prof, c := range cases {

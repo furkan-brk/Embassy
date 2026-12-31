@@ -129,7 +129,7 @@ func get(t *testing.T, h http.Handler, path string) (int, map[string]any) {
 
 func TestHTTP(t *testing.T) {
 	d := mustGen(t, DefaultGenOptions())
-	h := NewHandler(d)
+	h := NewHandler(Static(d))
 
 	code, body := get(t, h, "/stock?sku=sku-101")
 	if code != 200 || body["items"].([]any)[0].(map[string]any)["available"] != float64(420) {
@@ -200,7 +200,7 @@ func TestLowStock(t *testing.T) {
 		t.Fatal("an empty list still needs a summary")
 	}
 
-	h := NewHandler(mustGen(t, DefaultGenOptions()))
+	h := NewHandler(Static(mustGen(t, DefaultGenOptions())))
 	code, body := get(t, h, "/stock/low")
 	if code != 200 || len(body["items"].([]any)) != 3 || !regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`).MatchString(body["as_of"].(string)) {
 		t.Fatalf("/stock/low = %d %v", code, body)
@@ -226,7 +226,7 @@ func TestSpecIsOAS31AndMatchesRoutes(t *testing.T) {
 		for _, op := range methods {
 			ops[op["operationId"].(string)] = true
 		}
-		if code, _ := get(t, NewHandler(mustGen(t, DefaultGenOptions())), path); code != 200 {
+		if code, _ := get(t, NewHandler(Static(mustGen(t, DefaultGenOptions()))), path); code != 200 {
 			t.Errorf("spec path %s → %d", path, code)
 		}
 	}

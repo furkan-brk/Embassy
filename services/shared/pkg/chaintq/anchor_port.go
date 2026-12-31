@@ -506,6 +506,10 @@ func (p *AnchorPort) executeTask(ctx context.Context, task embassyports.ChainTas
 		execErr = errNotConfigured
 	}
 
+	if execErr != nil && p.alreadyOnChain(ctx, in, execErr) {
+		execErr, pending = nil, false
+	}
+
 	attempts := task.Attempts + 1
 	var (
 		status string
@@ -542,6 +546,33 @@ func (p *AnchorPort) executeTask(ctx context.Context, task embassyports.ChainTas
 		return err
 	}
 	return nil
+}
+
+// alreadyOnChain reports whether a refused write is one this node had already
+// made: it stopped, or lost the reply, after the transaction was mined and
+// before the task was saved. Without this check an anchored report would go
+// back to the approval queue, where every new approval is refused as well.
+func (p *AnchorPort) alreadyOnChain(ctx context.Context, in AgreementWriteInput, refusal error) bool {
+	if p.cfg.Reader == nil || (in.Op != AgreementOpAnchorReport && in.Op != AgreementOpConfirmReceipt) || !isRevertOutcome(refusal) {
+		return false
+	}
+	aid, err := hex32(in.AgreementID)
+	if err != nil {
+		return false
+	}
+	rid, err := hex32(in.ReportID)
+	if err != nil {
+		return false
+	}
+	an, err := p.cfg.Reader.Anchor(ctx, aid, rid)
+	if err != nil {
+		return false
+	}
+	if in.Op == AgreementOpConfirmReceipt {
+		return an.State == chain.AnchorConfirmed
+	}
+	want, err := hex32(in.ContentHash)
+	return err == nil && an.State != chain.AnchorNone && an.ContentHash == want
 }
 
 func isAmbiguousOrTimeout(err error) bool {

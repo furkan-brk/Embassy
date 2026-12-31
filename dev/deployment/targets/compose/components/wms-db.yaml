@@ -1,0 +1,23 @@
+# Source data of the synthetic WMS. Only wms-sim and its loader share its
+# network (wms-data): the Embassy node, the model and the peers have no route
+# to it, and wms-sim logs in as embassy_reader, which may only SELECT.
+service:
+  image: postgres:16-alpine
+  container_name: embassy_wms_db
+  environment:
+  - POSTGRES_DB=wms
+  - POSTGRES_USER=wms_owner
+  - POSTGRES_PASSWORD=${WMS_DB_OWNER_PASSWORD:-dev-wms-owner}
+  volumes:
+  - embassy_wms_db_data:/var/lib/postgresql/data
+  networks:
+    wms-data:
+      aliases:
+      - wms-db
+  healthcheck:
+    # -h: the image's first-start server listens on the socket only.
+    test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U wms_owner -d wms"]
+    interval: 5s
+    timeout: 3s
+    retries: 20
+  restart: unless-stopped

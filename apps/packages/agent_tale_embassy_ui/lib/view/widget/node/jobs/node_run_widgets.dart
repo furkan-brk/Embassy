@@ -72,6 +72,7 @@ String nodeFailureLabel(BuildContext context, String reason) {
     'egress' => l.embassyRunFailEgress,
     'tools' => l.embassyRunFailTools,
     'no_tool_call' => l.embassyRunFailNoToolCall,
+    'sandbox' => l.embassyRunFailSandbox,
     _ => reason,
   };
 }

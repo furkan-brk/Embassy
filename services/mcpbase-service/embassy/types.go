@@ -61,6 +61,9 @@ const (
 	// single tool call — a local model that cannot use tools answers from
 	// nothing, and that answer must not be delivered (ADR-K15).
 	FailNoToolCall = "no_tool_call"
+	// FailSandbox: the document could not be written in the sandbox, or came
+	// back changed. The run never falls back to the node process.
+	FailSandbox = "sandbox"
 )
 
 // MaxRunTurns is the hard cap on tool turns per run (F-EXE-03, plan §8).

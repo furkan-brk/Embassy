@@ -1,0 +1,21 @@
+# One-shot loader: creates the tables, the rows and the SELECT-only user, then
+# exits. The only container that holds the owner's password besides the
+# database itself.
+service:
+  build:
+    context: ${EMBASSY_DEV_DIR:-../../../dev/embassy}/wms-sim
+    dockerfile: Dockerfile
+  container_name: embassy_wms_db_init
+  command: ["-init-db"]
+  environment:
+  - WMS_SEED=${WMS_SEED:-20261124}
+  - WMS_DB_OWNER_DSN=postgres://wms_owner:${WMS_DB_OWNER_PASSWORD:-dev-wms-owner}@wms-db:5432/wms?sslmode=disable
+  - WMS_DB_READER_PASSWORD=${WMS_DB_READER_PASSWORD:-dev-wms-reader}
+  healthcheck:
+    disable: true
+  depends_on:
+    wms-db:
+      condition: service_healthy
+  networks:
+    wms-data: {}
+  restart: "no"

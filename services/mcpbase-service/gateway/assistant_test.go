@@ -170,3 +170,36 @@ func TestChatExplainsHowTo(t *testing.T) {
 		t.Fatal("caller text must not reach the prompt")
 	}
 }
+
+// "There are no reports" is only an answer after the node was read.
+func TestChatDoesNotAnswerFactsUnread(t *testing.T) {
+	calls := 0
+	dr := NewDashboardRouter(RouterConfig{Assistant: chatStub(func(_, p string) string {
+		calls++
+		switch {
+		case strings.Contains(p, "Observation"):
+			return `{"reply":"Nothing is waiting.","actions":[]}`
+		case strings.Contains(p, "without reading"):
+			return `{"reply":"","actions":[{"name":"jobs","args":{}}]}`
+		}
+		return `{"reply":"There are no jobs.","actions":[]}`
+	})})
+	rec := askNode(dr, RoleOperator, `{"message":"Which jobs are running?"}`)
+	if rec.Code != 200 || calls != 3 || !strings.Contains(rec.Body.String(), `"name":"jobs"`) {
+		t.Fatalf("%d after %d calls: %s", rec.Code, calls, rec.Body)
+	}
+	// A model that still will not read gets one chance, not a loop.
+	calls = 0
+	dr = NewDashboardRouter(RouterConfig{Assistant: chatStub(func(_, _ string) string {
+		calls++
+		return `{"reply":"I cannot see that.","actions":[]}`
+	})})
+	if rec := askNode(dr, RoleOperator, `{"message":"List the jobs"}`); rec.Code != 200 || calls != 2 {
+		t.Fatalf("%d after %d calls: %s", rec.Code, calls, rec.Body)
+	}
+	for _, m := range []string{"List the reports awaiting approval", "Show pending reports", "Bekleyen raporları göster", "Onay bekleyen raporları listele"} {
+		if _, direct := routeChat(chatInput{Message: m}, dr.chatTools([]Role{RoleOfficer})); len(direct) != 1 || direct[0].Name != "approvals" {
+			t.Errorf("%s: %v", m, direct)
+		}
+	}
+}

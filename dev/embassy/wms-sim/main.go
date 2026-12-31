@@ -1,14 +1,20 @@
 // Command wms-sim is the synthetic WMS API for Embassy node B (Kuzey
-// Logistics), F-FND-07. Standard library only.
+// Logistics), F-FND-07.
 //
 //	wms-sim -seed 20261124 -rows 400 -addr :8080 -sentinel-file /data/sentinels.txt
+//	wms-sim -init-db    load the data into Postgres with the owner's DSN, then exit
+//
+// With WMS_DB_DSN the API reads Postgres as the SELECT-only user (store.go);
+// without it the generated data is served from memory.
 //
 // Every flag falls back to an environment variable so the compose files can
 // configure it: PORT, WMS_SEED, SHIPMENT_COUNT (-rows), CONSIGNEE_COUNT,
-// STOCK_COUNT, SENTINEL_COUNT, SENTINEL_FILE.
+// STOCK_COUNT, SENTINEL_COUNT, SENTINEL_FILE. -init-db reads WMS_DB_OWNER_DSN
+// and WMS_DB_READER_PASSWORD.
 package main
 
 import (
+	"context"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -43,20 +49,38 @@ func main() {
 	sentinels := flag.Int("sentinels", envInt("SENTINEL_COUNT", def.Sentinels), "sentinel strings planted in delivery notes")
 	sentinelFile := flag.String("sentinel-file", envStr("SENTINEL_FILE", "/data/sentinels.txt"), "where to write the sentinels (empty = skip)")
 	addr := flag.String("addr", ":"+envStr("PORT", "8080"), "listen address")
+	initDB := flag.Bool("init-db", false, "load the data into Postgres and exit")
 	flag.Parse()
 
 	d, err := Generate(GenOptions{Seed: *seed, StockRows: *stock, Consignees: *consignees, Shipments: *rows, Sentinels: *sentinels})
 	if err != nil {
 		log.Fatalf("wms-sim: %v", err)
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	if *initDB {
+		if err := InitDB(ctx, os.Getenv("WMS_DB_OWNER_DSN"), os.Getenv("WMS_DB_READER_PASSWORD"), d); err != nil {
+			log.Fatalf("wms-sim: init database: %v", err)
+		}
+		log.Printf("wms-sim: database loaded; %s may only SELECT", ReaderRole)
+		return
+	}
+	src, from := Static(d), "memory"
+	if dsn := envStr("WMS_DB_DSN", ""); dsn != "" {
+		db, err := OpenReader(ctx, dsn)
+		if err != nil {
+			log.Fatalf("wms-sim: database: %v", err)
+		}
+		src, from = FromDB(db), "postgres (read-only user)"
+	}
 	if err := WriteSentinels(*sentinelFile, d.Sentinels); err != nil {
 		log.Fatalf("wms-sim: sentinel file: %v", err)
 	}
-	log.Printf("wms-sim: %d stock, %d consignees, %d shipments, %d sentinels on %s",
-		len(d.Stock), len(d.Consignees), len(d.Shipments), len(d.Sentinels), *addr)
+	log.Printf("wms-sim: %d stock, %d consignees, %d shipments, %d sentinels from %s on %s",
+		len(d.Stock), len(d.Consignees), len(d.Shipments), len(d.Sentinels), from, *addr)
 	srv := &http.Server{
 		Addr:              *addr,
-		Handler:           NewHandler(d),
+		Handler:           NewHandler(src),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -81,8 +105,19 @@ func WriteSentinels(path string, sentinels []string) error {
 
 // NewHandler serves the dataset. Request logging is deliberately absent:
 // query strings may carry consignee ids.
-func NewHandler(d *Dataset) http.Handler {
+func NewHandler(src Source) http.Handler {
 	mux := http.NewServeMux()
+	data := func(h func(http.ResponseWriter, *http.Request, *Dataset)) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			d, err := src(r.Context())
+			if err != nil {
+				log.Printf("wms-sim: read data: %v", err)
+				writeJSON(w, 503, map[string]string{"error": "data source unavailable"})
+				return
+			}
+			h(w, r, d)
+		}
+	}
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, 200, map[string]string{"status": "ok", "service": "wms-sim"})
 	})
@@ -93,7 +128,7 @@ func NewHandler(d *Dataset) http.Handler {
 	for _, p := range []string{"/openapi.json", "/v3/api-docs", "/swagger.json"} {
 		mux.HandleFunc("GET "+p, spec)
 	}
-	mux.HandleFunc("GET /stock", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /stock", data(func(w http.ResponseWriter, r *http.Request, d *Dataset) {
 		sku := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("sku")))
 		items := make([]Stock, 0)
 		for _, s := range d.Stock {
@@ -102,8 +137,8 @@ func NewHandler(d *Dataset) http.Handler {
 			}
 		}
 		writeJSON(w, 200, map[string]any{"items": items, "total_skus": len(items)})
-	})
-	mux.HandleFunc("GET /stock/low", func(w http.ResponseWriter, r *http.Request) {
+	}))
+	mux.HandleFunc("GET /stock/low", data(func(w http.ResponseWriter, r *http.Request, d *Dataset) {
 		limit := defaultLowStock
 		if v := r.URL.Query().Get("limit"); v != "" {
 			n, err := strconv.Atoi(v)
@@ -115,8 +150,8 @@ func NewHandler(d *Dataset) http.Handler {
 		}
 		items := LowStock(d.Stock, limit)
 		writeJSON(w, 200, map[string]any{"as_of": time.Now().Format(time.DateOnly), "items": items, "summary": LowStockSummary(items)})
-	})
-	mux.HandleFunc("GET /shipments", func(w http.ResponseWriter, r *http.Request) {
+	}))
+	mux.HandleFunc("GET /shipments", data(func(w http.ResponseWriter, r *http.Request, d *Dataset) {
 		q := r.URL.Query()
 		region := strings.ToLower(strings.TrimSpace(q.Get("region")))
 		status := strings.ToLower(strings.TrimSpace(q.Get("status")))
@@ -128,8 +163,8 @@ func NewHandler(d *Dataset) http.Handler {
 			}
 		}
 		page(w, r, "shipments", items)
-	})
-	mux.HandleFunc("GET /consignees", func(w http.ResponseWriter, r *http.Request) {
+	}))
+	mux.HandleFunc("GET /consignees", data(func(w http.ResponseWriter, r *http.Request, d *Dataset) {
 		cid := strings.TrimSpace(r.URL.Query().Get("consignee_id"))
 		items := make([]Consignee, 0)
 		for _, c := range d.Consignees {
@@ -138,7 +173,7 @@ func NewHandler(d *Dataset) http.Handler {
 			}
 		}
 		page(w, r, "consignees", items)
-	})
+	}))
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, 404, map[string]string{"error": "not found"})
 	})

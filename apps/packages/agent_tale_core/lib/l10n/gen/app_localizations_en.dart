@@ -11448,6 +11448,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The agent finished without calling any allowed tool, so its report was not trusted.';
 
   @override
+  String get embassyRunFailSandbox =>
+      'The report document could not be written in the sandbox, so the run was stopped.';
+
+  @override
   String embassyRunAssignment(int id) {
     return 'Assignment $id';
   }

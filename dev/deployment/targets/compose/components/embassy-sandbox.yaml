@@ -1,0 +1,31 @@
+# Writes node B's report documents (cmd/foreignrunner). One container per
+# document: no network, no mounts, read-only disk, no credentials, removed
+# afterwards. Only node B can call it, and it publishes no port.
+service:
+  build:
+    context: ${SERVICES_DIR:-../../../services}
+    dockerfile: embassy-service/Dockerfile.foreignrunner
+  container_name: embassy_sandbox
+  environment:
+  - PORT=8091
+  - INTERNAL_SERVICE_TOKEN=${EMBASSY_SANDBOX_TOKEN:-dev_internal_token_change_me}
+  # In production the service refuses the default token and an engine without
+  # gVisor. Docker Desktop has no gVisor: a demo there needs
+  # EMBASSY_SANDBOX_ENV=development and runs on plain container isolation.
+  - GO_ENV=${EMBASSY_SANDBOX_ENV:-${EMBASSY_ENV:-development}}
+  - FOREIGN_SANDBOX_RUNTIME=${EMBASSY_SANDBOX_RUNTIME:-runsc}
+  - FOREIGN_ALLOW_INSECURE_DEV=${EMBASSY_SANDBOX_ALLOW_RUNC:-}
+  - DOCKER_HOST=tcp://embassy-sandbox-proxy:2375
+  depends_on:
+    embassy-sandbox-proxy:
+      condition: service_started
+  networks:
+    sandbox-net: {}
+    sandbox-control: {}
+  healthcheck:
+    test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:8091/health"]
+    interval: 5s
+    timeout: 3s
+    retries: 10
+    start_period: 20s
+  restart: unless-stopped

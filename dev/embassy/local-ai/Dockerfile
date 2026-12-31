@@ -15,6 +15,9 @@ ENV LOCAL_AI_MODE=auto
 ENV FOUNDRY_HOST_URL=http://host.docker.internal:5272
 ENV EMBASSY_LLM_MODEL=phi-3.5-mini
 ENV OLLAMA_PULL_MODEL=qwen2.5:1.5b
+# The runner keeps old prompts in up to 8 GB of RAM, the container's own limit:
+# after a few dozen runs the kernel killed it in the middle of a report.
+ENV LLAMA_ARG_CACHE_RAM=0
 
 EXPOSE 11434
 

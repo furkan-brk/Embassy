@@ -227,6 +227,9 @@ func main() {
 		}
 		runner := embassy.NewRunner(provider, h, runnerStore, rcfg.MaxToolTurns, rcfg.RunnerAutoApprove)
 		node.wireRunner(runnerStore, runner, false)
+		if runner.Documents, err = documentSandbox(); err != nil {
+			log.Fatalf("embassy: document sandbox: %v", err)
+		}
 		if err := runner.RecoverInterrupted(context.Background()); err != nil {
 			log.Fatalf("embassy: recover interrupted runs: %v", err)
 		}

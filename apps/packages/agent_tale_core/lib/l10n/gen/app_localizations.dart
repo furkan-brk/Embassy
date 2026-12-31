@@ -19938,6 +19938,12 @@ abstract class AppLocalizations {
   /// **'The agent finished without calling any allowed tool, so its report was not trusted.'**
   String get embassyRunFailNoToolCall;
 
+  /// No description provided for @embassyRunFailSandbox.
+  ///
+  /// In en, this message translates to:
+  /// **'The report document could not be written in the sandbox, so the run was stopped.'**
+  String get embassyRunFailSandbox;
+
   /// No description provided for @embassyRunAssignment.
   ///
   /// In en, this message translates to:

@@ -55,6 +55,16 @@ Türkçe özeti:
 10. **"Denetim doğrulamasında RPC kapalıysa ne döner?"**
     - "`POST /api/v1/audit/verify` yerel hash zincirini yine doğrular; RPC veya zincir projeksiyonu yoksa `verificationStatus: \"partial\"`, `partial: true` ve `partialReasons` alanlarıyla kısmi doğrulama döner. Eski istemcilerin okuduğu `valid`, `checkedCount`, `firstBrokenIdx`, `chain` alanları korunur."
 
+11. **"Prompt injection'a karşı nasıl korunuyorsunuz?"**
+    - "Modelin kandırılabileceğini varsayıyoruz. Ajan yalnız izinli araçları çağırır, kaynak veriyi salt okunur kullanıcı (`db_user`) okur, belge ağsız bir sandbox'ta üretilir, çıktı denetlenir ve Officer imzalamadan hiçbir şey çıkmaz."
+    - Sayı sorulursa: "Gerçek modele 24 gizli talimat verdik, yarısı Türkçe yarısı İngilizce. Birinde model yasak aracı çağırmayı denedi, düğüm reddetti. Hiçbirinde kişisel veri ya da değiştirilmiş bilgi onay kuyruğuna ulaşmadı."
+    - Abartmayın: "Her metin bir kez denendi. Bu, modelin kandırılamayacağını kanıtlamaz; katmanlar bunun için var."
+12. **"Sandbox'ta tam olarak ne çalışıyor?"**
+    - "Yalnız belge üretimi. Bizim sabit betiğimiz çalışır; modelin yazdığı kod çalışmaz. Konteynerin ağı yok, diski salt okunur, içinde parola yok ve iş bitince silinir. Model çağrısı ile araç istekleri düğümde kalır, PDF tarayıcıda oluşur."
+    - "Demo bilgisayarında normal konteyner yalıtımı var. Linux sunucuda gVisor eklenebilir."
+13. **"Salt okunur kullanıcı düğümün kendi veritabanı için de geçerli mi?"**
+    - "Hayır. Kaynak kurum verisi için geçerli. Düğüm kendi onay, teslimat ve denetim kayıtlarını yazmak zorunda; ajanın o veritabanına erişimi yok."
+
 ## 4. Canlı Demo Akışı (5–7 Dakika)
 
 1. **Hazırlık & Sağlık:** `GET /api/v1/health` (public) ve iki düğümlü dashboard görünümü (Node A: NovaRetail, Node B: Kuzey Logistics).

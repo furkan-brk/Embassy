@@ -5,6 +5,8 @@ package main
 import (
 	"context"
 	"errors"
+	"log"
+	"os"
 	"strings"
 	"time"
 
@@ -47,6 +49,29 @@ func cloudProvider(p llm.Provider, baseURL string) bool {
 func cloudOptIn() bool {
 	return envTrue("LLM_CLOUD_ENABLED") || envTrue("EMBASSY_LLM_CLOUD_ENABLED")
 }
+
+// documentSandbox reads EMBASSY_SANDBOX_URL and EMBASSY_SANDBOX_TOKEN, the
+// service that writes report documents in a throw-away container. No URL
+// means the node keeps the checked draft as the document.
+func documentSandbox() (embassy.DocumentRenderer, error) {
+	base := strings.TrimSpace(os.Getenv("EMBASSY_SANDBOX_URL"))
+	if base == "" {
+		log.Printf("embassy: EMBASSY_SANDBOX_URL is empty — report documents are not written in a sandbox")
+		return nil, nil
+	}
+	token := os.Getenv("EMBASSY_SANDBOX_TOKEN")
+	if productionEnv() && token == devSandboxToken {
+		return nil, errors.New("EMBASSY_SANDBOX_TOKEN must be changed in production")
+	}
+	s, err := embassy.NewSandboxRenderer(base, token)
+	if err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+// devSandboxToken is the default of the sandbox service (cmd/foreignrunner).
+const devSandboxToken = "dev_internal_token_change_me"
 
 // wireRunner attaches the node's policies to the runner and its store.
 func (n *nodeAPI) wireRunner(store embassy.Store, r *embassy.Runner, cloud bool) {

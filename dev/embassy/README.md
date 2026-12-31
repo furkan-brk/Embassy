@@ -16,7 +16,9 @@ Demo, katalogdan üretilen `embassy-two-node` profiliyle kalkar (`dev/deployment
 
 - **embassy-node-b** (Kuzey Logistics): WMS araçları ve yerel AI ile sağlayıcı düğüm.
 - **embassy-node-a** (NovaRetail): yalnız istek yapan düğüm, yerel LLM yok (K-12).
-- **wms-sim**: sentetik WMS (F-FND-07).
+- **wms-sim**: sentetik WMS (F-FND-07). Verisini `wms-db` içinden, yalnız `SELECT` yetkisi olan `embassy_reader` kullanıcısıyla okur.
+- **wms-db**, **wms-db-init**: kaynak verinin Postgres'i ve onu bir kez dolduran, okuyucu kullanıcıyı açan iş. `WMS_DB_OWNER_PASSWORD` yalnız bu ikisinde bulunur.
+- **embassy-sandbox**, **embassy-sandbox-proxy**: rapor belgesini her seferinde yeni, ağsız ve salt okunur bir konteynerde üretir. Yanıt vermezse çalıştırma `sandbox` nedeniyle durur; korumasız yola dönülmez.
 - **ollama**: yerel model. Hiçbir portu host'a açılmaz. Ollama varsayılan olarak araç çağrısını destekleyen `qwen2.5:1.5b` modelini indirir ve düğümün `EMBASSY_LLM_MODEL` takma adıyla sunar. `OLLAMA_PULL_MODEL` indirilecek modeli seçer.
 - **hardhat** (isteğe bağlı): yerel zincir.
 
@@ -181,7 +183,7 @@ docker compose -f dev/embassy/docker-compose.local-ai.yml up -d --build && bash 
 
 ## Sentetik WMS ve sızıntı testi
 
-- `wms-sim` verisini `WMS_SEED`'den üretir; aynı tohum aynı veriyi verir.
+- `wms-db-init` veriyi `WMS_SEED`'den üretip `wms-db`'ye yazar; aynı tohum aynı veriyi verir. `WMS_DB_DSN` verilmezse `wms-sim` aynı veriyi bellekten sunar.
 - `/consignees` sahte kişisel veri döner (ad, telefon, `example.com` e-postası, kontrol hanesi geçerli TCKN ve IBAN). Çıkış politikası (F-EXE-06) bunları yakalamalıdır.
 - Teslimat notlarına 200 sentinel (`SNTL-…`) gömülür ve `embassy_wms_data` volume'ündeki `/data/sentinels.txt`'e yazılır. Sızıntı testi (F-TST-03) bu değerleri düğümden çıkan trafikte ve loglarda arar:
 

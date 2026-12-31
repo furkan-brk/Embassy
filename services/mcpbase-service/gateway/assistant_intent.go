@@ -33,6 +33,11 @@ var chatReadOnly = regexp.MustCompile(`göster|listele|özetle|nedir|neden|kaç 
 
 // A how-to question names a change without asking for it: explain, never preview.
 var chatHowTo = regexp.MustCompile(`nasıl|nereden|^how (do|does|can|could|should|would|to) |\bhow to\b|^where (do|can|is) `)
+
+// chatWantsFacts marks a request for the node's current records. A small model
+// sometimes answers it from nothing ("there are no reports"), so an answer
+// that read no record is sent back once.
+var chatWantsFacts = regexp.MustCompile(`göster|listele|kaç |bekleyen|^(show|list|which) |\bhow many\b|\bpending\b|\bawaiting\b`)
 var envelopeIDs = regexp.MustCompile(`(?:peer|report):[a-zA-Z0-9_-]+`)
 var cancelJobs = regexp.MustCompile(`^(?:cancel jobs? #?[0-9]+(?:(?:, *| and )#?[0-9]+)*|#?[0-9]+(?:(?:, *| ve )#?[0-9]+)* (?:numaralı )?iş(?:i|leri) iptal et)[.!]?$`)
 var jobIDs = regexp.MustCompile(`[0-9]+`)
@@ -81,7 +86,7 @@ func routeChat(in chatInput, tools map[string]chatRecipe) (map[string]chatRecipe
 			name = "pendingJobs"
 		case strings.Contains(msg, "düğümün durum") || strings.Contains(msg, "node health"):
 			name = "health"
-		case strings.Contains(msg, "onay bekleyen rapor") || strings.Contains(msg, "reports awaiting approval"):
+		case strings.Contains(msg, "onay bekleyen rapor") || strings.Contains(msg, "awaiting approval") || strings.Contains(msg, "pending report") || strings.Contains(msg, "bekleyen rapor"):
 			name = "approvals"
 		case strings.Contains(msg, "son denetim kayıt") || strings.Contains(msg, "recent audit entries"):
 			name = "audit"

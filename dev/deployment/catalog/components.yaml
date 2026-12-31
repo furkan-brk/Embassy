@@ -8,8 +8,18 @@ components:
   # Two-node demo (profile embassy-two-node, F-FND-08).
   - id: wms-sim
     # Synthetic WMS upstream for node B (F-FND-07).
+    requires: [wms-db, wms-db-init]
+  - id: wms-db
+    # Its source data; wms-sim logs in with a SELECT-only user.
+  - id: wms-db-init
+    # Loads the data and creates that user, then exits.
   - id: embassy-node-b
-    requires: [ollama, wms-sim]
+    requires: [ollama, wms-sim, embassy-sandbox]
+  - id: embassy-sandbox
+    # Writes report documents in throw-away containers.
+    requires: [embassy-sandbox-proxy]
+  - id: embassy-sandbox-proxy
+    # The only container that mounts the Docker socket.
   - id: embassy-node-a
     requires: [ollama-a]
   - id: ollama-a
