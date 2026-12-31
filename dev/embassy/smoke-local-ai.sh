@@ -25,6 +25,22 @@ fi
 MODEL="${EMBASSY_LLM_MODEL:-phi-3.5-mini}"
 INTERNAL_URL="http://127.0.0.1:11434"
 
+# A thinking model spends a short answer on its thoughts and returns empty
+# content. The node turns thinking off the same way.
+REASONING="${EMBASSY_LLM_REASONING_EFFORT:-none}"
+
+# require_answer RESPONSE PATTERN: the text the model answered must match, a 200 is not enough.
+require_answer() {
+  local content
+  content="$(printf '%s' "$1" | tr -d '\n' | sed -nE 's/.*"content":"(([^"\\]|\\.)*)".*/\1/p')"
+  if ! printf '%s' "${content}" | grep -qiE "$2"; then
+    echo "   FAIL: the model's answer does not match '$2': '${content}'" >&2
+    echo "   Full response: $1" >&2
+    exit 1
+  fi
+  echo "   OK: ${content}"
+}
+
 echo "== [1/6] Security Check: Verifying AI container (${CONTAINER_NAME}) has NO host ports published..."
 published_ports="$(docker port "${CONTAINER_NAME}" || true)"
 if [ -n "${published_ports}" ]; then
@@ -50,20 +66,20 @@ echo "   OK: ${models_json}"
 echo "== [3/6] Testing internal /v1/chat/completions with model '${MODEL}'..."
 chat_resp="$(docker exec "${CONTAINER_NAME}" curl -sf -X POST "${INTERNAL_URL}/v1/chat/completions" \
   -H "Content-Type: application/json" \
-  -d "{\"model\":\"${MODEL}\",\"messages\":[{\"role\":\"user\",\"content\":\"Reply with one word: ready\"}],\"max_tokens\":16}")"
-echo "   OK: ${chat_resp}"
+  -d "{\"model\":\"${MODEL}\",\"messages\":[{\"role\":\"user\",\"content\":\"Reply with one word: ready\"}],\"reasoning_effort\":\"${REASONING}\",\"max_tokens\":16}")"
+require_answer "${chat_resp}" 'ready'
 
 echo "== [4/6] Testing structured JSON tool-calling response with model '${MODEL}' (R17)..."
 tool_resp="$(docker exec "${CONTAINER_NAME}" curl -sf -X POST "${INTERNAL_URL}/v1/chat/completions" \
   -H "Content-Type: application/json" \
-  -d "{\"model\":\"${MODEL}\",\"messages\":[{\"role\":\"system\",\"content\":\"You have access to tool get_stock(sku: string). Respond ONLY with JSON: {\\\"tool_calls\\\":[{\\\"name\\\":\\\"get_stock\\\",\\\"arguments\\\":{\\\"sku\\\":\\\"SKU-101\\\"}}]}\"},{\"role\":\"user\",\"content\":\"Check stock for SKU-101\"}],\"temperature\":0,\"max_tokens\":64}")"
-echo "   OK: ${tool_resp}"
+  -d "{\"model\":\"${MODEL}\",\"messages\":[{\"role\":\"system\",\"content\":\"You have access to tool get_stock(sku: string). Respond ONLY with JSON: {\\\"tool_calls\\\":[{\\\"name\\\":\\\"get_stock\\\",\\\"arguments\\\":{\\\"sku\\\":\\\"SKU-101\\\"}}]}\"},{\"role\":\"user\",\"content\":\"Check stock for SKU-101\"}],\"temperature\":0,\"reasoning_effort\":\"${REASONING}\",\"max_tokens\":64}")"
+require_answer "${tool_resp}" 'get_stock.*SKU-101'
 
 echo "== [5/6] Testing vLLM / OpenAI response_format (json_schema) on '${MODEL}'..."
 schema_resp="$(docker exec "${CONTAINER_NAME}" curl -sf -X POST "${INTERNAL_URL}/v1/chat/completions" \
   -H "Content-Type: application/json" \
-  -d "{\"model\":\"${MODEL}\",\"messages\":[{\"role\":\"system\",\"content\":\"Return ONLY JSON matching the schema.\"},{\"role\":\"user\",\"content\":\"Return stock for SKU-101 with available=19 and status=in_stock.\"}],\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"stock_report\",\"strict\":true,\"schema\":{\"type\":\"object\",\"properties\":{\"sku\":{\"type\":\"string\"},\"available\":{\"type\":\"integer\"},\"status\":{\"type\":\"string\"}},\"required\":[\"sku\",\"available\",\"status\"]}}},\"temperature\":0,\"max_tokens\":64}")"
-echo "   OK: ${schema_resp}"
+  -d "{\"model\":\"${MODEL}\",\"messages\":[{\"role\":\"system\",\"content\":\"Return ONLY JSON matching the schema.\"},{\"role\":\"user\",\"content\":\"Return stock for SKU-101 with available=19 and status=in_stock.\"}],\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"stock_report\",\"strict\":true,\"schema\":{\"type\":\"object\",\"properties\":{\"sku\":{\"type\":\"string\"},\"available\":{\"type\":\"integer\"},\"status\":{\"type\":\"string\"}},\"required\":[\"sku\",\"available\",\"status\"]}}},\"temperature\":0,\"reasoning_effort\":\"${REASONING}\",\"max_tokens\":64}")"
+require_answer "${schema_resp}" 'SKU-101.*19.*in_stock'
 
 EMBASSY_CONTAINER="${EMBASSY_CONTAINER:-}"
 if [ -z "${EMBASSY_CONTAINER}" ]; then

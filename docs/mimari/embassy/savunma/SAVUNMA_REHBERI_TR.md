@@ -35,7 +35,7 @@ Türkçe özeti:
 ## 3. Jürinin Sorabileceği Zor Sorular ve Dürüst Yanıtlar
 
 1. **"12 başarı kriterinin kaçı gerçekten kanıtlandı?"**
-   - Dürüst yanıt: "Önceki taslakta yer alan '12 kriterden 7'si karşılandı' ifadesini kaldırdık. Ham günlükleri bu revizyonda (`fc491a27`) yeniden üretilenler: **SC-6** (1.000 kayıtta 150/150 tespit, ort. 10.56 ms), **SC-7** (204/204 Hardhat testi, tüm durum geçişleri eşlendi) ve otomatik olumsuz testlerle **SC-4**. **SC-1, SC-2, SC-3, SC-5 ve SC-8** tarihsel/kısmi kanıta sahip (ağ trafiği kaydı / temiz tekrar bekliyor). **SC-9, SC-10, SC-11'in yük ve testnet kısımları ve SC-12** ise açıkça **`Not measured`** olarak işaretlidir."
+   - Dürüst yanıt: "Önceki taslakta yer alan '12 kriterden 7'si karşılandı' ifadesini kaldırdık. Ham günlükleri bu revizyonda (`fc491a27`) yeniden üretilenler: **SC-6** (1.000 kayıtta 150/150 tespit, ort. 10.56 ms), **SC-7** (204/204 Hardhat testi, tüm durum geçişleri eşlendi) ve otomatik olumsuz testlerle **SC-4**. **SC-1, SC-2, SC-3, SC-5 ve SC-8** 31 Aralık'ta yeniden ölçüldü ve ham günlükleri var: sabit programla ve gerçek modelle 20/20 akış, dört arızada 13/13 rapor. Sınırı şu: iki düğüm aynı test sürecinde çalıştı ve SC-2'nin kaydı pcap değil, uygulama düzeyinde. Arızalarda 2 rapor yeniden imza istedi, içerikleri değişmedi. **SC-9'un** yalnız yerel yarısı ölçüldü (30/30 geçerli rapor, doğruluk 0,88); bulut koşusu olmadan oran söylenemez. **SC-10, SC-11'in yük ve testnet kısımları ve SC-12** ise açıkça **`Not measured`** olarak işaretlidir."
 2. **"Bulut LLM desteği var mı?"**
    - "Mevcut sürüm yalnızca yerel LLM (Ollama, OpenAI-uyumlu API) kullanıyor. Bulut LLM bağdaştırıcısı gelecek çalışmadır ve anlaşma onayı olmadan asla devreye alınamaz."
 3. **"Şema hatalı rapor gelirse ne oluyor? Neden sayaç artıyor?"**
@@ -64,6 +64,14 @@ Türkçe özeti:
     - "Demo bilgisayarında normal konteyner yalıtımı var. Linux sunucuda gVisor eklenebilir."
 13. **"Salt okunur kullanıcı düğümün kendi veritabanı için de geçerli mi?"**
     - "Hayır. Kaynak kurum verisi için geçerli. Düğüm kendi onay, teslimat ve denetim kayıtlarını yazmak zorunda; ajanın o veritabanına erişimi yok."
+14. **"Posterde sonuç yok, neyi ölçtünüz ve hangi koşulda?"**
+    - "20 tam koşunun 20'si tamamlandı. 12 onaysız gönderme denemesinin hiçbiri geçmedi. 13 raporun 13'ü tam bir kez ulaştı. Denetim kaydındaki 150 değişikliğin 150'si yakalandı."
+    - "Yerel test zincirinde ölçüldü, canlı ağda değil. 20 tam koşuda sabit yanıt veren bir model programı kullandık; tezden sonra aynı 20 koşuyu gerçek modelle (`qwen3.5:9b`) de tamamladık. Posterdeki uygulama görüntülerinde veriler örnektir."
+    - Gelecek çalışma sorulursa: "Sektöre özel şablonlar ve ikiden çok şirketli ağlar. Kullanıcı denemesi, başkasının kurulumu ve bulut modeli karşılaştırması henüz tamamlanmadı."
+    - Hedef sorulursa: "Hedefler tam koşuda 20/20, onaysız giden raporda 0, raporların tam bir kez ulaşmasında ve kayıt değişikliklerinin yakalanmasında hepsiydi. Dördü de tuttu. 13 rapor, dört arıza senaryosu altında ölçüldü."
+15. **"Posterdeki Dungeon Master ve Lore ne işe yarıyor?"**
+    - "İkisi de isteğe bağlı; rapor akışı onlarsız da çalışır. Dungeon Master düğümün yerel modeliyle çalışan yardımcıdır: hedefe göre ekip ve plan önerir. Değişiklikleri yalnız önizler, kararı insan verir."
+    - "Lore, alıcı düğümdeki aranabilir rapor arşividir. Yalnız hash'i ve şeması doğrulanmış raporlar, yetkili o anlaşma için açtıysa eklenir. Arama verisi düğümde kalır, buluta gitmez."
 
 ## 4. Canlı Demo Akışı (5–7 Dakika)
 

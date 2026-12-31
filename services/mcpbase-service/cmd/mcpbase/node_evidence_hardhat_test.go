@@ -198,6 +198,9 @@ func newEvidenceNet(t *testing.T, name string) *evidenceNet {
 		n, owner := hardhatRegisteredNodeOwner(t)
 		s.dir = n.stateDir
 		s.officer, _ = crypto.GenerateKey()
+		if studyOfficer != nil {
+			s.officer = studyOfficer
+		}
 		setOfficer(t, n, owner, crypto.PubkeyToAddress(s.officer.PublicKey))
 		s.start(t, n)
 		t.Cleanup(func() { srv.Close(); s.stop() })
@@ -328,6 +331,10 @@ func (w *evidenceWMS) get(ctx context.Context, path string) ([]byte, error) {
 	}
 	return raw, nil
 }
+
+// studyOfficer replaces the random officer keys with the wallet of a usability
+// session (node_study_hardhat_test.go).
+var studyOfficer *ecdsa.PrivateKey
 
 const goodShipments = `{"rows":5,"summary":"Five shipments were listed."}`
 

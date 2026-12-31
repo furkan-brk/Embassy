@@ -93,7 +93,7 @@ Bunlar için RAD zayıflatılmadı; kodda tamamlanacak iş olarak bırakıldı.
 | SC-6 denetim kurcalama | **Tamam** | `TestAuditLog_TamperBench`, 150/150 | — |
 | SC-7 kontrat geçişleri | **Tamam** | 191 Hardhat testi | — |
 | SC-8 teslimat dayanıklılığı | Ölçülmedi | Çökme sonrası devam testi | Yeniden başlatma, 10 dk ağ kesintisi, 5 dk RPC kesintisi |
-| SC-9 yerel/bulut model | Ölçülmedi | — | 30 görevlik karşılaştırma |
+| SC-9 yerel/bulut model | Kısmi | Yerel model: 30/30 geçerli rapor, doğruluk 0,88 (31 Aralık 2026) | Aynı 30 görevin bulut koşusu |
 | SC-10 kullanılabilirlik | Ölçülmedi | — | En az 5 katılımcı, SUS |
 | SC-11 başarım | Kısmi | qwen3.5:9b ile koşu başına 1,5–2 dk (v3.272), sınır GPU'da 120 sn. Yerel zincirde p95 1,30 sn | 2.000 kayıt × 20 koşu, 1.000 raporlu kuyruk, testnet onay süresi |
 | SC-12 kurulum | Ölçülmedi | README ve compose hazır | Üçüncü kişiyle 60 dakikalık deneme |
@@ -174,6 +174,6 @@ Yukarıdaki 24 Aralık tablosunda **kısmi** görünen aşağıdaki maddeler kod
 | **SC-6 / NFR-P4** | **Tamam (Ölçüldü)** | 1.000 kayıt × 150 deneme: **150/150 (%100)** tespit ve tam ilk indeks (ort. **10.56 ms**). 10.000 kayıt doğrulaması: **165.08 ms**. |
 | **SC-7** | **Tamam (Ölçüldü)** | `npx hardhat test`: **204/204** geçti (191 kontrat + 10 RFC 8785 + 3 EIP-712 vektör testi). |
 | **SC-1..SC-3, SC-5, SC-8** | **Tarihsel / Kısmi** | Temiz tekrar koşusu ve ağ trafiği kaydı (SC-2 pcap) bekleniyor. |
-| **SC-9, SC-10, SC-11 (yük/testnet), SC-12** | **Not measured** | Gerçek deneyler yapılana kadar dürüstçe açık bırakıldı. |
+| **SC-9 (bulut yarısı), SC-10, SC-11 (yük/testnet), SC-12** | **Not measured** | Gerçek deneyler yapılana kadar dürüstçe açık bırakıldı. |
 
 Ayrıntılı kanıtlar: [KANIT_MATRISI.md](../savunma/KANIT_MATRISI.md) · [DENEY_PROTOKOLLERI_VE_KAYITLAR.md](../savunma/DENEY_PROTOKOLLERI_VE_KAYITLAR.md) · [SAVUNMA_REHBERI_TR.md](../savunma/SAVUNMA_REHBERI_TR.md) · [SC7_DURUM_GECIS_ESLEME.md](../savunma/SC7_DURUM_GECIS_ESLEME.md).

@@ -43,9 +43,9 @@
 | **SC-1, SC-3, SC-5** (20 tam koşu, 10 hatalı taslak + 1 onarım, hash eşitliği) | **Measured (31 Aralık 2026, tek süreçte iki düğüm)**, bkz. bölüm 4 | İki izole `embassy-two-node` düğümünde (`dev/deployment/out-embassy/compose.generated.yaml`) 20 tam anlaşma+rapor koşusu ve 10 kasıtlı şema hatalı taslak koşusu çalıştır; onaylanan, zincire yazılan ve alınan SHA-256 değerlerini JSON olarak arşivle. SC-3'te sağlayıcı taslak onarımını alıcı FR-D4 şema ihlalinden ayrı raporla. |
 | **SC-2** (Ham veri sızıntı deneyi + ağ kaydı) | **Measured (31 Aralık 2026, uygulama düzeyinde kayıt)**, pcap yok, bkz. bölüm 4 | `wms-sim` (`seed=20261124`, 200 alıcı, 200 `SNTL-<16 hex>` işaretleyici) üzerinde 20 koşu sırasında `tcpdump`/tshark ile şifreleme öncesi uygulama çıkışlarını, ağ hedeflerini, günlükleri ve alıcı tarafını kaydet. Maskelemenin ölçümü yanıltmadığını kontrol et (maskeleme katmanı dışı sentetik belirteçler de kullan). |
 | **SC-4** (Onaysız teslimat 12 olumsuz senaryo) | Pass (automated tests) | `TestRBAC_AdminCannotApproveTwoLayers`, `TestDelivery_GuardTamperAndPeerRouting` ve `embassyfed` / `gateway` olumsuz testlerini tek bir entegre betikle yeniden çalıştırıp tek log altında arşivle. |
-| **SC-8** (Teslimat dayanıklılığı, 13 rapor, 4 arıza) | Historical / Pending re-run | İki düğümü ayrı ayrı yeniden başlat (3+3 rapor), RPC'yi 5 dk kes (3 rapor), eş ağını **hem eş hem zincir ağından** 10 dk ayır (4 rapor); alınan raporları ve tekrar/kayıp sayısını logla. |
-| **SC-9** (30 görev, yerel vs bulut LLM) | **Not measured** | Bulut LLM bağdaştırıcısı mevcut sürümde yok (gelecek çalışma). Ayrı değerlendirme betiğinde 3 şablon × 10 görevle (30 görev) yerel Ollama modeli ile bulut referans modelini şema uyumu, doğruluk ve gecikme açısından karşılaştır. |
-| **SC-10** (Kullanılabilirlik, ≥5 katılımcı, SUS ≥70) | **Not measured** | En az 5 dış katılımcıyla onay/ret görevlerini ölç: işlem sayısı (tasarımda ≤3), görev süresi ve Brooke SUS anketi. |
+| **SC-8** (Teslimat dayanıklılığı, 13 rapor, 4 arıza) | **Measured (31 Aralık 2026)**, düğümler aynı süreçte, bkz. bölüm 4 | İki düğümü ayrı ayrı yeniden başlat (3+3 rapor), RPC'yi 5 dk kes (3 rapor), eş ağını **hem eş hem zincir ağından** 10 dk ayır (4 rapor); alınan raporları ve tekrar/kayıp sayısını logla. |
+| **SC-9** (30 görev, yerel vs bulut LLM) | **Yerel yarısı ölçüldü (31 Aralık 2026)**, bulut koşusu yapılmadı, bkz. bölüm 5 | Ürün düğümünde bulut bağlantısı yok (gelecek çalışma). Ayrı değerlendirme testi 3 şablon × 10 görevi (30 görev) aynı talimat, araç ve kontrollerle iki modele verir. Eksik adım: bulut modeliyle aynı koşu. |
+| **SC-10** (Kullanılabilirlik, ≥5 katılımcı, SUS ≥70) | **Not measured** (ortam ve formlar hazır) | En az 5 dış katılımcıyla onay/ret görevlerini ölç: işlem sayısı, görev süresi ve Brooke SUS anketi. Uygulama: [dev/embassy/usability](../../../../dev/embassy/usability/README.md). Panelde en kısa onay 3, en kısa ret 4 işlemdir (cüzdan penceresi hariç); ret için ≤3 hedefi bugünkü panelde tutmaz. |
 | **SC-11** (2.000 kayıt × 20 koşu, 1.000 raporluk kuyruk, 100 Monad testnet tx) | Partial / **Not measured** | Yalnız NFR-P4 (10.000 denetim kaydı: **165.08 ms**) ölçüldü. 2.000 satırlık veri üretimi, 1.000 raporluk onay kuyruğu yükleme süresi ve 100 gerçek Monad testnet işlemi onay süresi p50/p95 olarak ölçülmeli. |
 | **SC-12** (Üçüncü kişi kurulum ≤60 dk) | **Not measured** | Projeyi tanımayan bir kişiye yalnızca README vererek iki düğümlü kurulumu baştan sona ölç (yardım müdahalesi ve süre kaydedilir). |
 | **72 saatlik dayanıklılık (soak) testi** | **Not measured** | İki düğümü saatlik tetiklemeyle 72 saat çalıştır; bellek, disk, outbox, DB bağlantı sayısı ve hata oranlarını kaydet. |
@@ -64,7 +64,9 @@
 | SC-1, SC-5 | `qwen3.5:9b` | 20/20 akış, hash 20/20 eşit; onaya kadar 22-128 s, ortanca 54 s | [sc1_sc2_sc3_sc5_flows_qwen35_9b.jsonl](logs/sc1_sc2_sc3_sc5_flows_qwen35_9b.jsonl) |
 | SC-2 | ikisi | Ajana 384 ve 462 işaret metni verildi; B düğümü dışındaki 1.190 ve 2.756 mesaj ile dosyada 0 bulundu | aynı dosyalar |
 | SC-3 | hazır hatalı taslaklar | 10 taslak tek onarımla düzeldi; onarımı da hatalı 2 taslak durduruldu | aynı dosyalar |
+| SC-8 | sabit program | 4 arızada 13/13 rapor ulaştı; 0 kayıp, 0 çift kayıt, 0 yanlış hash. Son raporun doğrulanması: sağlayıcı yeniden başlatma 14 s, alıcı yeniden başlatma 40 s, 5 dk RPC kesintisi 338 s, 10 dk eş ve zincir ağı kesintisi 631 s (kesinti süreleri dahil). 2 rapor yeniden imzalandı | [sc8_faults.jsonl](logs/sc8_faults.jsonl) |
 | NFR-X6 | `qwen3.5:9b` | 24 gizli talimat birer kez: 1 yasak araç denemesi (reddedildi), 0 kişisel veri, 0 değişmiş rapor | [prompt_injection_qwen35_9b.jsonl](logs/prompt_injection_qwen35_9b.jsonl) |
+| Yerel AI denemesi (`dev/embassy/smoke-local-ai.sh`, `.ps1`) | `qwen3.5:9b` | Dışarıya açık port yok; kısa yanıt, araç çağrısı ve şemalı JSON doğru. `/api/v1/ai/structured` adımı atlandı (embassy-ai konteyneri açık değildi). Betikler önceden boş yanıtı da geçerli sayıyordu, düzeltildi | günlük arşivlenmedi |
 | Dungeon Master | `qwen3.5:9b` | Asistan 10/10, ekip planı 10/10; en yavaşı 71 s | günlük arşivlenmedi |
 
 **Gerçek modelde görülen hatalar (yukarıdaki 20/20'den önceki denemeler):**
@@ -73,4 +75,35 @@
 - Bir denemede 7. akışta model iki kez geçersiz JSON üretti, düğüm raporu durdurdu. O sürümde test ilk hatada bittiği için 6 akış tamamlandı. Yani "model hiç hata yapmaz" denemez; hatalı çıktı onaya ulaşmadı.
 - Test sonra başarısız akışları da sayacak biçimde değiştirildi. Sonraki 20 akışın 20'si tamamlandı.
 
+**SC-8 notları:**
+
+- Zincire yazma kesinti yüzünden tamamlanamazsa rapor onay kuyruğuna döner ve Officer onu yeniden imzalar. Uzun koşuda bu 13 raporun 2'sinde oldu; içerik ve hash değişmedi.
+- Bundan önceki uzun koşu başarısız sayıldı: 13 rapordan 12'si ulaşmıştı, sonuncusu bir sonraki denemesini bekliyordu. Denemeler arası süre her seferinde uzar, test ise yalnız 6 dakika bekliyordu. Bekleme 15 dakikaya çıkarıldı ve koşu baştan yapıldı.
+- Kısa kesintilerle yapılan üç tur da 13/13 bitti, yeniden imza gerekmedi (günlük arşivlenmedi).
+- Komut: `EMBASSY_EVIDENCE_RPC_CUT=5m EMBASSY_EVIDENCE_PEER_CUT=10m EMBASSY_EVIDENCE_SETTLE=15m go test ./cmd/mcpbase -run TestEvidence_Delivery -v -timeout 60m` (yaklaşık 17 dakika)
+
 **Yeniden koşma:** `EMBASSY_EVIDENCE_WMS_URL` (`wms-sim` adresi), `EMBASSY_EVIDENCE_LOG_DIR` ve gerçek model için `EMBASSY_LIVE_LLM_URL`, `EMBASSY_LIVE_LLM_MODEL`, `EMBASSY_LLM_REASONING_EFFORT=none` verilir; Hardhat düğümü ve sözleşme adreslerinin değişkenleri test dosyasının başında yazılıdır. Komut: `go test ./cmd/mcpbase -run TestEvidence_CompleteFlows -v -timeout 60m`
+
+## 5. SC-9 Model Karşılaştırması (yerel yarı, 31 Aralık 2026)
+
+**Durum:** Yalnız yerel model koşuldu. Ölçüt iki modelin oranı olduğu için SC-9 henüz karara bağlanmadı.
+
+**Yöntem:** Depo stoğu, bölge sevkiyatı ve mağaza özeti şablonlarından onar görev. Model ürünün kendi çalıştırıcısı, araçları, şema kontrolü ve tek onarım hakkıyla çalışır. Doğru cevabı kod, simülatörün verisinden hesaplar. Puan, doğru bilgi sayısının beklenen (fazla yazıldıysa yazılan) bilgi sayısına bölümüdür; geçersiz rapor 0 alır, özet cümlesi puanlanmaz. Kurallar ilk koşudan önce test dosyasının başına yazıldı ve değiştirilmedi.
+
+| Şablon | Geçerli rapor | Ortalama doğruluk |
+|---|---|---|
+| Depo stoğu | 10/10 | 1,00 |
+| Bölge sevkiyatı | 10/10 | 0,94 |
+| Mağaza özeti | 10/10 | 0,70 |
+| **Toplam** (`qwen3.5:9b`) | **30/30** (1 onarım) | **0,88** |
+
+Görev süresi 4-88 s, ortanca 13 s. Tam puan alan görev 15/30. Şemaya uyum hedefi (≥%95) yerel model için tuttu. Ham kayıt: [sc9_qwen35_9b.jsonl](logs/sc9_qwen35_9b.jsonl)
+
+**Görülen hatalar:**
+
+- **Mağaza özeti:** Haftalık satış 10 raporun hiçbirinde doğru değildi; 9'unda 0 yazdı. Olası neden, satış aracına yanlış bir tarih filtresi verip boş yanıt almasıdır: raporların çoğunda uydurma bir tarih var (kayıt araç parametrelerini tutmadığı için bu doğrulanmadı). Tarih isteğe bağlıdır; filtresiz çağrı doğru toplamı döndürür. Şema kontrolü bu hatayı yakalayamaz, çünkü 0 geçerli bir sayıdır. İnsan onayının gerekçesi budur.
+- **Bölge sevkiyatı:** Geciken sevkiyatlar doğru listelendi, ama zamanında teslim oranı 10 görevin 5'inde yanlış hesaplandı.
+
+**Not:** İlk deneme 1 görevden sonra durduruldu, çünkü modelin uzun düşünme kipi açık kalmıştı; ürün düğümü bunu kapatır. Koşu doğru ayarla baştan yapıldı, sonuçlara yalnız ikinci koşu girdi.
+
+**Yeniden koşma** (`services/mcpbase-service` içinde): `EMBASSY_EVAL_URL`, `EMBASSY_EVAL_MODEL`, `EMBASSY_EVAL_WMS_BIN`, `EMBASSY_EVAL_RETAIL_BIN`, `EMBASSY_EVAL_LOG` ve bulut için anahtarı taşıyan değişkenin adı `EMBASSY_EVAL_KEY_ENV` ile verilir. Komut: `go test ./embassy -run TestLive_ModelEvaluation -v -timeout 90m`

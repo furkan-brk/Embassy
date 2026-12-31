@@ -19,7 +19,11 @@ $models = $modelsRaw | ConvertFrom-Json
 $models.data | Format-Table id, parent, owned_by
 
 Write-Host "== [3/3] Testing internal /v1/chat/completions with model '$Model'" -ForegroundColor Cyan
-$payload = '{"model":"' + $Model + '","messages":[{"role":"user","content":"Reply with one word: ready"}],"max_tokens":16}'
-$respRaw = docker exec $ContainerName curl -sf -X POST http://127.0.0.1:11434/v1/chat/completions -H "Content-Type: application/json" -d $payload
-$resp = $respRaw | ConvertFrom-Json
-Write-Host "Assistant reply:" $resp.choices[0].message.content -ForegroundColor Green
+# Thinking off, as the node does; otherwise a thinking model returns empty content.
+# Through stdin: Windows PowerShell drops the quotes of a JSON argument.
+$payload = '{"model":"' + $Model + '","messages":[{"role":"user","content":"Reply with one word: ready"}],"reasoning_effort":"none","max_tokens":16}'
+$respRaw = $payload | docker exec -i $ContainerName curl -sf -X POST http://127.0.0.1:11434/v1/chat/completions -H "Content-Type:application/json" --data-binary '@-'
+if ($LASTEXITCODE -ne 0) { throw "FAIL: /v1/chat/completions did not answer (curl exit $LASTEXITCODE)" }
+$answer = ($respRaw | ConvertFrom-Json).choices[0].message.content
+if ($answer -notmatch 'ready') { throw "FAIL: the model did not answer 'ready': '$answer'" }
+Write-Host "Assistant reply: $answer" -ForegroundColor Green

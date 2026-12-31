@@ -109,6 +109,8 @@ docker build -t agenttale/go-builder:latest -f services/builders/go-builder.Dock
 bash dev/embassy/certs/gen.sh
 ```
 
+Windows PowerShell'de ikinci satır yerine `powershell -ExecutionPolicy Bypass -File dev/embassy/certs/gen.ps1` çalıştırın.
+
 **2. İki düğümlü demoyu başlatın**
 
 ```bash
@@ -118,12 +120,20 @@ docker compose -f dev/deployment/out-embassy/compose.generated.yaml --env-file d
 
 Panel API'si sağlayıcı düğümde `https://localhost:8443`, talep eden düğümde `https://localhost:8444` adresinde açılır.
 
+`docker ps` çıktısında `embassy_node_a` ve `embassy_node_b` için `healthy` yazmalıdır. Yerel modeller (yaklaşık 2 × 1 GB) ilk açılışta arka planda iner; düğümler bu sırada açılır, ajan ise indirme bitince çalışır. İlerleme: `docker logs -f agent_tale_local_ai`.
+
 **3. Paneli geliştirme kipinde açın**
 
 ```bash
 cd apps/embassy
 flutter run -d chrome --dart-define=EMBASSY_NODE_URL=https://localhost:8443
 ```
+
+Tarayıcı, geliştirme sertifikasını tanımadığı için panel önce "Düğüme ulaşılamadı" der. **Açılan aynı Chrome penceresinde** yeni sekmede `https://localhost:8443/api/v1/health` adresine gidin, *Gelişmiş* > *localhost sitesine ilerle* seçin, `"status":"ok"` yanıtını görün. Panel sekmesine dönüp **Yeniden Dene**'ye basın. `flutter run` her seferinde temiz bir Chrome profili açar, bu yüzden adım her çalıştırmada tekrarlanır.
+
+Yeni düğümde panel "Bu düğüm henüz hazır değil" der ve **Düğümü kur** düğmesini gösterir. Bu, iki düğümün çalıştığını ve panelin bağlandığını gösterir. Talep eden düğümü `https://localhost:8444/api/v1/health` adresinden aynı şekilde kontrol edin.
+
+Demoyu durdurmak için: `docker compose -f dev/deployment/out-embassy/compose.generated.yaml --env-file dev/embassy/example.env down` (veriler kalır).
 
 Paneli düğüm imajının içine koymak için `dev/builders/flutter` ve `dev/embassy/Dockerfile.node` kullanılır. Yerel zincir, üçüncü düğüm ve doğrulama adımları için [demo rehberine](dev/embassy/README.md) bakın.
 

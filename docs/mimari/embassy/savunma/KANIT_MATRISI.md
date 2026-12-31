@@ -74,7 +74,7 @@
 
 | ID | Özet | Kod / Mekanizma | Test / Günlük | Durum |
 |---|---|---|---|---|
-| NFR-U1 | An officer shall be able to decide on a pending report (approve or reject) with at most 3 user actions from the notification. | apps/embassy/ (3-action flow); no user study | flutter_embassy_test.log | Not measured (SC-10) |
+| NFR-U1 | An officer shall be able to decide on a pending report (approve or reject) with at most 3 user actions from the notification. | apps/embassy/ (approve 3 actions, reject 4); no user study | flutter_embassy_test.log | Not measured (SC-10) |
 | NFR-U2 | A new officer shall complete the propose-agreement wizard within 5 minutes without documentation after a 5-minute introduction. | apps/embassy/ (4-step wizard); no user study | flutter_embassy_test.log | Not measured (SC-10) |
 | NFR-U3 | The mean System Usability Scale score of the dashboard shall be at least 70. | apps/embassy/ (WCAG AA tests + responsive) | flutter_embassy_test.log | Automated UI checked; user study open |
 | NFR-U4 | Error messages shall state the cause and a next step (for example "RPC unreachable - check the URL in Settings") and shall never show stack  | services/mcpbase-service/, services/shared/, apps/embassy/ | go_*.log / flutter_embassy_test.log | Implemented & unit-tested |
@@ -169,8 +169,8 @@
 | SC-5 | 100% match; any modification is detected by the requester | Hashes equal in 20/20 flows, twice; contract & delivery tests | **Measured (31 Aralık 2026)** |
 | SC-6 | 100% of modifications detected; first broken index reported correctly | sc6_and_nfrp4.log: 150/150 (100%), exact idx, mean 10.56 ms | **Pass (measured, fc491a27)** |
 | SC-7 | 100% of defined transitions tested; 0 failing tests | hardhat_test.log & SC7_DURUM_GECIS_ESLEME.md: 204/204 | **Pass (measured, fc491a27)** |
-| SC-8 | 0 lost, 0 duplicated reports | Historical script 13/13; no raw replay log | **Historical / Pending re-run** |
-| SC-9 | Local model reaches at least 85% of the cloud model's factual agreement and at least 95% schema compliance after repair | Cloud adapter is future work | **Not measured** |
-| SC-10 | At most 3 actions per decision; mean SUS of at least 70 | 3 actions in UI; no participant study | **Not measured** |
+| SC-8 | 0 lost, 0 duplicated reports | 13/13 under four faults, 0 lost, 0 duplicated; 2 reports signed again (DENEY bölüm 4, logs/sc8_faults.jsonl) | **Measured (31 Aralık 2026, in-process nodes)** |
+| SC-9 | Local model reaches at least 85% of the cloud model's factual agreement and at least 95% schema compliance after repair | Local half only: `qwen3.5:9b` 30/30 schema-valid, mean factual score 0.88 (DENEY bölüm 5, logs/sc9_qwen35_9b.jsonl); no cloud run, so no ratio | **Partial (31 Aralık 2026, local model only)** |
+| SC-10 | At most 3 actions per decision; mean SUS of at least 70 | Shortest path in the panel, wallet window not counted: approve 3, reject 4; no participant study | **Not measured** |
 | SC-11 | Run at most 120 s (GPU) or 5 min (CPU); queue at most 2 s; confirmation at most 30 s (95th percentile) | 10k audit: 165.08 ms; rest unmeasured | **Partial / Not measured** |
 | SC-12 | Setup completed within 60 minutes | Compose fixed (NFR-K2); no external test | **Not measured** |
