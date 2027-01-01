@@ -16,6 +16,8 @@ class _ChatApi extends NodeApi {
     Map<String, String>? query,
     T Function(Object? json)? parse,
     Duration? timeout,
+    Future<void>? abort,
+    void Function(Map<String, dynamic> event)? onEvent,
   }) async {
     if (path == '/api/v1/assistant/chat') {
       turns.add(body! as Map);

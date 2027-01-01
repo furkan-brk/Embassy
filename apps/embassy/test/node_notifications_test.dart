@@ -25,6 +25,8 @@ class _Api extends NodeApi {
     Map<String, String>? query,
     T Function(Object? json)? parse,
     Duration? timeout,
+    Future<void>? abort,
+    void Function(Map<String, dynamic> event)? onEvent,
   }) async {
     calls.add('$method $path');
     if (down) return const NodeResult.fail(NodeError(status: 503));
