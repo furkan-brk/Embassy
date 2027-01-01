@@ -1,6 +1,7 @@
 // Outbox & Inbound report models, local ManualDispute EIP-712 verifier and
 // SSE matchers (F-UI-14, F-DLV-06..09, F-EXE-10, UC-15, UC-25).
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'node_approval_models.dart';
 import 'node_fed_models.dart';
@@ -196,6 +197,7 @@ class NodeInboundReport {
     this.loreStatus = '',
     this.summary = '',
     this.receivedAt,
+    this.officeViewer = false,
   });
 
   final String reportId;
@@ -214,6 +216,9 @@ class NodeInboundReport {
   final String loreStatus;
   final String summary;
   final DateTime? receivedAt;
+
+  /// The node can open this report in an Excel viewer.
+  final bool officeViewer;
 
   bool get isVerified => status == 'verified';
   bool get isVerifiedWithViolations => status == 'verified_with_violations';
@@ -270,6 +275,7 @@ class NodeInboundReport {
         loreStatus: loreStatus ?? this.loreStatus,
         summary: summary,
         receivedAt: receivedAt,
+        officeViewer: officeViewer,
       );
 
   factory NodeInboundReport.fromJson(Map<String, dynamic> j) =>
@@ -317,6 +323,7 @@ class NodeInboundReport {
             : _s(j, 'lore_status'),
         summary: _s(j, 'summary').isNotEmpty ? _s(j, 'summary') : _s(j, 'note'),
         receivedAt: _parseTimestamp(j['receivedAt'] ?? j['received_at']),
+        officeViewer: j['officeViewer'] == true,
       );
 }
 
@@ -549,3 +556,16 @@ bool isInboundEvent(NodeEvent e) =>
     e.type == 'inbound.disputed' ||
     e.auditEvent == 'REPORT_LORE_INDEXED' ||
     e.auditEvent == 'REPORT_LORE_REMOVED';
+
+/// The Excel copy of a report, made by the node for reading.
+class NodeExcelFile {
+  const NodeExcelFile(this.filename, this.bytes);
+  final String filename;
+  final Uint8List bytes;
+
+  static const mimeType =
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+  factory NodeExcelFile.fromJson(Map<String, dynamic> j) =>
+      NodeExcelFile(_s(j, 'filename'), base64Decode(_s(j, 'content')));
+}

@@ -19,6 +19,7 @@ import '../../../widget/node/common/node_pdf_download.dart';
 import '../../../widget/node/delivery/node_delivery_path.dart';
 import '../../../widget/node/delivery/node_delivery_widgets.dart';
 import '../../../widget/node/delivery/node_report_content_sheet.dart';
+import '../../../widget/node/delivery/node_report_excel.dart';
 import '../../../widget/node/shell/node_role_labels.dart';
 import '../../../widget/node/shell/node_scope.dart';
 
@@ -433,6 +434,12 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
           isLoading: _downloading?.pdf == false,
           onPressed: _downloading != null ? null : _download,
         ),
+        if (NodeReportExcel.supports(r.format))
+          NodeReportExcel(
+            reportId: r.reportId,
+            viewer: r.officeViewer,
+            inbound: true,
+          ),
       ],
       children: [
         if (_previewing)

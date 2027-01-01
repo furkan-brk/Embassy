@@ -37,6 +37,7 @@ type RouterConfig struct {
 	DungeonMaster        *embassydb.DungeonMaster // Dungeon Master conversations; nil = unavailable
 	EventsHandler        http.Handler             // Optional custom SSE handler (F-GW-05)
 	AdminMCPHandler      http.Handler             // Optional custom /admin/mcp handler (F-GW-09)
+	Office               *OfficeViewer            // Excel viewer; nil = download only
 }
 
 // DashboardRouter implements the Plan §6.1 REST facade over subsystem ports,
@@ -61,6 +62,7 @@ type DashboardRouter struct {
 	setupWizard       *SetupWizard
 	eventsHandler     http.Handler
 	adminMCP          http.Handler
+	office            *OfficeViewer
 	handler           http.Handler
 }
 
@@ -106,6 +108,7 @@ func NewDashboardRouter(cfg RouterConfig) *DashboardRouter {
 		setupWizard:   setupWiz,
 		eventsHandler: cfg.EventsHandler,
 		adminMCP:      cfg.AdminMCPHandler,
+		office:        cfg.Office,
 	}
 	if cfg.RequireLivePorts {
 		dr.livePorts = &cfg.Ports
@@ -171,6 +174,14 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	if id, ok := extractSingleParam("/office/{ticket}", cleanPath); ok && method == http.MethodGet {
+		dr.office.serve(w, r, id, false)
+		return
+	}
+	if id, ok := extractSingleParam("/office/{ticket}/file", cleanPath); ok && method == http.MethodGet {
+		dr.office.serve(w, r, id, true)
+		return
+	}
 	if cleanPath == chatPath && method == http.MethodPost {
 		dr.chat(w, r)
 		return
@@ -214,6 +225,7 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 		dr.routeTools(w, r, cleanPath, method, actor) ||
 		dr.routeAgreements(w, r, cleanPath, method, actor) ||
 		dr.routeExecution(w, r, cleanPath, method, actor) ||
+		dr.routeWorkbook(w, r, cleanPath, method, actor) ||
 		dr.routeDelivery(w, r, cleanPath, method, actor) ||
 		dr.routeFederation(w, r, cleanPath, method, actor) ||
 		dr.routeAudit(w, r, cleanPath, method, actor) {

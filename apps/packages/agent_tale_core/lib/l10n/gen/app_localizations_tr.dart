@@ -11315,6 +11315,139 @@ class AppLocalizationsTr extends AppLocalizations {
       'Şema veya örnek geçerli bir JSON belgesi değil.';
 
   @override
+  String get embassyTplFromFile => 'CSV veya Excel\'den doldur';
+
+  @override
+  String get embassyTplFromFileHint =>
+      'Yalnız kolonlar okunur, satırlar saklanmaz.';
+
+  @override
+  String get embassyTplFileTooLarge =>
+      'Dosya 5 MB\'tan büyük. Birkaç örnek satır yeterli.';
+
+  @override
+  String embassyTplFileRead(String file, int columns, int rows) {
+    return '$file: $rows satırdan $columns kolon okundu';
+  }
+
+  @override
+  String get embassyTplSheet => 'Sayfa';
+
+  @override
+  String get embassyTplHeaderRow => 'Başlık satırı';
+
+  @override
+  String get embassyTplColumns => 'Kolonlar';
+
+  @override
+  String get embassyTplColumnName => 'Kolon adı';
+
+  @override
+  String get embassyTplEditAsText => 'Metin olarak düzenle';
+
+  @override
+  String get embassyTplEditAsList => 'Liste olarak düzenle';
+
+  @override
+  String get embassyTplDuplicateColumn =>
+      'İki kolonun adı aynı. Her kolona ayrı bir ad verin.';
+
+  @override
+  String get embassyTplAddColumn => 'Kolon ekle';
+
+  @override
+  String get embassyTplRemoveColumn => 'Kolonu kaldır';
+
+  @override
+  String get embassyTplRequired => 'Zorunlu';
+
+  @override
+  String get embassyTplTypeText => 'Metin';
+
+  @override
+  String get embassyTplTypeInt => 'Tam sayı';
+
+  @override
+  String get embassyTplTypeNumber => 'Sayı (1.5)';
+
+  @override
+  String get embassyTplTypeDecimal => 'Sayı (1,5)';
+
+  @override
+  String get embassyTplTypeDate => 'Tarih (YYYY-AA-GG)';
+
+  @override
+  String get embassyTplTypeBool => 'Doğru/yanlış (true/false)';
+
+  @override
+  String embassyTplSample(String value) {
+    return 'Örnek: $value';
+  }
+
+  @override
+  String embassyTplSeparators(String delimiter, String decimal) {
+    return 'Ayırıcı: $delimiter   Ondalık işareti: $decimal';
+  }
+
+  @override
+  String get embassyTplTab => 'sekme';
+
+  @override
+  String get embassyTplNoteCode =>
+      'Başında sıfır olan ya da çok uzun sayılar var, kod olabilir. Metin seçildi.';
+
+  @override
+  String get embassyTplNoteDateFormat =>
+      'Raporda tarihler YYYY-AA-GG biçiminde yazılacak.';
+
+  @override
+  String get embassyTplNoteDateTime =>
+      'Tarihlerde saat de var, bu yüzden metin seçildi.';
+
+  @override
+  String get embassyTplNoteBoolWords =>
+      'Raporda evet/hayır yerine true/false yazılacak.';
+
+  @override
+  String get embassyTplNoteEmpty =>
+      'Bu kolon bütün satırlarda boş. Türünü kontrol edin.';
+
+  @override
+  String get embassyTplNoteMixed =>
+      'Farklı türde değerler var, bu yüzden metin seçildi.';
+
+  @override
+  String get embassyTplNoteAmbiguous =>
+      '1.234 veya 1,234 gibi değerler iki türlü okunabilir. Türünü kontrol edin.';
+
+  @override
+  String get embassyTplNoteUnnamed =>
+      'Başlık hücresi boştu. Kolona bir ad verin.';
+
+  @override
+  String get embassyTplNoteDuplicate =>
+      'Aynı ad daha önce kullanıldığı için sonuna numara eklendi.';
+
+  @override
+  String get embassyTplNotePersonal =>
+      'Değerler kişisel veriye benziyor. Karşı tarafa gerekmiyorsa kolonu kaldırın.';
+
+  @override
+  String get embassyTplNoteTotalRow =>
+      'Sondaki toplam veya açıklama satırları hesaba katılmadı.';
+
+  @override
+  String get embassyTplNoteNoRows =>
+      'Başlığın altında satır yok. Türleri kontrol edin.';
+
+  @override
+  String get embassyTplNoteHeader =>
+      'Başlık satırı kesin olarak bulunamadı. Kontrol edin.';
+
+  @override
+  String get embassyTplNoteTwoHeader => 'İki satırlı başlık birleştirildi.';
+
+  @override
   String get embassyRunStateRunning => 'Çalışıyor';
 
   @override
@@ -12035,6 +12168,16 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get embassyInbDownloadSection => 'Doğrulanmış rapor indirme';
+
+  @override
+  String get embassyExcelOpen => 'Excel\'de aç';
+
+  @override
+  String get embassyExcelDownload => 'Excel indir';
+
+  @override
+  String get embassyExcelOpenFailed =>
+      'Excel görünümü açılamadı. Tarayıcınız yeni sekmeyi engellemiş olabilir.';
 
   @override
   String get embassyInbDownloadCta => 'Raporu indir';

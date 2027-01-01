@@ -567,6 +567,16 @@ paths:
       summary: Save a draft, preview the next version hash, archive or restore
       responses:
         "200": {description: Updated workspace or validated preview}
+  /api/v1/templates/from-file:
+    post:
+      operationId: template_from_file
+      summary: Propose a template from an example CSV or XLSX file (Officer only)
+      description: |
+        Body: filename, content (base64, up to 5 MiB), optional sheet and headerRow.
+        Answers with columns, types and notes. The file is not stored and nothing is saved.
+      responses:
+        "200": {description: Draft template}
+        "400": {description: "File refused; detail_code names the reason (file_*)"}
   /api/v1/templates:
     get:
       operationId: templates_list
@@ -811,6 +821,34 @@ paths:
       responses:
         "200":
           description: ReportReviewDTO
+  /api/v1/approvals/{reportId}/xlsx:
+    get:
+      operationId: approvals_xlsx
+      summary: Excel copy of a report for reading (Officer only)
+      parameters:
+        - name: reportId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 'The workbook as {filename, content}, content in base64'
+  /api/v1/approvals/{reportId}/xlsx/view:
+    post:
+      operationId: approvals_xlsx_view
+      summary: Open the Excel copy of a report in ONLYOFFICE, read-only (Officer only)
+      parameters:
+        - name: reportId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 'The path of the viewer page as {url}'
+        "503":
+          description: No ONLYOFFICE server is configured on this node
   /api/v1/approvals/{reportId}/decision:
     post:
       operationId: approvals_decide
@@ -905,6 +943,66 @@ paths:
           description: Verified report download
         "409":
           description: The report is outside the verified state, including verified_with_violations
+  /api/v1/inbound/{id}/xlsx:
+    get:
+      operationId: inbound_xlsx
+      summary: Excel copy of a verified inbound report (Requester Officer only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 'The workbook as {filename, content}, content in base64'
+  /api/v1/inbound/{id}/xlsx/view:
+    post:
+      operationId: inbound_xlsx_view
+      summary: Open the Excel copy of a verified inbound report in ONLYOFFICE, read-only (Requester Officer only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 'The path of the viewer page as {url}'
+        "503":
+          description: No ONLYOFFICE server is configured on this node
+  /office/{ticket}:
+    get:
+      operationId: office_page
+      summary: Viewer page of one Excel copy; the ticket lasts five minutes
+      security: []
+      parameters:
+        - name: ticket
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: HTML page
+        "410":
+          description: The ticket has expired
+  /office/{ticket}/file:
+    get:
+      operationId: office_file
+      summary: The Excel file behind a ticket, read by the ONLYOFFICE server
+      security: []
+      parameters:
+        - name: ticket
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: xlsx file
+        "404":
+          description: The ticket has expired
   /api/v1/inbound/{id}/dispute:
     post:
       operationId: inbound_dispute

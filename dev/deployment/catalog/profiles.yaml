@@ -38,6 +38,7 @@ profiles:
       - embassy-node-b
       - embassy-db-b
       - embassy-tunnel-b
+      - embassy-office-b
 
   # A second requester (Ege Market) with no model and no tools. It has its own
   # project, database, tunnel and peer port, so it can share host A with node A.

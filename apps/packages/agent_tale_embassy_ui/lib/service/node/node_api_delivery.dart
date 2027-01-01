@@ -54,6 +54,33 @@ extension NodeDeliveryApi on NodeApi {
         parse: (j) => NodeInboundDownload.fromJson(NodeApi.map(j)),
       );
 
+  static String _excel(String id, bool inbound) =>
+      '/api/v1/${inbound ? 'inbound' : 'approvals'}'
+      '/${Uri.encodeComponent(id)}/xlsx';
+
+  /// The Excel copy of a report (Officer only).
+  Future<NodeResult<NodeExcelFile>> reportExcel(
+    String reportId, {
+    bool inbound = false,
+  }) =>
+      send(
+        'GET',
+        _excel(reportId, inbound),
+        parse: (j) => NodeExcelFile.fromJson(NodeApi.map(j)),
+      );
+
+  /// The path of a page that shows the Excel copy for a few minutes.
+  Future<NodeResult<String>> openReportExcel(
+    String reportId, {
+    bool inbound = false,
+  }) =>
+      send(
+        'POST',
+        '${_excel(reportId, inbound)}/view',
+        body: const <String, dynamic>{},
+        parse: (j) => '${NodeApi.map(j)['url'] ?? ''}',
+      );
+
   /// Two-step manual dispute for an inbound report (`F-DLV-09`).
   /// Without [signature], returns the `ManualDispute` EIP-712 challenge (or a
   /// direct result in mock mode); with [signature] & [deadline], submits it.

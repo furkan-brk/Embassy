@@ -101,6 +101,7 @@ class NodeRun {
     this.decisionBy = '',
     this.anchorTx = '',
     this.voidReason = '',
+    this.officeViewer = false,
   });
   final String id;
 
@@ -134,6 +135,9 @@ class NodeRun {
   final String decisionBy;
   final String anchorTx;
   final String voidReason;
+
+  /// The node can open this report in an Excel viewer.
+  final bool officeViewer;
 
   bool get failed => state == 'failed' || state == 'dead';
   bool get running => state == 'running';
@@ -191,6 +195,7 @@ class NodeRun {
         decisionBy: _s(j, 'decisionBy'),
         anchorTx: _s(j, 'anchorTx'),
         voidReason: _s(j, 'voidReason'),
+        officeViewer: j['officeViewer'] == true,
       );
 }
 

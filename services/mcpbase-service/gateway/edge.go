@@ -117,9 +117,11 @@ func NormalizeOrigins(raw string) []string {
 // as multipart or base64 JSON, plus envelope.
 const MaxSpecUploadBytes int64 = 15 << 20
 
-// SpecUploadRoutes are the routes that carry a whole OpenAPI spec.
+// SpecUploadRoutes are the routes that carry a whole OpenAPI spec or an
+// example spreadsheet.
 var SpecUploadRoutes = map[string]int64{
 	"POST /api/v1/mcp/services/import": MaxSpecUploadBytes,
+	"POST " + templateFileRoute:        MaxTemplateFileBody,
 }
 
 // EdgeReverseProxy wraps an http.Handler with the F-GW-01 outer defense layer:

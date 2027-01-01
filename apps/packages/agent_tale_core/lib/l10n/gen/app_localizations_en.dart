@@ -11417,6 +11417,138 @@ class AppLocalizationsEn extends AppLocalizations {
   String get embassyTplBadJson => 'The schema or example is not valid JSON.';
 
   @override
+  String get embassyTplFromFile => 'Fill from CSV or Excel';
+
+  @override
+  String get embassyTplFromFileHint =>
+      'Only the columns are read; the rows are not stored.';
+
+  @override
+  String get embassyTplFileTooLarge =>
+      'The file is larger than 5 MB. A few example rows are enough.';
+
+  @override
+  String embassyTplFileRead(String file, int columns, int rows) {
+    return '$file: $columns columns read from $rows rows';
+  }
+
+  @override
+  String get embassyTplSheet => 'Sheet';
+
+  @override
+  String get embassyTplHeaderRow => 'Header row';
+
+  @override
+  String get embassyTplColumns => 'Columns';
+
+  @override
+  String get embassyTplColumnName => 'Column name';
+
+  @override
+  String get embassyTplEditAsText => 'Edit as text';
+
+  @override
+  String get embassyTplEditAsList => 'Edit as list';
+
+  @override
+  String get embassyTplDuplicateColumn =>
+      'Two columns have the same name. Give each its own.';
+
+  @override
+  String get embassyTplAddColumn => 'Add column';
+
+  @override
+  String get embassyTplRemoveColumn => 'Remove column';
+
+  @override
+  String get embassyTplRequired => 'Required';
+
+  @override
+  String get embassyTplTypeText => 'Text';
+
+  @override
+  String get embassyTplTypeInt => 'Whole number';
+
+  @override
+  String get embassyTplTypeNumber => 'Number (1.5)';
+
+  @override
+  String get embassyTplTypeDecimal => 'Number (1,5)';
+
+  @override
+  String get embassyTplTypeDate => 'Date (YYYY-MM-DD)';
+
+  @override
+  String get embassyTplTypeBool => 'True or false';
+
+  @override
+  String embassyTplSample(String value) {
+    return 'Example: $value';
+  }
+
+  @override
+  String embassyTplSeparators(String delimiter, String decimal) {
+    return 'Delimiter: $delimiter   Decimal separator: $decimal';
+  }
+
+  @override
+  String get embassyTplTab => 'tab';
+
+  @override
+  String get embassyTplNoteCode =>
+      'Digits with a leading zero or too many digits; kept as text.';
+
+  @override
+  String get embassyTplNoteDateFormat =>
+      'The report will write these dates as YYYY-MM-DD.';
+
+  @override
+  String get embassyTplNoteDateTime =>
+      'Dates carry a time, so text was chosen.';
+
+  @override
+  String get embassyTplNoteBoolWords =>
+      'The report will write true or false instead of yes or no.';
+
+  @override
+  String get embassyTplNoteEmpty => 'No row has a value here. Check the type.';
+
+  @override
+  String get embassyTplNoteMixed =>
+      'The values are of different kinds, so text was chosen.';
+
+  @override
+  String get embassyTplNoteAmbiguous =>
+      'A value like 1.234 or 1,234 can be read two ways. Check the type.';
+
+  @override
+  String get embassyTplNoteUnnamed =>
+      'The header cell was empty. Give the column a name.';
+
+  @override
+  String get embassyTplNoteDuplicate =>
+      'The same name was used before, so a number was added.';
+
+  @override
+  String get embassyTplNotePersonal =>
+      'The values look like personal data. Remove the column if the partner does not need it.';
+
+  @override
+  String get embassyTplNoteTotalRow =>
+      'Total or remark rows at the end were left out.';
+
+  @override
+  String get embassyTplNoteNoRows =>
+      'There are no rows under the header. Check the types.';
+
+  @override
+  String get embassyTplNoteHeader =>
+      'The header row could not be told for certain. Check it.';
+
+  @override
+  String get embassyTplNoteTwoHeader => 'Two header rows were joined.';
+
+  @override
   String get embassyRunStateRunning => 'Running';
 
   @override
@@ -12129,6 +12261,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get embassyInbDownloadSection => 'Verified report download';
+
+  @override
+  String get embassyExcelOpen => 'Open in Excel';
+
+  @override
+  String get embassyExcelDownload => 'Download Excel';
+
+  @override
+  String get embassyExcelOpenFailed =>
+      'The Excel view could not be opened. Your browser may have blocked the new tab.';
 
   @override
   String get embassyInbDownloadCta => 'Download report';

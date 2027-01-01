@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="{{if .Turkish}}tr{{else}}en{{end}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{if .Name}}{{.Name}}{{else}}Embassy{{end}}</title>
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; flex-direction: column; font: 15px/1.5 system-ui, sans-serif; color: #1b2430; background: #fff; }
+  header { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px; border-bottom: 1px solid #d9dde3; }
+  h1 { flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  header a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; color: inherit; }
+  a:focus-visible { outline: 2px solid #2f5bd0; outline-offset: 2px; }
+  .hint { color: #566170; font-size: 13px; white-space: nowrap; }
+  main { flex: 1; min-height: 0; }
+  main p { max-width: 36em; margin: 0; padding: 32px 16px; }
+  @media (max-width: 600px) { .hint { display: none; } }
+</style>
+</head>
+<body>
+<header>
+  <a id="back" href="/">{{if .Turkish}}Geri{{else}}Back{{end}}</a>
+  <h1>{{.Name}}</h1>
+  {{if .Config}}
+  <span class="hint">{{if .Turkish}}Salt okunur kopya{{else}}Read-only copy{{end}}</span>
+  <a href="{{.File}}">{{if .Turkish}}Excel indir{{else}}Download Excel{{end}}</a>
+  {{end}}
+</header>
+<main>
+  {{if .Config}}<div id="viewer"></div>
+  <p id="failed" hidden>{{if .Turkish}}Excel görüntüleyici açılamadı. Dosyayı yukarıdan indirebilirsiniz.{{else}}The Excel viewer could not be opened. You can download the file above.{{end}}</p>
+  {{else}}<p>{{if .Turkish}}Bu bağlantının süresi doldu. Raporu panelden yeniden açın.{{else}}This link has expired. Open the report again from the panel.{{end}}</p>{{end}}
+</main>
+<script nonce="{{.Nonce}}">
+  // The panel opened this page in its own tab, so going back is closing it.
+  document.getElementById('back').addEventListener('click', function (e) {
+    if (history.length === 1) { e.preventDefault(); window.close(); }
+  });
+</script>
+{{if .Config}}
+<script nonce="{{.Nonce}}" src="{{.Script}}"></script>
+<script nonce="{{.Nonce}}">
+  (function () {
+    function failed() {
+      document.getElementById('failed').hidden = false;
+    }
+    if (!window.DocsAPI) { failed(); return; }
+    var config = {{.Config}};
+    new DocsAPI.DocEditor('viewer', config);
+  })();
+</script>
+{{end}}
+</body>
+</html>

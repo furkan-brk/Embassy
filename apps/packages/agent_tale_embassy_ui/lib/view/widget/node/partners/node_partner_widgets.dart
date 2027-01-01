@@ -2,6 +2,7 @@
 // (F-UI-07, F-UI-08): pairing with a Registry node, confirming or revoking
 // a pairing, and editing report template versions.
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +19,7 @@ import '../shell/node_role_labels.dart';
 import '../shell/node_scope.dart';
 import 'node_partner_dialogs.dart';
 
+part 'node_template_columns.dart';
 part 'node_template_diff.dart';
 part 'node_template_editor.dart';
 part 'node_template_examples.dart';

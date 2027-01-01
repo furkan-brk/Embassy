@@ -10,6 +10,8 @@ Embassy düğümünün HTTP kapısı. Web panelinin konuştuğu her adres burada
 | Uçlar, konuya göre | `routes_setup.go`, `routes_node.go`, `routes_tools.go`, `routes_agreements.go`, `routes_execution.go`, `routes_delivery.go`, `routes_federation.go`, `routes_audit.go` |
 | İş koduna bağlanan arayüzler | `ports.go`, `embassy_ports.go`, `embassy_exec_ports.go` |
 | Cüzdanla giriş ve oturum | `auth.go` |
+| CSV veya Excel'den şablon taslağı | `template_file.go` |
+| Raporun Excel hali ve ONLYOFFICE sayfası | `office.go`, `office.html` |
 | Roller ve izin tablosu, zincirdeki yetkililer | `rbac.go`, `chainroles.go` |
 | Lisansın kapsadığı modüller | `module_rights.go` |
 | İlk kurulum sihirbazı | `setup.go`, `setup_http.go`, `setup_store.go`, `setup_typed_data.go` |

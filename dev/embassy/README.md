@@ -49,6 +49,16 @@ Demo, katalogdan üretilen `embassy-two-node` profiliyle kalkar (`dev/deployment
 6. Panelden kasayı kurun, anahtarları oluşturun ve düğümü bir kez yeniden başlatın; eş bağlantısı ancak bundan sonra açılır.
 7. İlk yeniden başlatmadan sonra düğüm, zinciri `EMBASSY_LISTENER_START_BLOCK` değerinden bugüne 100 blokluk adımlarla okur. Genel RPC adresleri IP başına sınır koyduğu için aynı sunucudaki diğer düğüm de RPC'ye ulaşamayabilir. `/health` içindeki `rpc` ve `listener_lag` alanlarını her düğümde izleyin; gerekirse yeni düğümü durdurun.
 
+### Excel görüntüleyici (node-b)
+
+Raporların Excel dosyası her düğümde indirilebilir. **Excel'de aç** düğmesi için B'de ONLYOFFICE çalışmalıdır; boşta yaklaşık 1 GB bellek kullanır.
+
+1. Env dosyasında `EMBASSY_B_OFFICE_URL` (ör. `https://office-b.agenttale.com.tr`) ve `EMBASSY_B_OFFICE_JWT_SECRET` (`openssl rand -hex 32`) değerlerini doldurun.
+2. Tünel ayarına `cloudflared/node-b.example.yml` içindeki `office-b` satırını ekleyin ve DNS kaydını açın.
+3. Compose'u `--profile office` ile çalıştırın. Düğüm yeniden başlar, kasayı panelden açın.
+
+Kapatmak için `EMBASSY_B_OFFICE_URL` değerini boşaltın; panel yalnız indirmeyi gösterir.
+
 ### Çalıştırmalar ekranını doğrulama
 
 Operatör oturumunda `GET /api/v1/runs` ve `GET /api/v1/assignments` iki

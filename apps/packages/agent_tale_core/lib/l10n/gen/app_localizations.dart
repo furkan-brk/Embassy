@@ -19872,6 +19872,228 @@ abstract class AppLocalizations {
   /// **'The schema or example is not valid JSON.'**
   String get embassyTplBadJson;
 
+  /// No description provided for @embassyTplFromFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill from CSV or Excel'**
+  String get embassyTplFromFile;
+
+  /// No description provided for @embassyTplFromFileHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the columns are read; the rows are not stored.'**
+  String get embassyTplFromFileHint;
+
+  /// No description provided for @embassyTplFileTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is larger than 5 MB. A few example rows are enough.'**
+  String get embassyTplFileTooLarge;
+
+  /// No description provided for @embassyTplFileRead.
+  ///
+  /// In en, this message translates to:
+  /// **'{file}: {columns} columns read from {rows} rows'**
+  String embassyTplFileRead(String file, int columns, int rows);
+
+  /// No description provided for @embassyTplSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Sheet'**
+  String get embassyTplSheet;
+
+  /// No description provided for @embassyTplHeaderRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Header row'**
+  String get embassyTplHeaderRow;
+
+  /// No description provided for @embassyTplColumns.
+  ///
+  /// In en, this message translates to:
+  /// **'Columns'**
+  String get embassyTplColumns;
+
+  /// No description provided for @embassyTplColumnName.
+  ///
+  /// In en, this message translates to:
+  /// **'Column name'**
+  String get embassyTplColumnName;
+
+  /// No description provided for @embassyTplEditAsText.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit as text'**
+  String get embassyTplEditAsText;
+
+  /// No description provided for @embassyTplEditAsList.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit as list'**
+  String get embassyTplEditAsList;
+
+  /// No description provided for @embassyTplDuplicateColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Two columns have the same name. Give each its own.'**
+  String get embassyTplDuplicateColumn;
+
+  /// No description provided for @embassyTplAddColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Add column'**
+  String get embassyTplAddColumn;
+
+  /// No description provided for @embassyTplRemoveColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove column'**
+  String get embassyTplRemoveColumn;
+
+  /// No description provided for @embassyTplRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Required'**
+  String get embassyTplRequired;
+
+  /// No description provided for @embassyTplTypeText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get embassyTplTypeText;
+
+  /// No description provided for @embassyTplTypeInt.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole number'**
+  String get embassyTplTypeInt;
+
+  /// No description provided for @embassyTplTypeNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Number (1.5)'**
+  String get embassyTplTypeNumber;
+
+  /// No description provided for @embassyTplTypeDecimal.
+  ///
+  /// In en, this message translates to:
+  /// **'Number (1,5)'**
+  String get embassyTplTypeDecimal;
+
+  /// No description provided for @embassyTplTypeDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date (YYYY-MM-DD)'**
+  String get embassyTplTypeDate;
+
+  /// No description provided for @embassyTplTypeBool.
+  ///
+  /// In en, this message translates to:
+  /// **'True or false'**
+  String get embassyTplTypeBool;
+
+  /// No description provided for @embassyTplSample.
+  ///
+  /// In en, this message translates to:
+  /// **'Example: {value}'**
+  String embassyTplSample(String value);
+
+  /// No description provided for @embassyTplSeparators.
+  ///
+  /// In en, this message translates to:
+  /// **'Delimiter: {delimiter}   Decimal separator: {decimal}'**
+  String embassyTplSeparators(String delimiter, String decimal);
+
+  /// No description provided for @embassyTplTab.
+  ///
+  /// In en, this message translates to:
+  /// **'tab'**
+  String get embassyTplTab;
+
+  /// No description provided for @embassyTplNoteCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Digits with a leading zero or too many digits; kept as text.'**
+  String get embassyTplNoteCode;
+
+  /// No description provided for @embassyTplNoteDateFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'The report will write these dates as YYYY-MM-DD.'**
+  String get embassyTplNoteDateFormat;
+
+  /// No description provided for @embassyTplNoteDateTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Dates carry a time, so text was chosen.'**
+  String get embassyTplNoteDateTime;
+
+  /// No description provided for @embassyTplNoteBoolWords.
+  ///
+  /// In en, this message translates to:
+  /// **'The report will write true or false instead of yes or no.'**
+  String get embassyTplNoteBoolWords;
+
+  /// No description provided for @embassyTplNoteEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No row has a value here. Check the type.'**
+  String get embassyTplNoteEmpty;
+
+  /// No description provided for @embassyTplNoteMixed.
+  ///
+  /// In en, this message translates to:
+  /// **'The values are of different kinds, so text was chosen.'**
+  String get embassyTplNoteMixed;
+
+  /// No description provided for @embassyTplNoteAmbiguous.
+  ///
+  /// In en, this message translates to:
+  /// **'A value like 1.234 or 1,234 can be read two ways. Check the type.'**
+  String get embassyTplNoteAmbiguous;
+
+  /// No description provided for @embassyTplNoteUnnamed.
+  ///
+  /// In en, this message translates to:
+  /// **'The header cell was empty. Give the column a name.'**
+  String get embassyTplNoteUnnamed;
+
+  /// No description provided for @embassyTplNoteDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'The same name was used before, so a number was added.'**
+  String get embassyTplNoteDuplicate;
+
+  /// No description provided for @embassyTplNotePersonal.
+  ///
+  /// In en, this message translates to:
+  /// **'The values look like personal data. Remove the column if the partner does not need it.'**
+  String get embassyTplNotePersonal;
+
+  /// No description provided for @embassyTplNoteTotalRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Total or remark rows at the end were left out.'**
+  String get embassyTplNoteTotalRow;
+
+  /// No description provided for @embassyTplNoteNoRows.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no rows under the header. Check the types.'**
+  String get embassyTplNoteNoRows;
+
+  /// No description provided for @embassyTplNoteHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'The header row could not be told for certain. Check it.'**
+  String get embassyTplNoteHeader;
+
+  /// No description provided for @embassyTplNoteTwoHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Two header rows were joined.'**
+  String get embassyTplNoteTwoHeader;
+
   /// No description provided for @embassyRunStateRunning.
   ///
   /// In en, this message translates to:
@@ -21134,6 +21356,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Verified report download'**
   String get embassyInbDownloadSection;
+
+  /// No description provided for @embassyExcelOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in Excel'**
+  String get embassyExcelOpen;
+
+  /// No description provided for @embassyExcelDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download Excel'**
+  String get embassyExcelDownload;
+
+  /// No description provided for @embassyExcelOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The Excel view could not be opened. Your browser may have blocked the new tab.'**
+  String get embassyExcelOpenFailed;
 
   /// No description provided for @embassyInbDownloadCta.
   ///

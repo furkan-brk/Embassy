@@ -1,5 +1,8 @@
 // Node federation calls (F-UI-07..11): peers and the Registry directory,
 // report templates, agreements and the Officer's signed decisions.
+import 'dart:convert';
+import 'dart:typed_data';
+
 import '../../model/node/node_fed_models.dart';
 import '../../model/node/node_models.dart';
 import 'node_api.dart';
@@ -68,6 +71,27 @@ extension NodeFedApi on NodeApi {
         parse: (j) => [
           for (final t in NodeApi.list(j, 'versions')) NodeTemplate.fromJson(t),
         ],
+      );
+
+  /// Columns and types read from an example CSV or XLSX file. The node keeps
+  /// neither the file nor the draft.
+  Future<NodeResult<NodeTemplateDraft>> templateFromFile(
+    String filename,
+    Uint8List bytes, {
+    String sheet = '',
+    int headerRow = 0,
+  }) =>
+      send(
+        'POST',
+        '/api/v1/templates/from-file',
+        body: {
+          'filename': filename,
+          'content': base64Encode(bytes),
+          if (sheet.isNotEmpty) 'sheet': sheet,
+          if (headerRow > 0) 'headerRow': headerRow,
+        },
+        timeout: const Duration(seconds: 60),
+        parse: (j) => NodeTemplateDraft.fromJson(NodeApi.map(j)),
       );
 
   /// A new template, or a new version when [definition]'s templateId exists.

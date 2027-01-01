@@ -417,7 +417,7 @@ func (m *MockPorts) ListApprovals(_ context.Context) (map[string]any, error) {
 }
 
 func (m *MockPorts) GetApproval(_ context.Context, reportID string) (map[string]any, error) {
-	return map[string]any{"reportId": reportID, "status": "PendingApproval"}, nil
+	return map[string]any{"reportId": reportID, "status": "PendingApproval", "format": "json", "summary": "{}"}, nil
 }
 
 func (m *MockPorts) SubmitApprovalDecision(_ context.Context, actor, reportID string, req map[string]any) (map[string]any, error) {
