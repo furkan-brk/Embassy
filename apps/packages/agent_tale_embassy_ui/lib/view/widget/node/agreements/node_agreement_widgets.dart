@@ -1350,6 +1350,86 @@ String nodeDecisionLabel(BuildContext context, String decision) {
   };
 }
 
+/// Asks why [agreement] is withdrawn, before anything is sent. Returns the
+/// reason (may be empty), or null when cancelled.
+Future<String?> askNodeWithdrawReason(
+  BuildContext context,
+  NodeAgreement agreement,
+) {
+  final names = NodeNames.of(context);
+  final subject = [
+    nodeAgreementReportName(
+      agreement,
+      agreement.template ?? nodeResolveTemplate(agreement, names.templates),
+    ),
+    names.peer(
+      agreement.counterparty,
+      fallbackName: agreement.counterpartyName,
+    ),
+  ].join(' · ');
+  return showAppDialog<String>(
+    context: context,
+    builder: (_) => _WithdrawReasonDialog(subject: subject),
+  );
+}
+
+class _WithdrawReasonDialog extends StatefulWidget {
+  const _WithdrawReasonDialog({required this.subject});
+
+  /// Report and counterparty.
+  final String subject;
+
+  @override
+  State<_WithdrawReasonDialog> createState() => _WithdrawReasonDialogState();
+}
+
+class _WithdrawReasonDialogState extends State<_WithdrawReasonDialog> {
+  final _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return AppDialog(
+      title: l.embassyAgrWithdraw,
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(widget.subject),
+            const Gap(AppSpacing.x16),
+            AppTextField(
+              controller: _reason,
+              label: l.embassyAgrReason,
+              autofocus: true,
+              maxLines: 3,
+              minLines: 3,
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        DialogAction(
+          label: l.commonCancel,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        DialogAction(
+          label: l.embassyAgrWithdraw,
+          isPrimary: true,
+          isDestructive: true,
+          onPressed: () => Navigator.of(context).pop(_reason.text.trim()),
+        ),
+      ],
+    );
+  }
+}
+
 /// The two-step Officer decision: ask the node for the AgreementDecision,
 /// check it names this agreement and these terms, let the wallet sign it
 /// in the review sheet, send the signature. Returns the updated agreement,
