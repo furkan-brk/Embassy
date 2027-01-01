@@ -1,6 +1,9 @@
 // Right-side slide-over notifications panel. Wired to the real notification
-// inbox (GET /user/notifications/inbox + per-item read + mark-all-read);
+// inbox (GET /user/notifications/inbox + per-item read and clear, for all too);
 // signed-out visitors see a connect prompt instead of a fake list.
+
+import 'dart:async';
+import 'dart:math';
 
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
@@ -197,7 +200,14 @@ class _NotificationsOverlay extends StatefulWidget {
 
 class _NotificationsOverlayState extends State<_NotificationsOverlay>
     with SingleTickerProviderStateMixin {
-  List<NotificationItem>? _items; // null = loading
+  List<NotificationItem>? _loaded; // null = loading
+  // Cleared rows stay hidden here while the server is asked, so a reload in
+  // between does not bring them back. A refusal takes them out again.
+  final Set<int> _cleared = {};
+
+  List<NotificationItem>? get _items => _cleared.isEmpty
+      ? _loaded
+      : _loaded?.where((n) => !_cleared.contains(n.id)).toList();
   bool _failed = false;
 
   // "Approve from the panel" (Settings); null until the prefs are read.
@@ -230,15 +240,18 @@ class _NotificationsOverlayState extends State<_NotificationsOverlay>
     final locale = Localizations.localeOf(context);
     if (_locale == locale) return;
     _locale = locale;
-    if (_authed) _load();
+    if (_authed) {
+      _load();
+      widget.source.push.load();
+    }
   }
 
   /// Live SSE events while the panel is open: a new row goes on top, a read
   /// elsewhere (another tab) clears its unread mark, a resync reloads.
   void _onLive(NotificationLiveEvent event) {
-    final items = _items;
+    final items = _loaded;
     if (!mounted || items == null) return;
-    setState(() => _items = applyLiveNotificationEvent(items, event));
+    setState(() => _loaded = applyLiveNotificationEvent(items, event));
     if (event is NotificationStreamReconnected && _authed) _load();
   }
 
@@ -267,9 +280,9 @@ class _NotificationsOverlayState extends State<_NotificationsOverlay>
     if (!mounted || generation != _loadGeneration) return;
     setState(() {
       // A failed reload keeps the rows already on screen.
-      _failed = inbox == null && _items == null;
+      _failed = inbox == null && _loaded == null;
       if (inbox == null) return;
-      _items = inbox.items;
+      _loaded = inbox.items;
       _panelActions = inbox.panelActions;
     });
   }
@@ -336,6 +349,37 @@ class _NotificationsOverlayState extends State<_NotificationsOverlay>
     }
   }
 
+  /// Clears [rows] at once; they come back if the server refuses. Clearing an
+  /// approval only hides it: the request itself stays open.
+  Future<void> _clear(
+    List<NotificationItem> rows,
+    Future<bool> Function() request,
+  ) async {
+    final ids = {for (final n in rows) n.id};
+    setState(() => _cleared.addAll(ids));
+    if (await request() || !mounted) return;
+    setState(() => _cleared.removeAll(ids));
+    AppSnackBar.error(context, context.l10n.notifClearFailed);
+  }
+
+  void _clearOne(NotificationItem n) => _clear([n], () async {
+        final ok = await widget.source.dismiss(n.id);
+        if (ok) unawaited(BrowserPush.instance.close(n.id, n.id));
+        return ok;
+      });
+
+  /// Up to the newest row on screen: one that arrives meanwhile stays.
+  void _clearAll() {
+    final rows = _items;
+    if (rows == null || rows.isEmpty) return;
+    final through = rows.map((n) => n.id).reduce(max);
+    _clear(rows, () async {
+      final ok = await widget.source.dismissThrough(through);
+      if (ok) unawaited(BrowserPush.instance.close(0, through));
+      return ok;
+    });
+  }
+
   void _open(NotificationItem n) {
     _markRead(n);
     final link = n.link;
@@ -399,16 +443,6 @@ class _NotificationsOverlayState extends State<_NotificationsOverlay>
                                   .copyWith(color: c.textH),
                             ),
                           ),
-                          if (_authed && (_items?.isNotEmpty ?? false))
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.x8,
-                              ),
-                              child: TextLinkButton(
-                                label: context.l10n.notifMarkAllRead,
-                                onPressed: _markAllRead,
-                              ),
-                            ),
                           AppIconButton(
                             icon: LineIconGlyph.close,
                             tooltip: context.l10n.commonClose,
@@ -417,6 +451,32 @@ class _NotificationsOverlayState extends State<_NotificationsOverlay>
                         ],
                       ),
                     ),
+                    if (_authed) _PushOffer(device: widget.source.push),
+                    if (_authed && (_items?.isNotEmpty ?? false))
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.x16,
+                          AppSpacing.x12,
+                          AppSpacing.x16,
+                          AppSpacing.x4,
+                        ),
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          spacing: AppSpacing.x16,
+                          runSpacing: AppSpacing.x8,
+                          children: [
+                            TextLinkButton(
+                              label: context.l10n.notifMarkAllRead,
+                              onPressed: _markAllRead,
+                            ),
+                            TextLinkButton(
+                              label: context.l10n.notifClearAll,
+                              onPressed: _clearAll,
+                            ),
+                          ],
+                        ),
+                      ),
                     Expanded(
                       child: Semantics(liveRegion: true, child: _body(context)),
                     ),
@@ -464,7 +524,9 @@ class _NotificationsOverlayState extends State<_NotificationsOverlay>
       itemCount: items.length,
       separatorBuilder: (_, __) => Divider(height: 1, color: c.hairline),
       itemBuilder: (ctx, i) => NotificationRow(
+        key: ValueKey(items[i].id),
         item: items[i],
+        onClear: () => _clearOne(items[i]),
         onTap: () => _open(items[i]),
         showActions:
             notificationShowsActions(items[i], panelActions: _panelActions),
@@ -481,6 +543,9 @@ class _NotificationsOverlayState extends State<_NotificationsOverlay>
 class NotificationRow extends StatelessWidget {
   final NotificationItem item;
   final VoidCallback onTap;
+
+  /// Null hides the row's x.
+  final VoidCallback? onClear;
   final bool showActions;
   // The action id in flight, if any (that button spins, all are disabled).
   final String? busyAction;
@@ -489,6 +554,7 @@ class NotificationRow extends StatelessWidget {
     super.key,
     required this.item,
     required this.onTap,
+    this.onClear,
     this.showActions = false,
     this.busyAction,
     this.onAction,
@@ -522,17 +588,26 @@ class NotificationRow extends StatelessWidget {
           size: 15,
         ),
       ),
-      trailing: item.unread
-          ? Container(
-              margin: const EdgeInsets.only(top: AppSpacing.x4),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (item.unread)
+            Container(
               width: 7,
               height: 7,
               decoration: BoxDecoration(
                 color: c.primary,
                 shape: BoxShape.circle,
               ),
-            )
-          : null,
+            ),
+          if (onClear != null)
+            AppIconButton(
+              icon: LineIconGlyph.close,
+              tooltip: context.l10n.notifClear,
+              onPressed: onClear,
+            ),
+        ],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -641,6 +716,72 @@ class _ResolutionLabel extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// One line while system notifications are off on this browser. The browser's
+/// permission question appears only after the button is pressed.
+class _PushOffer extends StatefulWidget {
+  const _PushOffer({required this.device});
+  final PushDevice device;
+
+  @override
+  State<_PushOffer> createState() => _PushOfferState();
+}
+
+class _PushOfferState extends State<_PushOffer> {
+  bool _asked = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return ListenableBuilder(
+      listenable: widget.device,
+      builder: (context, _) {
+        final device = widget.device;
+        final off = device.state == PushDeviceState.off;
+        // "Blocked" is only worth saying to someone who just tried.
+        final blocked = _asked && device.state == PushDeviceState.blocked;
+        if (!off && !blocked) return const SizedBox.shrink();
+        return Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.x16,
+            vertical: AppSpacing.x10,
+          ),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: context.colors.hairline)),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  blocked
+                      ? l.settingsPushDescBlocked
+                      : device.failed
+                          ? l.settingsPushFailed
+                          : l.notifPushOffer,
+                  style: context.type.small,
+                ),
+              ),
+              if (off) ...[
+                const SizedBox(width: AppSpacing.x12),
+                SecondaryButton(
+                  label: l.settingsPushEnable,
+                  size: AppButtonSize.compact,
+                  isLoading: device.busy,
+                  onPressed: device.busy
+                      ? null
+                      : () {
+                          _asked = true;
+                          device.enable(l.localeName);
+                        },
+                ),
+              ],
+            ],
+          ),
+        );
+      },
     );
   }
 }

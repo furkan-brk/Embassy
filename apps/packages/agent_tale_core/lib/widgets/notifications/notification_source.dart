@@ -3,6 +3,7 @@
 // source, so node events never leave the node.
 import 'package:agent_tale_core/l10n/gen/app_localizations.dart';
 import 'package:agent_tale_core/network/network.dart';
+import 'package:agent_tale_core/push/push.dart';
 
 import 'notifications_panel.dart';
 
@@ -24,6 +25,15 @@ abstract class NotificationSource {
   Future<NotificationInbox?> inbox(AppLocalizations l);
   Future<bool> markRead(int id);
   Future<bool> markAllRead();
+
+  /// Clears one notification from the list, for good.
+  Future<bool> dismiss(int id);
+
+  /// Clears every notification up to and including id [through].
+  Future<bool> dismissThrough(int through);
+
+  /// System notifications of this inbox on this browser.
+  PushDevice get push;
 
   /// Only reached for rows that carry actions.
   Future<NotificationActionOutcome> act(int id, String action) async =>
@@ -66,6 +76,16 @@ class ApiNotificationSource extends NotificationSource {
 
   @override
   Future<bool> markAllRead() => _api.markAllNotificationsRead();
+
+  @override
+  Future<bool> dismiss(int id) => _api.dismissNotification(id);
+
+  @override
+  Future<bool> dismissThrough(int through) =>
+      _api.dismissNotificationsThrough(through);
+
+  @override
+  PushDevice get push => PushDevice.account;
 
   @override
   Future<NotificationActionOutcome> act(int id, String action) =>

@@ -13,7 +13,9 @@ class _Api extends NodeApi {
   _Api() : super(baseUrl: 'https://requester.test');
   final calls = <String>[];
   final read = <int>{};
+  final cleared = <int>{};
   bool down = false;
+  bool refuse = false;
 
   @override
   Future<NodeResult<T>> send<T>(
@@ -26,6 +28,19 @@ class _Api extends NodeApi {
   }) async {
     calls.add('$method $path');
     if (down) return const NodeResult.fail(NodeError(status: 503));
+    if (path.endsWith('/push')) {
+      return NodeResult<T>.ok(parse!({'enabled': false, 'public_key': ''}));
+    }
+    if (method == 'DELETE') {
+      if (refuse) return const NodeResult.fail(NodeError(status: 503));
+      final through = int.tryParse(query?['through'] ?? '');
+      cleared.addAll(
+        through == null
+            ? [int.parse(path.split('/').last)]
+            : [7, 6].where((id) => id <= through),
+      );
+      return NodeResult<T>.ok(null);
+    }
     if (path.endsWith('/unread-count')) {
       return NodeResult<T>.ok(parse!({'unread': 2 - read.length}));
     }
@@ -40,8 +55,10 @@ class _Api extends NodeApi {
     return NodeResult<T>.ok(
       parse!({
         'notifications': [
-          _row(7, 'report_pending', 'REPORT_PENDING', {'report_uid': 'r/7'}),
-          _row(6, 'peer', 'PEER_PAIR_REQUESTED', {'peer': _peer}),
+          if (!cleared.contains(7))
+            _row(7, 'report_pending', 'REPORT_PENDING', {'report_uid': 'r/7'}),
+          if (!cleared.contains(6))
+            _row(6, 'peer', 'PEER_PAIR_REQUESTED', {'peer': _peer}),
         ],
         'next': 0,
         'unread': 2 - read.length,
@@ -206,6 +223,22 @@ void main() {
       await t.tap(find.text('Tümünü okundu say'));
       await t.pumpAndSettle();
       expect(api.calls, contains('POST /api/v1/notifications/read-all'));
+
+      api.refuse = true;
+      await t.tap(find.byTooltip('Bildirimi temizle').first);
+      await t.pumpAndSettle();
+      expect(find.textContaining('Bir rapor onayını bekliyor'), findsOneWidget);
+      expect(find.text('Temizlenemedi. Tekrar dene.'), findsOneWidget);
+      api.refuse = false;
+      await t.tap(find.byTooltip('Bildirimi temizle').first);
+      await t.pumpAndSettle();
+      expect(api.calls, contains('DELETE /api/v1/notifications/7'));
+      expect(find.textContaining('Bir rapor onayını bekliyor'), findsNothing);
+      expect(find.textContaining('Yeni eşleşme isteği'), findsOneWidget);
+      await t.tap(find.text('Tümünü temizle'));
+      await t.pumpAndSettle();
+      expect(api.cleared, {6, 7});
+      expect(find.text('Hepsini gördün.'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   }

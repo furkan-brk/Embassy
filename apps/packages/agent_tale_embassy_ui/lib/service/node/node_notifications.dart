@@ -72,6 +72,22 @@ class NodeNotificationSource extends NotificationSource {
   @override
   Future<bool> markAllRead() => _post('$_path/read-all');
 
+  @override
+  Future<bool> dismiss(int id) async =>
+      (await session.api.send<Object?>('DELETE', '$_path/$id')).ok;
+
+  @override
+  Future<bool> dismissThrough(int through) async =>
+      (await session.api.send<Object?>(
+        'DELETE',
+        _path,
+        query: {'through': '$through'},
+      ))
+          .ok;
+
+  @override
+  PushDevice get push => session.push;
+
   // The stream names what changed, not the notification row, so any event is
   // a cue to refetch.
   @override
@@ -98,6 +114,52 @@ class NodeNotificationSource extends NotificationSource {
       sub.cancel();
     }
   }
+}
+
+/// The node stores this browser's push subscription and sends to it itself.
+class NodePushBackend extends PushBackend {
+  const NodePushBackend(this.api);
+  final NodeApi api;
+
+  static const _path = '/api/v1/notifications/push';
+
+  @override
+  Future<String?> key() async {
+    final res = await api.send<String>(
+      'GET',
+      _path,
+      parse: (j) => '${NodeApi.map(j)['public_key'] ?? ''}',
+    );
+    return res.data;
+  }
+
+  @override
+  Future<bool> stored(String endpoint) async {
+    final res = await api.send<bool>(
+      'POST',
+      '$_path/subscriptions/status',
+      body: {'endpoint': endpoint},
+      parse: (j) => NodeApi.map(j)['subscribed'] == true,
+    );
+    return res.data ?? false;
+  }
+
+  @override
+  Future<bool> save(Map<String, dynamic> subscription, String lang) async =>
+      (await api.send<Object?>(
+        'POST',
+        '$_path/subscriptions',
+        body: {...subscription, 'lang': lang},
+      ))
+          .ok;
+
+  @override
+  Future<bool> remove(String endpoint) async => (await api.send<Object?>(
+        'DELETE',
+        '$_path/subscriptions',
+        body: {'endpoint': endpoint},
+      ))
+          .ok;
 }
 
 /// One API row as a panel row: `{id, kind, event, created_at, refs, read}`.

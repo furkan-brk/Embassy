@@ -19,6 +19,9 @@
        wallet sign-in and Officer signatures. External script for strict CSP
        (F-UI-19); dev/embassy/fingerprint-web.py content-hashes it. -->
   <script src="wallet_bridge.js"></script>
+  <!-- Browser push, window.agentTalePush. Registers push_sw.js only when the
+       user turns notifications on. -->
+  <script src="push_bridge.js" defer></script>
 </head>
 <body>
   <script src="flutter_bootstrap.js" async></script>

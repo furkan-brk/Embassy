@@ -529,6 +529,27 @@ mixin _UserApi on _ApiBase {
     }
   }
 
+  /// DELETE /user/notifications/inbox/:id — clears one notification.
+  Future<bool> dismissNotification(int id) => _dismissNotifications('/$id');
+
+  /// DELETE /user/notifications/inbox?through=:id — clears every notification
+  /// up to [through].
+  Future<bool> dismissNotificationsThrough(int through) =>
+      _dismissNotifications('?through=$through');
+
+  Future<bool> _dismissNotifications(String target) async {
+    try {
+      final res = await _http.delete(
+        Uri.parse('${ApiConstants.userNotifInbox}$target'),
+        headers: _headers,
+      );
+      return res.statusCode == 200;
+    } catch (e) {
+      SnackBarService.log('dismissNotification: $e');
+      return false;
+    }
+  }
+
   /// POST /user/notifications/inbox/:id/actions/:action — act on a
   /// notification from the panel (approve/reject a Legend gate). The server
   /// re-checks everything; see [NotificationActionOutcome].

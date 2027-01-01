@@ -127,6 +127,9 @@ type NotificationEvent struct {
 	ActorWallet string     `gorm:"column:actor_wallet;size:64;not null;default:''" json:"actor_wallet,omitempty"`
 	DedupKey    *string    `gorm:"column:dedup_key;size:96;uniqueIndex:idx_notif_event_dedup" json:"-"`
 	ReadAt      *time.Time `gorm:"column:read_at;index:idx_notif_event_wallet_read,priority:2" json:"read_at,omitempty"`
+	// DismissedAt is set when the wallet cleared the row from its inbox. The
+	// row stays so DedupKey keeps blocking a repeat.
+	DismissedAt *time.Time `gorm:"column:dismissed_at" json:"-"`
 	// ResolvedAt/Resolution record that an actionable notification (e.g. an
 	// approval request) has been dealt with, and how ("approved", ...).
 	ResolvedAt *time.Time `gorm:"column:resolved_at" json:"resolved_at,omitempty"`

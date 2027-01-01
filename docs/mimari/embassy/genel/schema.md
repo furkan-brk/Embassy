@@ -746,5 +746,31 @@ erDiagram
   }
 ```
 
-_51 tables · schema version 17 · types as the SQLite test dialect renders them; Postgres types are in the migration files._
+### Cleared notifications and browser push (0018)
+
+```mermaid
+erDiagram
+  embassy_notification_dismiss_cursors {
+    text wallet PK
+    bigint dismissed_through
+  }
+  embassy_notification_dismissals {
+    text wallet PK
+    bigint audit_idx PK
+  }
+  embassy_push_subscriptions {
+    text endpoint PK
+    text wallet
+    text p256dh
+    text auth
+    text lang
+    bigint updated_at
+  }
+  embassy_push_cursor {
+    bigint id PK
+    bigint audit_idx
+  }
+```
+
+_55 tables · schema version 18 · types as the SQLite test dialect renders them; Postgres types are in the migration files._
 <!-- schema:end -->

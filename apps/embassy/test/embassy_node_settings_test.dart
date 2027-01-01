@@ -34,6 +34,29 @@ class _NoopWallet implements NodeWallet {
   Future<void> switchToMonad() async {}
 }
 
+class _Push extends Fake implements BrowserPush {
+  String endpoint = '';
+
+  @override
+  BrowserPushPermission get permission => endpoint.isEmpty
+      ? BrowserPushPermission.prompt
+      : BrowserPushPermission.granted;
+
+  @override
+  Future<String> currentEndpoint() async => endpoint;
+
+  @override
+  Future<Map<String, dynamic>> subscribe(String vapidKey) async =>
+      {'endpoint': endpoint = 'https://push.example/1'};
+
+  @override
+  Future<String> unsubscribe() async {
+    final was = endpoint;
+    endpoint = '';
+    return was;
+  }
+}
+
 class _SettingsHarness {
   _SettingsHarness({
     required this.roles,
@@ -58,6 +81,7 @@ class _SettingsHarness {
   bool testUnsupported = false;
   final requests = <String>[];
   bool? rotation;
+  Map<String, dynamic>? pushBody;
 
   late final NodeApi api;
   late final NodeSession session;
@@ -102,6 +126,14 @@ class _SettingsHarness {
     switch ('${req.method} ${req.url.path}') {
       case 'GET /api/v1/health':
         return http.Response('{"status":"ok","llm":"ok"}', 200);
+      case 'GET /api/v1/notifications/push':
+        return http.Response('{"enabled":true,"public_key":"KEY"}', 200);
+      case 'POST /api/v1/notifications/push/subscriptions':
+        pushBody = body;
+        return http.Response('{"ok":true}', 200);
+      case 'DELETE /api/v1/notifications/push/subscriptions':
+        pushBody = null;
+        return http.Response('{"ok":true}', 200);
       case 'GET /api/v1/settings':
         return http.Response(jsonEncode(_settingsResponse()), 200);
       case 'PUT /api/v1/settings':
@@ -723,7 +755,7 @@ void main() {
     addTearDown(h.dispose);
     await _pumpScreen(t, h, tab: 'notifications');
     expect(
-      find.textContaining('Only in-panel notifications are supported'),
+      find.textContaining('Email, Slack and webhook are not supported'),
       findsOneWidget,
     );
     await t.tap(find.byKey(const ValueKey('settings-notif-reminders')));
@@ -734,6 +766,36 @@ void main() {
     expect(notif?['panelEnabled'], isTrue);
     expect(notif?['approvalReminders'], isFalse);
   });
+
+  for (final width in [375.0, 1280.0]) {
+    testWidgets('Anyone turns notifications on for their own browser, $width',
+        (t) async {
+      final push = _Push();
+      BrowserPush.instance = push;
+      addTearDown(() => BrowserPush.instance = BrowserPush());
+      // An Officer cannot edit the node's settings, but can do this.
+      final h = _SettingsHarness(roles: {NodeRole.officer});
+      addTearDown(h.dispose);
+      await _pumpScreen(
+        t,
+        h,
+        size: Size(width, 1600),
+        locale: const Locale('tr'),
+        tab: 'notifications',
+      );
+      final toggle = find.byKey(const ValueKey('settings-notif-push'));
+      await t.ensureVisible(toggle);
+      expect(push.endpoint, isEmpty, reason: 'no permission question on load');
+      await t.tap(toggle);
+      await t.pumpAndSettle();
+      expect(h.pushBody, {'endpoint': 'https://push.example/1', 'lang': 'tr'});
+      expect(find.textContaining('Bu tarayıcıda açık'), findsOneWidget);
+      await t.tap(toggle);
+      await t.pumpAndSettle();
+      expect(h.pushBody, isNull);
+      expect(t.takeException(), isNull);
+    });
+  }
 
   tearDownAll(() => Timer.run(() {}));
 }

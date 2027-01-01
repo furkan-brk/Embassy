@@ -529,6 +529,12 @@ var DefaultRouteMatrix = []RoutePermission{
 	{Method: http.MethodGet, Pattern: "/api/v1/notifications/unread-count", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
 	{Method: http.MethodPost, Pattern: "/api/v1/notifications/{id}/read", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
 	{Method: http.MethodPost, Pattern: "/api/v1/notifications/read-all", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
+	{Method: http.MethodDelete, Pattern: "/api/v1/notifications", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
+	{Method: http.MethodDelete, Pattern: "/api/v1/notifications/{id}", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
+	{Method: http.MethodGet, Pattern: "/api/v1/notifications/push", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
+	{Method: http.MethodPost, Pattern: "/api/v1/notifications/push/subscriptions", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
+	{Method: http.MethodDelete, Pattern: "/api/v1/notifications/push/subscriptions", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
+	{Method: http.MethodPost, Pattern: "/api/v1/notifications/push/subscriptions/status", AllowedRoles: []Role{RoleOwner, RoleOperator, RoleOfficer, RoleAuditor}},
 
 	// ADMIN JSON-RPC (§6.1, §8 F-GW-09: Operator surface, but approve_report is blocked!)
 	{Method: http.MethodPost, Pattern: "/admin/mcp", AllowedRoles: []Role{RoleOperator}},
