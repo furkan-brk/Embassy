@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -161,5 +162,56 @@ func TestHealth_RPCDown2MinutesRaisesAlarmAndHysteresisCloses(t *testing.T) {
 	events = audit.Events()
 	if len(events) != 2 || events[1].PayloadRefs["alarm_state"] != "resolved" {
 		t.Fatalf("expected resolved HEALTH_ALERT on 2nd OK probe, got %+v", events)
+	}
+}
+
+// RefreshAsync wakes the running Start loop immediately (e.g. after the vault
+// is opened) and collapses overlapping calls into a single follow-up probe.
+func TestHealth_RefreshAsyncProbesNowAndCoalesces(t *testing.T) {
+	var peers atomic.Value
+	peers.Store(HealthStatusDisabled)
+	var runs atomic.Int32
+	probed := make(chan struct{}, 8)
+	hm := NewHealthMonitor(HealthMonitorConfig{
+		Probes: HealthProbes{
+			LLMDisabled: true,
+			Peers: func(context.Context) HealthStatus {
+				runs.Add(1)
+				st := peers.Load().(HealthStatus)
+				probed <- struct{}{}
+				return st
+			},
+		},
+		ProbeInterval: time.Hour, // prove refresh does not wait for the tick
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	defer hm.Close()
+
+	hm.Start(ctx)
+	<-probed
+	if got := hm.Snapshot().Peers; got != HealthStatusDisabled {
+		t.Fatalf("before unlock peers = %s, want disabled", got)
+	}
+
+	peers.Store(HealthStatusOK)
+	hm.RefreshAsync()
+	hm.RefreshAsync()
+	hm.RefreshAsync()
+
+	select {
+	case <-probed:
+	case <-time.After(2 * time.Second):
+		t.Fatal("RefreshAsync did not run a probe")
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for hm.Snapshot().Peers != HealthStatusOK && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if got := hm.Snapshot().Peers; got != HealthStatusOK {
+		t.Fatalf("after refresh peers = %s, want ok", got)
+	}
+	if n := runs.Load(); n > 3 {
+		t.Fatalf("expected coalesced refresh, got %d total probe runs", n)
 	}
 }

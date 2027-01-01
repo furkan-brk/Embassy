@@ -126,6 +126,7 @@ type HealthMonitor struct {
 	nowFunc            func() time.Time
 	stopOnce           sync.Once
 	stopCh             chan struct{}
+	refreshCh          chan struct{}
 }
 
 var monitoredComponentOrder = []string{
@@ -174,6 +175,7 @@ func NewHealthMonitor(cfg HealthMonitorConfig) *HealthMonitor {
 		trackers:           trackers,
 		nowFunc:            func() time.Time { return time.Now().UTC() },
 		stopCh:             make(chan struct{}),
+		refreshCh:          make(chan struct{}, 1),
 	}
 }
 
@@ -201,9 +203,23 @@ func (hm *HealthMonitor) Start(ctx context.Context) {
 				return
 			case <-ticker.C:
 				hm.ProbeOnce(ctx)
+			case <-hm.refreshCh:
+				hm.ProbeOnce(ctx)
+				ticker.Reset(hm.probeInterval)
 			}
 		}
 	}()
+}
+
+// RefreshAsync asks the running Start loop to probe immediately instead of
+// waiting for the next tick. It is safe to call from any goroutine and never
+// blocks: overlapping requests collapse into one follow-up cycle that sees
+// the latest state (for example right after the vault is unlocked).
+func (hm *HealthMonitor) RefreshAsync() {
+	select {
+	case hm.refreshCh <- struct{}{}:
+	default:
+	}
 }
 
 // Close stops the background probe loop.

@@ -249,6 +249,27 @@ void main() {
     expect(find.text('Database'), findsOneWidget);
   });
 
+  testWidgets('dashboard re-reads health once after 4 s when peers are down',
+      (t) async {
+    final node = await _pump(
+      t,
+      {
+        '/api/v1/health': {..._healthy, 'status': 'down', 'peers': 'down'},
+      },
+      at: '/dashboard',
+      roles: const {NodeRole.owner},
+    );
+    expect(find.text('Down'), findsOneWidget);
+    node.answers['/api/v1/health'] = _healthy;
+    await t.pump(const Duration(seconds: 4));
+    await _frames(t);
+    expect(find.text('Down'), findsNothing);
+    expect(
+      node.calls.where((c) => c == 'GET /api/v1/health').length,
+      2,
+    );
+  });
+
   testWidgets('Run now shows the live run in place and ends at the approval',
       (t) async {
     final node = await _pump(

@@ -155,14 +155,65 @@ func TestChainProbeThresholds(t *testing.T) {
 			return nil
 		}
 	}
-	if got := peersProbe(peers, ping())(ctx); got != gateway.HealthStatusOK {
+	if got := peersProbe(nil, peers, ping())(ctx); got != gateway.HealthStatusOK {
 		t.Errorf("peers ok: %s", got)
 	}
-	if got := peersProbe(peers, ping("a"))(ctx); got != gateway.HealthStatusDegraded {
+	if got := peersProbe(nil, peers, ping("a"))(ctx); got != gateway.HealthStatusDegraded {
 		t.Errorf("one peer down: %s", got)
 	}
-	if got := peersProbe(peers, ping("a", "b"))(ctx); got != gateway.HealthStatusDown {
+	if got := peersProbe(nil, peers, ping("a", "b"))(ctx); got != gateway.HealthStatusDown {
 		t.Errorf("all peers down: %s", got)
+	}
+	// A locked vault cannot sign a ping: that is waiting, not a peer fault.
+	open := false
+	pinged := false
+	locked := peersProbe(func() bool { return open }, peers, func(context.Context, string) error {
+		pinged = true
+		return errors.New("vault locked")
+	})
+	if got := locked(ctx); got != gateway.HealthStatusDisabled {
+		t.Errorf("vault locked: %s, want disabled", got)
+	}
+	if pinged {
+		t.Errorf("vault locked should not call ping")
+	}
+	open = true
+	if got := locked(ctx); got != gateway.HealthStatusDown {
+		t.Errorf("vault open, peers silent: %s, want down", got)
+	}
+}
+
+func TestOnVaultUnlockedRefreshesHealth(t *testing.T) {
+	var unlocked atomic.Bool
+	hm := gateway.NewHealthMonitor(gateway.HealthMonitorConfig{
+		Probes: gateway.HealthProbes{
+			LLMDisabled: true,
+			Peers: func(context.Context) gateway.HealthStatus {
+				if !unlocked.Load() {
+					return gateway.HealthStatusDisabled
+				}
+				return gateway.HealthStatusOK
+			},
+		},
+		ProbeInterval: time.Hour,
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	defer hm.Close()
+	hm.Start(ctx)
+	if got := hm.Snapshot().Peers; got != gateway.HealthStatusDisabled {
+		t.Fatalf("initial peers = %s, want disabled", got)
+	}
+	n := &nodeAPI{}
+	n.health.Store(hm)
+	unlocked.Store(true)
+	n.onVaultUnlocked(ctx)
+	deadline := time.Now().Add(2 * time.Second)
+	for hm.Snapshot().Peers != gateway.HealthStatusOK && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if got := hm.Snapshot().Peers; got != gateway.HealthStatusOK {
+		t.Fatalf("after unlock peers = %s, want ok", got)
 	}
 }
 

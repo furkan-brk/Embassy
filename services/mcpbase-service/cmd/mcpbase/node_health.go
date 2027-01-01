@@ -109,9 +109,14 @@ func listenerProbe(r chainProber, checkpoint func(ctx context.Context) (uint64, 
 }
 
 // peersProbe: every trusted peer answers a signed ping; one silent peer is
-// degraded, all silent is down.
-func peersProbe(peers func(ctx context.Context) ([]embassyfed.PeerLink, error), ping func(ctx context.Context, endpoint string) error) gateway.ComponentProbeFunc {
+// degraded, all silent is down. While the vault is locked the node cannot sign
+// a ping, so that is not a peer fault: report disabled until the vault opens.
+// A nil vaultOpen treats the vault as open.
+func peersProbe(vaultOpen func() bool, peers func(ctx context.Context) ([]embassyfed.PeerLink, error), ping func(ctx context.Context, endpoint string) error) gateway.ComponentProbeFunc {
 	return func(ctx context.Context) gateway.HealthStatus {
+		if vaultOpen != nil && !vaultOpen() {
+			return gateway.HealthStatusDisabled
+		}
 		ctx, cancel := withTimeout(ctx)
 		defer cancel()
 		list, err := peers(ctx)
@@ -169,10 +174,15 @@ func (n *nodeAPI) withChainProbes(p gateway.HealthProbes) gateway.HealthProbes {
 		})
 	}
 	if n.fed != nil && n.peerClient != nil {
-		p.Peers = peersProbe(n.fed.Peers, func(ctx context.Context, endpoint string) error {
+		p.Peers = peersProbe(n.vaultOpen, n.fed.Peers, func(ctx context.Context, endpoint string) error {
 			_, err := n.peerClient.Ping(ctx, endpoint)
 			return err
 		})
 	}
 	return p
+}
+
+// vaultOpen reports whether the node keyring is unlocked.
+func (n *nodeAPI) vaultOpen() bool {
+	return n.wizard != nil && n.wizard.Vault() != nil && n.wizard.Vault().Unlocked()
 }

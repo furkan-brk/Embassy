@@ -37,17 +37,43 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
   Map<String, dynamic> _stats = {};
   Timer? _debounce;
   Timer? _poll;
+  Timer? _healthRetry;
+  bool _retriedHealth = false;
   bool _refreshing = false;
   bool _newestFirst = true;
 
   Future<void> _refresh() async {
     if (_refreshing) return;
+    _healthRetry?.cancel();
+    _healthRetry = null;
+    _retriedHealth = false;
     setState(() => _refreshing = true);
     try {
       await Future.wait([_loadHealth(), _loadAudit(), _loadSetup()]);
+      if (mounted) _scheduleHealthRetry();
     } finally {
       if (mounted) setState(() => _refreshing = false);
     }
+  }
+
+  /// Right after the vault unlocks, a peer ping can still be finishing on the
+  /// node; re-read health once after 4 s instead of waiting for the 30 s poll.
+  void _scheduleHealthRetry() {
+    if (_retriedHealth || _healthRetry != null) return;
+    final h = _health?.data;
+    if (h == null) return;
+    final vaultUnlocked = _setup?.data?.vaultUnlocked ?? false;
+    final unstable = h.components.values.any(
+      (s) => s == NodeHealthState.down || s == NodeHealthState.degraded,
+    );
+    final peersWarming =
+        vaultUnlocked && h.components['peers'] == NodeHealthState.disabled;
+    if (!unstable && !peersWarming) return;
+    _retriedHealth = true;
+    _healthRetry = Timer(const Duration(seconds: 4), () {
+      _healthRetry = null;
+      if (mounted) _loadHealth();
+    });
   }
 
   @override
@@ -72,6 +98,7 @@ class _NodeDashboardScreenState extends State<NodeDashboardScreen> {
   @override
   void dispose() {
     _poll?.cancel();
+    _healthRetry?.cancel();
     _sub?.cancel();
     _reconnectSub?.cancel();
     _debounce?.cancel();

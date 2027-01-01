@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/agenttale/mcpbase-service/embassy"
@@ -120,6 +121,10 @@ type nodeAPI struct {
 	proposals       *officerProposalStore
 	holdMu          sync.Mutex
 	hold            string
+
+	// health is the running monitor (dashboardRouter); read from the vault
+	// unlock hook, which may run before or after it is set.
+	health atomic.Pointer[gateway.HealthMonitor]
 }
 
 // devKeysAllowed: key material may come from the environment only on a
@@ -208,6 +213,10 @@ func (n *nodeAPI) openKeys(ctx context.Context, stateDir string) error {
 // store the first time the vault is open, so the secret can leave the
 // environment afterwards (F-MCP-04). A stored credential is never replaced.
 func (n *nodeAPI) onVaultUnlocked(ctx context.Context) {
+	// Probes that need the vault (peers) were last read while it was locked.
+	if hm := n.health.Load(); hm != nil {
+		defer hm.RefreshAsync()
+	}
 	cred := upstreamCredential()
 	if n.creds == nil || cred.Empty() {
 		return
@@ -309,6 +318,7 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 		Audit:  n.audit,
 	})
 	health.Start(ctx)
+	n.health.Store(health)
 
 	events := gateway.NewSSEEventBroker(gateway.SSEBrokerConfig{
 		Source:   n.audit,
