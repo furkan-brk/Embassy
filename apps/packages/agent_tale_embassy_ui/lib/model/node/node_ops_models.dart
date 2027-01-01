@@ -30,6 +30,9 @@ class NodeAuditEntry {
   final String prevHash;
   final String entryHash;
 
+  /// How the entry is referred to, in any language.
+  String get number => '#$idx';
+
   bool get isGenesis =>
       idx <= 1 ||
       prevHash.isEmpty ||
@@ -55,7 +58,8 @@ const kAuditExportFormats = ['jsonl', 'json', 'csv'];
 /// Normalises a user-entered date filter (`YYYY-MM-DD`, RFC 3339, or unix ms)
 /// for `GET /api/v1/audit` and `POST /api/v1/audit/export`.
 /// Returns `''` for empty input, a gateway-compatible value when valid, or
-/// `null` when malformed.
+/// `null` when malformed. A date is a whole day on the reader's clock, which is
+/// the one the list shows.
 String? normalizeAuditDateFilter(String raw, {required bool endOfDay}) {
   final s = raw.trim();
   if (s.isEmpty) return '';
@@ -65,10 +69,10 @@ String? normalizeAuditDateFilter(String raw, {required bool endOfDay}) {
     final y = int.parse(dateOnly.group(1)!);
     final m = int.parse(dateOnly.group(2)!);
     final d = int.parse(dateOnly.group(3)!);
-    final dt = DateTime.utc(y, m, d);
+    final dt = DateTime(y, m, d);
     if (dt.year != y || dt.month != m || dt.day != d) return null;
-    final suffix = endOfDay ? 'T23:59:59.999Z' : 'T00:00:00Z';
-    return '$s$suffix';
+    final at = endOfDay ? DateTime(y, m, d, 23, 59, 59, 999) : dt;
+    return at.toUtc().toIso8601String();
   }
   final parsed = DateTime.tryParse(s);
   if (parsed == null) return null;
@@ -438,8 +442,9 @@ class NodeTool {
     if (query.isEmpty) return true;
     String fold(String text) =>
         text.replaceAll('İ', 'i').replaceAll('ı', 'i').toLowerCase();
-    final haystack =
-        fold('$id $name ${this.service} $method $path $description');
+    final haystack = fold(
+      '$id $name ${this.service} $method $path $description',
+    );
     return fold(query).trim().split(RegExp(r'\s+')).every(haystack.contains);
   }
 

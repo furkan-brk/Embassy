@@ -1,10 +1,10 @@
 // Node Audit Trail screen (F-UI-15, SDD Fig 23, F-STO-06..09, UC-16, UC-17):
-// - Adım 1: filter by date (from/to), event type, actor, and object/agreement;
-//   cursor-paged list (`after`/`limit` for 10k+ logs); click any entry for full
-//   fields + hash chain (`prev_hash` -> `entry_hash`).
-// - Adım 2: Verify integrity (`POST /api/v1/audit/verify` showing exact broken
-//   idx + on-chain anchor head match) and Ed25519-signed JSONL/JSON/CSV export
-//   (`POST /api/v1/audit/export`).
+// - Adım 1: free search inside the event, actor and date filters, applied
+//   together; cursor-paged list (`after`/`limit` for 10k+ logs); click any
+//   entry for full fields + hash chain (`prev_hash` -> `entry_hash`).
+// - Adım 2: Verify integrity (`POST /api/v1/audit/verify`) opens its result as
+//   a report; Ed25519-signed JSONL/JSON/CSV export
+//   (`POST /api/v1/audit/export`) of what the filters leave.
 import 'dart:async';
 
 import 'package:agent_tale_core/agent_tale_core.dart';
@@ -13,10 +13,14 @@ import 'package:flutter/material.dart';
 import '../../../../model/node/node_models.dart';
 import '../../../../model/node/node_ops_models.dart';
 import '../../../../service/node/node_api_ops.dart';
+import '../../../widget/node/audit/node_audit_filters.dart';
 import '../../../widget/node/audit/node_audit_list.dart';
+import '../../../widget/node/audit/node_audit_report.dart';
 import '../../../widget/node/common/embassy_error_note.dart';
-import '../../../widget/node/common/node_expandable_section.dart';
+import '../../../widget/node/common/node_design.dart';
 import '../../../widget/node/common/node_feedback.dart';
+import '../../../widget/node/common/node_names.dart';
+import '../../../widget/node/common/node_pdf_download.dart';
 import '../../../widget/node/common/node_table.dart';
 import '../../../widget/node/shell/node_scope.dart';
 import '../delivery/node_inbound_detail_screen.dart';
@@ -26,6 +30,7 @@ class NodeAuditScreen extends StatefulWidget {
     super.key,
     this.pageSize = 50,
     this.onSaveFile,
+    this.onSavePdf,
   });
 
   /// Cursor page size — keeps 10k+ audit logs fast without rendering everything
@@ -35,36 +40,36 @@ class NodeAuditScreen extends StatefulWidget {
   /// Optional file download hook (defaults to `downloadTextFile` on web).
   final NodeFileSaver? onSaveFile;
 
+  /// The same for the integrity report's PDF.
+  final NodeSaveBytes? onSavePdf;
+
   @override
   State<NodeAuditScreen> createState() => _NodeAuditScreenState();
 }
 
 class _NodeAuditScreenState extends State<NodeAuditScreen> {
-  final _filtersKey = GlobalKey<NodeAuditFilterDropdownState>();
-  final _type = TextEditingController();
-  final _actor = TextEditingController();
-  final _object = TextEditingController();
-  final _from = TextEditingController();
-  final _to = TextEditingController();
+  final _draft = NodeAuditDraft();
+  NodeAuditFilters _applied = kNoAuditFilters;
 
   final _entries = <NodeAuditEntry>[];
   NodeAuditPage? _last;
   NodeError? _error;
-  String _filterError = '';
   bool _loading = false;
   bool _newestFirst = true;
 
-  String _exportFormat = 'jsonl';
   bool _verifying = false;
-  NodeAuditVerifyResult? _verifyResult;
+  NodeAuditReport? _report;
   bool _openingBroken = false;
   bool _exporting = false;
-  NodeAuditExport? _exportResult;
-  bool _integritySseAlert = false;
+  final _exportMenu = MenuController();
+  bool _integrityAlert = false;
   bool _viewRecorded = false;
 
   StreamSubscription<NodeEvent>? _sub;
   StreamSubscription<void>? _reconnectSub;
+
+  bool get _pending => _draft.value != _applied;
+  bool get _busy => _loading || _exporting;
 
   bool _canVerifyOrExport(BuildContext context) {
     final roles = NodeScope.of(context).session.roles;
@@ -74,20 +79,32 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    _draft.addListener(() => setState(() {}));
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_sub == null) {
       final stream = NodeScope.of(context).events;
       _sub = stream.events.listen((e) {
-        if (e.type == 'audit.integrity' && mounted) {
-          setState(() => _integritySseAlert = true);
+        // A check that passed is no alert, and the report already says what
+        // this page's own check found.
+        if (!mounted ||
+            e.auditEvent != 'INTEGRITY_FAILURE' ||
+            _verifying ||
+            _report?.result.valid == false) {
+          return;
         }
+        setState(() => _integrityAlert = true);
       });
       _reconnectSub = stream.reconnected.listen((_) {
-        if (mounted && !_loading && _draft == _applied) _load(reset: true);
+        if (mounted && !_pending) _load();
       });
     }
-    if (_last == null && !_loading) _load(reset: true);
+    if (_last == null && !_loading) _load();
     if (!_viewRecorded) {
       _viewRecorded = true;
       unawaited(NodeScope.of(context).session.api.recordAuditView());
@@ -98,76 +115,29 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
   void dispose() {
     _sub?.cancel();
     _reconnectSub?.cancel();
-    _type.dispose();
-    _actor.dispose();
-    _object.dispose();
-    _from.dispose();
-    _to.dispose();
+    _draft.dispose();
     super.dispose();
   }
 
-  (String, String, String, String, String) get _draft => (
-        _type.text.trim().toUpperCase(),
-        _actor.text.trim(),
-        _object.text.trim(),
-        _from.text.trim(),
-        _to.text.trim()
-      );
-  var _applied = ('', '', '', '', '');
-
-  Future<void> _pickDate(TextEditingController field) async {
-    final date = DateTime.tryParse(field.text.trim()) ?? DateTime.now().toUtc();
-    final picked = await showDatePicker(
-      context: context,
-      firstDate: DateTime(1),
-      lastDate: DateTime(9999, 12, 31),
-      initialDate: date.year >= 1 && date.year <= 9999 ? date : null,
-      helpText: context.l10n.embassyAuditPickDate,
-    );
-    if (!mounted || picked == null) return;
-    setState(() {
-      field.text = picked.toIso8601String().split('T').first;
-      _filterError = '';
-    });
-  }
-
-  (String, String)? _validatedDates() {
-    final fromIso = normalizeAuditDateFilter(_from.text, endOfDay: false);
-    final toIso = normalizeAuditDateFilter(_to.text, endOfDay: true);
-    if (fromIso == null || toIso == null) {
-      setState(() => _filterError = context.l10n.embassyAuditInvalidDate);
-      return null;
-    }
-    int millis(String s) =>
-        int.tryParse(s) ?? DateTime.parse(s).millisecondsSinceEpoch;
-    if (fromIso.isNotEmpty &&
-        toIso.isNotEmpty &&
-        millis(fromIso) > millis(toIso)) {
-      setState(() => _filterError = context.l10n.embassyAuditRange);
-      return null;
-    }
-    return (fromIso, toIso);
-  }
-
-  Future<void> _load({required bool reset}) async {
-    if (_loading || _exporting) return;
-    final draft = _draft;
-    final dates = _validatedDates();
+  /// Reads the first page for [filters] (those applied now when null), or the
+  /// page after the last one when [more]. They count as applied once the node
+  /// has answered.
+  Future<void> _load({NodeAuditFilters? filters, bool more = false}) async {
+    if (_busy) return;
+    final f = filters ?? _applied;
+    final dates = nodeAuditDates(f);
     if (dates == null) return;
-    final (fromIso, toIso) = dates;
-    setState(() {
-      _loading = true;
-      _filterError = '';
-    });
+    setState(() => _loading = true);
     final r = await NodeScope.of(context).session.api.audit(
           descending: _newestFirst,
           limit: widget.pageSize,
-          after: reset ? null : _last?.nextAfter,
-          type: _type.text.trim().toUpperCase(),
-          actor: _actor.text.trim(),
-          agreement: _object.text.trim(),
-          from: fromIso,
-          to: toIso,
+          after: more ? _last?.nextAfter : null,
+          search: f.search,
+          searchTypes: nodeAuditSearchTypes(context.l10n, f.search),
+          type: f.type,
+          actor: f.actor,
+          from: dates.$1,
+          to: dates.$2,
         );
     if (!mounted) return;
     // Rows already on screen stay; every failed read here was asked for.
@@ -176,51 +146,150 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
       _loading = false;
       _error = _last == null ? r.error : null;
       if (!r.ok) return;
-      if (reset) {
+      if (!more) {
         _entries.clear();
-        _exportResult = null;
-        _applied = draft;
+        _applied = f;
       }
-      if (!r.data!.hashChained) _verifyResult = null;
+      if (!r.data!.hashChained) _report = null;
       _entries.addAll(r.data!.entries);
       _last = r.data;
     });
   }
 
-  Future<void> _applyFilters() async {
-    if (_validatedDates() == null) return;
-    _filtersKey.currentState?.close();
-    await _load(reset: true);
+  /// True when the draft could be applied.
+  bool _apply() {
+    final draft = _draft.value;
+    if (_busy || !_pending || nodeAuditReversed(draft)) return false;
+    if (nodeAuditDates(draft) == null) {
+      _draft.refuseDate();
+      return false;
+    }
+    _load(filters: draft);
+    return true;
   }
 
-  void _clearFilters() {
-    _type.clear();
-    _actor.clear();
-    _object.clear();
-    _from.clear();
-    _to.clear();
-    _filtersKey.currentState?.close();
-    _load(reset: true);
+  void _clear() {
+    _draft.value = kNoAuditFilters;
+    _load(filters: kNoAuditFilters);
   }
+
+  void _pickActor(String actor) {
+    if (_busy) return;
+    _draft.actor.text = actor;
+    _apply();
+  }
+
+  Future<void> _openFilters() async {
+    final applied = await AppSheet.show<bool>(
+      context,
+      builder: (ctx) => NodeDesign(
+        child: AppSheet(
+          title: ctx.l10n.embassyAuditFilters,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              NodeAuditFilterFields(
+                draft: _draft,
+                onSubmit: () => _applyFrom(ctx),
+              ),
+              const Gap(AppSpacing.x20),
+              Row(
+                children: [
+                  Expanded(
+                    child: SecondaryButton(
+                      label: ctx.l10n.commonCancel,
+                      expand: true,
+                      onPressed: () => Navigator.of(ctx).pop(),
+                    ),
+                  ),
+                  const Gap(AppSpacing.x12),
+                  Expanded(
+                    child: ListenableBuilder(
+                      listenable: _draft,
+                      builder: (_, __) => _applyButton(
+                        expand: true,
+                        onPressed: () => _applyFrom(ctx),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (applied == true || !mounted) return;
+    // Leaving the sheet keeps what was typed in the search box outside it.
+    final search = _draft.search.text;
+    _draft.value = (
+      search: search,
+      type: _applied.type,
+      actor: _applied.actor,
+      range: _applied.range,
+      from: _applied.from,
+      to: _applied.to,
+    );
+  }
+
+  void _applyFrom(BuildContext sheet) {
+    if (_apply()) Navigator.of(sheet).pop(true);
+  }
+
+  Widget _applyButton({
+    required VoidCallback onPressed,
+    bool expand = false,
+    bool compact = false,
+  }) =>
+      PrimaryButton(
+        label: context.l10n.embassyAuditApply,
+        // As tall as the fields it stands beside.
+        size: compact ? AppButtonSize.compact : AppButtonSize.normal,
+        expand: expand,
+        onPressed: _busy || !_pending || nodeAuditReversed(_draft.value)
+            ? null
+            : onPressed,
+      );
 
   Future<void> _toggleSortOrder() async {
-    if (_loading || _exporting) return;
+    if (_busy) return;
     setState(() => _newestFirst = !_newestFirst);
-    await _load(reset: true);
+    await _load();
   }
 
   Future<void> _verifyIntegrity() async {
+    final session = NodeScope.of(context).session;
     setState(() {
       _verifying = true;
-      _integritySseAlert = false;
+      _integrityAlert = false;
     });
-    final r = await NodeScope.of(context).session.api.verifyAudit();
+    final r = await session.api.verifyAudit();
     if (!mounted) return;
     setState(() {
       _verifying = false;
-      if (r.ok) _verifyResult = r.data;
+      if (r.ok) {
+        _report = NodeAuditReport(
+          result: r.data!,
+          at: DateTime.now(),
+          nodeName: NodeNames.of(context).selfName,
+          nodeAddress: session.nodeAddress ?? '',
+          verifiedBy: session.address ?? '',
+        );
+      }
     });
-    if (!r.ok) showEmbassyError(context, r.error!);
+    if (!r.ok) return showEmbassyError(context, r.error!);
+    await _openReport();
+  }
+
+  Future<void> _openReport() async {
+    final report = _report;
+    if (report == null) return;
+    final broken = await showNodeAuditReport(
+      context,
+      report,
+      onSavePdf: widget.onSavePdf,
+    );
+    if (broken && mounted) await _openBroken(report.result.firstBrokenIdx!);
   }
 
   /// Reads the broken entry with the one before it, wherever they are in the
@@ -228,10 +297,9 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
   Future<void> _openBroken(int idx) async {
     if (_openingBroken) return;
     setState(() => _openingBroken = true);
-    final r = await NodeScope.of(context)
-        .session
-        .api
-        .audit(limit: 2, after: idx > 2 ? idx - 2 : null);
+    final r = await NodeScope.of(
+      context,
+    ).session.api.audit(limit: 2, after: idx > 2 ? idx - 2 : null);
     if (!mounted) return;
     setState(() => _openingBroken = false);
     if (!r.ok) return showEmbassyError(context, r.error!);
@@ -250,67 +318,145 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
     );
   }
 
-  Future<void> _exportSigned() async {
-    final dates = _validatedDates();
+  Future<void> _exportSigned(String format) async {
+    final dates = nodeAuditDates(_applied);
     if (dates == null) return;
-    final (fromIso, toIso) = dates;
-    setState(() {
-      _exporting = true;
-      _filterError = '';
-    });
+    setState(() => _exporting = true);
     final r = await NodeScope.of(context).session.api.exportAudit(
-          format: _exportFormat,
-          type: _type.text.trim().toUpperCase(),
-          actor: _actor.text.trim(),
-          agreement: _object.text.trim(),
-          from: fromIso,
-          to: toIso,
+          format: format,
+          search: _applied.search,
+          searchTypes: nodeAuditSearchTypes(context.l10n, _applied.search),
+          type: _applied.type,
+          actor: _applied.actor,
+          from: dates.$1,
+          to: dates.$2,
         );
     if (!mounted) return;
-    if (!r.ok) {
-      setState(() => _exporting = false);
-      showEmbassyError(context, r.error!);
-      return;
-    }
+    setState(() => _exporting = false);
+    if (!r.ok) return showEmbassyError(context, r.error!);
     final exp = r.data!;
     final saver = widget.onSaveFile ?? downloadTextFile;
     saver(exp.suggestedFilename, exp.downloadText, exp.mimeType);
-    setState(() {
-      _exporting = false;
-      _exportResult = exp;
-    });
+    AppSnackBar.success(
+      context,
+      context.l10n.embassyAuditExportReady(exp.suggestedFilename, exp.count),
+    );
   }
 
-  String _formatLabel(BuildContext context, String fmt) {
+  Widget _exportButton(BuildContext context) {
     final l = context.l10n;
-    return switch (fmt) {
-      'jsonl' => l.embassyAuditFormatJsonl,
-      'json' => l.embassyAuditFormatJson,
-      'csv' => l.embassyAuditFormatCsv,
-      _ => fmt.toUpperCase(),
-    };
+    final c = context.colors;
+    return MenuAnchor(
+      controller: _exportMenu,
+      alignmentOffset: const Offset(0, AppSpacing.x4),
+      style: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(c.elevated),
+        surfaceTintColor: const WidgetStatePropertyAll(AppColors.transparent),
+        padding: const WidgetStatePropertyAll(EdgeInsets.all(AppSpacing.x4)),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            side: BorderSide(color: c.border),
+          ),
+        ),
+      ),
+      menuChildren: [
+        for (final format in kAuditExportFormats)
+          MenuItemButton(
+            onPressed: () => _exportSigned(format),
+            child: Text(
+              switch (format) {
+                'jsonl' => l.embassyAuditFormatJsonl,
+                'json' => l.embassyAuditFormatJson,
+                _ => l.embassyAuditFormatCsv,
+              },
+              style: context.type.body.copyWith(color: c.textH),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.x12,
+            vertical: AppSpacing.x8,
+          ),
+          child: Text(l.embassyAuditExportNote, style: context.type.small),
+        ),
+      ],
+      builder: (_, menu, __) => SecondaryButton(
+        label: l.embassyAuditExportCta,
+        icon: LineIconGlyph.download,
+        isLoading: _exporting,
+        onPressed: _busy || _pending
+            ? null
+            : () => menu.isOpen ? menu.close() : menu.open(),
+      ),
+    );
+  }
+
+  Widget _filterArea(BuildContext context, bool wide) {
+    final l = context.l10n;
+    final chosen = [
+      _applied.type,
+      _applied.actor,
+      _applied.range,
+    ].where((v) => v.isNotEmpty).length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        NodeSearchField(
+          controller: _draft.search,
+          semanticLabel: l.embassyAuditSearch,
+          hint: l.embassyAuditSearchHint,
+          onSubmitted: (_) => _apply(),
+        ),
+        const Gap(AppSpacing.x12),
+        if (wide)
+          NodeAuditFilterFields(
+            draft: _draft,
+            wide: true,
+            onSubmit: _apply,
+            action: _applyButton(compact: true, onPressed: _apply),
+          )
+        else
+          Row(
+            children: [
+              Expanded(
+                child: SecondaryButton(
+                  label: chosen == 0
+                      ? l.embassyAuditFilters
+                      : l.embassyAuditFiltersCount(chosen),
+                  icon: LineIconGlyph.filter,
+                  expand: true,
+                  onPressed: _openFilters,
+                ),
+              ),
+              const Gap(AppSpacing.x12),
+              Expanded(child: _applyButton(expand: true, onPressed: _apply)),
+            ],
+          ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     final last = _last;
-    final pending = _draft != _applied;
-    final filters = [
-      for (final (label, value) in [
-        (l.embassyAuditType, _applied.$1),
-        (l.embassyAuditActor, _applied.$2),
-        (l.embassyAuditObject, _applied.$3),
-        (l.embassyAuditFromDate, _applied.$4),
-        (l.embassyAuditToDate, _applied.$5),
-      ])
-        if (value.isNotEmpty) '$label · $value',
-    ];
-    final summary =
-        '${l.embassyAuditActiveCount(filters.length)} · ${filters.join(' / ')}';
+    final report = _report;
+    final chained = last?.hashChained ?? false;
     final canVerifyExport = _canVerifyOrExport(context);
+    final filtered = _applied != kNoAuditFilters;
     final brokenIdx =
-        _verifyResult?.valid == false ? _verifyResult?.firstBrokenIdx : null;
+        report?.result.valid == false ? report?.result.firstBrokenIdx : null;
+    final sortToggle = NodeSortOrderToggle(
+      key: NodeSortOrderToggle.toggleKey,
+      newestFirst: _newestFirst,
+      enabled: !_busy,
+      onToggle: _toggleSortOrder,
+    );
+    final clear = TextLinkButton(
+      label: l.embassyAuditClearFilters,
+      onPressed: _busy ? null : _clear,
+    );
 
     return ModulePage(
       maxWidth: AppSizing.pageMaxWide,
@@ -320,6 +466,7 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
             sliver: true,
             entries: _entries,
             brokenIdx: brokenIdx,
+            onActor: _pickActor,
             onSelect: (entry) => entry.idx == brokenIdx
                 ? _openBroken(entry.idx)
                 : showNodeAuditEntrySheet(context, entry),
@@ -333,217 +480,154 @@ class _NodeAuditScreenState extends State<NodeAuditScreen> {
                 child: SecondaryButton(
                   label: l.embassyAuditMore,
                   isLoading: _loading,
-                  onPressed: _loading || pending || _exporting
-                      ? null
-                      : () => _load(reset: false),
+                  onPressed: _busy || _pending ? null : () => _load(more: true),
                 ),
               ),
             ),
           ),
       ],
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ModulePageHeader(
-            eyebrow: '',
-            title: l.embassyNodeNavAudit,
-            subtitle: last == null
-                ? null
-                : last.hashChained
-                    ? l.embassyAuditLogChained
-                    : l.embassyAuditLogMemory,
-          ),
-          if (_integritySseAlert)
-            InlineNote(l.embassyAuditAlertSse, tone: NoteTone.warn),
-          if (_verifyResult != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.x20),
-              child: NodeAuditVerifyBanner(
-                result: _verifyResult!,
-                opening: _openingBroken,
-                onOpenBroken: () => _openBroken(_verifyResult!.firstBrokenIdx!),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final wide = nodeAuditWide(context, box.maxWidth);
+          final actions = [
+            if (chained && canVerifyExport) ...[
+              PrimaryButton(
+                label: l.embassyAuditVerifyCta,
+                icon: LineIconGlyph.shield,
+                isLoading: _verifying,
+                onPressed: _verifying ? null : _verifyIntegrity,
               ),
-            ),
-          NodeExpandableSection(
-            initiallyOpen: false,
-            compactOnly: true,
-            topGap: AppSpacing.x20,
-            label: l.embassyAuditToolsSection,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (!canVerifyExport)
-                  InlineNote(
-                    l.embassyAuditVerifyExportRoleNote,
-                    tone: NoteTone.info,
-                  )
-                else if (last?.hashChained == false)
-                  InlineNote(l.embassyAuditMemory, tone: NoteTone.info)
-                else if (last != null)
-                  NodeAuditGrid(
-                    tools: true,
-                    children: [
-                      PrimaryButton(
-                        label: l.embassyAuditVerifyCta,
-                        icon: LineIconGlyph.shield,
-                        isLoading: _verifying,
-                        expand: true,
-                        onPressed: _verifying ? null : _verifyIntegrity,
-                      ),
-                      NodeSelect(
-                        label: l.embassyAuditExportFormat,
-                        value: _exportFormat,
-                        compact: true,
-                        items: [
-                          for (final f in kAuditExportFormats)
-                            AppDropdownItem(f, _formatLabel(context, f)),
-                        ],
-                        onChanged: (v) {
-                          if (v.isNotEmpty) {
-                            setState(() => _exportFormat = v);
-                          }
-                        },
-                      ),
-                      SecondaryButton(
-                        label: l.embassyAuditExportCta,
-                        icon: LineIconGlyph.download,
-                        isLoading: _exporting,
-                        expand: true,
-                        onPressed: _exporting || pending || _loading
-                            ? null
-                            : _exportSigned,
-                      ),
-                    ],
-                  ),
-                if (_exportResult != null) ...[
-                  const Gap(AppSpacing.x12),
-                  NodeAuditExportSummary(export: _exportResult!),
-                ],
-              ],
-            ),
-          ),
-          const Gap(AppSpacing.x20),
-          NodeAuditFilterDropdown(
-            key: _filtersKey,
-            label: l.embassyAuditFilters,
-            activeCount: filters.length,
-            summary: filters.isEmpty ? null : summary,
-            clearLabel: l.embassyAuditClearFilters,
-            onClear: _loading || _exporting ? null : _clearFilters,
-            errorText: _filterError,
-            child: NodeAuditGrid(
-              children: [
-                for (final (controller, label) in [
-                  (_type, l.embassyAuditType),
-                  (_actor, l.embassyAuditActor),
-                  (_object, l.embassyUiAuditObjectHint),
-                  (_from, l.embassyAuditFromDate),
-                  (_to, l.embassyAuditToDate),
-                ])
-                  AppTextField(
-                    controller: controller,
-                    label: label,
-                    hint: controller == _from || controller == _to
-                        ? l.embassyAuditDateHint
-                        : null,
-                    suffixIcon: controller == _from || controller == _to
-                        ? AppIconButton(
-                            icon: LineIconGlyph.clock,
-                            tooltip: '$label · ${l.embassyAuditPickDate}',
-                            onPressed: () => _pickDate(controller),
-                          )
-                        : null,
-                    onChanged: (_) => setState(() => _filterError = ''),
-                    onSubmitted: (_) => _applyFilters(),
-                  ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: SecondaryButton(
-                        label: l.embassyAuditApply,
-                        expand: true,
-                        onPressed:
-                            _loading || _exporting ? null : _applyFilters,
-                      ),
-                    ),
-                    const Gap(AppSpacing.x8),
-                    Flexible(
-                      child: TextLinkButton(
-                        label: l.embassyAuditClearFilters,
-                        onPressed:
-                            _loading || _exporting ? null : _clearFilters,
-                      ),
-                    ),
-                  ],
+              _exportButton(context),
+            ],
+          ];
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ModulePageHeader(
+                eyebrow: '',
+                title: l.embassyNodeNavAudit,
+                subtitle: last == null || report != null
+                    ? null
+                    : !chained
+                        ? l.embassyAuditLogMemory
+                        : canVerifyExport
+                            ? l.embassyAuditNotVerified
+                            : l.embassyAuditLogChained,
+                actions: wide ? actions : const [],
+              ),
+              if (!wide && actions.isNotEmpty) ...[
+                const Gap(AppSpacing.x16),
+                Wrap(
+                  spacing: AppSpacing.x8,
+                  runSpacing: AppSpacing.x8,
+                  children: actions,
                 ),
               ],
-            ),
-          ),
-          if (pending && _filterError.isEmpty) ...[
-            const Gap(AppSpacing.x12),
-            InlineNote(l.embassyAuditPending, tone: NoteTone.info),
-          ],
-          if (_filterError.isNotEmpty &&
-              _filtersKey.currentState?.isOpen != true) ...[
-            const Gap(AppSpacing.x8),
-            InlineNote(_filterError, tone: NoteTone.warn),
-          ],
-          if (_error != null) ...[
-            const Gap(AppSpacing.x8),
-            EmbassyErrorNote(_error!, onRetry: () => _load(reset: true)),
-          ],
-          const Gap(AppSpacing.x28),
-          LayoutBuilder(
-            builder: (context, box) {
-              final stacked = AppBreakpoints.isMobile(
-                box.maxWidth / MediaQuery.textScalerOf(context).scale(1),
-              );
-              final count = Text(
-                l.embassyAuditLoadedCount(_entries.length),
-                style: context.type.small,
-              );
-              final sortToggle = NodeSortOrderToggle(
-                key: NodeSortOrderToggle.toggleKey,
-                newestFirst: _newestFirst,
-                enabled: !_loading && !_exporting,
-                onToggle: _toggleSortOrder,
-              );
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ModuleSectionHeader(
-                    label: l.embassyAuditRecords,
-                    trailing: stacked || _entries.isEmpty
-                        ? sortToggle
-                        : Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              count,
-                              const Gap(AppSpacing.x8),
-                              sortToggle,
-                            ],
-                          ),
+              if (report != null) ...[
+                const Gap(AppSpacing.x8),
+                NodeAuditLastCheck(report: report, onOpen: _openReport),
+              ],
+              if (_integrityAlert) ...[
+                const Gap(AppSpacing.x12),
+                InlineNote(l.embassyAuditAlertSse, tone: NoteTone.warn),
+              ],
+              if (!canVerifyExport) ...[
+                const Gap(AppSpacing.x12),
+                InlineNote(
+                  l.embassyAuditVerifyExportRoleNote,
+                  tone: NoteTone.info,
+                ),
+              ] else if (last != null && !chained) ...[
+                const Gap(AppSpacing.x12),
+                InlineNote(l.embassyAuditMemory, tone: NoteTone.info),
+              ],
+              const Gap(AppSpacing.x28),
+              _filterArea(context, wide),
+              if (_error != null) ...[
+                const Gap(AppSpacing.x8),
+                EmbassyErrorNote(_error!, onRetry: _load),
+              ],
+              const Gap(AppSpacing.x12),
+              if (last != null)
+                // As tall with the link as without, so the list stays put.
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: AppSpacing.x48,
                   ),
-                  if (stacked && _entries.isNotEmpty) ...[
-                    const Gap(AppSpacing.x8),
-                    count,
-                  ],
-                ],
-              );
-            },
-          ),
-          if (last == null && _error == null)
-            const ModuleStateView(kind: ModuleStateKind.loading, eyebrow: '')
-          else if (_entries.isEmpty && _error == null)
-            ModuleStateView(
-              kind: ModuleStateKind.empty,
-              eyebrow: l.embassyNodeNavAudit,
-              message: filters.isEmpty
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            _pending
+                                ? l.embassyAuditPending
+                                : _entries.isEmpty
+                                    ? ''
+                                    : l.embassyAuditLoadedCount(
+                                        _entries.length,
+                                      ),
+                            style: context.type.small,
+                          ),
+                        ),
+                      ),
+                      if (_entries.isNotEmpty && (filtered || _pending)) clear,
+                      if (!wide && _entries.isNotEmpty) sortToggle,
+                    ],
+                  ),
+                ),
+              if (last == null && _error == null)
+                const ModuleStateView(
+                  kind: ModuleStateKind.loading,
+                  eyebrow: '',
+                )
+              else if (last != null && _entries.isEmpty)
+                _empty(context, filtered ? clear : null)
+              else if (wide && _entries.isNotEmpty)
+                NodeAuditTableHeader(sort: sortToggle),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  /// Nothing to list: says what was searched for and offers to clear it.
+  Widget _empty(BuildContext context, Widget? clear) {
+    final l = context.l10n;
+    final search = _applied.search;
+    final others = _applied.type.isNotEmpty ||
+        _applied.actor.isNotEmpty ||
+        _applied.range.isNotEmpty;
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.x32),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              clear == null
                   ? l.embassyDashNoActivity
-                  : l.embassyNodeFilteredEmpty,
-              showMark: false,
+                  : search.isEmpty
+                      ? l.embassyNodeFilteredEmpty
+                      : l.embassyAuditNoMatch(search),
+              style: context.type.h3,
             ),
-        ],
+            if (clear != null) ...[
+              const Gap(AppSpacing.x4),
+              Text(
+                search.isNotEmpty && others
+                    ? l.embassyAuditNoMatchInside
+                    : l.embassyAuditNoMatchHint,
+                style: context.type.body,
+              ),
+              const Gap(AppSpacing.x12),
+              clear,
+            ],
+          ],
+        ),
       ),
     );
   }

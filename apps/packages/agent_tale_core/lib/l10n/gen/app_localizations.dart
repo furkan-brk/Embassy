@@ -17622,12 +17622,6 @@ abstract class AppLocalizations {
   /// **'Add tools'**
   String get embassyToolAdd;
 
-  /// No description provided for @embassyAuditActiveCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} active filters'**
-  String embassyAuditActiveCount(Object count);
-
   /// No description provided for @embassyJobsLegacy.
   ///
   /// In en, this message translates to:
@@ -17646,12 +17640,6 @@ abstract class AppLocalizations {
   /// **'The end must be on or after the start.'**
   String get embassyAuditRange;
 
-  /// No description provided for @embassyAuditActive.
-  ///
-  /// In en, this message translates to:
-  /// **'Applied filters'**
-  String get embassyAuditActive;
-
   /// No description provided for @embassyAuditLogChained.
   ///
   /// In en, this message translates to:
@@ -17667,13 +17655,13 @@ abstract class AppLocalizations {
   /// No description provided for @embassyAuditPickDate.
   ///
   /// In en, this message translates to:
-  /// **'Choose date (UTC)'**
+  /// **'Choose date'**
   String get embassyAuditPickDate;
 
   /// No description provided for @embassyAuditPending.
   ///
   /// In en, this message translates to:
-  /// **'Apply your changes to update the results and export.'**
+  /// **'Changes are not applied yet.'**
   String get embassyAuditPending;
 
   /// No description provided for @embassyNodeAccount.
@@ -17843,12 +17831,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Filters'**
   String get embassyAuditFilters;
-
-  /// No description provided for @embassyAuditRecords.
-  ///
-  /// In en, this message translates to:
-  /// **'Audit entries'**
-  String get embassyAuditRecords;
 
   /// No description provided for @embassyAuditDateHint.
   ///
@@ -18630,34 +18612,22 @@ abstract class AppLocalizations {
   /// **'Nothing recorded yet.'**
   String get embassyDashNoActivity;
 
-  /// No description provided for @embassyAuditChained.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} entries · hash-chained'**
-  String embassyAuditChained(int count);
-
-  /// No description provided for @embassyAuditUnchained.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} entries · in-memory log, not hash-chained'**
-  String embassyAuditUnchained(int count);
-
   /// No description provided for @embassyAuditType.
   ///
   /// In en, this message translates to:
-  /// **'Event type'**
+  /// **'Event'**
   String get embassyAuditType;
 
   /// No description provided for @embassyAuditActor.
   ///
   /// In en, this message translates to:
-  /// **'Actor wallet'**
+  /// **'Actor'**
   String get embassyAuditActor;
 
   /// No description provided for @embassyAuditApply.
   ///
   /// In en, this message translates to:
-  /// **'Filter'**
+  /// **'Apply'**
   String get embassyAuditApply;
 
   /// No description provided for @embassyAuditMore.
@@ -21381,12 +21351,6 @@ abstract class AppLocalizations {
   /// **'Manual dispute tx'**
   String get embassyInbManualDisputeTxLabel;
 
-  /// No description provided for @embassyAuditObject.
-  ///
-  /// In en, this message translates to:
-  /// **'Object / agreement id'**
-  String get embassyAuditObject;
-
   /// No description provided for @embassyAuditFromDate.
   ///
   /// In en, this message translates to:
@@ -21417,23 +21381,11 @@ abstract class AppLocalizations {
   /// **'Showing {loaded} entries'**
   String embassyAuditLoadedCount(int loaded);
 
-  /// No description provided for @embassyAuditToolsSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Integrity & signed export'**
-  String get embassyAuditToolsSection;
-
   /// No description provided for @embassyAuditVerifyCta.
   ///
   /// In en, this message translates to:
   /// **'Verify integrity'**
   String get embassyAuditVerifyCta;
-
-  /// No description provided for @embassyAuditExportFormat.
-  ///
-  /// In en, this message translates to:
-  /// **'Export format'**
-  String get embassyAuditExportFormat;
 
   /// No description provided for @embassyAuditFormatJsonl.
   ///
@@ -21456,7 +21408,7 @@ abstract class AppLocalizations {
   /// No description provided for @embassyAuditExportCta.
   ///
   /// In en, this message translates to:
-  /// **'Export signed'**
+  /// **'Export'**
   String get embassyAuditExportCta;
 
   /// No description provided for @embassyAuditVerifyExportRoleNote.
@@ -21525,30 +21477,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Exported {filename} ({count} entries, Ed25519 signed).'**
   String embassyAuditExportReady(String filename, int count);
-
-  /// No description provided for @embassyAuditExportRange.
-  ///
-  /// In en, this message translates to:
-  /// **'Entries #{first} – #{last}'**
-  String embassyAuditExportRange(int first, int last);
-
-  /// No description provided for @embassyAuditExportHeadHash.
-  ///
-  /// In en, this message translates to:
-  /// **'Head hash'**
-  String get embassyAuditExportHeadHash;
-
-  /// No description provided for @embassyAuditExportSha256.
-  ///
-  /// In en, this message translates to:
-  /// **'Content SHA-256'**
-  String get embassyAuditExportSha256;
-
-  /// No description provided for @embassyAuditExportSignature.
-  ///
-  /// In en, this message translates to:
-  /// **'Ed25519 signature'**
-  String get embassyAuditExportSignature;
 
   /// No description provided for @embassyAuditDetailTitle.
   ///
@@ -21619,7 +21547,7 @@ abstract class AppLocalizations {
   /// No description provided for @embassyAuditAlertSse.
   ///
   /// In en, this message translates to:
-  /// **'Audit integrity event received — run Verify integrity to inspect.'**
+  /// **'An integrity check found a problem. Run Verify integrity to see the details.'**
   String get embassyAuditAlertSse;
 
   /// No description provided for @embassyNodeNavLinksJobs.
@@ -24075,6 +24003,312 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Go to approval'**
   String get embassyPathGoToApproval;
+
+  /// No description provided for @embassyAuditSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search entries'**
+  String get embassyAuditSearch;
+
+  /// No description provided for @embassyAuditSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search event, wallet, ID or hash'**
+  String get embassyAuditSearchHint;
+
+  /// No description provided for @embassyAuditAllEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'All events'**
+  String get embassyAuditAllEvents;
+
+  /// No description provided for @embassyAuditActorHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet address'**
+  String get embassyAuditActorHint;
+
+  /// No description provided for @embassyAuditDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get embassyAuditDate;
+
+  /// No description provided for @embassyAuditAllTime.
+  ///
+  /// In en, this message translates to:
+  /// **'All time'**
+  String get embassyAuditAllTime;
+
+  /// No description provided for @embassyAuditToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get embassyAuditToday;
+
+  /// No description provided for @embassyAuditLastDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Last {days} days'**
+  String embassyAuditLastDays(int days);
+
+  /// No description provided for @embassyAuditCustomRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom range'**
+  String get embassyAuditCustomRange;
+
+  /// No description provided for @embassyAuditFiltersCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters ({count})'**
+  String embassyAuditFiltersCount(int count);
+
+  /// No description provided for @embassyAuditNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No entries found for “{query}”'**
+  String embassyAuditNoMatch(String query);
+
+  /// No description provided for @embassyAuditNoMatchInside.
+  ///
+  /// In en, this message translates to:
+  /// **'The search only looks inside the selected filters.'**
+  String get embassyAuditNoMatchInside;
+
+  /// No description provided for @embassyAuditNoMatchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Try another search or filter.'**
+  String get embassyAuditNoMatchHint;
+
+  /// No description provided for @embassyAuditTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get embassyAuditTime;
+
+  /// No description provided for @embassyAuditNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'No.'**
+  String get embassyAuditNumber;
+
+  /// No description provided for @embassyAuditFilterByActor.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by this actor'**
+  String get embassyAuditFilterByActor;
+
+  /// No description provided for @embassyAuditExportNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Exports the entries that match the filters.'**
+  String get embassyAuditExportNote;
+
+  /// No description provided for @embassyAuditNotVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Hash chain enabled. Not verified in this session.'**
+  String get embassyAuditNotVerified;
+
+  /// No description provided for @embassyAuditLastCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Last check: {time}, {result}'**
+  String embassyAuditLastCheck(String time, String result);
+
+  /// No description provided for @embassyAuditShortOk.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} entries, intact'**
+  String embassyAuditShortOk(int count);
+
+  /// No description provided for @embassyAuditShortPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} entries, partly verified'**
+  String embassyAuditShortPartial(int count);
+
+  /// No description provided for @embassyAuditShortBroken.
+  ///
+  /// In en, this message translates to:
+  /// **'entry #{idx} is broken'**
+  String embassyAuditShortBroken(int idx);
+
+  /// No description provided for @embassyAuditShortMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'the log differs from the chain'**
+  String get embassyAuditShortMismatch;
+
+  /// No description provided for @embassyAuditOpenReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Open report'**
+  String get embassyAuditOpenReport;
+
+  /// No description provided for @embassyAuditReportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Integrity report'**
+  String get embassyAuditReportTitle;
+
+  /// No description provided for @embassyAuditReportOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified'**
+  String get embassyAuditReportOk;
+
+  /// No description provided for @embassyAuditReportOkLead.
+  ///
+  /// In en, this message translates to:
+  /// **'The entries have not been changed since they were written.'**
+  String get embassyAuditReportOkLead;
+
+  /// No description provided for @embassyAuditReportPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Partly verified'**
+  String get embassyAuditReportPartial;
+
+  /// No description provided for @embassyAuditReportPartialLead.
+  ///
+  /// In en, this message translates to:
+  /// **'The local entries are consistent, but the comparison with the chain could not be completed.'**
+  String get embassyAuditReportPartialLead;
+
+  /// No description provided for @embassyAuditReportBroken.
+  ///
+  /// In en, this message translates to:
+  /// **'Tampering found'**
+  String get embassyAuditReportBroken;
+
+  /// No description provided for @embassyAuditReportBrokenLead.
+  ///
+  /// In en, this message translates to:
+  /// **'The chain breaks at entry #{idx}. The entry may have been changed after it was written.'**
+  String embassyAuditReportBrokenLead(int idx);
+
+  /// No description provided for @embassyAuditReportMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Mismatch found'**
+  String get embassyAuditReportMismatch;
+
+  /// No description provided for @embassyAuditReportMismatchLead.
+  ///
+  /// In en, this message translates to:
+  /// **'The local entries are consistent with each other but differ from the chain.'**
+  String get embassyAuditReportMismatchLead;
+
+  /// No description provided for @embassyAuditReportNode.
+  ///
+  /// In en, this message translates to:
+  /// **'Node'**
+  String get embassyAuditReportNode;
+
+  /// No description provided for @embassyAuditReportBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified by'**
+  String get embassyAuditReportBy;
+
+  /// No description provided for @embassyAuditReportChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Entries checked'**
+  String get embassyAuditReportChecked;
+
+  /// No description provided for @embassyAuditReportResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Result'**
+  String get embassyAuditReportResult;
+
+  /// No description provided for @embassyAuditReportUnsigned.
+  ///
+  /// In en, this message translates to:
+  /// **'This report is not signed. Export the entries for signed evidence.'**
+  String get embassyAuditReportUnsigned;
+
+  /// No description provided for @embassyAuditCheckSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Intact'**
+  String get embassyAuditCheckSound;
+
+  /// No description provided for @embassyAuditCheckSoundText.
+  ///
+  /// In en, this message translates to:
+  /// **'Each of the {count} entries links to the one before it.'**
+  String embassyAuditCheckSoundText(int count);
+
+  /// No description provided for @embassyAuditCheckBreaks.
+  ///
+  /// In en, this message translates to:
+  /// **'Breaks at #{idx}'**
+  String embassyAuditCheckBreaks(int idx);
+
+  /// No description provided for @embassyAuditCheckSoundBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'The {count} entries before it are intact.'**
+  String embassyAuditCheckSoundBefore(int count);
+
+  /// No description provided for @embassyAuditCheckAnchor.
+  ///
+  /// In en, this message translates to:
+  /// **'On-chain record'**
+  String get embassyAuditCheckAnchor;
+
+  /// No description provided for @embassyAuditCheckEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'On-chain events'**
+  String get embassyAuditCheckEvents;
+
+  /// No description provided for @embassyAuditCheckMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches'**
+  String get embassyAuditCheckMatches;
+
+  /// No description provided for @embassyAuditCheckDiffers.
+  ///
+  /// In en, this message translates to:
+  /// **'Differs'**
+  String get embassyAuditCheckDiffers;
+
+  /// No description provided for @embassyAuditCheckNotDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Not compared'**
+  String get embassyAuditCheckNotDone;
+
+  /// No description provided for @embassyAuditCheckNoChain.
+  ///
+  /// In en, this message translates to:
+  /// **'This node is not connected to a chain.'**
+  String get embassyAuditCheckNoChain;
+
+  /// No description provided for @embassyAuditCheckEventsMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'All finalised events match the log.'**
+  String get embassyAuditCheckEventsMatch;
+
+  /// No description provided for @embassyAuditCheckEventsDiffer.
+  ///
+  /// In en, this message translates to:
+  /// **'Some finalised events do not match the log.'**
+  String get embassyAuditCheckEventsDiffer;
+
+  /// No description provided for @embassyAuditCheckEventsOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'The finalised events could not be compared yet.'**
+  String get embassyAuditCheckEventsOpen;
 
   /// No description provided for @embassyAuditGoBroken.
   ///
@@ -28002,29 +28236,11 @@ abstract class AppLocalizations {
   /// **'Manage your organisation’s Embassy node, agreements, tools, jobs, reports and audit log.'**
   String get embassyUiWebDescription;
 
-  /// No description provided for @embassyAuditEventsMatched.
-  ///
-  /// In en, this message translates to:
-  /// **'On-chain events cross-checked: {matched}/{checked} finalized events match the local audit log.'**
-  String embassyAuditEventsMatched(int matched, int checked);
-
   /// No description provided for @embassyAuditEventsMismatch.
   ///
   /// In en, this message translates to:
   /// **'On-chain event mismatch ({event}): {detail}'**
   String embassyAuditEventsMismatch(String event, String detail);
-
-  /// No description provided for @embassyAuditEventsPartial.
-  ///
-  /// In en, this message translates to:
-  /// **'Event cross-check is partial: {reason}'**
-  String embassyAuditEventsPartial(String reason);
-
-  /// No description provided for @embassyAuditVerifyPartial.
-  ///
-  /// In en, this message translates to:
-  /// **'Partial verification ({scope}): some on-chain evidence was unavailable.'**
-  String embassyAuditVerifyPartial(String scope);
 
   /// No description provided for @embassySettingsNotifPanelLabel.
   ///

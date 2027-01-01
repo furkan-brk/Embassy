@@ -262,7 +262,7 @@ func (l *AuditLog) Query(ctx context.Context, q embassyports.AuditFilter) ([]emb
 		order = "idx DESC"
 	}
 	db := l.filtered(ctx, q).Order(order)
-	if q.Object != "" {
+	if q.Object != "" || q.Text != "" {
 		// Stream candidates so sparse object matches are counted before the
 		// result limit, without database-specific JSON operators.
 		cursor, err := db.Rows()
@@ -280,7 +280,8 @@ func (l *AuditLog) Query(ctx context.Context, q embassyports.AuditFilter) ([]emb
 			if err != nil {
 				return nil, err
 			}
-			if q.MatchesObject(entry.PayloadRefs) || strings.EqualFold(q.Object, entry.EntryHash) || strings.EqualFold(q.Object, entry.PrevHash) {
+			object := q.MatchesObject(entry.PayloadRefs) || strings.EqualFold(q.Object, entry.EntryHash) || strings.EqualFold(q.Object, entry.PrevHash)
+			if object && q.MatchesText(entry) {
 				out = append(out, entry)
 				if len(out) == limit {
 					break

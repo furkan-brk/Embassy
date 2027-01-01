@@ -10143,11 +10143,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get embassyToolAdd => 'Add tools';
 
   @override
-  String embassyAuditActiveCount(Object count) {
-    return '$count active filters';
-  }
-
-  @override
   String get embassyJobsLegacy =>
       'This node does not provide a pending total. Check the next page for more jobs.';
 
@@ -10159,20 +10154,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get embassyAuditRange => 'The end must be on or after the start.';
 
   @override
-  String get embassyAuditActive => 'Applied filters';
-
-  @override
   String get embassyAuditLogChained => 'Hash chain enabled';
 
   @override
   String get embassyAuditLogMemory => 'In-memory log · No hash chain';
 
   @override
-  String get embassyAuditPickDate => 'Choose date (UTC)';
+  String get embassyAuditPickDate => 'Choose date';
 
   @override
-  String get embassyAuditPending =>
-      'Apply your changes to update the results and export.';
+  String get embassyAuditPending => 'Changes are not applied yet.';
 
   @override
   String get embassyNodeAccount => 'Node account';
@@ -10261,9 +10252,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get embassyAuditFilters => 'Filters';
-
-  @override
-  String get embassyAuditRecords => 'Audit entries';
 
   @override
   String get embassyAuditDateHint => 'YYYY-MM-DD';
@@ -10696,23 +10684,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get embassyDashNoActivity => 'Nothing recorded yet.';
 
   @override
-  String embassyAuditChained(int count) {
-    return '$count entries · hash-chained';
-  }
+  String get embassyAuditType => 'Event';
 
   @override
-  String embassyAuditUnchained(int count) {
-    return '$count entries · in-memory log, not hash-chained';
-  }
+  String get embassyAuditActor => 'Actor';
 
   @override
-  String get embassyAuditType => 'Event type';
-
-  @override
-  String get embassyAuditActor => 'Actor wallet';
-
-  @override
-  String get embassyAuditApply => 'Filter';
+  String get embassyAuditApply => 'Apply';
 
   @override
   String get embassyAuditMore => 'Load more';
@@ -12279,9 +12257,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get embassyInbManualDisputeTxLabel => 'Manual dispute tx';
 
   @override
-  String get embassyAuditObject => 'Object / agreement id';
-
-  @override
   String get embassyAuditFromDate => 'Start date';
 
   @override
@@ -12300,13 +12275,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get embassyAuditToolsSection => 'Integrity & signed export';
-
-  @override
   String get embassyAuditVerifyCta => 'Verify integrity';
-
-  @override
-  String get embassyAuditExportFormat => 'Export format';
 
   @override
   String get embassyAuditFormatJsonl => 'Signed JSONL';
@@ -12318,7 +12287,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get embassyAuditFormatCsv => 'Signed CSV';
 
   @override
-  String get embassyAuditExportCta => 'Export signed';
+  String get embassyAuditExportCta => 'Export';
 
   @override
   String get embassyAuditVerifyExportRoleNote =>
@@ -12370,20 +12339,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String embassyAuditExportRange(int first, int last) {
-    return 'Entries #$first – #$last';
-  }
-
-  @override
-  String get embassyAuditExportHeadHash => 'Head hash';
-
-  @override
-  String get embassyAuditExportSha256 => 'Content SHA-256';
-
-  @override
-  String get embassyAuditExportSignature => 'Ed25519 signature';
-
-  @override
   String embassyAuditDetailTitle(int idx) {
     return 'Audit entry #$idx';
   }
@@ -12421,7 +12376,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get embassyAuditAlertSse =>
-      'Audit integrity event received — run Verify integrity to inspect.';
+      'An integrity check found a problem. Run Verify integrity to see the details.';
 
   @override
   String get embassyNodeNavLinksJobs => 'Job approvals';
@@ -13841,6 +13796,192 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get embassyPathGoToApproval => 'Go to approval';
+
+  @override
+  String get embassyAuditSearch => 'Search entries';
+
+  @override
+  String get embassyAuditSearchHint => 'Search event, wallet, ID or hash';
+
+  @override
+  String get embassyAuditAllEvents => 'All events';
+
+  @override
+  String get embassyAuditActorHint => 'Wallet address';
+
+  @override
+  String get embassyAuditDate => 'Date';
+
+  @override
+  String get embassyAuditAllTime => 'All time';
+
+  @override
+  String get embassyAuditToday => 'Today';
+
+  @override
+  String embassyAuditLastDays(int days) {
+    return 'Last $days days';
+  }
+
+  @override
+  String get embassyAuditCustomRange => 'Custom range';
+
+  @override
+  String embassyAuditFiltersCount(int count) {
+    return 'Filters ($count)';
+  }
+
+  @override
+  String embassyAuditNoMatch(String query) {
+    return 'No entries found for “$query”';
+  }
+
+  @override
+  String get embassyAuditNoMatchInside =>
+      'The search only looks inside the selected filters.';
+
+  @override
+  String get embassyAuditNoMatchHint => 'Try another search or filter.';
+
+  @override
+  String get embassyAuditTime => 'Time';
+
+  @override
+  String get embassyAuditNumber => 'No.';
+
+  @override
+  String get embassyAuditFilterByActor => 'Filter by this actor';
+
+  @override
+  String get embassyAuditExportNote =>
+      'Exports the entries that match the filters.';
+
+  @override
+  String get embassyAuditNotVerified =>
+      'Hash chain enabled. Not verified in this session.';
+
+  @override
+  String embassyAuditLastCheck(String time, String result) {
+    return 'Last check: $time, $result';
+  }
+
+  @override
+  String embassyAuditShortOk(int count) {
+    return '$count entries, intact';
+  }
+
+  @override
+  String embassyAuditShortPartial(int count) {
+    return '$count entries, partly verified';
+  }
+
+  @override
+  String embassyAuditShortBroken(int idx) {
+    return 'entry #$idx is broken';
+  }
+
+  @override
+  String get embassyAuditShortMismatch => 'the log differs from the chain';
+
+  @override
+  String get embassyAuditOpenReport => 'Open report';
+
+  @override
+  String get embassyAuditReportTitle => 'Integrity report';
+
+  @override
+  String get embassyAuditReportOk => 'Verified';
+
+  @override
+  String get embassyAuditReportOkLead =>
+      'The entries have not been changed since they were written.';
+
+  @override
+  String get embassyAuditReportPartial => 'Partly verified';
+
+  @override
+  String get embassyAuditReportPartialLead =>
+      'The local entries are consistent, but the comparison with the chain could not be completed.';
+
+  @override
+  String get embassyAuditReportBroken => 'Tampering found';
+
+  @override
+  String embassyAuditReportBrokenLead(int idx) {
+    return 'The chain breaks at entry #$idx. The entry may have been changed after it was written.';
+  }
+
+  @override
+  String get embassyAuditReportMismatch => 'Mismatch found';
+
+  @override
+  String get embassyAuditReportMismatchLead =>
+      'The local entries are consistent with each other but differ from the chain.';
+
+  @override
+  String get embassyAuditReportNode => 'Node';
+
+  @override
+  String get embassyAuditReportBy => 'Verified by';
+
+  @override
+  String get embassyAuditReportChecked => 'Entries checked';
+
+  @override
+  String get embassyAuditReportResult => 'Result';
+
+  @override
+  String get embassyAuditReportUnsigned =>
+      'This report is not signed. Export the entries for signed evidence.';
+
+  @override
+  String get embassyAuditCheckSound => 'Intact';
+
+  @override
+  String embassyAuditCheckSoundText(int count) {
+    return 'Each of the $count entries links to the one before it.';
+  }
+
+  @override
+  String embassyAuditCheckBreaks(int idx) {
+    return 'Breaks at #$idx';
+  }
+
+  @override
+  String embassyAuditCheckSoundBefore(int count) {
+    return 'The $count entries before it are intact.';
+  }
+
+  @override
+  String get embassyAuditCheckAnchor => 'On-chain record';
+
+  @override
+  String get embassyAuditCheckEvents => 'On-chain events';
+
+  @override
+  String get embassyAuditCheckMatches => 'Matches';
+
+  @override
+  String get embassyAuditCheckDiffers => 'Differs';
+
+  @override
+  String get embassyAuditCheckNotDone => 'Not compared';
+
+  @override
+  String get embassyAuditCheckNoChain =>
+      'This node is not connected to a chain.';
+
+  @override
+  String get embassyAuditCheckEventsMatch =>
+      'All finalised events match the log.';
+
+  @override
+  String get embassyAuditCheckEventsDiffer =>
+      'Some finalised events do not match the log.';
+
+  @override
+  String get embassyAuditCheckEventsOpen =>
+      'The finalised events could not be compared yet.';
 
   @override
   String get embassyAuditGoBroken => 'Go to the broken entry';
@@ -16231,23 +16372,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Manage your organisation’s Embassy node, agreements, tools, jobs, reports and audit log.';
 
   @override
-  String embassyAuditEventsMatched(int matched, int checked) {
-    return 'On-chain events cross-checked: $matched/$checked finalized events match the local audit log.';
-  }
-
-  @override
   String embassyAuditEventsMismatch(String event, String detail) {
     return 'On-chain event mismatch ($event): $detail';
-  }
-
-  @override
-  String embassyAuditEventsPartial(String reason) {
-    return 'Event cross-check is partial: $reason';
-  }
-
-  @override
-  String embassyAuditVerifyPartial(String scope) {
-    return 'Partial verification ($scope): some on-chain evidence was unavailable.';
   }
 
   @override

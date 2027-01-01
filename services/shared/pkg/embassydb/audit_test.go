@@ -93,6 +93,28 @@ func TestAuditLog_ChainAppendQueryVerify(t *testing.T) {
 		if err != nil || len(page) != 1 || page[0].Idx != 2 {
 			t.Fatalf("object cursor: %+v %v", page, err)
 		}
+		for _, want := range []struct {
+			q   embassyports.AuditFilter
+			idx []int64
+		}{
+			{embassyports.AuditFilter{Text: "r-1"}, []int64{2, 5}},
+			{embassyports.AuditFilter{Text: "r-1", Descending: true, Limit: 1}, []int64{5}},
+			{embassyports.AuditFilter{Text: "r-1", Descending: true, Limit: 1, AfterIdx: 5}, []int64{2}},
+			{embassyports.AuditFilter{Text: "r-1", Object: "R-1"}, []int64{2, 5}},
+			{embassyports.AuditFilter{Text: strings.ToUpper(got[0].EntryHash[2:20]), Limit: 1}, []int64{1}},
+			{embassyports.AuditFilter{Text: "giriş", TextTypes: []string{"LOGIN"}, Limit: 1}, []int64{1}},
+			{embassyports.AuditFilter{Text: "nowhere"}, nil},
+		} {
+			found, err := l.Query(ctx, want.q)
+			if err != nil || len(found) != len(want.idx) {
+				t.Fatalf("search %+v: %+v %v", want.q, found, err)
+			}
+			for i, e := range found {
+				if e.Idx != want.idx[i] {
+					t.Fatalf("search %+v: entry %d, want %d", want.q, e.Idx, want.idx[i])
+				}
+			}
+		}
 		if raw, err := l.Export(ctx, embassyports.AuditFilter{}); err != nil || !strings.Contains(string(raw), `"entry_hash"`) {
 			t.Fatalf("export: %v", err)
 		}

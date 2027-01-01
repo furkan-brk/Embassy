@@ -57,13 +57,16 @@ extension NodeSetupApi on NodeApi {
 }
 
 extension NodeOpsApi on NodeApi {
+  /// [search] looks inside the other filters. [searchTypes] are the events
+  /// whose readable name matches it, which the node cannot know.
   Future<NodeResult<NodeAuditPage>> audit({
     bool descending = false,
     int limit = 50,
     int? after,
     String type = '',
     String actor = '',
-    String agreement = '',
+    String search = '',
+    List<String> searchTypes = const [],
     String from = '',
     String to = '',
   }) =>
@@ -76,7 +79,9 @@ extension NodeOpsApi on NodeApi {
           if (after != null) 'after': '$after',
           if (type.isNotEmpty) 'type': type,
           if (actor.isNotEmpty) 'actor': actor,
-          if (agreement.isNotEmpty) 'agreement': agreement,
+          if (search.isNotEmpty) 'q': search,
+          if (search.isNotEmpty && searchTypes.isNotEmpty)
+            'q_types': searchTypes.join(','),
           if (from.isNotEmpty) 'from': from,
           if (to.isNotEmpty) 'to': to,
         },
@@ -85,12 +90,8 @@ extension NodeOpsApi on NodeApi {
 
   /// Explicitly records one `AUDIT_VIEWED` entry when the user opens the
   /// audit screen (`FR-U1`). List refreshes and pagination never call this.
-  Future<NodeResult<void>> recordAuditView() => send(
-        'POST',
-        '/api/v1/audit/view',
-        body: const {},
-        parse: (_) {},
-      );
+  Future<NodeResult<void>> recordAuditView() =>
+      send('POST', '/api/v1/audit/view', body: const {}, parse: (_) {});
 
   /// Verifies the hash chain over `[fromIdx, toIdx]` (0 = unbounded) and
   /// compares the latest anchor against the finalized chain head (`F-STO-07`).
@@ -115,6 +116,8 @@ extension NodeOpsApi on NodeApi {
     String type = '',
     String actor = '',
     String agreement = '',
+    String search = '',
+    List<String> searchTypes = const [],
     String from = '',
     String to = '',
   }) =>
@@ -126,6 +129,9 @@ extension NodeOpsApi on NodeApi {
           if (type.isNotEmpty) 'type': type,
           if (actor.isNotEmpty) 'actor': actor,
           if (agreement.isNotEmpty) 'agreement': agreement,
+          if (search.isNotEmpty) 'q': search,
+          if (search.isNotEmpty && searchTypes.isNotEmpty)
+            'q_types': searchTypes.join(','),
           if (from.isNotEmpty) 'from': from,
           if (to.isNotEmpty) 'to': to,
         },
@@ -213,9 +219,7 @@ extension NodeOpsApi on NodeApi {
         parse: NodeApi.map,
       );
 
-  Future<NodeResult<Map<String, dynamic>>> approveResync(
-    NodePendingDiff d,
-  ) =>
+  Future<NodeResult<Map<String, dynamic>>> approveResync(NodePendingDiff d) =>
       send(
         'POST',
         '/api/v1/mcp/services/import/confirm',

@@ -5,14 +5,13 @@
 // - Adım 2: Verify integrity (intact + tamper broken idx #5 highlight) and
 //   Ed25519-signed JSONL export download + RBAC boundary
 // - Responsive zero-overflow checks at 360px TR, 768px TR, and 1440px EN.
+import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:agent_tale_core/agent_tale_core.dart';
-import 'package:agent_tale_core/widgets/app_pressable.dart';
 import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
-import 'package:agent_tale_embassy_ui/view/widget/node/common/node_expandable_section.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -77,6 +76,8 @@ Future<({List<http.Request> requests, NodeSession session})> _pumpAudit(
   bool dashboard = false,
   int pageSize = 50,
   NodeFileSaver? onSaveFile,
+  NodeSaveBytes? onSavePdf,
+  Stream<String>? sse,
 }) async {
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
@@ -86,7 +87,8 @@ Future<({List<http.Request> requests, NodeSession session})> _pumpAudit(
   final api = NodeApi(
     baseUrl: 'https://node.test',
     client: MockClient((r) {
-      requests.add(r);
+      // Opening the page is recorded once; the tests count the reads.
+      if (!r.url.path.endsWith('/audit/view')) requests.add(r);
       return handler(r);
     }),
   )..token = 'tok';
@@ -95,9 +97,10 @@ Future<({List<http.Request> requests, NodeSession session})> _pumpAudit(
     ..address = _auditorWallet;
   final events = NodeEventStream(
     api: api,
-    opener: (_, __) => const Stream.empty(),
+    opener: (_, __) => sse?.map(utf8.encode) ?? const Stream.empty(),
   );
   addTearDown(events.stop);
+  if (sse != null) events.start();
 
   await t.pumpWidget(
     MaterialApp(
@@ -119,6 +122,7 @@ Future<({List<http.Request> requests, NodeSession session})> _pumpAudit(
               : NodeAuditScreen(
                   pageSize: pageSize,
                   onSaveFile: onSaveFile,
+                  onSavePdf: onSavePdf,
                 ),
         ),
       ),
@@ -128,11 +132,62 @@ Future<({List<http.Request> requests, NodeSession session})> _pumpAudit(
   return (requests: requests, session: session);
 }
 
-/// The folded audit tools' row on narrow screens.
-final _toolsToggle = find.descendant(
-  of: find.byType(NodeExpandableSection),
-  matching: find.byType(AppPressable),
-);
+/// The applied reads of the log, without the recorded visit.
+Map<String, String> _lastQuery(List<http.Request> requests) => requests
+    .lastWhere((r) => r.url.path == '/api/v1/audit')
+    .url
+    .queryParameters;
+
+bool _enabled(WidgetTester t, Type button, String label) =>
+    switch (t.widget(find.widgetWithText(button, label))) {
+      final PrimaryButton b => b.onPressed != null,
+      final SecondaryButton b => b.onPressed != null,
+      _ => false,
+    };
+
+/// Picks [option] in the select labelled [label].
+Future<void> _choose(WidgetTester t, String label, String option) async {
+  final select = find.byWidgetPredicate(
+    (w) => w is NodeFilterSelect && w.label == label,
+  );
+  await t.tap(
+    find.descendant(of: select, matching: find.byType(NodeFieldFrame)),
+  );
+  await _frames(t);
+  final item = find.widgetWithText(MenuItemButton, option);
+  await t.ensureVisible(item);
+  await _frames(t);
+  await t.tap(item);
+  await _frames(t);
+}
+
+final _search = find.byType(NodeSearchField);
+
+Map<String, dynamic> _verified({
+  bool valid = true,
+  Map<String, dynamic> extra = const {},
+}) =>
+    {
+      'valid': valid,
+      'checkedCount': 574,
+      'verificationScope': 'full',
+      'verificationStatus': valid ? 'verified' : 'failed',
+      'partial': false,
+      'chain': {
+        'chain_head': '0x$_hash5',
+        'anchor_idx': 498,
+        'anchor_head': '0x$_hash5',
+        'match': true,
+      },
+      'events': {
+        'status': 'matched',
+        'scope': 'finalized_projection',
+        'checked_count': 16,
+        'matched_count': 16,
+        'match': true,
+      },
+      ...extra,
+    };
 
 void main() {
   // ── 1. Pure-Dart Unit Tests ───────────────────────────────────────────────
@@ -143,11 +198,11 @@ void main() {
       expect(normalizeAuditDateFilter('', endOfDay: false), '');
       expect(
         normalizeAuditDateFilter('2026-12-13', endOfDay: false),
-        '2026-12-13T00:00:00Z',
+        DateTime(2026, 12, 13).toUtc().toIso8601String(),
       );
       expect(
         normalizeAuditDateFilter('2026-12-13', endOfDay: true),
-        '2026-12-13T23:59:59.999Z',
+        DateTime(2026, 12, 13, 23, 59, 59, 999).toUtc().toIso8601String(),
       );
       expect(
         normalizeAuditDateFilter('1796000000000', endOfDay: false),
@@ -155,6 +210,38 @@ void main() {
       );
       expect(normalizeAuditDateFilter('2026-02-30', endOfDay: false), isNull);
       expect(normalizeAuditDateFilter('yesterday', endOfDay: false), isNull);
+    });
+
+    test('a range of days starts at midnight and counts today', () {
+      final now = DateTime(2027, 1, 1, 7, 49);
+      NodeAuditFilters days(String range) =>
+          (search: '', type: '', actor: '', range: range, from: '', to: '');
+      expect(
+        nodeAuditDates(days('7'), now: now),
+        (DateTime(2026, 12, 26).toUtc().toIso8601String(), ''),
+      );
+      expect(
+        nodeAuditDates(days('1'), now: now),
+        (DateTime(2027).toUtc().toIso8601String(), ''),
+      );
+      expect(nodeAuditDates(kNoAuditFilters), ('', ''));
+    });
+
+    test('a search finds events by their readable name in both languages', () {
+      final tr = lookupAppLocalizations(const Locale('tr'));
+      final en = lookupAppLocalizations(const Locale('en'));
+      expect(
+        nodeAuditSearchTypes(tr, 'ANLAŞMA REDDEDİLDİ'),
+        ['AGREEMENT_REJECTED'],
+      );
+      expect(
+        nodeAuditSearchTypes(tr, 'dışa aktarma'),
+        contains('EXPORT_CREATED'),
+      );
+      expect(nodeAuditSearchTypes(en, 'signed in'), ['LOGIN']);
+      expect(nodeAuditSearchTypes(tr, 'düzeldi'), ['HEALTH_ALERT']);
+      expect(nodeAuditSearchTypes(tr, '0x49ba'), isEmpty);
+      expect(nodeAuditSearchTypes(tr, ' '), isEmpty);
     });
 
     test('NodeAuditEntry parses prev_hash, entry_hash and genesis state', () {
@@ -263,8 +350,7 @@ void main() {
       expect(find.text('DELIVERY_RETRY_SCHEDULED'), findsOneWidget);
     });
 
-    testWidgets(
-        'compact audit keeps draft filters and exposes the first record',
+    testWidgets('phone keeps the search on the page and the rest in a sheet',
         (t) async {
       final result = await _pumpAudit(
         t,
@@ -275,87 +361,101 @@ void main() {
         }),
         size: const Size(375, 812),
       );
-      expect(find.byType(AppTextField), findsNothing);
+      expect(find.byType(AppTextField), findsOneWidget);
       expect(t.getBottomLeft(find.text('#1')).dy, lessThan(812));
-      final filters = find.byKey(NodeAuditFilterDropdown.triggerKey);
-      await t.tap(filters);
+
+      // Cancel drops the sheet's own changes and keeps the search text.
+      await t.enterText(_search, 'login');
+      await t.tap(find.text('Filters'));
       await _frames(t);
-      await t.enterText(find.byType(TextField).first, 'login');
+      await _choose(t, 'Date', 'Last 7 days');
+      await t.tap(find.text('Cancel'));
       await _frames(t);
-      await t.tap(filters);
-      await _frames(t);
-      expect(find.byType(TextField), findsNothing);
-      await t.tap(filters);
-      await _frames(t);
+      expect(result.requests, hasLength(1));
       expect(find.text('login'), findsOneWidget);
-      // One GET /api/v1/audit plus one explicit POST /api/v1/audit/view (FR-U1).
+
+      await t.tap(find.text('Filters'));
+      await _frames(t);
+      expect(find.text('Last 7 days'), findsNothing);
+      await _choose(t, 'Event', 'Signed in');
+      await t.tap(find.widgetWithText(PrimaryButton, 'Apply').last);
+      await _frames(t);
+      expect(find.byType(AppSheet), findsNothing);
       expect(
-        result.requests.where((r) => r.url.path == '/api/v1/audit'),
-        hasLength(1),
+        _lastQuery(result.requests),
+        allOf(containsPair('type', 'LOGIN'), containsPair('q', 'login')),
       );
-      expect(
-        result.requests.where((r) => r.url.path == '/api/v1/audit/view'),
-        hasLength(1),
-      );
+      expect(find.text('Filters (1)'), findsOneWidget);
+      expect(t.takeException(), isNull);
     });
 
     testWidgets(
-        'filters popover opens without shifting audit records, auto-closes on apply, and closes on outside tap',
+        'search and filters wait for Apply or Enter, and Clear drops them',
         (t) async {
       final result = await _pumpAudit(
         t,
-        (_) async => _j({
+        (r) async => _j({
           'integrity': 'hash_chained',
-          'entries': [_entryJson(1, type: 'LOGIN')],
+          'entries': [
+            if (r.url.queryParameters['q'] != 'yok') _entryJson(1),
+          ],
           'total': 1,
         }),
         locale: const Locale('tr'),
-        size: const Size(1440, 960),
       );
-      expect(find.byType(AppTextField), findsNothing);
-      expect(find.text('Filtreler'), findsOneWidget);
+      expect(find.text('Olay, cüzdan, kimlik veya hash ara'), findsOneWidget);
+      expect(_enabled(t, PrimaryButton, 'Uygula'), isFalse);
+      expect(_enabled(t, SecondaryButton, 'Dışa aktar'), isTrue);
+      expect(find.text('Temizle'), findsNothing);
+      final rowY = t.getTopLeft(find.text('#1')).dy;
 
-      final recordsYBefore = t.getTopLeft(find.text('DENETİM KAYITLARI')).dy;
-      final trigger = find.byKey(NodeAuditFilterDropdown.triggerKey);
-      await t.tap(trigger);
+      // Typing changes nothing but the button; the export waits too.
+      await t.enterText(_search, 'onaylandı');
+      await _choose(t, 'Tarih', 'Son 7 gün');
+      expect(result.requests, hasLength(1));
+      expect(find.text('Değişiklikler henüz uygulanmadı.'), findsOneWidget);
+      expect(_enabled(t, SecondaryButton, 'Dışa aktar'), isFalse);
+      expect(t.getTopLeft(find.text('#1')).dy, rowY);
+
+      await t.tap(find.widgetWithText(PrimaryButton, 'Uygula'));
       await _frames(t);
-      expect(find.byKey(NodeAuditFilterDropdown.popoverKey), findsOneWidget);
-      expect(find.byType(AppTextField), findsNWidgets(5));
-      // Floating popover must never push the audit list down.
+      final q = _lastQuery(result.requests);
+      expect(q['q'], 'onaylandı');
+      expect(q['q_types']!.split(','), contains('REPORT_APPROVED'));
+      expect(DateTime.parse(q['from']!).toLocal().hour, 0);
+      expect(_enabled(t, PrimaryButton, 'Uygula'), isFalse);
+      expect(_enabled(t, SecondaryButton, 'Dışa aktar'), isTrue);
+
+      // Clicking who did it fills the field and applies at once.
+      await t.tap(find.byTooltip('Bu kişiye göre süz'));
+      await _frames(t);
       expect(
-        t.getTopLeft(find.text('DENETİM KAYITLARI')).dy,
-        recordsYBefore,
+        _lastQuery(result.requests),
+        allOf(
+          containsPair('actor', _officerWallet),
+          containsPair('q', 'onaylandı'),
+        ),
       );
+      expect(find.text(_officerWallet), findsOneWidget);
 
-      // Tapping outside closes the popover cleanly.
-      await t.tap(find.text('Denetim'));
+      await t.enterText(_search, 'yok');
+      await t.testTextInput.receiveAction(TextInputAction.done);
       await _frames(t);
-      expect(find.byType(AppTextField), findsNothing);
-
-      // Reopen, apply filter -> popover closes automatically and shows summary.
-      await t.tap(trigger);
-      await _frames(t);
-      await t.enterText(find.byType(TextField).first, 'login');
-      await t.tap(find.widgetWithText(SecondaryButton, 'Filtrele'));
-      await _frames(t);
-      expect(result.requests.last.url.queryParameters['type'], 'LOGIN');
-      expect(find.byType(AppTextField), findsNothing);
-      expect(find.text('1'), findsOneWidget);
-      expect(find.textContaining('1 etkin filtre'), findsOneWidget);
-      expect(find.text('Temizle'), findsOneWidget);
+      expect(find.text('“yok” için kayıt bulunamadı'), findsOneWidget);
       expect(
-        t.getTopLeft(find.text('DENETİM KAYITLARI')).dy,
-        recordsYBefore,
+        find.text('Arama yalnız seçili filtrelerin içinde yapılır.'),
+        findsOneWidget,
       );
 
       await t.tap(find.text('Temizle'));
       await _frames(t);
       expect(
-        result.requests.last.url.queryParameters.keys,
+        _lastQuery(result.requests).keys,
         unorderedEquals(['limit', 'order']),
       );
-      expect(result.requests.last.url.queryParameters['order'], 'desc');
-      expect(find.textContaining('etkin filtre'), findsNothing);
+      expect(find.text('#1'), findsOneWidget);
+      expect(find.text('Temizle'), findsNothing);
+      expect(find.text('Son 7 gün'), findsNothing);
     });
 
     for (final width in [375.0, 768.0, 1024.0, 1440.0, 1920.0]) {
@@ -382,14 +482,15 @@ void main() {
                 locale: locale,
               );
               expect(find.text('#1'), findsOneWidget);
-              if (width == 375 && scale == 2) {
-                await t.tap(find.byKey(NodeAuditFilterDropdown.triggerKey));
+              if (width == 375) {
+                final filters =
+                    locale.languageCode == 'tr' ? 'Filtreler' : 'Filters';
+                await t.ensureVisible(find.text(filters));
+                await t.tap(find.text(filters));
                 await _frames(t);
-                expect(find.byType(AppTextField), findsNWidgets(5));
-                await t.tap(_toolsToggle);
-                await _frames(t);
-                expect(find.byType(PrimaryButton), findsOneWidget);
+                expect(find.byType(NodeFilterSelect), findsNWidgets(2));
               }
+              expect(t.takeException(), isNull);
               await t.pumpWidget(const SizedBox.shrink());
             }
           }
@@ -397,69 +498,26 @@ void main() {
       }
     }
 
-    for (final width in [375.0, 768.0, 1024.0, 1600.0]) {
-      for (final scale in [1.0, 1.3]) {
-        testWidgets('TR filters stay grouped at $width × $scale', (t) async {
-          await _pumpAudit(
-            t,
-            (_) async => _j({
-              'integrity': 'hash_chained',
-              'entries': [_entryJson(1, type: 'AUDIT_VIEWED')],
-              'total': 1,
-            }),
-            locale: const Locale('tr'),
-            scale: scale,
-            size: Size(width, 1800),
-          );
-          if (find.byType(PrimaryButton).evaluate().isEmpty) {
-            await t.tap(_toolsToggle);
-            await t.pumpAndSettle();
-          }
-          expect(find.byType(AppTextField), findsNothing);
-          await t.tap(find.byKey(NodeAuditFilterDropdown.triggerKey));
-          await t.pumpAndSettle();
-          expect(find.text('Olay türü'), findsOneWidget);
-          expect(find.text('Cüzdan adresi'), findsOneWidget);
-          expect(find.text('Denetim günlüğü görüntülendi'), findsOneWidget);
-          final fields = find.byType(AppTextField);
-          final first = t.getRect(fields.first);
-          final verify = t.getRect(find.byType(PrimaryButton));
-          final export = t.getRect(
-            find.widgetWithText(SecondaryButton, 'İmzalı dışa aktar'),
-          );
-          expect(
-            first.top - export.bottom,
-            greaterThanOrEqualTo(AppSpacing.x28),
-          );
-          expect(
-            t.getCenter(find.text('Filtrele')).dy,
-            closeTo(t.getCenter(find.text('Temizle')).dy, 1),
-          );
-          if (width == 375) {
-            expect(first.width, closeTo(t.getRect(fields.at(1)).width, 1));
-            expect(first.width, lessThanOrEqualTo(verify.width));
-            expect(first.bottom, lessThan(t.getTopLeft(fields.at(1)).dy));
-          }
-          if (width >= 1024 && scale == 1) {
-            final format = t.getRect(find.byType(NodeSelect));
-            expect(format.height, kNodeFieldHeightCompact);
-            expect(format.center.dy, closeTo(verify.center.dy, 1));
-            expect(verify.center.dy, closeTo(export.center.dy, 1));
-            expect(first.top, t.getTopLeft(fields.at(2)).dy);
-            expect(t.getTopLeft(fields.at(3)).dy, t.getTopLeft(fields.last).dy);
-          }
-          for (final index in [3, 4]) {
-            final field = t.widget<AppTextField>(fields.at(index));
-            expect(field.hint, 'YYYY-AA-GG');
-            expect(field.label, isNot(contains('YYYY')));
-            final label =
-                t.renderObject<RenderParagraph>(find.text(field.label!));
-            expect(label.didExceedMaxLines, isFalse, reason: field.label);
-          }
-          expect(t.takeException(), isNull);
-        });
+    testWidgets('the search spans the row above the filters', (t) async {
+      await _pumpAudit(
+        t,
+        (_) async => _j({
+          'integrity': 'hash_chained',
+          'entries': [_entryJson(1)],
+          'total': 1,
+        }),
+        locale: const Locale('tr'),
+      );
+      final search = t.getRect(_search);
+      final event = t.getRect(find.byType(NodeFilterSelect).first);
+      final apply = t.getRect(find.widgetWithText(PrimaryButton, 'Uygula'));
+      expect(search.bottom, lessThan(event.top));
+      expect(event.left, closeTo(search.left, 1));
+      expect(apply.right, closeTo(search.right, 1));
+      for (final name in ['Olay', 'Yapan', 'Zaman', 'No']) {
+        expect(find.text(name), findsAtLeastNWidgets(1), reason: name);
       }
-    }
+    });
 
     for (final width in [375.0, 1024.0, 1600.0]) {
       testWidgets('TR dashboard identity and activity at $width', (t) async {
@@ -706,7 +764,7 @@ void main() {
       );
       expect(find.textContaining('persistent audit log'), findsOneWidget);
       expect(find.text('Verify integrity'), findsNothing);
-      expect(find.text('Export signed'), findsNothing);
+      expect(find.text('Export'), findsNothing);
     });
 
     testWidgets('pending dates block export and reversed ranges stay local',
@@ -719,35 +777,27 @@ void main() {
           'next_after': 1,
         }),
       );
-      await t.tap(find.byKey(NodeAuditFilterDropdown.triggerKey));
-      await _frames(t);
+      expect(find.text('Start date'), findsNothing);
+      await _choose(t, 'Date', 'Custom range');
+      // search, actor, from, to
       final fields = find.byType(AppTextField);
-      await t.enterText(fields.at(3), '2026-12-17');
-      await t.enterText(fields.at(4), '2026-12-16');
+      expect(fields, findsNWidgets(4));
+      await t.enterText(fields.at(2), '2026-12-17');
+      await t.enterText(fields.at(3), '2026-12-16');
       await _frames(t);
-      expect(
-        t
-            .widget<SecondaryButton>(
-              find.widgetWithText(SecondaryButton, 'Export signed'),
-            )
-            .onPressed,
-        isNull,
-      );
-      await t.tap(find.widgetWithText(SecondaryButton, 'Filter'));
-      await _frames(t);
+      expect(_enabled(t, SecondaryButton, 'Export'), isFalse);
+      expect(_enabled(t, PrimaryButton, 'Apply'), isFalse);
       expect(
         find.text('The end must be on or after the start.'),
         findsOneWidget,
       );
-      expect(
-        res.requests.where((r) => r.url.path == '/api/v1/audit'),
-        hasLength(1),
-      );
-      expect(
-        res.requests.where((r) => r.url.path == '/api/v1/audit/view'),
-        hasLength(1),
-      );
-      await t.tap(find.byTooltip('Start date · Choose date (UTC)'));
+      await t.enterText(fields.at(3), '2026-12-');
+      await _frames(t);
+      await t.tap(find.widgetWithText(PrimaryButton, 'Apply'));
+      await _frames(t);
+      expect(find.textContaining('Enter a valid date'), findsOneWidget);
+      expect(res.requests, hasLength(1));
+      await t.tap(find.byTooltip('Start date · Choose date'));
       await _frames(t);
       expect(find.byType(DatePickerDialog), findsOneWidget);
     });
@@ -787,14 +837,7 @@ void main() {
       await _frames(t);
       await t.tap(find.text('Load more'));
       await _frames(t);
-      expect(
-        res.requests.where((r) => r.url.path == '/api/v1/audit'),
-        hasLength(2),
-      );
-      expect(
-        res.requests.where((r) => r.url.path == '/api/v1/audit/view'),
-        hasLength(1),
-      );
+      expect(res.requests, hasLength(2));
       expect(res.requests.last.url.queryParameters['after'], '50');
       expect(find.text('#50'), findsOneWidget);
       expect(find.text('#1'), findsNothing);
@@ -869,41 +912,43 @@ void main() {
       expect(find.text('Showing 3 entries'), findsOneWidget);
       expect(res.requests.last.url.queryParameters['after'], '2');
 
-      // Apply all 4 filters (type, actor, object, from/to date)
-      await t.ensureVisible(find.byKey(NodeAuditFilterDropdown.triggerKey));
-      await t.tap(find.byKey(NodeAuditFilterDropdown.triggerKey));
-      await _frames(t);
-      final fields = find.byType(TextField);
-      await t.enterText(fields.at(0), 'report_approved');
+      // Every filter goes out together.
+      await t.enterText(_search, 'rep-5');
+      await _choose(t, 'Event', 'Report approved');
+      await _choose(t, 'Date', 'Custom range');
+      final fields = find.byType(AppTextField);
       await t.enterText(fields.at(1), _officerWallet);
-      await t.enterText(fields.at(2), 'rep-5');
-      await t.enterText(fields.at(3), '2026-12-01');
-      await t.enterText(fields.at(4), '2026-12-13');
-      await t.tap(find.widgetWithText(SecondaryButton, 'Filter'));
+      await t.enterText(fields.at(2), '2026-12-01');
+      await t.enterText(fields.at(3), '2026-12-13');
+      await _frames(t);
+      await t.tap(find.widgetWithText(PrimaryButton, 'Apply'));
       await _frames(t);
 
-      final q = res.requests.last.url.queryParameters;
+      final q = _lastQuery(res.requests);
       expect(q['type'], 'REPORT_APPROVED');
       expect(q['actor'], _officerWallet);
-      expect(q['agreement'], 'rep-5');
-      expect(q['from'], '2026-12-01T00:00:00Z');
-      expect(q['to'], '2026-12-13T23:59:59.999Z');
+      expect(q['q'], 'rep-5');
+      expect(q['from'], DateTime(2026, 12).toUtc().toIso8601String());
+      expect(
+        q['to'],
+        DateTime(2026, 12, 13, 23, 59, 59, 999).toUtc().toIso8601String(),
+      );
+      expect(q.containsKey('after'), isFalse);
       await t.tap(find.text('Clear'));
       await _frames(t);
       expect(
-        res.requests.last.url.queryParameters.keys,
+        _lastQuery(res.requests).keys,
         unorderedEquals(['limit', 'order']),
       );
-      expect(res.requests.last.url.queryParameters['order'], 'desc');
-      await t.tap(find.byKey(NodeAuditFilterDropdown.triggerKey));
-      await _frames(t);
-      for (final field in t.widgetList<TextField>(fields)) {
+      for (final field in t.widgetList<AppTextField>(
+        find.byType(AppTextField),
+      )) {
         expect(field.controller!.text, isEmpty);
       }
     });
 
     testWidgets(
-        'Adım 2: Verify integrity flags tampered idx #5 and Export downloads signed JSONL',
+        'Adım 2: Verify integrity reports tampered idx #5 and Export downloads signed JSONL',
         (t) async {
       String? savedName;
       String? savedText;
@@ -965,15 +1010,12 @@ void main() {
         },
       );
 
-      // Verify integrity → shows broken idx #5 in banner AND Tampered pill on row #5
+      // Verify integrity → a report naming #5, and a badge on its row.
       await t.tap(find.widgetWithText(PrimaryButton, 'Verify integrity'));
       await _frames(t);
-      expect(
-        find.text(
-          'Tamper detected at entry #5 (4 entries checked before failure).',
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('Integrity report'), findsOneWidget);
+      expect(find.text('Tampering found'), findsOneWidget);
+      expect(find.text('Breaks at #5'), findsOneWidget);
       expect(find.text('Tampered'), findsOneWidget);
       expect(
         find.textContaining('does not match the on-chain record'),
@@ -995,9 +1037,15 @@ void main() {
       expect(find.textContaining('The chain breaks here'), findsOneWidget);
       await t.tap(find.text('Close'));
       await _frames(t);
+      expect(find.textContaining('entry #5 is broken'), findsOneWidget);
 
-      // Export signed JSONL (default format)
-      await t.tap(find.widgetWithText(SecondaryButton, 'Export signed'));
+      await t.tap(find.widgetWithText(SecondaryButton, 'Export'));
+      await _frames(t);
+      expect(
+        find.text('Exports the entries that match the filters.'),
+        findsOneWidget,
+      );
+      await t.tap(find.text('Signed JSONL'));
       await _frames(t);
       expect(savedName, 'embassy-audit-signed-4-5.jsonl');
       expect(savedMime, 'application/x-ndjson;charset=utf-8');
@@ -1014,44 +1062,147 @@ void main() {
       expect((jsonDecode(exportReq.body) as Map)['format'], 'jsonl');
     });
 
-    testWidgets('FR-U4: partial verify and event mismatch banners render clearly',
+    testWidgets('an intact log opens a report that can be reopened and saved',
+        (t) async {
+      (String, Uint8List, String)? saved;
+      await _pumpAudit(
+        t,
+        (r) async => r.url.path == '/api/v1/audit/verify'
+            ? _j(_verified())
+            : _j({
+                'entries': [_entryJson(1)],
+                'integrity': 'hash_chained',
+              }),
+        locale: const Locale('tr'),
+        onSavePdf: (name, bytes, mime) => saved = (name, bytes, mime),
+      );
+      expect(
+        find.text('Hash zinciri etkin. Bu oturumda doğrulama yapılmadı.'),
+        findsOneWidget,
+      );
+      await t.tap(find.widgetWithText(PrimaryButton, 'Bütünlüğü doğrula'));
+      await _frames(t);
+      expect(find.text('Doğrulandı'), findsOneWidget);
+      expect(find.text('Sağlam'), findsOneWidget);
+      expect(find.text('Eşleşiyor'), findsOneWidget);
+      expect(find.text('16 / 16'), findsOneWidget);
+      expect(find.text('Bozuk kayda git'), findsNothing);
+      expect(find.textContaining('Bu rapor imzasızdır'), findsOneWidget);
+
+      await t.runAsync(() async {
+        await t.tap(find.text('PDF indir'));
+        for (var i = 0; i < 100 && saved == null; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          await t.pump();
+        }
+      });
+      expect(saved?.$1, matches(RegExp(r'^embassy-audit-[\d-]+\.pdf$')));
+      expect(saved?.$3, 'application/pdf');
+      expect(latin1.decode(saved!.$2.sublist(0, 5)), '%PDF-');
+      await _frames(t);
+
+      await t.tap(find.widgetWithText(PrimaryButton, 'Kapat'));
+      await _frames(t);
+      expect(find.text('Bütünlük raporu'), findsNothing);
+      expect(find.textContaining('574 kayıt, sağlam'), findsOneWidget);
+      await t.tap(find.text('Raporu aç'));
+      await _frames(t);
+      expect(find.text('Bütünlük raporu'), findsOneWidget);
+    });
+
+    testWidgets('an unfinished chain comparison is a partial report',
         (t) async {
       await _pumpAudit(
         t,
-        (r) async {
-          if (r.url.path == '/api/v1/audit') {
-            return _j({
-              'entries': [_entryJson(1, prevHash: _hashZero)],
-              'total': 1,
-              'integrity': 'hash_chained',
-            });
-          }
-          if (r.url.path == '/api/v1/audit/verify') {
-            return _j({
-              'valid': true,
-              'checkedCount': 1,
-              'verificationScope': 'partial',
-              'verificationStatus': 'partial',
-              'partial': true,
-              'partialReasons': ['rpc_unreachable'],
-              'chain': {'error': 'chain head could not be read'},
-              'events': {
-                'status': 'matched',
-                'scope': 'finalized_projection',
-                'checked_count': 2,
-                'matched_count': 2,
-                'mismatch_count': 0,
-                'match': true,
-              },
-            });
-          }
-          return _j({});
-        },
+        (r) async => r.url.path == '/api/v1/audit/verify'
+            ? _j(
+                _verified(
+                  extra: {
+                    'partial': true,
+                    'partialReasons': ['rpc_unreachable'],
+                    'chain': {'error': 'chain head could not be read'},
+                    'events': {
+                      'status': 'unavailable',
+                      'scope': 'error',
+                      'match': false,
+                      'reason': 'on-chain event cross-check could not be run',
+                    },
+                  },
+                ),
+              )
+            : _j({
+                'entries': [_entryJson(1)],
+                'integrity': 'hash_chained',
+              }),
       );
       await t.tap(find.widgetWithText(PrimaryButton, 'Verify integrity'));
       await _frames(t);
-      expect(find.textContaining('2/2 finalized events match'), findsOneWidget);
-      expect(find.textContaining('Partial verification (partial)'), findsOneWidget);
+      expect(find.text('Partly verified'), findsOneWidget);
+      expect(find.text('Intact'), findsOneWidget);
+      expect(find.text('Not compared'), findsNWidgets(2));
+      // The node's own English reason is not shown as is.
+      expect(find.textContaining('could not be run'), findsNothing);
+    });
+
+    testWidgets('an event that differs from the chain is a mismatch',
+        (t) async {
+      await _pumpAudit(
+        t,
+        (r) async => r.url.path == '/api/v1/audit/verify'
+            ? _j(
+                _verified(
+                  valid: false,
+                  extra: {
+                    'events': {
+                      'status': 'mismatch',
+                      'checked_count': 3,
+                      'matched_count': 2,
+                      'match': false,
+                      'first_mismatch': {
+                        'chain_event': 'ReceiptConfirmed',
+                        'detail': 'missing receipt confirmation',
+                      },
+                    },
+                  },
+                ),
+              )
+            : _j({
+                'entries': [_entryJson(1)],
+                'integrity': 'hash_chained',
+              }),
+      );
+      await t.tap(find.widgetWithText(PrimaryButton, 'Verify integrity'));
+      await _frames(t);
+      expect(find.text('Mismatch found'), findsOneWidget);
+      expect(find.text('2 / 3'), findsOneWidget);
+      expect(find.textContaining('ReceiptConfirmed'), findsOneWidget);
+      expect(find.text('Go to the broken entry'), findsNothing);
+    });
+
+    testWidgets('only a failed check by someone else raises the alert',
+        (t) async {
+      final sse = StreamController<String>();
+      addTearDown(sse.close);
+      await _pumpAudit(
+        t,
+        (_) async => _j({
+          'entries': [_entryJson(1)],
+          'integrity': 'hash_chained',
+        }),
+        sse: sse.stream,
+      );
+      void send(int id, String event) => sse.add(
+            'id: $id\nevent: audit.integrity\n'
+            'data: {"idx":$id,"type":"audit.integrity","audit_event":"$event"}'
+            '\n\n',
+          );
+      final alert = find.textContaining('An integrity check found a problem');
+      send(1, 'INTEGRITY_VERIFIED');
+      await _frames(t);
+      expect(alert, findsNothing);
+      send(2, 'INTEGRITY_FAILURE');
+      await _frames(t);
+      expect(alert, findsOneWidget);
     });
 
     testWidgets('Officer-only session cannot trigger Verify or Export',
@@ -1075,7 +1226,7 @@ void main() {
         findsNothing,
       );
       expect(
-        find.widgetWithText(SecondaryButton, 'Export signed'),
+        find.widgetWithText(SecondaryButton, 'Export'),
         findsNothing,
       );
     });
@@ -1130,11 +1281,14 @@ void main() {
           locale: cfg.locale,
         );
 
-        if (find.byType(PrimaryButton).evaluate().isEmpty) {
-          await t.tap(_toolsToggle);
-          await _frames(t);
-        }
-        await t.tap(find.byType(PrimaryButton));
+        await t.tap(
+          find.widgetWithText(
+            PrimaryButton,
+            cfg.locale.languageCode == 'tr'
+                ? 'Bütünlüğü doğrula'
+                : 'Verify integrity',
+          ),
+        );
         await _frames(t);
 
         expect(errors, isEmpty, reason: 'Errors on ${cfg.label}: $errors');

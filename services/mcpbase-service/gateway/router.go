@@ -335,7 +335,7 @@ type auditPager interface {
 }
 
 type orderedAuditPager interface {
-	queryPage(ctx context.Context, eventType, actor, agreement, from, to string, after int64, limit int, desc bool) (map[string]any, error)
+	queryPage(ctx context.Context, eventType, actor, agreement, from, to string, after int64, limit int, desc bool, search auditSearch) (map[string]any, error)
 }
 
 // approvalPager is the optional paging extension of ApprovalPort (F-DLV-01, F-UI-13).
