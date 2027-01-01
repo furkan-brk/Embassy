@@ -183,11 +183,21 @@ func (b *bridge) refresh(ctx context.Context) {
 	b.previous = string(raw)
 }
 
+// callParams drops the client's _meta. It can carry the protocol version of the
+// client's own session, and the node rejects a version other than the header's.
+func callParams(p *mcp.CallToolParamsRaw) map[string]any {
+	out := map[string]any{"name": p.Name}
+	if len(p.Arguments) > 0 {
+		out["arguments"] = p.Arguments
+	}
+	return out
+}
+
 var panelPath = regexp.MustCompile(`^/external/(review/[0-9a-f]{32}|pair/[0-9a-f]{32}\?code=[0-9a-f]{8})$`)
 
 func (b *bridge) register(tool *mcp.Tool) {
 	b.server.AddTool(tool, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		raw, err := b.request(ctx, "tools/call", req.Params)
+		raw, err := b.request(ctx, "tools/call", callParams(req.Params))
 		var result mcp.CallToolResult
 		if err != nil || json.Unmarshal(raw, &result) != nil {
 			return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: "Check the local Embassy node and use embassy_connect. Check operation state before retrying a write."}}}, nil

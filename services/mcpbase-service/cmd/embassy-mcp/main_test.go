@@ -1,6 +1,27 @@
 package main
 
-import "testing"
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+func TestCallParamsDropClientMeta(t *testing.T) {
+	var p mcp.CallToolParamsRaw
+	in := `{"name":"get","arguments":{"sku":"SKU-101"},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}`
+	if err := json.Unmarshal([]byte(in), &p); err != nil {
+		t.Fatal(err)
+	}
+	got, err := json.Marshal(callParams(&p))
+	if want := `{"arguments":{"sku":"SKU-101"},"name":"get"}`; err != nil || string(got) != want {
+		t.Fatalf("got %s, %v; want %s", got, err, want)
+	}
+	got, _ = json.Marshal(callParams(&mcp.CallToolParamsRaw{Name: "get"}))
+	if want := `{"name":"get"}`; string(got) != want {
+		t.Fatalf("got %s, want %s", got, want)
+	}
+}
 
 func TestOrigins(t *testing.T) {
 	for _, tc := range []struct {
