@@ -76,6 +76,15 @@ class SnackBarService {
   static void info(String message, {SnackBarAction? action}) =>
       show(message, action: action);
 
+  /// Takes the visible error away. Call it when the failed action is tried
+  /// again, so a repeated failure is announced again.
+  static void clearError() {
+    final visible = _visible;
+    if (visible == null || visible.kind != SnackBarKind.error) return;
+    _visible = null;
+    if (visible.isShowing) visible.messenger.removeCurrentSnackBar();
+  }
+
   /// Shows [message]. With [context] its nearest messenger and theme are
   /// used; without, the app's own. Does nothing before the app is mounted.
   static void show(

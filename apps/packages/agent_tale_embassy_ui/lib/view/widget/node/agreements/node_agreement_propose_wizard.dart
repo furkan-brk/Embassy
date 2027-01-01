@@ -51,7 +51,7 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
   NodeDraftRequest? _req;
   NodeDraft? _draft;
   List<DraftCheck> _checks = const [];
-  NodeError? _error;
+  NodeError? _loadError;
   bool _busy = false;
   bool _invalid = false;
 
@@ -94,7 +94,7 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
             )
             .firstOrNull;
     setState(() {
-      _error = p.error ?? t.error;
+      _loadError = p.error ?? t.error;
       _peers = trusted;
       _templates = tpls;
       _provider ??= (trusted
@@ -173,19 +173,20 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
       schedule: _schedule.text.trim(),
       conditions: _conditions,
     );
+    SnackBarService.clearError();
     setState(() {
       _busy = true;
       _invalid = false;
-      _error = null;
     });
     final r = await NodeScope.of(context).session.api.draftAgreement(req);
     if (!mounted) return;
+    if (!r.ok) {
+      setState(() => _busy = false);
+      showEmbassyError(context, r.error!);
+      return;
+    }
     setState(() {
       _busy = false;
-      if (!r.ok) {
-        _error = r.error;
-        return;
-      }
       _req = req;
       _draft = r.data;
       _checks = checkDraft(r.data!, req);
@@ -207,19 +208,15 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
       return;
     }
     final scope = NodeScope.of(context);
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
+    SnackBarService.clearError();
+    setState(() => _busy = true);
     if (!await ensureWalletChain(scope.session.wallet, td.domain.chainId)) {
       if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _error = const NodeError(
-          status: 0,
-          code: NodeLocalError.networkSwitchFailed,
-        );
-      });
+      setState(() => _busy = false);
+      showEmbassyError(
+        context,
+        const NodeError(status: 0, code: NodeLocalError.networkSwitchFailed),
+      );
       return;
     }
     final sig = await scope.session.wallet.signTypedData(
@@ -228,17 +225,15 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
     );
     if (!mounted) return;
     if (sig == null || sig.isEmpty) {
-      setState(() {
-        _busy = false;
-        _error = missingSignature(scope.session.wallet);
-      });
+      setState(() => _busy = false);
+      showEmbassyError(context, missingSignature(scope.session.wallet));
       return;
     }
     final r = await scope.session.api.proposeAgreement(req, d, sig);
     if (!mounted) return;
     setState(() => _busy = false);
     if (!r.ok) {
-      setState(() => _error = r.error);
+      showEmbassyError(context, r.error!);
       return;
     }
     final created = r.data!;
@@ -1063,10 +1058,7 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
             label: l.embassyProposeContinueSign,
             size: AppButtonSize.compact,
             onPressed: _checksOk && hasTypedData && !_busy
-                ? () => setState(() {
-                      _step = 3;
-                      _error = null;
-                    })
+                ? () => setState(() => _step = 3)
                 : null,
           ),
         );
@@ -1078,12 +1070,7 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
           leading: SecondaryButton(
             label: l.embassyProposeBack,
             size: AppButtonSize.compact,
-            onPressed: _busy
-                ? null
-                : () => setState(() {
-                      _step = 2;
-                      _error = null;
-                    }),
+            onPressed: _busy ? null : () => setState(() => _step = 2),
           ),
           primary: PrimaryButton(
             label: l.embassyProposeSign,
@@ -1145,10 +1132,7 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
           currentStep: _step,
           onSelectCompleted: (idx) {
             if (!_busy && idx < _step) {
-              setState(() {
-                _step = idx;
-                _error = null;
-              });
+              setState(() => _step = idx);
             }
           },
         ),
@@ -1161,11 +1145,9 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (_error != null) ...[
-          EmbassyErrorNote(_error!, onRetry: _step == 0 ? _load : null),
-          const Gap(AppSpacing.x12),
-        ],
-        if (_step != 0 || _error == null)
+        if (_loadError case final e? when _step == 0)
+          EmbassyErrorNote(e, onRetry: _load)
+        else
           // Keyed, so a section opened in one step stays closed in the next.
           KeyedSubtree(
             key: ValueKey(_step),

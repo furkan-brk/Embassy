@@ -160,6 +160,8 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
   ToolsetAuthMode _authMode = ToolsetAuthMode.token;
   ToolsetImportMode _mode = ToolsetImportMode.openapi;
   bool _busy = false;
+
+  /// What to fix in the form. Failed requests go to the snackbar.
   String? _errorText;
 
   /// Warnings from the last successful OpenAPI import (e.g. tools skipped
@@ -321,6 +323,7 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
   Future<void> _importLore() async {
     final slug = _selectedLoreSlug;
     if (_busy || slug == null) return;
+    SnackBarService.clearError();
     setState(() {
       _busy = true;
       _errorText = null;
@@ -331,8 +334,9 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
     setState(() => _busy = false);
     final ts = res.toolset;
     if (ts == null) {
-      setState(
-        () => _errorText = res.error ?? context.l10n.settingsImportFailed,
+      AppSnackBar.error(
+        context,
+        res.error ?? context.l10n.settingsImportFailed,
       );
       return;
     }
@@ -357,6 +361,7 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
       setState(() => _errorText = context.l10n.settingsEnterSpecUrl);
       return;
     }
+    SnackBarService.clearError();
     setState(() {
       _busy = true;
       _errorText = null;
@@ -371,8 +376,9 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
     setState(() => _busy = false);
     final ts = res.toolset;
     if (ts == null) {
-      setState(
-        () => _errorText = res.error ?? context.l10n.settingsImportFailed,
+      AppSnackBar.error(
+        context,
+        res.error ?? context.l10n.settingsImportFailed,
       );
       return;
     }
@@ -400,6 +406,7 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
   /// every other case the reason is on screen and nothing is started.
   Future<bool> _resolveLocal() async {
     final signature = _localSignature;
+    SnackBarService.clearError();
     setState(() {
       _busy = true;
       _resolving = true;
@@ -416,10 +423,10 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
       _resolving = false;
       _resolution = verdict;
       _resolvedFor = signature;
-      if (!r.ok || verdict == null) {
-        _errorText = context.l10n.toolsetImportStdioResolveFailed;
-      }
     });
+    if (!r.ok || verdict == null) {
+      AppSnackBar.error(context, context.l10n.toolsetImportStdioResolveFailed);
+    }
     if (verdict == null || !verdict.isApproved) return false;
 
     final missing = verdict.requiredEnv
@@ -444,6 +451,7 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
   Future<void> _requestApproval() async {
     final verdict = _resolution;
     if (_busy || verdict == null || !verdict.canRequest) return;
+    SnackBarService.clearError();
     setState(() {
       _busy = true;
       _errorText = null;
@@ -456,10 +464,13 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
     setState(() {
       _busy = false;
       _approvalRequested = res.ok;
-      if (!res.ok) {
-        _errorText = res.error ?? context.l10n.toolsetImportStdioRequestFailed;
-      }
     });
+    if (!res.ok) {
+      AppSnackBar.error(
+        context,
+        res.error ?? context.l10n.toolsetImportStdioRequestFailed,
+      );
+    }
   }
 
   /// Step 1 → 2: probe the endpoint with `dry_run: true`. Writes nothing.
@@ -469,6 +480,7 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
     if (_busy || !_mcpValid) return;
     if (_localCmd && !await _resolveLocal()) return;
     if (!mounted) return;
+    SnackBarService.clearError();
     setState(() {
       _busy = true;
       _errorText = null;
@@ -492,14 +504,18 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
     );
     if (!mounted) return;
     final preview = res.preview;
+    if (preview == null) {
+      setState(() => _busy = false);
+      AppSnackBar.error(
+        context,
+        res.forbidden
+            ? context.l10n.toolsetImportMcpAdminOnly
+            : res.error ?? context.l10n.toolsetImportMcpPreviewFailed,
+      );
+      return;
+    }
     setState(() {
       _busy = false;
-      if (preview == null) {
-        _errorText = res.forbidden
-            ? context.l10n.toolsetImportMcpAdminOnly
-            : res.error ?? context.l10n.toolsetImportMcpPreviewFailed;
-        return;
-      }
       _preview = preview;
       // Default to everything the server exposes — the picker is a way to
       // narrow the set, not a chore before the common case.
@@ -517,6 +533,7 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
       setState(() => _errorText = context.l10n.toolsetImportMcpNoSelection);
       return;
     }
+    SnackBarService.clearError();
     setState(() {
       _busy = true;
       _errorText = null;
@@ -549,8 +566,9 @@ class _ToolsetImportBarState extends State<ToolsetImportBar> {
     setState(() => _busy = false);
     final ts = res.toolset;
     if (ts == null) {
-      setState(
-        () => _errorText = res.forbidden
+      AppSnackBar.error(
+        context,
+        res.forbidden
             ? context.l10n.toolsetImportMcpAdminOnly
             : res.error ?? context.l10n.toolsetImportMcpFailed,
       );

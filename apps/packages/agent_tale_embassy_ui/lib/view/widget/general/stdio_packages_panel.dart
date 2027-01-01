@@ -128,7 +128,6 @@ class _PackageCardState extends State<_PackageCard> {
   late final TextEditingController _note;
   late bool _allowArgs;
   bool _busy = false;
-  String? _error;
 
   @override
   void initState() {
@@ -158,10 +157,8 @@ class _PackageCardState extends State<_PackageCard> {
 
   Future<void> _decide({required bool approve}) async {
     if (_busy) return;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
+    SnackBarService.clearError();
+    setState(() => _busy = true);
     final res = await ApiService.instance.decideStdioPackage(
       widget.package.id,
       approve: approve,
@@ -173,10 +170,8 @@ class _PackageCardState extends State<_PackageCard> {
     );
     if (!mounted) return;
     if (!res.ok) {
-      setState(() {
-        _busy = false;
-        _error = res.error ?? context.l10n.stdioPkgSaveFailed;
-      });
+      setState(() => _busy = false);
+      AppSnackBar.error(context, res.error ?? context.l10n.stdioPkgSaveFailed);
       return;
     }
     AppSnackBar.success(context, context.l10n.stdioPkgUpdated);
@@ -277,16 +272,6 @@ class _PackageCardState extends State<_PackageCard> {
             const Gap(AppSpacing.x8),
           ],
           _field(context.l10n.stdioPkgNote, _note),
-          if (_error != null) ...[
-            const Gap(AppSpacing.x8),
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                _error!,
-                style: context.text.bodySmall?.copyWith(color: c.error),
-              ),
-            ),
-          ],
           const Gap(AppSpacing.x12),
           Wrap(
             spacing: AppSpacing.x8,

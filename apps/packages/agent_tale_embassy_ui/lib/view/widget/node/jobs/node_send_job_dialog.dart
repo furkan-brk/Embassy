@@ -10,6 +10,7 @@ import '../../../../service/node/node_api.dart';
 import '../../../../service/node/node_api_links_jobs.dart';
 import '../../embassy/embassy_shared.dart';
 import '../common/embassy_error_note.dart';
+import '../common/node_feedback.dart';
 
 class NodeSendJobDialog extends StatefulWidget {
   const NodeSendJobDialog({super.key, required this.api});
@@ -40,7 +41,6 @@ class _NodeSendJobDialogState extends State<NodeSendJobDialog> {
   String? _tool;
   String? _toolError;
   String? _argsError;
-  NodeError? _error;
   bool _sending = false;
 
   @override
@@ -81,7 +81,6 @@ class _NodeSendJobDialogState extends State<NodeSendJobDialog> {
     final tool = _chosenTool;
     final parsed = parseJobArgs(_args.text);
     setState(() {
-      _error = null;
       _toolError = isToolRef(tool) ? null : l.embassyToolInvalid;
       _argsError = switch (parsed.issue) {
         null => null,
@@ -90,6 +89,7 @@ class _NodeSendJobDialogState extends State<NodeSendJobDialog> {
       };
     });
     if (_toolError != null || parsed.args == null) return;
+    SnackBarService.clearError();
     setState(() => _sending = true);
     final res = await widget.api.createJob(
       peer: link.peer,
@@ -98,10 +98,8 @@ class _NodeSendJobDialogState extends State<NodeSendJobDialog> {
     );
     if (!mounted) return;
     if (res.ok) return Navigator.pop(context, true);
-    setState(() {
-      _sending = false;
-      _error = res.error;
-    });
+    setState(() => _sending = false);
+    showEmbassyError(context, res.error!);
   }
 
   List<Widget> _fields(BuildContext context, List<EmbassyLink> links) {
@@ -171,10 +169,6 @@ class _NodeSendJobDialogState extends State<NodeSendJobDialog> {
               InlineNote(l.embassyNoSendablePeers, tone: NoteTone.info)
             else
               ..._fields(context, links),
-            if (_error case final e?) ...[
-              const Gap(AppSpacing.x12),
-              EmbassyErrorNote(e),
-            ],
           ],
         ),
       ),

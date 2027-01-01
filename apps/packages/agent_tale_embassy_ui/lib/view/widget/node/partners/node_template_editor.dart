@@ -52,7 +52,6 @@ class _NodeTemplateEditorState extends State<NodeTemplateEditor> {
   NodeTemplateDraft? _draft;
   String _fileError = '';
   bool _reading = false;
-  NodeError? _error;
   bool _badJson = false;
   bool _saving = false;
   bool _previewing = false;
@@ -159,10 +158,10 @@ class _NodeTemplateEditorState extends State<NodeTemplateEditor> {
       setState(() => _fileError = l.embassyTplFileTooLarge);
       return;
     }
+    SnackBarService.clearError();
     setState(() {
       _reading = true;
       _fileError = '';
-      _error = null;
     });
     final r = await NodeScope.of(context).session.api.templateFromFile(
           file.name,
@@ -174,14 +173,12 @@ class _NodeTemplateEditorState extends State<NodeTemplateEditor> {
     final draft = r.data;
     if (!r.ok || draft == null) {
       final e = r.error;
+      final aboutFile = e != null && e.detailCode.startsWith('file_');
       setState(() {
         _reading = false;
-        if (e != null && e.detailCode.startsWith('file_')) {
-          _fileError = e.detail;
-        } else {
-          _error = e;
-        }
+        if (aboutFile) _fileError = e.detail;
       });
+      if (e != null && !aboutFile) showEmbassyError(context, e);
       return;
     }
     if (_id.text.trim().isEmpty) _id.text = draft.templateId;
@@ -242,13 +239,11 @@ class _NodeTemplateEditorState extends State<NodeTemplateEditor> {
   void _clearValidation() {
     if (_preview != null ||
         _badJson ||
-        _error != null ||
         _fileError.isNotEmpty ||
         _schemaFromColumns) {
       setState(() {
         _preview = null;
         _badJson = false;
-        _error = null;
         _fileError = '';
       });
     }
@@ -291,10 +286,10 @@ class _NodeTemplateEditorState extends State<NodeTemplateEditor> {
       if (schema != null) 'schema': schema,
       if (_format == 'csv') 'csv': {..._csvRules, 'columns': csvCols},
     };
+    SnackBarService.clearError();
     setState(() {
       _saving = op == 'publish';
       _previewing = op != 'publish';
-      _error = null;
     });
     if (op != 'publish') {
       final res = await NodeScope.of(context).session.api.templateWorkspace({
@@ -308,10 +303,10 @@ class _NodeTemplateEditorState extends State<NodeTemplateEditor> {
         return;
       }
       setState(() {
-        _error = res.error;
         _previewing = false;
         _preview = res.data?['templateHash'] as String?;
       });
+      if (!res.ok) showEmbassyError(context, res.error!);
       return;
     }
     final r = await NodeScope.of(context).session.api.saveTemplate(
@@ -323,10 +318,8 @@ class _NodeTemplateEditorState extends State<NodeTemplateEditor> {
       Navigator.of(context).pop(r.data);
       return;
     }
-    setState(() {
-      _saving = false;
-      _error = r.error;
-    });
+    setState(() => _saving = false);
+    showEmbassyError(context, r.error!);
   }
 
   @override
@@ -513,10 +506,7 @@ class _NodeTemplateEditorState extends State<NodeTemplateEditor> {
                 NodeTemplateColumns(
                   columns: _columns,
                   decimalComma: _format == 'csv' && _decimal == ',',
-                  onChanged: () => setState(() {
-                    _preview = null;
-                    _error = null;
-                  }),
+                  onChanged: () => setState(() => _preview = null),
                   onAdd: () => setState(
                     () => _columns = [..._columns, _column(const {})],
                   ),
@@ -592,10 +582,6 @@ class _NodeTemplateEditorState extends State<NodeTemplateEditor> {
               if (_badJson) ...[
                 const Gap(AppSpacing.x10),
                 InlineNote(l.embassyTplBadJson, tone: NoteTone.error),
-              ],
-              if (_error != null) ...[
-                const Gap(AppSpacing.x10),
-                EmbassyErrorNote(_error!),
               ],
               const Gap(AppSpacing.x16),
               Wrap(

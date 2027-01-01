@@ -51,6 +51,7 @@ export 'sigil_mark.dart';
 export 'similar_results_section.dart';
 export 'skeleton_box.dart';
 export 'sliding_tab_indicator.dart';
+export 'snack_bar_host.dart';
 export 'stat_tile.dart';
 export 'status_pill.dart';
 export 'toggle_switch.dart';
