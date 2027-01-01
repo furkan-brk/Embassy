@@ -12,6 +12,8 @@ export 'l10n/locale_controller.dart';
 export 'models/models.dart';
 // ── Network Client & Auth Hooks ──────────────────────────────────────────────
 export 'network/network.dart';
+// ── Browser push ────────────────────────────────────────────────────────────
+export 'push/push.dart';
 export 'storage/storage.dart';
 export 'theme/theme.dart';
 // ── Design Tokens & UI System ────────────────────────────────────────────────

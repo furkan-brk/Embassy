@@ -89,7 +89,7 @@ Uçlar: `GET /toolsets/capabilities`, `POST /toolsets/stdio/{resolve,requests}` 
 - **NFR-X8:** Eş düğüm kimlik doğrulamasında 10 dakikada 5 başarısız deneme → 15 dakika HTTP 429 + `Retry-After` engeli (`embassyfed/server.go`).
 - **FR-D6 (FR-D4 korunarak):** Alıcı teslimat yolunda (`onReportDeliver`) anlaşmaya bağlı şablon hash, format ve etkin boyut (`min(cond_max_bytes, tpl.MaxBytes)`) kontrolü.
 - **FR-U1:** `POST /api/v1/audit/view` denetim ekranı açılışında tekil `AUDIT_VIEWED` yazar; `GET /api/v1/audit` salt okunur kalır.
-- **FR-W5:** Ayarlarda yalnız desteklenen panel içi bildirim tercihleri açıktır; dış kanallar (`email`, `slack`, `webhook`, `mobile_push`) kapsam dışı olarak reddedilir.
+- **FR-W5:** Ayarlarda yalnız desteklenen panel içi bildirim tercihleri açıktır; dış kanallar (`email`, `slack`, `webhook`, `mobile_push`) kapsam dışı olarak reddedilir. Tarayıcı bildirimi bu kanallardan değildir: cihaz başına açılır (v3.337).
 - **Araç erişimi (`toolgate/catalog.go`):** `Confidential` araçlar her zaman engellidir; ilk içe aktarmada (`SyncService`/`ApplyImport`) seçilen diğer araçlar açık gelir; `ApproveServiceResync` yeni araçları kapalı ekler.
 - **TLS & Sağlık (`gateway/edge.go`, `rbac.go`):** `TLS 1.2` minimum (`1.3` tercihli), `/health` ve `/api/v1/health` public.
 - **Doğrulama:** `go_shared`, `go_mcpbase`, `go_embassyjobs`, `go_wmssim` exit 0; Flutter **478/478**; NFR-K1 (`linux/amd64`, `linux/arm64`, `windows/amd64`) OK. Kanıt: [KANIT_MATRISI.md](../../mimari/embassy/savunma/KANIT_MATRISI.md).

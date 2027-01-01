@@ -1606,6 +1606,66 @@ paths:
       responses:
         "200":
           description: Notifications, next cursor (0 = end) and unread count (capped at 100)
+    delete:
+      operationId: notifications_clear_all
+      summary: Clear the calling wallet's notifications up to an id (the audit log is not changed)
+      parameters:
+        - name: through
+          in: query
+          required: true
+          description: Newest id to clear; later notifications stay
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        "200":
+          description: Cleared
+  /api/v1/notifications/{id}:
+    delete:
+      operationId: notification_clear
+      summary: Clear one notification for the calling wallet (the audit log is not changed)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: Cleared
+        "404":
+          description: Not a notification of this wallet
+  /api/v1/notifications/push:
+    get:
+      operationId: notifications_push_key
+      summary: Whether the node sends browser push, and its VAPID public key
+      responses:
+        "200":
+          description: enabled and public_key
+  /api/v1/notifications/push/subscriptions:
+    post:
+      operationId: notifications_push_subscribe
+      summary: Store this browser's push subscription for the calling wallet
+      responses:
+        "200":
+          description: Stored
+        "400":
+          description: Invalid subscription or endpoint address
+    delete:
+      operationId: notifications_push_unsubscribe
+      summary: Remove this browser's push subscription
+      responses:
+        "200":
+          description: Removed
+  /api/v1/notifications/push/subscriptions/status:
+    post:
+      operationId: notifications_push_status
+      summary: Whether this browser's subscription is stored for the calling wallet
+      responses:
+        "200":
+          description: subscribed
   /api/v1/notifications/unread-count:
     get:
       operationId: notifications_unread_count

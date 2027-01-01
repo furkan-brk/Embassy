@@ -95,7 +95,7 @@ abstract class AppLocalizations {
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
-    Locale('tr')
+    Locale('tr'),
   ];
 
   /// No description provided for @runDispatch.
@@ -2816,6 +2816,30 @@ abstract class AppLocalizations {
   /// **'Mark all read'**
   String get notifMarkAllRead;
 
+  /// No description provided for @notifClearAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all'**
+  String get notifClearAll;
+
+  /// No description provided for @notifClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear notification'**
+  String get notifClear;
+
+  /// No description provided for @notifClearFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t clear it. Try again.'**
+  String get notifClearFailed;
+
+  /// No description provided for @notifPushOffer.
+  ///
+  /// In en, this message translates to:
+  /// **'Get notifications on this device'**
+  String get notifPushOffer;
+
   /// No description provided for @notifConnectPrompt.
   ///
   /// In en, this message translates to:
@@ -2969,7 +2993,7 @@ abstract class AppLocalizations {
   /// Browser push row subtitle while it is on for this device.
   ///
   /// In en, this message translates to:
-  /// **'On for this browser. Urgent notifications arrive even when the tab is closed.'**
+  /// **'On for this browser. Notifications arrive even when the tab is closed. If you do not see them, allow notifications for this browser in your computer\'s settings.'**
   String get settingsPushDescOn;
 
   /// Browser push row subtitle while the state is being read.
@@ -2981,7 +3005,7 @@ abstract class AppLocalizations {
   /// Browser push row subtitle when the browser has no push support (or the page is not secure).
   ///
   /// In en, this message translates to:
-  /// **'This browser can\'t show notifications from Agent Tale.'**
+  /// **'This browser can\'t show system notifications here.'**
   String get settingsPushDescUnsupported;
 
   /// Browser push row subtitle when the user blocked notification permission.
@@ -14929,7 +14953,10 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Yesterday {receipts} receipts were issued. On its morning round the agent prepared {decisions, plural, =1{one decision} other{{decisionsWord} decisions}}; nothing you don\'t approve reaches the till.'**
   String finterTodayLedeReceipts(
-      String receipts, int decisions, String decisionsWord);
+    String receipts,
+    int decisions,
+    String decisionsWord,
+  );
 
   /// Today lede before / without yesterday's receipt count; decisionsWord is finterTodayCountWord(decisions).
   ///
@@ -15104,7 +15131,11 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{alias}, {segment}, {visits, plural, =1{1 visit} other{{visits} visits}}, last {last}'**
   String finterCustomersRowAria(
-      String alias, String segment, int visits, String last);
+    String alias,
+    String segment,
+    int visits,
+    String last,
+  );
 
   /// Line under the customer table.
   ///
@@ -15441,7 +15472,11 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{fromMonth} {from} – {toMonth} {to}'**
   String finterSalesSpanCross(
-      int from, String fromMonth, int to, String toMonth);
+    int from,
+    String fromMonth,
+    int to,
+    String toMonth,
+  );
 
   /// Month name.
   ///
@@ -16222,7 +16257,11 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{points} points more than the control group (range {low} to {high}); extra revenue {extra}.'**
   String finterCampaignsLift(
-      String points, String low, String high, String extra);
+    String points,
+    String low,
+    String high,
+    String extra,
+  );
 
   /// Remote campaign message counts.
   ///
@@ -20933,7 +20972,11 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{format} · {bytes} B · page {page} / {totalPages}'**
   String embassyAppContentMeta(
-      String format, int bytes, int page, int totalPages);
+    String format,
+    int bytes,
+    int page,
+    int totalPages,
+  );
 
   /// No description provided for @embassyAppCoverageSection.
   ///
@@ -20946,7 +20989,11 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} v{version} · {covered} / {expected} fields covered'**
   String embassyAppCoverageSummary(
-      String name, int version, int covered, int expected);
+    String name,
+    int version,
+    int covered,
+    int expected,
+  );
 
   /// No description provided for @embassyAppCoverageMissingReq.
   ///
@@ -21223,7 +21270,11 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pending {pending} · Delivering {delivering} · Delivered {delivered} · Dead {dead}'**
   String embassyOutboxSummary(
-      int pending, int delivering, int delivered, int dead);
+    int pending,
+    int delivering,
+    int delivered,
+    int dead,
+  );
 
   /// No description provided for @embassyInbEmpty.
   ///
@@ -21698,7 +21749,10 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The local log does not match the on-chain record (on chain: {chainHead}, local #{idx}: {anchorHead}).'**
   String embassyAuditChainMismatch(
-      String chainHead, int idx, String anchorHead);
+    String chainHead,
+    int idx,
+    String anchorHead,
+  );
 
   /// No description provided for @embassyAuditChainNotAnchored.
   ///
@@ -26469,7 +26523,8 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{activeAgreementCount, plural, =1{1 agreement} other{{activeAgreementCount} agreements}}'**
   String embassyTopologyCanvasActiveAgreementCountAgreements(
-      num activeAgreementCount);
+    num activeAgreementCount,
+  );
 
   /// No description provided for @embassyTopologyCanvasProposalPending.
   ///
@@ -26536,7 +26591,8 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{activeAgreementCount} agr.'**
   String embassyTopologyCanvasActiveAgreementCountAgr(
-      Object activeAgreementCount);
+    Object activeAgreementCount,
+  );
 
   /// No description provided for @embassyTopologyCanvasLinkCountLinks.
   ///
@@ -28611,7 +28667,7 @@ abstract class AppLocalizations {
   /// No description provided for @embassySettingsNotifScopeNote.
   ///
   /// In en, this message translates to:
-  /// **'Only in-panel notifications are supported in this release. Email, Slack, webhook, and mobile push channels are out of scope.'**
+  /// **'Notifications appear in the panel and, if you turn it on, on your device. Email, Slack and webhook are not supported in this release.'**
   String get embassySettingsNotifScopeNote;
 
   /// No description provided for @embassyExternalTitle.
@@ -29230,8 +29286,9 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   }
 
   throw FlutterError(
-      'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
-      'an issue with the localizations generation tool. Please file an issue '
-      'on GitHub with a reproducible sample app and the gen-l10n configuration '
-      'that was used.');
+    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
 }

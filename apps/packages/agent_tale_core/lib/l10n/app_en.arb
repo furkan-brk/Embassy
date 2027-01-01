@@ -826,6 +826,10 @@
   },
   "notifTitle": "Notifications",
   "notifMarkAllRead": "Mark all read",
+  "notifClearAll": "Clear all",
+  "notifClear": "Clear notification",
+  "notifClearFailed": "Couldn't clear it. Try again.",
+  "notifPushOffer": "Get notifications on this device",
   "notifConnectPrompt": "Sign in to see notifications.",
   "notifCaughtUp": "You're all caught up.",
   "notifTimeNow": "just now",
@@ -939,7 +943,7 @@
   "@settingsPushDescOff": {
     "description": "Browser push row subtitle while it is off on this device."
   },
-  "settingsPushDescOn": "On for this browser. Urgent notifications arrive even when the tab is closed.",
+  "settingsPushDescOn": "On for this browser. Notifications arrive even when the tab is closed. If you do not see them, allow notifications for this browser in your computer's settings.",
   "@settingsPushDescOn": {
     "description": "Browser push row subtitle while it is on for this device."
   },
@@ -947,7 +951,7 @@
   "@settingsPushDescLoading": {
     "description": "Browser push row subtitle while the state is being read."
   },
-  "settingsPushDescUnsupported": "This browser can't show notifications from Agent Tale.",
+  "settingsPushDescUnsupported": "This browser can't show system notifications here.",
   "@settingsPushDescUnsupported": {
     "description": "Browser push row subtitle when the browser has no push support (or the page is not secure)."
   },
@@ -10152,7 +10156,7 @@
   "embassySettingsNotifAgreementsDesc": "Lifecycle updates for agreements, trusted peers, tool links, and remote jobs.",
   "embassySettingsNotifHealthLabel": "Health and integrity alerts",
   "embassySettingsNotifHealthDesc": "Node component outages and audit integrity alerts.",
-  "embassySettingsNotifScopeNote": "Only in-panel notifications are supported in this release. Email, Slack, webhook, and mobile push channels are out of scope.",
+  "embassySettingsNotifScopeNote": "Notifications appear in the panel and, if you turn it on, on your device. Email, Slack and webhook are not supported in this release.",
   "embassyExternalTitle": "External MCP connections",
   "embassyExternalIntro": "Claude and Codex connect to this node with your permission. They can use only the records and tools you choose.",
   "embassyExternalHow": "HOW TO CONNECT",

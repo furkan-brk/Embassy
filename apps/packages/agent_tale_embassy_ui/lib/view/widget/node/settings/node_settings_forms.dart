@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../../controller/node_settings_draft.dart';
 import '../../../../model/node/node_models.dart';
 import '../../../../model/node/node_settings_models.dart';
+import '../shell/node_scope.dart';
 import 'node_health_list.dart';
 import 'node_settings_rows.dart';
 import 'node_settings_widgets.dart';
@@ -336,9 +337,8 @@ class NotificationSettingsForm extends StatelessWidget {
                 key: const ValueKey('settings-notif-panel'),
                 value: n.panelEnabled,
                 semanticLabel: l.embassySettingsNotifPanelLabel,
-                onChanged: editable
-                    ? (v) => set(n.copyWith(panelEnabled: v))
-                    : null,
+                onChanged:
+                    editable ? (v) => set(n.copyWith(panelEnabled: v)) : null,
               ),
             ),
             NodeSettingRow(
@@ -408,9 +408,76 @@ class NotificationSettingsForm extends StatelessWidget {
             ),
           ],
         ),
+        const NodePushSetting(),
         const Gap(AppSpacing.x16),
         NodeSettingNote(l.embassySettingsNotifScopeNote),
       ],
+    );
+  }
+}
+
+/// System notifications on this browser. Everyone decides this for their own
+/// device, so it is not part of the owner's draft.
+class NodePushSetting extends StatefulWidget {
+  const NodePushSetting({super.key});
+
+  @override
+  State<NodePushSetting> createState() => _NodePushSettingState();
+}
+
+class _NodePushSettingState extends State<NodePushSetting> {
+  PushDevice? _device;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final device = NodeScope.of(context).session.push;
+    if (identical(device, _device)) return;
+    _device = device..load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final device = _device!;
+    return ListenableBuilder(
+      listenable: device,
+      builder: (context, _) {
+        final state = device.state;
+        if (state == PushDeviceState.serverOff) return const SizedBox.shrink();
+        final on = state == PushDeviceState.on;
+        final can = (on || state == PushDeviceState.off) && !device.busy;
+        return Padding(
+          padding: const EdgeInsets.only(top: AppSpacing.x24),
+          child: NodeSettingGroup(
+            children: [
+              NodeSettingRow(
+                label: l.settingsPushTitle,
+                description: device.failed
+                    ? l.settingsPushFailed
+                    : switch (state) {
+                        PushDeviceState.loading => l.settingsPushDescLoading,
+                        PushDeviceState.unsupported =>
+                          l.settingsPushDescUnsupported,
+                        PushDeviceState.blocked => l.settingsPushDescBlocked,
+                        PushDeviceState.on => l.settingsPushDescOn,
+                        _ => l.settingsPushDescOff,
+                      },
+                inline: true,
+                control: ToggleSwitch(
+                  key: const ValueKey('settings-notif-push'),
+                  value: on,
+                  semanticLabel: l.settingsPushTitle,
+                  onChanged: can
+                      ? (v) =>
+                          v ? device.enable(l.localeName) : device.disable()
+                      : null,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

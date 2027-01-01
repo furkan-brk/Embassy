@@ -91,6 +91,43 @@ func TestNotifications(t *testing.T) {
 	}
 }
 
+func TestClearNotifications(t *testing.T) {
+	audit := NewMemoryAuditRecorder()
+	dr := NewDashboardRouter(RouterConfig{Audit: audit})
+	dead := func() {
+		audit.RecordAudit(context.Background(), AuditEvent{EventType: AuditEventDeliveryDead, Actor: "outbox"})
+	}
+	for range 3 {
+		dead()
+	}
+	audit.RecordAudit(context.Background(), AuditEvent{EventType: AuditEventReportPending, Actor: "system"}) // 4: officer only
+	const list = "/api/v1/notifications"
+
+	notifCall(t, dr, RoleOperator, "0xop", "DELETE", list+"/2", 200)
+	if p := notifCall(t, dr, RoleOperator, "0xop", "GET", list, 200); len(p.Notifications) != 2 || p.Unread != 2 || p.Notifications[0].ID != 3 {
+		t.Fatalf("after clearing one = %+v", p)
+	}
+	notifCall(t, dr, RoleOperator, "0xop", "DELETE", list+"/2", 404) // already gone
+	notifCall(t, dr, RoleOperator, "0xop", "DELETE", list+"/4", 404) // not visible
+	notifCall(t, dr, RoleOperator, "0xop", "DELETE", list, 400)
+	notifCall(t, dr, RoleOperator, "0xop", "DELETE", list+"?through=0", 400)
+
+	// Clearing what is on screen keeps what arrived since, even when the
+	// caller names an index that does not exist yet.
+	notifCall(t, dr, RoleOperator, "0xop", "DELETE", list+"?through=999", 200)
+	dead()
+	if p := notifCall(t, dr, RoleOperator, "0xop", "GET", list, 200); len(p.Notifications) != 1 || p.Notifications[0].ID != 5 || p.Unread != 1 {
+		t.Fatalf("after clear all = %+v", p)
+	}
+	// Another wallet keeps its list, and the audit log keeps every event.
+	if p := notifCall(t, dr, RoleOperator, "0xop2", "GET", list, 200); len(p.Notifications) != 4 {
+		t.Fatalf("other wallet = %+v", p)
+	}
+	if n := len(audit.Events()); n != 5 {
+		t.Fatalf("audit has %d events", n)
+	}
+}
+
 // Every notifiable event must also be live, or the bell stays stale.
 func TestNotificationEventsAreLive(t *testing.T) {
 	for event := range notificationKinds {

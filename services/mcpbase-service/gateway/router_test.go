@@ -94,7 +94,9 @@ func TestRouter_AllDashboardEndpointsWorkWithContractFirstMocks(t *testing.T) {
 			perm.Pattern == externalPanel || // external_test.go, requires live device storage
 			(strings.Contains(perm.Pattern, "/setup/") && !strings.HasSuffix(perm.Pattern, "/status")) ||
 			strings.HasPrefix(perm.Pattern, "/office/") || // office_test.go
-			perm.Pattern == "/api/v1/notifications/{id}/read" || // notifications_test.go
+			strings.HasPrefix(perm.Pattern, "/api/v1/notifications/{id}") || // notifications_test.go
+			(perm.Pattern == "/api/v1/notifications" && perm.Method == http.MethodDelete) || // notifications_test.go
+			strings.HasPrefix(perm.Pattern, pushPath+"/") || // push_test.go
 			strings.HasPrefix(perm.Pattern, dungeonMasterPrefix) { // dungeonmaster_test.go
 			continue
 		}

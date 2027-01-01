@@ -31,6 +31,7 @@ import (
 	"github.com/agenttale/shared/pkg/keyring"
 	"github.com/agenttale/shared/pkg/llm"
 	"github.com/agenttale/shared/pkg/nodelicense"
+	"github.com/agenttale/shared/pkg/safego"
 )
 
 // Node dashboard API wiring (EPIC 3, F-GW-01..10). The gateway package holds
@@ -381,7 +382,13 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 	if err != nil {
 		return nil, &embassy.ConfigError{Key: "EMBASSY_OFFICE_URL", Msg: err.Error()}
 	}
+	// A push problem must not keep the panel from starting.
+	push, err := n.pushService()
+	if err != nil {
+		log.Printf("embassy: browser push is off: %v", err)
+	}
 	router := gateway.NewDashboardRouter(gateway.RouterConfig{
+		Push:     push,
 		Office:   office,
 		External: n.external,
 		ExternalSetup: gateway.ExternalSetup{
@@ -407,6 +414,9 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 	})
 	if n.external != nil {
 		n.external.Router = router
+	}
+	if push != nil {
+		safego.Go("embassy-push", func() { push.Run(ctx) })
 	}
 	return router, nil
 }

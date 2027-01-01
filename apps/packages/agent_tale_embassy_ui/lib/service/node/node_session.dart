@@ -6,6 +6,7 @@
 import 'dart:async';
 
 import 'package:agent_tale_core/auth/embassy_login_message.dart';
+import 'package:agent_tale_core/push/push.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../model/node/node_models.dart';
@@ -13,6 +14,7 @@ import 'google_node_wallet.dart';
 import 'node_api.dart';
 import 'node_api_approvals.dart';
 import 'node_api_links_jobs.dart';
+import 'node_notifications.dart';
 import 'node_session_storage.dart';
 import 'node_wallet.dart';
 
@@ -68,6 +70,9 @@ class NodeSession extends ChangeNotifier {
   }
 
   final NodeApi api;
+
+  /// System notifications of this node on this browser.
+  late final push = PushDevice(NodePushBackend(api));
   final showNotificationBadge = ValueNotifier<bool>(true);
   final pendingJobCount = ValueNotifier<int?>(null);
   int _pendingRequest = 0;

@@ -25,6 +25,7 @@ type RouterConfig struct {
 	Assistant            ChatModel
 	NotificationRead     NotificationReadStore       // nil = in memory
 	NotificationSettings func() NotificationSettings // nil = all in-panel categories enabled (FR-W5)
+	Push                 *PushService                // nil = browser push is off
 	License              *nodelicense.Guard
 	RequireLivePorts     bool // Refuse unwired subsystem routes in the node process.
 	RequesterOnly        bool // Local execution is intentionally disabled.
@@ -49,6 +50,7 @@ type DashboardRouter struct {
 	dungeonMaster     *embassydb.DungeonMaster
 	dungeonMasterBusy sync.Map // wallet -> turn in flight
 	notifications     *notificationFeed
+	push              *PushService
 	license           *nodelicense.Guard
 	livePorts         *Ports
 	requesterOnly     bool
@@ -109,6 +111,10 @@ func NewDashboardRouter(cfg RouterConfig) *DashboardRouter {
 		eventsHandler: cfg.EventsHandler,
 		adminMCP:      cfg.AdminMCPHandler,
 		office:        cfg.Office,
+	}
+	if cfg.Push != nil {
+		dr.push = cfg.Push
+		dr.push.bind(dr.notifications, cfg.Resolver)
 	}
 	if cfg.RequireLivePorts {
 		dr.livePorts = &cfg.Ports

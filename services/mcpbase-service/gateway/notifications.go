@@ -15,7 +15,7 @@ import (
 )
 
 // Node notifications are a per-wallet view of the audit log: nothing is
-// copied, only the read state is stored. They carry ids and states, never
+// copied, only what a wallet read or cleared is stored. They carry ids and states, never
 // report content, and use the SSE role matrix, so the bell and the live
 // stream always agree on what a role may see.
 
@@ -26,6 +26,11 @@ type NotificationReadStore interface {
 	ReadState(ctx context.Context, wallet string) (int64, map[int64]bool, error)
 	MarkRead(ctx context.Context, wallet string, idx int64) error
 	MarkAllRead(ctx context.Context, wallet string, through int64) error
+	// DismissState, Dismiss and DismissAll are the same for cleared
+	// notifications, which the feed no longer returns.
+	DismissState(ctx context.Context, wallet string) (int64, map[int64]bool, error)
+	Dismiss(ctx context.Context, wallet string, idx int64) error
+	DismissAll(ctx context.Context, wallet string, through int64) error
 }
 
 const (
@@ -123,7 +128,8 @@ func notificationFor(ev AuditEvent, wallet string, roles []Role) (NodeNotificati
 
 // NotificationSettings controls which supported in-panel notification
 // categories are displayed in the dashboard bell (FR-W5). External channels
-// (email, Slack, webhook, mobile push) are out of scope in this release.
+// (email, Slack, webhook, mobile push) are out of scope in this release;
+// browser push (push.go) follows the same categories.
 type NotificationSettings struct {
 	PanelEnabled      bool `json:"panelEnabled"`
 	Approvals         bool `json:"approvals"`
@@ -193,7 +199,7 @@ type notificationFeed struct {
 
 func newNotificationFeed(audit *MemoryAuditRecorder, reads NotificationReadStore, settings func() NotificationSettings) *notificationFeed {
 	if reads == nil {
-		reads = &memoryNotificationReads{through: map[string]int64{}, read: map[string]map[int64]bool{}}
+		reads = &memoryNotificationReads{}
 	}
 	return &notificationFeed{audit: audit, reads: reads, settings: settings, now: time.Now}
 }
@@ -244,6 +250,10 @@ func (f *notificationFeed) scan(ctx context.Context, wallet string, roles []Role
 	if err != nil {
 		return err
 	}
+	goneThrough, gone, err := f.reads.DismissState(ctx, wallet)
+	if err != nil {
+		return err
+	}
 	for {
 		batch, err := f.events(ctx, before)
 		if err != nil {
@@ -252,7 +262,7 @@ func (f *notificationFeed) scan(ctx context.Context, wallet string, roles []Role
 		for _, ev := range batch {
 			before = ev.Idx
 			n, ok := notificationFor(ev, wallet, roles)
-			if !ok || !prefs.allows(n) {
+			if !ok || !prefs.allows(n) || n.ID <= goneThrough || gone[n.ID] {
 				continue
 			}
 			n.Read = n.ID <= through || read[n.ID]
@@ -331,9 +341,32 @@ func (dr *DashboardRouter) handleNotifications(w http.ResponseWriter, r *http.Re
 		}
 		dr.respond(w, r, http.StatusOK, map[string]any{"unread": 0}, err)
 
+	case path == "/api/v1/notifications" && r.Method == http.MethodDelete:
+		// through is the newest row on the caller's screen: one that arrived
+		// meanwhile stays.
+		through, err := strconv.ParseInt(r.URL.Query().Get("through"), 10, 64)
+		if err != nil || through < 1 {
+			WriteCatalogError(w, r, ErrCodeBadRequest)
+			return
+		}
+		var newest int64
+		err = f.scan(ctx, wallet, roles, through+1, func(n NodeNotification) bool { newest = n.ID; return false })
+		if err == nil && newest > 0 {
+			err = f.reads.DismissAll(ctx, wallet, newest)
+		}
+		dr.respond(w, r, http.StatusOK, map[string]any{"through": newest}, err)
+
+	case strings.HasPrefix(path, pushPath):
+		dr.handlePush(w, r, path, wallet)
+
 	default:
 		raw, ok := extractSingleParam("/api/v1/notifications/{id}/read", path)
-		if !ok || r.Method != http.MethodPost {
+		ok = ok && r.Method == http.MethodPost
+		dismiss := false
+		if !ok && r.Method == http.MethodDelete {
+			raw, dismiss = extractSingleParam("/api/v1/notifications/{id}", path)
+		}
+		if !ok && !dismiss {
 			WriteCatalogError(w, r, ErrCodeNotFound)
 			return
 		}
@@ -350,6 +383,10 @@ func (dr *DashboardRouter) handleNotifications(w http.ResponseWriter, r *http.Re
 			WriteCatalogError(w, r, ErrCodeNotFound)
 			return
 		}
+		if err == nil && dismiss {
+			dr.respond(w, r, http.StatusOK, map[string]any{"id": id, "dismissed": true}, f.reads.Dismiss(ctx, wallet, id))
+			return
+		}
 		if err == nil {
 			err = f.reads.MarkRead(ctx, wallet, id)
 		}
@@ -359,38 +396,87 @@ func (dr *DashboardRouter) handleNotifications(w http.ResponseWriter, r *http.Re
 
 // memoryNotificationReads backs a node without a database (dev only).
 type memoryNotificationReads struct {
-	mu      sync.Mutex
+	mu              sync.Mutex
+	read, dismissed memoryMarks
+}
+
+// memoryMarks is a cursor and the single indexes above it, per wallet.
+type memoryMarks struct {
 	through map[string]int64
-	read    map[string]map[int64]bool
+	single  map[string]map[int64]bool
+}
+
+func (m *memoryMarks) state(wallet string) (int64, map[int64]bool) {
+	w := strings.ToLower(wallet)
+	out := make(map[int64]bool, len(m.single[w]))
+	for idx := range m.single[w] {
+		out[idx] = true
+	}
+	return m.through[w], out
+}
+
+func (m *memoryMarks) mark(wallet string, idx int64) {
+	w := strings.ToLower(wallet)
+	if m.single == nil {
+		m.single = map[string]map[int64]bool{}
+	}
+	if m.single[w] == nil {
+		m.single[w] = map[int64]bool{}
+	}
+	m.single[w][idx] = true
+}
+
+func (m *memoryMarks) markThrough(wallet string, through int64) {
+	w := strings.ToLower(wallet)
+	if m.through == nil {
+		m.through = map[string]int64{}
+	}
+	m.through[w] = max(m.through[w], through)
+	for idx := range m.single[w] {
+		if idx <= through {
+			delete(m.single[w], idx)
+		}
+	}
 }
 
 func (m *memoryNotificationReads) ReadState(_ context.Context, wallet string) (int64, map[int64]bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	w := strings.ToLower(wallet)
-	read := make(map[int64]bool, len(m.read[w]))
-	for idx := range m.read[w] {
-		read[idx] = true
-	}
-	return m.through[w], read, nil
+	through, single := m.read.state(wallet)
+	return through, single, nil
 }
 
 func (m *memoryNotificationReads) MarkRead(_ context.Context, wallet string, idx int64) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	w := strings.ToLower(wallet)
-	if m.read[w] == nil {
-		m.read[w] = map[int64]bool{}
-	}
-	m.read[w][idx] = true
+	m.read.mark(wallet, idx)
 	return nil
 }
 
 func (m *memoryNotificationReads) MarkAllRead(_ context.Context, wallet string, through int64) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	w := strings.ToLower(wallet)
-	m.through[w] = max(m.through[w], through)
-	delete(m.read, w)
+	m.read.markThrough(wallet, through)
+	return nil
+}
+
+func (m *memoryNotificationReads) DismissState(_ context.Context, wallet string) (int64, map[int64]bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	through, single := m.dismissed.state(wallet)
+	return through, single, nil
+}
+
+func (m *memoryNotificationReads) Dismiss(_ context.Context, wallet string, idx int64) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.dismissed.mark(wallet, idx)
+	return nil
+}
+
+func (m *memoryNotificationReads) DismissAll(_ context.Context, wallet string, through int64) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.dismissed.markThrough(wallet, through)
 	return nil
 }

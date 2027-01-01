@@ -40,6 +40,20 @@ func TestNotificationReads(t *testing.T) {
 	if through, read, err := r.ReadState(ctx, "0xcd"); err != nil || through != 0 || len(read) != 0 {
 		t.Fatalf("other wallet = %d %v %v", through, read, err)
 	}
+
+	// Cleared rows are kept apart from read ones.
+	if err := r.Dismiss(ctx, "0xAB", 9); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.DismissAll(ctx, "0xab", 7); err != nil {
+		t.Fatal(err)
+	}
+	if through, gone, err := r.DismissState(ctx, "0xab"); err != nil || through != 7 || len(gone) != 1 || !gone[9] {
+		t.Fatalf("dismiss state = %d %v %v", through, gone, err)
+	}
+	if through, _, err := r.ReadState(ctx, "0xab"); err != nil || through != 5 {
+		t.Fatalf("clearing moved the read cursor to %d (%v)", through, err)
+	}
 }
 
 func TestAuditQueryEventTypes(t *testing.T) {
