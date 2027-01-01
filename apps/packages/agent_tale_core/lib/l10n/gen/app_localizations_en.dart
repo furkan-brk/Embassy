@@ -8449,32 +8449,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterTodayGreeting(String part, String name) {
-    String _temp0 = intl.Intl.selectLogic(part, {
-      'morning': 'Good morning',
-      'day': 'Good afternoon',
-      'evening': 'Good evening',
-      'other': 'Hello',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      part,
+      {
+        'morning': 'Good morning',
+        'day': 'Good afternoon',
+        'evening': 'Good evening',
+        'other': 'Hello',
+      },
+    );
     return '$_temp0, $name';
   }
 
   @override
   String finterTodayGreetingAnon(String part) {
-    String _temp0 = intl.Intl.selectLogic(part, {
-      'morning': 'Good morning',
-      'day': 'Good afternoon',
-      'evening': 'Good evening',
-      'other': 'Hello',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      part,
+      {
+        'morning': 'Good morning',
+        'day': 'Good afternoon',
+        'evening': 'Good evening',
+        'other': 'Hello',
+      },
+    );
     return '$_temp0';
   }
 
   @override
   String finterTodayLedeReceipts(
-    String receipts,
-    int decisions,
-    String decisionsWord,
-  ) {
+      String receipts, int decisions, String decisionsWord) {
     String _temp0 = intl.Intl.pluralLogic(
       decisions,
       locale: localeName,
@@ -8497,18 +8500,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterTodayCountWord(String count) {
-    String _temp0 = intl.Intl.selectLogic(count, {
-      '1': 'one',
-      '2': 'two',
-      '3': 'three',
-      '4': 'four',
-      '5': 'five',
-      '6': 'six',
-      '7': 'seven',
-      '8': 'eight',
-      '9': 'nine',
-      'other': '$count',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      count,
+      {
+        '1': 'one',
+        '2': 'two',
+        '3': 'three',
+        '4': 'four',
+        '5': 'five',
+        '6': 'six',
+        '7': 'seven',
+        '8': 'eight',
+        '9': 'nine',
+        'other': '$count',
+      },
+    );
     return '$_temp0';
   }
 
@@ -8599,11 +8605,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterCustomersRowAria(
-    String alias,
-    String segment,
-    int visits,
-    String last,
-  ) {
+      String alias, String segment, int visits, String last) {
     String _temp0 = intl.Intl.pluralLogic(
       visits,
       locale: localeName,
@@ -8814,11 +8816,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterSalesSpanCross(
-    int from,
-    String fromMonth,
-    int to,
-    String toMonth,
-  ) {
+      int from, String fromMonth, int to, String toMonth) {
     return '$fromMonth $from – $toMonth $to';
   }
 
@@ -9184,29 +9182,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterFamily(String family) {
-    String _temp0 = intl.Intl.selectLogic(family, {
-      'win_back': 'Win back',
-      'second_visit': 'Second visit',
-      'vip_thanks': 'Thank-you',
-      'quiet_hour': 'Quiet hour',
-      'second_item': 'Second item',
-      'slow_product': 'Slow product',
-      'bundle': 'Bundle',
-      'habit_shift': 'Habit shift',
-      'early_leave': 'Early leave',
-      'order_cut': 'Order cut',
-      'other': 'Campaign',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      family,
+      {
+        'win_back': 'Win back',
+        'second_visit': 'Second visit',
+        'vip_thanks': 'Thank-you',
+        'quiet_hour': 'Quiet hour',
+        'second_item': 'Second item',
+        'slow_product': 'Slow product',
+        'bundle': 'Bundle',
+        'habit_shift': 'Habit shift',
+        'early_leave': 'Early leave',
+        'order_cut': 'Order cut',
+        'other': 'Campaign',
+      },
+    );
     return '$_temp0';
   }
 
   @override
   String finterChannel(String channel) {
-    String _temp0 = intl.Intl.selectLogic(channel, {
-      'sms': 'SMS',
-      'wa': 'WhatsApp',
-      'other': 'At the till',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      channel,
+      {
+        'sms': 'SMS',
+        'wa': 'WhatsApp',
+        'other': 'At the till',
+      },
+    );
     return '$_temp0';
   }
 
@@ -9300,11 +9304,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterCampaignsLift(
-    String points,
-    String low,
-    String high,
-    String extra,
-  ) {
+      String points, String low, String high, String extra) {
     return '$points points more than the control group (range $low to $high); extra revenue $extra.';
   }
 
@@ -9423,22 +9423,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterConsentPurpose(String purpose) {
-    String _temp0 = intl.Intl.selectLogic(purpose, {
-      'profiling': 'Profile and offers',
-      'marketing_sms': 'SMS messages',
-      'marketing_wa': 'WhatsApp messages',
-      'other': '$purpose',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      purpose,
+      {
+        'profiling': 'Profile and offers',
+        'marketing_sms': 'SMS messages',
+        'marketing_wa': 'WhatsApp messages',
+        'other': '$purpose',
+      },
+    );
     return '$_temp0';
   }
 
   @override
   String finterConsentState(String state) {
-    String _temp0 = intl.Intl.selectLogic(state, {
-      'granted': 'Given',
-      'withdrawn': 'Withdrawn',
-      'other': 'None',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      state,
+      {
+        'granted': 'Given',
+        'withdrawn': 'Withdrawn',
+        'other': 'None',
+      },
+    );
     return '$_temp0';
   }
 
@@ -9450,13 +9456,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterActivityKind(String kind) {
-    String _temp0 = intl.Intl.selectLogic(kind, {
-      'note': 'Note',
-      'campaign': 'Campaign',
-      'coupon_used': 'Coupon used',
-      'consent': 'Consent',
-      'other': '$kind',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      kind,
+      {
+        'note': 'Note',
+        'campaign': 'Campaign',
+        'coupon_used': 'Coupon used',
+        'consent': 'Consent',
+        'other': '$kind',
+      },
+    );
     return '$_temp0';
   }
 
@@ -10893,9 +10902,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String embassyToolSizeKb(double size) {
     final intl.NumberFormat sizeNumberFormat =
         intl.NumberFormat.decimalPatternDigits(
-          locale: localeName,
-          decimalDigits: 1,
-        );
+            locale: localeName, decimalDigits: 1);
     final String sizeString = sizeNumberFormat.format(size);
 
     return '$sizeString KB';
@@ -11999,11 +12006,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String embassyAppContentMeta(
-    String format,
-    int bytes,
-    int page,
-    int totalPages,
-  ) {
+      String format, int bytes, int page, int totalPages) {
     return '$format · $bytes B · page $page / $totalPages';
   }
 
@@ -12012,11 +12015,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String embassyAppCoverageSummary(
-    String name,
-    int version,
-    int covered,
-    int expected,
-  ) {
+      String name, int version, int covered, int expected) {
     return '$name v$version · $covered / $expected fields covered';
   }
 
@@ -12183,11 +12182,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String embassyOutboxSummary(
-    int pending,
-    int delivering,
-    int delivered,
-    int dead,
-  ) {
+      int pending, int delivering, int delivered, int dead) {
     return 'Pending $pending · Delivering $delivering · Delivered $delivered · Dead $dead';
   }
 
@@ -12469,10 +12464,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String embassyAuditChainMismatch(
-    String chainHead,
-    int idx,
-    String anchorHead,
-  ) {
+      String chainHead, int idx, String anchorHead) {
     return 'The local log does not match the on-chain record (on chain: $chainHead, local #$idx: $anchorHead).';
   }
 
@@ -15309,8 +15301,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String embassyTopologyCanvasActiveAgreementCountAgreements(
-    num activeAgreementCount,
-  ) {
+      num activeAgreementCount) {
     String _temp0 = intl.Intl.pluralLogic(
       activeAgreementCount,
       locale: localeName,
@@ -15376,8 +15367,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String embassyTopologyCanvasActiveAgreementCountAgr(
-    Object activeAgreementCount,
-  ) {
+      Object activeAgreementCount) {
     return '$activeAgreementCount agr.';
   }
 
@@ -16420,6 +16410,40 @@ class AppLocalizationsEn extends AppLocalizations {
       'manual dispute requires a finalized receipt and a verified report that is not already disputed';
 
   @override
+  String get embassyDetailFileType => 'Choose a .csv or .xlsx file.';
+
+  @override
+  String get embassyDetailFileOldExcel =>
+      'This is an old .xls workbook. Save it as .xlsx in Excel and try again.';
+
+  @override
+  String get embassyDetailFileMacros =>
+      'Workbooks with macros are not accepted. Save a copy as .xlsx and try again.';
+
+  @override
+  String get embassyDetailFileEncrypted =>
+      'The workbook is password protected. Remove the password and try again.';
+
+  @override
+  String get embassyDetailFileUnreadable =>
+      'The file is damaged or is not the type its name says.';
+
+  @override
+  String get embassyDetailFileEmpty => 'The file has no table.';
+
+  @override
+  String get embassyDetailFileTooLarge =>
+      'The file is too large: 5 MB, 50,000 rows and 200 columns at most. A few example rows are enough.';
+
+  @override
+  String get embassyDetailFileSheet =>
+      'That sheet is not in the file or is empty.';
+
+  @override
+  String get embassyDetailFileHeaderRow =>
+      'That row cannot be the header: it is empty or not in the file.';
+
+  @override
   String get embassyUiJson => 'JSON';
 
   @override
@@ -16784,11 +16808,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String embassyExternalPrivacy(String client) {
-    String _temp0 = intl.Intl.selectLogic(client, {
-      'codex': 'What Codex reads goes to OpenAI’s servers.',
-      'desktop': 'What Claude Desktop reads goes to Claude’s servers.',
-      'other': 'What Claude Code reads goes to Claude’s servers.',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      client,
+      {
+        'codex': 'What Codex reads goes to OpenAI’s servers.',
+        'desktop': 'What Claude Desktop reads goes to Claude’s servers.',
+        'other': 'What Claude Code reads goes to Claude’s servers.',
+      },
+    );
     return '$_temp0 Signing costs nothing. Access stays open for up to 8 hours and you can revoke it at any time.';
   }
 

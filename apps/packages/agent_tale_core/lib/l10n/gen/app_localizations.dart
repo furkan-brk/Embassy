@@ -63,7 +63,7 @@ import 'app_localizations_tr.dart';
 /// property.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
-    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -86,16 +86,16 @@ abstract class AppLocalizations {
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-        delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-      ];
+    delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+  ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
-    Locale('tr'),
+    Locale('tr')
   ];
 
   /// No description provided for @runDispatch.
@@ -14929,10 +14929,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Yesterday {receipts} receipts were issued. On its morning round the agent prepared {decisions, plural, =1{one decision} other{{decisionsWord} decisions}}; nothing you don\'t approve reaches the till.'**
   String finterTodayLedeReceipts(
-    String receipts,
-    int decisions,
-    String decisionsWord,
-  );
+      String receipts, int decisions, String decisionsWord);
 
   /// Today lede before / without yesterday's receipt count; decisionsWord is finterTodayCountWord(decisions).
   ///
@@ -15107,11 +15104,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{alias}, {segment}, {visits, plural, =1{1 visit} other{{visits} visits}}, last {last}'**
   String finterCustomersRowAria(
-    String alias,
-    String segment,
-    int visits,
-    String last,
-  );
+      String alias, String segment, int visits, String last);
 
   /// Line under the customer table.
   ///
@@ -15448,11 +15441,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{fromMonth} {from} – {toMonth} {to}'**
   String finterSalesSpanCross(
-    int from,
-    String fromMonth,
-    int to,
-    String toMonth,
-  );
+      int from, String fromMonth, int to, String toMonth);
 
   /// Month name.
   ///
@@ -16233,11 +16222,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{points} points more than the control group (range {low} to {high}); extra revenue {extra}.'**
   String finterCampaignsLift(
-    String points,
-    String low,
-    String high,
-    String extra,
-  );
+      String points, String low, String high, String extra);
 
   /// Remote campaign message counts.
   ///
@@ -20948,11 +20933,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{format} · {bytes} B · page {page} / {totalPages}'**
   String embassyAppContentMeta(
-    String format,
-    int bytes,
-    int page,
-    int totalPages,
-  );
+      String format, int bytes, int page, int totalPages);
 
   /// No description provided for @embassyAppCoverageSection.
   ///
@@ -20965,11 +20946,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} v{version} · {covered} / {expected} fields covered'**
   String embassyAppCoverageSummary(
-    String name,
-    int version,
-    int covered,
-    int expected,
-  );
+      String name, int version, int covered, int expected);
 
   /// No description provided for @embassyAppCoverageMissingReq.
   ///
@@ -21246,11 +21223,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pending {pending} · Delivering {delivering} · Delivered {delivered} · Dead {dead}'**
   String embassyOutboxSummary(
-    int pending,
-    int delivering,
-    int delivered,
-    int dead,
-  );
+      int pending, int delivering, int delivered, int dead);
 
   /// No description provided for @embassyInbEmpty.
   ///
@@ -21725,10 +21698,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The local log does not match the on-chain record (on chain: {chainHead}, local #{idx}: {anchorHead}).'**
   String embassyAuditChainMismatch(
-    String chainHead,
-    int idx,
-    String anchorHead,
-  );
+      String chainHead, int idx, String anchorHead);
 
   /// No description provided for @embassyAuditChainNotAnchored.
   ///
@@ -26499,8 +26469,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{activeAgreementCount, plural, =1{1 agreement} other{{activeAgreementCount} agreements}}'**
   String embassyTopologyCanvasActiveAgreementCountAgreements(
-    num activeAgreementCount,
-  );
+      num activeAgreementCount);
 
   /// No description provided for @embassyTopologyCanvasProposalPending.
   ///
@@ -26567,8 +26536,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{activeAgreementCount} agr.'**
   String embassyTopologyCanvasActiveAgreementCountAgr(
-    Object activeAgreementCount,
-  );
+      Object activeAgreementCount);
 
   /// No description provided for @embassyTopologyCanvasLinkCountLinks.
   ///
@@ -28370,6 +28338,60 @@ abstract class AppLocalizations {
   /// **'manual dispute requires a finalized receipt and a verified report that is not already disputed'**
   String get embassyDetailDispute;
 
+  /// No description provided for @embassyDetailFileType.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a .csv or .xlsx file.'**
+  String get embassyDetailFileType;
+
+  /// No description provided for @embassyDetailFileOldExcel.
+  ///
+  /// In en, this message translates to:
+  /// **'This is an old .xls workbook. Save it as .xlsx in Excel and try again.'**
+  String get embassyDetailFileOldExcel;
+
+  /// No description provided for @embassyDetailFileMacros.
+  ///
+  /// In en, this message translates to:
+  /// **'Workbooks with macros are not accepted. Save a copy as .xlsx and try again.'**
+  String get embassyDetailFileMacros;
+
+  /// No description provided for @embassyDetailFileEncrypted.
+  ///
+  /// In en, this message translates to:
+  /// **'The workbook is password protected. Remove the password and try again.'**
+  String get embassyDetailFileEncrypted;
+
+  /// No description provided for @embassyDetailFileUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is damaged or is not the type its name says.'**
+  String get embassyDetailFileUnreadable;
+
+  /// No description provided for @embassyDetailFileEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The file has no table.'**
+  String get embassyDetailFileEmpty;
+
+  /// No description provided for @embassyDetailFileTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is too large: 5 MB, 50,000 rows and 200 columns at most. A few example rows are enough.'**
+  String get embassyDetailFileTooLarge;
+
+  /// No description provided for @embassyDetailFileSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'That sheet is not in the file or is empty.'**
+  String get embassyDetailFileSheet;
+
+  /// No description provided for @embassyDetailFileHeaderRow.
+  ///
+  /// In en, this message translates to:
+  /// **'That row cannot be the header: it is empty or not in the file.'**
+  String get embassyDetailFileHeaderRow;
+
   /// No description provided for @embassyUiJson.
   ///
   /// In en, this message translates to:
@@ -29208,9 +29230,8 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   }
 
   throw FlutterError(
-    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
-    'an issue with the localizations generation tool. Please file an issue '
-    'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.',
-  );
+      'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+      'an issue with the localizations generation tool. Please file an issue '
+      'on GitHub with a reproducible sample app and the gen-l10n configuration '
+      'that was used.');
 }

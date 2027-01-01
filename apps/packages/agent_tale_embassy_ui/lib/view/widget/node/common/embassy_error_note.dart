@@ -79,6 +79,15 @@ String embassyErrorDetail(AppLocalizations l, NodeError error) =>
       'model_endpoint' => l.embassyDetailModelEndpoint,
       'identity' => l.embassyDetailIdentity,
       'dispute' => l.embassyDetailDispute,
+      'file_type' => l.embassyDetailFileType,
+      'file_old_excel' => l.embassyDetailFileOldExcel,
+      'file_macros' => l.embassyDetailFileMacros,
+      'file_encrypted' => l.embassyDetailFileEncrypted,
+      'file_unreadable' => l.embassyDetailFileUnreadable,
+      'file_empty' => l.embassyDetailFileEmpty,
+      'file_too_large' => l.embassyDetailFileTooLarge,
+      'file_sheet' => l.embassyDetailFileSheet,
+      'file_header_row' => l.embassyDetailFileHeaderRow,
       _ => error.detail,
     };
 

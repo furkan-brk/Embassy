@@ -7402,7 +7402,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get settingsTabAppearance => 'Appearance';
 
   @override
-  String get settingsTabNotifications => 'Notifications';
+  String get settingsTabNotifications => 'Bildirimler';
 
   @override
   String get settingsTabDeveloper => 'Developer';
@@ -8397,32 +8397,35 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterTodayGreeting(String part, String name) {
-    String _temp0 = intl.Intl.selectLogic(part, {
-      'morning': 'Günaydın',
-      'day': 'İyi günler',
-      'evening': 'İyi akşamlar',
-      'other': 'Merhaba',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      part,
+      {
+        'morning': 'Günaydın',
+        'day': 'İyi günler',
+        'evening': 'İyi akşamlar',
+        'other': 'Merhaba',
+      },
+    );
     return '$_temp0, $name';
   }
 
   @override
   String finterTodayGreetingAnon(String part) {
-    String _temp0 = intl.Intl.selectLogic(part, {
-      'morning': 'Günaydın',
-      'day': 'İyi günler',
-      'evening': 'İyi akşamlar',
-      'other': 'Merhaba',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      part,
+      {
+        'morning': 'Günaydın',
+        'day': 'İyi günler',
+        'evening': 'İyi akşamlar',
+        'other': 'Merhaba',
+      },
+    );
     return '$_temp0';
   }
 
   @override
   String finterTodayLedeReceipts(
-    String receipts,
-    int decisions,
-    String decisionsWord,
-  ) {
+      String receipts, int decisions, String decisionsWord) {
     return 'Dün $receipts fiş kesildi. Ajan sabah turunda $decisionsWord karar hazırladı; onaylamadığın hiçbir şey kasaya düşmez.';
   }
 
@@ -8433,18 +8436,21 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterTodayCountWord(String count) {
-    String _temp0 = intl.Intl.selectLogic(count, {
-      '1': 'bir',
-      '2': 'iki',
-      '3': 'üç',
-      '4': 'dört',
-      '5': 'beş',
-      '6': 'altı',
-      '7': 'yedi',
-      '8': 'sekiz',
-      '9': 'dokuz',
-      'other': '$count',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      count,
+      {
+        '1': 'bir',
+        '2': 'iki',
+        '3': 'üç',
+        '4': 'dört',
+        '5': 'beş',
+        '6': 'altı',
+        '7': 'yedi',
+        '8': 'sekiz',
+        '9': 'dokuz',
+        'other': '$count',
+      },
+    );
     return '$_temp0';
   }
 
@@ -8535,11 +8541,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterCustomersRowAria(
-    String alias,
-    String segment,
-    int visits,
-    String last,
-  ) {
+      String alias, String segment, int visits, String last) {
     return '$alias, $segment, $visits ziyaret, son $last';
   }
 
@@ -8732,11 +8734,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterSalesSpanCross(
-    int from,
-    String fromMonth,
-    int to,
-    String toMonth,
-  ) {
+      int from, String fromMonth, int to, String toMonth) {
     return '$from $fromMonth – $to $toMonth';
   }
 
@@ -9100,29 +9098,35 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterFamily(String family) {
-    String _temp0 = intl.Intl.selectLogic(family, {
-      'win_back': 'Geri kazan',
-      'second_visit': 'İkinci ziyaret',
-      'vip_thanks': 'Teşekkür',
-      'quiet_hour': 'Sakin saat',
-      'second_item': 'İkinci ürün',
-      'slow_product': 'Yavaş ürün',
-      'bundle': 'Birlikte al',
-      'habit_shift': 'Alışkanlık',
-      'early_leave': 'Erken çıkış',
-      'order_cut': 'Sipariş azalt',
-      'other': 'Kampanya',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      family,
+      {
+        'win_back': 'Geri kazan',
+        'second_visit': 'İkinci ziyaret',
+        'vip_thanks': 'Teşekkür',
+        'quiet_hour': 'Sakin saat',
+        'second_item': 'İkinci ürün',
+        'slow_product': 'Yavaş ürün',
+        'bundle': 'Birlikte al',
+        'habit_shift': 'Alışkanlık',
+        'early_leave': 'Erken çıkış',
+        'order_cut': 'Sipariş azalt',
+        'other': 'Kampanya',
+      },
+    );
     return '$_temp0';
   }
 
   @override
   String finterChannel(String channel) {
-    String _temp0 = intl.Intl.selectLogic(channel, {
-      'sms': 'SMS',
-      'wa': 'WhatsApp',
-      'other': 'Kasada',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      channel,
+      {
+        'sms': 'SMS',
+        'wa': 'WhatsApp',
+        'other': 'Kasada',
+      },
+    );
     return '$_temp0';
   }
 
@@ -9214,11 +9218,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterCampaignsLift(
-    String points,
-    String low,
-    String high,
-    String extra,
-  ) {
+      String points, String low, String high, String extra) {
     return 'Kontrol grubundan $points puan fazla (aralık $low – $high); ek ciro $extra.';
   }
 
@@ -9334,22 +9334,28 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterConsentPurpose(String purpose) {
-    String _temp0 = intl.Intl.selectLogic(purpose, {
-      'profiling': 'Profil ve teklifler',
-      'marketing_sms': 'SMS mesajları',
-      'marketing_wa': 'WhatsApp mesajları',
-      'other': '$purpose',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      purpose,
+      {
+        'profiling': 'Profil ve teklifler',
+        'marketing_sms': 'SMS mesajları',
+        'marketing_wa': 'WhatsApp mesajları',
+        'other': '$purpose',
+      },
+    );
     return '$_temp0';
   }
 
   @override
   String finterConsentState(String state) {
-    String _temp0 = intl.Intl.selectLogic(state, {
-      'granted': 'Verdi',
-      'withdrawn': 'Geri aldı',
-      'other': 'Yok',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      state,
+      {
+        'granted': 'Verdi',
+        'withdrawn': 'Geri aldı',
+        'other': 'Yok',
+      },
+    );
     return '$_temp0';
   }
 
@@ -9361,13 +9367,16 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterActivityKind(String kind) {
-    String _temp0 = intl.Intl.selectLogic(kind, {
-      'note': 'Not',
-      'campaign': 'Kampanya',
-      'coupon_used': 'Kupon kullanıldı',
-      'consent': 'Rıza',
-      'other': '$kind',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      kind,
+      {
+        'note': 'Not',
+        'campaign': 'Kampanya',
+        'coupon_used': 'Kupon kullanıldı',
+        'consent': 'Rıza',
+        'other': '$kind',
+      },
+    );
     return '$_temp0';
   }
 
@@ -10793,9 +10802,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String embassyToolSizeKb(double size) {
     final intl.NumberFormat sizeNumberFormat =
         intl.NumberFormat.decimalPatternDigits(
-          locale: localeName,
-          decimalDigits: 1,
-        );
+            locale: localeName, decimalDigits: 1);
     final String sizeString = sizeNumberFormat.format(size);
 
     return '$sizeString KB';
@@ -11906,11 +11913,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String embassyAppContentMeta(
-    String format,
-    int bytes,
-    int page,
-    int totalPages,
-  ) {
+      String format, int bytes, int page, int totalPages) {
     return '$format · $bytes B · sayfa $page / $totalPages';
   }
 
@@ -11919,11 +11922,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String embassyAppCoverageSummary(
-    String name,
-    int version,
-    int covered,
-    int expected,
-  ) {
+      String name, int version, int covered, int expected) {
     return '$name v$version · $covered / $expected alan karşılandı';
   }
 
@@ -12091,11 +12090,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String embassyOutboxSummary(
-    int pending,
-    int delivering,
-    int delivered,
-    int dead,
-  ) {
+      int pending, int delivering, int delivered, int dead) {
     return 'Bekliyor $pending · Gönderiliyor $delivering · Teslim $delivered · Başarısız $dead';
   }
 
@@ -12377,10 +12372,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String embassyAuditChainMismatch(
-    String chainHead,
-    int idx,
-    String anchorHead,
-  ) {
+      String chainHead, int idx, String anchorHead) {
     return 'Yerel günlük zincir kaydıyla uyuşmuyor (zincirde: $chainHead, yerelde #$idx: $anchorHead).';
   }
 
@@ -15141,8 +15133,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String embassyTopologyCanvasActiveAgreementCountAgreements(
-    num activeAgreementCount,
-  ) {
+      num activeAgreementCount) {
     return '$activeAgreementCount anlaşma';
   }
 
@@ -15184,8 +15175,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String embassyTopologyCanvasActiveAgreementCountAgr(
-    Object activeAgreementCount,
-  ) {
+      Object activeAgreementCount) {
     return '$activeAgreementCount anlaşma';
   }
 
@@ -16240,6 +16230,39 @@ class AppLocalizationsTr extends AppLocalizations {
       'İtiraz için kesinleşmiş bir alındı ve daha önce itiraz edilmemiş, doğrulanmış bir rapor gerekiyor.';
 
   @override
+  String get embassyDetailFileType => '.csv veya .xlsx dosyası seçin.';
+
+  @override
+  String get embassyDetailFileOldExcel =>
+      'Bu eski bir .xls dosyası. Excel\'de .xlsx olarak kaydedip yeniden deneyin.';
+
+  @override
+  String get embassyDetailFileMacros =>
+      'Makrolu dosyalar kabul edilmiyor. Bir kopyasını .xlsx olarak kaydedip yeniden deneyin.';
+
+  @override
+  String get embassyDetailFileEncrypted =>
+      'Dosya parolayla korunuyor. Parolayı kaldırıp yeniden deneyin.';
+
+  @override
+  String get embassyDetailFileUnreadable =>
+      'Dosya bozuk ya da içeriği uzantısıyla uyuşmuyor.';
+
+  @override
+  String get embassyDetailFileEmpty => 'Dosyada tablo bulunamadı.';
+
+  @override
+  String get embassyDetailFileTooLarge =>
+      'Dosya çok büyük: en fazla 5 MB, 50.000 satır ve 200 kolon. Birkaç örnek satır yeterli.';
+
+  @override
+  String get embassyDetailFileSheet => 'Bu sayfa dosyada yok ya da boş.';
+
+  @override
+  String get embassyDetailFileHeaderRow =>
+      'Bu satır başlık olamaz: boş ya da dosyada yok.';
+
+  @override
   String get embassyUiJson => 'JSON';
 
   @override
@@ -16575,12 +16598,16 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String embassyExternalPrivacy(String client) {
-    String _temp0 = intl.Intl.selectLogic(client, {
-      'codex': 'Codex’in okuduğu bilgiler OpenAI’ın sunucularına gider.',
-      'desktop':
-          'Claude Desktop’ın okuduğu bilgiler Claude’un sunucularına gider.',
-      'other': 'Claude Code’un okuduğu bilgiler Claude’un sunucularına gider.',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      client,
+      {
+        'codex': 'Codex’in okuduğu bilgiler OpenAI’ın sunucularına gider.',
+        'desktop':
+            'Claude Desktop’ın okuduğu bilgiler Claude’un sunucularına gider.',
+        'other':
+            'Claude Code’un okuduğu bilgiler Claude’un sunucularına gider.',
+      },
+    );
     return '$_temp0 İmza para harcamaz. Erişim en fazla 8 saat açık kalır, istediğin an iptal edebilirsin.';
   }
 

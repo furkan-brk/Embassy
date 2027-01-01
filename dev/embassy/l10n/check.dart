@@ -130,6 +130,8 @@ class Check extends RecursiveAstVisitor<void> {
 
   void inspect(AstNode node, String text) {
     if (!RegExp('[a-zA-ZçÇğĞıİöÖşŞüÜ]').hasMatch(text)) return;
+    // Addresses and protocol names read the same in both languages.
+    if (text == 'MCP' || text.startsWith('https://')) return;
     if (visible(node) ||
         (!shared &&
             RegExp('[çÇğĞıİöÖşŞüÜ]').hasMatch(text) &&
