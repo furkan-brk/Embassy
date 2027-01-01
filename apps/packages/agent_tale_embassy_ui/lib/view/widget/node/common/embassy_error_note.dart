@@ -23,6 +23,8 @@ import '../../../../service/node/node_session.dart';
       return (l.embassyNodeErrSignCancelled, l.embassyNodeErrSignCancelledNext);
     case NodeLocalError.localNetworkRequired:
       return (l.embassyLocalNetworkRequired, l.embassyLocalNetworkNext);
+    case NodeLocalError.networkSwitchFailed:
+      return (l.embassyFeedbackSwitchNetworkFailed, '');
     case NodeLocalError.messageMismatch:
       return (
         l.embassyNodeErrMessageMismatch,

@@ -22,7 +22,7 @@ Embassy v2 kimlik modelinde üç ayrı anahtar bulunur:
    - Kurtarma ifadesi (BIP-39 12/24 kelime) dijital ekran görüntüsü / bulut notu olmadan iki ayrı fiziksel kasada (ör. kurum kasası + yetkili yönetici kasası) metal/kağıt ortamda saklanır.
    - Yedek doğrulaması: ilk düğüm kaydından (`RegisterNode`) **önce**, ikinci bir çevrimdışı cihazda adres türetimi yapılarak `ownerAddr` eşleşmesi doğrulanır.
 4. **Ağ hazırlığı (gas gerekmez)**:
-   - Owner ve Officer cüzdanlarında MON bakiyesi gerekmez; yalnızca EIP-712 domain zinciriyle eşleşmek için **Monad Testnet (Chain ID `10143`)** ağı eklenir (Kurulum, Giriş ve Ayarlar → Yetkiler ekranlarındaki *"Monad Testnet'i cüzdana ekle"* düğmesiyle tek tıkla eklenebilir; Yetkiler'de düğme yalnız Owner'a ve cüzdan başka ağdayken görünür).
+   - Owner ve Officer cüzdanlarında MON bakiyesi gerekmez; yalnızca EIP-712 domain zinciriyle eşleşmek için **Monad Testnet (Chain ID `10143`)** ağı gerekir. Ağ elle eklenmez: ilk imzada cüzdan Monad Testnet'e geçirilir, ağ cüzdanda yoksa eklenir; cüzdandaki isteği onaylamak yeterlidir.
 
 ## 3. Rutin Officer Ekleme / Çıkarma (İki Kişilik Akış)
 

@@ -158,10 +158,6 @@ class _NodeSetupScreenState extends State<NodeSetupScreen> {
     setState(() => _owner = w?.toLowerCase());
   }
 
-  Future<void> _addMonadNetwork() async {
-    await switchWalletToMonad(context, NodeScope.of(context).session.wallet);
-  }
-
   Future<void> _register() async {
     final scope = NodeScope.of(context);
     final api = scope.session.api;
@@ -336,21 +332,12 @@ class _NodeSetupScreenState extends State<NodeSetupScreen> {
               if (_owner != null && _owner == s.operatorAddr.toLowerCase())
                 InlineNote(l.embassySetupOwnerIsOperator, tone: NoteTone.warn),
               const Gap(AppSpacing.x12),
-              if (_localChain)
+              if (_localChain) ...[
                 const SelectableText(
                   'Hardhat · 31337 · ETH · http://127.0.0.1:18545',
-                )
-              else
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: SecondaryButton(
-                    label: l.embassySignAddMonadCta,
-                    icon: LineIconGlyph.network,
-                    size: AppButtonSize.compact,
-                    onPressed: _busy ? null : _addMonadNetwork,
-                  ),
                 ),
-              const Gap(AppSpacing.x12),
+                const Gap(AppSpacing.x12),
+              ],
               AppTextField(
                 controller: _name,
                 label: l.embassySetupDisplayName,

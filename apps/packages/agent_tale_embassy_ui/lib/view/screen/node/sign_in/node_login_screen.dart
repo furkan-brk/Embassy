@@ -22,7 +22,6 @@ class NodeLoginScreen extends StatefulWidget {
 
 class _NodeLoginScreenState extends State<NodeLoginScreen> {
   String? _message;
-  int? _chainId;
   bool _wrongChain = false;
   SetupStatus? _setup;
   NodeError? _connectionError;
@@ -83,12 +82,7 @@ class _NodeLoginScreenState extends State<NodeLoginScreen> {
     final id = await NodeScope.of(context).session.wallet.chainId();
     if (!mounted) return;
     final wrong = id != null && id != kMonadTestnetChainId;
-    if (wrong != _wrongChain || id != _chainId) {
-      setState(() {
-        _chainId = id;
-        _wrongChain = wrong;
-      });
-    }
+    if (wrong != _wrongChain) setState(() => _wrongChain = wrong);
   }
 
   Future<void> _switch() async {
@@ -200,16 +194,6 @@ class _NodeLoginScreenState extends State<NodeLoginScreen> {
             onPressed:
                 session.busy || _wrongChain || _setup == null ? null : _signIn,
           ),
-          if (!kEmbassyLocalChain &&
-              !_wrongChain &&
-              _chainId != kMonadTestnetChainId) ...[
-            const Gap(AppSpacing.x8),
-            TextLinkButton(
-              label: l.embassySignAddMonadCta,
-              icon: LineIconGlyph.network,
-              onPressed: session.busy ? null : _switch,
-            ),
-          ],
         ],
       ),
     );

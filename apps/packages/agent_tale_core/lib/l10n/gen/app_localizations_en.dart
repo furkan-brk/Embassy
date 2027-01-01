@@ -12795,14 +12795,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Emergency freeze node (stops all operations)';
 
   @override
-  String get embassySignAddMonadCta => 'Add Monad Testnet to wallet';
-
-  @override
   String get embassySignNoGasNote =>
       'Owner and Officer wallets pay zero gas — only the node Operator submits transactions.';
-
-  @override
-  String get embassyNetworkMonadTitle => 'Monad Testnet (Chain ID 10143)';
 
   @override
   String get embassyNetworkMonadSwitchHint =>

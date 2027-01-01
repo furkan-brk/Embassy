@@ -1,6 +1,6 @@
 // Owner & Officer section of Settings (F-UI-20, ADR-K01, ADR-K02), top to bottom:
 // - Notes, only when something needs attention (frozen, unregistered, freeze pending)
-// - Owner wallet, plus the Monad Testnet switch while the Owner's wallet is on another network
+// - Owner wallet
 // - One Officer list: pending changes first (Admin proposes -> awaiting_owner_sig -> Owner EIP-712 SetOfficer -> pending_chain -> OfficerSet active), then finalized Officers; adding opens a dialog
 // - Emergency Freeze Node (Owner-only double confirmation + FreezeNode EIP-712 signature)
 // - Live SSE refresh via NodeLiveRefresher on node.governance / health.alert
@@ -14,7 +14,6 @@ import '../../../../service/node/node_api.dart';
 import '../../../../service/node/node_api_officers.dart';
 import '../../../../service/node/node_api_settings.dart';
 import '../../../../service/node/node_event_stream.dart';
-import '../../../../service/node/node_wallet.dart';
 import '../common/embassy_error_note.dart';
 import '../common/node_feedback.dart';
 import '../common/sign_summary_sheet.dart';
@@ -32,10 +31,8 @@ class NodeOfficersPanel extends StatefulWidget {
 class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
   NodeResult<NodeIdentitySummary>? _identity;
   NodeResult<NodeOfficersSnapshot>? _officers;
-  int? _chainId;
   bool _loaded = false;
   bool _busy = false;
-  bool _switchingNetwork = false;
 
   /// Address kept for another try after the node refused the change.
   String _retryWallet = '';
@@ -48,7 +45,6 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
     if (_loaded) return;
     _loaded = true;
     _loadAll();
-    _checkChain();
     final scope = NodeScope.of(context);
     _live = NodeLiveRefresher(
       stream: scope.events,
@@ -89,26 +85,6 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
         _freezeTxHash = '';
       }
     });
-  }
-
-  Future<void> _checkChain() async {
-    final id = await NodeScope.of(context).session.wallet.chainId();
-    if (!mounted) return;
-    setState(() => _chainId = id);
-  }
-
-  Future<void> _addMonadNetwork() async {
-    setState(() => _switchingNetwork = true);
-    try {
-      await switchWalletToMonad(
-        context,
-        NodeScope.of(context).session.wallet,
-      );
-      if (!mounted) return;
-      await _checkChain();
-    } finally {
-      if (mounted) setState(() => _switchingNetwork = false);
-    }
   }
 
   Future<void> _addOfficer() async {
@@ -326,10 +302,6 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
           ),
       ],
     ];
-    final wrongNetwork = !kEmbassyLocalChain &&
-        _isOwner &&
-        _chainId != null &&
-        _chainId != kMonadTestnetChainId;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -345,19 +317,6 @@ class _NodeOfficersPanelState extends State<NodeOfficersPanel> {
                   style: context.type.monoSmall.copyWith(
                     color: context.colors.textH,
                   ),
-                ),
-              ),
-            if (wrongNetwork)
-              NodeSettingRow(
-                label: l.embassyNetworkMonadTitle,
-                description: l.embassyNetworkMonadSwitchHint,
-                inline: true,
-                stackBelow: AppBreakpoints.mobile,
-                control: SecondaryButton(
-                  label: l.embassySignAddMonadCta,
-                  size: AppButtonSize.compact,
-                  isLoading: _switchingNetwork,
-                  onPressed: _switchingNetwork ? null : _addMonadNetwork,
                 ),
               ),
           ],
