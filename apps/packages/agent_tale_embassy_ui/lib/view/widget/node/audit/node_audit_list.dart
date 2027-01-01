@@ -105,6 +105,8 @@ Map<String, String> nodeAuditLabels(AppLocalizations l) =>
       'BACKUP_CREATED': l.embassyEventBackupCreated,
       'BLOB_EXPIRED': l.embassyEventBlobExpired,
       'DUNGEON_MASTER_TURN': l.embassyEventDungeonMasterTurn,
+      'DUNGEON_MASTER_STEP': l.embassyEventDungeonMasterStep,
+      'DUNGEON_MASTER_DECISION': l.embassyEventDungeonMasterDecision,
       'JOB_CANCEL_REQUESTED': l.embassyEventJobCancelRequested,
       'JOB_STATUS_CHANGED': l.embassyEventJobStatusChanged,
       'LINK_SCOPE_ATTACHED': l.embassyEventLinkScopeAttached,

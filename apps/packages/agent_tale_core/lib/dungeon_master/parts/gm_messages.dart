@@ -1,5 +1,5 @@
 // Conversation messages: markdown and code blocks, user and model bubbles,
-// mentions and the clarifying question.
+// and the clarifying question.
 part of '../dungeon_master_parts.dart';
 
 /// Renders tokenized markdown with vintage RPG theme styling, headings,
@@ -293,14 +293,37 @@ class _GmMessageCopyButtonState extends State<_GmMessageCopyButton> {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: context.l10n.gmCopyMessage,
-      child: AppIconButton(
-        onPressed: _handleCopy,
-        icon: _copied ? LineIconGlyph.check : LineIconGlyph.copy,
-        tooltip: context.l10n.gmCopyMessage,
-        size: AppIconButtonSize.sm,
+    final c = context.colors;
+    return Tooltip(
+      message: context.l10n.gmCopyMessage,
+      excludeFromSemantics: true,
+      child: AppPressable(
+        onTap: _handleCopy,
+        radius: AppRadius.xs,
+        semanticLabel: context.l10n.gmCopyMessage,
+        builder: (_, hovered) {
+          final color = hovered ? c.textH : c.textM;
+          return ExcludeSemantics(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.x8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  LineIcon(
+                    _copied ? LineIconGlyph.check : LineIconGlyph.copy,
+                    size: 15,
+                    color: color,
+                  ),
+                  const Gap(AppSpacing.x6),
+                  Text(
+                    context.l10n.gmCopy,
+                    style: context.text.labelMedium!.copyWith(color: color),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -308,107 +331,63 @@ class _GmMessageCopyButtonState extends State<_GmMessageCopyButton> {
 
 // ═══════════════════════ MESSAGES ═══════════════════════
 
-/// Dungeon Master's or member agent's turn: avatar + free-form content.
-class GmAiMessage extends StatelessWidget {
-  final Widget child;
-  final String? agentTitle;
-  final String? characterType;
-  final String? rawText;
-  final VoidCallback? onCopy;
+/// Side of the square picture beside a message.
+const double _kGmAvatar = 36;
 
-  const GmAiMessage({
-    super.key,
+/// Every turn has the same frame, whoever speaks: picture, name, content and
+/// the copy button under the text at its left edge.
+class _GmMessageFrame extends StatelessWidget {
+  final Widget avatar;
+  final String name;
+
+  /// Muted words after the name: a member's role.
+  final String note;
+  final Widget child;
+  final Widget? copy;
+
+  const _GmMessageFrame({
+    required this.avatar,
+    required this.name,
+    this.note = '',
     required this.child,
-    this.agentTitle,
-    this.characterType,
-    this.rawText,
-    this.onCopy,
+    this.copy,
   });
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final isAttributedAgent = agentTitle != null && agentTitle!.isNotEmpty;
-    final canCopy = (rawText != null && rawText!.isNotEmpty) || onCopy != null;
-
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.x20),
+      padding: const EdgeInsets.only(bottom: AppSpacing.x24),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              gradient: isAttributedAgent
-                  ? null
-                  : LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [c.primary, c.gold],
-                    ),
-              color: isAttributedAgent
-                  ? _accentFor(characterType ?? '').withValues(alpha: 0.16)
-                  : null,
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-              border: isAttributedAgent
-                  ? Border.all(
-                      color: _accentFor(
-                        characterType ?? '',
-                      ).withValues(alpha: 0.4),
-                    )
-                  : null,
-            ),
-            alignment: Alignment.center,
-            child: isAttributedAgent
-                ? LineIcon(
-                    LineIconGlyph.bot,
-                    size: 19,
-                    color: _accentFor(characterType ?? ''),
-                  )
-                : const DungeonMasterMark(size: 24),
-          ),
-          const Gap(AppSpacing.x12),
+          ExcludeSemantics(child: avatar),
+          const Gap(AppSpacing.x16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                Wrap(
+                  spacing: AppSpacing.x8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    if (isAttributedAgent) ...[
-                      Expanded(
-                        child: Row(
-                          children: [
-                            Text(
-                              agentTitle!,
-                              style: context.text.titleSmall!.copyWith(
-                                color: c.textH,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            if (characterType != null &&
-                                characterType!.isNotEmpty) ...[
-                              const Gap(AppSpacing.x6),
-                              AppChip(
-                                label: _archetypeLabel(characterType!),
-                                accentColor: _accentFor(characterType!),
-                                dense: true,
-                              ),
-                            ],
-                          ],
-                        ),
+                    Text(
+                      name,
+                      style: context.text.titleSmall!.copyWith(
+                        color: c.textH,
+                        fontWeight: FontWeight.w600,
                       ),
-                    ] else
-                      const Spacer(),
-                    if (canCopy)
-                      _GmMessageCopyButton(
-                        text: rawText ?? '',
-                        onCustomCopy: onCopy,
+                    ),
+                    if (note.isNotEmpty)
+                      Text(
+                        note,
+                        style: context.text.bodySmall!.copyWith(color: c.textM),
                       ),
                   ],
                 ),
-                const Gap(AppSpacing.x6),
+                const Gap(AppSpacing.x8),
                 child,
+                if (copy != null) ...[const Gap(AppSpacing.x4), copy!],
               ],
             ),
           ),
@@ -418,8 +397,83 @@ class GmAiMessage extends StatelessWidget {
   }
 }
 
-/// The user's turn: right-aligned bubble with the corner notch on the side it
-/// is anchored to.
+/// Dungeon Master's or a member's turn.
+class GmAiMessage extends StatelessWidget {
+  final Widget child;
+  final String? agentTitle;
+  final String? characterType;
+
+  /// The member's store agent; 0 for a plain role.
+  final int agentId;
+
+  /// The member's job on this team; without one its type is named. Beside
+  /// Dungeon Master's name, the mode it speaks in.
+  final String role;
+  final String? rawText;
+  final VoidCallback? onCopy;
+
+  const GmAiMessage({
+    super.key,
+    required this.child,
+    this.agentTitle,
+    this.characterType,
+    this.agentId = 0,
+    this.role = '',
+    this.rawText,
+    this.onCopy,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final title = agentTitle ?? '';
+    final type = characterType ?? '';
+    final canCopy = (rawText != null && rawText!.isNotEmpty) || onCopy != null;
+    final kind = type.isEmpty ? '' : characterTypeFromString(type).displayName;
+    return _GmMessageFrame(
+      avatar: title.isEmpty
+          ? const _GmMasterAvatar()
+          : GmMemberAvatar(agentId: agentId, type: type),
+      name: title.isEmpty ? context.l10n.dungeonMasterTitle : title,
+      note: title.isEmpty
+          ? role
+          : role.isNotEmpty
+              ? role
+              : kind == title
+                  ? ''
+                  : kind,
+      copy: canCopy
+          ? _GmMessageCopyButton(text: rawText ?? '', onCustomCopy: onCopy)
+          : null,
+      child: child,
+    );
+  }
+}
+
+class _GmMasterAvatar extends StatelessWidget {
+  const _GmMasterAvatar();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      width: _kGmAvatar,
+      height: _kGmAvatar,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [c.primary, c.gold],
+        ),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+      ),
+      alignment: Alignment.center,
+      child: const DungeonMasterMark(size: 24),
+    );
+  }
+}
+
+/// The user's turn: a bubble as wide as its text, on the same left edge as
+/// every other message.
 class GmUserMessage extends StatelessWidget {
   final String text;
   final VoidCallback? onCopy;
@@ -429,97 +483,38 @@ class GmUserMessage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.x20),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _GmMessageCopyButton(text: text, onCustomCopy: onCopy),
-          const Gap(AppSpacing.x6),
-          Flexible(
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.x15,
-                vertical: AppSpacing.x11,
-              ),
-              decoration: BoxDecoration(
-                color: c.card2,
-                border: Border.all(color: c.border),
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(AppRadius.lg),
-                  topRight: Radius.circular(AppRadius.lg),
-                  bottomLeft: Radius.circular(AppRadius.lg),
-                  bottomRight: Radius.circular(AppRadius.xxs),
-                ),
-              ),
-              child: GmMarkdownBody(data: text, isUser: true),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// A compact horizontal row of filter chips above the composer in Sohbet mode
-/// when the session has proposed team agents.
-class GmMentionBar extends StatelessWidget {
-  final List<SuggestedMember> team;
-  final int?
-      selectedTarget; // null = Dungeon Master, 0 = All Team, >0 = agentId
-  final ValueChanged<int?> onSelectTarget;
-
-  const GmMentionBar({
-    super.key,
-    required this.team,
-    required this.selectedTarget,
-    required this.onSelectTarget,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final concreteMembers = team.where((m) => m.hasAgent).toList();
-    if (concreteMembers.isEmpty) return const SizedBox.shrink();
-
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.x16,
-        vertical: AppSpacing.x8,
-      ),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border(top: BorderSide(color: c.hairline)),
-      ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            AppChip(
-              label: context.l10n.gmMentionAll,
-              icon: LineIconGlyph.guilds,
-              selected: selectedTarget == 0,
-              onTap: () => onSelectTarget(0),
-            ),
-            const Gap(AppSpacing.x6),
-            for (final m in concreteMembers) ...[
-              AppChip(
-                label: '@${m.title}',
-                accentColor: _accentFor(m.characterType),
-                selected: selectedTarget == m.agentId,
-                onTap: () => onSelectTarget(m.agentId),
-              ),
-              const Gap(AppSpacing.x6),
-            ],
-            AppChip(
-              label: context.l10n.gmMentionReplan,
-              icon: LineIconGlyph.master,
-              selected: selectedTarget == null,
-              onTap: () => onSelectTarget(null),
-            ),
-          ],
+    final name = context.l10n.gmYou;
+    return _GmMessageFrame(
+      avatar: Container(
+        width: _kGmAvatar,
+        height: _kGmAvatar,
+        decoration: BoxDecoration(
+          color: c.card2,
+          borderRadius: BorderRadius.circular(AppRadius.sm),
         ),
+        alignment: Alignment.center,
+        child: Text(
+          name.characters.first,
+          style: context.text.titleSmall!.copyWith(color: c.textH),
+        ),
+      ),
+      name: name,
+      copy: _GmMessageCopyButton(text: text, onCustomCopy: onCopy),
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.x16,
+          vertical: AppSpacing.x10,
+        ),
+        decoration: BoxDecoration(
+          color: c.card2,
+          borderRadius: const BorderRadius.only(
+            topLeft: Radius.circular(AppRadius.xs),
+            topRight: Radius.circular(AppRadius.lg),
+            bottomLeft: Radius.circular(AppRadius.lg),
+            bottomRight: Radius.circular(AppRadius.lg),
+          ),
+        ),
+        child: IntrinsicWidth(child: GmMarkdownBody(data: text, isUser: true)),
       ),
     );
   }

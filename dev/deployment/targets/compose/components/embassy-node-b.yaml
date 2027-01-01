@@ -66,6 +66,8 @@ service:
   - EMBASSY_LLM_MODE=${EMBASSY_LLM_MODE:-}
   # qwen3.5 thinks before it answers and then outruns the 120 s turn limit.
   - EMBASSY_LLM_REASONING_EFFORT=${EMBASSY_LLM_REASONING_EFFORT:-}
+  # Dungeon Master's Work only; its panel shows the thinking. Empty = the same.
+  - EMBASSY_LLM_WORK_REASONING_EFFORT=${EMBASSY_LLM_WORK_REASONING_EFFORT:-}
   # Report documents are written in a throw-away container; if that service is
   # down a run fails, it never writes the document itself.
   - EMBASSY_SANDBOX_URL=${EMBASSY_B_SANDBOX_URL-http://embassy-sandbox:8091}

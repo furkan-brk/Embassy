@@ -283,11 +283,15 @@ class GuildSessionMessage {
   final String agentTitle;
   final String sentAt;
 
+  /// What happened while this answer was made.
+  final List<GuildActivityEvent> events;
+
   const GuildSessionMessage({
     required this.role,
     required this.content,
     this.agentTitle = '',
     this.sentAt = '',
+    this.events = const [],
   });
 
   static GuildSessionMessage? fromJson(Map<String, dynamic>? json) {
@@ -299,6 +303,7 @@ class GuildSessionMessage {
       content: content,
       agentTitle: (json['agent_title'] as String?)?.trim() ?? '',
       sentAt: (json['sent_at'] as String?)?.trim() ?? '',
+      events: GuildActivityEvent.listFromJson(json['events']),
     );
   }
 
@@ -307,6 +312,7 @@ class GuildSessionMessage {
         'content': content,
         if (agentTitle.isNotEmpty) 'agent_title': agentTitle,
         if (sentAt.isNotEmpty) 'sent_at': sentAt,
+        if (events.isNotEmpty) 'events': [for (final e in events) e.toJson()],
       };
 }
 

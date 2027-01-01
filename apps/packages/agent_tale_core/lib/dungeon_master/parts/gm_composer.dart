@@ -1,4 +1,4 @@
-// Message field with @mention suggestions and the send button.
+// Message field with @mention suggestions, who it goes to and the send button.
 part of '../dungeon_master_parts.dart';
 
 /// Full-featured chat composer with inline '@' keyboard autocomplete popup,
@@ -9,9 +9,17 @@ class GmChatComposer extends StatefulWidget {
   final VoidCallback onSend;
   final List<SuggestedMember> team;
   final int? selectedTarget;
+
+  /// Null leaves the "To" menu out. Targets: null is Dungeon Master, 0 the
+  /// whole team, anything else one member's agent id.
   final ValueChanged<int?>? onSelectTarget;
   final FocusNode? focusNode;
   final bool enabled;
+
+  /// While the team works: a Stop button takes the send button's place and
+  /// [status] the target's.
+  final VoidCallback? onStop;
+  final String status;
 
   /// Placeholder; null shows the usual invitation.
   final String? hint;
@@ -26,6 +34,8 @@ class GmChatComposer extends StatefulWidget {
     this.focusNode,
     this.enabled = true,
     this.hint,
+    this.onStop,
+    this.status = '',
   });
 
   @override
@@ -190,6 +200,24 @@ class _GmChatComposerState extends State<GmChatComposer> {
     _focusNode.requestFocus();
   }
 
+  /// Who the message goes to; nothing before there is a team.
+  Widget _target(BuildContext context) {
+    final select = widget.onSelectTarget;
+    final members = widget.team.where((m) => m.hasAgent);
+    if (select == null || members.isEmpty) return const SizedBox.shrink();
+    return FilterMenuButton<int?>(
+      label: context.l10n.gmSendTo,
+      bordered: false,
+      value: widget.selectedTarget,
+      onSelected: select,
+      options: [
+        FilterMenuOption(null, context.l10n.dungeonMasterTitle),
+        FilterMenuOption(0, context.l10n.gmMentionAll),
+        for (final m in members) FilterMenuOption(m.agentId, m.title),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -202,12 +230,11 @@ class _GmChatComposerState extends State<GmChatComposer> {
         max(AppSpacing.x12, MediaQuery.paddingOf(context).bottom),
       ),
       decoration: BoxDecoration(
-        color: c.surface,
-        border: Border(top: BorderSide(color: c.hairline)),
+        color: c.bg,
       ),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
+          constraints: const BoxConstraints(maxWidth: kGmChatColumn),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -221,48 +248,72 @@ class _GmChatComposerState extends State<GmChatComposer> {
                 const Gap(AppSpacing.x8),
               ],
               Container(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.x14,
-                  AppSpacing.x8,
-                  AppSpacing.x8,
-                  AppSpacing.x8,
-                ),
+                padding: const EdgeInsets.all(AppSpacing.x8),
                 decoration: BoxDecoration(
-                  color: c.bg,
+                  color: c.surface,
                   borderRadius: BorderRadius.circular(AppRadius.lg),
-                  border: Border.all(color: c.border),
+                  border: Border.all(color: c.border2),
                 ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: AppSpacing.x7,
-                        ),
-                        child: Focus(
-                          onKeyEvent: _ownsFocusNode ? null : _onKey,
-                          child: AppTextField(
-                            controller: widget.controller,
-                            focusNode: _focusNode,
-                            enabled: widget.enabled,
-                            maxLines: 4,
-                            minLines: 1,
-                            fieldStyle: AppFieldStyle.bare,
-                            style: context.text.bodyMedium!.copyWith(
-                              color: c.textH,
-                            ),
-                            hint: widget.hint ??
-                                context.l10n.dungeonMasterInputHint,
-                            onSubmitted: (_) {
-                              if (!_showPopup) widget.onSend();
-                            },
+                    Padding(
+                      padding: const EdgeInsets.all(AppSpacing.x8),
+                      child: Focus(
+                        onKeyEvent: _ownsFocusNode ? null : _onKey,
+                        child: AppTextField(
+                          controller: widget.controller,
+                          focusNode: _focusNode,
+                          enabled: widget.enabled,
+                          maxLines: 4,
+                          minLines: 1,
+                          fieldStyle: AppFieldStyle.bare,
+                          style: context.text.bodyLarge!.copyWith(
+                            color: c.textH,
                           ),
+                          hint: widget.hint ??
+                              context.l10n.dungeonMasterInputHint,
+                          onSubmitted: (_) {
+                            if (!_showPopup) widget.onSend();
+                          },
                         ),
                       ),
                     ),
-                    const Gap(AppSpacing.x8),
-                    _SendBtn(onTap: widget.enabled ? widget.onSend : () {}),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: widget.onStop == null
+                                ? _target(context)
+                                : Padding(
+                                    padding: const EdgeInsets.only(
+                                      left: AppSpacing.x8,
+                                    ),
+                                    child: Text(
+                                      widget.status,
+                                      style: context.text.bodySmall!.copyWith(
+                                        color: c.textM,
+                                      ),
+                                    ),
+                                  ),
+                          ),
+                        ),
+                        const Gap(AppSpacing.x8),
+                        if (widget.onStop == null)
+                          _SendBtn(
+                            onTap: widget.enabled ? widget.onSend : () {},
+                          )
+                        else
+                          SecondaryButton(
+                            label: context.l10n.gmStop,
+                            icon: LineIconGlyph.stopCircle,
+                            size: AppButtonSize.compact,
+                            color: c.textH,
+                            onPressed: widget.onStop,
+                          ),
+                      ],
+                    ),
                   ],
                 ),
               ),

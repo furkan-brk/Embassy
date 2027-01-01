@@ -138,3 +138,63 @@ func TestLive_TeamPlanQuestions(t *testing.T) {
 		}
 	}
 }
+
+// A whole Work run: the weekly stock report is planned, every step runs, and
+// the changes the team asks for are approved and made through the real routes.
+// EMBASSY_LLM_WORK_REASONING_EFFORT=low shows what thinking costs.
+func TestLive_Work(t *testing.T) {
+	dr, _ := liveRouter(t)
+	start := time.Now()
+	code, s := gmAs(t, dr, RoleOfficer, `{"message":"Ortağımızdan haftalık stok raporu almak istiyoruz. Rapor CSV olsun; sku, miktar ve güncelleme tarihi sütunları bulunsun. Önce kayıtlı şablonlara bakın, sonra yeni rapor şablonunu hazırlayın."}`)
+	t.Logf("LIVE plan %.1fs %d %s", time.Since(start).Seconds(), code, jsonText(t, s["suggestion"]))
+	if code != http.StatusOK || s["suggestion"] == nil {
+		t.Fatalf("no plan: %d", code)
+	}
+	id := fmt.Sprintf("%.0f", s["id"])
+	message, proposed := `,"message":"Planı başlat"`, 0
+	for range 20 {
+		raw, _ := json.Marshal(s["suggestion"])
+		var plan gmSuggestion
+		if err := json.Unmarshal(raw, &plan); err != nil {
+			t.Fatal(err)
+		}
+		at := gmNextStep(plan.Plan)
+		if at < 0 {
+			t.Logf("LIVE finished in %.1fs, %d changes proposed", time.Since(start).Seconds(), proposed)
+			if proposed == 0 {
+				t.Error("no step asked for the template")
+			}
+			return
+		}
+		step := plan.Plan[at]
+		head := `{"session_id":` + id + `,"mode":"work","step":` + fmt.Sprint(step.Step)
+		if i := slices.IndexFunc(step.Proposals, func(p gmProposal) bool { return p.State == "" }); i >= 0 {
+			p := step.Proposals[i]
+			proposed++
+			if p.Name == "saveTemplate" {
+				if why := gmFixTemplate(p.Args, ""); why != "" {
+					t.Errorf("the node would refuse the template: %s", why)
+				}
+			}
+			recipe := chatCatalog[p.Name]
+			body, _ := json.Marshal(p.Args)
+			rec := askAt(dr, RoleOfficer, recipe.path, string(body))
+			t.Logf("LIVE approved %s %s -> %d %s", p.Name, body, rec.Code, gmCut(rec.Body.String(), 300))
+			code, s = gmAs(t, dr, RoleOfficer, head+`,"decision":{"index":`+fmt.Sprint(i)+`,"state":"applied","note":"ok"}}`)
+		} else {
+			began := time.Now()
+			code, s = gmAs(t, dr, RoleOfficer, head+message+`}`)
+			message = ""
+			if code == http.StatusOK {
+				raw, _ = json.Marshal(s["suggestion"])
+				_ = json.Unmarshal(raw, &plan)
+				step = plan.Plan[at]
+			}
+			t.Logf("LIVE step %d %.1fs %d %s | tools=%v proposals=%d events=%s\n%s", step.Step, time.Since(began).Seconds(), code, step.Title, step.Tools, len(step.Proposals), jsonText(t, step.Events), step.Result)
+		}
+		if code != http.StatusOK {
+			t.Fatalf("step %d: %d %v", step.Step, code, s)
+		}
+	}
+	t.Fatal("the run never finished")
+}

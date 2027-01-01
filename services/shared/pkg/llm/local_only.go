@@ -115,7 +115,12 @@ func newLocalText(endpoint, model, apiKey string, dockerAliases bool) (*LocalTex
 // LLM_REASONING_EFFORT). Unset or unknown values send nothing, so models
 // keep their own default.
 func localReasoningEffort() string {
-	switch v := strings.ToLower(firstEnv("LLM_REASONING_EFFORT", "EMBASSY_LLM_REASONING_EFFORT")); v {
+	return ReasoningEffort(firstEnv("LLM_REASONING_EFFORT", "EMBASSY_LLM_REASONING_EFFORT"))
+}
+
+// ReasoningEffort returns a known effort level in lower case, else "".
+func ReasoningEffort(v string) string {
+	switch v = strings.ToLower(strings.TrimSpace(v)); v {
 	case "none", "minimal", "low", "medium", "high":
 		return v
 	default:

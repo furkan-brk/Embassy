@@ -658,7 +658,7 @@ func (a *RBACAuthorizer) Wrap(next http.Handler) http.Handler {
 			return
 		}
 
-		if cleanPath == chatPath || cleanPath == externalPanel || strings.HasPrefix(cleanPath, "/api/v1/notifications") {
+		if cleanPath == chatPath || cleanPath == externalPanel || strings.HasPrefix(cleanPath, "/api/v1/notifications") || strings.HasPrefix(cleanPath, dungeonMasterPrefix) {
 			r = r.WithContext(context.WithValue(r.Context(), chatRolesKey{}, activeRoles))
 		}
 		next.ServeHTTP(w, r)

@@ -58,6 +58,7 @@ type DungeonMasterMessage struct {
 	Role       string
 	AgentTitle string
 	Content    string
+	Events     string // JSON list, "" = none
 	SentAt     int64
 }
 
@@ -158,7 +159,7 @@ func (g *DungeonMaster) Session(ctx context.Context, wallet string, id int64) (D
 		return s, err
 	}
 	s.Messages = []DungeonMasterMessage{}
-	err := g.db.WithContext(ctx).Raw("SELECT role, agent_title, content, sent_at FROM embassy_gm_messages WHERE session_id = ? ORDER BY seq", id).Scan(&s.Messages).Error
+	err := g.db.WithContext(ctx).Raw("SELECT role, agent_title, content, events, sent_at FROM embassy_gm_messages WHERE session_id = ? ORDER BY seq", id).Scan(&s.Messages).Error
 	s.MessageCount = len(s.Messages)
 	return s, err
 }
@@ -204,8 +205,8 @@ func (g *DungeonMaster) SaveTurn(ctx context.Context, wallet string, s DungeonMa
 		}
 		for _, m := range msgs {
 			seq++
-			if err := tx.Exec("INSERT INTO embassy_gm_messages (session_id, seq, role, agent_title, content, sent_at) VALUES (?, ?, ?, ?, ?, ?)",
-				s.ID, seq, m.Role, m.AgentTitle, m.Content, now).Error; err != nil {
+			if err := tx.Exec("INSERT INTO embassy_gm_messages (session_id, seq, role, agent_title, content, events, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+				s.ID, seq, m.Role, m.AgentTitle, m.Content, m.Events, now).Error; err != nil {
 				return err
 			}
 		}

@@ -716,6 +716,7 @@ erDiagram
     text agent_title
     text content
     bigint sent_at
+    text events
   }
 ```
 
@@ -772,5 +773,5 @@ erDiagram
   }
 ```
 
-_55 tables · schema version 18 · types as the SQLite test dialect renders them; Postgres types are in the migration files._
+_55 tables · schema version 19 · types as the SQLite test dialect renders them; Postgres types are in the migration files._
 <!-- schema:end -->

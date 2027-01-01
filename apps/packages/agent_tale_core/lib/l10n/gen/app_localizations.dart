@@ -95,7 +95,7 @@ abstract class AppLocalizations {
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
-    Locale('tr'),
+    Locale('tr')
   ];
 
   /// No description provided for @runDispatch.
@@ -9428,18 +9428,6 @@ abstract class AppLocalizations {
   /// **'Search chats...'**
   String get gmSearchPlaceholder;
 
-  /// No description provided for @gmChatMode.
-  ///
-  /// In en, this message translates to:
-  /// **'Chat'**
-  String get gmChatMode;
-
-  /// No description provided for @gmWorkMode.
-  ///
-  /// In en, this message translates to:
-  /// **'Work'**
-  String get gmWorkMode;
-
   /// No description provided for @gmProjectNewTitle.
   ///
   /// In en, this message translates to:
@@ -9523,24 +9511,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Project: {name}'**
   String gmActiveProjectBadge(String name);
-
-  /// No description provided for @gmModeChat.
-  ///
-  /// In en, this message translates to:
-  /// **'Chat'**
-  String get gmModeChat;
-
-  /// No description provided for @gmModeWork.
-  ///
-  /// In en, this message translates to:
-  /// **'Work'**
-  String get gmModeWork;
-
-  /// No description provided for @gmModeToggleTooltip.
-  ///
-  /// In en, this message translates to:
-  /// **'Switch between Chat and Work workspace'**
-  String get gmModeToggleTooltip;
 
   /// No description provided for @gmSidebarExpand.
   ///
@@ -9695,14 +9665,14 @@ abstract class AppLocalizations {
   /// No description provided for @gmWorkNoTeam.
   ///
   /// In en, this message translates to:
-  /// **'No team proposal yet. Start a conversation in Chat mode to compose a team.'**
+  /// **'No team proposal yet. Start a conversation in Plan to compose a team.'**
   String get gmWorkNoTeam;
 
-  /// No description provided for @gmSwitchToChat.
+  /// No description provided for @gmSwitchToPlan.
   ///
   /// In en, this message translates to:
-  /// **'Go to Chat mode'**
-  String get gmSwitchToChat;
+  /// **'Go to Plan'**
+  String get gmSwitchToPlan;
 
   /// No description provided for @gmGoalCardTitle.
   ///
@@ -9713,7 +9683,7 @@ abstract class AppLocalizations {
   /// No description provided for @gmPlanSection.
   ///
   /// In en, this message translates to:
-  /// **'Action Plan'**
+  /// **'Action plan'**
   String get gmPlanSection;
 
   /// No description provided for @gmOwnersSection.
@@ -9725,13 +9695,13 @@ abstract class AppLocalizations {
   /// No description provided for @gmRisksSection.
   ///
   /// In en, this message translates to:
-  /// **'Identified Risks'**
+  /// **'Risks'**
   String get gmRisksSection;
 
   /// No description provided for @gmSuccessCriteriaSection.
   ///
   /// In en, this message translates to:
-  /// **'Success Criteria'**
+  /// **'Success criteria'**
   String get gmSuccessCriteriaSection;
 
   /// No description provided for @gmReflectionsTitle.
@@ -9773,14 +9743,8 @@ abstract class AppLocalizations {
   /// No description provided for @gmMentionAll.
   ///
   /// In en, this message translates to:
-  /// **'All Team Members'**
+  /// **'Whole team'**
   String get gmMentionAll;
-
-  /// No description provided for @gmMentionReplan.
-  ///
-  /// In en, this message translates to:
-  /// **'Re-plan with Dungeon Master'**
-  String get gmMentionReplan;
 
   /// No description provided for @gmRegenerateProposal.
   ///
@@ -9817,6 +9781,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No Project'**
   String get gmNoProject;
+
+  /// No description provided for @gmYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get gmYou;
+
+  /// No description provided for @gmCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get gmCopy;
+
+  /// No description provided for @gmSendTo.
+  ///
+  /// In en, this message translates to:
+  /// **'To:'**
+  String get gmSendTo;
+
+  /// No description provided for @gmTeamHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Team'**
+  String get gmTeamHeading;
+
+  /// No description provided for @gmChangePlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the plan'**
+  String get gmChangePlan;
+
+  /// No description provided for @gmChangePlanHint.
+  ///
+  /// In en, this message translates to:
+  /// **'What should change in the plan?'**
+  String get gmChangePlanHint;
 
   /// No description provided for @gmCopyMessage.
   ///
@@ -10304,18 +10304,6 @@ abstract class AppLocalizations {
   /// **'{p0} {p1}'**
   String gmClarifyAnswer(Object p0, Object p1);
 
-  /// No description provided for @gmAssembledBy.
-  ///
-  /// In en, this message translates to:
-  /// **'Assembled by Dungeon Master'**
-  String get gmAssembledBy;
-
-  /// No description provided for @gmTeamFallbackName.
-  ///
-  /// In en, this message translates to:
-  /// **'Your team'**
-  String get gmTeamFallbackName;
-
   /// No description provided for @gmAccessCollection.
   ///
   /// In en, this message translates to:
@@ -10333,12 +10321,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Free'**
   String get gmAccessFree;
-
-  /// No description provided for @gmRoleCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{p0} roles'**
-  String gmRoleCount(String p0);
 
   /// No description provided for @gmTeamCount.
   ///
@@ -14953,10 +14935,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Yesterday {receipts} receipts were issued. On its morning round the agent prepared {decisions, plural, =1{one decision} other{{decisionsWord} decisions}}; nothing you don\'t approve reaches the till.'**
   String finterTodayLedeReceipts(
-    String receipts,
-    int decisions,
-    String decisionsWord,
-  );
+      String receipts, int decisions, String decisionsWord);
 
   /// Today lede before / without yesterday's receipt count; decisionsWord is finterTodayCountWord(decisions).
   ///
@@ -15131,11 +15110,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{alias}, {segment}, {visits, plural, =1{1 visit} other{{visits} visits}}, last {last}'**
   String finterCustomersRowAria(
-    String alias,
-    String segment,
-    int visits,
-    String last,
-  );
+      String alias, String segment, int visits, String last);
 
   /// Line under the customer table.
   ///
@@ -15472,11 +15447,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{fromMonth} {from} – {toMonth} {to}'**
   String finterSalesSpanCross(
-    int from,
-    String fromMonth,
-    int to,
-    String toMonth,
-  );
+      int from, String fromMonth, int to, String toMonth);
 
   /// Month name.
   ///
@@ -16257,11 +16228,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{points} points more than the control group (range {low} to {high}); extra revenue {extra}.'**
   String finterCampaignsLift(
-    String points,
-    String low,
-    String high,
-    String extra,
-  );
+      String points, String low, String high, String extra);
 
   /// Remote campaign message counts.
   ///
@@ -20972,11 +20939,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{format} · {bytes} B · page {page} / {totalPages}'**
   String embassyAppContentMeta(
-    String format,
-    int bytes,
-    int page,
-    int totalPages,
-  );
+      String format, int bytes, int page, int totalPages);
 
   /// No description provided for @embassyAppCoverageSection.
   ///
@@ -20989,11 +20952,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} v{version} · {covered} / {expected} fields covered'**
   String embassyAppCoverageSummary(
-    String name,
-    int version,
-    int covered,
-    int expected,
-  );
+      String name, int version, int covered, int expected);
 
   /// No description provided for @embassyAppCoverageMissingReq.
   ///
@@ -21270,11 +21229,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pending {pending} · Delivering {delivering} · Delivered {delivered} · Dead {dead}'**
   String embassyOutboxSummary(
-    int pending,
-    int delivering,
-    int delivered,
-    int dead,
-  );
+      int pending, int delivering, int delivered, int dead);
 
   /// No description provided for @embassyInbEmpty.
   ///
@@ -21749,10 +21704,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The local log does not match the on-chain record (on chain: {chainHead}, local #{idx}: {anchorHead}).'**
   String embassyAuditChainMismatch(
-    String chainHead,
-    int idx,
-    String anchorHead,
-  );
+      String chainHead, int idx, String anchorHead);
 
   /// No description provided for @embassyAuditChainNotAnchored.
   ///
@@ -26523,8 +26475,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{activeAgreementCount, plural, =1{1 agreement} other{{activeAgreementCount} agreements}}'**
   String embassyTopologyCanvasActiveAgreementCountAgreements(
-    num activeAgreementCount,
-  );
+      num activeAgreementCount);
 
   /// No description provided for @embassyTopologyCanvasProposalPending.
   ///
@@ -26591,8 +26542,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{activeAgreementCount} agr.'**
   String embassyTopologyCanvasActiveAgreementCountAgr(
-    Object activeAgreementCount,
-  );
+      Object activeAgreementCount);
 
   /// No description provided for @embassyTopologyCanvasLinkCountLinks.
   ///
@@ -29257,6 +29207,252 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This request is closed. Ask for a new one in the chat.'**
   String get embassyExternalReviewClosed;
+
+  /// No description provided for @gmPlanMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan'**
+  String get gmPlanMode;
+
+  /// No description provided for @gmWorkMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Work'**
+  String get gmWorkMode;
+
+  /// No description provided for @gmStartWork.
+  ///
+  /// In en, this message translates to:
+  /// **'Start in Work'**
+  String get gmStartWork;
+
+  /// No description provided for @gmStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get gmStop;
+
+  /// No description provided for @gmStepDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get gmStepDone;
+
+  /// No description provided for @gmStepRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get gmStepRunning;
+
+  /// No description provided for @gmStepWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs your approval'**
+  String get gmStepWaiting;
+
+  /// No description provided for @gmStepFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get gmStepFailed;
+
+  /// No description provided for @gmStepQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'Up next'**
+  String get gmStepQueued;
+
+  /// No description provided for @gmStepTools.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 tool} other{{count} tools}}'**
+  String gmStepTools(int count);
+
+  /// No description provided for @gmStepSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s'**
+  String gmStepSeconds(int seconds);
+
+  /// No description provided for @gmWorkProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Step {step}'**
+  String gmWorkProgress(int step);
+
+  /// No description provided for @embassyWorkStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start the plan'**
+  String get embassyWorkStart;
+
+  /// No description provided for @embassyWorkRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'The team is working on the plan. Nothing changes without your approval.'**
+  String get embassyWorkRunning;
+
+  /// No description provided for @embassyWorkWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Step {step} needs your approval before the team goes on.'**
+  String embassyWorkWaiting(int step);
+
+  /// No description provided for @embassyWorkDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan finished'**
+  String get embassyWorkDone;
+
+  /// No description provided for @embassyWorkStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'The work stopped at step {step}. Finished steps are saved, so the team can go on from there.'**
+  String embassyWorkStopped(int step);
+
+  /// No description provided for @embassyWorkContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get embassyWorkContinue;
+
+  /// No description provided for @embassyWorkRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try this step again'**
+  String get embassyWorkRetry;
+
+  /// No description provided for @embassyWorkBackToPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the plan'**
+  String get embassyWorkBackToPlan;
+
+  /// No description provided for @embassyWorkStepRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'The node\'s own model is working on this step. This can take a few minutes.'**
+  String get embassyWorkStepRunning;
+
+  /// No description provided for @embassyWorkApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'You approved this change.'**
+  String get embassyWorkApplied;
+
+  /// No description provided for @embassyWorkRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'You rejected this change.'**
+  String get embassyWorkRejected;
+
+  /// No description provided for @embassyWorkRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read: {items}'**
+  String embassyWorkRead(String items);
+
+  /// No description provided for @embassyWorkStopFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop the work to write a message'**
+  String get embassyWorkStopFirst;
+
+  /// No description provided for @embassyWorkAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask the team something'**
+  String get embassyWorkAsk;
+
+  /// No description provided for @embassyEventDungeonMasterStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Dungeon Master ran a plan step'**
+  String get embassyEventDungeonMasterStep;
+
+  /// No description provided for @embassyEventDungeonMasterDecision.
+  ///
+  /// In en, this message translates to:
+  /// **'A change Dungeon Master proposed was decided'**
+  String get embassyEventDungeonMasterDecision;
+
+  /// No description provided for @embassyActivityAgents.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 agent} other{{count} agents}}'**
+  String embassyActivityAgents(int count);
+
+  /// No description provided for @embassyActivityAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} was called'**
+  String embassyActivityAgent(String name);
+
+  /// No description provided for @embassyActivityThinking.
+  ///
+  /// In en, this message translates to:
+  /// **'Thinking'**
+  String get embassyActivityThinking;
+
+  /// No description provided for @embassyActivityThought.
+  ///
+  /// In en, this message translates to:
+  /// **'Thought'**
+  String get embassyActivityThought;
+
+  /// No description provided for @embassyActivityReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading: {name}'**
+  String embassyActivityReading(String name);
+
+  /// No description provided for @embassyActivityRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read: {name}'**
+  String embassyActivityRead(String name);
+
+  /// No description provided for @embassyActivityReadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read: {name}'**
+  String embassyActivityReadFailed(String name);
+
+  /// No description provided for @embassyActivityApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Asked for approval: {name}'**
+  String embassyActivityApproval(String name);
+
+  /// No description provided for @embassyActivityHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Not shown because it may contain a secret.'**
+  String get embassyActivityHidden;
+
+  /// No description provided for @embassyActivityNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'There was no record.'**
+  String get embassyActivityNothing;
+
+  /// No description provided for @embassyActivityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What the team did'**
+  String get embassyActivityTitle;
+
+  /// No description provided for @gmStepResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Result'**
+  String get gmStepResult;
+
+  /// No description provided for @embassyWorkUnchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'This step changed nothing on the node.'**
+  String get embassyWorkUnchanged;
 }
 
 class _AppLocalizationsDelegate
@@ -29286,9 +29482,8 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   }
 
   throw FlutterError(
-    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
-    'an issue with the localizations generation tool. Please file an issue '
-    'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.',
-  );
+      'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+      'an issue with the localizations generation tool. Please file an issue '
+      'on GitHub with a reproducible sample app and the gen-l10n configuration '
+      'that was used.');
 }

@@ -1491,7 +1491,7 @@ paths:
   /api/v1/dungeon-master/turns:
     post:
       operationId: dungeon_master_turn
-      summary: Send one message; the local model answers with a question, a team and plan, or team replies. Nothing runs on the node
+      summary: Send one message; the local model answers with a question, a team and plan, or team replies. In work mode it runs one plan step, which only reads, or stores the decision on a proposed change
       requestBody:
         required: true
         content:
@@ -1499,21 +1499,41 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [message]
               properties:
                 session_id: {type: integer, format: int64, description: 0 or absent starts a conversation}
                 project_id: {type: integer, format: int64}
-                message: {type: string, maxLength: 2000}
+                message: {type: string, maxLength: 2000, description: Required except for a later step or a decision}
                 target: {type: string, enum: ["", team, wizard, strategist, oracle, guardian, artisan, bard, scholar, merchant]}
+                mode: {type: string, enum: ["", plan, work]}
+                step: {type: integer, minimum: 0, description: Work only. Runs this step, which must be the first unfinished one}
+                decision:
+                  type: object
+                  additionalProperties: false
+                  description: Work only. What the user did with a proposed change of the step
+                  required: [index, state]
+                  properties:
+                    index: {type: integer, minimum: 0}
+                    state: {type: string, enum: [applied, rejected]}
+                    note: {type: string}
+                    args: {type: object, description: The fields after the user edited them}
       responses:
         "200":
-          description: OK
+          description: >-
+            The stored conversation. With Accept text/event-stream the turn is streamed instead:
+            "activity" events carry one event {id, kind, name, text, args, data, error, hidden, running, ms} each, kind is agent, thinking, tool or approval (a later one with the same id replaces it) and
+            one last "result" event carries {status, body}, body being the JSON answer or error.
+            A request refused before the model is asked keeps its own HTTP status.
+          content:
+            application/json:
+              schema: {type: object}
+            text/event-stream:
+              schema: {type: string}
         "400":
           description: Invalid field or text that looks like a credential
         "404":
           description: No such record for this wallet
         "409":
-          description: Per-wallet limit reached
+          description: Per-wallet limit reached, or the step cannot run or be decided now
         "429":
           description: A turn of this wallet is still running
         "503":

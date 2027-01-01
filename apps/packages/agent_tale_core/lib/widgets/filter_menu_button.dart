@@ -34,6 +34,9 @@ class FilterMenuButton<T> extends StatefulWidget {
   /// True when [value] is not the default; draws the gold border.
   final bool active;
 
+  /// False drops the box, for a control that already sits inside one.
+  final bool bordered;
+
   const FilterMenuButton({
     super.key,
     this.label,
@@ -42,6 +45,7 @@ class FilterMenuButton<T> extends StatefulWidget {
     required this.value,
     required this.onSelected,
     this.active = false,
+    this.bordered = true,
   });
 
   @override
@@ -70,12 +74,16 @@ class _FilterMenuButtonState<T> extends State<FilterMenuButton<T>> {
 
     final button = Container(
       height: AppSizing.filterControl,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.x12),
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: widget.active ? c.gold : c.border),
+      padding: EdgeInsets.symmetric(
+        horizontal: widget.bordered ? AppSpacing.x12 : AppSpacing.x8,
       ),
+      decoration: !widget.bordered
+          ? null
+          : BoxDecoration(
+              color: c.card,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: widget.active ? c.gold : c.border),
+            ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -94,10 +102,14 @@ class _FilterMenuButtonState<T> extends State<FilterMenuButton<T>> {
             _Dot(current!.dot!),
             const SizedBox(width: AppSpacing.x6),
           ],
-          Text(
-            valueLabel,
-            style: context.text.labelMedium!
-                .copyWith(color: c.textH, fontWeight: FontWeight.w600),
+          Flexible(
+            child: Text(
+              valueLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.text.labelMedium!
+                  .copyWith(color: c.textH, fontWeight: FontWeight.w600),
+            ),
           ),
           const SizedBox(width: AppSpacing.x4),
           LineIcon(LineIconGlyph.caret, size: 14, color: c.textM),
