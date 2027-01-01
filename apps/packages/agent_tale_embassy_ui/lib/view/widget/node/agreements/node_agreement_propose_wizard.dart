@@ -53,7 +53,6 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
   List<DraftCheck> _checks = const [];
   NodeError? _error;
   bool _busy = false;
-  bool _switchingNetwork = false;
   bool _invalid = false;
 
   DateTime _clock() => (widget.now ?? DateTime.now)();
@@ -196,15 +195,6 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
 
   bool get _checksOk => _checks.isNotEmpty && _checks.every((c) => c.ok);
 
-  Future<void> _addMonadNetwork() async {
-    setState(() => _switchingNetwork = true);
-    try {
-      await NodeScope.of(context).session.wallet.switchToMonad();
-    } finally {
-      if (mounted) setState(() => _switchingNetwork = false);
-    }
-  }
-
   Future<void> _signAndSubmit() async {
     final d = _draft;
     final req = _req;
@@ -221,10 +211,16 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
       _busy = true;
       _error = null;
     });
-    final want = td.domain.chainId;
-    if (want == kMonadTestnetChainId &&
-        await scope.session.wallet.chainId() != want) {
-      await scope.session.wallet.switchToMonad();
+    if (!await ensureWalletChain(scope.session.wallet, td.domain.chainId)) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = const NodeError(
+          status: 0,
+          code: NodeLocalError.networkSwitchFailed,
+        );
+      });
+      return;
     }
     final sig = await scope.session.wallet.signTypedData(
       td.toWalletJson(),
@@ -962,26 +958,12 @@ class _NodeProposeWizardContentState extends State<NodeProposeWizardContent> {
               l.embassySignStatement(l.embassyProposeModalTitle),
               style: context.type.body,
             ),
-            Wrap(
-              spacing: AppSpacing.x12,
-              runSpacing: AppSpacing.x8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (matches)
-                  NodeStatusLabel(
-                    label: l.embassySignDigestOk,
-                    color: c.success,
-                    icon: LineIconGlyph.checkCircle,
-                  ),
-                if (td.domain.chainId == kMonadTestnetChainId)
-                  TextLinkButton(
-                    label: l.embassySignAddMonadCta,
-                    icon: LineIconGlyph.network,
-                    onPressed:
-                        _busy || _switchingNetwork ? null : _addMonadNetwork,
-                  ),
-              ],
-            ),
+            if (matches)
+              NodeStatusLabel(
+                label: l.embassySignDigestOk,
+                color: c.success,
+                icon: LineIconGlyph.checkCircle,
+              ),
           ],
         ),
         if (!matches) ...[

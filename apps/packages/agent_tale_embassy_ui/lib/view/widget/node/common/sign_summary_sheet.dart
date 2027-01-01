@@ -101,17 +101,7 @@ class _SignSummarySheetState extends State<SignSummarySheet> {
   late final String? _local = widget.data.localDigest();
   late final bool _matches = widget.data.digestMatches;
   bool _busy = false;
-  bool _switchingNetwork = false;
   NodeError? _error;
-
-  Future<void> _addMonadNetwork() async {
-    setState(() => _switchingNetwork = true);
-    try {
-      await widget.wallet.switchToMonad();
-    } finally {
-      if (mounted) setState(() => _switchingNetwork = false);
-    }
-  }
 
   Future<void> _sign() async {
     setState(() {
@@ -130,8 +120,16 @@ class _SignSummarySheetState extends State<SignSummarySheet> {
       });
       return;
     }
-    if (want == kMonadTestnetChainId && await widget.wallet.chainId() != want) {
-      await widget.wallet.switchToMonad();
+    if (!await ensureWalletChain(widget.wallet, want)) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = const NodeError(
+          status: 0,
+          code: NodeLocalError.networkSwitchFailed,
+        );
+      });
+      return;
     }
     final sig = await widget.wallet.signTypedData(
       widget.data.toWalletJson(),
@@ -167,13 +165,6 @@ class _SignSummarySheetState extends State<SignSummarySheet> {
     final chain = '${d.domain.chainId}';
     final what = widget.what?.trim() ?? '';
     final step = widget.onSigned != null;
-    final monad = d.domain.chainId == kMonadTestnetChainId
-        ? TextLinkButton(
-            label: l.embassySignAddMonadCta,
-            icon: LineIconGlyph.network,
-            onPressed: _busy || _switchingNetwork ? null : _addMonadNetwork,
-          )
-        : null;
     final content = Column(
       crossAxisAlignment:
           step ? CrossAxisAlignment.stretch : CrossAxisAlignment.start,
@@ -296,10 +287,6 @@ class _SignSummarySheetState extends State<SignSummarySheet> {
                     sign,
                     const Gap(AppSpacing.x8),
                     back,
-                    if (monad != null) ...[
-                      const Gap(AppSpacing.x8),
-                      Center(child: monad),
-                    ],
                   ],
                 );
               }
@@ -308,7 +295,6 @@ class _SignSummarySheetState extends State<SignSummarySheet> {
                   back,
                   const Gap(AppSpacing.x8),
                   const Spacer(),
-                  if (monad != null) ...[monad, const Gap(AppSpacing.x12)],
                   sign,
                 ],
               );
@@ -321,7 +307,6 @@ class _SignSummarySheetState extends State<SignSummarySheet> {
             alignment: WrapAlignment.end,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              if (monad != null) monad,
               SecondaryButton(
                 label: l.embassySignCancel,
                 onPressed: _busy ? null : () => Navigator.of(context).pop(),

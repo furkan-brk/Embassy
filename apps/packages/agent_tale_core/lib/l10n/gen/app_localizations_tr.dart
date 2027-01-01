@@ -12734,14 +12734,8 @@ class AppLocalizationsTr extends AppLocalizations {
       'Acil düğüm dondurma (tüm işlemleri durdurur)';
 
   @override
-  String get embassySignAddMonadCta => 'Monad Testnet\'i cüzdana ekle';
-
-  @override
   String get embassySignNoGasNote =>
       'Sahip ve Yetkili cüzdanları işlem ücreti ödemez. Zincir işlemlerini düğümün Operatör cüzdanı gönderir.';
-
-  @override
-  String get embassyNetworkMonadTitle => 'Monad Testnet (Zincir ID 10143)';
 
   @override
   String get embassyNetworkMonadSwitchHint =>

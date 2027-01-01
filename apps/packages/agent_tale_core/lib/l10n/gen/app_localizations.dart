@@ -22318,23 +22318,11 @@ abstract class AppLocalizations {
   /// **'Emergency freeze node (stops all operations)'**
   String get embassySignActionFreezeNode;
 
-  /// No description provided for @embassySignAddMonadCta.
-  ///
-  /// In en, this message translates to:
-  /// **'Add Monad Testnet to wallet'**
-  String get embassySignAddMonadCta;
-
   /// No description provided for @embassySignNoGasNote.
   ///
   /// In en, this message translates to:
   /// **'Owner and Officer wallets pay zero gas — only the node Operator submits transactions.'**
   String get embassySignNoGasNote;
-
-  /// No description provided for @embassyNetworkMonadTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Monad Testnet (Chain ID 10143)'**
-  String get embassyNetworkMonadTitle;
 
   /// No description provided for @embassyNetworkMonadSwitchHint.
   ///

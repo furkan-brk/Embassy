@@ -8363,9 +8363,7 @@
     }
   },
   "embassySignActionFreezeNode": "Emergency freeze node (stops all operations)",
-  "embassySignAddMonadCta": "Add Monad Testnet to wallet",
   "embassySignNoGasNote": "Owner and Officer wallets pay zero gas — only the node Operator submits transactions.",
-  "embassyNetworkMonadTitle": "Monad Testnet (Chain ID 10143)",
   "embassyNetworkMonadSwitchHint": "EIP-712 signatures require your wallet to be on Monad Testnet (10143). No MON funds are required.",
   "embassyOfficersStatusUnregistered": "This node is not registered on chain.",
   "embassyOfficersOwnerBackupNote": "Keep the seed phrase backed up offline. If this wallet is lost, Officers cannot be changed and the node cannot be frozen.",

@@ -21,6 +21,17 @@ abstract class NodeWallet {
   Future<void> switchToMonad();
 }
 
+/// Puts [wallet] on the chain a signature for [chainId] needs, adding Monad
+/// testnet when it is missing. False when the wallet is still on another chain.
+Future<bool> ensureWalletChain(NodeWallet wallet, int chainId) async {
+  if (chainId != kMonadTestnetChainId) return true;
+  if (await wallet.chainId() == chainId) return true;
+  await wallet.switchToMonad();
+  final now = await wallet.chainId();
+  // Unknown is not a refusal: let the wallet itself answer the signature.
+  return now == null || now == chainId;
+}
+
 class BrowserNodeWallet implements NodeWallet {
   const BrowserNodeWallet() : _session = null;
   BrowserNodeWallet.isolated() : _session = WalletService.session();

@@ -6,7 +6,7 @@
 //   live SSE OfficerSet refresh to active
 // - Emergency Freeze Node double confirmation (FREEZE) + freeze_node vector
 //   digest verification + tampered digest blocks Sign CTA
-// - One-click "Add Monad Testnet to wallet"
+// - Signing moves the wallet to Monad Testnet; a refusal stops the signature
 // - Responsive layout checks (360 TR / 768 TR / 1440 EN)
 import 'dart:async';
 import 'dart:convert';
@@ -37,6 +37,7 @@ class _TestWallet implements NodeWallet {
   int? activeChainId = 1;
   String? sigToReturn = '0xownersig_fui20';
   int switchCalls = 0;
+  bool refuseSwitch = false;
   int signTypedCalls = 0;
   String? lastSigner;
   String? lastTypedJson;
@@ -61,6 +62,7 @@ class _TestWallet implements NodeWallet {
   @override
   Future<void> switchToMonad() async {
     switchCalls++;
+    if (refuseSwitch) return;
     activeChainId = kMonadTestnetChainId;
   }
 }
@@ -334,9 +336,8 @@ void main() {
       findsOneWidget,
     );
 
-    // An empty pending list takes no space; the network row is Owner-only.
+    // An empty pending list takes no space.
     expect(find.text('Awaiting Owner signature'), findsNothing);
-    expect(find.text('Add Monad Testnet to wallet'), findsNothing);
 
     // The dialog catches the Operator address and stays open.
     await t.tap(find.text('Propose Officer'));
@@ -389,13 +390,7 @@ void main() {
     addTearDown(h.dispose);
     await _pumpOfficers(t, h);
 
-    // 1. The network row goes away once the wallet is on Monad Testnet.
-    await t.tap(find.text('Add Monad Testnet to wallet'));
-    await t.pumpAndSettle();
-    expect(h.wallet.switchCalls, 1);
-    expect(find.text('Add Monad Testnet to wallet'), findsNothing);
-
-    // 2. Owner reviews Admin proposal and signs SetOfficer (add).
+    // 1. Owner reviews Admin proposal and signs SetOfficer (add).
     final reviewBtn = find.text('Review & sign');
     await t.ensureVisible(reviewBtn);
     await t.tap(reviewBtn);
@@ -426,13 +421,15 @@ void main() {
       await t.pump(const Duration(milliseconds: 100));
     }
 
+    // The wallet started on another chain: signing moved it first.
+    expect(h.wallet.switchCalls, 1);
     expect(h.wallet.signTypedCalls, 1);
     expect(h.putBodies.last['ownerSig'], '0xownersig_fui20');
     expect(h.putBodies.last['deadline'], '1798761600');
     expect(find.text('Pending on chain'), findsOneWidget);
     expect(find.textContaining('0xtx_set_officer'), findsOneWidget);
 
-    // 3. Finalized OfficerSet arrives over SSE -> pending clears, Officer active.
+    // 2. Finalized OfficerSet arrives over SSE -> pending clears, Officer active.
     h.pending.clear();
     h.officers.add({
       'wallet': _officerAddr,
@@ -446,7 +443,7 @@ void main() {
     expect(find.text('Finalized at block #42000'), findsOneWidget);
     expect(find.text('Active'), findsOneWidget);
 
-    // 4. Owner removes Officer (set_officer_remove vector).
+    // 3. Owner removes Officer (set_officer_remove vector).
     final removeBtn = find.text('Remove Officer');
     await t.ensureVisible(removeBtn);
     await t.tap(removeBtn);
@@ -467,6 +464,44 @@ void main() {
     expect(h.putBodies.last['ownerSig'], '0xownersig_fui20');
   });
 
+  testWidgets('a refused network switch stops the signature; retry works',
+      (t) async {
+    final h = _OfficersHarness(
+      roles: {NodeRole.owner},
+      wallet: _TestWallet()..refuseSwitch = true,
+    );
+    h.pending.add({
+      'officer': _officerAddr,
+      'active': true,
+      'status': 'awaiting_owner_sig',
+      'proposedBy': '0xaaaa000000000000000000000000000000000001',
+      'proposedAt': 1798761600000,
+    });
+    addTearDown(h.dispose);
+    await _pumpOfficers(t, h);
+
+    Future<void> tapAndPump(Finder f) async {
+      await t.ensureVisible(f);
+      await t.tap(f);
+      for (var i = 0; i < 6; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await tapAndPump(find.text('Review & sign'));
+    await tapAndPump(find.text('Sign with wallet'));
+    expect(h.wallet.switchCalls, 1);
+    expect(h.wallet.signTypedCalls, 0);
+    expect(
+      find.textContaining('Could not switch to Monad Testnet'),
+      findsOneWidget,
+    );
+
+    h.wallet.refuseSwitch = false;
+    await tapAndPump(find.text('Sign with wallet'));
+    expect(h.wallet.signTypedCalls, 1);
+  });
+
   testWidgets('Owner adds an Officer from the dialog and signs right away',
       (t) async {
     final h = _OfficersHarness(
@@ -475,7 +510,6 @@ void main() {
     );
     addTearDown(h.dispose);
     await _pumpOfficers(t, h);
-    expect(find.text('Add Monad Testnet to wallet'), findsNothing);
 
     await t.tap(find.text('Add Officer'));
     await t.pumpAndSettle();
