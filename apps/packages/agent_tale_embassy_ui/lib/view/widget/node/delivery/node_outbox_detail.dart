@@ -255,14 +255,14 @@ class _NodeOutboxDetailState extends State<NodeOutboxDetail> {
       children: [
         if (note.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.x8),
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.x10),
             child: Text(note, style: context.type.small),
           ),
         if (_error case final error?)
           EmbassyErrorNote(error, onRetry: _retryLoad)
         else if (_officer == true && _report == null)
           const Padding(
-            padding: EdgeInsets.only(top: AppSpacing.x16),
+            padding: EdgeInsets.symmetric(vertical: AppSpacing.x16),
             child: Center(child: AppSpinner()),
           ),
       ],

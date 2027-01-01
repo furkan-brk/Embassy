@@ -405,7 +405,7 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
     final l = context.l10n;
 
     Widget small(String text) => Padding(
-          padding: const EdgeInsets.only(top: AppSpacing.x8),
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.x10),
           child: Text(text, style: context.type.small),
         );
     if (!isOfficer) {
@@ -444,7 +444,7 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
       children: [
         if (_previewing)
           const Padding(
-            padding: EdgeInsets.only(top: AppSpacing.x16),
+            padding: EdgeInsets.symmetric(vertical: AppSpacing.x16),
             child: Center(child: AppSpinner()),
           ),
         if (_previewError != null)

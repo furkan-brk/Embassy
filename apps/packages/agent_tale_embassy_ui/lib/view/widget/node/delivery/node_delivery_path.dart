@@ -1,7 +1,8 @@
 // The Delivery reader: one skeleton for received and sent items. The report
 // comes first, then the checks a message passed; a check that needs someone
 // moves above the report with its explanation and action. Facts and raw ids
-// follow, all on the label – value grid of node_detail_row.dart.
+// follow, all on the label – value grid of node_detail_row.dart. The parts share
+// one card; raw ids open under it.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +11,7 @@ import '../../../../model/node/node_delivery_models.dart';
 import '../agreements/node_agreement_widgets.dart';
 import '../common/node_detail_row.dart';
 import '../common/node_expandable_section.dart';
+import '../common/node_list_card.dart';
 import '../common/node_names.dart';
 import '../shell/node_role_labels.dart';
 import 'node_approval_widgets.dart';
@@ -127,7 +129,7 @@ LineIconGlyph _glyph(DeliveryStepState state) => switch (state) {
       DeliveryStepState.waiting => LineIconGlyph.clock,
     };
 
-/// The same steps as rows of the reader's grid.
+/// The same steps on the reader's grid, joined by a line instead of ruled apart.
 class DeliveryChecks extends StatelessWidget {
   const DeliveryChecks({super.key, required this.steps});
   final List<DeliveryStep> steps;
@@ -136,39 +138,70 @@ class DeliveryChecks extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final c = context.colors;
-    return NodeDetailRows([
-      for (final (i, step) in steps.indexed)
-        NodeDetailRow(
-          key: ValueKey('delivery-step-$i'),
-          icon: _glyph(step.state),
-          iconColor: _color(c, step.state),
-          label: step.title,
-          value: step.detail.isNotEmpty
-              ? step.detail
-              : switch (step.state) {
-                  DeliveryStepState.done => l.embassyJobStateCompleted,
-                  DeliveryStepState.waiting => l.embassyPeerTrustPending,
-                  DeliveryStepState.problem => l.embassyDeliveryPathIssue,
-                },
-          valueColor: step.state == DeliveryStepState.problem ? c.error : null,
-          trailing: step.tx.isEmpty || !NodeNames.of(context).hasExplorer
-              ? null
-              : NodeAgreementTxLink(txHash: step.tx),
-          // Without an explorer the whole hash is shown, on its own line.
-          below: step.tx.isNotEmpty && !NodeNames.of(context).hasExplorer
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    NodeAgreementTxLink(txHash: step.tx),
-                    if (step.child != null) ...[
-                      const Gap(AppSpacing.x8),
-                      step.child!,
-                    ],
-                  ],
-                )
-              : step.child,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, step) in steps.indexed)
+          _joined(
+            context,
+            last: i == steps.length - 1,
+            row: NodeDetailRow(
+              key: ValueKey('delivery-step-$i'),
+              icon: _glyph(step.state),
+              iconColor: _color(c, step.state),
+              label: step.title,
+              value: step.detail.isNotEmpty
+                  ? step.detail
+                  : switch (step.state) {
+                      DeliveryStepState.done => l.embassyJobStateCompleted,
+                      DeliveryStepState.waiting => l.embassyPeerTrustPending,
+                      DeliveryStepState.problem => l.embassyDeliveryPathIssue,
+                    },
+              valueColor:
+                  step.state == DeliveryStepState.problem ? c.error : null,
+              trailing: step.tx.isEmpty || !NodeNames.of(context).hasExplorer
+                  ? null
+                  : NodeAgreementTxLink(txHash: step.tx),
+              // Without an explorer the whole hash is shown, on its own line.
+              below: step.tx.isNotEmpty && !NodeNames.of(context).hasExplorer
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        NodeAgreementTxLink(txHash: step.tx),
+                        if (step.child != null) ...[
+                          const Gap(AppSpacing.x8),
+                          step.child!,
+                        ],
+                      ],
+                    )
+                  : step.child,
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// The line runs from under this row's icon to just above the next one.
+  Widget _joined(
+    BuildContext context, {
+    required bool last,
+    required Widget row,
+  }) {
+    if (last) return row;
+    const iconTop = AppSpacing.x10 + AppSpacing.x2;
+    return Stack(
+      fit: StackFit.passthrough,
+      clipBehavior: Clip.none,
+      children: [
+        row,
+        Positioned(
+          left: (NodeDetailRow.iconSize - 1) / 2,
+          top: iconTop + NodeDetailRow.iconSize + AppSpacing.x4,
+          bottom: AppSpacing.x4 - iconTop,
+          child: VerticalDivider(width: 1, color: context.colors.border),
         ),
-    ]);
+      ],
+    );
   }
 }
 
@@ -223,12 +256,21 @@ class DeliveryReader extends StatelessWidget {
     // record of checks follows the report.
     final attention = inbound?.canDownload == false ||
         steps.any((s) => s.state != DeliveryStepState.done || s.child != null);
-    final checks = ModuleSection(
-      label: checksLabel ?? context.l10n.embassyReaderVerification,
-      topGap: _sectionGap,
-      contentGap: 0,
+    final checks = NodeCardSection(
+      title: checksLabel ?? context.l10n.embassyReaderVerification,
       child: DeliveryChecks(steps: steps),
     );
+
+    final sections = [
+      if (attention) checks,
+      if (report != null) report!,
+      if (!attention) checks,
+      if (facts.isNotEmpty)
+        NodeCardSection(
+          title: context.l10n.embassyReaderFacts,
+          child: NodeDetailRows(facts),
+        ),
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -265,23 +307,20 @@ class DeliveryReader extends StatelessWidget {
           Align(alignment: Alignment.centerLeft, child: pill),
         ],
         ...notes,
-        if (attention) checks,
-        if (report != null) report!,
-        if (!attention) checks,
-        if (facts.isNotEmpty)
-          ModuleSection(
-            label: context.l10n.embassyReaderFacts,
-            topGap: _sectionGap,
-            contentGap: 0,
-            child: NodeDetailRows(facts),
-          ),
+        const Gap(AppSpacing.x16),
+        NodeCardFrame(
+          builder: (_, __) => [
+            for (final (i, section) in sections.indexed) ...[
+              if (i > 0) const HairlineRule(),
+              section,
+            ],
+          ],
+        ),
         DeliveryTechnicalDetails(technical),
       ],
     );
   }
 }
-
-const _sectionGap = AppSpacing.x24;
 
 /// The raw values of a delivery, grouped the same way for received and sent
 /// items. Rows without a value are left out.
@@ -300,35 +339,40 @@ class DeliveryTechnical {
   final Widget? hashNote;
 }
 
-/// Ids, hashes and transactions behind Technical details; short, copyable.
+/// Ids, hashes and transactions, closed by default; short, copyable.
 class DeliveryTechnicalDetails extends StatelessWidget {
   const DeliveryTechnicalDetails(this.data, {super.key});
   final DeliveryTechnical data;
 
   @override
-  Widget build(BuildContext context) => NodeExpandableSection(
-        label: context.l10n.embassyTechnicalDetails,
-        initiallyOpen: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppSpacing.x16,
-          children: [
-            _group(context, context.l10n.embassyTechIds, data.ids),
-            _group(
-              context,
-              context.l10n.embassyTechHashes,
-              data.hashes,
-              note: data.hashNote,
-            ),
-            _group(
-              context,
-              context.l10n.embassyTechTransactions,
-              data.transactions,
-              transactions: true,
-            ),
-          ].nonNulls.toList(),
-        ),
-      );
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final groups = [
+      _group(context, l.embassyTechIds, data.ids),
+      _group(context, l.embassyTechHashes, data.hashes, note: data.hashNote),
+      _group(
+        context,
+        l.embassyTechTransactions,
+        data.transactions,
+        transactions: true,
+      ),
+    ].nonNulls.toList();
+    if (groups.isEmpty) return const SizedBox.shrink();
+    return NodeExpandableSection(
+      label: l.embassyTechnicalDetails,
+      initiallyOpen: false,
+      topGap: AppSpacing.x16,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, group) in groups.indexed) ...[
+            if (i > 0) const Gap(AppSpacing.x16),
+            group,
+          ],
+        ],
+      ),
+    );
+  }
 
   Widget? _group(
     BuildContext context,
@@ -449,7 +493,7 @@ class NodeReportSection extends StatelessWidget {
       );
 }
 
-/// The report itself, on the page's own edges.
+/// The report itself, as a part of the reader's card.
 class DeliveryReport extends StatelessWidget {
   const DeliveryReport({
     super.key,
@@ -470,26 +514,40 @@ class DeliveryReport extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = content?.formattedText;
     final format = content?.normalizedFormat ?? '';
-    return NodeReportSection(
-      label: context.l10n.embassyAppSignReport,
-      topGap: _sectionGap,
-      contentGap: 0,
-      actions: actions,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ...children,
-          if (text != null && text.isNotEmpty)
-            NodeReportView(
-              content: text,
-              format: format,
-              pageSize: pageSize,
-              framed: false,
-              readableNames: true,
-              onGrid: true,
-            ),
-        ],
-      ),
+    return LayoutBuilder(
+      builder: (context, box) {
+        // Beside the heading, or under it where there is no room for both.
+        final beside = box.maxWidth >= 200.0 + 180.0 * actions.length;
+        final buttons = Wrap(
+          spacing: AppSpacing.x8,
+          runSpacing: AppSpacing.x8,
+          children: actions,
+        );
+        return NodeCardSection(
+          title: context.l10n.embassyAppSignReport,
+          trailing: actions.isEmpty || !beside ? null : buttons,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (actions.isNotEmpty && !beside)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.x8),
+                  child: buttons,
+                ),
+              ...children,
+              if (text != null && text.isNotEmpty)
+                NodeReportView(
+                  content: text,
+                  format: format,
+                  pageSize: pageSize,
+                  framed: false,
+                  readableNames: true,
+                  onGrid: true,
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

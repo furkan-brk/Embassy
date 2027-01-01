@@ -70,6 +70,54 @@ class NodeCardBand extends StatelessWidget {
       );
 }
 
+/// A named part of a [NodeCardFrame]: a tinted heading across the card, then
+/// its content. Put a [HairlineRule] between two of them.
+class NodeCardSection extends StatelessWidget {
+  const NodeCardSection({
+    super.key,
+    required this.title,
+    this.trailing,
+    required this.child,
+  });
+  final String title;
+  final Widget? trailing;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        NodeCardBand(
+          // A button brings its own height.
+          vertical: trailing == null ? AppSpacing.x10 : AppSpacing.x4,
+          color: c.card2,
+          ruled: false,
+          child: Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    style: context.type.body.copyWith(
+                      color: c.textH,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+              if (trailing != null) ...[const Gap(AppSpacing.x12), trailing!],
+            ],
+          ),
+        ),
+        NodeCardBand(vertical: AppSpacing.x4, child: child),
+      ],
+    );
+  }
+}
+
 /// One line of cells under the same [columns] as the lines around it.
 class NodeCardColumns extends StatelessWidget {
   const NodeCardColumns({

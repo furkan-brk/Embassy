@@ -13,6 +13,7 @@ import 'dart:io';
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
 import 'package:agent_tale_embassy_ui/view/widget/node/common/node_detail_row.dart';
+import 'package:agent_tale_embassy_ui/view/widget/node/common/node_list_card.dart';
 import 'package:agent_tale_embassy_ui/view/widget/node/delivery/node_delivery_path.dart';
 import 'package:agent_tale_embassy_ui/view/widget/node/delivery/node_outbox_detail.dart';
 import 'package:flutter/material.dart';
@@ -547,7 +548,7 @@ void main() {
         expect(c1.top, greaterThanOrEqualTo(c0.bottom));
         expect(c2.top, greaterThanOrEqualTo(c1.bottom));
         // Something is still open, so the checks come before the report.
-        expect(c2.bottom, lessThan(t.getTopLeft(find.text('RAPOR')).dy));
+        expect(c2.bottom, lessThan(t.getTopLeft(find.text('Rapor')).dy));
         expect(find.text('Teknik ayrıntılar'), findsOneWidget);
       },
     );
@@ -765,8 +766,16 @@ void main() {
           expect(find.text('54 birim'), findsOneWidget);
           expect(find.text('Özet zincire yazıldı'), findsOneWidget);
           double top(String text) => t.getTopLeft(find.text(text)).dy;
-          expect(top('RAPOR'), lessThan(top('TESLİMAT')));
-          expect(top('TESLİMAT'), lessThan(top('BİLGİLER')));
+          expect(top('Rapor'), lessThan(top('Teslimat')));
+          expect(top('Teslimat'), lessThan(top('Bilgiler')));
+          // One card holds the named parts.
+          expect(
+            find.descendant(
+              of: find.byType(NodeCardFrame),
+              matching: find.byType(NodeCardSection),
+            ),
+            findsNWidgets(3),
+          );
           final reader = t.widget<DeliveryReader>(find.byType(DeliveryReader));
           expect(
             reader.facts.map((f) => f.label),
@@ -843,7 +852,7 @@ void main() {
         expect(find.byType(NodeReportTable), findsOneWidget);
         expect(
           t.getTopLeft(find.widgetWithText(PrimaryButton, 'Retry')).dy,
-          lessThan(t.getTopLeft(find.text('REPORT')).dy),
+          lessThan(t.getTopLeft(find.text('Report')).dy),
         );
       });
 
@@ -1245,7 +1254,7 @@ void main() {
         }
         // A clean record of checks follows the report.
         expect(
-          t.getTopLeft(find.text('DOĞRULAMA')).dy,
+          t.getTopLeft(find.text('Doğrulama')).dy,
           greaterThan(t.getBottomLeft(find.byType(NodeReportTable)).dy),
         );
         expect(find.text('Makbuz zincire yazıldı'), findsOneWidget);

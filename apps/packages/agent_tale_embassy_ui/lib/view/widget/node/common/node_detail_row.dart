@@ -39,6 +39,7 @@ class NodeDetailRow extends StatelessWidget {
   final Widget? below;
   final bool selectable;
 
+  static const iconSize = 18.0;
   static const labelWidth = 232.0;
 
   /// Where values start, measured from the left edge.
@@ -64,7 +65,7 @@ class NodeDetailRow extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: AppSpacing.x2),
                 child: ExcludeSemantics(
-                  child: LineIcon(icon!, size: _icon, color: iconColor),
+                  child: LineIcon(icon!, size: iconSize, color: iconColor),
                 ),
               ),
               const Gap(AppSpacing.x8),
@@ -88,7 +89,7 @@ class NodeDetailRow extends StatelessWidget {
       builder: (context, box) {
         final Widget row;
         final stacked = stacks(context, box.maxWidth);
-        final indent = isCheck ? _icon + AppSpacing.x8 : 0.0;
+        final indent = isCheck ? iconSize + AppSpacing.x8 : 0.0;
         if (stacked) {
           row = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -140,8 +141,6 @@ class NodeDetailRow extends StatelessWidget {
       },
     );
   }
-
-  static const _icon = 18.0;
 }
 
 /// Rows separated by hairlines.
