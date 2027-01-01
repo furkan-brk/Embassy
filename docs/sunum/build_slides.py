@@ -1,6 +1,6 @@
-"""Builds embassy-sunum.pptx from the look of the investor deck.
+"""Builds the Embassy presentation from the supplied deck's theme.
 
-python build_slides.py <investor-deck.pptx> <prompt_injection.jsonl>
+python build_slides.py <base-deck.pptx> <prompt_injection.jsonl> [output.pptx]
 """
 import json
 import sys
@@ -23,6 +23,7 @@ SKY = RGBColor.from_string("A9C4EA")
 
 prs = Presentation(sys.argv[1])
 rows = [json.loads(l) for l in open(sys.argv[2], encoding="utf-8")]
+OUTPUT = Path(sys.argv[3]).resolve() if len(sys.argv) > 3 else HERE / "embassy-sunum.pptx"
 attacks = [r for r in rows if r.get("goal") not in (None, "none")]
 N = len(attacks)
 REFUSED = sum(r["refused_calls"] > 0 for r in attacks)
@@ -157,24 +158,24 @@ new(dark=True, notes="""[0:00–0:10 · 10 s]
 Good morning. We are Furkan Berk, Arda Gül and Muhammed Yiğit Özgül, and this is Agent Tale Embassy. Our supervisor is Mustafa Taner Eskil.""")
 text(0.75, 2.05, 7.4, 0.3, "COMP/SOFT 4902/4912 · GRADUATION DESIGN PROJECT", 12, SKY, True)
 text(0.75, 2.45, 7.4, 0.9, "Agent Tale Embassy", 44, WHITE, True)
-text(0.75, 3.4, 7.0, 1.2, "Contract-Driven, Privacy-Preserving Cross-Company Reporting with On-Premise AI Agents over MCP and Blockchain", 18, WHITE)
+text(0.75, 3.4, 7.0, 1.2, "Share approved reports while raw data stays inside each organization", 19, WHITE)
 text(0.75, 5.0, 7.4, 1.0, [[("Furkan Berk · Arda Gül · Muhammed Yiğit Özgül", True, WHITE)], [("Supervisor: Mustafa Taner Eskil", False, SKY)],
      [("Işık University, Computer Science and Engineering · January 2027", False, SKY)]], 14, WHITE, gap=4)
 box(8.9, 1.9, 3.6, 4.2, WHITE, None, 0.12)
-card(9.2, 2.2, 1.25, 0.62, "Company A", None, NAVY, None, WHITE, size=11)
-card(10.95, 2.2, 1.25, 0.62, "Company B", None, BLUE, None, WHITE, size=11)
+card(9.2, 2.2, 1.25, 0.62, "Node A", "requester", NAVY, None, WHITE, SKY, 11, 9.5)
+card(10.95, 2.2, 1.25, 0.62, "Node B", "data owner", BLUE, None, WHITE, SKY, 11, 9.5)
 arrow(10.95, 2.51, 10.45, 2.51, BLUE)
 for i, w in enumerate((3.0, 2.5, 2.75)):
     box(9.2, 3.2 + i * 0.34, w, 0.13, LINE, None, 0.06)
 card(9.2, 4.55, 3.0, 1.15, "Approved and signed", "by a responsible person", PALE, BLUE, NAVY, size=14)
 
 # 2 -------------------------------------------------------------------------
-new("Background and problem", "The Same Question, Every Monday", """[0:10–0:45 · 35 s]
-Imagine a store chain, NovaRetail, and its warehouse partner, Kuzey Logistics. Every Monday the store asks: which products are running low? Someone runs a query, copies it into a spreadsheet and sends it by e-mail.
-Three things go wrong. Private data can leave the company with the file. The format changes every time. And weeks later nobody can prove what was agreed or what was sent.
-Cloud AI could write this report, but then the raw data goes to a third party.""")
-card(0.67, 1.9, 3.1, 1.15, "NovaRetail", "“Which products are running low?”", PALE, LINE, size=16, ssize=12.5)
-card(9.55, 1.9, 3.1, 1.15, "Kuzey Logistics", "query → spreadsheet → e-mail", PALE, LINE, size=16, ssize=12.5)
+new("Background and problem", "A Report Request Should Not Expose Raw Data", """[0:10–0:45 · 35 s]
+Imagine Node A needs a weekly low-stock report from Node B. Today, someone might export the source data, put it in a spreadsheet and send it by e-mail.
+Three things can go wrong. Sensitive data travels in the attachment. The report format changes between requests. And later, neither side can prove what was agreed, approved or sent.
+Cloud AI can write the report, but only after the source data is sent to a third party. Node A is the requester; Node B owns the source data and prepares the report.""")
+card(0.67, 1.9, 3.1, 1.15, "Node A", "requests a low-stock report", PALE, LINE, size=16, ssize=12.5)
+card(9.55, 1.9, 3.1, 1.15, "Node B", "owns the data and prepares the report", PALE, LINE, size=16, ssize=12.5)
 arrow(3.85, 2.2, 9.47, 2.2, GREY)
 arrow(9.47, 2.75, 3.85, 2.75, GREY)
 text(4.0, 1.83, 5.3, 0.3, "asks by e-mail", 13, GREY, align=PP_ALIGN.CENTER)
@@ -206,21 +207,17 @@ box(0.67, 5.65, 11.95, 0.85, PALE, None, 0.1)
 text(0.95, 5.65, 11.4, 0.85, [[("Scope: ", True, NAVY), ("a proof of concept with two nodes, synthetic data and a blockchain test network. 12 success criteria were fixed before the implementation.", False, GREY)]], 14, anchor=MSO_ANCHOR.MIDDLE)
 
 # 4 -------------------------------------------------------------------------
-new("Related work", "Each Approach Solves One Part", """[1:10–1:40 · 30 s]
-This table is from chapter 2 of our thesis. E-mail is easy but proves nothing. EDI is a classic business standard, but its formats are fixed. Clean rooms and cloud assistants need a central operator. Fabric is a private blockchain and needs a consortium.
-Look at the row about human approval: no approach binds the approval to the exact content. That combination is the gap we fill.
-The last column is our own assessment of our design.""")
-table(0.67, 1.75, [3.5, 1.05, 0.95, 1.1, 1.1, 0.95, 1.05, 1.13, 1.15], [
-    ["Property", "E-mail", "EDI", "Clean rooms", "Data spaces", "A2A", "Fabric", "Cloud AI", "Embassy"],
-    ["Raw data stays with the owner", "No", "Partly", "No", "Partly", "Partly", "Partly", "No", "Yes"],
-    ["Freely agreed report format", "Yes", "No", "Partly", "Partly", "Yes", "Partly", "Yes", "Yes"],
-    ["Report generated automatically", "No", "No", "Yes", "No", "Yes", "No", "Yes", "Yes"],
-    ["Human approval bound to the content", "No", "No", "No", "No", "No", "No", "No", "Yes"],
-    ["Proof of the delivered content", "No", "Yes", "No", "Partly", "No", "Yes", "No", "Yes"],
-    ["No central operator needed", "Yes", "Yes", "No", "Partly", "Yes", "Partly", "No", "Yes"],
-    ["Low effort for a new partner", "Yes", "No", "No", "No", "Partly", "No", "Yes", "Partly"]], 0.5, 12, mark=8)
-text(0.67, 6.05, 11.95, 0.7, [[("The gap: ", True, BLUE), ("no approach combines on-premise AI, a freely agreed format, an approval bound to the content and independent proof.", False, NAVY)]], 16)
-text(0.67, 6.75, 11, 0.25, "Source: thesis, Table 2.1. The Embassy column is our own assessment.", 11, GREY)
+new("Related work", "Existing Approaches Leave a Trust Gap", """[1:10–1:40 · 30 s]
+The thesis compares eight approaches. This slide shows four representative ones to make the trade-offs readable. Email and files are easy to start with, EDI is structured, clean rooms centralise the environment, and cloud AI is convenient.
+The key question is whether a person approves the exact report and both sides can later verify what arrived. The thesis comparison found no examined approach combining that approval with a flexible format and independent proof. The Embassy column is our assessment; data spaces, agent-to-agent systems and Fabric are also discussed in the thesis.""")
+table(0.67, 1.85, [3.2, 1.75, 1.6, 1.75, 1.65, 2.0], [
+    ["Property", "E-mail / files", "EDI", "Clean rooms", "Cloud AI", "Embassy"],
+    ["Raw data stays with owner", "No", "Partly", "No", "No", "Yes"],
+    ["Flexible report format", "Yes", "No", "Partly", "Yes", "Yes"],
+    ["Human approval tied to content", "No", "No", "No", "No", "Yes"],
+    ["Proof of delivered content", "No", "Yes", "No", "No", "Yes"]], 0.62, 13, mark=5)
+text(0.67, 5.5, 11.95, 0.78, [[("The gap: ", True, BLUE), ("share an agreed report, approve its exact contents and verify delivery without handing over raw data.", False, NAVY)]], 16)
+text(0.67, 6.55, 11, 0.25, "Source: thesis, Table 2.1. The Embassy column is our own assessment.", 11, GREY)
 
 # 5 -------------------------------------------------------------------------
 new("Proposed solution", "Every Company Runs Its Own Embassy", """[1:40–2:10 · 30 s]
@@ -229,8 +226,8 @@ The embassy is a small server inside the company. An AI agent there reads the al
 The blockchain stores only fingerprints, never the report.""")
 box(0.67, 1.85, 4.0, 3.35, None, BLUE, 0.15, True)
 box(8.65, 1.85, 4.0, 3.35, None, BLUE, 0.15, True)
-text(0.67, 2.0, 4.0, 0.3, "Requesting company", 14, BLUE, True, PP_ALIGN.CENTER)
-text(8.65, 2.0, 4.0, 0.3, "Data owner", 14, BLUE, True, PP_ALIGN.CENTER)
+text(0.67, 2.0, 4.0, 0.3, "Node A · report requester", 14, BLUE, True, PP_ALIGN.CENTER)
+text(8.65, 2.0, 4.0, 0.3, "Node B · data owner", 14, BLUE, True, PP_ALIGN.CENTER)
 card(1.0, 2.5, 3.34, 1.1, "Embassy", "receives and verifies", NAVY, None, WHITE, SKY, 18, 13)
 card(8.98, 2.5, 3.34, 1.1, "Embassy", "prepares, checks, asks for approval", NAVY, None, WHITE, SKY, 18, 13)
 card(1.0, 4.0, 3.34, 0.85, "Reader", "gets a verified report", WHITE, LINE)
@@ -247,14 +244,14 @@ arrow(2.67, 5.2, 4.2, 5.75, GREY)
 arrow(10.65, 5.2, 9.1, 5.75, GREY)
 
 # 6 -------------------------------------------------------------------------
-new("System architecture", "One Node per Company, Nothing in the Middle", """[2:10–2:45 · 35 s]
-Both companies run the same node, written in Go. The web panel is built with Flutter.
-On the side of the data owner, the node talks to three things. The local model, through Ollama. The company's data, through the Model Context Protocol, with a database user that can only read. And a throw-away sandbox that writes the final document.
+new("System architecture", "Two Nodes, No Central Operator", """[2:10–2:45 · 35 s]
+Both organisations run the same Go node software, with different roles. Node A requests the report; Node B owns the source data and runs the local model. The web panel is built with Flutter.
+On Node B, the node talks to the local model through Ollama, the company's data through the Model Context Protocol using a read-only database user, and a disposable sandbox that writes the final document.
 Three smart contracts on the Monad test network hold identities, agreements and jobs. There is no central server of ours between the companies.""")
 box(0.67, 1.7, 3.5, 3.75, None, LINE, 0.12, True)
 box(5.45, 1.7, 7.2, 3.75, None, LINE, 0.12, True)
-text(0.67, 1.8, 3.5, 0.3, "Requesting company", 13, BLUE, True, PP_ALIGN.CENTER)
-text(5.45, 1.8, 7.2, 0.3, "Data owner", 13, BLUE, True, PP_ALIGN.CENTER)
+text(0.67, 1.8, 3.5, 0.3, "Node A · requesting side", 13, BLUE, True, PP_ALIGN.CENTER)
+text(5.45, 1.8, 7.2, 0.3, "Node B · data owner", 13, BLUE, True, PP_ALIGN.CENTER)
 card(0.95, 2.2, 2.94, 0.7, "Web panel", "Flutter")
 card(0.95, 3.25, 2.94, 0.95, "Embassy node", "Go · same software", NAVY, None, WHITE, SKY, 15)
 card(0.95, 4.55, 2.94, 0.7, "PostgreSQL", "records, audit log")
@@ -281,7 +278,7 @@ arrow(9.05, 5.45, 9.05, 5.95, GREY)
 
 # 7 -------------------------------------------------------------------------
 new("Implementation", "From Agreement to Verified Report", """[2:45–3:20 · 35 s]
-Follow one report from left to right. The store proposes, the warehouse accepts: both sign. The agent then prepares the draft and the node checks it. The officer signs. The node writes the fingerprint to the blockchain and sends the encrypted report. The partner computes the fingerprint again and compares.
+Follow one report from left to right. Node A proposes the terms and Node B accepts; both sign. The agent on Node B prepares a draft and the node checks it. Its officer signs the exact report. Node B records the fingerprint and sends the encrypted report to Node A, which checks the fingerprint against the chain.
 Below you see the technique behind each step. All of them are published standards. We did not invent our own cryptography.""")
 steps = (("Agree", "Both sides sign the terms", "EIP-712 signatures"),
          ("Prepare", "Agent reads only allowed tools", "Model Context Protocol, at most 5 turns"),
@@ -299,9 +296,9 @@ for i, (t, d, k) in enumerate(steps):
     text(x + 0.05, 4.3, 1.75, 0.95, k, 12, BLUE, align=PP_ALIGN.CENTER)
     if i < 5:
         arrow(x + 1.82, 3.02, x + 2.02, 3.02, width=1.5)
-table(0.67, 5.35, [5.2, 2.2, 2.2, 2.2], [["Duration over 20 complete runs", "Fastest", "Median", "Slowest"],
-      ["Run until the report waits for approval", "1.42 s", "1.43 s", "2.14 s"], ["Approval until verified at the partner", "18.4 s", "52.5 s", "77.0 s"]], 0.38, 13)
-text(0.67, 6.62, 11, 0.3, "Local chain, fixed model program (thesis, Table 5.4). With the real model a run takes 1.5 to 2 minutes.", 11, GREY)
+table(0.67, 5.35, [5.2, 2.2, 2.2, 2.2], [["Time to approval · 20 real-model runs", "Fastest", "Median", "Slowest"],
+      ["Qwen3.5:9b · local test chain", "22 s", "54 s", "128 s"]], 0.46, 13)
+text(0.67, 6.35, 11.5, 0.42, "Two node instances in one test process, separate SQLite databases. Source: 31 Dec evidence logs.", 11, GREY)
 
 # 8 -------------------------------------------------------------------------
 new("Security", "We Assume the AI Can Be Fooled", f"""[3:20–4:05 · 45 s]
@@ -347,10 +344,10 @@ for i, (f, t, d) in enumerate(tech):
 # 10 ------------------------------------------------------------------------
 new("Live demo", "One Report, From Request to Proof", """[4:20–6:30 · 130 s]
 Before the talk: warm up the model (the first load takes about 3 minutes), unlock both vaults, keep one report ready in the approval queue.
-1. Agreement (20 s): show the active agreement between NovaRetail and Kuzey Logistics.
+1. Agreement (20 s): show the active agreement between Node A and Node B.
 2. Run (30 s): press Run now. While the model works, open the report that is already waiting.
 3. Approval (30 s): show the three checks and the content, then sign in the wallet.
-4. Delivery (25 s): switch to NovaRetail, open the received report, show that the chain record matches.
+4. Delivery (25 s): switch to Node A, open the received report, show that the chain record matches.
 5. Audit (25 s): press Verify integrity.
 If the network or the model fails: say so in one sentence and play the backup video.""")
 for i, (f, t, d) in enumerate((("shot-agreements.png", "1 · Agreement", "what is shared, with whom, until when"), ("shot-approval.png", "2 · Approval", "checks, exact content, signature"), ("shot-audit.png", "3 · Proof", "the whole history verified in one click"))):
@@ -359,23 +356,24 @@ for i, (f, t, d) in enumerate((("shot-agreements.png", "1 · Agreement", "what i
     text(x, 4.6, 3.82, 0.35, t, 17, NAVY, True)
     text(x, 4.98, 3.82, 0.6, d, 13.5, GREY)
 box(0.67, 5.85, 11.98, 0.75, PALE, None, 0.1)
-text(0.95, 5.85, 11.4, 0.75, [[("NovaRetail ", True, NAVY), ("asks for the weekly stock report. ", False, GREY), ("Kuzey Logistics ", True, NAVY), ("prepares, approves and delivers it.", False, GREY)]], 15, anchor=MSO_ANCHOR.MIDDLE)
+text(0.95, 5.85, 11.4, 0.75, [[("Node A ", True, NAVY), ("requests the weekly stock report. ", False, GREY), ("Node B ", True, NAVY), ("prepares, approves and delivers it.", False, GREY)]], 15, anchor=MSO_ANCHOR.MIDDLE)
 
 # 11 ------------------------------------------------------------------------
-new("Results", "The Core Works, the User Study Is Open", """[6:30–7:05 · 35 s]
-We measured against the criteria that we had fixed at the start. Twenty of twenty complete runs ended with a verified report. We tried twelve ways to send a report without approval, and none worked. We restarted nodes and cut the network: all thirteen reports arrived exactly once. And we manipulated the audit log 150 times; every change was found.
-To be honest about the limits: the usability study, the installation by a third person and the comparison with cloud models were not done. In the search for raw data we did not record the network traffic itself.""")
-for i, (n, t, c) in enumerate((("20 / 20", "complete runs ended with a verified report", "SC-1"), ("0 of 12", "attempts to deliver without approval succeeded", "SC-4"),
-                               ("13 / 13", "reports arrived exactly once under four faults", "SC-8"), ("150 / 150", "changes of the audit log detected", "SC-6"))):
+new("Results", "Core Criteria Passed; Evaluation Remains", """[6:30–7:05 · 35 s]
+We measured against the criteria we set at the start. Twenty of twenty complete flows with the real model ended in a verified report. Twelve automated attempts to deliver without approval were blocked. Under four injected faults, all thirteen reports arrived with no loss or duplicate; two needed a new signature. And all 150 audit-log changes were detected.
+The limits matter. The two node instances ran in one test process with separate databases and a local test chain. We recorded application-level data, not a packet capture. A user study, a third-party installation and a cloud-model comparison remain unmeasured.""")
+for i, (n, t, c) in enumerate((("20 / 20", "real-model flows ended with a verified report", "SC-1"), ("0 / 12", "unauthorized delivery attempts passed", "SC-4"),
+                               ("13 / 13", "reports arrived once under four faults", "SC-8"), ("150 / 150", "audit changes detected across 1,000 entries", "SC-6"))):
     x = 0.67 + i * 3.04
     box(x, 1.8, 2.86, 1.95, CARD, LINE, 0.12)
     text(x + 0.22, 1.95, 2.5, 0.6, n, 29, BLUE, True)
     text(x + 0.22, 2.6, 2.45, 0.7, t, 13, NAVY)
     text(x + 0.22, 3.38, 2.4, 0.25, c, 11, GREY, True)
-table(0.67, 4.05, [4.6, 5.3, 2.08], [["Criterion", "Result", "Status"], ["Raw data outside the owner (SC-2)", "none found after 20 runs; traffic not recorded", "Met, with a limit"],
-      ["Contract transitions tested (SC-7)", "191 tests, 0 failed", "Met"], ["Run time with the real model (SC-11)", "1.5 to 2 minutes; target 120 seconds", "Partly"],
-      ["Local against cloud model, usability, third-person setup", "SC-9, SC-10, SC-12", "Not measured"]], 0.45, 13)
-text(0.67, 6.6, 11.5, 0.3, "Two isolated nodes, local chain, fixed model program for SC-1 to SC-8. Source: thesis, Table 5.7.", 11, GREY)
+table(0.67, 4.05, [4.6, 5.3, 2.08], [["Criterion", "Result", "Evidence"], ["Data containment (SC-2)", "0 sentinels outside Node B; app-level records", "No packet capture"],
+      ["Contract transitions (SC-7)", "204 / 204 automated tests passed", "Measured"],
+      ["Model runtime (SC-11)", "22–128 s; median 54 s to approval", "Partial"],
+      ["Cloud comparison, user study, external setup", "SC-9, SC-10, SC-12", "Not measured"]], 0.48, 13)
+text(0.67, 6.6, 11.5, 0.3, "31 Dec 2026 evidence logs: two node instances in one test process, separate SQLite databases, local Hardhat chain.", 11, GREY)
 
 # 12 ------------------------------------------------------------------------
 new("Challenges", "What Was Hard", """[7:05–7:25 · 20 s]
@@ -424,5 +422,6 @@ text(8.55, 5.55, 3.75, 0.4, "Scan to evaluate this presentation", 14, NAVY, True
 
 prs.core_properties.title = "Agent Tale Embassy"
 prs.core_properties.author = "Furkan Berk, Arda Gül, Muhammed Yiğit Özgül"
-prs.save(HERE / "embassy-sunum.pptx")
+prs.save(OUTPUT)
 print(f"{number} slides; attacks={N} refused={REFUSED} blocked={BLOCKED} clean={CLEAN} manipulated={MANIP} personal={PII}")
+print(f"Saved {OUTPUT}")

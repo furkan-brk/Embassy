@@ -14,8 +14,8 @@
 
 Demo, katalogdan üretilen `embassy-two-node` profiliyle kalkar (`dev/deployment/catalog` → `tools/render` → `dev/deployment/out-embassy/compose.generated.yaml`; elle compose yazılmaz):
 
-- **embassy-node-b** (Kuzey Logistics): WMS araçları ve yerel AI ile sağlayıcı düğüm.
-- **embassy-node-a** (NovaRetail): yalnız istek yapan düğüm, yerel LLM yok (K-12).
+- **embassy-node-b** (Node B): WMS araçları ve yerel AI ile veri sahibi/sağlayıcı düğüm.
+- **embassy-node-a** (Node A): yalnız rapor isteyen düğüm, yerel LLM yok (K-12).
 - **wms-sim**: sentetik WMS (F-FND-07). Verisini `wms-db` içinden, yalnız `SELECT` yetkisi olan `embassy_reader` kullanıcısıyla okur.
 - **wms-db**, **wms-db-init**: kaynak verinin Postgres'i ve onu bir kez dolduran, okuyucu kullanıcıyı açan iş. `WMS_DB_OWNER_PASSWORD` yalnız bu ikisinde bulunur.
 - **embassy-sandbox**, **embassy-sandbox-proxy**: rapor belgesini her seferinde yeni, ağsız ve salt okunur bir konteynerde üretir. Yanıt vermezse çalıştırma `sandbox` nedeniyle durur; korumasız yola dönülmez.

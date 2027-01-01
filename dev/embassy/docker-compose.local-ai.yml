@@ -57,7 +57,7 @@ services:
     container_name: agent_tale_embassy_ai
     hostname: embassy-ai
     environment:
-      PROJECT_NAME: ${PROJECT_NAME:-Kuzey Logistics AI}
+      PROJECT_NAME: ${PROJECT_NAME:-Node B}
       PORT: "8090"
       LLM_PROVIDER: ${EMBASSY_LLM_PROVIDER:-openai-compat}
       LLM_BASE_URL: ${EMBASSY_LLM_BASE_URL:-http://ollama:11434/v1}

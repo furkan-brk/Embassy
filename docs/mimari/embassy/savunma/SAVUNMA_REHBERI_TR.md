@@ -75,7 +75,7 @@ Türkçe özeti:
 
 ## 4. Canlı Demo Akışı (5–7 Dakika)
 
-1. **Hazırlık & Sağlık:** `GET /api/v1/health` (public) ve iki düğümlü dashboard görünümü (Node A: NovaRetail, Node B: Kuzey Logistics).
+1. **Hazırlık & Sağlık:** `GET /api/v1/health` (public) ve iki düğümlü dashboard görünümü (Node A: rapor isteyen düğüm, Node B: veri sahibi düğüm).
 2. **Araç Kataloğu (Node B):** `wms-sim` (`seed=20261124`) dört OpenAPI operasyonu (`get_stock`, `get_low_stock`, `list_shipments`, `list_consignees`); `Confidential` araçların engelli olduğunu göster.
 3. **Anlaşma Oluşturma ve Kabul:** 4 adımlı sihirbaz → Officer EIP-712 imzaları (Node A öneri, Node B kabul) → `Active`.
 4. **Rapor Üretimi ve İnsan Onayı:** Koşu → şema/egress doğrulaması → Operator'ın onaylayamadığını (403), Officer'ın EIP-712 ile onayladığını göster.

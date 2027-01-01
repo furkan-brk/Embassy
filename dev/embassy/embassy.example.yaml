@@ -5,7 +5,7 @@
 # Secrets (tokens, API keys, passphrases, the JWT secret) are refused here:
 # put them in the environment or the keyring. Paths to secret files are fine.
 
-PROJECT_NAME: Kuzey Logistics
+PROJECT_NAME: Node B
 UPSTREAM_BASE_URL: http://wms-sim:8080
 SPEC_URL: http://wms-sim:8080/openapi.json
 PORT: 8090
