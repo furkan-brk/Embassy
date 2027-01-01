@@ -2,7 +2,7 @@
 
 - **Git revizyonu:** `fc491a275c801e51eaca141a8c7d9fc44f01a700` (+ yerel P0/P1 değişiklikleri; Solidity kontratları değişmedi — FR-D4)
 - **Komut:** `cd contracts && npx hardhat test`
-- **Ham günlük:** [hardhat_test.log](logs/hardhat_test.log)
+- **Ham günlük:** [hardhat_test.log](../savunma-kayitlari/hardhat_test.log)
 - **Toplam geçen test:** **204 / 204 (0 hata)**
 
 ## Paket Bazında Dağılım

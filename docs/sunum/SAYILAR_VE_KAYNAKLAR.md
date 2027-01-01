@@ -16,7 +16,7 @@ Sayfa numaraları Downloads klasöründeki PDF'lerin sayfa sırasıdır. Tezde b
 | Yaklaşım karşılaştırması | slayt 4 | s. 14, Tablo 2.1 | yok; Embassy sütunu bizim değerlendirmemiz |
 | 24 gizli talimat, 1 yasak araç denemesi | poster, slayt 8 | **yok** | `logs/prompt_injection_qwen35_9b.jsonl` |
 
-`logs/` klasörü: `docs/mimari/embassy/savunma/logs/`.
+`logs/` klasörü: `docs/mimari/embassy/savunma-kayitlari/`.
 
 ## Tezde olmayan, sonradan eklenenler
 

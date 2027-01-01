@@ -11,7 +11,7 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
 $work = Join-Path $root 'build/model-eval'
 New-Item -ItemType Directory -Force $work | Out-Null
-if (!$Log) { $Log = Join-Path $root ('docs/mimari/embassy/savunma/logs/sc9_' + ($Model -replace '[^A-Za-z0-9]+', '_') + '.jsonl') }
+if (!$Log) { $Log = Join-Path $root ('docs/mimari/embassy/savunma-kayitlari/sc9_' + ($Model -replace '[^A-Za-z0-9]+', '_') + '.jsonl') }
 if (Test-Path $Log) { throw "Bu modelin kaydı zaten var: $Log" }
 
 $names = 'GOWORK', 'EMBASSY_EVAL_URL', 'EMBASSY_EVAL_MODEL', 'EMBASSY_EVAL_KEY_ENV', 'EMBASSY_EVAL_WMS_BIN', 'EMBASSY_EVAL_RETAIL_BIN', 'EMBASSY_EVAL_LOG', 'EMBASSY_EVAL_CLOUD_KEY'

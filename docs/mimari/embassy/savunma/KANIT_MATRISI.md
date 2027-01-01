@@ -2,7 +2,7 @@
 
 - **Git revizyonu:** `fc491a275c801e51eaca141a8c7d9fc44f01a700` (+ P0/P1 savunma düzeltmeleri; Solidity ABI değişmedi — FR-D4)
 - **Kapsam:** **61 FR · 53 NFR · 25 UC · 12 SC**
-- **İlgili günlükler:** [hardhat_test.log](logs/hardhat_test.log) · [sc6_and_nfrp4.log](logs/sc6_and_nfrp4.log) · [go_shared.log](logs/go_shared.log) · [go_mcpbase.log](logs/go_mcpbase.log) · [go_embassyjobs.log](logs/go_embassyjobs.log) · [go_wmssim.log](logs/go_wmssim.log) · [flutter_embassy_test.log](logs/flutter_embassy_test.log) · [cross_platform_builds.log](logs/cross_platform_builds.log)
+- **İlgili günlükler:** [hardhat_test.log](../savunma-kayitlari/hardhat_test.log) · [sc6_and_nfrp4.log](../savunma-kayitlari/sc6_and_nfrp4.log) · [go_shared.log](../savunma-kayitlari/go_shared.log) · [go_mcpbase.log](../savunma-kayitlari/go_mcpbase.log) · [go_embassyjobs.log](../savunma-kayitlari/go_embassyjobs.log) · [go_wmssim.log](../savunma-kayitlari/go_wmssim.log) · [flutter_embassy_test.log](../savunma-kayitlari/flutter_embassy_test.log) · [cross_platform_builds.log](../savunma-kayitlari/cross_platform_builds.log)
 
 ## 1. Fonksiyonel Gereksinimler (61 FR)
 
@@ -169,8 +169,8 @@
 | SC-5 | 100% match; any modification is detected by the requester | Hashes equal in 20/20 flows, twice; contract & delivery tests | **Measured (31 Aralık 2026)** |
 | SC-6 | 100% of modifications detected; first broken index reported correctly | sc6_and_nfrp4.log: 150/150 (100%), exact idx, mean 10.56 ms | **Pass (measured, fc491a27)** |
 | SC-7 | 100% of defined transitions tested; 0 failing tests | hardhat_test.log & SC7_DURUM_GECIS_ESLEME.md: 204/204 | **Pass (measured, fc491a27)** |
-| SC-8 | 0 lost, 0 duplicated reports | 13/13 under four faults, 0 lost, 0 duplicated; 2 reports signed again (DENEY bölüm 4, logs/sc8_faults.jsonl) | **Measured (31 Aralık 2026, in-process nodes)** |
-| SC-9 | Local model reaches at least 85% of the cloud model's factual agreement and at least 95% schema compliance after repair | Local half only: `qwen3.5:9b` 30/30 schema-valid, mean factual score 0.88 (DENEY bölüm 5, logs/sc9_qwen35_9b.jsonl); no cloud run, so no ratio | **Partial (31 Aralık 2026, local model only)** |
+| SC-8 | 0 lost, 0 duplicated reports | 13/13 under four faults, 0 lost, 0 duplicated; 2 reports signed again (DENEY bölüm 4, savunma-kayitlari/sc8_faults.jsonl) | **Measured (31 Aralık 2026, in-process nodes)** |
+| SC-9 | Local model reaches at least 85% of the cloud model's factual agreement and at least 95% schema compliance after repair | Local half only: `qwen3.5:9b` 30/30 schema-valid, mean factual score 0.88 (DENEY bölüm 5, savunma-kayitlari/sc9_qwen35_9b.jsonl); no cloud run, so no ratio | **Partial (31 Aralık 2026, local model only)** |
 | SC-10 | At most 3 actions per decision; mean SUS of at least 70 | Shortest path in the panel, wallet window not counted: approve 3, reject 4; no participant study | **Not measured** |
 | SC-11 | Run at most 120 s (GPU) or 5 min (CPU); queue at most 2 s; confirmation at most 30 s (95th percentile) | 10k audit: 165.08 ms; rest unmeasured | **Partial / Not measured** |
 | SC-12 | Setup completed within 60 minutes | Compose fixed (NFR-K2); no external test | **Not measured** |

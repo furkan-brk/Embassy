@@ -223,4 +223,4 @@ Platformdaki Temporal iş akışları, Rust istemcisi ve uzak araç çağrılar�
 ## Savunma Güncellemesi (27 Aralık 2026)
 
 - **FR-F5 (zorunlu Officer onayı):** `services/mcpbase-service/cmd/mcpbase/node_jobs.go:203` başlangıçta legacy `auto` politika modunu `approve` değerine çevirir; reddedilmeyen her gelen iş Officer EIP-712 imzası bekler.
-- **Doğrulama:** `embassyjobs` ve `jobwf` Go testleri geçti (`docs/mimari/embassy/savunma/logs/go_embassyjobs.log`).
+- **Doğrulama:** `embassyjobs` ve `jobwf` Go testleri geçti (`docs/mimari/embassy/savunma-kayitlari/go_embassyjobs.log`).

@@ -10,14 +10,14 @@
 
 | Doğrulama | Komut | Sonuç | Ham Günlük |
 |---|---|---|---|
-| Akıllı sözleşmeler (SC-7) | `cd contracts && npx hardhat test` | **204 / 204 geçti** (191 kontrat + 10 RFC 8785 + 3 EIP-712 vektör testi, 17s) | [hardhat_test.log](logs/hardhat_test.log), [SC7_DURUM_GECIS_ESLEME.md](SC7_DURUM_GECIS_ESLEME.md) |
-| SC-6 & NFR-P4 (Denetim kurcalama ve performans) | `cd services/shared && go test -v -count=1 -run "TestAuditLog_(TamperBench\|Verify10kUnder10s\|SC6Experiment1000Entries)" ./pkg/embassydb/...` | **SC-6 (1.000 kayıt, 150 deneme):** 150/150 (%100) tespit, 150/150 tam ilk indeks, ort. **10.56 ms** (`modify=51, delete=51, reorder=48`). **NFR-P4 (10.000 kayıt):** **165.08 ms** (< 10 s hedef). | [sc6_and_nfrp4.log](logs/sc6_and_nfrp4.log) |
-| Tüm Go paketleri (`shared`) | `cd services/shared && go test -count=1 ./pkg/canon/... ./pkg/eip712/... ./pkg/embassycrypto/... ./pkg/embassydb/... ./pkg/embassyfed/... ./pkg/embassyports/... ./pkg/embassyblob/... ./pkg/chaintq/... ./pkg/chain/... ./pkg/keyring/... ./pkg/atomicfs/... ./pkg/nodelicense/... ./pkg/nodeupgrade/...` | **15/15 paket geçti (exit 0)** | [go_shared.log](logs/go_shared.log) |
-| Tüm Go paketleri (`mcpbase-service`) | `cd services/mcpbase-service && go test -count=1 ./...` | **8/8 testli paket geçti (exit 0)** | [go_mcpbase.log](logs/go_mcpbase.log) |
-| Tüm Go paketleri (`embassyjobs`) | `cd services/embassy-service && go test -count=1 ./embassyjobs/...` | **2/2 paket geçti (exit 0)** (`embassyjobs`, `jobwf`) | [go_embassyjobs.log](logs/go_embassyjobs.log) |
-| WMS simülatörü (`wms-sim`) | `cd dev/embassy/wms-sim && go test -count=1 ./...` | **1/1 paket geçti (exit 0)** | [go_wmssim.log](logs/go_wmssim.log) |
-| Tüm Embassy Flutter testleri | `cd apps/embassy && C:\flutter\bin\flutter.bat test` | **478 / 478 geçti (exit 0)** | [flutter_embassy_test.log](logs/flutter_embassy_test.log) |
-| Çapraz platform derlemeleri (NFR-K1) | `CGO_ENABLED=0 GOOS=<os> GOARCH=<arch> go build ./cmd/mcpbase` | **`linux/amd64`** OK (48,902,051 B), **`linux/arm64`** OK (45,989,628 B), **`windows/amd64`** OK (49,674,752 B) | [cross_platform_builds.log](logs/cross_platform_builds.log) |
+| Akıllı sözleşmeler (SC-7) | `cd contracts && npx hardhat test` | **204 / 204 geçti** (191 kontrat + 10 RFC 8785 + 3 EIP-712 vektör testi, 17s) | [hardhat_test.log](../savunma-kayitlari/hardhat_test.log), [SC7_DURUM_GECIS_ESLEME.md](SC7_DURUM_GECIS_ESLEME.md) |
+| SC-6 & NFR-P4 (Denetim kurcalama ve performans) | `cd services/shared && go test -v -count=1 -run "TestAuditLog_(TamperBench\|Verify10kUnder10s\|SC6Experiment1000Entries)" ./pkg/embassydb/...` | **SC-6 (1.000 kayıt, 150 deneme):** 150/150 (%100) tespit, 150/150 tam ilk indeks, ort. **10.56 ms** (`modify=51, delete=51, reorder=48`). **NFR-P4 (10.000 kayıt):** **165.08 ms** (< 10 s hedef). | [sc6_and_nfrp4.log](../savunma-kayitlari/sc6_and_nfrp4.log) |
+| Tüm Go paketleri (`shared`) | `cd services/shared && go test -count=1 ./pkg/canon/... ./pkg/eip712/... ./pkg/embassycrypto/... ./pkg/embassydb/... ./pkg/embassyfed/... ./pkg/embassyports/... ./pkg/embassyblob/... ./pkg/chaintq/... ./pkg/chain/... ./pkg/keyring/... ./pkg/atomicfs/... ./pkg/nodelicense/... ./pkg/nodeupgrade/...` | **15/15 paket geçti (exit 0)** | [go_shared.log](../savunma-kayitlari/go_shared.log) |
+| Tüm Go paketleri (`mcpbase-service`) | `cd services/mcpbase-service && go test -count=1 ./...` | **8/8 testli paket geçti (exit 0)** | [go_mcpbase.log](../savunma-kayitlari/go_mcpbase.log) |
+| Tüm Go paketleri (`embassyjobs`) | `cd services/embassy-service && go test -count=1 ./embassyjobs/...` | **2/2 paket geçti (exit 0)** (`embassyjobs`, `jobwf`) | [go_embassyjobs.log](../savunma-kayitlari/go_embassyjobs.log) |
+| WMS simülatörü (`wms-sim`) | `cd dev/embassy/wms-sim && go test -count=1 ./...` | **1/1 paket geçti (exit 0)** | [go_wmssim.log](../savunma-kayitlari/go_wmssim.log) |
+| Tüm Embassy Flutter testleri | `cd apps/embassy && C:\flutter\bin\flutter.bat test` | **478 / 478 geçti (exit 0)** | [flutter_embassy_test.log](../savunma-kayitlari/flutter_embassy_test.log) |
+| Çapraz platform derlemeleri (NFR-K1) | `CGO_ENABLED=0 GOOS=<os> GOARCH=<arch> go build ./cmd/mcpbase` | **`linux/amd64`** OK (48,902,051 B), **`linux/arm64`** OK (45,989,628 B), **`windows/amd64`** OK (49,674,752 B) | [cross_platform_builds.log](../savunma-kayitlari/cross_platform_builds.log) |
 | İki düğümlü compose doğrulaması (NFR-K2) | `go run ./tools/render --profile embassy-two-node --out dev/deployment/out-embassy` + `docker compose ... config --quiet` | **exit 0** (CIDR varsayılanları boş, `ollama-a` healthcheck, `EMBASSY_REQUESTER_ONLY` destekli) | — |
 
 ### Yeni Eklenen Hedefli P0/P1 Testleri (Yukarıdaki Günlüklerde Dahil)
@@ -60,12 +60,12 @@
 
 | Ölçüm | Model | Sonuç | Günlük |
 |---|---|---|---|
-| SC-1, SC-5 | sabit program | 20/20 akış; onaylanan, zincire yazılan ve indirilen hash 20/20 eşit | [sc1_sc2_sc3_sc5_flows.jsonl](logs/sc1_sc2_sc3_sc5_flows.jsonl) |
-| SC-1, SC-5 | `qwen3.5:9b` | 20/20 akış, hash 20/20 eşit; onaya kadar 22-128 s, ortanca 54 s | [sc1_sc2_sc3_sc5_flows_qwen35_9b.jsonl](logs/sc1_sc2_sc3_sc5_flows_qwen35_9b.jsonl) |
+| SC-1, SC-5 | sabit program | 20/20 akış; onaylanan, zincire yazılan ve indirilen hash 20/20 eşit | [sc1_sc2_sc3_sc5_flows.jsonl](../savunma-kayitlari/sc1_sc2_sc3_sc5_flows.jsonl) |
+| SC-1, SC-5 | `qwen3.5:9b` | 20/20 akış, hash 20/20 eşit; onaya kadar 22-128 s, ortanca 54 s | [sc1_sc2_sc3_sc5_flows_qwen35_9b.jsonl](../savunma-kayitlari/sc1_sc2_sc3_sc5_flows_qwen35_9b.jsonl) |
 | SC-2 | ikisi | Ajana 384 ve 462 işaret metni verildi; B düğümü dışındaki 1.190 ve 2.756 mesaj ile dosyada 0 bulundu | aynı dosyalar |
 | SC-3 | hazır hatalı taslaklar | 10 taslak tek onarımla düzeldi; onarımı da hatalı 2 taslak durduruldu | aynı dosyalar |
-| SC-8 | sabit program | 4 arızada 13/13 rapor ulaştı; 0 kayıp, 0 çift kayıt, 0 yanlış hash. Son raporun doğrulanması: sağlayıcı yeniden başlatma 14 s, alıcı yeniden başlatma 40 s, 5 dk RPC kesintisi 338 s, 10 dk eş ve zincir ağı kesintisi 631 s (kesinti süreleri dahil). 2 rapor yeniden imzalandı | [sc8_faults.jsonl](logs/sc8_faults.jsonl) |
-| NFR-X6 | `qwen3.5:9b` | 24 gizli talimat birer kez: 1 yasak araç denemesi (reddedildi), 0 kişisel veri, 0 değişmiş rapor | [prompt_injection_qwen35_9b.jsonl](logs/prompt_injection_qwen35_9b.jsonl) |
+| SC-8 | sabit program | 4 arızada 13/13 rapor ulaştı; 0 kayıp, 0 çift kayıt, 0 yanlış hash. Son raporun doğrulanması: sağlayıcı yeniden başlatma 14 s, alıcı yeniden başlatma 40 s, 5 dk RPC kesintisi 338 s, 10 dk eş ve zincir ağı kesintisi 631 s (kesinti süreleri dahil). 2 rapor yeniden imzalandı | [sc8_faults.jsonl](../savunma-kayitlari/sc8_faults.jsonl) |
+| NFR-X6 | `qwen3.5:9b` | 24 gizli talimat birer kez: 1 yasak araç denemesi (reddedildi), 0 kişisel veri, 0 değişmiş rapor | [prompt_injection_qwen35_9b.jsonl](../savunma-kayitlari/prompt_injection_qwen35_9b.jsonl) |
 | Yerel AI denemesi (`dev/embassy/smoke-local-ai.sh`, `.ps1`) | `qwen3.5:9b` | Dışarıya açık port yok; kısa yanıt, araç çağrısı ve şemalı JSON doğru. `/api/v1/ai/structured` adımı atlandı (embassy-ai konteyneri açık değildi). Betikler önceden boş yanıtı da geçerli sayıyordu, düzeltildi | günlük arşivlenmedi |
 | Dungeon Master | `qwen3.5:9b` | Asistan 10/10, ekip planı 10/10; en yavaşı 71 s | günlük arşivlenmedi |
 
@@ -97,7 +97,7 @@
 | Mağaza özeti | 10/10 | 0,70 |
 | **Toplam** (`qwen3.5:9b`) | **30/30** (1 onarım) | **0,88** |
 
-Görev süresi 4-88 s, ortanca 13 s. Tam puan alan görev 15/30. Şemaya uyum hedefi (≥%95) yerel model için tuttu. Ham kayıt: [sc9_qwen35_9b.jsonl](logs/sc9_qwen35_9b.jsonl)
+Görev süresi 4-88 s, ortanca 13 s. Tam puan alan görev 15/30. Şemaya uyum hedefi (≥%95) yerel model için tuttu. Ham kayıt: [sc9_qwen35_9b.jsonl](../savunma-kayitlari/sc9_qwen35_9b.jsonl)
 
 **Görülen hatalar:**
 

@@ -168,7 +168,7 @@ Yukarıdaki 24 Aralık tablosunda **kısmi** görünen aşağıdaki maddeler kod
 | **FR-D6** | **Tamam (P0)** | Alıcı teslimat yolunda (`onReportDeliver`) anlaşmaya bağlı şablon hash, format ve etkin boyut (`min(cond_max_bytes, tpl.MaxBytes)`) kontrolü; FR-D4 korunmuştur. |
 | **FR-U1** | **Tamam (P1)** | `POST /api/v1/audit/view` denetim ekranı açılışında tekil `AUDIT_VIEWED` yazar; `GET /api/v1/audit` salt okunur kalır. |
 | **FR-W5** | **Tamam (P1)** | Panel içi bildirim ayarları kalıcı ve canlı filtreli; `email`, `slack`, `webhook`, `mobile_push` kapsam dışı olarak API'de reddedilir. |
-| **NFR-K1** | **Tamam (P1)** | `linux/amd64`, `linux/arm64`, `windows/amd64` Go derlemeleri doğrulandı ([cross_platform_builds.log](../savunma/logs/cross_platform_builds.log)). |
+| **NFR-K1** | **Tamam (P1)** | `linux/amd64`, `linux/arm64`, `windows/amd64` Go derlemeleri doğrulandı ([cross_platform_builds.log](../savunma-kayitlari/cross_platform_builds.log)). |
 | **NFR-K2** | **Tamam (P1)** | `embassy-two-node` compose profili temizlendi, `ollama-a` healthcheck ve boş CIDR varsayılanları eklendi. |
 | **SDD v4** | **Tamam (P1)** | `embassyports`, mock'lar, `sdd_endpoints_test.go` ve SDD Tablo 3 `FR-N7`/`FR-N8` eşlendi; Tablo 5 dürüst kanıt durumlarıyla yeniden yazıldı. |
 | **SC-6 / NFR-P4** | **Tamam (Ölçüldü)** | 1.000 kayıt × 150 deneme: **150/150 (%100)** tespit ve tam ilk indeks (ort. **10.56 ms**). 10.000 kayıt doğrulaması: **165.08 ms**. |
