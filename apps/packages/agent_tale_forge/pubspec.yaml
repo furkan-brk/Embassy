@@ -1,0 +1,37 @@
+name: agent_tale_forge
+description: Agent Tale — Forge layered character engine, editor controller, and avatar widget.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.5.0
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_svg: ^2.0.10
+  crypto: ^3.0.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  assets:
+    - assets/catalog/
+    - assets/packs/flat-ink/
+    - assets/packs/flat-ink/accessory/
+    - assets/packs/flat-ink/aura/
+    - assets/packs/flat-ink/backdrop/
+    - assets/packs/flat-ink/beard/
+    - assets/packs/flat-ink/body/
+    - assets/packs/flat-ink/cape/
+    - assets/packs/flat-ink/face/
+    - assets/packs/flat-ink/familiar/
+    - assets/packs/flat-ink/hair/
+    - assets/packs/flat-ink/headwear/
+    - assets/packs/flat-ink/held/
+    - assets/packs/flat-ink/offhand/
+    - assets/packs/flat-ink/outfit/

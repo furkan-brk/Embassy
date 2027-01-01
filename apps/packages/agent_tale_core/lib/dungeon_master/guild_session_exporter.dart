@@ -55,7 +55,14 @@ class GuildSessionExporter {
         b.writeln('## 📋 Action Plan & Execution Steps\n');
         for (final p in suggestion.plan) {
           final descPart = p.description.isNotEmpty ? ': ${p.description}' : '';
-          b.writeln('${p.step}. **${p.title}**$descPart');
+          final owner = suggestion.team
+              .where((m) => p.owner.isNotEmpty && m.characterType == p.owner)
+              .firstOrNull;
+          final ownerPart = owner == null ? '' : ' _(${owner.title})_';
+          b.writeln('${p.step}. **${p.title}**$ownerPart$descPart');
+          if (p.result.isNotEmpty) {
+            b.writeln('\n   ${p.result.replaceAll('\n', '\n   ')}\n');
+          }
         }
         b.writeln('\n---\n');
       }

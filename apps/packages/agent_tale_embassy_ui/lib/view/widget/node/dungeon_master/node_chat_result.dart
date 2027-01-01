@@ -24,6 +24,7 @@ final _labels = <String, String Function(AppLocalizations)>{
   'address': (l) => l.embassyChatResultAddress,
   'sender': (l) => l.embassyLoreSender,
   'endpoint': (l) => l.embassyChatResultEndpoint,
+  'templateId': (l) => l.embassyTplId,
   'name': (l) => l.embassyTplName,
   'title': (l) => l.embassyChatResultTitle,
   'tool': (l) => l.embassyToolLabel,

@@ -9,16 +9,147 @@
 //     v3.8 block; used as a fallback when no concrete agents matched
 //   - reasoning/goal/recommended_types/suggested_name: summary surfaces
 
+/// Where a plan step stands in Work.
+enum GuildStepStatus { queued, waiting, done }
+
+/// A change a member asked for while working. [state] is empty until the user
+/// decides, then `applied` or `rejected`; [note] is the node's answer.
+class GuildStepProposal {
+  final String name;
+  final Map<String, dynamic> args;
+  final String state;
+  final String note;
+
+  const GuildStepProposal({
+    required this.name,
+    this.args = const {},
+    this.state = '',
+    this.note = '',
+  });
+
+  bool get waiting => state.isEmpty;
+
+  static GuildStepProposal? fromJson(Map<String, dynamic> json) {
+    final name = json['name'];
+    if (name is! String || name.isEmpty) return null;
+    return GuildStepProposal(
+      name: name,
+      args: (json['args'] as Map<String, dynamic>?) ?? const {},
+      state: (json['state'] as String?) ?? '',
+      note: (json['note'] as String?) ?? '',
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'args': args,
+        if (state.isNotEmpty) 'state': state,
+        if (note.isNotEmpty) 'note': note,
+      };
+}
+
+/// One thing that happened while an answer was made. The server sends it again
+/// under the same [id] whenever it changes.
+class GuildActivityEvent {
+  final int id;
+
+  /// `agent`, `thinking`, `tool` or `approval`.
+  final String kind;
+
+  /// Character type of an agent, action name of a tool or approval.
+  final String name;
+  final String text;
+  final Map<String, dynamic> args;
+  final Object? data;
+
+  /// HTTP status of a failed read, 0 otherwise.
+  final int error;
+
+  /// The text was held back because it looked like a credential.
+  final bool hidden;
+  final bool running;
+  final int ms;
+
+  const GuildActivityEvent({
+    required this.id,
+    required this.kind,
+    this.name = '',
+    this.text = '',
+    this.args = const {},
+    this.data,
+    this.error = 0,
+    this.hidden = false,
+    this.running = false,
+    this.ms = 0,
+  });
+
+  static GuildActivityEvent? fromJson(Object? json) {
+    if (json is! Map<String, dynamic>) return null;
+    final id = (json['id'] as num?)?.toInt() ?? 0;
+    final kind = json['kind'];
+    if (id <= 0 || kind is! String || kind.isEmpty) return null;
+    return GuildActivityEvent(
+      id: id,
+      kind: kind,
+      name: (json['name'] as String?) ?? '',
+      text: (json['text'] as String?) ?? '',
+      args: (json['args'] as Map<String, dynamic>?) ?? const {},
+      data: json['data'],
+      error: (json['error'] as num?)?.toInt() ?? 0,
+      hidden: json['hidden'] == true,
+      running: json['running'] == true,
+      ms: (json['ms'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  static List<GuildActivityEvent> listFromJson(Object? json) => [
+        for (final raw in json is List ? json : const <Object?>[])
+          if (fromJson(raw) case final e?) e,
+      ];
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'kind': kind,
+        if (name.isNotEmpty) 'name': name,
+        if (text.isNotEmpty) 'text': text,
+        if (args.isNotEmpty) 'args': args,
+        if (data != null) 'data': data,
+        if (error > 0) 'error': error,
+        if (hidden) 'hidden': true,
+        if (running) 'running': true,
+        if (ms > 0) 'ms': ms,
+      };
+}
+
 /// Structured plan step returned by the Dungeon Master planner.
 class GuildPlanStep {
   final int step;
   final String title;
   final String description;
 
+  /// Character type of the member responsible; empty when none is named.
+  final String owner;
+
+  /// Set once Work ran the step: what the member answered, which records it
+  /// read, how long it took and the changes it asked for.
+  final GuildStepStatus status;
+  final String result;
+  final List<String> tools;
+  final int ms;
+  final List<GuildStepProposal> proposals;
+  final List<GuildActivityEvent> events;
+
   const GuildPlanStep({
     required this.step,
     required this.title,
     this.description = '',
+    this.owner = '',
+    this.status = GuildStepStatus.queued,
+    this.result = '',
+    this.tools = const [],
+    this.ms = 0,
+    this.proposals = const [],
+    this.events = const [],
   });
 
   static GuildPlanStep? fromJson(Map<String, dynamic>? json) {
@@ -30,6 +161,19 @@ class GuildPlanStep {
       step: step,
       title: title,
       description: (json['description'] as String?)?.trim() ?? '',
+      owner: (json['owner'] as String?)?.trim().toLowerCase() ?? '',
+      status: GuildStepStatus.values.asNameMap()[json['status']] ??
+          GuildStepStatus.queued,
+      result: (json['result'] as String?)?.trim() ?? '',
+      tools: GuildSuggestionModel._stringList(json['tools']),
+      ms: (json['ms'] as num?)?.toInt() ?? 0,
+      proposals: [
+        for (final raw
+            in (json['proposals'] as List<dynamic>?) ?? const <dynamic>[])
+          if (raw is Map<String, dynamic>)
+            if (GuildStepProposal.fromJson(raw) case final p?) p,
+      ],
+      events: GuildActivityEvent.listFromJson(json['events']),
     );
   }
 
@@ -37,6 +181,14 @@ class GuildPlanStep {
         'step': step,
         'title': title,
         'description': description,
+        if (owner.isNotEmpty) 'owner': owner,
+        if (status != GuildStepStatus.queued) 'status': status.name,
+        if (result.isNotEmpty) 'result': result,
+        if (tools.isNotEmpty) 'tools': tools,
+        if (ms > 0) 'ms': ms,
+        if (proposals.isNotEmpty)
+          'proposals': [for (final p in proposals) p.toJson()],
+        if (events.isNotEmpty) 'events': [for (final e in events) e.toJson()],
       };
 }
 
@@ -171,6 +323,9 @@ class GuildSuggestionModel {
   /// from backends older than v3.221.
   final String source;
 
+  /// Position of the message that started Work; 0 before that.
+  final int workAt;
+
   const GuildSuggestionModel({
     this.reasoning = '',
     this.goal = '',
@@ -183,9 +338,14 @@ class GuildSuggestionModel {
     this.successCriteria = const [],
     this.confidencePerType = const {},
     this.source = '',
+    this.workAt = 0,
   });
 
   bool get hasTeam => team.isNotEmpty;
+
+  /// The first step Work has not finished; null when all are done.
+  GuildPlanStep? get nextStep =>
+      plan.where((s) => s.status != GuildStepStatus.done).firstOrNull;
 
   /// The team came from the keyword fallback, not from the AI.
   bool get isKeywordFallback => source == 'keyword';
@@ -214,6 +374,7 @@ class GuildSuggestionModel {
         successCriteria: successCriteria,
         confidencePerType: confidencePerType,
         source: source,
+        workAt: workAt,
       );
 
   static GuildSuggestionModel? fromJson(Map<String, dynamic>? json) {
@@ -282,6 +443,7 @@ class GuildSuggestionModel {
 
     return GuildSuggestionModel(
       source: (json['source'] as String?)?.trim() ?? '',
+      workAt: (json['work_at'] as num?)?.toInt() ?? 0,
       reasoning: (json['reasoning'] as String?)?.trim() ??
           (json['Reasoning'] as String?)?.trim() ??
           '',
@@ -317,6 +479,7 @@ class GuildSuggestionModel {
         'risks': risks,
         'success_criteria': successCriteria,
         'confidence_per_type': confidencePerType,
+        if (workAt > 0) 'work_at': workAt,
       };
 
   static List<String> _stringList(dynamic raw) => [

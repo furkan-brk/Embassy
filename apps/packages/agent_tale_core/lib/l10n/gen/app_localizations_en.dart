@@ -5307,12 +5307,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gmSearchPlaceholder => 'Search chats...';
 
   @override
-  String get gmChatMode => 'Chat';
-
-  @override
-  String get gmWorkMode => 'Work';
-
-  @override
   String get gmProjectNewTitle => 'New Project';
 
   @override
@@ -5356,15 +5350,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String gmActiveProjectBadge(String name) {
     return 'Project: $name';
   }
-
-  @override
-  String get gmModeChat => 'Chat';
-
-  @override
-  String get gmModeWork => 'Work';
-
-  @override
-  String get gmModeToggleTooltip => 'Switch between Chat and Work workspace';
 
   @override
   String get gmSidebarExpand => 'Expand sidebar';
@@ -5449,25 +5434,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gmWorkNoTeam =>
-      'No team proposal yet. Start a conversation in Chat mode to compose a team.';
+      'No team proposal yet. Start a conversation in Plan to compose a team.';
 
   @override
-  String get gmSwitchToChat => 'Go to Chat mode';
+  String get gmSwitchToPlan => 'Go to Plan';
 
   @override
   String get gmGoalCardTitle => 'CURRENT GOAL & PROBLEM';
 
   @override
-  String get gmPlanSection => 'Action Plan';
+  String get gmPlanSection => 'Action plan';
 
   @override
   String get gmOwnersSection => 'Owner Assignments';
 
   @override
-  String get gmRisksSection => 'Identified Risks';
+  String get gmRisksSection => 'Risks';
 
   @override
-  String get gmSuccessCriteriaSection => 'Success Criteria';
+  String get gmSuccessCriteriaSection => 'Success criteria';
 
   @override
   String get gmReflectionsTitle => 'Reflections';
@@ -5488,10 +5473,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gmRemoveFromProject => 'Remove from Project';
 
   @override
-  String get gmMentionAll => 'All Team Members';
-
-  @override
-  String get gmMentionReplan => 'Re-plan with Dungeon Master';
+  String get gmMentionAll => 'Whole team';
 
   @override
   String get gmRegenerateProposal => 'Regenerate Proposal';
@@ -5510,6 +5492,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gmNoProject => 'No Project';
+
+  @override
+  String get gmYou => 'You';
+
+  @override
+  String get gmCopy => 'Copy';
+
+  @override
+  String get gmSendTo => 'To:';
+
+  @override
+  String get gmTeamHeading => 'Team';
+
+  @override
+  String get gmChangePlan => 'Change the plan';
+
+  @override
+  String get gmChangePlanHint => 'What should change in the plan?';
 
   @override
   String get gmCopyMessage => 'Copy message';
@@ -5781,12 +5781,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get gmAssembledBy => 'Assembled by Dungeon Master';
-
-  @override
-  String get gmTeamFallbackName => 'Your team';
-
-  @override
   String get gmAccessCollection => 'In your collection';
 
   @override
@@ -5796,11 +5790,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gmAccessFree => 'Free';
-
-  @override
-  String gmRoleCount(String p0) {
-    return '$p0 roles';
-  }
 
   @override
   String gmTeamCount(Object p0) {
@@ -8461,32 +8450,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterTodayGreeting(String part, String name) {
-    String _temp0 = intl.Intl.selectLogic(part, {
-      'morning': 'Good morning',
-      'day': 'Good afternoon',
-      'evening': 'Good evening',
-      'other': 'Hello',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      part,
+      {
+        'morning': 'Good morning',
+        'day': 'Good afternoon',
+        'evening': 'Good evening',
+        'other': 'Hello',
+      },
+    );
     return '$_temp0, $name';
   }
 
   @override
   String finterTodayGreetingAnon(String part) {
-    String _temp0 = intl.Intl.selectLogic(part, {
-      'morning': 'Good morning',
-      'day': 'Good afternoon',
-      'evening': 'Good evening',
-      'other': 'Hello',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      part,
+      {
+        'morning': 'Good morning',
+        'day': 'Good afternoon',
+        'evening': 'Good evening',
+        'other': 'Hello',
+      },
+    );
     return '$_temp0';
   }
 
   @override
   String finterTodayLedeReceipts(
-    String receipts,
-    int decisions,
-    String decisionsWord,
-  ) {
+      String receipts, int decisions, String decisionsWord) {
     String _temp0 = intl.Intl.pluralLogic(
       decisions,
       locale: localeName,
@@ -8509,18 +8501,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterTodayCountWord(String count) {
-    String _temp0 = intl.Intl.selectLogic(count, {
-      '1': 'one',
-      '2': 'two',
-      '3': 'three',
-      '4': 'four',
-      '5': 'five',
-      '6': 'six',
-      '7': 'seven',
-      '8': 'eight',
-      '9': 'nine',
-      'other': '$count',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      count,
+      {
+        '1': 'one',
+        '2': 'two',
+        '3': 'three',
+        '4': 'four',
+        '5': 'five',
+        '6': 'six',
+        '7': 'seven',
+        '8': 'eight',
+        '9': 'nine',
+        'other': '$count',
+      },
+    );
     return '$_temp0';
   }
 
@@ -8611,11 +8606,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterCustomersRowAria(
-    String alias,
-    String segment,
-    int visits,
-    String last,
-  ) {
+      String alias, String segment, int visits, String last) {
     String _temp0 = intl.Intl.pluralLogic(
       visits,
       locale: localeName,
@@ -8826,11 +8817,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterSalesSpanCross(
-    int from,
-    String fromMonth,
-    int to,
-    String toMonth,
-  ) {
+      int from, String fromMonth, int to, String toMonth) {
     return '$fromMonth $from – $toMonth $to';
   }
 
@@ -9196,29 +9183,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterFamily(String family) {
-    String _temp0 = intl.Intl.selectLogic(family, {
-      'win_back': 'Win back',
-      'second_visit': 'Second visit',
-      'vip_thanks': 'Thank-you',
-      'quiet_hour': 'Quiet hour',
-      'second_item': 'Second item',
-      'slow_product': 'Slow product',
-      'bundle': 'Bundle',
-      'habit_shift': 'Habit shift',
-      'early_leave': 'Early leave',
-      'order_cut': 'Order cut',
-      'other': 'Campaign',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      family,
+      {
+        'win_back': 'Win back',
+        'second_visit': 'Second visit',
+        'vip_thanks': 'Thank-you',
+        'quiet_hour': 'Quiet hour',
+        'second_item': 'Second item',
+        'slow_product': 'Slow product',
+        'bundle': 'Bundle',
+        'habit_shift': 'Habit shift',
+        'early_leave': 'Early leave',
+        'order_cut': 'Order cut',
+        'other': 'Campaign',
+      },
+    );
     return '$_temp0';
   }
 
   @override
   String finterChannel(String channel) {
-    String _temp0 = intl.Intl.selectLogic(channel, {
-      'sms': 'SMS',
-      'wa': 'WhatsApp',
-      'other': 'At the till',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      channel,
+      {
+        'sms': 'SMS',
+        'wa': 'WhatsApp',
+        'other': 'At the till',
+      },
+    );
     return '$_temp0';
   }
 
@@ -9312,11 +9305,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterCampaignsLift(
-    String points,
-    String low,
-    String high,
-    String extra,
-  ) {
+      String points, String low, String high, String extra) {
     return '$points points more than the control group (range $low to $high); extra revenue $extra.';
   }
 
@@ -9435,22 +9424,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterConsentPurpose(String purpose) {
-    String _temp0 = intl.Intl.selectLogic(purpose, {
-      'profiling': 'Profile and offers',
-      'marketing_sms': 'SMS messages',
-      'marketing_wa': 'WhatsApp messages',
-      'other': '$purpose',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      purpose,
+      {
+        'profiling': 'Profile and offers',
+        'marketing_sms': 'SMS messages',
+        'marketing_wa': 'WhatsApp messages',
+        'other': '$purpose',
+      },
+    );
     return '$_temp0';
   }
 
   @override
   String finterConsentState(String state) {
-    String _temp0 = intl.Intl.selectLogic(state, {
-      'granted': 'Given',
-      'withdrawn': 'Withdrawn',
-      'other': 'None',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      state,
+      {
+        'granted': 'Given',
+        'withdrawn': 'Withdrawn',
+        'other': 'None',
+      },
+    );
     return '$_temp0';
   }
 
@@ -9462,13 +9457,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterActivityKind(String kind) {
-    String _temp0 = intl.Intl.selectLogic(kind, {
-      'note': 'Note',
-      'campaign': 'Campaign',
-      'coupon_used': 'Coupon used',
-      'consent': 'Consent',
-      'other': '$kind',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      kind,
+      {
+        'note': 'Note',
+        'campaign': 'Campaign',
+        'coupon_used': 'Coupon used',
+        'consent': 'Consent',
+        'other': '$kind',
+      },
+    );
     return '$_temp0';
   }
 
@@ -10905,9 +10903,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String embassyToolSizeKb(double size) {
     final intl.NumberFormat sizeNumberFormat =
         intl.NumberFormat.decimalPatternDigits(
-      locale: localeName,
-      decimalDigits: 1,
-    );
+            locale: localeName, decimalDigits: 1);
     final String sizeString = sizeNumberFormat.format(size);
 
     return '$sizeString KB';
@@ -12011,11 +12007,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String embassyAppContentMeta(
-    String format,
-    int bytes,
-    int page,
-    int totalPages,
-  ) {
+      String format, int bytes, int page, int totalPages) {
     return '$format · $bytes B · page $page / $totalPages';
   }
 
@@ -12024,11 +12016,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String embassyAppCoverageSummary(
-    String name,
-    int version,
-    int covered,
-    int expected,
-  ) {
+      String name, int version, int covered, int expected) {
     return '$name v$version · $covered / $expected fields covered';
   }
 
@@ -12195,11 +12183,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String embassyOutboxSummary(
-    int pending,
-    int delivering,
-    int delivered,
-    int dead,
-  ) {
+      int pending, int delivering, int delivered, int dead) {
     return 'Pending $pending · Delivering $delivering · Delivered $delivered · Dead $dead';
   }
 
@@ -12481,10 +12465,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String embassyAuditChainMismatch(
-    String chainHead,
-    int idx,
-    String anchorHead,
-  ) {
+      String chainHead, int idx, String anchorHead) {
     return 'The local log does not match the on-chain record (on chain: $chainHead, local #$idx: $anchorHead).';
   }
 
@@ -15321,8 +15302,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String embassyTopologyCanvasActiveAgreementCountAgreements(
-    num activeAgreementCount,
-  ) {
+      num activeAgreementCount) {
     String _temp0 = intl.Intl.pluralLogic(
       activeAgreementCount,
       locale: localeName,
@@ -15388,8 +15368,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String embassyTopologyCanvasActiveAgreementCountAgr(
-    Object activeAgreementCount,
-  ) {
+      Object activeAgreementCount) {
     return '$activeAgreementCount agr.';
   }
 
@@ -16830,11 +16809,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String embassyExternalPrivacy(String client) {
-    String _temp0 = intl.Intl.selectLogic(client, {
-      'codex': 'What Codex reads goes to OpenAI’s servers.',
-      'desktop': 'What Claude Desktop reads goes to Claude’s servers.',
-      'other': 'What Claude Code reads goes to Claude’s servers.',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      client,
+      {
+        'codex': 'What Codex reads goes to OpenAI’s servers.',
+        'desktop': 'What Claude Desktop reads goes to Claude’s servers.',
+        'other': 'What Claude Code reads goes to Claude’s servers.',
+      },
+    );
     return '$_temp0 Signing costs nothing. Access stays open for up to 8 hours and you can revoke it at any time.';
   }
 
@@ -17010,4 +16992,167 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get embassyExternalReviewClosed =>
       'This request is closed. Ask for a new one in the chat.';
+
+  @override
+  String get gmPlanMode => 'Plan';
+
+  @override
+  String get gmWorkMode => 'Work';
+
+  @override
+  String get gmStartWork => 'Start in Work';
+
+  @override
+  String get gmStop => 'Stop';
+
+  @override
+  String get gmStepDone => 'Done';
+
+  @override
+  String get gmStepRunning => 'Running';
+
+  @override
+  String get gmStepWaiting => 'Needs your approval';
+
+  @override
+  String get gmStepFailed => 'Failed';
+
+  @override
+  String get gmStepQueued => 'Up next';
+
+  @override
+  String gmStepTools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tools',
+      one: '1 tool',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String gmStepSeconds(int seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String gmWorkProgress(int step) {
+    return 'Step $step';
+  }
+
+  @override
+  String get embassyWorkStart => 'Start the plan';
+
+  @override
+  String get embassyWorkRunning =>
+      'The team is working on the plan. Nothing changes without your approval.';
+
+  @override
+  String embassyWorkWaiting(int step) {
+    return 'Step $step needs your approval before the team goes on.';
+  }
+
+  @override
+  String get embassyWorkDone => 'Plan finished';
+
+  @override
+  String embassyWorkStopped(int step) {
+    return 'The work stopped at step $step. Finished steps are saved, so the team can go on from there.';
+  }
+
+  @override
+  String get embassyWorkContinue => 'Continue';
+
+  @override
+  String get embassyWorkRetry => 'Try this step again';
+
+  @override
+  String get embassyWorkBackToPlan => 'Back to the plan';
+
+  @override
+  String get embassyWorkStepRunning =>
+      'The node\'s own model is working on this step. This can take a few minutes.';
+
+  @override
+  String get embassyWorkApplied => 'You approved this change.';
+
+  @override
+  String get embassyWorkRejected => 'You rejected this change.';
+
+  @override
+  String embassyWorkRead(String items) {
+    return 'Read: $items';
+  }
+
+  @override
+  String get embassyWorkStopFirst => 'Stop the work to write a message';
+
+  @override
+  String get embassyWorkAsk => 'Ask the team something';
+
+  @override
+  String get embassyEventDungeonMasterStep => 'Dungeon Master ran a plan step';
+
+  @override
+  String get embassyEventDungeonMasterDecision =>
+      'A change Dungeon Master proposed was decided';
+
+  @override
+  String embassyActivityAgents(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count agents',
+      one: '1 agent',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String embassyActivityAgent(String name) {
+    return '$name was called';
+  }
+
+  @override
+  String get embassyActivityThinking => 'Thinking';
+
+  @override
+  String get embassyActivityThought => 'Thought';
+
+  @override
+  String embassyActivityReading(String name) {
+    return 'Reading: $name';
+  }
+
+  @override
+  String embassyActivityRead(String name) {
+    return 'Read: $name';
+  }
+
+  @override
+  String embassyActivityReadFailed(String name) {
+    return 'Could not read: $name';
+  }
+
+  @override
+  String embassyActivityApproval(String name) {
+    return 'Asked for approval: $name';
+  }
+
+  @override
+  String get embassyActivityHidden =>
+      'Not shown because it may contain a secret.';
+
+  @override
+  String get embassyActivityNothing => 'There was no record.';
+
+  @override
+  String get embassyActivityTitle => 'What the team did';
+
+  @override
+  String get gmStepResult => 'Result';
+
+  @override
+  String get embassyWorkUnchanged => 'This step changed nothing on the node.';
 }

@@ -1,28 +1,53 @@
 // Dungeon Master on the node: the platform's full-screen conversation, answered
-// by the node's own model. The team is made of roles, not store agents, and
-// nothing here starts work on the node.
+// by the node's own model. The team is made of roles, not store agents. Plan
+// only talks; Work runs the plan one step at a time, and a change on the node
+// happens only after the user approves it.
+import 'dart:async';
+
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_core/dungeon_master/dungeon_master_parts.dart';
 import 'package:agent_tale_core/dungeon_master/guild_session_exporter.dart';
 import 'package:agent_tale_core/dungeon_master/guild_session_model.dart';
 import 'package:agent_tale_core/dungeon_master/guild_suggestion_model.dart';
+import 'package:agent_tale_forge/agent_tale_forge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../model/node/node_models.dart';
+import '../../../../service/node/node_api.dart';
 import '../../../../service/node/node_api_dungeon_master.dart';
 import '../../../../service/node/node_session.dart';
 import '../../../widget/node/common/embassy_error_note.dart';
 import '../../../widget/node/common/node_feedback.dart';
 import '../../../widget/node/common/node_names.dart';
+import '../../../widget/node/dungeon_master/node_activity.dart';
+import '../../../widget/node/dungeon_master/node_chat_actions.dart';
+import '../../../widget/node/dungeon_master/node_chat_editor.dart';
 import '../../../widget/node/dungeon_master/node_guild_dialogs.dart';
+import '../../../widget/node/dungeon_master/node_work_message.dart';
 import '../../../widget/node/shell/node_scope.dart';
 
 /// Longest message the node accepts.
 const _messageMax = 2000;
 
-/// [GmMentionBar]'s value for "every member".
+/// The composer's target for "every member".
 const _wholeTeam = 0;
+
+/// A node's members are roles, so each type has one fixed character.
+Widget _portrait(
+  BuildContext context, {
+  required int agentId,
+  required String type,
+  required Size size,
+  required GmPortraitCrop crop,
+  required Widget fallback,
+}) =>
+    ForgeRolePortrait(
+      type: type,
+      size: size,
+      bust: crop == GmPortraitCrop.bust,
+      fallback: fallback,
+    );
 
 class NodeDungeonMasterScreen extends StatefulWidget {
   const NodeDungeonMasterScreen({super.key});
@@ -42,7 +67,7 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
   bool _hasModel = true;
   bool _loaded = false;
   bool _collapsed = false;
-  GmWorkspaceMode _mode = GmWorkspaceMode.chat;
+  GmWorkspaceMode _mode = GmWorkspaceMode.plan;
   int? _projectId;
 
   GuildSessionDetail? _open;
@@ -58,6 +83,22 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
   /// answers one turn per wallet at a time.
   ({String text, int view})? _pending;
 
+  /// The run in progress; completing it drops the step being worked on.
+  Completer<void>? _run;
+  NodeError? _workError;
+
+  /// What the turn or step being answered did so far, by event id.
+  final _live = <int, GuildActivityEvent>{};
+
+  /// A change is being applied or its decision stored.
+  bool _deciding = false;
+
+  /// Edited fields, and the answer of changes the node already made but whose
+  /// decision is not stored yet, so a retry never applies one twice.
+  final _edits = <(int, int), Map<String, dynamic>>{};
+  final _applied = <(int, int), String>{};
+
+  bool get _busy => _pending != null || _run != null || _deciding;
   NodeSession get _session => _owner!.$1;
   List<SuggestedMember> get _team => _open?.suggestion?.team ?? const [];
   DungeonMasterProject? get _project {
@@ -85,6 +126,7 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
 
   @override
   void dispose() {
+    _endRun();
     _input.dispose();
     _focus.dispose();
     _scroll.dispose();
@@ -92,6 +134,12 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
   }
 
   void _show(GuildSessionDetail? detail) {
+    _endRun();
+    _workError = null;
+    _deciding = false;
+    _edits.clear();
+    _applied.clear();
+    _live.clear();
     _view++;
     _open = detail;
     _clarify = null;
@@ -142,25 +190,35 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
   Future<void> _openSession(int id) async {
     if (_open?.id == id) return;
     final view = ++_view;
+    setState(() {
+      _endRun();
+      _deciding = false;
+    });
     final res = await _session.api.guildSession(id);
     if (!mounted || view != _view) return;
     final detail = res.data;
     if (detail == null) return showEmbassyError(context, res.error!);
-    setState(() => _show(detail));
+    setState(() {
+      _show(detail);
+      // A plan under way is answered in Work, where a message cannot replace
+      // it by accident.
+      final started = (detail.suggestion?.workAt ?? 0) > 0;
+      _mode = started ? GmWorkspaceMode.work : GmWorkspaceMode.plan;
+    });
     _toEnd();
   }
 
   void _new() {
     setState(() {
       _show(null);
-      _mode = GmWorkspaceMode.chat;
+      _mode = GmWorkspaceMode.plan;
     });
     _input.clear();
   }
 
   Future<void> _send([String? text]) async {
     final message = (text ?? _input.text).trim();
-    if (message.isEmpty || _pending != null || !_hasModel) return;
+    if (message.isEmpty || _busy || !_hasModel) return;
     if (message.characters.length > _messageMax) {
       AppSnackBar.error(
         context,
@@ -178,6 +236,7 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
     };
     if (text == null) _input.clear();
     setState(() {
+      _live.clear();
       _pending = (text: message, view: view);
       _clarify = null;
     });
@@ -187,12 +246,22 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
       sessionId: _open?.id,
       projectId: _projectId,
       target: target,
+      work: _mode == GmWorkspaceMode.work && _open != null,
+      onEvent: (e) {
+        if (mounted && owner == _owner && view == _view) _onEvent(e);
+      },
     );
     if (!mounted || owner != _owner) return;
     setState(() {
       _pending = null;
       if (view != _view) return;
       if (res.data case final turn?) {
+        // A new plan starts over; edits belong to the old one.
+        if (turn.session.suggestion?.workAt == 0) {
+          _workError = null;
+          _edits.clear();
+          _applied.clear();
+        }
         _open = turn.session;
         _clarify = turn.clarify;
       } else {
@@ -205,22 +274,171 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
     await _reload();
   }
 
-  void _talkToTeam() {
+  /// The next message goes to Dungeon Master, who changes the plan with it.
+  void _changePlan() {
     setState(() {
-      _mode = GmWorkspaceMode.chat;
-      _target = _wholeTeam;
+      _mode = GmWorkspaceMode.plan;
+      _target = null;
     });
     _focus.requestFocus();
   }
 
   void _regenerate() {
     setState(() {
-      _mode = GmWorkspaceMode.chat;
+      _mode = GmWorkspaceMode.plan;
       _target = null;
     });
     _send(
       context.l10n.embassyDungeonMasterRegenerate,
     );
+  }
+
+  // ── Work ────────────────────────────────────────────────────────────────
+
+  void _endRun() {
+    if (_run case final run? when !run.isCompleted) run.complete();
+    _run = null;
+  }
+
+  /// Runs the remaining steps one request at a time, until one needs an
+  /// approval, fails or the user stops. The node stores every finished step.
+  Future<void> _work() async {
+    if (_open == null || _busy || !_hasModel) return;
+    final owner = _owner;
+    final view = _view;
+    final run = Completer<void>();
+    final start = context.l10n.embassyWorkStart;
+    setState(() {
+      _mode = GmWorkspaceMode.work;
+      _target = null;
+      _clarify = null;
+      _workError = null;
+      _run = run;
+    });
+    _toEnd();
+    NodeError? error;
+    while (true) {
+      final open = _open!;
+      final next = open.suggestion?.nextStep;
+      if (next == null || next.status == GuildStepStatus.waiting) break;
+      setState(_live.clear);
+      final res = await _session.api.runGuildStep(
+        sessionId: open.id,
+        step: next.step,
+        message: open.suggestion!.workAt == 0 ? start : '',
+        abort: run.future,
+        onEvent: (e) {
+          if (mounted && owner == _owner && view == _view && _run == run) {
+            _onEvent(e);
+          }
+        },
+      );
+      if (!mounted || owner != _owner || view != _view || _run != run) return;
+      if (!res.ok) {
+        error = res.error;
+        break;
+      }
+      setState(() => _open = res.data);
+      _toEnd();
+    }
+    setState(() {
+      _run = null;
+      _workError = error;
+    });
+    _toEnd();
+    await _reload();
+  }
+
+  Future<void> _stop() async {
+    setState(_endRun);
+    // The step may have been stored just before the connection dropped.
+    if (_open case final open?) await _refreshOpen(open.id);
+  }
+
+  Map<String, dynamic> _argsOf(GuildPlanStep s, int i) =>
+      _edits[(s.step, i)] ?? s.proposals[i].args;
+
+  /// Applies an approved change through the node's normal routes, stores the
+  /// decision and lets the team go on.
+  Future<void> _decide(
+    GuildPlanStep s,
+    int i, {
+    required bool approve,
+  }) async {
+    if (_busy) return;
+    final scope = NodeScope.of(context);
+    final owner = _owner;
+    final view = _view;
+    final key = (s.step, i);
+    final args = _argsOf(s, i);
+    setState(() => _deciding = true);
+    bool gone() => !mounted || owner != _owner || view != _view;
+    NodeError? error;
+    try {
+      if (approve && !_applied.containsKey(key)) {
+        _applied[key] = await executeNodeAction(
+          context,
+          NodeChatAction(s.proposals[i].name, args),
+        );
+        if (gone()) return;
+        scope.events.refreshViews();
+      }
+      // A change the node already made cannot be rejected any more.
+      final applied = _applied.containsKey(key);
+      final res = await _session.api.decideGuildStep(
+        sessionId: _open!.id,
+        step: s.step,
+        index: i,
+        applied: applied,
+        note: _applied[key] ?? '',
+        args: _edits[key],
+      );
+      if (gone()) return;
+      error = res.error;
+      if (res.data case final session?) {
+        _open = session;
+        _edits.remove(key);
+        _applied.remove(key);
+      }
+    } catch (e) {
+      if (gone()) return;
+      error = e is NodeError
+          ? e
+          : const NodeError(status: 400, code: 'BAD_REQUEST');
+    }
+    if (!mounted) return;
+    setState(() => _deciding = false);
+    if (error != null) return showEmbassyError(context, error);
+    final next = _open!.suggestion?.nextStep;
+    if (next != null && next.status != GuildStepStatus.waiting) await _work();
+  }
+
+  Future<void> _editChange(GuildPlanStep s, int i) async {
+    if (_busy) return;
+    final view = _view;
+    setState(() => _deciding = true);
+    final res = await _session.api.send<Map<String, dynamic>>(
+      'POST',
+      '/api/v1/assistant/chat',
+      body: const {'catalog': true},
+      parse: NodeApi.map,
+    );
+    if (!mounted || view != _view) return;
+    setState(() => _deciding = false);
+    if (!res.ok) return showEmbassyError(context, res.error!);
+    final edited = await editChatStep(
+      context,
+      NodeApi.map(res.data?['catalog']),
+      step: NodeChatAction(s.proposals[i].name, _argsOf(s, i)),
+    );
+    if (!mounted || view != _view || edited == null) return;
+    setState(() => _edits[(s.step, i)] = edited.args);
+  }
+
+  /// Keeps the newest line in view, unless the user scrolled up to read.
+  void _onEvent(GuildActivityEvent e) {
+    setState(() => _live[e.id] = e);
+    if (_scroll.hasClients && _scroll.position.extentAfter < 160) _toEnd();
   }
 
   void _toEnd() => WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -366,8 +584,8 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
         ),
       );
 
-  /// Goals to plan, picked by this node's side of its agreements. Dungeon
-  /// Master only advises here, so none of them asks it to run something.
+  /// Goals to plan, picked by this node's side of its agreements. A
+  /// conversation starts in Plan, so none of them asks to run something.
   List<String> _starters(BuildContext context) {
     final names = NodeNames.of(context);
     final requester = [
@@ -403,8 +621,17 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
       };
 
   /// Keeps the reason in view once the snackbar is gone.
-  String? _inputHint(BuildContext context) =>
-      _hasModel ? null : context.l10n.embassyDungeonMasterThisNodeHasNoModel;
+  String? _inputHint(BuildContext context) => !_hasModel
+      ? context.l10n.embassyDungeonMasterThisNodeHasNoModel
+      : _run != null
+          ? context.l10n.embassyWorkStopFirst
+          : _team.isEmpty
+              ? null
+              : _mode == GmWorkspaceMode.work
+                  ? context.l10n.embassyWorkAsk
+                  : _target == null
+                      ? context.l10n.gmChangePlanHint
+                      : null;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -412,7 +639,6 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
           final narrow = AppBreakpoints.isNarrow(box.maxWidth);
           final open = _open;
           final waiting = _pending != null && _pending!.view == _view;
-          final suggestion = open?.suggestion;
           final main = Column(
             children: [
               GmTitleBar(
@@ -435,26 +661,18 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
                 onExportMarkdown: open == null ? null : _export,
               ),
               Expanded(
-                child: _mode == GmWorkspaceMode.work
+                child: _mode == GmWorkspaceMode.work &&
+                        !waiting &&
+                        (open?.suggestion?.plan ?? const []).isEmpty
                     ? GmWorkView(
                         project: _project,
                         onEditProject: _project == null
                             ? null
                             : () => _editProject(_project),
                         goal: open?.problem ?? '',
-                        team: _team,
-                        teamName: suggestion?.suggestedName ?? '',
-                        teamSeed: 'gm-${open?.id}',
-                        plan: suggestion?.plan,
-                        risks: suggestion?.risks,
-                        successCriteria: suggestion?.successCriteria,
-                        planSummary: suggestion?.reasoning,
-                        onTalkToTeam: _hasModel ? _talkToTeam : null,
-                        onRegenerate: _hasModel ? _regenerate : null,
-                        onStartOver: _new,
-                        busy: _pending != null,
-                        onSwitchToChat: () =>
-                            setState(() => _mode = GmWorkspaceMode.chat),
+                        team: const [],
+                        onSwitchToPlan: () =>
+                            setState(() => _mode = GmWorkspaceMode.plan),
                       )
                     : open == null && !waiting
                         ? GmEmptyChatPrompt(
@@ -471,23 +689,45 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
               ),
             ],
           );
-          return ColoredBox(
-            color: context.colors.bg,
-            child:
-                narrow ? main : Row(children: [_rail(), Expanded(child: main)]),
+          return GmPortraits(
+            builder: _portrait,
+            child: ColoredBox(
+              color: context.colors.bg,
+              child: narrow
+                  ? main
+                  : Row(children: [_rail(), Expanded(child: main)]),
+            ),
           );
         },
       );
 
   Widget _chat(BuildContext context, bool waiting) {
     final messages = _open?.messages ?? const <GuildSessionMessage>[];
-    // The team sits under Dungeon Master's newest answer.
-    final teamAt = _team.isEmpty
-        ? -1
-        : messages.lastIndexWhere(
-            (m) => m.role != 'user' && m.agentTitle.isEmpty,
-          );
     final suggestion = _open?.suggestion;
+    bool byMaster(GuildSessionMessage m) =>
+        m.role != 'user' && m.agentTitle.isEmpty;
+    // The team sits under the answer that proposed it.
+    var teamAt = -1;
+    if (_team.isNotEmpty) {
+      teamAt = messages.lastIndexWhere(
+        (m) => byMaster(m) && m.content.trim() == suggestion?.reasoning,
+      );
+      if (teamAt < 0) teamAt = messages.lastIndexWhere(byMaster);
+    }
+    final workAt = suggestion?.workAt ?? 0;
+    final work = suggestion == null || suggestion.plan.isEmpty
+        ? null
+        : NodeWorkMessage(
+            suggestion: suggestion,
+            running: _run != null,
+            error: _workError,
+            live: _live.values.toList(),
+            argsOf: _argsOf,
+            onContinue: _busy || !_hasModel ? null : _work,
+            onBackToPlan: _changePlan,
+            onDecide: _busy ? null : _decide,
+            onEdit: _busy ? null : _editChange,
+          );
     final notice = _notice();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -497,11 +737,11 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
             builder: (context, box) => ListView(
               controller: _scroll,
               padding: EdgeInsets.symmetric(
-                horizontal: AppSpacing.screenH(box.maxWidth),
+                horizontal: gmChatPadding(box.maxWidth),
                 vertical: AppSpacing.x32,
               ),
               children: [
-                for (final (i, m) in messages.indexed)
+                for (final (i, m) in messages.indexed) ...[
                   if (m.role == 'user')
                     GmUserMessage(text: m.content)
                   else
@@ -511,6 +751,11 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
                       characterType: m.agentTitle.isEmpty
                           ? null
                           : m.agentTitle.toLowerCase(),
+                      role: _team
+                              .where((x) => x.title == m.agentTitle)
+                              .firstOrNull
+                              ?.role ??
+                          '',
                       child: _clarify != null && i == messages.length - 1
                           ? GmClarifyQuestion(
                               question: _clarify!.question,
@@ -523,30 +768,53 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
                           : Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
+                                if (m.events.isNotEmpty)
+                                  NodeActivitySummary(m.events),
                                 GmMarkdownBody(data: m.content),
                                 if (i == teamAt) ...[
-                                  const Gap(AppSpacing.x16),
-                                  GmGuildBlock(
+                                  const Gap(AppSpacing.x20),
+                                  GmProposal(
                                     name: suggestion?.suggestedName ?? '',
-                                    goal: suggestion?.goal ?? '',
-                                    seed: 'gm-${_open?.id}',
                                     team: _team,
-                                    onTalkToTeam:
-                                        _hasModel ? _talkToTeam : null,
+                                    plan: suggestion?.plan ?? const [],
+                                    risks: suggestion?.risks ?? const [],
+                                    successCriteria:
+                                        suggestion?.successCriteria ?? const [],
+                                    onStartWork: _hasModel &&
+                                            workAt == 0 &&
+                                            (suggestion?.plan ?? const [])
+                                                .isNotEmpty
+                                        ? _work
+                                        : null,
+                                    onChangePlan:
+                                        _hasModel ? _changePlan : null,
                                     onRegenerate:
                                         _hasModel ? _regenerate : null,
-                                    busy: _pending != null,
+                                    busy: _busy,
                                   ),
                                 ],
                               ],
                             ),
                     ),
+                  if (work != null && workAt > 0 && i == workAt) work,
+                ],
+                // The first step is not stored yet.
+                if (work != null &&
+                    workAt == 0 &&
+                    (_run != null || _workError != null)) ...[
+                  GmUserMessage(text: context.l10n.embassyWorkStart),
+                  work,
+                ],
                 if (waiting) ...[
                   GmUserMessage(text: _pending!.text),
                   GmAiMessage(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        if (_live.isNotEmpty) ...[
+                          NodeActivity(_live.values.toList()),
+                          const Gap(AppSpacing.x12),
+                        ],
                         const TypingDots(),
                         const Gap(AppSpacing.x8),
                         Text(
@@ -569,17 +837,16 @@ class _NodeDungeonMasterScreenState extends State<NodeDungeonMasterScreen> {
             ),
             child: Align(alignment: Alignment.centerLeft, child: notice),
           ),
-        if (_team.isNotEmpty && _hasModel)
-          GmMentionBar(
-            team: _team,
-            selectedTarget: _target,
-            onSelectTarget: (t) => setState(() => _target = t),
-          ),
         GmChatComposer(
           controller: _input,
           focusNode: _focus,
           onSend: _send,
-          enabled: _hasModel && _pending == null,
+          enabled: _hasModel && !_busy,
+          onStop: _run == null ? null : _stop,
+          status: switch (suggestion?.nextStep) {
+            final next? => context.l10n.gmWorkProgress(next.step),
+            _ => '',
+          },
           hint: _inputHint(context),
           team: _hasModel ? _team : const [],
           selectedTarget: _target,

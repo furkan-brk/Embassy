@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../../model/node/node_models.dart';
+import 'sse_parser.dart';
 
 /// The platform sends wallet challenges and the node's own bearer token to
 /// this origin. Never infer it from the host page, a query or a deep link.
@@ -81,7 +82,10 @@ class NodeApi {
           'Authorization': 'Bearer $token',
       };
 
-  /// One request; never throws. [parse] maps the 2xx JSON body.
+  /// One request; never throws. [parse] maps the 2xx JSON body; completing
+  /// [abort] drops the connection, which also ends the work on the node.
+  /// With [onEvent] the node may report its work while it runs; the answer is
+  /// the same either way.
   Future<NodeResult<T>> send<T>(
     String method,
     String path, {
@@ -89,13 +93,24 @@ class NodeApi {
     Map<String, String>? query,
     T Function(Object? json)? parse,
     Duration? timeout,
+    Future<void>? abort,
+    void Function(Map<String, dynamic> event)? onEvent,
   }) async {
-    final req = http.Request(method, uri(path, query))
-      ..headers.addAll(headers(json: body != null));
+    final req = http.AbortableRequest(
+      method,
+      uri(path, query),
+      abortTrigger: abort,
+    )..headers.addAll(headers(json: body != null));
     if (body != null) req.body = jsonEncode(body);
+    if (onEvent != null) req.headers['Accept'] = 'text/event-stream';
     try {
       final streamed = await _http.send(req).timeout(timeout ?? this.timeout);
-      final res = await http.Response.fromStream(streamed);
+      final live = onEvent != null &&
+          (streamed.headers['content-type'] ?? '')
+              .startsWith('text/event-stream');
+      final res = live
+          ? await _readEvents(streamed, onEvent)
+          : await http.Response.fromStream(streamed);
       Object? json;
       if (res.body.isNotEmpty) {
         try {
@@ -140,6 +155,36 @@ class NodeApi {
     } catch (_) {
       return const NodeResult.fail(NodeError(status: 0));
     }
+  }
+
+  /// The node writes at least a comment every 15 s while it works.
+  static const _silence = Duration(seconds: 45);
+
+  /// Hands each `activity` event to [onEvent] and returns the last event,
+  /// `result`, as the plain response it stands for.
+  static Future<http.Response> _readEvents(
+    http.StreamedResponse res,
+    void Function(Map<String, dynamic>) onEvent,
+  ) async {
+    final parser = SseParser();
+    await for (final text
+        in res.stream.timeout(_silence).transform(utf8.decoder)) {
+      for (final frame in parser.add(text)) {
+        final data = map(jsonDecode(frame.data));
+        if (frame.event == 'activity') onEvent(data);
+        if (frame.event == 'result') {
+          return http.Response.bytes(
+            utf8.encode(jsonEncode(data['body'])),
+            (data['status'] as num).toInt(),
+            headers: {
+              ...res.headers,
+              'content-type': 'application/json; charset=utf-8',
+            },
+          );
+        }
+      }
+    }
+    throw const FormatException('stream ended early');
   }
 
   static Map<String, dynamic> map(Object? j) =>
