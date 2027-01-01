@@ -23,6 +23,8 @@ service:
   - EMBASSY_TLS_CERT=/certs/node-b.pem
   - EMBASSY_TLS_KEY=/certs/node-b-key.pem
   - EMBASSY_LISTEN_API=:8443
+  # Lets Codex and Claude on this host pair with the node. Off unless set.
+  - EMBASSY_EXTERNAL_MCP=${EMBASSY_B_EXTERNAL_MCP:-false}
   - EMBASSY_CORS_ORIGINS=${EMBASSY_CORS_ORIGINS:-}
   - EMBASSY_NODE_ADDR=${EMBASSY_B_NODE_ADDR:-}
   - EMBASSY_JWT_SECRET=${EMBASSY_B_JWT_SECRET:-}

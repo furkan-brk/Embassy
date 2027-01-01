@@ -52,3 +52,13 @@ Hardhat zinciri bellektedir. Zincir konteynerini yeniden başlatırsanız mevcut
 ## Sunucu
 
 `EMBASSY_EXTERNAL_MCP=true` yalnızca özel TLS dinleyicisinde `POST /external/mcp` adresini açar. Bu anahtar varsayılan olarak kapalıdır. Yerel portlar yalnızca loopback üzerinden yayınlanır. Sunucu PostgreSQL, TLS, panel ve migration 0017 gerektirir. Panelin cüzdan doğrulamalı işlemleri `POST /api/v1/external-mcp` üzerinden yürür. Dış istemciye panel JWT’si, yönetim anahtarı veya cüzdan imzası verilmez.
+
+## Canlı Node B’ye bağlanma
+
+Node B bu bilgisayarda çalışır. Test düğümü yerine ona bağlanmak için:
+
+1. Node B’nin ayar dosyasına `EMBASSY_B_EXTERNAL_MCP=true` yazın ve yalnız `embassy-node-b` konteynerini yeniden oluşturun. Kasa kilitlenir, panelden yeniden açın.
+2. `go build -trimpath -o build/mcp-node-b/embassy-mcp.exe ./services/mcpbase-service/cmd/embassy-mcp` ile köprüyü derleyin. Program ve Node B’nin `ca.pem` dosyasını LocalAppData altındaki Embassy/MCP dizinine kopyalayın.
+3. Claude Code kaydını bu programa yönlendirin: `--client claude-code --node https://localhost:8090 --panel https://node-b.agenttale.com.tr --ca <Node B ca.pem>`.
+
+`--node` yalnız yerel adres kabul eder. `--panel` yerel adres veya HTTPS adresi alır, yalnız inceleme bağlantılarında kullanılır. `/external/mcp` internetten açılmaz. `local.ps1` komutunu `-SkipInstall` olmadan çalıştırmak `embassy` kaydını yeniden test düğümüne çevirir.

@@ -40,13 +40,23 @@ func local(raw string) bool {
 	u, err := url.Parse(raw)
 	return err == nil && u.User == nil && (u.Scheme == "https" || u.Scheme == "http") && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1") && raw == u.Scheme+"://"+u.Host
 }
+
+// panelOrigin accepts the local dashboard or a public one over HTTPS. The
+// bridge never calls it: it only prefixes the review links shown to the user.
+func panelOrigin(raw string) bool {
+	if local(raw) {
+		return true
+	}
+	u, err := url.Parse(raw)
+	return err == nil && u.Scheme == "https" && u.User == nil && u.Hostname() != "" && raw == "https://"+u.Host
+}
 func main() {
 	node := flag.String("node", "https://localhost:18090", "Local TLS origin")
-	panel := flag.String("panel", "http://127.0.0.1:18443", "Local dashboard origin")
+	panel := flag.String("panel", "http://127.0.0.1:18443", "Dashboard origin: local, or public over HTTPS")
 	ca := flag.String("ca", "", "Trusted node CA PEM")
 	client := flag.String("client", "", "codex, claude-code or claude-desktop")
 	flag.Parse()
-	if !local(*node) || !strings.HasPrefix(*node, "https://") || !local(*panel) || !slices.Contains([]string{"codex", "claude-code", "claude-desktop"}, *client) {
+	if !local(*node) || !strings.HasPrefix(*node, "https://") || !panelOrigin(*panel) || !slices.Contains([]string{"codex", "claude-code", "claude-desktop"}, *client) {
 		log.Fatal("Invalid local device or origin")
 	}
 	cert, err := os.ReadFile(*ca)
