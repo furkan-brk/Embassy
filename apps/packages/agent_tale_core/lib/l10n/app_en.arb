@@ -9180,8 +9180,6 @@
       }
     }
   },
-  "embassyDeliveryPathHideTechnicalDetails": "Hide technical details",
-  "embassyDeliveryPathShowTechnicalDetails": "Show technical details",
   "embassyDeliveryPathMessageQueued": "Message queued",
   "embassyDeliveryPathReportPrepared": "Report prepared",
   "embassyDeliveryPathHashWrittenOnChain": "Hash written on chain",

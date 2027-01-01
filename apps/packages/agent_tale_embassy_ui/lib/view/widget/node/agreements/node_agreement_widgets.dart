@@ -3,6 +3,7 @@
 // and the signed Officer decision (the node returns typed data, the wallet
 // signs it here).
 import 'package:agent_tale_core/agent_tale_core.dart';
+import 'package:agent_tale_core/widgets/app_pressable.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -101,6 +102,90 @@ List<String> nodeConditionsPolicyParts(BuildContext context, NodeConditions c) {
     if (c.humanApproval) l.embassyAgrCondApprovalShort,
     if (c.noPii) l.embassyAgrCondNoPiiShort,
   ];
+}
+
+/// The same rules as icons for a tight card: each one says what it means on
+/// hover, tap or Enter. Where someone is about to sign, use the words instead.
+class NodeConditionIcons extends StatelessWidget {
+  const NodeConditionIcons(this.conditions, {super.key});
+  final NodeConditions conditions;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final c = conditions;
+    return Wrap(
+      spacing: AppSpacing.x4,
+      children: [
+        if (c.localLlmOnly)
+          _ConditionIcon(
+            LineIconGlyph.cloudOff,
+            l.embassyAgrCondLocalShort,
+            l.embassyProposeLocalLlmDesc,
+          )
+        else if (c.cloudLlm)
+          _ConditionIcon(LineIconGlyph.cloud, l.embassyAgrCondCloudShort),
+        if (c.humanApproval)
+          _ConditionIcon(
+            LineIconGlyph.userCheck,
+            l.embassyAgrCondApprovalShort,
+            l.embassyProposeHumanApprovalDesc,
+          ),
+        if (c.noPii)
+          _ConditionIcon(
+            LineIconGlyph.eyeOff,
+            l.embassyAgrCondNoPiiShort,
+            l.embassyProposeFilterPiiDesc,
+          ),
+      ],
+    );
+  }
+}
+
+class _ConditionIcon extends StatefulWidget {
+  const _ConditionIcon(this.glyph, this.title, [this.detail = '']);
+  final LineIconGlyph glyph;
+  final String title;
+  final String detail;
+
+  @override
+  State<_ConditionIcon> createState() => _ConditionIconState();
+}
+
+class _ConditionIconState extends State<_ConditionIcon> {
+  final _tip = GlobalKey<TooltipState>();
+
+  @override
+  Widget build(BuildContext context) {
+    final message = [
+      widget.title,
+      if (widget.detail.isNotEmpty) widget.detail,
+    ].join('\n');
+    return Tooltip(
+      key: _tip,
+      message: message,
+      margin: const EdgeInsets.symmetric(horizontal: AppSpacing.x16),
+      // The pressable below opens it, for touch and keyboard alike.
+      triggerMode: TooltipTriggerMode.manual,
+      showDuration: AppAnimations.snackBarLong,
+      excludeFromSemantics: true,
+      child: AppPressable(
+        onTap: () => _tip.currentState?.ensureTooltipVisible(),
+        radius: AppRadius.xs,
+        ringGap: 0,
+        semanticLabel: message,
+        builder: (context, hovered) => SizedBox.square(
+          dimension: AppIconButtonSize.sm.box,
+          // Flush with the values above, which end on the card's edge.
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child:
+                LineIcon(widget.glyph, size: 18, color: context.colors.textH),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 String nodeResolvePeerLabel(
@@ -360,22 +445,14 @@ class _InspectorRow extends StatelessWidget {
   const _InspectorRow({
     required this.label,
     required this.child,
-    this.multiline = false,
   });
   final String label;
   final Widget child;
-
-  /// Keeps the label on the first line of a taller value.
-  final bool multiline;
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
         constraints: BoxConstraints(minHeight: AppIconButtonSize.sm.box),
         child: Row(
-          crossAxisAlignment: multiline
-              ? CrossAxisAlignment.baseline
-              : CrossAxisAlignment.center,
-          textBaseline: TextBaseline.alphabetic,
           children: [
             Text(label, style: context.type.small),
             const Gap(AppSpacing.x12),
@@ -769,7 +846,8 @@ class NodeAgreementInspectorPlaceholder extends StatelessWidget {
 }
 
 /// Detail card of the selected agreement: what it is, what to do, then the
-/// facts; ids, hashes and transactions stay behind Technical details.
+/// facts and the actions; ids, hashes and transactions stay behind Technical
+/// details, the strip at the bottom of the card.
 class NodeAgreementInspectorCard extends StatelessWidget {
   const NodeAgreementInspectorCard({
     super.key,
@@ -803,19 +881,17 @@ class NodeAgreementInspectorCard extends StatelessWidget {
   Widget _metaRow(
     BuildContext context,
     String label,
-    String value, {
-    int? maxLines = 2,
-  }) =>
+    String value,
+  ) =>
       _InspectorRow(
         label: label,
-        multiline: maxLines == null,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: AppSpacing.x2),
           child: Text(
             value,
             textAlign: TextAlign.end,
-            maxLines: maxLines,
-            overflow: maxLines == null ? null : TextOverflow.ellipsis,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: context.text.bodyMedium!.copyWith(
               color: context.colors.textH,
               fontWeight: FontWeight.w600,
@@ -898,7 +974,6 @@ class NodeAgreementInspectorCard extends StatelessWidget {
             directory: directoryByWallet,
           );
     final received = _reportItems(context);
-    final conditions = nodeConditionsPolicyParts(context, a.conditions);
     final needsDecision = nodeAgreementNeedsDecision(a, isOfficer: isOfficer);
 
     final notes = <Widget>[
@@ -939,6 +1014,34 @@ class NodeAgreementInspectorCard extends StatelessWidget {
     ];
 
     return NodePanel(
+      footer: NodeExpandableSection.footer(
+        label: l.embassyTechnicalDetails,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            NodeHashCopyRow(label: l.embassyAgrIdLabel, hash: a.id),
+            if (a.proposeTx.isNotEmpty)
+              _txRow(l.embassyAgrTxProposed, a.proposeTx),
+            if (a.decisionTx.isNotEmpty)
+              _txRow(
+                a.effectiveStatus == 'rejected'
+                    ? l.embassyAgrTxDecision
+                    : l.embassyAgrTxAccepted,
+                a.decisionTx,
+              ),
+            if (a.cancelTx.isNotEmpty)
+              _txRow(l.embassyAgrTxCancelled, a.cancelTx),
+            NodeHashCopyRow(
+              label: l.embassyAgrTemplateHashLabel,
+              hash: a.templateHash,
+            ),
+            NodeHashCopyRow(
+              label: l.embassyAgrTermsHashLabel,
+              hash: a.termsHash,
+            ),
+          ],
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1002,12 +1105,13 @@ class NodeAgreementInspectorCard extends StatelessWidget {
             l.embassyAgrColUsage,
             l.embassyAgrUsageRuns(a.runsConfirmed, a.maxRuns),
           ),
-          _metaRow(
-            context,
-            l.embassyAgrColConditions,
-            conditions.isEmpty ? '—' : conditions.join('\n'),
-            maxLines: null,
-          ),
+          if (nodeConditionsPolicyParts(context, a.conditions).isEmpty)
+            _metaRow(context, l.embassyAgrColConditions, '—')
+          else
+            _InspectorRow(
+              label: l.embassyAgrColConditions,
+              child: NodeConditionIcons(a.conditions),
+            ),
           if (received.isNotEmpty) ...[
             const Gap(AppSpacing.x12),
             Divider(height: 1, color: c.hairline),
@@ -1015,37 +1119,8 @@ class NodeAgreementInspectorCard extends StatelessWidget {
             for (var i = 0; i < received.length; i++)
               _TimelineRow(item: received[i], hasNext: i < received.length - 1),
           ],
-          NodeExpandableSection(
-            label: l.embassyTechnicalDetails,
-            initiallyOpen: false,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                NodeHashCopyRow(label: l.embassyAgrIdLabel, hash: a.id),
-                if (a.proposeTx.isNotEmpty)
-                  _txRow(l.embassyAgrTxProposed, a.proposeTx),
-                if (a.decisionTx.isNotEmpty)
-                  _txRow(
-                    a.effectiveStatus == 'rejected'
-                        ? l.embassyAgrTxDecision
-                        : l.embassyAgrTxAccepted,
-                    a.decisionTx,
-                  ),
-                if (a.cancelTx.isNotEmpty)
-                  _txRow(l.embassyAgrTxCancelled, a.cancelTx),
-                NodeHashCopyRow(
-                  label: l.embassyAgrTemplateHashLabel,
-                  hash: a.templateHash,
-                ),
-                NodeHashCopyRow(
-                  label: l.embassyAgrTermsHashLabel,
-                  hash: a.termsHash,
-                ),
-              ],
-            ),
-          ),
           if (secondary.isNotEmpty) ...[
-            const Gap(AppSpacing.x8),
+            const Gap(AppSpacing.x16),
             Wrap(
               spacing: AppSpacing.x12,
               runSpacing: AppSpacing.x8,

@@ -389,7 +389,6 @@ class _NodeReviewIncomingContentState extends State<NodeReviewIncomingContent> {
             ),
           ],
         ),
-        const Gap(AppSpacing.x8),
         DeliveryTechnicalDetails(
           DeliveryTechnical(
             ids: [

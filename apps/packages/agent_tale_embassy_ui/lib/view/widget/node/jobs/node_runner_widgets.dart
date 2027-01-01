@@ -552,6 +552,10 @@ class NodeAssignmentPanel extends StatelessWidget {
         item.step == NodeAssignmentStep.dryRunFailed;
     final rule = Divider(height: 1, color: c.hairline);
     return NodePanel(
+      footer: NodeExpandableSection.footer(
+        label: context.l10n.embassyTechnicalDetails,
+        child: _technical(context),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -639,13 +643,8 @@ class NodeAssignmentPanel extends StatelessWidget {
           else
             const Gap(AppSpacing.x8),
           for (final r in item.runs.take(runsShown)) _run(context, r),
-          NodeExpandableSection(
-            label: context.l10n.embassyTechnicalDetails,
-            initiallyOpen: false,
-            child: _technical(context),
-          ),
           if (item.local) ...[
-            const Gap(AppSpacing.x8),
+            const Gap(AppSpacing.x16),
             Wrap(
               spacing: AppSpacing.x16,
               runSpacing: AppSpacing.x8,

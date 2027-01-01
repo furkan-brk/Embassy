@@ -548,7 +548,7 @@ void main() {
         expect(c2.top, greaterThanOrEqualTo(c1.bottom));
         // Something is still open, so the checks come before the report.
         expect(c2.bottom, lessThan(t.getTopLeft(find.text('RAPOR')).dy));
-        expect(find.text('Teknik ayrıntıları göster'), findsOneWidget);
+        expect(find.text('Teknik ayrıntılar'), findsOneWidget);
       },
     );
 
@@ -1251,8 +1251,8 @@ void main() {
         expect(find.text('Makbuz zincire yazıldı'), findsOneWidget);
         // Ids stay out of the way until asked for.
         expect(find.text(_reportIdOk), findsNothing);
-        await t.ensureVisible(find.text('Teknik ayrıntıları göster'));
-        await t.tap(find.text('Teknik ayrıntıları göster'));
+        await t.ensureVisible(find.text('Teknik ayrıntılar'));
+        await t.tap(find.text('Teknik ayrıntılar'));
         await _frames(t);
         for (final group in ['KİMLİKLER', 'ÖZETLER', 'ZİNCİR İŞLEMLERİ']) {
           expect(find.text(group), findsOneWidget);

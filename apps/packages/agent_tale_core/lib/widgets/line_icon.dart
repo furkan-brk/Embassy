@@ -76,6 +76,7 @@ enum LineIconGlyph {
   shop,
   globe,
   user,
+  userCheck,
   lock,
   download,
   arrowUp,
@@ -486,6 +487,11 @@ final Map<LineIconGlyph, List<_Prim>> _kGlyphs = {
     _c(12, 12, 10),
     _p('M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20'),
     _p('M2 12h20'),
+  ],
+  LineIconGlyph.userCheck: [
+    _p('m16 11 2 2 4-4'),
+    _p('M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'),
+    _c(9, 7, 4),
   ],
   LineIconGlyph.user: [
     _p('M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2'),

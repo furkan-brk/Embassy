@@ -14404,14 +14404,6 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get embassyDeliveryPathHideTechnicalDetails =>
-      'Teknik ayrıntıları gizle';
-
-  @override
-  String get embassyDeliveryPathShowTechnicalDetails =>
-      'Teknik ayrıntıları göster';
-
-  @override
   String get embassyDeliveryPathMessageQueued => 'İleti kuyruğa alındı';
 
   @override

@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import '../../../../model/node/node_delivery_models.dart';
 import '../agreements/node_agreement_widgets.dart';
 import '../common/node_detail_row.dart';
+import '../common/node_expandable_section.dart';
 import '../common/node_names.dart';
 import '../shell/node_role_labels.dart';
 import 'node_approval_widgets.dart';
@@ -274,7 +275,6 @@ class DeliveryReader extends StatelessWidget {
             contentGap: 0,
             child: NodeDetailRows(facts),
           ),
-        const Gap(AppSpacing.x8),
         DeliveryTechnicalDetails(technical),
       ],
     );
@@ -300,54 +300,37 @@ class DeliveryTechnical {
   final Widget? hashNote;
 }
 
-/// Ids, hashes and transactions behind one link; short, copyable.
-class DeliveryTechnicalDetails extends StatefulWidget {
+/// Ids, hashes and transactions behind Technical details; short, copyable.
+class DeliveryTechnicalDetails extends StatelessWidget {
   const DeliveryTechnicalDetails(this.data, {super.key});
   final DeliveryTechnical data;
 
   @override
-  State<DeliveryTechnicalDetails> createState() =>
-      _DeliveryTechnicalDetailsState();
-}
-
-class _DeliveryTechnicalDetailsState extends State<DeliveryTechnicalDetails> {
-  bool _open = false;
-
-  @override
-  Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Semantics(
-              expanded: _open,
-              child: TextLinkButton(
-                label: _open
-                    ? context.l10n.embassyDeliveryPathHideTechnicalDetails
-                    : context.l10n.embassyDeliveryPathShowTechnicalDetails,
-                onPressed: () => setState(() => _open = !_open),
-              ),
-            ),
-          ),
-          if (_open) ...[
-            _group(context, context.l10n.embassyTechIds, widget.data.ids),
+  Widget build(BuildContext context) => NodeExpandableSection(
+        label: context.l10n.embassyTechnicalDetails,
+        initiallyOpen: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpacing.x16,
+          children: [
+            _group(context, context.l10n.embassyTechIds, data.ids),
             _group(
               context,
               context.l10n.embassyTechHashes,
-              widget.data.hashes,
-              note: widget.data.hashNote,
+              data.hashes,
+              note: data.hashNote,
             ),
             _group(
               context,
               context.l10n.embassyTechTransactions,
-              widget.data.transactions,
+              data.transactions,
               transactions: true,
             ),
-          ],
-        ],
+          ].nonNulls.toList(),
+        ),
       );
 
-  Widget _group(
+  Widget? _group(
     BuildContext context,
     String label,
     List<(String, String)> all, {
@@ -355,29 +338,26 @@ class _DeliveryTechnicalDetailsState extends State<DeliveryTechnicalDetails> {
     bool transactions = false,
   }) {
     final rows = all.where((r) => r.$2.isNotEmpty).toList();
-    if (rows.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.x16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(context.upper(label), style: context.type.label),
-          const Gap(AppSpacing.x4),
-          KeyValueList(
-            adaptive: true,
-            centered: true,
-            keyWidth: NodeDetailRow.labelWidth,
-            rows: [
-              for (final (label, value) in rows)
-                (label, _value(context, label, value, transactions)),
-            ],
-          ),
-          if (note != null) ...[
-            const Gap(AppSpacing.x8),
-            Align(alignment: Alignment.centerLeft, child: note),
+    if (rows.isEmpty) return null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(context.upper(label), style: context.type.label),
+        const Gap(AppSpacing.x4),
+        KeyValueList(
+          adaptive: true,
+          centered: true,
+          keyWidth: NodeDetailRow.labelWidth,
+          rows: [
+            for (final (label, value) in rows)
+              (label, _value(context, label, value, transactions)),
           ],
+        ),
+        if (note != null) ...[
+          const Gap(AppSpacing.x8),
+          Align(alignment: Alignment.centerLeft, child: note),
         ],
-      ),
+      ],
     );
   }
 
@@ -405,17 +385,19 @@ class _DeliveryTechnicalDetailsState extends State<DeliveryTechnicalDetails> {
             icon: LineIconGlyph.copy,
             tooltip: context.l10n.embassyCopyValue(label),
             size: AppIconButtonSize.sm,
-            onPressed: () => _copy(value),
+            onPressed: () => _copy(context, value),
           ),
         ],
       );
 
-  Future<void> _copy(String value) async {
+  Future<void> _copy(BuildContext context, String value) async {
     try {
       await Clipboard.setData(ClipboardData(text: value));
-      if (mounted) AppSnackBar.success(context, context.l10n.embassyCopied);
+      if (!context.mounted) return;
+      AppSnackBar.success(context, context.l10n.embassyCopied);
     } on Exception {
-      if (mounted) AppSnackBar.error(context, context.l10n.embassyCopyError);
+      if (!context.mounted) return;
+      AppSnackBar.error(context, context.l10n.embassyCopyError);
     }
   }
 }

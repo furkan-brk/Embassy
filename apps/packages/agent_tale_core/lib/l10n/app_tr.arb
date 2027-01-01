@@ -2684,8 +2684,6 @@
   "embassyChatResultNothingFound": "Kayıt yok.",
   "embassyDeliveryPathIssue": "Sorun",
   "embassyDeliveryPathToPeer": "Alıcı {peer}",
-  "embassyDeliveryPathHideTechnicalDetails": "Teknik ayrıntıları gizle",
-  "embassyDeliveryPathShowTechnicalDetails": "Teknik ayrıntıları göster",
   "embassyDeliveryPathMessageQueued": "İleti kuyruğa alındı",
   "embassyDeliveryPathReportPrepared": "Rapor hazırlandı",
   "embassyDeliveryPathHashWrittenOnChain": "Özet zincire yazıldı",
