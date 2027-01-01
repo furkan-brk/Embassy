@@ -23,9 +23,21 @@ extension NodeDungeonMasterApi on NodeApi {
   /// The node gives its model 85 s; wait a little longer than that.
   static const _turnTimeout = Duration(seconds: 100);
 
+  /// One Work step may take the node five minutes.
+  static const _stepTimeout = Duration(seconds: 330);
+
   static GuildSessionDetail _detail(Object? j) =>
       GuildSessionDetail.fromJson(NodeApi.map(j)) ??
       (throw const FormatException());
+
+  static void Function(Map<String, dynamic>)? _events(
+    void Function(GuildActivityEvent)? on,
+  ) =>
+      on == null
+          ? null
+          : (json) {
+              if (GuildActivityEvent.fromJson(json) case final e?) on(e);
+            };
 
   Future<NodeResult<NodeGuildSessions>> guildSessions() => send(
         'GET',
@@ -59,13 +71,67 @@ extension NodeDungeonMasterApi on NodeApi {
   Future<NodeResult<void>> deleteGuildSession(int id) =>
       send('DELETE', '$_base/sessions/$id');
 
-  /// Sends one message. [target] is empty for Dungeon Master, `team` for every
+  /// Runs plan step [step] with the member responsible for it. [message]
+  /// starts Work and is sent with the first step only.
+  Future<NodeResult<GuildSessionDetail>> runGuildStep({
+    required int sessionId,
+    required int step,
+    String message = '',
+    Future<void>? abort,
+    void Function(GuildActivityEvent)? onEvent,
+  }) =>
+      send(
+        'POST',
+        '$_base/turns',
+        body: {
+          'session_id': sessionId,
+          'mode': 'work',
+          'step': step,
+          if (message.isNotEmpty) 'message': message,
+        },
+        timeout: _stepTimeout,
+        abort: abort,
+        onEvent: _events(onEvent),
+        parse: _detail,
+      );
+
+  /// Records what the user did with change [index] of a step. [args] only
+  /// when the user edited it.
+  Future<NodeResult<GuildSessionDetail>> decideGuildStep({
+    required int sessionId,
+    required int step,
+    required int index,
+    required bool applied,
+    String note = '',
+    Map<String, dynamic>? args,
+  }) =>
+      send(
+        'POST',
+        '$_base/turns',
+        body: {
+          'session_id': sessionId,
+          'mode': 'work',
+          'step': step,
+          'decision': {
+            'index': index,
+            'state': applied ? 'applied' : 'rejected',
+            if (note.isNotEmpty) 'note': note,
+            if (args != null) 'args': args,
+          },
+        },
+        parse: _detail,
+      );
+
+  /// Sends one message. [work] asks about a running plan without changing
+  /// it. [target] is empty for Dungeon Master, `team` for every
   /// member or a character type for one of them.
   Future<NodeResult<NodeGuildTurn>> guildTurn({
     required String message,
     int? sessionId,
     int? projectId,
     String target = '',
+    bool work = false,
+    void Function(GuildActivityEvent)? onEvent,
   }) =>
       send(
         'POST',
@@ -75,8 +141,10 @@ extension NodeDungeonMasterApi on NodeApi {
           if (sessionId != null) 'session_id': sessionId,
           if (sessionId == null && projectId != null) 'project_id': projectId,
           if (target.isNotEmpty) 'target': target,
+          if (work) 'mode': 'work',
         },
         timeout: _turnTimeout,
+        onEvent: _events(onEvent),
         parse: (j) => (
           session: _detail(j),
           clarify: GuildClarification.fromJson(

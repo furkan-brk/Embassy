@@ -19,14 +19,13 @@ class GmWorkView extends StatelessWidget {
   final List<GuildSessionReflection> reflections;
   final VoidCallback? onAddReflection;
   final String teamName;
-  final String teamSeed;
   final Set<int> libraryIds;
   final ValueChanged<int>? onOpenAgent;
   final VoidCallback? onTalkToTeam;
   final VoidCallback? onRegenerate;
   final VoidCallback? onStartOver;
   final bool busy;
-  final VoidCallback? onSwitchToChat;
+  final VoidCallback? onSwitchToPlan;
 
   const GmWorkView({
     super.key,
@@ -43,14 +42,13 @@ class GmWorkView extends StatelessWidget {
     this.reflections = const [],
     this.onAddReflection,
     this.teamName = '',
-    this.teamSeed = '',
     this.libraryIds = const {},
     this.onOpenAgent,
     this.onTalkToTeam,
     this.onRegenerate,
     this.onStartOver,
     this.busy = false,
-    this.onSwitchToChat,
+    this.onSwitchToPlan,
   });
 
   @override
@@ -98,12 +96,12 @@ class GmWorkView extends StatelessWidget {
                   style: context.text.bodyMedium!.copyWith(color: c.textM),
                 ),
               ),
-              if (onSwitchToChat != null) ...[
+              if (onSwitchToPlan != null) ...[
                 const Gap(AppSpacing.x20),
                 PrimaryButton(
-                  label: context.l10n.gmSwitchToChat,
+                  label: context.l10n.gmSwitchToPlan,
                   icon: LineIconGlyph.chat,
-                  onPressed: onSwitchToChat,
+                  onPressed: onSwitchToPlan,
                 ),
               ],
             ],
@@ -170,10 +168,8 @@ class GmWorkView extends StatelessWidget {
                   borderRadius: BorderRadius.circular(AppRadius.lg),
                   border: Border.all(color: c.border),
                 ),
-                // The goal card above already states the goal.
                 child: GmGuildBlock(
                   name: teamName,
-                  seed: teamSeed,
                   team: team,
                   libraryIds: libraryIds,
                   onSwap: onSwap,

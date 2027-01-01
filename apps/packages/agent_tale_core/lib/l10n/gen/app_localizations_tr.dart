@@ -5268,12 +5268,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get gmSearchPlaceholder => 'Sohbetlerde ara...';
 
   @override
-  String get gmChatMode => 'Sohbet';
-
-  @override
-  String get gmWorkMode => 'Çalışma';
-
-  @override
   String get gmProjectNewTitle => 'Yeni Proje';
 
   @override
@@ -5317,15 +5311,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String gmActiveProjectBadge(String name) {
     return 'Project: $name';
   }
-
-  @override
-  String get gmModeChat => 'Chat';
-
-  @override
-  String get gmModeWork => 'Work';
-
-  @override
-  String get gmModeToggleTooltip => 'Switch between Chat and Work workspace';
 
   @override
   String get gmSidebarExpand => 'Kenar çubuğunu aç';
@@ -5410,25 +5395,25 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get gmWorkNoTeam =>
-      'Henüz önerilen kadro yok. Bir kadro oluşturmak için Sohbet modunda başlayın.';
+      'Henüz önerilen kadro yok. Bir kadro oluşturmak için Plan modunda başlayın.';
 
   @override
-  String get gmSwitchToChat => 'Sohbet moduna geç';
+  String get gmSwitchToPlan => 'Plana geç';
 
   @override
   String get gmGoalCardTitle => 'GÜNCEL HEDEF VE PROBLEM';
 
   @override
-  String get gmPlanSection => 'Eylem Planı';
+  String get gmPlanSection => 'Uygulama planı';
 
   @override
   String get gmOwnersSection => 'Sorumlu Dağılımı';
 
   @override
-  String get gmRisksSection => 'Tespit Edilen Riskler';
+  String get gmRisksSection => 'Riskler';
 
   @override
-  String get gmSuccessCriteriaSection => 'Başarı Kriterleri';
+  String get gmSuccessCriteriaSection => 'Başarı ölçütleri';
 
   @override
   String get gmReflectionsTitle => 'Değerlendirmeler';
@@ -5450,10 +5435,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get gmRemoveFromProject => 'Projeden Çıkar';
 
   @override
-  String get gmMentionAll => 'Tüm Kadro Üyeleri';
-
-  @override
-  String get gmMentionReplan => 'Lonca Lideri ile Yeniden Planla';
+  String get gmMentionAll => 'Tüm ekip';
 
   @override
   String get gmRegenerateProposal => 'Kadro Önerisini Yenile';
@@ -5472,6 +5454,24 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get gmNoProject => 'Projesiz';
+
+  @override
+  String get gmYou => 'Siz';
+
+  @override
+  String get gmCopy => 'Kopyala';
+
+  @override
+  String get gmSendTo => 'Kime:';
+
+  @override
+  String get gmTeamHeading => 'Ekip';
+
+  @override
+  String get gmChangePlan => 'Planı değiştir';
+
+  @override
+  String get gmChangePlanHint => 'Planda neyi değiştirelim?';
 
   @override
   String get gmCopyMessage => 'Mesajı kopyala';
@@ -5745,12 +5745,6 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get gmAssembledBy => 'Dungeon Master kurdu';
-
-  @override
-  String get gmTeamFallbackName => 'Ekibiniz';
-
-  @override
   String get gmAccessCollection => 'Koleksiyonunuzda';
 
   @override
@@ -5760,11 +5754,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get gmAccessFree => 'Ücretsiz';
-
-  @override
-  String gmRoleCount(String p0) {
-    return '$p0 rol';
-  }
 
   @override
   String gmTeamCount(Object p0) {
@@ -8408,32 +8397,35 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterTodayGreeting(String part, String name) {
-    String _temp0 = intl.Intl.selectLogic(part, {
-      'morning': 'Günaydın',
-      'day': 'İyi günler',
-      'evening': 'İyi akşamlar',
-      'other': 'Merhaba',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      part,
+      {
+        'morning': 'Günaydın',
+        'day': 'İyi günler',
+        'evening': 'İyi akşamlar',
+        'other': 'Merhaba',
+      },
+    );
     return '$_temp0, $name';
   }
 
   @override
   String finterTodayGreetingAnon(String part) {
-    String _temp0 = intl.Intl.selectLogic(part, {
-      'morning': 'Günaydın',
-      'day': 'İyi günler',
-      'evening': 'İyi akşamlar',
-      'other': 'Merhaba',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      part,
+      {
+        'morning': 'Günaydın',
+        'day': 'İyi günler',
+        'evening': 'İyi akşamlar',
+        'other': 'Merhaba',
+      },
+    );
     return '$_temp0';
   }
 
   @override
   String finterTodayLedeReceipts(
-    String receipts,
-    int decisions,
-    String decisionsWord,
-  ) {
+      String receipts, int decisions, String decisionsWord) {
     return 'Dün $receipts fiş kesildi. Ajan sabah turunda $decisionsWord karar hazırladı; onaylamadığın hiçbir şey kasaya düşmez.';
   }
 
@@ -8444,18 +8436,21 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterTodayCountWord(String count) {
-    String _temp0 = intl.Intl.selectLogic(count, {
-      '1': 'bir',
-      '2': 'iki',
-      '3': 'üç',
-      '4': 'dört',
-      '5': 'beş',
-      '6': 'altı',
-      '7': 'yedi',
-      '8': 'sekiz',
-      '9': 'dokuz',
-      'other': '$count',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      count,
+      {
+        '1': 'bir',
+        '2': 'iki',
+        '3': 'üç',
+        '4': 'dört',
+        '5': 'beş',
+        '6': 'altı',
+        '7': 'yedi',
+        '8': 'sekiz',
+        '9': 'dokuz',
+        'other': '$count',
+      },
+    );
     return '$_temp0';
   }
 
@@ -8546,11 +8541,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterCustomersRowAria(
-    String alias,
-    String segment,
-    int visits,
-    String last,
-  ) {
+      String alias, String segment, int visits, String last) {
     return '$alias, $segment, $visits ziyaret, son $last';
   }
 
@@ -8743,11 +8734,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterSalesSpanCross(
-    int from,
-    String fromMonth,
-    int to,
-    String toMonth,
-  ) {
+      int from, String fromMonth, int to, String toMonth) {
     return '$from $fromMonth – $to $toMonth';
   }
 
@@ -9111,29 +9098,35 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterFamily(String family) {
-    String _temp0 = intl.Intl.selectLogic(family, {
-      'win_back': 'Geri kazan',
-      'second_visit': 'İkinci ziyaret',
-      'vip_thanks': 'Teşekkür',
-      'quiet_hour': 'Sakin saat',
-      'second_item': 'İkinci ürün',
-      'slow_product': 'Yavaş ürün',
-      'bundle': 'Birlikte al',
-      'habit_shift': 'Alışkanlık',
-      'early_leave': 'Erken çıkış',
-      'order_cut': 'Sipariş azalt',
-      'other': 'Kampanya',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      family,
+      {
+        'win_back': 'Geri kazan',
+        'second_visit': 'İkinci ziyaret',
+        'vip_thanks': 'Teşekkür',
+        'quiet_hour': 'Sakin saat',
+        'second_item': 'İkinci ürün',
+        'slow_product': 'Yavaş ürün',
+        'bundle': 'Birlikte al',
+        'habit_shift': 'Alışkanlık',
+        'early_leave': 'Erken çıkış',
+        'order_cut': 'Sipariş azalt',
+        'other': 'Kampanya',
+      },
+    );
     return '$_temp0';
   }
 
   @override
   String finterChannel(String channel) {
-    String _temp0 = intl.Intl.selectLogic(channel, {
-      'sms': 'SMS',
-      'wa': 'WhatsApp',
-      'other': 'Kasada',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      channel,
+      {
+        'sms': 'SMS',
+        'wa': 'WhatsApp',
+        'other': 'Kasada',
+      },
+    );
     return '$_temp0';
   }
 
@@ -9225,11 +9218,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterCampaignsLift(
-    String points,
-    String low,
-    String high,
-    String extra,
-  ) {
+      String points, String low, String high, String extra) {
     return 'Kontrol grubundan $points puan fazla (aralık $low – $high); ek ciro $extra.';
   }
 
@@ -9345,22 +9334,28 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterConsentPurpose(String purpose) {
-    String _temp0 = intl.Intl.selectLogic(purpose, {
-      'profiling': 'Profil ve teklifler',
-      'marketing_sms': 'SMS mesajları',
-      'marketing_wa': 'WhatsApp mesajları',
-      'other': '$purpose',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      purpose,
+      {
+        'profiling': 'Profil ve teklifler',
+        'marketing_sms': 'SMS mesajları',
+        'marketing_wa': 'WhatsApp mesajları',
+        'other': '$purpose',
+      },
+    );
     return '$_temp0';
   }
 
   @override
   String finterConsentState(String state) {
-    String _temp0 = intl.Intl.selectLogic(state, {
-      'granted': 'Verdi',
-      'withdrawn': 'Geri aldı',
-      'other': 'Yok',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      state,
+      {
+        'granted': 'Verdi',
+        'withdrawn': 'Geri aldı',
+        'other': 'Yok',
+      },
+    );
     return '$_temp0';
   }
 
@@ -9372,13 +9367,16 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterActivityKind(String kind) {
-    String _temp0 = intl.Intl.selectLogic(kind, {
-      'note': 'Not',
-      'campaign': 'Kampanya',
-      'coupon_used': 'Kupon kullanıldı',
-      'consent': 'Rıza',
-      'other': '$kind',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      kind,
+      {
+        'note': 'Not',
+        'campaign': 'Kampanya',
+        'coupon_used': 'Kupon kullanıldı',
+        'consent': 'Rıza',
+        'other': '$kind',
+      },
+    );
     return '$_temp0';
   }
 
@@ -10804,9 +10802,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String embassyToolSizeKb(double size) {
     final intl.NumberFormat sizeNumberFormat =
         intl.NumberFormat.decimalPatternDigits(
-      locale: localeName,
-      decimalDigits: 1,
-    );
+            locale: localeName, decimalDigits: 1);
     final String sizeString = sizeNumberFormat.format(size);
 
     return '$sizeString KB';
@@ -11917,11 +11913,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String embassyAppContentMeta(
-    String format,
-    int bytes,
-    int page,
-    int totalPages,
-  ) {
+      String format, int bytes, int page, int totalPages) {
     return '$format · $bytes B · sayfa $page / $totalPages';
   }
 
@@ -11930,11 +11922,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String embassyAppCoverageSummary(
-    String name,
-    int version,
-    int covered,
-    int expected,
-  ) {
+      String name, int version, int covered, int expected) {
     return '$name v$version · $covered / $expected alan karşılandı';
   }
 
@@ -12102,11 +12090,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String embassyOutboxSummary(
-    int pending,
-    int delivering,
-    int delivered,
-    int dead,
-  ) {
+      int pending, int delivering, int delivered, int dead) {
     return 'Bekliyor $pending · Gönderiliyor $delivering · Teslim $delivered · Başarısız $dead';
   }
 
@@ -12388,10 +12372,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String embassyAuditChainMismatch(
-    String chainHead,
-    int idx,
-    String anchorHead,
-  ) {
+      String chainHead, int idx, String anchorHead) {
     return 'Yerel günlük zincir kaydıyla uyuşmuyor (zincirde: $chainHead, yerelde #$idx: $anchorHead).';
   }
 
@@ -15152,8 +15133,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String embassyTopologyCanvasActiveAgreementCountAgreements(
-    num activeAgreementCount,
-  ) {
+      num activeAgreementCount) {
     return '$activeAgreementCount anlaşma';
   }
 
@@ -15195,8 +15175,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String embassyTopologyCanvasActiveAgreementCountAgr(
-    Object activeAgreementCount,
-  ) {
+      Object activeAgreementCount) {
     return '$activeAgreementCount anlaşma';
   }
 
@@ -16619,12 +16598,16 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String embassyExternalPrivacy(String client) {
-    String _temp0 = intl.Intl.selectLogic(client, {
-      'codex': 'Codex’in okuduğu bilgiler OpenAI’ın sunucularına gider.',
-      'desktop':
-          'Claude Desktop’ın okuduğu bilgiler Claude’un sunucularına gider.',
-      'other': 'Claude Code’un okuduğu bilgiler Claude’un sunucularına gider.',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      client,
+      {
+        'codex': 'Codex’in okuduğu bilgiler OpenAI’ın sunucularına gider.',
+        'desktop':
+            'Claude Desktop’ın okuduğu bilgiler Claude’un sunucularına gider.',
+        'other':
+            'Claude Code’un okuduğu bilgiler Claude’un sunucularına gider.',
+      },
+    );
     return '$_temp0 İmza para harcamaz. Erişim en fazla 8 saat açık kalır, istediğin an iptal edebilirsin.';
   }
 
@@ -16799,4 +16782,166 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get embassyExternalReviewClosed =>
       'Bu istek kapandı. Sohbette yenisini iste.';
+
+  @override
+  String get gmPlanMode => 'Plan';
+
+  @override
+  String get gmWorkMode => 'Work';
+
+  @override
+  String get gmStartWork => 'Work\'te başlat';
+
+  @override
+  String get gmStop => 'Durdur';
+
+  @override
+  String get gmStepDone => 'Bitti';
+
+  @override
+  String get gmStepRunning => 'Sürüyor';
+
+  @override
+  String get gmStepWaiting => 'Onayınızı bekliyor';
+
+  @override
+  String get gmStepFailed => 'Başarısız';
+
+  @override
+  String get gmStepQueued => 'Sırada';
+
+  @override
+  String gmStepTools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count araç',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String gmStepSeconds(int seconds) {
+    return '$seconds sn';
+  }
+
+  @override
+  String gmWorkProgress(int step) {
+    return '$step. adım';
+  }
+
+  @override
+  String get embassyWorkStart => 'Planı başlat';
+
+  @override
+  String get embassyWorkRunning =>
+      'Ekip planı yürütüyor. Onayınız olmadan hiçbir şey değişmez.';
+
+  @override
+  String embassyWorkWaiting(int step) {
+    return 'Ekibin devam etmesi için $step. adımda onayınız gerekiyor.';
+  }
+
+  @override
+  String get embassyWorkDone => 'Plan tamamlandı';
+
+  @override
+  String embassyWorkStopped(int step) {
+    return 'Çalışma $step. adımda durdu. Biten adımlar kayıtlı; ekip kaldığı yerden devam edebilir.';
+  }
+
+  @override
+  String get embassyWorkContinue => 'Devam et';
+
+  @override
+  String get embassyWorkRetry => 'Bu adımı yeniden dene';
+
+  @override
+  String get embassyWorkBackToPlan => 'Plana dön';
+
+  @override
+  String get embassyWorkStepRunning =>
+      'Düğümün kendi modeli bu adım üzerinde çalışıyor. Bu, birkaç dakika sürebilir.';
+
+  @override
+  String get embassyWorkApplied => 'Bu değişikliği onayladınız.';
+
+  @override
+  String get embassyWorkRejected => 'Bu değişikliği reddettiniz.';
+
+  @override
+  String embassyWorkRead(String items) {
+    return 'Okunanlar: $items';
+  }
+
+  @override
+  String get embassyWorkStopFirst => 'Yazmak için önce çalışmayı durdurun';
+
+  @override
+  String get embassyWorkAsk => 'Ekibe bir şey sorun';
+
+  @override
+  String get embassyEventDungeonMasterStep =>
+      'Dungeon Master bir plan adımını yürüttü';
+
+  @override
+  String get embassyEventDungeonMasterDecision =>
+      'Dungeon Master\'ın önerdiği değişikliğe karar verildi';
+
+  @override
+  String embassyActivityAgents(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ajan',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String embassyActivityAgent(String name) {
+    return '$name çağrıldı';
+  }
+
+  @override
+  String get embassyActivityThinking => 'Düşünüyor';
+
+  @override
+  String get embassyActivityThought => 'Düşündü';
+
+  @override
+  String embassyActivityReading(String name) {
+    return '$name okunuyor';
+  }
+
+  @override
+  String embassyActivityRead(String name) {
+    return '$name okundu';
+  }
+
+  @override
+  String embassyActivityReadFailed(String name) {
+    return '$name okunamadı';
+  }
+
+  @override
+  String embassyActivityApproval(String name) {
+    return 'Onay istendi: $name';
+  }
+
+  @override
+  String get embassyActivityHidden =>
+      'Gizli bilgi içerebileceği için gösterilmiyor.';
+
+  @override
+  String get embassyActivityNothing => 'Kayıt yoktu.';
+
+  @override
+  String get embassyActivityTitle => 'Yapılanlar';
+
+  @override
+  String get gmStepResult => 'Sonuç';
+
+  @override
+  String get embassyWorkUnchanged => 'Bu adım düğümde bir şey değiştirmedi.';
 }

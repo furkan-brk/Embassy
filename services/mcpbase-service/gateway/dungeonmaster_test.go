@@ -50,7 +50,7 @@ func gmCall(t *testing.T, dr *DashboardRouter, wallet, method, path, body string
 
 const gmPlanReply = "Here you go:\n```json\n" + `{"question":"","reply":"Two roles are enough.","name":"Stock crew",
 "team":[{"type":"Oracle","role":"Stock analyst","reason":"Reads the numbers."},{"type":"oracle","role":"Twice"},{"type":"dragon","role":"No"},{"type":"guardian","role":"Checker"}],
-"plan":[{"title":"Collect"},{"title":"Report","description":"Weekly"}],"risks":["Late data"],"success":["On time"]}` + "\n```"
+"plan":[{"title":"Collect","owner":"Guardian"},{"title":"Report","description":"Weekly","owner":"bard"}],"risks":["Late data"],"success":["On time"]}` + "\n```"
 
 func TestDungeonMasterConversation(t *testing.T) {
 	var system, prompt string
@@ -87,6 +87,13 @@ func TestDungeonMasterConversation(t *testing.T) {
 	team := s["suggestion"].(map[string]any)["matching_agents"].([]any)
 	if len(team) != 2 || team[0].(map[string]any)["title"] != "Oracle" || team[0].(map[string]any)["id"] != 3.0 {
 		t.Fatal(team)
+	}
+
+	// Each step names a member of the team; an owner who is not on it gives the
+	// step to the first member.
+	plan := s["suggestion"].(map[string]any)["plan"].([]any)
+	if len(plan) != 2 || plan[0].(map[string]any)["owner"] != "guardian" || plan[1].(map[string]any)["owner"] != "oracle" {
+		t.Fatal(plan)
 	}
 
 	// Every member answers in one model call, under its own name.

@@ -224,8 +224,18 @@ func (p *openAICompatProvider) doCall(ctx context.Context, model string, msgs []
 	if p.maxTokens > 0 {
 		body["max_tokens"] = p.maxTokens
 	}
+	if t, ok := ctx.Value(temperatureKey{}).(float64); ok {
+		body["temperature"] = t
+	}
 	if p.reasoningEffort != "" {
 		body["reasoning_effort"] = p.reasoningEffort
+	}
+	thinking, stream := ctx.Value(thinkingKey{}).(thinkingOption)
+	if stream = stream && len(tools) == 0; stream {
+		body["stream"] = true
+		if thinking.effort != "" {
+			body["reasoning_effort"] = thinking.effort
+		}
 	}
 	if len(tools) > 0 {
 		body["tools"] = toOpenAITools(tools)
@@ -260,18 +270,26 @@ func (p *openAICompatProvider) doCall(ctx context.Context, model string, msgs []
 	}
 	defer httpResp.Body.Close()
 
-	raw, err := io.ReadAll(io.LimitReader(httpResp.Body, openAIMaxBody))
-	if err != nil {
-		return nil, httpResp.StatusCode, nil, fmt.Errorf("llm: read response: %w", err)
-	}
-
-	if httpResp.StatusCode < 200 || httpResp.StatusCode > 299 {
-		return nil, httpResp.StatusCode, raw, fmt.Errorf("llm: %s API error %d: %s", p.Name(), httpResp.StatusCode, snippet(raw))
-	}
-
 	var parsed oaResponse
-	if err := json.Unmarshal(raw, &parsed); err != nil {
-		return nil, httpResp.StatusCode, raw, fmt.Errorf("llm: parse response: %w (body: %s)", err, snippet(raw))
+	var raw []byte
+	// A runtime without streaming, or an error, still answers in one piece.
+	if stream && httpResp.StatusCode == http.StatusOK && strings.HasPrefix(httpResp.Header.Get("Content-Type"), "text/event-stream") {
+		if parsed, err = readThinkingStream(io.LimitReader(httpResp.Body, openAIMaxBody), thinking.on); err != nil {
+			return nil, httpResp.StatusCode, nil, fmt.Errorf("llm: read stream: %w", err)
+		}
+	} else {
+		raw, err = io.ReadAll(io.LimitReader(httpResp.Body, openAIMaxBody))
+		if err != nil {
+			return nil, httpResp.StatusCode, nil, fmt.Errorf("llm: read response: %w", err)
+		}
+
+		if httpResp.StatusCode < 200 || httpResp.StatusCode > 299 {
+			return nil, httpResp.StatusCode, raw, fmt.Errorf("llm: %s API error %d: %s", p.Name(), httpResp.StatusCode, snippet(raw))
+		}
+
+		if err := json.Unmarshal(raw, &parsed); err != nil {
+			return nil, httpResp.StatusCode, raw, fmt.Errorf("llm: parse response: %w (body: %s)", err, snippet(raw))
+		}
 	}
 	if parsed.Error != nil && parsed.Error.Message != "" {
 		return nil, httpResp.StatusCode, raw, fmt.Errorf("llm: %s API error: %s", p.Name(), parsed.Error.Message)

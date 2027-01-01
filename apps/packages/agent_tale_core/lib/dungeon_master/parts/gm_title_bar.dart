@@ -1,18 +1,18 @@
 // Title bar of Dungeon Master: session name, active project and the
-// chat/work switch.
+// Plan/Work switch.
 part of '../dungeon_master_parts.dart';
 
 /// Modes for the Dungeon Master conversational workspace.
 enum GmWorkspaceMode {
-  /// Conversational view: empty prompt or active transcript + composer.
-  chat,
+  /// Talking about the goal: the team and the plan are made and changed.
+  plan,
 
-  /// Structured view: active project context, proposed team roster, plan details.
+  /// Carrying the plan out, or its summary where nothing can be run.
   work,
 }
 
 /// Title bar above every phase: gold master glyph, the product name, centered
-/// segmented mode toggle (Sohbet / Çalışma), project indicator, and the active
+/// segmented mode toggle (Plan / Work), project indicator, and the active
 /// session's title as a suffix.
 class GmTitleBar extends StatelessWidget {
   final String? sessionTitle;
@@ -47,7 +47,7 @@ class GmTitleBar extends StatelessWidget {
     this.sessionTitle,
     this.onHistory,
     this.onBack,
-    this.mode = GmWorkspaceMode.chat,
+    this.mode = GmWorkspaceMode.plan,
     this.onModeChanged,
     this.sidebarCollapsed = false,
     this.onToggleSidebar,
@@ -269,14 +269,14 @@ class _ModeToggle extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           _ModePill(
-            label: context.l10n.gmChatMode,
-            icon: LineIconGlyph.chat,
-            selected: mode == GmWorkspaceMode.chat,
-            onTap: () => onChanged(GmWorkspaceMode.chat),
+            label: context.l10n.gmPlanMode,
+            icon: LineIconGlyph.pencil,
+            selected: mode == GmWorkspaceMode.plan,
+            onTap: () => onChanged(GmWorkspaceMode.plan),
           ),
           _ModePill(
             label: context.l10n.gmWorkMode,
-            icon: LineIconGlyph.network,
+            icon: LineIconGlyph.play,
             selected: mode == GmWorkspaceMode.work,
             onTap: () => onChanged(GmWorkspaceMode.work),
           ),

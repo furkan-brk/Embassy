@@ -43,13 +43,14 @@ DART_ENTRY = "apps/embassy/lib/main.dart"
 # Every workspace package resolves (so the walk sees the whole graph); the
 # platform feature packages are banned outright, and inside allowed packages
 # any marketplace path is banned. Shared core widgets (credit chip, models)
-# are not marketplace logic and stay allowed.
+# are not marketplace logic and stay allowed. So is agent_tale_forge, which only
+# draws the Dungeon Master characters; its imports are still walked.
 DART_PACKAGES = {"embassy_node_app": "apps/embassy/lib"}
 for _name in os.listdir(os.path.join(ROOT, "apps/packages")):
     if os.path.isdir(os.path.join(ROOT, "apps/packages", _name, "lib")):
         DART_PACKAGES[_name] = f"apps/packages/{_name}/lib"
 DART_BANNED_PACKAGES = {"agent_tale_marketplace_ui", "agent_tale_guild_ui", "agent_tale_legend_ui",
-                        "agent_tale_lore_ui", "agent_tale_assistant_ui", "agent_tale_forge",
+                        "agent_tale_lore_ui", "agent_tale_assistant_ui",
                         "agent_tale_forge_fx", "finter_tail_ui"}
 DART_BANNED_PATHS = re.compile(r"(^|/)(marketplace|store)(/|_)", re.I)
 IMPORT_RE = re.compile(r"""^\s*(?:import|export|part)\s+['"]([^'"]+)['"]""", re.M)

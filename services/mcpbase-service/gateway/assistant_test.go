@@ -14,7 +14,11 @@ func (f chatStub) Complete(_ context.Context, system, prompt string) (string, er
 }
 
 func askNode(dr *DashboardRouter, role Role, body string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest("POST", chatPath, strings.NewReader(body))
+	return askAt(dr, role, chatPath, body)
+}
+
+func askAt(dr *DashboardRouter, role Role, path, body string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest("POST", path, strings.NewReader(body))
 	if role != "" {
 		req = req.WithContext(WithAuthClaims(req.Context(), &AuthClaims{Wallet: testAdminWallet, Role: string(role)}))
 	}

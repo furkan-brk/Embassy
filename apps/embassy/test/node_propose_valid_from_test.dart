@@ -13,6 +13,8 @@ class _RecordingApi extends NodeApi {
     Map<String, String>? query,
     T Function(Object? json)? parse,
     Duration? timeout,
+    Future<void>? abort,
+    void Function(Map<String, dynamic> event)? onEvent,
   }) async {
     this.body = body;
     return NodeResult<T>.ok(null);
