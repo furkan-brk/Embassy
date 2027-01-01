@@ -8397,32 +8397,35 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterTodayGreeting(String part, String name) {
-    String _temp0 = intl.Intl.selectLogic(part, {
-      'morning': 'Günaydın',
-      'day': 'İyi günler',
-      'evening': 'İyi akşamlar',
-      'other': 'Merhaba',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      part,
+      {
+        'morning': 'Günaydın',
+        'day': 'İyi günler',
+        'evening': 'İyi akşamlar',
+        'other': 'Merhaba',
+      },
+    );
     return '$_temp0, $name';
   }
 
   @override
   String finterTodayGreetingAnon(String part) {
-    String _temp0 = intl.Intl.selectLogic(part, {
-      'morning': 'Günaydın',
-      'day': 'İyi günler',
-      'evening': 'İyi akşamlar',
-      'other': 'Merhaba',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      part,
+      {
+        'morning': 'Günaydın',
+        'day': 'İyi günler',
+        'evening': 'İyi akşamlar',
+        'other': 'Merhaba',
+      },
+    );
     return '$_temp0';
   }
 
   @override
   String finterTodayLedeReceipts(
-    String receipts,
-    int decisions,
-    String decisionsWord,
-  ) {
+      String receipts, int decisions, String decisionsWord) {
     return 'Dün $receipts fiş kesildi. Ajan sabah turunda $decisionsWord karar hazırladı; onaylamadığın hiçbir şey kasaya düşmez.';
   }
 
@@ -8433,18 +8436,21 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterTodayCountWord(String count) {
-    String _temp0 = intl.Intl.selectLogic(count, {
-      '1': 'bir',
-      '2': 'iki',
-      '3': 'üç',
-      '4': 'dört',
-      '5': 'beş',
-      '6': 'altı',
-      '7': 'yedi',
-      '8': 'sekiz',
-      '9': 'dokuz',
-      'other': '$count',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      count,
+      {
+        '1': 'bir',
+        '2': 'iki',
+        '3': 'üç',
+        '4': 'dört',
+        '5': 'beş',
+        '6': 'altı',
+        '7': 'yedi',
+        '8': 'sekiz',
+        '9': 'dokuz',
+        'other': '$count',
+      },
+    );
     return '$_temp0';
   }
 
@@ -8535,11 +8541,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterCustomersRowAria(
-    String alias,
-    String segment,
-    int visits,
-    String last,
-  ) {
+      String alias, String segment, int visits, String last) {
     return '$alias, $segment, $visits ziyaret, son $last';
   }
 
@@ -8732,11 +8734,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterSalesSpanCross(
-    int from,
-    String fromMonth,
-    int to,
-    String toMonth,
-  ) {
+      int from, String fromMonth, int to, String toMonth) {
     return '$from $fromMonth – $to $toMonth';
   }
 
@@ -9100,29 +9098,35 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterFamily(String family) {
-    String _temp0 = intl.Intl.selectLogic(family, {
-      'win_back': 'Geri kazan',
-      'second_visit': 'İkinci ziyaret',
-      'vip_thanks': 'Teşekkür',
-      'quiet_hour': 'Sakin saat',
-      'second_item': 'İkinci ürün',
-      'slow_product': 'Yavaş ürün',
-      'bundle': 'Birlikte al',
-      'habit_shift': 'Alışkanlık',
-      'early_leave': 'Erken çıkış',
-      'order_cut': 'Sipariş azalt',
-      'other': 'Kampanya',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      family,
+      {
+        'win_back': 'Geri kazan',
+        'second_visit': 'İkinci ziyaret',
+        'vip_thanks': 'Teşekkür',
+        'quiet_hour': 'Sakin saat',
+        'second_item': 'İkinci ürün',
+        'slow_product': 'Yavaş ürün',
+        'bundle': 'Birlikte al',
+        'habit_shift': 'Alışkanlık',
+        'early_leave': 'Erken çıkış',
+        'order_cut': 'Sipariş azalt',
+        'other': 'Kampanya',
+      },
+    );
     return '$_temp0';
   }
 
   @override
   String finterChannel(String channel) {
-    String _temp0 = intl.Intl.selectLogic(channel, {
-      'sms': 'SMS',
-      'wa': 'WhatsApp',
-      'other': 'Kasada',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      channel,
+      {
+        'sms': 'SMS',
+        'wa': 'WhatsApp',
+        'other': 'Kasada',
+      },
+    );
     return '$_temp0';
   }
 
@@ -9214,11 +9218,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterCampaignsLift(
-    String points,
-    String low,
-    String high,
-    String extra,
-  ) {
+      String points, String low, String high, String extra) {
     return 'Kontrol grubundan $points puan fazla (aralık $low – $high); ek ciro $extra.';
   }
 
@@ -9334,22 +9334,28 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterConsentPurpose(String purpose) {
-    String _temp0 = intl.Intl.selectLogic(purpose, {
-      'profiling': 'Profil ve teklifler',
-      'marketing_sms': 'SMS mesajları',
-      'marketing_wa': 'WhatsApp mesajları',
-      'other': '$purpose',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      purpose,
+      {
+        'profiling': 'Profil ve teklifler',
+        'marketing_sms': 'SMS mesajları',
+        'marketing_wa': 'WhatsApp mesajları',
+        'other': '$purpose',
+      },
+    );
     return '$_temp0';
   }
 
   @override
   String finterConsentState(String state) {
-    String _temp0 = intl.Intl.selectLogic(state, {
-      'granted': 'Verdi',
-      'withdrawn': 'Geri aldı',
-      'other': 'Yok',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      state,
+      {
+        'granted': 'Verdi',
+        'withdrawn': 'Geri aldı',
+        'other': 'Yok',
+      },
+    );
     return '$_temp0';
   }
 
@@ -9361,13 +9367,16 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String finterActivityKind(String kind) {
-    String _temp0 = intl.Intl.selectLogic(kind, {
-      'note': 'Not',
-      'campaign': 'Kampanya',
-      'coupon_used': 'Kupon kullanıldı',
-      'consent': 'Rıza',
-      'other': '$kind',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      kind,
+      {
+        'note': 'Not',
+        'campaign': 'Kampanya',
+        'coupon_used': 'Kupon kullanıldı',
+        'consent': 'Rıza',
+        'other': '$kind',
+      },
+    );
     return '$_temp0';
   }
 
@@ -10815,9 +10824,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String embassyToolSizeKb(double size) {
     final intl.NumberFormat sizeNumberFormat =
         intl.NumberFormat.decimalPatternDigits(
-          locale: localeName,
-          decimalDigits: 1,
-        );
+            locale: localeName, decimalDigits: 1);
     final String sizeString = sizeNumberFormat.format(size);
 
     return '$sizeString KB';
@@ -11629,6 +11636,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get embassyEventAgreementSuspended => 'Anlaşma askıya alındı';
 
   @override
+  String get embassyEventAgreementResumed => 'Anlaşma askıdan çıktı';
+
+  @override
   String get embassyEventAgreementTermsMismatch =>
       'Anlaşma koşulları eşleşmiyor';
 
@@ -11792,11 +11802,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String embassyAppContentMeta(
-    String format,
-    int bytes,
-    int page,
-    int totalPages,
-  ) {
+      String format, int bytes, int page, int totalPages) {
     return '$format · $bytes B · sayfa $page / $totalPages';
   }
 
@@ -11805,11 +11811,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String embassyAppCoverageSummary(
-    String name,
-    int version,
-    int covered,
-    int expected,
-  ) {
+      String name, int version, int covered, int expected) {
     return '$name v$version · $covered / $expected alan karşılandı';
   }
 
@@ -11977,11 +11979,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String embassyOutboxSummary(
-    int pending,
-    int delivering,
-    int delivered,
-    int dead,
-  ) {
+      int pending, int delivering, int delivered, int dead) {
     return 'Bekliyor $pending · Gönderiliyor $delivering · Teslim $delivered · Başarısız $dead';
   }
 
@@ -12262,10 +12260,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String embassyAuditChainMismatch(
-    String chainHead,
-    int idx,
-    String anchorHead,
-  ) {
+      String chainHead, int idx, String anchorHead) {
     return 'Yerel günlük zincir kaydıyla uyuşmuyor (zincirde: $chainHead, yerelde #$idx: $anchorHead).';
   }
 
@@ -13470,6 +13465,17 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get embassyAgrPdfFailed => 'PDF hazırlanamadı. Yeniden deneyin.';
+
+  @override
+  String get embassyPdfPageOutdated =>
+      'Yeni bir sürüm kurulmuş olabilir, PDF yüklenemedi. Sayfayı yenileyip tekrar deneyin.';
+
+  @override
+  String get embassyPdfDate => 'Tarih';
+
+  @override
+  String get embassyPdfReadingCopy =>
+      'Bu PDF okumak içindir. İmzalı ve doğrulanan dosya, \"Raporu indir\" ile inen dosyadır.';
 
   @override
   String get embassyAgrRuleNoPii => 'Kişisel veri içermez';
@@ -14859,8 +14865,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String embassyTopologyCanvasActiveAgreementCountAgreements(
-    num activeAgreementCount,
-  ) {
+      num activeAgreementCount) {
     return '$activeAgreementCount anlaşma';
   }
 
@@ -14902,8 +14907,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String embassyTopologyCanvasActiveAgreementCountAgr(
-    Object activeAgreementCount,
-  ) {
+      Object activeAgreementCount) {
     return '$activeAgreementCount anlaşma';
   }
 
@@ -16122,4 +16126,374 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get embassySettingsNotifScopeNote =>
       'Bu sürümde yalnızca panel içi bildirimler desteklenir. E-posta, Slack, webhook ve mobil anlık bildirim kanalları kapsam dışıdır.';
+
+  @override
+  String get embassyExternalTitle => 'Dış MCP bağlantıları';
+
+  @override
+  String get embassyExternalIntro =>
+      'Claude ve Codex bu düğüme senin izninle bağlanır. Yalnız seçtiğin kayıtları ve araçları kullanabilirler.';
+
+  @override
+  String get embassyExternalHow => 'NASIL BAĞLANIR';
+
+  @override
+  String get embassyExternalConnections => 'BAĞLANTILAR';
+
+  @override
+  String get embassyExternalDownloadTitle => 'Bağlantı programını indir.';
+
+  @override
+  String get embassyExternalDownloadBody =>
+      'İnen dosyayı bir kez aç. Düğüm internete açılmaz.';
+
+  @override
+  String get embassyExternalDownloadAction => 'Windows için indir';
+
+  @override
+  String get embassyExternalDownloadMissing =>
+      'Bu düğümde indirilecek dosya yok. Programı düğümü kuran kişiden iste.';
+
+  @override
+  String get embassyExternalDownloadFailed =>
+      'Program indirilemedi. Yeniden dene.';
+
+  @override
+  String get embassyExternalDownloadPhone =>
+      'Kurulumu düğümün çalıştığı bilgisayarda yap. Programı oradan indir.';
+
+  @override
+  String get embassyExternalCommandTitle => 'PowerShell’e bu komutu yapıştır.';
+
+  @override
+  String get embassyExternalConfigTitle => 'Ayar dosyasına bunu ekle.';
+
+  @override
+  String get embassyExternalConfigBody =>
+      'Ayarlar › Geliştirici › Yapılandırmayı düzenle.';
+
+  @override
+  String get embassyExternalConfigUser => 'kullanıcı';
+
+  @override
+  String get embassyExternalAskTitle =>
+      'Uygulamayı yeniden aç ve sohbete bunu yaz.';
+
+  @override
+  String get embassyExternalAskText =>
+      'embassy_connect aracını çağır, bağlantıyı ve kodu göster';
+
+  @override
+  String get embassyExternalOpenTitle => 'Gelen bağlantıyı aç.';
+
+  @override
+  String get embassyExternalOpenBody =>
+      'Kodu karşılaştır, izinleri seç ve cüzdanınla imzala.';
+
+  @override
+  String get embassyExternalCopy => 'Kopyala';
+
+  @override
+  String get embassyExternalEmptyTitle => 'Henüz bağlı uygulama yok';
+
+  @override
+  String get embassyExternalEmptyBody =>
+      'Adımları bitirip imzaladığında uygulama burada görünür. İzinlerini buradan değiştirir, erişimini buradan iptal edersin.';
+
+  @override
+  String get embassyExternalRule =>
+      'Erişim en fazla 8 saat açık kalır. Eşleştirme 30 gün hatırlanır.';
+
+  @override
+  String embassyExternalOptions(String client) {
+    return '$client seçenekleri';
+  }
+
+  @override
+  String get embassyExternalManage => 'İzinleri yönet';
+
+  @override
+  String get embassyExternalRevoke => 'Erişimi iptal et';
+
+  @override
+  String embassyExternalRevokeAsk(String client) {
+    return '$client erişimi iptal edilsin mi?';
+  }
+
+  @override
+  String get embassyExternalRevokeBody =>
+      'Uygulama bu düğümü artık kullanamaz. Yeniden bağlamak için baştan eşleştirirsin.';
+
+  @override
+  String get embassyExternalSumRead => 'Okuma';
+
+  @override
+  String get embassyExternalSumWrite => 'işlemleri yönetme';
+
+  @override
+  String get embassyExternalSumReports => 'rapor içerikleri';
+
+  @override
+  String embassyExternalSumTools(int count) {
+    return '$count kurum aracı';
+  }
+
+  @override
+  String embassyExternalSumAnd(String first, String last) {
+    return '$first ve $last';
+  }
+
+  @override
+  String get embassyExternalSumNone => 'İzin yok';
+
+  @override
+  String get embassyExternalUsedNever => 'Henüz kullanılmadı.';
+
+  @override
+  String get embassyExternalUsedNow => 'Az önce kullanıldı.';
+
+  @override
+  String embassyExternalUsed(String time) {
+    return '$time önce kullanıldı.';
+  }
+
+  @override
+  String embassyExternalOpenFor(String time) {
+    return 'Erişim $time daha açık.';
+  }
+
+  @override
+  String get embassyExternalExpired =>
+      'Erişim süresi doldu. Yenilemek için sohbette embassy_connect aracını çağır.';
+
+  @override
+  String embassyExternalDays(int count) {
+    return '$count gün';
+  }
+
+  @override
+  String embassyExternalHours(int count) {
+    return '$count saat';
+  }
+
+  @override
+  String embassyExternalMinutes(int count) {
+    return '$count dakika';
+  }
+
+  @override
+  String embassyExternalPairTitle(String client) {
+    return '$client bağlanmak istiyor';
+  }
+
+  @override
+  String get embassyExternalPairIntro =>
+      'İstek bu bilgisayardan geldi. Kod sohbettekiyle aynı değilse reddet.';
+
+  @override
+  String embassyExternalEditTitle(String client) {
+    return '$client izinleri';
+  }
+
+  @override
+  String get embassyExternalEditIntro =>
+      'Yeni izinler imzaladığında geçerli olur. Erişim en fazla 8 saat için yenilenir.';
+
+  @override
+  String get embassyExternalCode => 'KOD';
+
+  @override
+  String embassyExternalCodeBody(String time) {
+    return 'Sohbette gördüğün kodla karşılaştır. Kod $time daha geçerli.';
+  }
+
+  @override
+  String get embassyExternalState => 'DURUM';
+
+  @override
+  String embassyExternalPrivacy(String client) {
+    String _temp0 = intl.Intl.selectLogic(
+      client,
+      {
+        'codex': 'Codex’in okuduğu bilgiler OpenAI’ın sunucularına gider.',
+        'desktop':
+            'Claude Desktop’ın okuduğu bilgiler Claude’un sunucularına gider.',
+        'other':
+            'Claude Code’un okuduğu bilgiler Claude’un sunucularına gider.',
+      },
+    );
+    return '$_temp0 İmza para harcamaz. Erişim en fazla 8 saat açık kalır, istediğin an iptal edebilirsin.';
+  }
+
+  @override
+  String get embassyExternalCan => 'NE YAPABİLSİN?';
+
+  @override
+  String get embassyExternalRead => 'Kayıtları okuma';
+
+  @override
+  String get embassyExternalReadTag => '· önerilen';
+
+  @override
+  String get embassyExternalReadBody =>
+      'Anlaşmaları, işleri, teslimatı ve denetim kayıtlarını görür.';
+
+  @override
+  String get embassyExternalWrite => 'İşlemleri yönetme';
+
+  @override
+  String get embassyExternalWriteBody =>
+      'İş başlatma gibi çoğu işlemi sana sormadan yapar. Anlaşma ve rapor kararları yine panelde senin onayını bekler.';
+
+  @override
+  String get embassyExternalReports => 'Rapor içerikleri';
+
+  @override
+  String get embassyExternalReportsBody => 'Raporların içindeki verileri okur.';
+
+  @override
+  String get embassyExternalTools => 'KURUM ARAÇLARI';
+
+  @override
+  String get embassyExternalToolsNote =>
+      'Seçtiğin araçlar sana sormadan çalışır.';
+
+  @override
+  String get embassyExternalToolStock => 'Stok sorgulama';
+
+  @override
+  String get embassyExternalToolStockBody =>
+      'Ürünlerin stok miktarını getirir.';
+
+  @override
+  String get embassyExternalToolLowStock => 'Azalan stoklar';
+
+  @override
+  String get embassyExternalToolLowStockBody =>
+      'Stoğu azalan ürünleri listeler.';
+
+  @override
+  String get embassyExternalToolShipments => 'Sevkiyatlar';
+
+  @override
+  String get embassyExternalToolShipmentsBody =>
+      'Sevkiyatları ve durumlarını listeler.';
+
+  @override
+  String get embassyExternalToolConsignees => 'Alıcılar';
+
+  @override
+  String get embassyExternalToolConsigneesBody =>
+      'Sevkiyatların alıcılarını listeler.';
+
+  @override
+  String get embassyExternalSign => 'Cüzdanla imzala ve bağla';
+
+  @override
+  String get embassyExternalSignEdit => 'Cüzdanla imzala ve kaydet';
+
+  @override
+  String embassyExternalConnected(String client) {
+    return '$client bağlandı';
+  }
+
+  @override
+  String get embassyExternalConnectedBody =>
+      'Sohbete dönüp sorunu sorabilirsin.';
+
+  @override
+  String get embassyExternalDenied => 'İstek reddedildi';
+
+  @override
+  String get embassyExternalDeniedBody =>
+      'Kod artık çalışmaz. Hiçbir uygulama bağlanmadı.';
+
+  @override
+  String get embassyExternalSee => 'Bağlantıları gör';
+
+  @override
+  String get embassyExternalLinkBad => 'Bu bağlantı artık geçerli değil';
+
+  @override
+  String get embassyExternalLinkBadBody =>
+      'Süresi dolmuş, kullanılmış ya da başka bir cüzdana ait olabilir. Sohbette embassy_connect aracını yeniden çağır.';
+
+  @override
+  String get embassyExternalReviewBadBody =>
+      'Süresi dolmuş ya da başka bir cüzdana ait olabilir. Sohbette uygulamadan yenisini iste.';
+
+  @override
+  String get embassyExternalLoadFailed => 'Bağlantılar yüklenemedi';
+
+  @override
+  String get embassyExternalLoadFailedBody =>
+      'Düğüm yanıt vermedi. Yeniden dene.';
+
+  @override
+  String get embassyExternalFailed =>
+      'İşlem tamamlanamadı. Cüzdanını, rolünü ve bağlantının süresini kontrol et.';
+
+  @override
+  String get embassyExternalOff => 'Bu düğümde dış MCP kapalı';
+
+  @override
+  String get embassyExternalOffBody =>
+      'Claude ve Codex şu an bağlanamaz. Düğümü kuran kişi sunucudan açabilir.';
+
+  @override
+  String get embassyExternalOffRemote =>
+      'Claude ve Codex bu düğüme bağlanamaz. Düğüm uzak bir sunucuda çalışıyor, bağlantı programı yalnız kendi bilgisayarındaki düğümle çalışır.';
+
+  @override
+  String get embassyExternalOffSetting =>
+      'Düğümün ayar dosyasına bu satırı ekle.';
+
+  @override
+  String get embassyExternalOffRestart => 'Düğümü yeniden başlat.';
+
+  @override
+  String get embassyExternalOffUnlock => 'Panelden kasayı yeniden aç.';
+
+  @override
+  String get embassyExternalOffUnlockBody =>
+      'Yeniden başlatınca kasa kilitlenir.';
+
+  @override
+  String get embassyExternalCheckAgain => 'Yeniden kontrol et';
+
+  @override
+  String embassyExternalReviewIntro(String client) {
+    return 'Bu işlemi $client hazırladı. Devam etmeden önce bilgileri kontrol et.';
+  }
+
+  @override
+  String embassyExternalReviewTime(String time) {
+    return 'İstek $time daha geçerli.';
+  }
+
+  @override
+  String get embassyExternalReviewNote =>
+      'Sen devam etmeden hiçbir şey çalışmaz. İmza gereken işlemlerde cüzdanın da açılır.';
+
+  @override
+  String get embassyExternalReviewDetails => 'AYRINTILAR';
+
+  @override
+  String get embassyExternalReviewNoDetails => 'Bu işlemin ek bilgisi yok.';
+
+  @override
+  String get embassyExternalReviewContinue => 'İncele ve devam et';
+
+  @override
+  String get embassyExternalReviewPending => 'Senin onayını bekliyor';
+
+  @override
+  String get embassyExternalReviewProcessing => 'İşleniyor';
+
+  @override
+  String get embassyExternalReviewDone => 'Tamamlandı. Sohbete dönebilirsin.';
+
+  @override
+  String get embassyExternalReviewClosed =>
+      'Bu istek kapandı. Sohbette yenisini iste.';
 }

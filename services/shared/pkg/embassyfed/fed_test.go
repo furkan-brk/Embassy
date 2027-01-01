@@ -16,6 +16,7 @@ import (
 	"github.com/agenttale/shared/pkg/eip712"
 	"github.com/agenttale/shared/pkg/embassyports"
 	"github.com/agenttale/shared/pkg/llm"
+	"github.com/agenttale/shared/pkg/models"
 	"github.com/agenttale/shared/pkg/outbox"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
@@ -511,9 +512,69 @@ func TestFederation_ChangeWithdrawCancelRevoke(t *testing.T) {
 	if p, _ := b.svc.Peer(ctx, a.key.addr.Hex()); p.TrustState != TrustRevoked {
 		t.Fatalf("B not told: %+v", p)
 	}
+	_ = b.svc.Reconcile(ctx) // B sees its acceptance on chain
+	// Pairing again resumes the agreement that is still active on chain.
+	clk.add(time.Minute)
+	pairNodes(t, a, b)
+	for _, n := range []*node{a, b} {
+		if v, _ := n.svc.Agreement(ctx, d3.AgreementID); v.Suspended {
+			t.Fatalf("still suspended after pairing again: %+v", v)
+		}
+		if err := n.svc.CheckRunAllowed(ctx, d3.AgreementID, clk.now()); err != nil {
+			t.Fatalf("run after pairing again: %v", err)
+		}
+		if !strings.Contains(n.events(), EvAgreementResumed) {
+			t.Fatalf("resume not audited: %s", n.events())
+		}
+	}
 	_ = fc
 	_ = llm.CSVSpec{}
 	_ = canon.Terms{}
+}
+
+// A revoke that never reached the peer must not end a later pairing, whether
+// the sender drops it or an old copy still arrives.
+func TestFederation_LateRevokeKeepsNewPairing(t *testing.T) {
+	ctx := context.Background()
+	a, b, _, clk := newPair(t)
+	pairNodes(t, a, b)
+	if err := a.svc.RevokePeer(ctx, "op-a", b.key.addr.Hex()); err != nil {
+		t.Fatal(err)
+	}
+	var old models.OutboxEvent
+	if err := a.db.Where("topic = ? AND state <> ?", TopicPeerSend, models.OutboxStateDelivered).First(&old).Error; err != nil {
+		t.Fatal(err)
+	}
+	a.db.Model(&old).Update("state", models.OutboxStateDead)
+
+	clk.add(time.Hour)
+	if err := b.svc.RevokePeer(ctx, "op-b", a.key.addr.Hex()); err != nil {
+		t.Fatal(err)
+	}
+	pump(t, b)
+	pairNodes(t, a, b)
+	if err := a.svc.RetryPeerDelivery(ctx, old.ID); !errors.Is(err, embassyports.ErrNotFound) {
+		t.Fatalf("the old revoke can still be sent: %v", err)
+	}
+	var p sendPayload
+	if err := json.Unmarshal([]byte(old.Payload), &p); err != nil {
+		t.Fatal(err)
+	}
+	m := embassyports.PeerMessage{FromNode: a.key.addr.Hex(), MessageID: "late", Kind: p.Envelope.Kind, Body: p.Envelope.Body}
+	if _, err := b.svc.HandlePeerMessage(ctx, m); err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := b.svc.Peer(ctx, a.key.addr.Hex()); l.TrustState != TrustTrusted {
+		t.Fatalf("a late revoke ended the new pairing: %+v", l)
+	}
+	// A revoke made now still works.
+	if err := a.svc.RevokePeer(ctx, "op-a", b.key.addr.Hex()); err != nil {
+		t.Fatal(err)
+	}
+	pump(t, a)
+	if l, _ := b.svc.Peer(ctx, a.key.addr.Hex()); l.TrustState != TrustRevoked {
+		t.Fatalf("a current revoke was ignored: %+v", l)
+	}
 }
 
 // F-FED-04: a CSV template validates its example against the column spec.

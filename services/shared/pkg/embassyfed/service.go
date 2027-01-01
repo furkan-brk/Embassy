@@ -147,6 +147,7 @@ const (
 	EvAgreementExpired     = "AGREEMENT_EXPIRED"
 	EvAgreementActivated   = "AGREEMENT_ACTIVATED"
 	EvAgreementSuspended   = "AGREEMENT_SUSPENDED"
+	EvAgreementResumed     = "AGREEMENT_RESUMED"
 	EvAgreementStateChange = "AGREEMENT_STATE_CHANGED"
 	EvPeerPairExpired      = "PEER_PAIR_EXPIRED"
 	EvPeerMessageRefused   = "PEER_MESSAGE_REFUSED"

@@ -45,6 +45,7 @@ class ModulePage extends StatefulWidget {
   final bool scrollable;
   final ScrollController? controller;
   final bool showScrollbar;
+  final double? topPadding;
   final double? bottomPadding;
 
   /// Pinned form actions sharing the scrollable content's left and right edges.
@@ -59,6 +60,7 @@ class ModulePage extends StatefulWidget {
     this.scrollable = true,
     this.controller,
     this.showScrollbar = false,
+    this.topPadding,
     this.bottomPadding,
     this.footer,
   }) : assert(scrollable || (slivers == null && footer == null));
@@ -132,7 +134,8 @@ class _ModulePageState extends State<ModulePage> {
           final limit = widget.fullWidth ? width : widget.maxWidth;
           final contentWidth = math.max(0.0, math.min(frame - hPad * 2, limit));
 
-          final top = isMobile ? AppSpacing.x20 : AppSpacing.x40;
+          final top =
+              widget.topPadding ?? (isMobile ? AppSpacing.x20 : AppSpacing.x40);
           final ownBottom = widget.bottomPadding ??
               bottomInset + (widget.scrollable ? AppSpacing.x24 : 0);
           final bottom = PageFloat.maybeOf(context) == null

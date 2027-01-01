@@ -70,6 +70,7 @@ String nodeAuditLabel(AppLocalizations l, String event) => switch (event) {
       'AGREEMENT_ACTIVATED' => l.embassyEventAgreementActivated,
       'AGREEMENT_STATE_CHANGED' => l.embassyEventAgreementStateChanged,
       'AGREEMENT_SUSPENDED' => l.embassyEventAgreementSuspended,
+      'AGREEMENT_RESUMED' => l.embassyEventAgreementResumed,
       'AGREEMENT_TERMS_MISMATCH' => l.embassyEventAgreementTermsMismatch,
       'AGREEMENT_CHANGE_REQUESTED' => l.embassyEventAgreementChangeRequested,
       'PEER_PAIR_EXPIRED' => l.embassyEventPeerPairExpired,

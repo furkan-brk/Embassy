@@ -53,6 +53,7 @@ var notificationKinds = map[string]string{
 	AuditEventAgreementCancelled: "agreement",
 	AuditEventAgreementExpired:   "agreement",
 	AuditEventAgreementSuspended: "agreement",
+	AuditEventAgreementResumed:   "agreement",
 	AuditEventAgreementMismatch:  "agreement",
 	AuditEventAgreementChangeReq: "agreement",
 	"AGREEMENT_WITHDRAWN":        "agreement",

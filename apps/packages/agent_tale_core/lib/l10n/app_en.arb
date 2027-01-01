@@ -7713,6 +7713,7 @@
   "embassyEventAgreementActivated": "Agreement activated",
   "embassyEventAgreementStateChanged": "Agreement status changed",
   "embassyEventAgreementSuspended": "Agreement suspended",
+  "embassyEventAgreementResumed": "Agreement resumed",
   "embassyEventAgreementTermsMismatch": "Agreement terms mismatch",
   "embassyEventAgreementChangeRequested": "Agreement change requested",
   "embassyEventPeerPairExpired": "Pairing expired",
@@ -8755,6 +8756,9 @@
     }
   },
   "embassyAgrPdfFailed": "The PDF could not be prepared. Try again.",
+  "embassyPdfPageOutdated": "A new version may be installed, so the PDF could not be loaded. Refresh the page and try again.",
+  "embassyPdfDate": "Date",
+  "embassyPdfReadingCopy": "This PDF is a copy for reading. The signed and verified file is the one from \"Download report\".",
   "embassyAgrRuleNoPii": "Contains no personal data",
   "embassyAgrRulePii": "May contain personal data",
   "embassyAgrRuleLocalOnly": "Local model only",
@@ -10032,5 +10036,218 @@
   "embassySettingsNotifAgreementsDesc": "Lifecycle updates for agreements, trusted peers, tool links, and remote jobs.",
   "embassySettingsNotifHealthLabel": "Health and integrity alerts",
   "embassySettingsNotifHealthDesc": "Node component outages and audit integrity alerts.",
-  "embassySettingsNotifScopeNote": "Only in-panel notifications are supported in this release. Email, Slack, webhook, and mobile push channels are out of scope."
+  "embassySettingsNotifScopeNote": "Only in-panel notifications are supported in this release. Email, Slack, webhook, and mobile push channels are out of scope.",
+  "embassyExternalTitle": "External MCP connections",
+  "embassyExternalIntro": "Claude and Codex connect to this node with your permission. They can use only the records and tools you choose.",
+  "embassyExternalHow": "HOW TO CONNECT",
+  "embassyExternalConnections": "CONNECTIONS",
+  "embassyExternalDownloadTitle": "Download the connection program.",
+  "embassyExternalDownloadBody": "Open the downloaded file once. The node stays off the internet.",
+  "embassyExternalDownloadAction": "Download for Windows",
+  "embassyExternalDownloadMissing": "This node has no download. Ask the person who set up the node for the program.",
+  "embassyExternalDownloadFailed": "Could not download the program. Try again.",
+  "embassyExternalDownloadPhone": "Set this up on the computer that runs the node. Download the program there.",
+  "embassyExternalCommandTitle": "Paste this command into PowerShell.",
+  "embassyExternalConfigTitle": "Add this to the settings file.",
+  "embassyExternalConfigBody": "Settings › Developer › Edit config.",
+  "embassyExternalConfigUser": "user",
+  "embassyExternalAskTitle": "Reopen the app and write this in the chat.",
+  "embassyExternalAskText": "call the embassy_connect tool and show me the link and the code",
+  "embassyExternalOpenTitle": "Open the link you get.",
+  "embassyExternalOpenBody": "Compare the code, choose permissions and sign with your wallet.",
+  "embassyExternalCopy": "Copy",
+  "embassyExternalEmptyTitle": "No app connected yet",
+  "embassyExternalEmptyBody": "The app appears here once you finish the steps and sign. You can change its permissions or revoke its access here.",
+  "embassyExternalRule": "Access stays open for up to 8 hours. Pairing is remembered for 30 days.",
+  "embassyExternalOptions": "{client} options",
+  "@embassyExternalOptions": {
+    "placeholders": {
+      "client": {
+        "type": "String"
+      }
+    }
+  },
+  "embassyExternalManage": "Manage permissions",
+  "embassyExternalRevoke": "Revoke access",
+  "embassyExternalRevokeAsk": "Revoke access for {client}?",
+  "@embassyExternalRevokeAsk": {
+    "placeholders": {
+      "client": {
+        "type": "String"
+      }
+    }
+  },
+  "embassyExternalRevokeBody": "The app can no longer use this node. To connect it again you pair it from the start.",
+  "embassyExternalSumRead": "Reading",
+  "embassyExternalSumWrite": "managing operations",
+  "embassyExternalSumReports": "report contents",
+  "embassyExternalSumTools": "{count, plural, one{1 organization tool} other{{count} organization tools}}",
+  "@embassyExternalSumTools": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "embassyExternalSumAnd": "{first} and {last}",
+  "@embassyExternalSumAnd": {
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "embassyExternalSumNone": "No permissions",
+  "embassyExternalUsedNever": "Not used yet.",
+  "embassyExternalUsedNow": "Used just now.",
+  "embassyExternalUsed": "Used {time} ago.",
+  "@embassyExternalUsed": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "embassyExternalOpenFor": "Access stays open for another {time}.",
+  "@embassyExternalOpenFor": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "embassyExternalExpired": "Access has expired. To renew it, call embassy_connect in the chat.",
+  "embassyExternalDays": "{count, plural, one{1 day} other{{count} days}}",
+  "@embassyExternalDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "embassyExternalHours": "{count, plural, one{1 hour} other{{count} hours}}",
+  "@embassyExternalHours": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "embassyExternalMinutes": "{count, plural, one{1 minute} other{{count} minutes}}",
+  "@embassyExternalMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "embassyExternalPairTitle": "{client} wants to connect",
+  "@embassyExternalPairTitle": {
+    "placeholders": {
+      "client": {
+        "type": "String"
+      }
+    }
+  },
+  "embassyExternalPairIntro": "The request came from this computer. Reject it if the code differs from the one in your chat.",
+  "embassyExternalEditTitle": "{client} permissions",
+  "@embassyExternalEditTitle": {
+    "placeholders": {
+      "client": {
+        "type": "String"
+      }
+    }
+  },
+  "embassyExternalEditIntro": "The new permissions apply once you sign. Access is renewed for up to 8 hours.",
+  "embassyExternalCode": "CODE",
+  "embassyExternalCodeBody": "Compare it with the code in your chat. The code is valid for another {time}.",
+  "@embassyExternalCodeBody": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "embassyExternalState": "STATUS",
+  "embassyExternalPrivacy": "{client, select, codex{What Codex reads goes to OpenAI’s servers.} desktop{What Claude Desktop reads goes to Claude’s servers.} other{What Claude Code reads goes to Claude’s servers.}} Signing costs nothing. Access stays open for up to 8 hours and you can revoke it at any time.",
+  "@embassyExternalPrivacy": {
+    "placeholders": {
+      "client": {
+        "type": "String"
+      }
+    }
+  },
+  "embassyExternalCan": "WHAT MAY IT DO?",
+  "embassyExternalRead": "Read records",
+  "embassyExternalReadTag": "· recommended",
+  "embassyExternalReadBody": "Sees agreements, jobs, deliveries and audit records.",
+  "embassyExternalWrite": "Manage operations",
+  "embassyExternalWriteBody": "Does most operations, such as starting a job, without asking you. Agreement and report decisions still wait for your approval in the panel.",
+  "embassyExternalReports": "Report contents",
+  "embassyExternalReportsBody": "Reads the data inside reports.",
+  "embassyExternalTools": "ORGANIZATION TOOLS",
+  "embassyExternalToolsNote": "The tools you choose run without asking you.",
+  "embassyExternalToolStock": "Stock query",
+  "embassyExternalToolStockBody": "Returns the stock level of products.",
+  "embassyExternalToolLowStock": "Low stock",
+  "embassyExternalToolLowStockBody": "Lists the products that are running low.",
+  "embassyExternalToolShipments": "Shipments",
+  "embassyExternalToolShipmentsBody": "Lists the shipments and their status.",
+  "embassyExternalToolConsignees": "Consignees",
+  "embassyExternalToolConsigneesBody": "Lists the consignees of the shipments.",
+  "embassyExternalSign": "Sign with wallet and connect",
+  "embassyExternalSignEdit": "Sign with wallet and save",
+  "embassyExternalConnected": "{client} is connected",
+  "@embassyExternalConnected": {
+    "placeholders": {
+      "client": {
+        "type": "String"
+      }
+    }
+  },
+  "embassyExternalConnectedBody": "Go back to the chat and ask your question.",
+  "embassyExternalDenied": "Request rejected",
+  "embassyExternalDeniedBody": "The code no longer works. Nothing was connected.",
+  "embassyExternalSee": "See connections",
+  "embassyExternalLinkBad": "This link is no longer valid",
+  "embassyExternalLinkBadBody": "It may have expired, been used, or belong to another wallet. Call embassy_connect in the chat again.",
+  "embassyExternalReviewBadBody": "It may have expired or belong to another wallet. Ask the app in the chat for a new one.",
+  "embassyExternalLoadFailed": "Could not load connections",
+  "embassyExternalLoadFailedBody": "The node did not answer. Try again.",
+  "embassyExternalFailed": "Not completed. Check your wallet, your role and the time left on the link.",
+  "embassyExternalOff": "External MCP is off on this node",
+  "embassyExternalOffBody": "Claude and Codex cannot connect right now. The person who set up the node can turn it on from the server.",
+  "embassyExternalOffRemote": "Claude and Codex cannot connect to this node. It runs on a remote server and the connection program works only with a node on your own computer.",
+  "embassyExternalOffSetting": "Add this line to the node’s settings file.",
+  "embassyExternalOffRestart": "Restart the node.",
+  "embassyExternalOffUnlock": "Unlock the vault again from the panel.",
+  "embassyExternalOffUnlockBody": "Restarting locks the vault.",
+  "embassyExternalCheckAgain": "Check again",
+  "embassyExternalReviewIntro": "{client} prepared this operation. Check the details before you continue.",
+  "@embassyExternalReviewIntro": {
+    "placeholders": {
+      "client": {
+        "type": "String"
+      }
+    }
+  },
+  "embassyExternalReviewTime": "The request is valid for another {time}.",
+  "@embassyExternalReviewTime": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "embassyExternalReviewNote": "Nothing runs until you continue. Operations that need a signature also open your wallet.",
+  "embassyExternalReviewDetails": "DETAILS",
+  "embassyExternalReviewNoDetails": "This operation has no extra details.",
+  "embassyExternalReviewContinue": "Review and continue",
+  "embassyExternalReviewPending": "Waiting for you",
+  "embassyExternalReviewProcessing": "In progress",
+  "embassyExternalReviewDone": "Done. You can go back to the chat.",
+  "embassyExternalReviewClosed": "This request is closed. Ask for a new one in the chat."
 }

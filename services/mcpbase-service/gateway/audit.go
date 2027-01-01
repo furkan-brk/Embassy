@@ -60,6 +60,7 @@ const (
 	AuditEventAgreementActivated    = "AGREEMENT_ACTIVATED"
 	AuditEventAgreementStateChanged = "AGREEMENT_STATE_CHANGED"
 	AuditEventAgreementSuspended    = "AGREEMENT_SUSPENDED"
+	AuditEventAgreementResumed      = "AGREEMENT_RESUMED"
 	AuditEventAgreementMismatch     = "AGREEMENT_TERMS_MISMATCH"
 	AuditEventAgreementChangeReq    = "AGREEMENT_CHANGE_REQUESTED"
 	AuditEventPeerPairExpired       = "PEER_PAIR_EXPIRED"

@@ -54,7 +54,7 @@ NodeReportSheet _sheet(List<NodeReportSheetField> fields, {String note = ''}) =>
       fileName: 'haftalik-stok-yenileme-raporu-v2.pdf',
     );
 
-Future<int> _pages(String name, NodeReportSheet sheet) async {
+Future<int> _pages(String name, NodePdfSheet sheet) async {
   final Uint8List bytes = await buildReportPdf(sheet);
   final dir = Platform.environment['REPORT_PDF_DIR'];
   if (dir != null) File('$dir/$name.pdf').writeAsBytesSync(bytes);
@@ -62,6 +62,32 @@ Future<int> _pages(String name, NodeReportSheet sheet) async {
   expect(text, startsWith('%PDF-'));
   return RegExp(r'/Type\s*/Page\b').allMatches(text).length;
 }
+
+NodeReportContentSheet _delivered({
+  List<(String, String)> values = const [],
+  List<String> columns = const [],
+  List<List<String>> rows = const [],
+  String text = '',
+}) =>
+    NodeReportContentSheet(
+      title: 'Mağaza stok özeti',
+      kicker: 'RAPOR',
+      version: 'v1 · JSON',
+      facts: const [
+        ('Gönderen', 'Kuzey Logistics panel'),
+        ('Alıcı', 'NovaRetail panel'),
+        ('Tarih', '27 Ara 2026 · 18:09'),
+        ('Durum', 'Doğrulandı · Zincir kaydı doğrulandı'),
+      ],
+      values: values,
+      columns: columns,
+      rows: rows,
+      text: text,
+      note: 'Bu PDF okumak içindir. İmzalı ve doğrulanan dosya, '
+          '"Raporu indir" ile inen dosyadır.',
+      ids: [('Rapor', '0x${'cd' * 32}'), ('İçerik özeti', '0x${'4a' * 32}')],
+      fileName: 'magaza-stok-ozeti-2026-12-27.pdf',
+    );
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -106,6 +132,49 @@ void main() {
         ),
     ];
     expect(await _pages('long', _sheet(long)), greaterThan(2));
+  });
+
+  test('a delivered report prints its values and its table', () async {
+    final sheet = _delivered(
+      values: const [
+        ('Ozet', '3 ürün kritik eşiğin altında; toplam değer ₺12.450 (≥ %20).'),
+        ('Rapor tarihi', '2026-12-27'),
+      ],
+      columns: const ['Mağaza', 'Kritik SKU sayısı', 'Kritik skular', 'Satış'],
+      rows: const [
+        ['Kadıköy', '2', 'SKU-1001, SKU-1002', '140'],
+        ['Beşiktaş', '1', 'SKU-1003', '95'],
+        ['İzmir Göztepe', '0', '', '61'],
+      ],
+    );
+    expect(await _pages('delivered', sheet), 1);
+  });
+
+  test('long and wide delivered reports keep every row', () async {
+    final sheet = _delivered(
+      values: [('Ozet', 'Uzun açıklama cümlesi. ' * 400)],
+      columns: [for (var c = 1; c <= 12; c++) 'Sütun $c'],
+      rows: [
+        for (var r = 1; r <= 300; r++) [for (var c = 1; c <= 12; c++) '$r.$c'],
+      ],
+    );
+    expect(await _pages('delivered-long', sheet), greaterThan(8));
+  });
+
+  test('a nested delivered report prints as text', () async {
+    final text = const JsonEncoder.withIndent('  ').convert({
+      'depo': {
+        'ad': 'İstanbul',
+        'raflar': [
+          for (var i = 0; i < 80; i++) {'kod': 'R-$i'},
+        ],
+      },
+      'not': 'x' * 5000,
+    });
+    expect(
+      await _pages('delivered-text', _delivered(text: text)),
+      greaterThan(2),
+    );
   });
 
   test('a report without listed fields says so', () async {

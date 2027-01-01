@@ -1,6 +1,69 @@
+/// A paper the PDF writer can print. Every text is ready to show.
+sealed class NodePdfSheet {
+  const NodePdfSheet();
+  String get title;
+  String get purpose;
+
+  /// What kind of paper this is, in capitals.
+  String get kicker;
+
+  /// Version and format.
+  String get version;
+
+  /// Who, when and how often: label and value.
+  List<(String, String)> get facts;
+  String get fileName;
+}
+
+/// A delivered report with its values: a reading copy of the signed file.
+class NodeReportContentSheet extends NodePdfSheet {
+  const NodeReportContentSheet({
+    required this.title,
+    required this.kicker,
+    required this.version,
+    required this.facts,
+    this.values = const [],
+    this.columns = const [],
+    this.rows = const [],
+    this.text = '',
+    required this.note,
+    this.ids = const [],
+    required this.fileName,
+  });
+
+  @override
+  final String title;
+  @override
+  String get purpose => '';
+  @override
+  final String kicker;
+  @override
+  final String version;
+  @override
+  final List<(String, String)> facts;
+
+  /// Single values of the report: label and value.
+  final List<(String, String)> values;
+
+  /// Its table, when it has one.
+  final List<String> columns;
+  final List<List<String>> rows;
+
+  /// The report as it came, when it does not fit values and one table.
+  final String text;
+
+  /// Says which file is the signed one.
+  final String note;
+
+  /// What ties this copy to the signed file: label and value.
+  final List<(String, String)> ids;
+  @override
+  final String fileName;
+}
+
 /// An agreed report in words, as the agreement page shows it and as its PDF
-/// prints it. Every text is ready to show.
-class NodeReportSheet {
+/// prints it.
+class NodeReportSheet extends NodePdfSheet {
   const NodeReportSheet({
     required this.title,
     this.purpose = '',
@@ -15,16 +78,15 @@ class NodeReportSheet {
     required this.fileName,
   });
 
+  @override
   final String title;
+  @override
   final String purpose;
-
-  /// What kind of paper this is, in capitals.
+  @override
   final String kicker;
-
-  /// Version and format.
+  @override
   final String version;
-
-  /// Who, when and how often: label and value.
+  @override
   final List<(String, String)> facts;
 
   /// Names of the field, type and required columns.
@@ -36,7 +98,7 @@ class NodeReportSheet {
   final String conditionsLabel;
   final List<NodeReportSheetCondition> conditions;
 
-  /// Of the PDF.
+  @override
   final String fileName;
 }
 

@@ -8449,32 +8449,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterTodayGreeting(String part, String name) {
-    String _temp0 = intl.Intl.selectLogic(part, {
-      'morning': 'Good morning',
-      'day': 'Good afternoon',
-      'evening': 'Good evening',
-      'other': 'Hello',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      part,
+      {
+        'morning': 'Good morning',
+        'day': 'Good afternoon',
+        'evening': 'Good evening',
+        'other': 'Hello',
+      },
+    );
     return '$_temp0, $name';
   }
 
   @override
   String finterTodayGreetingAnon(String part) {
-    String _temp0 = intl.Intl.selectLogic(part, {
-      'morning': 'Good morning',
-      'day': 'Good afternoon',
-      'evening': 'Good evening',
-      'other': 'Hello',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      part,
+      {
+        'morning': 'Good morning',
+        'day': 'Good afternoon',
+        'evening': 'Good evening',
+        'other': 'Hello',
+      },
+    );
     return '$_temp0';
   }
 
   @override
   String finterTodayLedeReceipts(
-    String receipts,
-    int decisions,
-    String decisionsWord,
-  ) {
+      String receipts, int decisions, String decisionsWord) {
     String _temp0 = intl.Intl.pluralLogic(
       decisions,
       locale: localeName,
@@ -8497,18 +8500,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterTodayCountWord(String count) {
-    String _temp0 = intl.Intl.selectLogic(count, {
-      '1': 'one',
-      '2': 'two',
-      '3': 'three',
-      '4': 'four',
-      '5': 'five',
-      '6': 'six',
-      '7': 'seven',
-      '8': 'eight',
-      '9': 'nine',
-      'other': '$count',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      count,
+      {
+        '1': 'one',
+        '2': 'two',
+        '3': 'three',
+        '4': 'four',
+        '5': 'five',
+        '6': 'six',
+        '7': 'seven',
+        '8': 'eight',
+        '9': 'nine',
+        'other': '$count',
+      },
+    );
     return '$_temp0';
   }
 
@@ -8599,11 +8605,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterCustomersRowAria(
-    String alias,
-    String segment,
-    int visits,
-    String last,
-  ) {
+      String alias, String segment, int visits, String last) {
     String _temp0 = intl.Intl.pluralLogic(
       visits,
       locale: localeName,
@@ -8814,11 +8816,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterSalesSpanCross(
-    int from,
-    String fromMonth,
-    int to,
-    String toMonth,
-  ) {
+      int from, String fromMonth, int to, String toMonth) {
     return '$fromMonth $from – $toMonth $to';
   }
 
@@ -9184,29 +9182,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterFamily(String family) {
-    String _temp0 = intl.Intl.selectLogic(family, {
-      'win_back': 'Win back',
-      'second_visit': 'Second visit',
-      'vip_thanks': 'Thank-you',
-      'quiet_hour': 'Quiet hour',
-      'second_item': 'Second item',
-      'slow_product': 'Slow product',
-      'bundle': 'Bundle',
-      'habit_shift': 'Habit shift',
-      'early_leave': 'Early leave',
-      'order_cut': 'Order cut',
-      'other': 'Campaign',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      family,
+      {
+        'win_back': 'Win back',
+        'second_visit': 'Second visit',
+        'vip_thanks': 'Thank-you',
+        'quiet_hour': 'Quiet hour',
+        'second_item': 'Second item',
+        'slow_product': 'Slow product',
+        'bundle': 'Bundle',
+        'habit_shift': 'Habit shift',
+        'early_leave': 'Early leave',
+        'order_cut': 'Order cut',
+        'other': 'Campaign',
+      },
+    );
     return '$_temp0';
   }
 
   @override
   String finterChannel(String channel) {
-    String _temp0 = intl.Intl.selectLogic(channel, {
-      'sms': 'SMS',
-      'wa': 'WhatsApp',
-      'other': 'At the till',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      channel,
+      {
+        'sms': 'SMS',
+        'wa': 'WhatsApp',
+        'other': 'At the till',
+      },
+    );
     return '$_temp0';
   }
 
@@ -9300,11 +9304,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterCampaignsLift(
-    String points,
-    String low,
-    String high,
-    String extra,
-  ) {
+      String points, String low, String high, String extra) {
     return '$points points more than the control group (range $low to $high); extra revenue $extra.';
   }
 
@@ -9423,22 +9423,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterConsentPurpose(String purpose) {
-    String _temp0 = intl.Intl.selectLogic(purpose, {
-      'profiling': 'Profile and offers',
-      'marketing_sms': 'SMS messages',
-      'marketing_wa': 'WhatsApp messages',
-      'other': '$purpose',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      purpose,
+      {
+        'profiling': 'Profile and offers',
+        'marketing_sms': 'SMS messages',
+        'marketing_wa': 'WhatsApp messages',
+        'other': '$purpose',
+      },
+    );
     return '$_temp0';
   }
 
   @override
   String finterConsentState(String state) {
-    String _temp0 = intl.Intl.selectLogic(state, {
-      'granted': 'Given',
-      'withdrawn': 'Withdrawn',
-      'other': 'None',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      state,
+      {
+        'granted': 'Given',
+        'withdrawn': 'Withdrawn',
+        'other': 'None',
+      },
+    );
     return '$_temp0';
   }
 
@@ -9450,13 +9456,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finterActivityKind(String kind) {
-    String _temp0 = intl.Intl.selectLogic(kind, {
-      'note': 'Note',
-      'campaign': 'Campaign',
-      'coupon_used': 'Coupon used',
-      'consent': 'Consent',
-      'other': '$kind',
-    });
+    String _temp0 = intl.Intl.selectLogic(
+      kind,
+      {
+        'note': 'Note',
+        'campaign': 'Campaign',
+        'coupon_used': 'Coupon used',
+        'consent': 'Consent',
+        'other': '$kind',
+      },
+    );
     return '$_temp0';
   }
 
@@ -10915,9 +10924,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String embassyToolSizeKb(double size) {
     final intl.NumberFormat sizeNumberFormat =
         intl.NumberFormat.decimalPatternDigits(
-          locale: localeName,
-          decimalDigits: 1,
-        );
+            locale: localeName, decimalDigits: 1);
     final String sizeString = sizeNumberFormat.format(size);
 
     return '$sizeString KB';
@@ -11724,6 +11731,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get embassyEventAgreementSuspended => 'Agreement suspended';
 
   @override
+  String get embassyEventAgreementResumed => 'Agreement resumed';
+
+  @override
   String get embassyEventAgreementTermsMismatch => 'Agreement terms mismatch';
 
   @override
@@ -11886,11 +11896,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String embassyAppContentMeta(
-    String format,
-    int bytes,
-    int page,
-    int totalPages,
-  ) {
+      String format, int bytes, int page, int totalPages) {
     return '$format · $bytes B · page $page / $totalPages';
   }
 
@@ -11899,11 +11905,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String embassyAppCoverageSummary(
-    String name,
-    int version,
-    int covered,
-    int expected,
-  ) {
+      String name, int version, int covered, int expected) {
     return '$name v$version · $covered / $expected fields covered';
   }
 
@@ -12070,11 +12072,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String embassyOutboxSummary(
-    int pending,
-    int delivering,
-    int delivered,
-    int dead,
-  ) {
+      int pending, int delivering, int delivered, int dead) {
     return 'Pending $pending · Delivering $delivering · Delivered $delivered · Dead $dead';
   }
 
@@ -12355,10 +12353,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String embassyAuditChainMismatch(
-    String chainHead,
-    int idx,
-    String anchorHead,
-  ) {
+      String chainHead, int idx, String anchorHead) {
     return 'The local log does not match the on-chain record (on chain: $chainHead, local #$idx: $anchorHead).';
   }
 
@@ -13567,6 +13562,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get embassyAgrPdfFailed => 'The PDF could not be prepared. Try again.';
+
+  @override
+  String get embassyPdfPageOutdated =>
+      'A new version may be installed, so the PDF could not be loaded. Refresh the page and try again.';
+
+  @override
+  String get embassyPdfDate => 'Date';
+
+  @override
+  String get embassyPdfReadingCopy =>
+      'This PDF is a copy for reading. The signed and verified file is the one from \"Download report\".';
 
   @override
   String get embassyAgrRuleNoPii => 'Contains no personal data';
@@ -15026,8 +15032,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String embassyTopologyCanvasActiveAgreementCountAgreements(
-    num activeAgreementCount,
-  ) {
+      num activeAgreementCount) {
     String _temp0 = intl.Intl.pluralLogic(
       activeAgreementCount,
       locale: localeName,
@@ -15093,8 +15098,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String embassyTopologyCanvasActiveAgreementCountAgr(
-    Object activeAgreementCount,
-  ) {
+      Object activeAgreementCount) {
     return '$activeAgreementCount agr.';
   }
 
@@ -16306,4 +16310,397 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get embassySettingsNotifScopeNote =>
       'Only in-panel notifications are supported in this release. Email, Slack, webhook, and mobile push channels are out of scope.';
+
+  @override
+  String get embassyExternalTitle => 'External MCP connections';
+
+  @override
+  String get embassyExternalIntro =>
+      'Claude and Codex connect to this node with your permission. They can use only the records and tools you choose.';
+
+  @override
+  String get embassyExternalHow => 'HOW TO CONNECT';
+
+  @override
+  String get embassyExternalConnections => 'CONNECTIONS';
+
+  @override
+  String get embassyExternalDownloadTitle => 'Download the connection program.';
+
+  @override
+  String get embassyExternalDownloadBody =>
+      'Open the downloaded file once. The node stays off the internet.';
+
+  @override
+  String get embassyExternalDownloadAction => 'Download for Windows';
+
+  @override
+  String get embassyExternalDownloadMissing =>
+      'This node has no download. Ask the person who set up the node for the program.';
+
+  @override
+  String get embassyExternalDownloadFailed =>
+      'Could not download the program. Try again.';
+
+  @override
+  String get embassyExternalDownloadPhone =>
+      'Set this up on the computer that runs the node. Download the program there.';
+
+  @override
+  String get embassyExternalCommandTitle =>
+      'Paste this command into PowerShell.';
+
+  @override
+  String get embassyExternalConfigTitle => 'Add this to the settings file.';
+
+  @override
+  String get embassyExternalConfigBody => 'Settings › Developer › Edit config.';
+
+  @override
+  String get embassyExternalConfigUser => 'user';
+
+  @override
+  String get embassyExternalAskTitle =>
+      'Reopen the app and write this in the chat.';
+
+  @override
+  String get embassyExternalAskText =>
+      'call the embassy_connect tool and show me the link and the code';
+
+  @override
+  String get embassyExternalOpenTitle => 'Open the link you get.';
+
+  @override
+  String get embassyExternalOpenBody =>
+      'Compare the code, choose permissions and sign with your wallet.';
+
+  @override
+  String get embassyExternalCopy => 'Copy';
+
+  @override
+  String get embassyExternalEmptyTitle => 'No app connected yet';
+
+  @override
+  String get embassyExternalEmptyBody =>
+      'The app appears here once you finish the steps and sign. You can change its permissions or revoke its access here.';
+
+  @override
+  String get embassyExternalRule =>
+      'Access stays open for up to 8 hours. Pairing is remembered for 30 days.';
+
+  @override
+  String embassyExternalOptions(String client) {
+    return '$client options';
+  }
+
+  @override
+  String get embassyExternalManage => 'Manage permissions';
+
+  @override
+  String get embassyExternalRevoke => 'Revoke access';
+
+  @override
+  String embassyExternalRevokeAsk(String client) {
+    return 'Revoke access for $client?';
+  }
+
+  @override
+  String get embassyExternalRevokeBody =>
+      'The app can no longer use this node. To connect it again you pair it from the start.';
+
+  @override
+  String get embassyExternalSumRead => 'Reading';
+
+  @override
+  String get embassyExternalSumWrite => 'managing operations';
+
+  @override
+  String get embassyExternalSumReports => 'report contents';
+
+  @override
+  String embassyExternalSumTools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count organization tools',
+      one: '1 organization tool',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String embassyExternalSumAnd(String first, String last) {
+    return '$first and $last';
+  }
+
+  @override
+  String get embassyExternalSumNone => 'No permissions';
+
+  @override
+  String get embassyExternalUsedNever => 'Not used yet.';
+
+  @override
+  String get embassyExternalUsedNow => 'Used just now.';
+
+  @override
+  String embassyExternalUsed(String time) {
+    return 'Used $time ago.';
+  }
+
+  @override
+  String embassyExternalOpenFor(String time) {
+    return 'Access stays open for another $time.';
+  }
+
+  @override
+  String get embassyExternalExpired =>
+      'Access has expired. To renew it, call embassy_connect in the chat.';
+
+  @override
+  String embassyExternalDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String embassyExternalHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hours',
+      one: '1 hour',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String embassyExternalMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count minutes',
+      one: '1 minute',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String embassyExternalPairTitle(String client) {
+    return '$client wants to connect';
+  }
+
+  @override
+  String get embassyExternalPairIntro =>
+      'The request came from this computer. Reject it if the code differs from the one in your chat.';
+
+  @override
+  String embassyExternalEditTitle(String client) {
+    return '$client permissions';
+  }
+
+  @override
+  String get embassyExternalEditIntro =>
+      'The new permissions apply once you sign. Access is renewed for up to 8 hours.';
+
+  @override
+  String get embassyExternalCode => 'CODE';
+
+  @override
+  String embassyExternalCodeBody(String time) {
+    return 'Compare it with the code in your chat. The code is valid for another $time.';
+  }
+
+  @override
+  String get embassyExternalState => 'STATUS';
+
+  @override
+  String embassyExternalPrivacy(String client) {
+    String _temp0 = intl.Intl.selectLogic(
+      client,
+      {
+        'codex': 'What Codex reads goes to OpenAI’s servers.',
+        'desktop': 'What Claude Desktop reads goes to Claude’s servers.',
+        'other': 'What Claude Code reads goes to Claude’s servers.',
+      },
+    );
+    return '$_temp0 Signing costs nothing. Access stays open for up to 8 hours and you can revoke it at any time.';
+  }
+
+  @override
+  String get embassyExternalCan => 'WHAT MAY IT DO?';
+
+  @override
+  String get embassyExternalRead => 'Read records';
+
+  @override
+  String get embassyExternalReadTag => '· recommended';
+
+  @override
+  String get embassyExternalReadBody =>
+      'Sees agreements, jobs, deliveries and audit records.';
+
+  @override
+  String get embassyExternalWrite => 'Manage operations';
+
+  @override
+  String get embassyExternalWriteBody =>
+      'Does most operations, such as starting a job, without asking you. Agreement and report decisions still wait for your approval in the panel.';
+
+  @override
+  String get embassyExternalReports => 'Report contents';
+
+  @override
+  String get embassyExternalReportsBody => 'Reads the data inside reports.';
+
+  @override
+  String get embassyExternalTools => 'ORGANIZATION TOOLS';
+
+  @override
+  String get embassyExternalToolsNote =>
+      'The tools you choose run without asking you.';
+
+  @override
+  String get embassyExternalToolStock => 'Stock query';
+
+  @override
+  String get embassyExternalToolStockBody =>
+      'Returns the stock level of products.';
+
+  @override
+  String get embassyExternalToolLowStock => 'Low stock';
+
+  @override
+  String get embassyExternalToolLowStockBody =>
+      'Lists the products that are running low.';
+
+  @override
+  String get embassyExternalToolShipments => 'Shipments';
+
+  @override
+  String get embassyExternalToolShipmentsBody =>
+      'Lists the shipments and their status.';
+
+  @override
+  String get embassyExternalToolConsignees => 'Consignees';
+
+  @override
+  String get embassyExternalToolConsigneesBody =>
+      'Lists the consignees of the shipments.';
+
+  @override
+  String get embassyExternalSign => 'Sign with wallet and connect';
+
+  @override
+  String get embassyExternalSignEdit => 'Sign with wallet and save';
+
+  @override
+  String embassyExternalConnected(String client) {
+    return '$client is connected';
+  }
+
+  @override
+  String get embassyExternalConnectedBody =>
+      'Go back to the chat and ask your question.';
+
+  @override
+  String get embassyExternalDenied => 'Request rejected';
+
+  @override
+  String get embassyExternalDeniedBody =>
+      'The code no longer works. Nothing was connected.';
+
+  @override
+  String get embassyExternalSee => 'See connections';
+
+  @override
+  String get embassyExternalLinkBad => 'This link is no longer valid';
+
+  @override
+  String get embassyExternalLinkBadBody =>
+      'It may have expired, been used, or belong to another wallet. Call embassy_connect in the chat again.';
+
+  @override
+  String get embassyExternalReviewBadBody =>
+      'It may have expired or belong to another wallet. Ask the app in the chat for a new one.';
+
+  @override
+  String get embassyExternalLoadFailed => 'Could not load connections';
+
+  @override
+  String get embassyExternalLoadFailedBody =>
+      'The node did not answer. Try again.';
+
+  @override
+  String get embassyExternalFailed =>
+      'Not completed. Check your wallet, your role and the time left on the link.';
+
+  @override
+  String get embassyExternalOff => 'External MCP is off on this node';
+
+  @override
+  String get embassyExternalOffBody =>
+      'Claude and Codex cannot connect right now. The person who set up the node can turn it on from the server.';
+
+  @override
+  String get embassyExternalOffRemote =>
+      'Claude and Codex cannot connect to this node. It runs on a remote server and the connection program works only with a node on your own computer.';
+
+  @override
+  String get embassyExternalOffSetting =>
+      'Add this line to the node’s settings file.';
+
+  @override
+  String get embassyExternalOffRestart => 'Restart the node.';
+
+  @override
+  String get embassyExternalOffUnlock =>
+      'Unlock the vault again from the panel.';
+
+  @override
+  String get embassyExternalOffUnlockBody => 'Restarting locks the vault.';
+
+  @override
+  String get embassyExternalCheckAgain => 'Check again';
+
+  @override
+  String embassyExternalReviewIntro(String client) {
+    return '$client prepared this operation. Check the details before you continue.';
+  }
+
+  @override
+  String embassyExternalReviewTime(String time) {
+    return 'The request is valid for another $time.';
+  }
+
+  @override
+  String get embassyExternalReviewNote =>
+      'Nothing runs until you continue. Operations that need a signature also open your wallet.';
+
+  @override
+  String get embassyExternalReviewDetails => 'DETAILS';
+
+  @override
+  String get embassyExternalReviewNoDetails =>
+      'This operation has no extra details.';
+
+  @override
+  String get embassyExternalReviewContinue => 'Review and continue';
+
+  @override
+  String get embassyExternalReviewPending => 'Waiting for you';
+
+  @override
+  String get embassyExternalReviewProcessing => 'In progress';
+
+  @override
+  String get embassyExternalReviewDone => 'Done. You can go back to the chat.';
+
+  @override
+  String get embassyExternalReviewClosed =>
+      'This request is closed. Ask for a new one in the chat.';
 }

@@ -1,4 +1,4 @@
-// The agreement page's report card as an A4 PDF. Imported deferred: the PDF
+// An agreed report, or a delivered one with its values, as an A4 PDF. Imported deferred: the PDF
 // writer is only downloaded when someone asks for the file, so nothing else
 // may import this library.
 import 'dart:typed_data';
@@ -27,7 +27,20 @@ PdfColor _color(Color c) => PdfColor.fromInt(c.toARGB32());
 
 final _line = pw.BorderSide(color: _color(_ink.hairline), width: 0.75);
 
-Future<Uint8List> buildReportPdf(NodeReportSheet sheet) async {
+/// Signs the PDF font does not have, in letters it has.
+const _spelled = {
+  '₺': 'TL',
+  '№': 'No',
+  '→': '->',
+  '≥': '>=',
+  '≤': '<=',
+  '\t': '  ',
+};
+
+/// A row cannot continue on the next page, so a longer value gets more rows.
+const _maxCell = 1200;
+
+Future<Uint8List> buildReportPdf(NodePdfSheet sheet) async {
   Future<pw.Font> font(String weight) async =>
       pw.Font.ttf(await rootBundle.load('$_fonts/HankenPdf-$weight.ttf'));
   final regular = await font('Regular');
@@ -36,11 +49,12 @@ Future<Uint8List> buildReportPdf(NodeReportSheet sheet) async {
     title: sheet.title,
     theme: pw.ThemeData.withFont(base: regular, bold: bold),
   );
-  final (field, type, requirement) = sheet.columns;
+  final wide = sheet is NodeReportContentSheet && sheet.columns.length > 6;
   doc.addPage(
     pw.MultiPage(
-      pageFormat: PdfPageFormat.a4,
+      pageFormat: wide ? PdfPageFormat.a4.landscape : PdfPageFormat.a4,
       margin: const pw.EdgeInsets.all(_margin),
+      maxPages: 1000,
       footer: (page) => pw.Padding(
         padding: const pw.EdgeInsets.only(top: AppSpacing.x12),
         child: pw.Row(
@@ -66,45 +80,150 @@ Future<Uint8List> buildReportPdf(NodeReportSheet sheet) async {
             children: [_header(sheet), _rule(), _facts(sheet)],
           ),
         ),
-        if (sheet.fields.isEmpty)
-          pw.Container(
-            width: double.infinity,
-            padding: const pw.EdgeInsets.all(_side),
-            decoration: pw.BoxDecoration(
-              border: pw.Border(left: _line, right: _line),
-            ),
-            child: _text(sheet.fieldsNote),
-          )
-        else
-          pw.Table(
-            columnWidths: const {
-              0: pw.FlexColumnWidth(52),
-              1: pw.FlexColumnWidth(28),
-              2: pw.FlexColumnWidth(20),
-            },
-            border: pw.TableBorder(
-              left: _line,
-              right: _line,
-              horizontalInside: _line,
-            ),
-            defaultVerticalAlignment: pw.TableCellVerticalAlignment.middle,
-            children: [
-              pw.TableRow(
-                repeat: true,
-                children: [
-                  for (final name in [field, type, requirement])
-                    _cell(_text(name, type: ReportPdfType.small, bold: true)),
-                ],
-              ),
-              for (final f in sheet.fields) _field(f),
-            ],
-          ),
-        _block(child: _conditions(sheet)),
+        ...switch (sheet) {
+          NodeReportSheet() => _form(sheet),
+          NodeReportContentSheet() => _content(sheet),
+        },
       ],
     ),
   );
   return doc.save();
 }
+
+/// The agreed fields and conditions.
+List<pw.Widget> _form(NodeReportSheet sheet) {
+  final (field, type, requirement) = sheet.columns;
+  return [
+    if (sheet.fields.isEmpty)
+      _sides(_text(sheet.fieldsNote))
+    else
+      _table(
+        widths: const {
+          0: pw.FlexColumnWidth(52),
+          1: pw.FlexColumnWidth(28),
+          2: pw.FlexColumnWidth(20),
+        },
+        rows: [
+          pw.TableRow(
+            repeat: true,
+            children: [
+              for (final name in [field, type, requirement])
+                _cell(_text(name, type: ReportPdfType.small, bold: true)),
+            ],
+          ),
+          for (final f in sheet.fields) _field(f),
+        ],
+      ),
+    _block(child: _conditions(sheet)),
+  ];
+}
+
+/// The values of a delivered report.
+List<pw.Widget> _content(NodeReportContentSheet sheet) {
+  final numeric = [
+    for (var i = 0; i < sheet.columns.length; i++)
+      sheet.rows.every((r) => r[i].isEmpty || num.tryParse(r[i]) != null),
+  ];
+  pw.Widget at(int i, pw.Widget child) => _cell(
+        numeric[i]
+            ? pw.Align(alignment: pw.Alignment.centerRight, child: child)
+            : child,
+      );
+  return [
+    if (sheet.values.isNotEmpty)
+      _table(
+        widths: const {0: pw.FlexColumnWidth(28), 1: pw.FlexColumnWidth(72)},
+        rows: [
+          for (final (label, value) in sheet.values)
+            for (final (i, part) in _parts(value).indexed)
+              pw.TableRow(
+                children: [
+                  _cell(_text(i == 0 ? label : '', bold: true)),
+                  _cell(_text(part, color: _ink.textH)),
+                ],
+              ),
+        ],
+      ),
+    if (sheet.values.isNotEmpty && sheet.rows.isNotEmpty) _rule(),
+    if (sheet.rows.isNotEmpty)
+      _table(
+        rows: [
+          pw.TableRow(
+            repeat: true,
+            decoration: pw.BoxDecoration(color: _color(_ink.card2)),
+            children: [
+              for (final (i, name) in sheet.columns.indexed)
+                at(i, _text(name, type: ReportPdfType.small, bold: true)),
+            ],
+          ),
+          for (final row in sheet.rows)
+            pw.TableRow(
+              children: [
+                for (final (i, value) in row.indexed)
+                  at(i, _text(value, color: _ink.textH)),
+              ],
+            ),
+        ],
+      ),
+    if (sheet.text.isNotEmpty)
+      for (final line in sheet.text.split('\n'))
+        for (final part in _parts(line))
+          _sides(_text(part), vertical: AppSpacing.x2),
+    _block(
+      child: pw.Padding(
+        padding: const pw.EdgeInsets.all(_side),
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            _text(sheet.note, type: ReportPdfType.small),
+            for (final (label, value) in sheet.ids) ...[
+              pw.SizedBox(height: AppSpacing.x4),
+              _text('$label: $value', type: ReportPdfType.small),
+            ],
+          ],
+        ),
+      ),
+    ),
+  ];
+}
+
+/// [value] cut at spaces into pieces a page can hold.
+List<String> _parts(String value) {
+  final parts = <String>[];
+  var rest = value;
+  while (rest.length > _maxCell) {
+    final space = rest.lastIndexOf(' ', _maxCell);
+    final end = space > 0 ? space : _maxCell;
+    parts.add(rest.substring(0, end));
+    rest = rest.substring(end).trimLeft();
+  }
+  return [...parts, rest];
+}
+
+/// Rows between the card's side lines; they may run over several pages.
+pw.Widget _table({
+  required List<pw.TableRow> rows,
+  Map<int, pw.TableColumnWidth>? widths,
+}) =>
+    pw.Table(
+      columnWidths: widths,
+      border: pw.TableBorder(
+        left: _line,
+        right: _line,
+        horizontalInside: _line,
+      ),
+      defaultVerticalAlignment: pw.TableCellVerticalAlignment.middle,
+      children: rows,
+    );
+
+pw.Widget _sides(pw.Widget child, {double vertical = _side}) => pw.Container(
+      width: double.infinity,
+      padding: pw.EdgeInsets.symmetric(horizontal: _side, vertical: vertical),
+      decoration: pw.BoxDecoration(
+        border: pw.Border(left: _line, right: _line),
+      ),
+      child: child,
+    );
 
 pw.Widget _text(
   String text, {
@@ -113,7 +232,8 @@ pw.Widget _text(
   Color? color,
 }) =>
     pw.Text(
-      text,
+      _spelled.entries
+          .fold(text, (out, sign) => out.replaceAll(sign.key, sign.value)),
       style: type.style(
         bold: bold,
         color: _color(
@@ -145,7 +265,7 @@ pw.Widget _block({bool top = false, required pw.Widget child}) => pw.Container(
       child: child,
     );
 
-pw.Widget _header(NodeReportSheet sheet) => pw.Padding(
+pw.Widget _header(NodePdfSheet sheet) => pw.Padding(
       padding: const pw.EdgeInsets.all(_side),
       child: pw.Row(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -201,7 +321,7 @@ pw.Widget _grid(List<pw.Widget> cells, int perRow) => pw.Column(
       ],
     );
 
-pw.Widget _facts(NodeReportSheet sheet) => pw.Padding(
+pw.Widget _facts(NodePdfSheet sheet) => pw.Padding(
       padding: const pw.EdgeInsets.symmetric(
         horizontal: _side,
         vertical: AppSpacing.x12,

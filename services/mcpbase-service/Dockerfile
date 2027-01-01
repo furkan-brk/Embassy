@@ -12,13 +12,15 @@ COPY embassy-service/ embassy-service/
 COPY mcpbase-service/ mcpbase-service/
 
 RUN --mount=type=cache,target=/root/.cache/go-build \
-    cd mcpbase-service && CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/service ./cmd/mcpbase
+    cd mcpbase-service && CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/service ./cmd/mcpbase && \
+    CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /out/embassy-mcp.exe ./cmd/embassy-mcp
 
 FROM alpine:3.19
 RUN apk --no-cache add ca-certificates tzdata curl && \
     addgroup -S appgroup && adduser -S appuser -G appgroup
 WORKDIR /app
-COPY --from=builder /out/service .
+# embassy-mcp.exe: the Windows bridge the panel offers as a download.
+COPY --from=builder /out/service /out/embassy-mcp.exe ./
 # ADR-K03 L3/L4: third-party notices, LGPL/GPL texts and the exact source.
 ARG SOURCE_COMMIT=unknown
 COPY licenses/ /licenses/
