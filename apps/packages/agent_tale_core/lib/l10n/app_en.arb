@@ -6946,15 +6946,13 @@
   "embassyToolDisabled": "Disabled",
   "embassyToolResults": "{shown} / {total} tools",
   "embassyToolAdd": "Add tools",
-  "embassyAuditActiveCount": "{count} active filters",
   "embassyJobsLegacy": "This node does not provide a pending total. Check the next page for more jobs.",
   "embassyAuditMemory": "Verification and signed export require a persistent audit log.",
   "embassyAuditRange": "The end must be on or after the start.",
-  "embassyAuditActive": "Applied filters",
   "embassyAuditLogChained": "Hash chain enabled",
   "embassyAuditLogMemory": "In-memory log · No hash chain",
-  "embassyAuditPickDate": "Choose date (UTC)",
-  "embassyAuditPending": "Apply your changes to update the results and export.",
+  "embassyAuditPickDate": "Choose date",
+  "embassyAuditPending": "Changes are not applied yet.",
   "embassyNodeAccount": "Node account",
   "embassyLeave": "Discard changes and leave?",
   "embassyStay": "Keep editing",
@@ -6983,7 +6981,6 @@
   "embassyDashKeysReady": "Keys ready",
   "embassyDashRegistering": "Registering",
   "embassyAuditFilters": "Filters",
-  "embassyAuditRecords": "Audit entries",
   "embassyAuditDateHint": "YYYY-MM-DD",
   "embassyAuditLogin": "Signed in",
   "embassyAuditLoginFailed": "Sign-in failed",
@@ -7135,25 +7132,9 @@
   "embassyDashActivity": "Recent activity",
   "embassyDashAllActivity": "All activity",
   "embassyDashNoActivity": "Nothing recorded yet.",
-  "embassyAuditChained": "{count} entries · hash-chained",
-  "@embassyAuditChained": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "embassyAuditUnchained": "{count} entries · in-memory log, not hash-chained",
-  "@embassyAuditUnchained": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "embassyAuditType": "Event type",
-  "embassyAuditActor": "Actor wallet",
-  "embassyAuditApply": "Filter",
+  "embassyAuditType": "Event",
+  "embassyAuditActor": "Actor",
+  "embassyAuditApply": "Apply",
   "embassyAuditMore": "Load more",
   "embassyToolsLede": "Services agents may use on this node. A tool you have not allowed cannot be called.",
   "embassyToolImport": "Import a service",
@@ -8033,7 +8014,6 @@
   "embassyInbReceiptTxLabel": "Receipt tx",
   "embassyInbDisputeTxLabel": "Dispute tx",
   "embassyInbManualDisputeTxLabel": "Manual dispute tx",
-  "embassyAuditObject": "Object / agreement id",
   "embassyAuditFromDate": "Start date",
   "embassyAuditToDate": "End date",
   "embassyAuditClearFilters": "Clear",
@@ -8046,13 +8026,11 @@
       }
     }
   },
-  "embassyAuditToolsSection": "Integrity & signed export",
   "embassyAuditVerifyCta": "Verify integrity",
-  "embassyAuditExportFormat": "Export format",
   "embassyAuditFormatJsonl": "Signed JSONL",
   "embassyAuditFormatJson": "Signed JSON",
   "embassyAuditFormatCsv": "Signed CSV",
-  "embassyAuditExportCta": "Export signed",
+  "embassyAuditExportCta": "Export",
   "embassyAuditVerifyExportRoleNote": "Verify integrity and signed export are available to Owner, Operator, and Auditor roles.",
   "embassySessionBadge": "Show the unread count during this session",
   "embassyPartialAudit": "Local entries are consistent. Chain verification is incomplete. Check connectivity and finalised events.",
@@ -8121,20 +8099,6 @@
       }
     }
   },
-  "embassyAuditExportRange": "Entries #{first} – #{last}",
-  "@embassyAuditExportRange": {
-    "placeholders": {
-      "first": {
-        "type": "int"
-      },
-      "last": {
-        "type": "int"
-      }
-    }
-  },
-  "embassyAuditExportHeadHash": "Head hash",
-  "embassyAuditExportSha256": "Content SHA-256",
-  "embassyAuditExportSignature": "Ed25519 signature",
   "embassyAuditDetailTitle": "Audit entry #{idx}",
   "@embassyAuditDetailTitle": {
     "placeholders": {
@@ -8153,7 +8117,7 @@
   "embassyAuditDetailEntryHash": "Entry hash (entry_hash)",
   "embassyAuditDetailGenesis": "Genesis entry (chain start)",
   "embassyAuditDetailBrokenWarning": "This entry was flagged as broken by Verify integrity.",
-  "embassyAuditAlertSse": "Audit integrity event received — run Verify integrity to inspect.",
+  "embassyAuditAlertSse": "An integrity check found a problem. Run Verify integrity to see the details.",
   "embassyNodeNavLinksJobs": "Job approvals",
   "embassyLjLede": "Sign inbound job approvals with an Officer wallet and set per-peer job policies. Tool links are on the Tools page.",
   "embassyLjTabLinks": "Tool links",
@@ -8908,6 +8872,137 @@
   "embassyPathDelivered": "Reached the recipient",
   "embassyPathWaitingOfficer": "Waiting for the Officer’s decision.",
   "embassyPathGoToApproval": "Go to approval",
+  "embassyAuditSearch": "Search entries",
+  "embassyAuditSearchHint": "Search event, wallet, ID or hash",
+  "embassyAuditAllEvents": "All events",
+  "embassyAuditActorHint": "Wallet address",
+  "embassyAuditDate": "Date",
+  "embassyAuditAllTime": "All time",
+  "embassyAuditToday": "Today",
+  "embassyAuditLastDays": "Last {days} days",
+  "@embassyAuditLastDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "embassyAuditCustomRange": "Custom range",
+  "embassyAuditFiltersCount": "Filters ({count})",
+  "@embassyAuditFiltersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "embassyAuditNoMatch": "No entries found for “{query}”",
+  "@embassyAuditNoMatch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "embassyAuditNoMatchInside": "The search only looks inside the selected filters.",
+  "embassyAuditNoMatchHint": "Try another search or filter.",
+  "embassyAuditTime": "Time",
+  "embassyAuditNumber": "No.",
+  "embassyAuditFilterByActor": "Filter by this actor",
+  "embassyAuditExportNote": "Exports the entries that match the filters.",
+  "embassyAuditNotVerified": "Hash chain enabled. Not verified in this session.",
+  "embassyAuditLastCheck": "Last check: {time}, {result}",
+  "@embassyAuditLastCheck": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "result": {
+        "type": "String"
+      }
+    }
+  },
+  "embassyAuditShortOk": "{count} entries, intact",
+  "@embassyAuditShortOk": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "embassyAuditShortPartial": "{count} entries, partly verified",
+  "@embassyAuditShortPartial": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "embassyAuditShortBroken": "entry #{idx} is broken",
+  "@embassyAuditShortBroken": {
+    "placeholders": {
+      "idx": {
+        "type": "int"
+      }
+    }
+  },
+  "embassyAuditShortMismatch": "the log differs from the chain",
+  "embassyAuditOpenReport": "Open report",
+  "embassyAuditReportTitle": "Integrity report",
+  "embassyAuditReportOk": "Verified",
+  "embassyAuditReportOkLead": "The entries have not been changed since they were written.",
+  "embassyAuditReportPartial": "Partly verified",
+  "embassyAuditReportPartialLead": "The local entries are consistent, but the comparison with the chain could not be completed.",
+  "embassyAuditReportBroken": "Tampering found",
+  "embassyAuditReportBrokenLead": "The chain breaks at entry #{idx}. The entry may have been changed after it was written.",
+  "@embassyAuditReportBrokenLead": {
+    "placeholders": {
+      "idx": {
+        "type": "int"
+      }
+    }
+  },
+  "embassyAuditReportMismatch": "Mismatch found",
+  "embassyAuditReportMismatchLead": "The local entries are consistent with each other but differ from the chain.",
+  "embassyAuditReportNode": "Node",
+  "embassyAuditReportBy": "Verified by",
+  "embassyAuditReportChecked": "Entries checked",
+  "embassyAuditReportResult": "Result",
+  "embassyAuditReportUnsigned": "This report is not signed. Export the entries for signed evidence.",
+  "embassyAuditCheckSound": "Intact",
+  "embassyAuditCheckSoundText": "Each of the {count} entries links to the one before it.",
+  "@embassyAuditCheckSoundText": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "embassyAuditCheckBreaks": "Breaks at #{idx}",
+  "@embassyAuditCheckBreaks": {
+    "placeholders": {
+      "idx": {
+        "type": "int"
+      }
+    }
+  },
+  "embassyAuditCheckSoundBefore": "The {count} entries before it are intact.",
+  "@embassyAuditCheckSoundBefore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "embassyAuditCheckAnchor": "On-chain record",
+  "embassyAuditCheckEvents": "On-chain events",
+  "embassyAuditCheckMatches": "Matches",
+  "embassyAuditCheckDiffers": "Differs",
+  "embassyAuditCheckNotDone": "Not compared",
+  "embassyAuditCheckNoChain": "This node is not connected to a chain.",
+  "embassyAuditCheckEventsMatch": "All finalised events match the log.",
+  "embassyAuditCheckEventsDiffer": "Some finalised events do not match the log.",
+  "embassyAuditCheckEventsOpen": "The finalised events could not be compared yet.",
   "embassyAuditGoBroken": "Go to the broken entry",
   "embassyAuditBrokenMissing": "Entry #{idx} is missing from the log.",
   "@embassyAuditBrokenMissing": {
@@ -9984,17 +10079,6 @@
     }
   },
   "embassyUiWebDescription": "Manage your organisation’s Embassy node, agreements, tools, jobs, reports and audit log.",
-  "embassyAuditEventsMatched": "On-chain events cross-checked: {matched}/{checked} finalized events match the local audit log.",
-  "@embassyAuditEventsMatched": {
-    "placeholders": {
-      "matched": {
-        "type": "int"
-      },
-      "checked": {
-        "type": "int"
-      }
-    }
-  },
   "embassyAuditEventsMismatch": "On-chain event mismatch ({event}): {detail}",
   "@embassyAuditEventsMismatch": {
     "placeholders": {
@@ -10002,22 +10086,6 @@
         "type": "String"
       },
       "detail": {
-        "type": "String"
-      }
-    }
-  },
-  "embassyAuditEventsPartial": "Event cross-check is partial: {reason}",
-  "@embassyAuditEventsPartial": {
-    "placeholders": {
-      "reason": {
-        "type": "String"
-      }
-    }
-  },
-  "embassyAuditVerifyPartial": "Partial verification ({scope}): some on-chain evidence was unavailable.",
-  "@embassyAuditVerifyPartial": {
-    "placeholders": {
-      "scope": {
         "type": "String"
       }
     }

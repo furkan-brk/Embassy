@@ -6,7 +6,9 @@ package embassyports
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 )
@@ -756,6 +758,10 @@ type AuditFilter struct {
 	Limit      int       `json:"limit,omitempty"`
 	Object     string    `json:"object,omitempty"`
 	Descending bool      `json:"descending,omitempty"`
+	// Text is the free search, see MatchesText. TextTypes are the event types
+	// whose readable name matched it, which only the caller's language knows.
+	Text      string   `json:"text,omitempty"`
+	TextTypes []string `json:"text_types,omitempty"`
 	// AfterIdx is exclusive in the requested direction (0 = start).
 	AfterIdx int64 `json:"after_idx,omitempty"`
 }
@@ -768,6 +774,26 @@ func (q AuditFilter) MatchesObject(refs map[string]string) bool {
 	}
 	for _, value := range refs {
 		if strings.EqualFold(value, q.Object) {
+			return true
+		}
+	}
+	return false
+}
+
+// MatchesText reports whether Text is part of the event type, the actor, a
+// reference value or a hash, ignoring case. "#12" finds entry 12.
+func (q AuditFilter) MatchesText(e AuditEntry) bool {
+	text := strings.ToLower(strings.TrimSpace(q.Text))
+	if text == "" || slices.Contains(q.TextTypes, e.EventType) || text == fmt.Sprintf("#%d", e.Idx) {
+		return true
+	}
+	for _, value := range []string{e.EventType, e.Actor, e.EntryHash, e.PrevHash} {
+		if strings.Contains(strings.ToLower(value), text) {
+			return true
+		}
+	}
+	for _, value := range e.PayloadRefs {
+		if strings.Contains(strings.ToLower(value), text) {
 			return true
 		}
 	}

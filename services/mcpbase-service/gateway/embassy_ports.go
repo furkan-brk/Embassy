@@ -496,19 +496,41 @@ type recorderAuditPort struct {
 
 // QueryEntries returns the audit entries that match the filters.
 func (p *recorderAuditPort) QueryEntries(ctx context.Context, eventType, actor, agreement, from, to string) (map[string]any, error) {
-	return p.queryPage(ctx, eventType, actor, agreement, from, to, 0, -1, false)
+	return p.queryPage(ctx, eventType, actor, agreement, from, to, 0, -1, false, auditSearch{})
 }
 
 // QueryEntriesPage is QueryEntries, one page at a time.
 func (p *recorderAuditPort) QueryEntriesPage(ctx context.Context, eventType, actor, agreement, from, to string, after int64, limit int) (map[string]any, error) {
-	return p.queryPage(ctx, eventType, actor, agreement, from, to, after, limit, false)
+	return p.queryPage(ctx, eventType, actor, agreement, from, to, after, limit, false, auditSearch{})
 }
 
-func (p *recorderAuditPort) queryPage(ctx context.Context, eventType, actor, agreement, from, to string, after int64, limit int, desc bool) (map[string]any, error) {
+// auditSearch is the free search of the audit page. Types are the event types
+// whose readable name matched, which only the panel's language knows.
+type auditSearch struct {
+	Text  string
+	Types []string
+}
+
+const maxAuditSearch = 200
+
+// newAuditSearch reads the search text and its comma-separated event types.
+func newAuditSearch(text, types string) (auditSearch, error) {
+	s := auditSearch{Text: strings.TrimSpace(text)}
+	if len([]rune(s.Text)) > maxAuditSearch {
+		return s, NewCatalogError(ErrCodeBadRequest, "q is too long")
+	}
+	if types != "" {
+		s.Types = strings.Split(types, ",")
+	}
+	return s, nil
+}
+
+func (p *recorderAuditPort) queryPage(ctx context.Context, eventType, actor, agreement, from, to string, after int64, limit int, desc bool, search auditSearch) (map[string]any, error) {
 	q, err := auditQuery(eventType, actor, from, to)
 	if err != nil {
 		return nil, err
 	}
+	q.Text, q.TextTypes = search.Text, search.Types
 	q.Object, q.AfterIdx, q.Descending = agreement, after, desc
 	if limit == 0 || limit > 1000 {
 		limit = 1000
@@ -516,7 +538,7 @@ func (p *recorderAuditPort) queryPage(ctx context.Context, eventType, actor, agr
 	if limit > 0 {
 		q.Limit = limit + 1
 	}
-	out := map[string]any{"filters": map[string]string{"type": eventType, "actor": actor, "agreement": agreement, "from": from, "to": to}}
+	out := map[string]any{"filters": map[string]string{"type": eventType, "actor": actor, "agreement": agreement, "from": from, "to": to, "q": search.Text}}
 	if b := p.rec.Backend(); b != nil {
 		rows, err := b.Query(ctx, q)
 		if err != nil {
@@ -540,6 +562,9 @@ func (p *recorderAuditPort) queryPage(ctx context.Context, eventType, actor, agr
 			continue
 		}
 		if eventType != "" && ev.EventType != eventType || actor != "" && !strings.EqualFold(ev.Actor, actor) || !q.MatchesObject(ev.PayloadRefs) {
+			continue
+		}
+		if !q.MatchesText(embassyports.AuditEntry{Idx: ev.Idx, EventType: ev.EventType, Actor: ev.Actor, PayloadRefs: ev.PayloadRefs}) {
 			continue
 		}
 		if !q.From.IsZero() && ev.Timestamp < q.From.UnixMilli() || !q.To.IsZero() && ev.Timestamp > q.To.UnixMilli() {
@@ -757,6 +782,11 @@ func (p *recorderAuditPort) ExportSigned(ctx context.Context, actor string, req 
 	if q.Object == "" {
 		q.Object = reqString(req, "object")
 	}
+	search, err := newAuditSearch(reqString(req, "q"), reqString(req, "q_types"))
+	if err != nil {
+		return nil, err
+	}
+	q.Text, q.TextTypes = search.Text, search.Types
 	bundle, err := p.integrity.ExportSigned(ctx, q, format)
 	if err != nil {
 		return nil, err

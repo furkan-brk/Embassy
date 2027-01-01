@@ -2,7 +2,12 @@ package gateway
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -84,7 +89,7 @@ func TestAuditRecentAndObjectExport(t *testing.T) {
 	}
 	var filter embassyports.AuditFilter
 	p := recorderAuditPort{rec: rec, integrity: fakeIntegrity{query: &filter}}
-	page, err := p.queryPage(ctx, "", "", "", "", "", 0, 10, true)
+	page, err := p.queryPage(ctx, "", "", "", "", "", 0, 10, true, auditSearch{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,6 +100,63 @@ func TestAuditRecentAndObjectExport(t *testing.T) {
 	_, err = p.ExportSigned(ctx, "owner", map[string]any{"agreement": "rep-42"})
 	if err != nil || filter.Object != "rep-42" {
 		t.Fatalf("filter: %+v %v", filter, err)
+	}
+}
+
+func TestAuditSearch(t *testing.T) {
+	ctx := context.Background()
+	rec := NewMemoryAuditRecorder()
+	rec.RecordAudit(ctx, AuditEvent{EventType: "LOGIN", Actor: "0xABCdef"})
+	rec.RecordAudit(ctx, AuditEvent{EventType: "REPORT_APPROVED", Actor: "0xABCdef", PayloadRefs: map[string]string{"agreement": "0x49ba77"}})
+	rec.RecordAudit(ctx, AuditEvent{EventType: "REPORT_APPROVED", Actor: "chain"})
+	rec.RecordAudit(ctx, AuditEvent{EventType: "AGREEMENT_REJECTED", Actor: "chain"})
+	var filter embassyports.AuditFilter
+	p := &recorderAuditPort{rec: rec, integrity: fakeIntegrity{query: &filter}}
+	dr := &DashboardRouter{ports: Ports{Audit: p}}
+	get := func(query string) []int64 {
+		t.Helper()
+		w := httptest.NewRecorder()
+		dr.routeAudit(w, httptest.NewRequest(http.MethodGet, "/api/v1/audit?"+query, nil), "/api/v1/audit", http.MethodGet, "op")
+		if w.Code != http.StatusOK {
+			t.Fatalf("%s: %d %s", query, w.Code, w.Body)
+		}
+		var body struct {
+			Entries []AuditEvent `json:"entries"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		ids := []int64{}
+		for _, e := range body.Entries {
+			ids = append(ids, e.Idx)
+		}
+		return ids
+	}
+	for query, want := range map[string][]int64{
+		"q=49BA":                                  {2},
+		"q=abcd":                                  {1, 2},
+		"q=approved&order=desc":                   {3, 2},
+		"q=approved&order=desc&limit=1":           {3},
+		"q=approved&order=desc&after=3":           {2},
+		"q=abcd&type=REPORT_APPROVED":             {2},
+		"q=reddedildi&q_types=AGREEMENT_REJECTED": {4},
+		"q=%234":    {4},
+		"q=missing": {},
+	} {
+		if got := get(query); !slices.Equal(got, want) {
+			t.Errorf("%s = %v, want %v", query, got, want)
+		}
+	}
+	w := httptest.NewRecorder()
+	dr.routeAudit(w, httptest.NewRequest(http.MethodGet, "/api/v1/audit?q="+strings.Repeat("a", maxAuditSearch+1), nil), "/api/v1/audit", http.MethodGet, "op")
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("long search: %d", w.Code)
+	}
+	if _, err := p.ExportSigned(ctx, "op", map[string]any{"q": " 49ba ", "q_types": "LOGIN,LOGIN_FAILED"}); err != nil {
+		t.Fatal(err)
+	}
+	if filter.Text != "49ba" || !slices.Equal(filter.TextTypes, []string{"LOGIN", "LOGIN_FAILED"}) {
+		t.Errorf("export filter: %+v", filter)
 	}
 }
 

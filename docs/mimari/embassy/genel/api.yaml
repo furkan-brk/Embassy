@@ -1294,6 +1294,8 @@ paths:
         - {in: query, name: type, schema: {type: string}}
         - {in: query, name: actor, schema: {type: string}}
         - {in: query, name: agreement, description: Exact case-insensitive match on any payload reference value, schema: {type: string}}
+        - {in: query, name: q, description: 'Free search inside the other filters. Case-insensitive part of the event type, actor, payload reference value or entry hash; #12 finds entry 12. At most 200 characters', schema: {type: string, maxLength: 200}}
+        - {in: query, name: q_types, description: Comma-separated event types that also match q, schema: {type: string}}
         - {in: query, name: from, description: Inclusive RFC 3339 or Unix milliseconds, schema: {type: string}}
         - {in: query, name: to, description: Inclusive RFC 3339 or Unix milliseconds, schema: {type: string}}
       responses:
@@ -1317,7 +1319,7 @@ paths:
     post:
       operationId: audit_export
       summary: Export Ed25519-signed audit entries in JSON, JSONL or CSV format
-      description: Requires persistent storage. The type, actor, agreement, from and to fields filter entries before signing in ascending index order.
+      description: Requires persistent storage. The type, actor, agreement, q, q_types, from and to fields filter entries before signing in ascending index order.
       responses:
         "200":
           description: Signed audit export

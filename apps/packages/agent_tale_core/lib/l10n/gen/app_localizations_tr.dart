@@ -10045,11 +10045,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get embassyToolAdd => 'Araç ekle';
 
   @override
-  String embassyAuditActiveCount(Object count) {
-    return '$count etkin filtre';
-  }
-
-  @override
   String get embassyJobsLegacy =>
       'Bu düğüm bekleyen işlerin toplamını sağlamıyor. Diğer kayıtlar için sonraki sayfayı kontrol edin.';
 
@@ -10061,20 +10056,16 @@ class AppLocalizationsTr extends AppLocalizations {
   String get embassyAuditRange => 'Bitiş başlangıçtan önce olamaz.';
 
   @override
-  String get embassyAuditActive => 'Uygulanan filtreler';
-
-  @override
   String get embassyAuditLogChained => 'Hash zinciri etkin';
 
   @override
   String get embassyAuditLogMemory => 'Bellek içi günlük · Hash zinciri yok';
 
   @override
-  String get embassyAuditPickDate => 'Tarih seç (UTC)';
+  String get embassyAuditPickDate => 'Tarih seç';
 
   @override
-  String get embassyAuditPending =>
-      'Listeyi ve dışa aktarmayı güncellemek için filtreleri uygulayın.';
+  String get embassyAuditPending => 'Değişiklikler henüz uygulanmadı.';
 
   @override
   String get embassyNodeAccount => 'Düğüm hesabı';
@@ -10163,9 +10154,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get embassyAuditFilters => 'Filtreler';
-
-  @override
-  String get embassyAuditRecords => 'DENETİM KAYITLARI';
 
   @override
   String get embassyAuditDateHint => 'YYYY-AA-GG';
@@ -10596,23 +10584,13 @@ class AppLocalizationsTr extends AppLocalizations {
   String get embassyDashNoActivity => 'Henüz kayıt yok.';
 
   @override
-  String embassyAuditChained(int count) {
-    return '$count kayıt · Hash zinciri etkin';
-  }
+  String get embassyAuditType => 'Olay';
 
   @override
-  String embassyAuditUnchained(int count) {
-    return '$count kayıt · Bellek içi günlük · Hash zinciri yok';
-  }
+  String get embassyAuditActor => 'Yapan';
 
   @override
-  String get embassyAuditType => 'Olay türü';
-
-  @override
-  String get embassyAuditActor => 'Cüzdan adresi';
-
-  @override
-  String get embassyAuditApply => 'Filtrele';
+  String get embassyAuditApply => 'Uygula';
 
   @override
   String get embassyAuditMore => 'Daha fazla göster';
@@ -12185,9 +12163,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get embassyInbManualDisputeTxLabel => 'Manuel itiraz işlemi';
 
   @override
-  String get embassyAuditObject => 'Nesne / anlaşma kimliği';
-
-  @override
   String get embassyAuditFromDate => 'Başlangıç';
 
   @override
@@ -12206,13 +12181,7 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get embassyAuditToolsSection => 'BÜTÜNLÜK VE İMZALI DIŞA AKTARMA';
-
-  @override
   String get embassyAuditVerifyCta => 'Bütünlüğü doğrula';
-
-  @override
-  String get embassyAuditExportFormat => 'Dışa aktarma biçimi';
 
   @override
   String get embassyAuditFormatJsonl => 'İmzalı JSONL';
@@ -12224,7 +12193,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get embassyAuditFormatCsv => 'İmzalı CSV';
 
   @override
-  String get embassyAuditExportCta => 'İmzalı dışa aktar';
+  String get embassyAuditExportCta => 'Dışa aktar';
 
   @override
   String get embassyAuditVerifyExportRoleNote =>
@@ -12277,20 +12246,6 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String embassyAuditExportRange(int first, int last) {
-    return 'Kayıtlar #$first – #$last';
-  }
-
-  @override
-  String get embassyAuditExportHeadHash => 'Başlık hash (head_hash)';
-
-  @override
-  String get embassyAuditExportSha256 => 'İçerik SHA-256';
-
-  @override
-  String get embassyAuditExportSignature => 'Ed25519 imzası';
-
-  @override
   String embassyAuditDetailTitle(int idx) {
     return 'Denetim kaydı #$idx';
   }
@@ -12328,7 +12283,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get embassyAuditAlertSse =>
-      'Denetim bütünlük olayı alındı — incelemek için Bütünlüğü doğrula çalıştırın.';
+      'Bir bütünlük denetimi sorun buldu. Ayrıntı için Bütünlüğü doğrula düğmesine basın.';
 
   @override
   String get embassyNodeNavLinksJobs => 'İş onayları';
@@ -13743,6 +13698,190 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get embassyPathGoToApproval => 'Onaya git';
+
+  @override
+  String get embassyAuditSearch => 'Kayıtlarda ara';
+
+  @override
+  String get embassyAuditSearchHint => 'Olay, cüzdan, kimlik veya hash ara';
+
+  @override
+  String get embassyAuditAllEvents => 'Tüm olaylar';
+
+  @override
+  String get embassyAuditActorHint => 'Cüzdan adresi';
+
+  @override
+  String get embassyAuditDate => 'Tarih';
+
+  @override
+  String get embassyAuditAllTime => 'Tümü';
+
+  @override
+  String get embassyAuditToday => 'Bugün';
+
+  @override
+  String embassyAuditLastDays(int days) {
+    return 'Son $days gün';
+  }
+
+  @override
+  String get embassyAuditCustomRange => 'Özel aralık';
+
+  @override
+  String embassyAuditFiltersCount(int count) {
+    return 'Filtreler ($count)';
+  }
+
+  @override
+  String embassyAuditNoMatch(String query) {
+    return '“$query” için kayıt bulunamadı';
+  }
+
+  @override
+  String get embassyAuditNoMatchInside =>
+      'Arama yalnız seçili filtrelerin içinde yapılır.';
+
+  @override
+  String get embassyAuditNoMatchHint => 'Başka bir arama ya da filtre deneyin.';
+
+  @override
+  String get embassyAuditTime => 'Zaman';
+
+  @override
+  String get embassyAuditNumber => 'No';
+
+  @override
+  String get embassyAuditFilterByActor => 'Bu kişiye göre süz';
+
+  @override
+  String get embassyAuditExportNote => 'Filtrelere uyan kayıtlar iner.';
+
+  @override
+  String get embassyAuditNotVerified =>
+      'Hash zinciri etkin. Bu oturumda doğrulama yapılmadı.';
+
+  @override
+  String embassyAuditLastCheck(String time, String result) {
+    return 'Son doğrulama: $time, $result';
+  }
+
+  @override
+  String embassyAuditShortOk(int count) {
+    return '$count kayıt, sağlam';
+  }
+
+  @override
+  String embassyAuditShortPartial(int count) {
+    return '$count kayıt, kısmen doğrulandı';
+  }
+
+  @override
+  String embassyAuditShortBroken(int idx) {
+    return '#$idx numaralı kayıt bozuk';
+  }
+
+  @override
+  String get embassyAuditShortMismatch => 'günlük zincirle uyuşmuyor';
+
+  @override
+  String get embassyAuditOpenReport => 'Raporu aç';
+
+  @override
+  String get embassyAuditReportTitle => 'Bütünlük raporu';
+
+  @override
+  String get embassyAuditReportOk => 'Doğrulandı';
+
+  @override
+  String get embassyAuditReportOkLead =>
+      'Kayıtlar yazıldıktan sonra değiştirilmemiş.';
+
+  @override
+  String get embassyAuditReportPartial => 'Kısmen doğrulandı';
+
+  @override
+  String get embassyAuditReportPartialLead =>
+      'Yerel kayıtlar tutarlı, ancak zincirle karşılaştırma tamamlanamadı.';
+
+  @override
+  String get embassyAuditReportBroken => 'Bozulma bulundu';
+
+  @override
+  String embassyAuditReportBrokenLead(int idx) {
+    return 'Zincir #$idx numaralı kayıtta kopuyor. Kayıt yazıldıktan sonra değiştirilmiş olabilir.';
+  }
+
+  @override
+  String get embassyAuditReportMismatch => 'Uyuşmazlık bulundu';
+
+  @override
+  String get embassyAuditReportMismatchLead =>
+      'Yerel kayıtlar kendi içinde tutarlı, ancak zincirdekiyle uyuşmuyor.';
+
+  @override
+  String get embassyAuditReportNode => 'Düğüm';
+
+  @override
+  String get embassyAuditReportBy => 'Doğrulayan';
+
+  @override
+  String get embassyAuditReportChecked => 'Denetlenen kayıt';
+
+  @override
+  String get embassyAuditReportResult => 'Sonuç';
+
+  @override
+  String get embassyAuditReportUnsigned =>
+      'Bu rapor imzasızdır. İmzalı kanıt için kayıtları dışa aktarın.';
+
+  @override
+  String get embassyAuditCheckSound => 'Sağlam';
+
+  @override
+  String embassyAuditCheckSoundText(int count) {
+    return '$count kaydın her biri bir öncekine bağlı.';
+  }
+
+  @override
+  String embassyAuditCheckBreaks(int idx) {
+    return '#$idx kaydında kopuyor';
+  }
+
+  @override
+  String embassyAuditCheckSoundBefore(int count) {
+    return 'Ondan önceki $count kayıt sağlam.';
+  }
+
+  @override
+  String get embassyAuditCheckAnchor => 'Zincirdeki kayıt';
+
+  @override
+  String get embassyAuditCheckEvents => 'Zincir olayları';
+
+  @override
+  String get embassyAuditCheckMatches => 'Eşleşiyor';
+
+  @override
+  String get embassyAuditCheckDiffers => 'Uyuşmuyor';
+
+  @override
+  String get embassyAuditCheckNotDone => 'Karşılaştırılamadı';
+
+  @override
+  String get embassyAuditCheckNoChain => 'Bu düğüm bir zincire bağlı değil.';
+
+  @override
+  String get embassyAuditCheckEventsMatch =>
+      'Kesinleşen olayların hepsi günlükle eşleşti.';
+
+  @override
+  String get embassyAuditCheckEventsDiffer =>
+      'Kesinleşen bazı olaylar günlükle eşleşmiyor.';
+
+  @override
+  String get embassyAuditCheckEventsOpen =>
+      'Kesinleşen olaylar henüz karşılaştırılamadı.';
 
   @override
   String get embassyAuditGoBroken => 'Bozuk kayda git';
@@ -16055,23 +16194,8 @@ class AppLocalizationsTr extends AppLocalizations {
       'Kurumunuzun Embassy düğümünü, anlaşmalarını, araçlarını, işlerini, raporlarını ve denetim kaydını yönetin.';
 
   @override
-  String embassyAuditEventsMatched(int matched, int checked) {
-    return 'Zincir olayları karşılaştırıldı: kesinleşmiş $checked olayın $matched tanesi yerel denetim günlüğüyle eşleşiyor.';
-  }
-
-  @override
   String embassyAuditEventsMismatch(String event, String detail) {
     return 'Zincir olayı uyuşmazlığı ($event): $detail';
-  }
-
-  @override
-  String embassyAuditEventsPartial(String reason) {
-    return 'Olay bazlı karşılaştırma kısmi: $reason';
-  }
-
-  @override
-  String embassyAuditVerifyPartial(String scope) {
-    return 'Kısmi doğrulama ($scope): bazı zincir kanıtlarına ulaşılamadı.';
   }
 
   @override

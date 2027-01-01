@@ -25,15 +25,20 @@ func (dr *DashboardRouter) routeAudit(w http.ResponseWriter, r *http.Request, cl
 			WriteCatalogError(w, r, ErrCodeBadRequest)
 			return true
 		}
-		if pager, ok := dr.ports.Audit.(auditPager); ok && (order == "desc" || q.Get("after") != "" || q.Get("limit") != "") {
+		search, serr := newAuditSearch(q.Get("q"), q.Get("q_types"))
+		if serr != nil {
+			dr.respond(w, r, http.StatusOK, nil, serr)
+			return true
+		}
+		if pager, ok := dr.ports.Audit.(auditPager); ok && (search.Text != "" || order == "desc" || q.Get("after") != "" || q.Get("limit") != "") {
 			after, aerr := strconv.ParseInt(strings.TrimSpace("0"+q.Get("after")), 10, 64)
 			limit, lerr := strconv.Atoi(strings.TrimSpace("0" + q.Get("limit")))
 			if aerr != nil || lerr != nil || after < 0 || limit < 0 {
 				WriteCatalogError(w, r, ErrCodeBadRequest)
 				return true
 			}
-			if descending, ok := pager.(orderedAuditPager); ok && order == "desc" {
-				res, err = descending.queryPage(r.Context(), q.Get("type"), q.Get("actor"), objFilter, q.Get("from"), q.Get("to"), after, limit, true)
+			if descending, ok := pager.(orderedAuditPager); ok && (order == "desc" || search.Text != "") {
+				res, err = descending.queryPage(r.Context(), q.Get("type"), q.Get("actor"), objFilter, q.Get("from"), q.Get("to"), after, limit, order == "desc", search)
 			} else {
 				res, err = pager.QueryEntriesPage(r.Context(), q.Get("type"), q.Get("actor"), objFilter, q.Get("from"), q.Get("to"), after, limit)
 			}

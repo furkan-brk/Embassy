@@ -362,11 +362,7 @@ class _NodeFieldFrameState extends State<NodeFieldFrame> {
 
 /// Label above a [NodeFieldFrame] child.
 class NodeLabeledField extends StatelessWidget {
-  const NodeLabeledField({
-    super.key,
-    required this.label,
-    required this.child,
-  });
+  const NodeLabeledField({super.key, required this.label, required this.child});
   final String label;
   final Widget child;
 
@@ -382,8 +378,59 @@ class NodeLabeledField extends StatelessWidget {
       );
 }
 
+/// One line of text in the shared frame. [semanticLabel] names it for screen
+/// readers only.
+class NodeTextField extends StatelessWidget {
+  const NodeTextField({
+    super.key,
+    required this.controller,
+    required this.semanticLabel,
+    this.hint,
+    this.onChanged,
+    this.onSubmitted,
+    this.leading,
+    this.trailing,
+  });
+  final TextEditingController controller;
+  final String semanticLabel;
+  final String? hint;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+  final Widget? leading;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => NodeFieldFrame(
+        leading: leading,
+        child: Row(
+          children: [
+            // The row does the centring. TextAlignVertical.center would push
+            // the text 4 px down under the compact density of desktop browsers.
+            Expanded(
+              child: MergeSemantics(
+                child: AppTextField(
+                  controller: controller,
+                  semanticLabel: semanticLabel,
+                  hint: hint,
+                  fieldStyle: AppFieldStyle.bare,
+                  style: context.type.body.copyWith(
+                    color: context.colors.textH,
+                    height: 1.35,
+                    leadingDistribution: TextLeadingDistribution.even,
+                  ),
+                  onChanged: onChanged,
+                  onSubmitted: onSubmitted,
+                ),
+              ),
+            ),
+            if (trailing != null) trailing!,
+          ],
+        ),
+      );
+}
+
 /// Search box in the shared frame, magnifier on the left. The hint says what
-/// it searches; [semanticLabel] names it for screen readers only.
+/// it searches.
 class NodeSearchField extends StatelessWidget {
   const NodeSearchField({
     super.key,
@@ -391,12 +438,14 @@ class NodeSearchField extends StatelessWidget {
     required this.semanticLabel,
     this.hint,
     this.onChanged,
+    this.onSubmitted,
     this.width,
   });
   final TextEditingController controller;
   final String semanticLabel;
   final String? hint;
   final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
 
   /// Null fills the parent (inside [NodeFilterBar]).
   final double? width;
@@ -404,30 +453,16 @@ class NodeSearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
         width: width,
-        child: NodeFieldFrame(
+        child: NodeTextField(
+          controller: controller,
+          semanticLabel: semanticLabel,
+          hint: hint,
+          onChanged: onChanged,
+          onSubmitted: onSubmitted,
           leading: LineIcon(
             LineIconGlyph.search,
             size: 16,
             color: context.colors.textM,
-          ),
-          // Align does the centring. TextAlignVertical.center would push the
-          // text 4 px down under the compact density of desktop browsers.
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: MergeSemantics(
-              child: AppTextField(
-                controller: controller,
-                semanticLabel: semanticLabel,
-                hint: hint,
-                fieldStyle: AppFieldStyle.bare,
-                style: context.type.body.copyWith(
-                  color: context.colors.textH,
-                  height: 1.35,
-                  leadingDistribution: TextLeadingDistribution.even,
-                ),
-                onChanged: onChanged,
-              ),
-            ),
           ),
         ),
       );
