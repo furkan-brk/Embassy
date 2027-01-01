@@ -14,10 +14,12 @@ import '../common/embassy_error_note.dart';
 import '../common/node_design.dart';
 import '../common/node_detail_row.dart';
 import '../common/node_names.dart';
+import '../common/node_pdf_download.dart';
 import '../shell/node_role_labels.dart';
 import '../shell/node_scope.dart';
 import 'node_delivery_path.dart';
 import 'node_delivery_widgets.dart';
+import 'node_report_content_sheet.dart';
 
 class NodeOutboxDetail extends StatefulWidget {
   const NodeOutboxDetail({
@@ -29,6 +31,7 @@ class NodeOutboxDetail extends StatefulWidget {
     this.compact = false,
     this.onBack,
     this.onSaveFile,
+    this.onSavePdf,
   });
   final DeliveryItem item;
   final bool canRetry;
@@ -41,6 +44,7 @@ class NodeOutboxDetail extends StatefulWidget {
 
   /// Optional file download hook (defaults to `downloadTextFile` on web).
   final NodeFileSaver? onSaveFile;
+  final NodeSaveBytes? onSavePdf;
 
   @override
   State<NodeOutboxDetail> createState() => _NodeOutboxDetailState();
@@ -52,6 +56,7 @@ class _NodeOutboxDetailState extends State<NodeOutboxDetail> {
   NodeError? _error;
   bool? _officer;
   int _version = 0;
+  bool _preparingPdf = false;
 
   @override
   void didChangeDependencies() {
@@ -100,6 +105,21 @@ class _NodeOutboxDetailState extends State<NodeOutboxDetail> {
       format: effectiveReportFormat(r),
       content: r.rawContent,
     );
+  }
+
+  Future<void> _downloadPdf(NodeInboundDownload file) async {
+    setState(() => _preparingPdf = true);
+    await saveNodePdf(
+      context,
+      nodeReportContentSheet(
+        context,
+        item: widget.item,
+        file: file,
+        contentHash: _report?.contentHash ?? '',
+      ),
+      onSaveFile: widget.onSavePdf,
+    );
+    if (mounted) setState(() => _preparingPdf = false);
   }
 
   void _download(NodeInboundDownload file) {
@@ -210,13 +230,21 @@ class _NodeOutboxDetailState extends State<NodeOutboxDetail> {
     return DeliveryReport(
       content: content,
       actions: [
-        if (content != null)
+        if (content != null) ...[
+          SecondaryButton(
+            label: l.embassyAgrDownloadPdf,
+            size: AppButtonSize.compact,
+            icon: LineIconGlyph.download,
+            isLoading: _preparingPdf,
+            onPressed: _preparingPdf ? null : () => _downloadPdf(content),
+          ),
           SecondaryButton(
             label: l.embassyInbDownloadCta,
             size: AppButtonSize.compact,
             icon: LineIconGlyph.download,
             onPressed: () => _download(content),
           ),
+        ],
       ],
       children: [
         if (note.isNotEmpty)

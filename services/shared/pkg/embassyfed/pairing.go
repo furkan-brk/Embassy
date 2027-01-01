@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/agenttale/shared/pkg/embassyports"
+	"github.com/agenttale/shared/pkg/models"
 	"github.com/ethereum/go-ethereum/common"
 	"gorm.io/gorm"
 )
@@ -30,6 +31,33 @@ const (
 type pairRequestBody struct {
 	Endpoint    string `json:"endpoint"` // the requester's /peer base URL
 	DisplayName string `json:"display_name,omitempty"`
+}
+
+// pairRevokeBody says when trust ended, so a notice that arrives late cannot
+// end a pairing made after it. Older nodes send an empty body.
+type pairRevokeBody struct {
+	RevokedAt int64 `json:"revoked_at,omitempty"` // unix ms, sender's clock
+}
+
+// dropStalePairing removes pairing messages to peer that were never delivered.
+// A newer pairing step replaces them: a revoke retried days later would
+// otherwise end the pairing made in between.
+func dropStalePairing(tx *gorm.DB, peer string) error {
+	var events []models.OutboxEvent
+	if err := tx.Where("topic = ? AND aggregate_id = ? AND state <> ?", TopicPeerSend, addr(peer), models.OutboxStateDelivered).
+		Find(&events).Error; err != nil {
+		return err
+	}
+	for _, ev := range events {
+		kind, _ := peerSubject(ev.Payload)
+		if !strings.HasPrefix(kind, "pair.") {
+			continue
+		}
+		if err := tx.Delete(&models.OutboxEvent{}, ev.ID).Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func validEndpoint(e string) bool {
@@ -84,6 +112,9 @@ func (s *Service) Pair(ctx context.Context, actor, wallet, endpoint string) (*Pe
 		if err := SavePeer(ctx, tx, link); err != nil {
 			return err
 		}
+		if err := dropStalePairing(tx, link.PeerWallet); err != nil {
+			return err
+		}
 		_, err := Enqueue(tx, link.PeerWallet, link.Endpoint, kindPairRequest, pairRequestBody{Endpoint: s.cfg.PublicEndpoint})
 		return err
 	})
@@ -107,7 +138,14 @@ func (s *Service) onPairRequest(ctx context.Context, m embassyports.PeerMessage)
 	if prev != nil && prev.TrustState == TrustTrusted {
 		// We still trust the sender, but it asks again: it revoked us and the
 		// notice never arrived. Answer, or its request stays pending forever.
-		if _, err := Enqueue(s.cfg.DB.WithContext(ctx), prev.PeerWallet, prev.Endpoint, kindPairAccept, struct{}{}); err != nil {
+		err := s.cfg.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			if err := dropStalePairing(tx, prev.PeerWallet); err != nil {
+				return err
+			}
+			_, err := Enqueue(tx, prev.PeerWallet, prev.Endpoint, kindPairAccept, struct{}{})
+			return err
+		})
+		if err != nil {
 			return "", err
 		}
 		s.notify()
@@ -157,6 +195,14 @@ func (s *Service) ConfirmPeer(ctx context.Context, actor, wallet string, accept 
 		if err := SavePeer(ctx, tx, p); err != nil {
 			return err
 		}
+		if err := dropStalePairing(tx, p.PeerWallet); err != nil {
+			return err
+		}
+		if accept {
+			if err := s.resumeAgreements(ctx, tx, p.PeerWallet, actor); err != nil {
+				return err
+			}
+		}
 		_, err := Enqueue(tx, p.PeerWallet, p.Endpoint, kind, struct{}{})
 		return err
 	})
@@ -185,7 +231,16 @@ func (s *Service) onPairAnswer(ctx context.Context, m embassyports.PeerMessage, 
 		p.PairedAt = &t
 	}
 	p.UpdatedAt = s.now().UnixMilli()
-	if err := SavePeer(ctx, s.cfg.DB, p); err != nil {
+	err = s.cfg.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := SavePeer(ctx, tx, p); err != nil {
+			return err
+		}
+		if !accepted {
+			return nil
+		}
+		return s.resumeAgreements(ctx, tx, p.PeerWallet, p.PeerWallet)
+	})
+	if err != nil {
 		return "", err
 	}
 	s.audit(ctx, ev, p.PeerWallet, map[string]string{"peer": p.PeerWallet})
@@ -212,6 +267,28 @@ func (s *Service) suspendAgreements(ctx context.Context, tx *gorm.DB, peer, acto
 	return nil
 }
 
+// resumeAgreements lifts the suspension once both nodes trust each other
+// again. Only agreements still active on chain and not expired continue;
+// a proposal nobody accepted stays suspended.
+func (s *Service) resumeAgreements(ctx context.Context, tx *gorm.DB, peer, actor string) error {
+	var ids []string
+	if err := tx.Raw(`SELECT agreement_id FROM embassy_report_agreements WHERE counterparty_wallet = ? AND suspended = ?
+		AND status = 'active' AND chain_status = 'active' AND valid_until > ?`, addr(peer), true, s.now().UnixMilli()).Scan(&ids).Error; err != nil {
+		return err
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	if err := tx.Exec(`UPDATE embassy_report_agreements SET suspended = ?, version = version + 1
+		WHERE agreement_id IN ?`, false, ids).Error; err != nil {
+		return err
+	}
+	for _, id := range ids {
+		s.audit(ctx, EvAgreementResumed, actor, map[string]string{"agreement": id, "peer": addr(peer), "reason": "peer paired again"})
+	}
+	return nil
+}
+
 // RevokePeer ends trust in peer at once (one-sided) and suspends every open
 // agreement with it; the peer is told (best effort, via the outbox).
 func (s *Service) RevokePeer(ctx context.Context, actor, wallet string) error {
@@ -234,8 +311,11 @@ func (s *Service) RevokePeer(ctx context.Context, actor, wallet string) error {
 		if err := s.suspendAgreements(ctx, tx, p.PeerWallet, actor); err != nil {
 			return err
 		}
+		if err := dropStalePairing(tx, p.PeerWallet); err != nil {
+			return err
+		}
 		if notify {
-			_, err := Enqueue(tx, p.PeerWallet, p.Endpoint, kindPairRevoke, struct{}{})
+			_, err := Enqueue(tx, p.PeerWallet, p.Endpoint, kindPairRevoke, pairRevokeBody{RevokedAt: p.UpdatedAt})
 			return err
 		}
 		return nil
@@ -256,6 +336,13 @@ func (s *Service) onPairRevoke(ctx context.Context, m embassyports.PeerMessage) 
 	if p == nil {
 		return "", nil
 	}
+	// An undated or unreadable body still revokes: ending trust is the safe side.
+	var b pairRevokeBody
+	_ = decodeBody(m, &b)
+	// The margin covers the clock difference between the two nodes.
+	if b.RevokedAt > 0 && p.PairedAt != nil && b.RevokedAt+revokeClockSkew.Milliseconds() < *p.PairedAt {
+		return "a newer pairing replaced this revoke", nil
+	}
 	p.TrustState, p.UpdatedAt = TrustRevoked, s.now().UnixMilli()
 	err = s.cfg.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := SavePeer(ctx, tx, p); err != nil {
@@ -269,6 +356,10 @@ func (s *Service) onPairRevoke(ctx context.Context, m embassyports.PeerMessage) 
 	s.audit(ctx, EvPeerRevoked, p.PeerWallet, map[string]string{"peer": p.PeerWallet, "by": "peer"})
 	return "", nil
 }
+
+// revokeClockSkew is how far two nodes' clocks may differ before a revoke
+// counts as older than the pairing.
+const revokeClockSkew = 5 * time.Minute
 
 // PairTTL is how long an outbound pairing request waits for the peer's
 // answer before it expires (UC-05 E2: 24 h with retries).

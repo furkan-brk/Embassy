@@ -24,6 +24,10 @@ class AppTabs extends StatefulWidget {
   final int selected;
   final ValueChanged<int> onChanged;
   final double horizontalPadding;
+
+  /// Space between tabs, for a strip whose first label sits on the page edge
+  /// (with [horizontalPadding] zero).
+  final double gap;
   final bool revealSelected;
 
   const AppTabs({
@@ -33,6 +37,7 @@ class AppTabs extends StatefulWidget {
     required this.onChanged,
     this.revealSelected = false,
     this.horizontalPadding = AppSpacing.x16,
+    this.gap = 0,
   });
 
   @override
@@ -146,7 +151,8 @@ class _AppTabsState extends State<AppTabs> with SlidingTabIndicator {
           Row(
             key: rowKey,
             children: [
-              for (var i = 0; i < widget.tabs.length; i++)
+              for (var i = 0; i < widget.tabs.length; i++) ...[
+                if (i > 0 && widget.gap > 0) Gap(widget.gap),
                 _Tab(
                   key: tabKey(i),
                   tab: widget.tabs[i],
@@ -157,6 +163,7 @@ class _AppTabsState extends State<AppTabs> with SlidingTabIndicator {
                   onKeyEvent: (_, event) => _moveFocus(event, i),
                   onTap: () => widget.onChanged(i),
                 ),
+              ],
             ],
           ),
           if (linePlaced)

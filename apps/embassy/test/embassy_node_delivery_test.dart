@@ -117,6 +117,19 @@ Map<String, dynamic> _agreementJson({required bool loreEnabled}) => {
       'lore_enabled': loreEnabled,
     };
 
+/// Writing the PDF takes real time.
+Future<void> _savePdf(WidgetTester t, Finder button, List<Object> saved) async {
+  await t.ensureVisible(button);
+  await t.pump();
+  await t.runAsync(() async {
+    await t.tap(button);
+    for (var i = 0; i < 100 && saved.isEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+  });
+  await _frames(t);
+}
+
 class _FakeWallet implements NodeWallet {
   final signedPayloads = <String>[];
 
@@ -729,6 +742,7 @@ void main() {
             'Officer reads a sent report like a received one at '
             '${size.width}', (t) async {
           final saved = <String>[];
+          final pdf = <(String, List<int>, String)>[];
           final envelope = NodeOutboxEnvelope.fromJson(sent());
           await _pumpWidget(
             t,
@@ -739,6 +753,7 @@ void main() {
                 retrying: false,
                 onRetry: () {},
                 onSaveFile: (name, text, _) => saved.addAll([name, text]),
+                onSavePdf: (name, bytes, mime) => pdf.add((name, bytes, mime)),
               ),
             ),
             node([sent()]),
@@ -761,6 +776,10 @@ void main() {
           await _frames(t);
           expect(saved.first, 'embassy-report-rep-1.json');
           expect(jsonDecode(saved.last), jsonDecode(body));
+          await _savePdf(t, find.text('PDF indir'), pdf);
+          expect(pdf.single.$1, endsWith('.pdf'));
+          expect(utf8.decode(pdf.single.$2.take(5).toList()), '%PDF-');
+          expect(pdf.single.$3, 'application/pdf');
           expect(t.takeException(), isNull);
         });
       }
@@ -959,6 +978,7 @@ void main() {
       String? savedName;
       String? savedBody;
       String? savedMime;
+      final pdf = <(String, List<int>, String)>[];
       var agreementLore = false;
 
       final res = await _pumpWidget(
@@ -970,6 +990,7 @@ void main() {
             savedBody = content;
             savedMime = mime;
           },
+          onSavePdf: (name, bytes, mime) => pdf.add((name, bytes, mime)),
         ),
         (r) async {
           if (r.url.path == '/api/v1/inbound/$_reportIdOk') {
@@ -1028,6 +1049,19 @@ void main() {
       expect(savedMime, 'application/json;charset=utf-8');
       expect(savedBody, contains('BEV-12'));
       expect(find.textContaining('Downloaded embassy-report-'), findsOneWidget);
+
+      // The PDF takes the same audited way out of the node.
+      int downloads() =>
+          res.requests.where((r) => r.url.path.endsWith('/download')).length;
+      expect(downloads(), 1);
+      await _savePdf(
+        t,
+        find.widgetWithText(SecondaryButton, 'Download PDF'),
+        pdf,
+      );
+      expect(downloads(), 2);
+      expect(utf8.decode(pdf.single.$2.take(5).toList()), '%PDF-');
+      expect(find.widgetWithText(SecondaryButton, 'Download PDF'), findsOne);
 
       // Agreement Lore initially off → enable agreement Lore, then toggle report Lore ON & OFF
       expect(find.text('Off for this agreement'), findsOneWidget);

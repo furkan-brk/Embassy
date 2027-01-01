@@ -63,7 +63,7 @@ import 'app_localizations_tr.dart';
 /// property.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
-    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -86,16 +86,16 @@ abstract class AppLocalizations {
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-        delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-      ];
+    delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+  ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
-    Locale('tr'),
+    Locale('tr')
   ];
 
   /// No description provided for @runDispatch.
@@ -14929,10 +14929,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Yesterday {receipts} receipts were issued. On its morning round the agent prepared {decisions, plural, =1{one decision} other{{decisionsWord} decisions}}; nothing you don\'t approve reaches the till.'**
   String finterTodayLedeReceipts(
-    String receipts,
-    int decisions,
-    String decisionsWord,
-  );
+      String receipts, int decisions, String decisionsWord);
 
   /// Today lede before / without yesterday's receipt count; decisionsWord is finterTodayCountWord(decisions).
   ///
@@ -15107,11 +15104,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{alias}, {segment}, {visits, plural, =1{1 visit} other{{visits} visits}}, last {last}'**
   String finterCustomersRowAria(
-    String alias,
-    String segment,
-    int visits,
-    String last,
-  );
+      String alias, String segment, int visits, String last);
 
   /// Line under the customer table.
   ///
@@ -15448,11 +15441,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{fromMonth} {from} – {toMonth} {to}'**
   String finterSalesSpanCross(
-    int from,
-    String fromMonth,
-    int to,
-    String toMonth,
-  );
+      int from, String fromMonth, int to, String toMonth);
 
   /// Month name.
   ///
@@ -16233,11 +16222,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{points} points more than the control group (range {low} to {high}); extra revenue {extra}.'**
   String finterCampaignsLift(
-    String points,
-    String low,
-    String high,
-    String extra,
-  );
+      String points, String low, String high, String extra);
 
   /// Remote campaign message counts.
   ///
@@ -20463,6 +20448,12 @@ abstract class AppLocalizations {
   /// **'Agreement suspended'**
   String get embassyEventAgreementSuspended;
 
+  /// No description provided for @embassyEventAgreementResumed.
+  ///
+  /// In en, this message translates to:
+  /// **'Agreement resumed'**
+  String get embassyEventAgreementResumed;
+
   /// No description provided for @embassyEventAgreementTermsMismatch.
   ///
   /// In en, this message translates to:
@@ -20750,11 +20741,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{format} · {bytes} B · page {page} / {totalPages}'**
   String embassyAppContentMeta(
-    String format,
-    int bytes,
-    int page,
-    int totalPages,
-  );
+      String format, int bytes, int page, int totalPages);
 
   /// No description provided for @embassyAppCoverageSection.
   ///
@@ -20767,11 +20754,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} v{version} · {covered} / {expected} fields covered'**
   String embassyAppCoverageSummary(
-    String name,
-    int version,
-    int covered,
-    int expected,
-  );
+      String name, int version, int covered, int expected);
 
   /// No description provided for @embassyAppCoverageMissingReq.
   ///
@@ -21048,11 +21031,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pending {pending} · Delivering {delivering} · Delivered {delivered} · Dead {dead}'**
   String embassyOutboxSummary(
-    int pending,
-    int delivering,
-    int delivered,
-    int dead,
-  );
+      int pending, int delivering, int delivered, int dead);
 
   /// No description provided for @embassyInbEmpty.
   ///
@@ -21527,10 +21506,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The local log does not match the on-chain record (on chain: {chainHead}, local #{idx}: {anchorHead}).'**
   String embassyAuditChainMismatch(
-    String chainHead,
-    int idx,
-    String anchorHead,
-  );
+      String chainHead, int idx, String anchorHead);
 
   /// No description provided for @embassyAuditChainNotAnchored.
   ///
@@ -23607,6 +23583,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The PDF could not be prepared. Try again.'**
   String get embassyAgrPdfFailed;
+
+  /// No description provided for @embassyPdfPageOutdated.
+  ///
+  /// In en, this message translates to:
+  /// **'A new version may be installed, so the PDF could not be loaded. Refresh the page and try again.'**
+  String get embassyPdfPageOutdated;
+
+  /// No description provided for @embassyPdfDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get embassyPdfDate;
+
+  /// No description provided for @embassyPdfReadingCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'This PDF is a copy for reading. The signed and verified file is the one from \"Download report\".'**
+  String get embassyPdfReadingCopy;
 
   /// No description provided for @embassyAgrRuleNoPii.
   ///
@@ -26025,8 +26019,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{activeAgreementCount, plural, =1{1 agreement} other{{activeAgreementCount} agreements}}'**
   String embassyTopologyCanvasActiveAgreementCountAgreements(
-    num activeAgreementCount,
-  );
+      num activeAgreementCount);
 
   /// No description provided for @embassyTopologyCanvasProposalPending.
   ///
@@ -26093,8 +26086,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{activeAgreementCount} agr.'**
   String embassyTopologyCanvasActiveAgreementCountAgr(
-    Object activeAgreementCount,
-  );
+      Object activeAgreementCount);
 
   /// No description provided for @embassyTopologyCanvasLinkCountLinks.
   ///
@@ -28135,6 +28127,594 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Only in-panel notifications are supported in this release. Email, Slack, webhook, and mobile push channels are out of scope.'**
   String get embassySettingsNotifScopeNote;
+
+  /// No description provided for @embassyExternalTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'External MCP connections'**
+  String get embassyExternalTitle;
+
+  /// No description provided for @embassyExternalIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Claude and Codex connect to this node with your permission. They can use only the records and tools you choose.'**
+  String get embassyExternalIntro;
+
+  /// No description provided for @embassyExternalHow.
+  ///
+  /// In en, this message translates to:
+  /// **'HOW TO CONNECT'**
+  String get embassyExternalHow;
+
+  /// No description provided for @embassyExternalConnections.
+  ///
+  /// In en, this message translates to:
+  /// **'CONNECTIONS'**
+  String get embassyExternalConnections;
+
+  /// No description provided for @embassyExternalDownloadTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Download the connection program.'**
+  String get embassyExternalDownloadTitle;
+
+  /// No description provided for @embassyExternalDownloadBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the downloaded file once. The node stays off the internet.'**
+  String get embassyExternalDownloadBody;
+
+  /// No description provided for @embassyExternalDownloadAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Download for Windows'**
+  String get embassyExternalDownloadAction;
+
+  /// No description provided for @embassyExternalDownloadMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'This node has no download. Ask the person who set up the node for the program.'**
+  String get embassyExternalDownloadMissing;
+
+  /// No description provided for @embassyExternalDownloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not download the program. Try again.'**
+  String get embassyExternalDownloadFailed;
+
+  /// No description provided for @embassyExternalDownloadPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Set this up on the computer that runs the node. Download the program there.'**
+  String get embassyExternalDownloadPhone;
+
+  /// No description provided for @embassyExternalCommandTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste this command into PowerShell.'**
+  String get embassyExternalCommandTitle;
+
+  /// No description provided for @embassyExternalConfigTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add this to the settings file.'**
+  String get embassyExternalConfigTitle;
+
+  /// No description provided for @embassyExternalConfigBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings › Developer › Edit config.'**
+  String get embassyExternalConfigBody;
+
+  /// No description provided for @embassyExternalConfigUser.
+  ///
+  /// In en, this message translates to:
+  /// **'user'**
+  String get embassyExternalConfigUser;
+
+  /// No description provided for @embassyExternalAskTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reopen the app and write this in the chat.'**
+  String get embassyExternalAskTitle;
+
+  /// No description provided for @embassyExternalAskText.
+  ///
+  /// In en, this message translates to:
+  /// **'call the embassy_connect tool and show me the link and the code'**
+  String get embassyExternalAskText;
+
+  /// No description provided for @embassyExternalOpenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the link you get.'**
+  String get embassyExternalOpenTitle;
+
+  /// No description provided for @embassyExternalOpenBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare the code, choose permissions and sign with your wallet.'**
+  String get embassyExternalOpenBody;
+
+  /// No description provided for @embassyExternalCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get embassyExternalCopy;
+
+  /// No description provided for @embassyExternalEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No app connected yet'**
+  String get embassyExternalEmptyTitle;
+
+  /// No description provided for @embassyExternalEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The app appears here once you finish the steps and sign. You can change its permissions or revoke its access here.'**
+  String get embassyExternalEmptyBody;
+
+  /// No description provided for @embassyExternalRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Access stays open for up to 8 hours. Pairing is remembered for 30 days.'**
+  String get embassyExternalRule;
+
+  /// No description provided for @embassyExternalOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'{client} options'**
+  String embassyExternalOptions(String client);
+
+  /// No description provided for @embassyExternalManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage permissions'**
+  String get embassyExternalManage;
+
+  /// No description provided for @embassyExternalRevoke.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke access'**
+  String get embassyExternalRevoke;
+
+  /// No description provided for @embassyExternalRevokeAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke access for {client}?'**
+  String embassyExternalRevokeAsk(String client);
+
+  /// No description provided for @embassyExternalRevokeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The app can no longer use this node. To connect it again you pair it from the start.'**
+  String get embassyExternalRevokeBody;
+
+  /// No description provided for @embassyExternalSumRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading'**
+  String get embassyExternalSumRead;
+
+  /// No description provided for @embassyExternalSumWrite.
+  ///
+  /// In en, this message translates to:
+  /// **'managing operations'**
+  String get embassyExternalSumWrite;
+
+  /// No description provided for @embassyExternalSumReports.
+  ///
+  /// In en, this message translates to:
+  /// **'report contents'**
+  String get embassyExternalSumReports;
+
+  /// No description provided for @embassyExternalSumTools.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 organization tool} other{{count} organization tools}}'**
+  String embassyExternalSumTools(int count);
+
+  /// No description provided for @embassyExternalSumAnd.
+  ///
+  /// In en, this message translates to:
+  /// **'{first} and {last}'**
+  String embassyExternalSumAnd(String first, String last);
+
+  /// No description provided for @embassyExternalSumNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No permissions'**
+  String get embassyExternalSumNone;
+
+  /// No description provided for @embassyExternalUsedNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Not used yet.'**
+  String get embassyExternalUsedNever;
+
+  /// No description provided for @embassyExternalUsedNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Used just now.'**
+  String get embassyExternalUsedNow;
+
+  /// No description provided for @embassyExternalUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Used {time} ago.'**
+  String embassyExternalUsed(String time);
+
+  /// No description provided for @embassyExternalOpenFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Access stays open for another {time}.'**
+  String embassyExternalOpenFor(String time);
+
+  /// No description provided for @embassyExternalExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Access has expired. To renew it, call embassy_connect in the chat.'**
+  String get embassyExternalExpired;
+
+  /// No description provided for @embassyExternalDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 day} other{{count} days}}'**
+  String embassyExternalDays(int count);
+
+  /// No description provided for @embassyExternalHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 hour} other{{count} hours}}'**
+  String embassyExternalHours(int count);
+
+  /// No description provided for @embassyExternalMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 minute} other{{count} minutes}}'**
+  String embassyExternalMinutes(int count);
+
+  /// No description provided for @embassyExternalPairTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{client} wants to connect'**
+  String embassyExternalPairTitle(String client);
+
+  /// No description provided for @embassyExternalPairIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'The request came from this computer. Reject it if the code differs from the one in your chat.'**
+  String get embassyExternalPairIntro;
+
+  /// No description provided for @embassyExternalEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{client} permissions'**
+  String embassyExternalEditTitle(String client);
+
+  /// No description provided for @embassyExternalEditIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'The new permissions apply once you sign. Access is renewed for up to 8 hours.'**
+  String get embassyExternalEditIntro;
+
+  /// No description provided for @embassyExternalCode.
+  ///
+  /// In en, this message translates to:
+  /// **'CODE'**
+  String get embassyExternalCode;
+
+  /// No description provided for @embassyExternalCodeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare it with the code in your chat. The code is valid for another {time}.'**
+  String embassyExternalCodeBody(String time);
+
+  /// No description provided for @embassyExternalState.
+  ///
+  /// In en, this message translates to:
+  /// **'STATUS'**
+  String get embassyExternalState;
+
+  /// No description provided for @embassyExternalPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'{client, select, codex{What Codex reads goes to OpenAI’s servers.} desktop{What Claude Desktop reads goes to Claude’s servers.} other{What Claude Code reads goes to Claude’s servers.}} Signing costs nothing. Access stays open for up to 8 hours and you can revoke it at any time.'**
+  String embassyExternalPrivacy(String client);
+
+  /// No description provided for @embassyExternalCan.
+  ///
+  /// In en, this message translates to:
+  /// **'WHAT MAY IT DO?'**
+  String get embassyExternalCan;
+
+  /// No description provided for @embassyExternalRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read records'**
+  String get embassyExternalRead;
+
+  /// No description provided for @embassyExternalReadTag.
+  ///
+  /// In en, this message translates to:
+  /// **'· recommended'**
+  String get embassyExternalReadTag;
+
+  /// No description provided for @embassyExternalReadBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Sees agreements, jobs, deliveries and audit records.'**
+  String get embassyExternalReadBody;
+
+  /// No description provided for @embassyExternalWrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage operations'**
+  String get embassyExternalWrite;
+
+  /// No description provided for @embassyExternalWriteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Does most operations, such as starting a job, without asking you. Agreement and report decisions still wait for your approval in the panel.'**
+  String get embassyExternalWriteBody;
+
+  /// No description provided for @embassyExternalReports.
+  ///
+  /// In en, this message translates to:
+  /// **'Report contents'**
+  String get embassyExternalReports;
+
+  /// No description provided for @embassyExternalReportsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Reads the data inside reports.'**
+  String get embassyExternalReportsBody;
+
+  /// No description provided for @embassyExternalTools.
+  ///
+  /// In en, this message translates to:
+  /// **'ORGANIZATION TOOLS'**
+  String get embassyExternalTools;
+
+  /// No description provided for @embassyExternalToolsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The tools you choose run without asking you.'**
+  String get embassyExternalToolsNote;
+
+  /// No description provided for @embassyExternalToolStock.
+  ///
+  /// In en, this message translates to:
+  /// **'Stock query'**
+  String get embassyExternalToolStock;
+
+  /// No description provided for @embassyExternalToolStockBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Returns the stock level of products.'**
+  String get embassyExternalToolStockBody;
+
+  /// No description provided for @embassyExternalToolLowStock.
+  ///
+  /// In en, this message translates to:
+  /// **'Low stock'**
+  String get embassyExternalToolLowStock;
+
+  /// No description provided for @embassyExternalToolLowStockBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Lists the products that are running low.'**
+  String get embassyExternalToolLowStockBody;
+
+  /// No description provided for @embassyExternalToolShipments.
+  ///
+  /// In en, this message translates to:
+  /// **'Shipments'**
+  String get embassyExternalToolShipments;
+
+  /// No description provided for @embassyExternalToolShipmentsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Lists the shipments and their status.'**
+  String get embassyExternalToolShipmentsBody;
+
+  /// No description provided for @embassyExternalToolConsignees.
+  ///
+  /// In en, this message translates to:
+  /// **'Consignees'**
+  String get embassyExternalToolConsignees;
+
+  /// No description provided for @embassyExternalToolConsigneesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Lists the consignees of the shipments.'**
+  String get embassyExternalToolConsigneesBody;
+
+  /// No description provided for @embassyExternalSign.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign with wallet and connect'**
+  String get embassyExternalSign;
+
+  /// No description provided for @embassyExternalSignEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign with wallet and save'**
+  String get embassyExternalSignEdit;
+
+  /// No description provided for @embassyExternalConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'{client} is connected'**
+  String embassyExternalConnected(String client);
+
+  /// No description provided for @embassyExternalConnectedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back to the chat and ask your question.'**
+  String get embassyExternalConnectedBody;
+
+  /// No description provided for @embassyExternalDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Request rejected'**
+  String get embassyExternalDenied;
+
+  /// No description provided for @embassyExternalDeniedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The code no longer works. Nothing was connected.'**
+  String get embassyExternalDeniedBody;
+
+  /// No description provided for @embassyExternalSee.
+  ///
+  /// In en, this message translates to:
+  /// **'See connections'**
+  String get embassyExternalSee;
+
+  /// No description provided for @embassyExternalLinkBad.
+  ///
+  /// In en, this message translates to:
+  /// **'This link is no longer valid'**
+  String get embassyExternalLinkBad;
+
+  /// No description provided for @embassyExternalLinkBadBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It may have expired, been used, or belong to another wallet. Call embassy_connect in the chat again.'**
+  String get embassyExternalLinkBadBody;
+
+  /// No description provided for @embassyExternalReviewBadBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It may have expired or belong to another wallet. Ask the app in the chat for a new one.'**
+  String get embassyExternalReviewBadBody;
+
+  /// No description provided for @embassyExternalLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load connections'**
+  String get embassyExternalLoadFailed;
+
+  /// No description provided for @embassyExternalLoadFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The node did not answer. Try again.'**
+  String get embassyExternalLoadFailedBody;
+
+  /// No description provided for @embassyExternalFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not completed. Check your wallet, your role and the time left on the link.'**
+  String get embassyExternalFailed;
+
+  /// No description provided for @embassyExternalOff.
+  ///
+  /// In en, this message translates to:
+  /// **'External MCP is off on this node'**
+  String get embassyExternalOff;
+
+  /// No description provided for @embassyExternalOffBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Claude and Codex cannot connect right now. The person who set up the node can turn it on from the server.'**
+  String get embassyExternalOffBody;
+
+  /// No description provided for @embassyExternalOffRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'Claude and Codex cannot connect to this node. It runs on a remote server and the connection program works only with a node on your own computer.'**
+  String get embassyExternalOffRemote;
+
+  /// No description provided for @embassyExternalOffSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Add this line to the node’s settings file.'**
+  String get embassyExternalOffSetting;
+
+  /// No description provided for @embassyExternalOffRestart.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart the node.'**
+  String get embassyExternalOffRestart;
+
+  /// No description provided for @embassyExternalOffUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock the vault again from the panel.'**
+  String get embassyExternalOffUnlock;
+
+  /// No description provided for @embassyExternalOffUnlockBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Restarting locks the vault.'**
+  String get embassyExternalOffUnlockBody;
+
+  /// No description provided for @embassyExternalCheckAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Check again'**
+  String get embassyExternalCheckAgain;
+
+  /// No description provided for @embassyExternalReviewIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'{client} prepared this operation. Check the details before you continue.'**
+  String embassyExternalReviewIntro(String client);
+
+  /// No description provided for @embassyExternalReviewTime.
+  ///
+  /// In en, this message translates to:
+  /// **'The request is valid for another {time}.'**
+  String embassyExternalReviewTime(String time);
+
+  /// No description provided for @embassyExternalReviewNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing runs until you continue. Operations that need a signature also open your wallet.'**
+  String get embassyExternalReviewNote;
+
+  /// No description provided for @embassyExternalReviewDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'DETAILS'**
+  String get embassyExternalReviewDetails;
+
+  /// No description provided for @embassyExternalReviewNoDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'This operation has no extra details.'**
+  String get embassyExternalReviewNoDetails;
+
+  /// No description provided for @embassyExternalReviewContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Review and continue'**
+  String get embassyExternalReviewContinue;
+
+  /// No description provided for @embassyExternalReviewPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for you'**
+  String get embassyExternalReviewPending;
+
+  /// No description provided for @embassyExternalReviewProcessing.
+  ///
+  /// In en, this message translates to:
+  /// **'In progress'**
+  String get embassyExternalReviewProcessing;
+
+  /// No description provided for @embassyExternalReviewDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done. You can go back to the chat.'**
+  String get embassyExternalReviewDone;
+
+  /// No description provided for @embassyExternalReviewClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'This request is closed. Ask for a new one in the chat.'**
+  String get embassyExternalReviewClosed;
 }
 
 class _AppLocalizationsDelegate
@@ -28164,9 +28744,8 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   }
 
   throw FlutterError(
-    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
-    'an issue with the localizations generation tool. Please file an issue '
-    'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.',
-  );
+      'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+      'an issue with the localizations generation tool. Please file an issue '
+      'on GitHub with a reproducible sample app and the gen-l10n configuration '
+      'that was used.');
 }

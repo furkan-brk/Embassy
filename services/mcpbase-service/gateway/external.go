@@ -115,6 +115,22 @@ func (e *ExternalMCP) choices(roles []Role) map[string]string {
 	}
 	return out
 }
+
+// toolInfo describes the organization tools among the choices, by grant.
+func (e *ExternalMCP) toolInfo(choices map[string]string) map[string]any {
+	out := map[string]any{}
+	if e.Gate == nil {
+		return out
+	}
+	for _, t := range e.Gate.AgentTools() {
+		if entry, ok := e.Gate.Catalog.Get(t.Name); ok {
+			if _, offered := choices[toolGrant(entry)]; offered {
+				out[toolGrant(entry)] = map[string]string{"name": t.Name, "service": entry.Service, "class": string(entry.DataClass), "description": entry.Def.Description}
+			}
+		}
+	}
+	return out
+}
 func toolGrant(t toolgate.Entry) string {
 	return "tool:" + t.Service + ":" + t.Name + ":" + t.SchemaHash + ":" + string(t.DataClass)
 }
@@ -139,7 +155,17 @@ func (e *ExternalMCP) panel(w http.ResponseWriter, r *http.Request, wallet strin
 			w.WriteHeader(503)
 			return
 		}
-		writeJSON(w, 200, map[string]any{"devices": rows})
+		setup := e.Router.externalSetup
+		writeJSON(w, 200, map[string]any{"enabled": true, "devices": rows, "node": setup.Node, "download": setup.canDownload(), "now": now})
+		return
+	}
+	if in.Op == "installer" {
+		file, ok := e.Router.externalSetup.installer()
+		if !ok {
+			w.WriteHeader(404)
+			return
+		}
+		writeJSON(w, 200, map[string]any{"file": file})
 		return
 	}
 	if in.Op == "review" || in.Op == "claim" || in.Op == "finish" || in.Op == "reject" {
@@ -213,9 +239,20 @@ func (e *ExternalMCP) panel(w http.ResponseWriter, r *http.Request, wallet strin
 		w.WriteHeader(403)
 		return
 	}
+	if in.Op == "deny" {
+		// The link stops working; permissions given earlier stay as they were.
+		if db.Model(&d).Where("challenge = ?", d.Challenge).Updates(map[string]any{"challenge": "", "challenge_until": 0}).RowsAffected != 1 {
+			w.WriteHeader(409)
+			return
+		}
+		d.Wallet = wallet
+		e.audit(r, d, "DENIED", "")
+		writeJSON(w, 200, map[string]bool{"ok": true})
+		return
+	}
 	options := e.choices(roles)
 	if in.Op == "view" || in.Op == "edit" {
-		writeJSON(w, 200, map[string]any{"device": d, "choices": options, "code": d.Challenge[:8]})
+		writeJSON(w, 200, map[string]any{"device": d, "choices": options, "tools": e.toolInfo(options), "code": d.Challenge[:8], "now": now})
 		return
 	}
 	if (in.Op != "message" && in.Op != "authorize") || len(in.Grants) == 0 {

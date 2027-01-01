@@ -127,6 +127,7 @@ var auditToSSEType = map[string]string{
 	AuditEventAgreementActivated:       SSEEventAgreementStatus,
 	AuditEventAgreementStateChanged:    SSEEventAgreementStatus,
 	AuditEventAgreementSuspended:       SSEEventAgreementStatus,
+	AuditEventAgreementResumed:         SSEEventAgreementStatus,
 	AuditEventAgreementMismatch:        SSEEventAgreementStatus,
 	AuditEventAgreementChangeReq:       SSEEventAgreementStatus,
 	AuditEventPeerPairExpired:          SSEEventPeerStatus,

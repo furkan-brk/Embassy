@@ -20,7 +20,8 @@ import (
 
 // RouterConfig configures DashboardRouter (Plan §6.1, §8 F-GW-04..10).
 type RouterConfig struct {
-	External             *ExternalMCP
+	External             *ExternalMCP  // nil = external MCP is off
+	ExternalSetup        ExternalSetup // Shown on the dashboard's External MCP page
 	Assistant            ChatModel
 	NotificationRead     NotificationReadStore       // nil = in memory
 	NotificationSettings func() NotificationSettings // nil = all in-panel categories enabled (FR-W5)
@@ -42,6 +43,7 @@ type RouterConfig struct {
 // guarded by RBACAuthorizer and ApprovalServiceGuard.
 type DashboardRouter struct {
 	external          *ExternalMCP
+	externalSetup     ExternalSetup
 	assistant         ChatModel
 	dungeonMaster     *embassydb.DungeonMaster
 	dungeonMasterBusy sync.Map // wallet -> turn in flight
@@ -89,6 +91,7 @@ func NewDashboardRouter(cfg RouterConfig) *DashboardRouter {
 	}
 	dr := &DashboardRouter{
 		external:      cfg.External,
+		externalSetup: cfg.ExternalSetup,
 		assistant:     cfg.Assistant,
 		dungeonMaster: cfg.DungeonMaster,
 		notifications: newNotificationFeed(memAudit, cfg.NotificationRead, cfg.NotificationSettings),
@@ -202,8 +205,8 @@ func (dr *DashboardRouter) dispatch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Each group lives in its own routes_*.go file; the first match answers.
-	if cleanPath == externalPanel && dr.external != nil {
-		dr.external.panel(w, r, actor)
+	if cleanPath == externalPanel {
+		dr.externalMCP(w, r, actor)
 		return
 	}
 	if dr.routeSetup(w, r, cleanPath, method) ||

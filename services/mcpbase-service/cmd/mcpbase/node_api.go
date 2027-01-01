@@ -364,7 +364,12 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 		dungeonMaster = embassydb.NewDungeonMaster(n.db)
 	}
 	router := gateway.NewDashboardRouter(gateway.RouterConfig{
-		External:             n.external,
+		External: n.external,
+		ExternalSetup: gateway.ExternalSetup{
+			Node:   strings.TrimRight(os.Getenv("EMBASSY_EXTERNAL_MCP_NODE"), "/"),
+			Bridge: "embassy-mcp.exe", // beside the service in the node image
+			CA:     os.Getenv("EMBASSY_PEER_CA_FILE"),
+		},
 		NotificationRead:     reads,
 		NotificationSettings: n.activeNotificationSettings,
 		DungeonMaster:        dungeonMaster,

@@ -230,6 +230,7 @@ NotificationItem nodeNotificationItem(
           'AGREEMENT_CANCELLED' => l.embassyEventAgreementCancelled,
           'AGREEMENT_EXPIRED' => l.embassyEventAgreementExpired,
           'AGREEMENT_SUSPENDED' => l.embassyEventAgreementSuspended,
+          'AGREEMENT_RESUMED' => l.embassyEventAgreementResumed,
           'AGREEMENT_TERMS_MISMATCH' =>
             l.embassyNotificationsAgreementTermsDoNotMatch,
           'AGREEMENT_CHANGE_REQUESTED' =>

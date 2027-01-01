@@ -4,7 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"encoding/pem"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -80,6 +83,10 @@ func TestExternalMCP(t *testing.T) {
 	panel(wallet, fields, 200)
 	panel(wallet, fields, 403)
 	panel(testAdminWallet, map[string]any{"op": "revoke", "id": d.ID}, 404)
+	if out := panel(wallet, map[string]any{"op": "list"}, 200); out["enabled"] != true || out["download"] != false || len(out["devices"].([]any)) != 1 {
+		t.Fatal(out)
+	}
+	panel(wallet, map[string]any{"op": "installer"}, 404)
 	if err = db.First(&d).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -140,6 +147,17 @@ func TestExternalMCP(t *testing.T) {
 	if db.First(&fresh).Error != nil || fresh.ID == d.ID || fresh.Grants != "[]" || fresh.Wallet != "" {
 		t.Fatal("expired device retained permissions")
 	}
+	deny := map[string]any{"op": "deny", "id": fresh.ID, "code": "00000000"}
+	panel(wallet, deny, 403)
+	deny["code"] = fresh.Challenge[:8]
+	panel(wallet, deny, 200)
+	deny["op"] = "view"
+	panel(wallet, deny, 403)
+	rpc("codex", connectTool, nil)
+	fresh = device{} // an unpaired device starts over with a new request
+	if db.First(&fresh).Error != nil || fresh.Challenge == "" {
+		t.Fatal("no new request after a denied one")
+	}
 	fields["id"] = fresh.ID
 	fields["code"] = fresh.Challenge[:8]
 	fields["grants"] = []string{"read"}
@@ -159,5 +177,38 @@ func TestExternalMCP(t *testing.T) {
 	db.Model(&device{}).Count(&count)
 	if count != 0 {
 		t.Fatal("revocation failed")
+	}
+}
+
+func TestExternalMCPSetup(t *testing.T) {
+	_, resolver, auth, audit := buildTestRoleFixture(t, false)
+	dir := t.TempDir()
+	setup := ExternalSetup{Node: "https://localhost:8090", Bridge: filepath.Join(dir, "embassy-mcp.exe"), CA: filepath.Join(dir, "ca.pem")}
+	ask := func(cfg RouterConfig, op string) (int, map[string]any) {
+		cfg.Resolver, cfg.Auth, cfg.Audit = resolver, auth, audit
+		r := httptest.NewRequest("POST", externalPanel, strings.NewReader(`{"op":"`+op+`"}`))
+		w := httptest.NewRecorder()
+		NewDashboardRouter(cfg).ServeHTTP(w, r.WithContext(WithAuthClaims(context.Background(), &AuthClaims{Wallet: testAdminWallet})))
+		var out map[string]any
+		_ = json.Unmarshal(w.Body.Bytes(), &out)
+		return w.Code, out
+	}
+	if code, out := ask(RouterConfig{ExternalSetup: setup}, "list"); code != 200 || out["enabled"] != false || out["node"] != setup.Node {
+		t.Fatal(code, out)
+	}
+	if setup.canDownload() {
+		t.Fatal("no program in this image")
+	}
+	cert := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: []byte("cert")})
+	secret := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: []byte("key")})
+	if os.WriteFile(setup.Bridge, []byte("program"), 0o600) != nil || os.WriteFile(setup.CA, append(secret, cert...), 0o600) != nil {
+		t.Fatal("write")
+	}
+	file, ok := setup.installer()
+	if want := "program" + SetupCAMark + string(cert); !ok || string(file) != want {
+		t.Fatalf("%v %q", ok, file)
+	}
+	if _, ok = (ExternalSetup{Bridge: setup.Bridge, CA: setup.CA}).installer(); ok {
+		t.Fatal("a node no app can reach must not offer the program")
 	}
 }

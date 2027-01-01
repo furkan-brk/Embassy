@@ -100,9 +100,7 @@ class NodeProfileScreen extends StatelessWidget {
               ModuleSection(
                 label: 'MCP',
                 child: SecondaryButton(
-                  label: Localizations.localeOf(context).languageCode == 'tr'
-                      ? 'Dış MCP bağlantıları'
-                      : 'External MCP connections',
+                  label: l.embassyExternalTitle,
                   onPressed: () => context.goNode('/external'),
                 ),
               ),

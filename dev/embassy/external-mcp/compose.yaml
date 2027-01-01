@@ -74,6 +74,7 @@ services:
       EMBASSY_LISTEN_PEER: ":9443"
       EMBASSY_LISTEN_BLOB: ":8098"
       EMBASSY_EXTERNAL_MCP: "true"
+      EMBASSY_EXTERNAL_MCP_NODE: https://localhost:18090
       EMBASSY_TLS_CERT: /certs/node-b.pem
       EMBASSY_TLS_KEY: /certs/node-b-key.pem
       STATE_DIR: /data/state

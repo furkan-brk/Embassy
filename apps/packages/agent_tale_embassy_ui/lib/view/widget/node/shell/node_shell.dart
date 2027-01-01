@@ -363,10 +363,11 @@ class _NodeShellState extends State<NodeShell> {
         scope.routePrefix.isEmpty && AppBreakpoints.isDesktop(available);
     const templates = '/agreements?tab=templates';
     const partners = '/agreements?tab=partners';
-    // The profile belongs to no menu entry.
-    final onProfile = location == '/profile';
+    // The profile, with the External MCP pages it opens, has no menu entry.
+    final onProfile =
+        location == '/profile' || location.startsWith('/external');
     final current = onProfile
-        ? location
+        ? '/profile'
         : selected < 0
             ? '/dashboard'
             : pages[selected].path;

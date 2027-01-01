@@ -1,21 +1,20 @@
 // What an agreement is about, in words: the agreed report as one paper that
 // can be downloaded, and the hashes and transactions behind it.
-import 'dart:typed_data';
-
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../model/node/node_fed_models.dart';
 import '../../../../model/node/node_report_sheet.dart';
-// Brings the PDF writer, which most visits do not need.
-import '../../../../service/node/node_report_pdf.dart' deferred as report_pdf;
 import '../common/node_design.dart';
 import '../common/node_expandable_section.dart';
 import '../common/node_list_card.dart';
+import '../common/node_pdf_download.dart';
 import '../common/node_table.dart';
 import '../delivery/node_report_table.dart';
 import '../partners/node_partner_widgets.dart';
 import 'node_agreement_widgets.dart';
+
+export '../common/node_pdf_download.dart' show NodeSaveBytes;
 
 String nodeTemplateFieldTypeLabel(BuildContext context, String type) {
   final l = context.l10n;
@@ -54,7 +53,10 @@ List<NodeTemplateField> _valuesFirst(List<NodeTemplateField> fields) {
 }
 
 /// `Haftalık stok raporu`, 2 as `haftalik-stok-raporu-v2.pdf`.
-String nodeReportFileName(String title, int version) {
+String nodeReportFileName(String title, int version) =>
+    nodePdfFileName(title, 'v$version');
+
+String nodePdfFileName(String title, String suffix) {
   const ascii = {
     'ı': 'i',
     'i̇': 'i',
@@ -69,7 +71,7 @@ String nodeReportFileName(String title, int version) {
   name = name
       .replaceAll(RegExp('[^a-z0-9]+'), '-')
       .replaceAll(RegExp(r'^-+|-+$'), '');
-  return '${name.isEmpty ? 'report' : name}-v$version.pdf';
+  return '${name.isEmpty ? 'report' : name}-$suffix.pdf';
 }
 
 /// The terms as short sentences.
@@ -188,12 +190,6 @@ NodeReportSheet nodeReportSheet(
   );
 }
 
-typedef NodeSaveBytes = void Function(
-  String filename,
-  Uint8List bytes,
-  String mimeType,
-);
-
 /// The agreed report as one paper: what it is, who it is between, its fields
 /// and its conditions. The PDF of it can be downloaded once this node has
 /// checked the template.
@@ -225,27 +221,8 @@ class _NodeAgreementReportCardState extends State<NodeAgreementReportCard> {
   Future<void> _download(NodeReportSheet sheet) async {
     if (_preparing) return;
     setState(() => _preparing = true);
-    try {
-      await report_pdf.loadLibrary();
-      final bytes = await report_pdf.buildReportPdf(sheet);
-      if (!mounted) return;
-      (widget.onSaveFile ?? downloadBinaryFile)(
-        sheet.fileName,
-        bytes,
-        'application/pdf',
-      );
-      AppSnackBar.success(
-        context,
-        context.l10n.embassyAgrPdfReady(sheet.fileName),
-      );
-    } catch (e) {
-      SnackBarService.log('report pdf: $e');
-      if (mounted) {
-        AppSnackBar.error(context, context.l10n.embassyAgrPdfFailed);
-      }
-    } finally {
-      if (mounted) setState(() => _preparing = false);
-    }
+    await saveNodePdf(context, sheet, onSaveFile: widget.onSaveFile);
+    if (mounted) setState(() => _preparing = false);
   }
 
   Widget _header(BuildContext context, NodeReportSheet sheet, bool narrow) {

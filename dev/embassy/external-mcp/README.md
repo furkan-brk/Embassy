@@ -58,7 +58,10 @@ Hardhat zinciri bellektedir. Zincir konteynerini yeniden başlatırsanız mevcut
 Node B bu bilgisayarda çalışır. Test düğümü yerine ona bağlanmak için:
 
 1. Node B’nin ayar dosyasına `EMBASSY_B_EXTERNAL_MCP=true` yazın ve yalnız `embassy-node-b` konteynerini yeniden oluşturun. Kasa kilitlenir, panelden yeniden açın.
-2. `go build -trimpath -o build/mcp-node-b/embassy-mcp.exe ./services/mcpbase-service/cmd/embassy-mcp` ile köprüyü derleyin. Program ve Node B’nin `ca.pem` dosyasını LocalAppData altındaki Embassy/MCP dizinine kopyalayın.
-3. Claude Code kaydını bu programa yönlendirin: `--client claude-code --node https://localhost:8090 --panel https://node-b.agenttale.com.tr --ca <Node B ca.pem>`.
+2. Panelde **Profil → Dış MCP bağlantıları** sayfasını açın ve **Windows için indir** düğmesine basın. İnen dosyayı bir kez açın. Program kendini ve düğümün sertifikasını LocalAppData altındaki Embassy/MCP dizinine kurar.
+3. Aynı sayfadaki komutu PowerShell’e yapıştırın. Bilgisayarda eski bir `embassy` kaydı varsa önce `claude mcp remove --scope user embassy` çalıştırın.
+4. Uygulamayı yeniden açın, sohbette `embassy_connect` aracını çağırın ve gelen bağlantıda izinleri seçip imzalayın.
+
+Sayfadaki düğüm adresi `EMBASSY_EXTERNAL_MCP_NODE` ayarından gelir. Ayar boşsa sayfa, bu düğüme böyle bağlanılamayacağını söyler. Sertifika indirilen dosyanın içindedir; `--ca` yalnız başka bir sertifika kullanmak için gerekir. Program imzalı olmadığından Windows uyarı verebilir.
 
 `--node` yalnız yerel adres kabul eder. `--panel` yerel adres veya HTTPS adresi alır, yalnız inceleme bağlantılarında kullanılır. `/external/mcp` internetten açılmaz. `local.ps1` komutunu `-SkipInstall` olmadan çalıştırmak `embassy` kaydını yeniden test düğümüne çevirir.

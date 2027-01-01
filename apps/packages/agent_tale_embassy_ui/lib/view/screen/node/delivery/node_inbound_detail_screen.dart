@@ -15,8 +15,10 @@ import '../../../widget/node/common/embassy_error_note.dart';
 import '../../../widget/node/common/node_design.dart';
 import '../../../widget/node/common/node_detail_row.dart';
 import '../../../widget/node/common/node_feedback.dart';
+import '../../../widget/node/common/node_pdf_download.dart';
 import '../../../widget/node/delivery/node_delivery_path.dart';
 import '../../../widget/node/delivery/node_delivery_widgets.dart';
+import '../../../widget/node/delivery/node_report_content_sheet.dart';
 import '../../../widget/node/shell/node_role_labels.dart';
 import '../../../widget/node/shell/node_scope.dart';
 
@@ -30,6 +32,7 @@ class NodeInboundDetailScreen extends StatefulWidget {
     this.embedded = false,
     this.contentPageSize = 40,
     this.onSaveFile,
+    this.onSavePdf,
   });
 
   final String id;
@@ -38,6 +41,7 @@ class NodeInboundDetailScreen extends StatefulWidget {
 
   /// Optional file download hook (defaults to `downloadTextFile` on web).
   final NodeFileSaver? onSaveFile;
+  final NodeSaveBytes? onSavePdf;
 
   @override
   State<NodeInboundDetailScreen> createState() =>
@@ -83,7 +87,8 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
     _content = null;
   }
 
-  bool _downloading = false;
+  /// Which file is being prepared.
+  ({bool pdf})? _downloading;
 
   bool _togglingLore = false;
   bool _enablingAgreementLore = false;
@@ -157,29 +162,44 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
     }
   }
 
-  Future<void> _download() async {
+  /// Both files come from the node's download, which writes the audit entry.
+  Future<void> _download({bool pdf = false}) async {
     final r = _report;
-    if (r == null || !r.canDownload) return;
-    setState(() => _downloading = true);
+    if (r == null || !r.canDownload || _downloading != null) return;
+    setState(() => _downloading = (pdf: pdf));
     final res = await NodeScope.of(
       context,
     ).session.api.downloadInbound(r.reportId);
     if (!mounted) return;
     if (!_officer || _report?.canDownload != true) {
-      setState(() => _downloading = false);
+      setState(() => _downloading = null);
       return;
     }
     if (!res.ok) {
-      setState(() => _downloading = false);
+      setState(() => _downloading = null);
       showEmbassyError(context, res.error!);
       return;
     }
     final dl = res.data!;
+    if (pdf) {
+      await saveNodePdf(
+        context,
+        nodeReportContentSheet(
+          context,
+          item: DeliveryItem.received(r),
+          file: dl,
+          contentHash: r.anchoredHash,
+        ),
+        onSaveFile: widget.onSavePdf,
+      );
+      if (mounted) setState(() => _downloading = null);
+      return;
+    }
     final text = dl.formattedText;
     final saver = widget.onSaveFile ?? downloadTextFile;
     saver(dl.suggestedFilename, text, dl.mimeType);
     setState(() {
-      _downloading = false;
+      _downloading = null;
       _clearContent();
       _content = dl;
     });
@@ -400,11 +420,18 @@ class _NodeInboundDetailScreenState extends State<NodeInboundDetailScreen> {
       content: _content,
       actions: [
         SecondaryButton(
+          label: l.embassyAgrDownloadPdf,
+          size: AppButtonSize.compact,
+          icon: LineIconGlyph.download,
+          isLoading: _downloading?.pdf == true,
+          onPressed: _downloading != null ? null : () => _download(pdf: true),
+        ),
+        SecondaryButton(
           label: l.embassyInbDownloadCta,
           size: AppButtonSize.compact,
           icon: LineIconGlyph.download,
-          isLoading: _downloading,
-          onPressed: _downloading ? null : _download,
+          isLoading: _downloading?.pdf == false,
+          onPressed: _downloading != null ? null : _download,
         ),
       ],
       children: [

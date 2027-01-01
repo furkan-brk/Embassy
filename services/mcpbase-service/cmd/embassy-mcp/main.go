@@ -6,7 +6,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/tls"
-	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -51,18 +50,21 @@ func panelOrigin(raw string) bool {
 	return err == nil && u.Scheme == "https" && u.User == nil && u.Hostname() != "" && raw == "https://"+u.Host
 }
 func main() {
+	if len(os.Args) == 1 {
+		setup()
+		return
+	}
 	node := flag.String("node", "https://localhost:18090", "Local TLS origin")
 	panel := flag.String("panel", "http://127.0.0.1:18443", "Dashboard origin: local, or public over HTTPS")
-	ca := flag.String("ca", "", "Trusted node CA PEM")
+	ca := flag.String("ca", "", "Trusted node CA PEM. Default: the certificate that came with the download")
 	client := flag.String("client", "", "codex, claude-code or claude-desktop")
 	flag.Parse()
 	if !local(*node) || !strings.HasPrefix(*node, "https://") || !panelOrigin(*panel) || !slices.Contains([]string{"codex", "claude-code", "claude-desktop"}, *client) {
 		log.Fatal("Invalid local device or origin")
 	}
-	cert, err := os.ReadFile(*ca)
-	roots := x509.NewCertPool()
-	if err != nil || !roots.AppendCertsFromPEM(cert) {
-		log.Fatal("Missing or invalid Embassy CA")
+	roots, err := trustedRoots(*ca)
+	if err != nil {
+		log.Fatal(err)
 	}
 	dir, err := os.UserConfigDir()
 	if err != nil {
