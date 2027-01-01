@@ -34,6 +34,9 @@ components:
     requires: [embassy-node-a]
   - id: embassy-tunnel-b
     requires: [embassy-node-b]
+  - id: embassy-office-b
+    # Optional Excel viewer for node B; compose profile "office" keeps it off.
+    requires: [embassy-node-b]
   - id: embassy-peer-proxy-a
   # Node C: a second requester, only in embassy-node-c-prod.
   - id: embassy-node-c

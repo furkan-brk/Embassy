@@ -46,5 +46,41 @@
   "dispute": {
     "en": "manual dispute requires a finalized receipt and a verified report that is not already disputed",
     "tr": "İtiraz için kesinleşmiş bir alındı ve daha önce itiraz edilmemiş, doğrulanmış bir rapor gerekiyor."
+  },
+  "file_type": {
+    "en": "Choose a .csv or .xlsx file.",
+    "tr": ".csv veya .xlsx dosyası seçin."
+  },
+  "file_old_excel": {
+    "en": "This is an old .xls workbook. Save it as .xlsx in Excel and try again.",
+    "tr": "Bu eski bir .xls dosyası. Excel'de .xlsx olarak kaydedip yeniden deneyin."
+  },
+  "file_macros": {
+    "en": "Workbooks with macros are not accepted. Save a copy as .xlsx and try again.",
+    "tr": "Makrolu dosyalar kabul edilmiyor. Bir kopyasını .xlsx olarak kaydedip yeniden deneyin."
+  },
+  "file_encrypted": {
+    "en": "The workbook is password protected. Remove the password and try again.",
+    "tr": "Dosya parolayla korunuyor. Parolayı kaldırıp yeniden deneyin."
+  },
+  "file_unreadable": {
+    "en": "The file is damaged or is not the type its name says.",
+    "tr": "Dosya bozuk ya da içeriği uzantısıyla uyuşmuyor."
+  },
+  "file_empty": {
+    "en": "The file has no table.",
+    "tr": "Dosyada tablo bulunamadı."
+  },
+  "file_too_large": {
+    "en": "The file is too large: 5 MB, 50,000 rows and 200 columns at most. A few example rows are enough.",
+    "tr": "Dosya çok büyük: en fazla 5 MB, 50.000 satır ve 200 kolon. Birkaç örnek satır yeterli."
+  },
+  "file_sheet": {
+    "en": "That sheet is not in the file or is empty.",
+    "tr": "Bu sayfa dosyada yok ya da boş."
+  },
+  "file_header_row": {
+    "en": "That row cannot be the header: it is empty or not in the file.",
+    "tr": "Bu satır başlık olamaz: boş ya da dosyada yok."
   }
 }

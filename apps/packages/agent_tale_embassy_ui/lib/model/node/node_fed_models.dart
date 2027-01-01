@@ -146,6 +146,69 @@ class NodeDirectory {
       );
 }
 
+/// What the node read from an example file: a proposal for the template form.
+class NodeTemplateDraft {
+  const NodeTemplateDraft({
+    required this.templateId,
+    required this.name,
+    required this.sheet,
+    required this.sheets,
+    required this.headerRow,
+    required this.headerChoices,
+    required this.rows,
+    required this.delimiter,
+    required this.decimalSeparator,
+    required this.columns,
+    required this.notes,
+  });
+  final String templateId;
+  final String name;
+
+  /// Empty for a CSV file.
+  final String sheet;
+  final List<String> sheets;
+  final int headerRow;
+
+  /// Row number and its text, for the rows that could be the header.
+  final List<(int, String)> headerChoices;
+  final int rows;
+
+  /// Empty for a comma.
+  final String delimiter;
+
+  /// Empty for a point.
+  final String decimalSeparator;
+
+  /// name, type, required, sample and notes of each column.
+  final List<Map<String, dynamic>> columns;
+  final List<String> notes;
+
+  factory NodeTemplateDraft.fromJson(Map<String, dynamic> j) {
+    List<Map<String, dynamic>> maps(Object? v) => [
+          for (final m in v is List ? v : const [])
+            if (m is Map) m.cast<String, dynamic>(),
+        ];
+    List<String> texts(Object? v) =>
+        [for (final s in v is List ? v : const []) '$s'];
+    return NodeTemplateDraft(
+      templateId: '${j['templateId'] ?? ''}',
+      name: '${j['name'] ?? ''}',
+      sheet: '${j['sheet'] ?? ''}',
+      sheets: texts(j['sheets']),
+      headerRow: (j['headerRow'] as num?)?.toInt() ?? 0,
+      headerChoices: [
+        for (final h in maps(j['headerChoices']))
+          ((h['row'] as num?)?.toInt() ?? 0, '${h['text'] ?? ''}'),
+      ],
+      rows: (j['rows'] as num?)?.toInt() ?? 0,
+      delimiter: '${j['delimiter'] ?? ''}',
+      decimalSeparator: '${j['decimalSeparator'] ?? ''}',
+      columns: maps(j['columns']),
+      notes: texts(j['notes']),
+    );
+  }
+}
+
 /// A report template with its hash (embassyfed templates.go).
 class NodeTemplate {
   const NodeTemplate({

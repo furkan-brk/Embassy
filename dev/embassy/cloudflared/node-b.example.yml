@@ -22,4 +22,7 @@ ingress:
     service: https://embassy-node-b:8098
     originRequest:
       noTLSVerify: true
+  # Excel viewer (compose profile "office"). Only the browser uses this name.
+  - hostname: office-b.agenttale.com.tr
+    service: http://embassy-office-b:80
   - service: http_status:404

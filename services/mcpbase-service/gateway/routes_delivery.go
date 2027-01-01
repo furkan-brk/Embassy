@@ -53,7 +53,7 @@ func (dr *DashboardRouter) routeDelivery(w http.ResponseWriter, r *http.Request,
 	}
 	if reportID, ok := extractSingleParam("/api/v1/approvals/{reportId}", cleanPath); ok && method == http.MethodGet {
 		res, err := dr.ports.Approval.GetApproval(r.Context(), reportID)
-		dr.respond(w, r, http.StatusOK, res, err)
+		dr.respond(w, r, http.StatusOK, dr.withOffice(res), err)
 		return true
 	}
 	if reportID, ok := extractSingleParam("/api/v1/approvals/{reportId}/decision", cleanPath); ok && method == http.MethodPost {
@@ -98,7 +98,7 @@ func (dr *DashboardRouter) routeDelivery(w http.ResponseWriter, r *http.Request,
 	}
 	if id, ok := extractSingleParam("/api/v1/inbound/{id}", cleanPath); ok && method == http.MethodGet {
 		res, err := dr.ports.Delivery.GetInbound(r.Context(), id)
-		dr.respond(w, r, http.StatusOK, res, err)
+		dr.respond(w, r, http.StatusOK, dr.withOffice(res), err)
 		return true
 	}
 	if id, ok := extractSingleParam("/api/v1/inbound/{id}/preview", cleanPath); ok && method == http.MethodGet {

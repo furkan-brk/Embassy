@@ -84,6 +84,7 @@ func TestRouter_AllDashboardEndpointsWorkWithContractFirstMocks(t *testing.T) {
 		Auth:      auth,
 		Resolver:  resolver,
 		Audit:     audit,
+		Office:    testOffice(t),
 	})
 
 	for _, perm := range DefaultRouteMatrix {
@@ -92,6 +93,7 @@ func TestRouter_AllDashboardEndpointsWorkWithContractFirstMocks(t *testing.T) {
 		if strings.Contains(perm.Pattern, "/auth/") ||
 			perm.Pattern == externalPanel || // external_test.go, requires live device storage
 			(strings.Contains(perm.Pattern, "/setup/") && !strings.HasSuffix(perm.Pattern, "/status")) ||
+			strings.HasPrefix(perm.Pattern, "/office/") || // office_test.go
 			perm.Pattern == "/api/v1/notifications/{id}/read" || // notifications_test.go
 			strings.HasPrefix(perm.Pattern, dungeonMasterPrefix) { // dungeonmaster_test.go
 			continue
@@ -121,6 +123,9 @@ func TestRouter_AllDashboardEndpointsWorkWithContractFirstMocks(t *testing.T) {
 			payload := `{"name":"demo","decision":"accept"}`
 			if perm.Pattern == chatPath {
 				payload = `{"message":"Hello"}`
+			}
+			if perm.Pattern == templateFileRoute {
+				payload = `{"filename":"a.csv","content":"c2t1CkEK"}`
 			}
 			if strings.HasPrefix(perm.Pattern, "/api/v1/links-v2") {
 				payload = `{"tools":["erp/find"],"decision":"accept","terms":{"v":2,"callsPerHour":60,"validUntil":2000000000}}`

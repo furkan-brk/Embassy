@@ -71,6 +71,10 @@ service:
   - EMBASSY_SANDBOX_URL=${EMBASSY_B_SANDBOX_URL-http://embassy-sandbox:8091}
   - EMBASSY_SANDBOX_TOKEN=${EMBASSY_SANDBOX_TOKEN:-dev_internal_token_change_me}
   - MAX_TOOL_TURNS=${EMBASSY_MAX_TURNS:-5}
+  # Excel viewer (embassy-office-b); no URL = the panel only offers the file.
+  - EMBASSY_OFFICE_URL=${EMBASSY_B_OFFICE_URL:-}
+  - EMBASSY_OFFICE_JWT_SECRET=${EMBASSY_B_OFFICE_JWT_SECRET:-}
+  - EMBASSY_OFFICE_NODE_URL=https://embassy-node-b:8443
   - EMBASSY_LOG_LEVEL=${EMBASSY_LOG_LEVEL:-info}
   ports:
   - ${EMBASSY_B_PEER_BIND:-127.0.0.1}:${EMBASSY_B_PEER_PORT:-9443}:9443

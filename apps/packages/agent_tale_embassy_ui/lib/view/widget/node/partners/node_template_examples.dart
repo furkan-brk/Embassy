@@ -7,12 +7,13 @@ List<Map<String, dynamic>> parseCsvColumns(String text) => [
       for (final line in const LineSplitter().convert(text))
         if (line.trim().isNotEmpty)
           () {
-            final parts = line.split(':');
-            var type = parts.length > 1 ? parts[1].trim() : '';
+            // The last colon: a column name may hold one of its own.
+            final at = line.lastIndexOf(':');
+            var type = at < 0 ? '' : line.substring(at + 1).trim();
             final req = type.endsWith('*');
             if (req) type = type.substring(0, type.length - 1).trim();
             return {
-              'name': parts[0].trim(),
+              'name': (at < 0 ? line : line.substring(0, at)).trim(),
               'type': type.isEmpty ? 'string' : type,
               'required': req,
             };
@@ -249,18 +250,28 @@ class _PatternReader {
 
 /// Synthesizes a valid two-line CSV sample (header + one conforming row) from
 /// parsed CSV column definitions.
-String synthesizeCsvExample(List<Map<String, dynamic>> columns) {
+String synthesizeCsvExample(
+  List<Map<String, dynamic>> columns, {
+  String delimiter = ',',
+  String decimalSeparator = '.',
+}) {
   if (columns.isEmpty) return '';
-  final header = [for (final c in columns) '${c['name'] ?? ''}'].join(',');
+  String cell(String v) =>
+      v.contains(delimiter) || v.contains('"') || v.contains('\n')
+          ? '"${v.replaceAll('"', '""')}"'
+          : v;
+  final header =
+      [for (final c in columns) cell('${c['name'] ?? ''}')].join(delimiter);
   final row = [
     for (final c in columns)
       switch ('${c['type'] ?? 'string'}'.toLowerCase()) {
         'int' || 'integer' => '1',
-        'number' || 'decimal' => '1.5',
+        'number' => cell('1.5'),
+        'decimal' => cell('1${decimalSeparator}5'),
         'bool' || 'boolean' => 'true',
         'date' => '2026-01-01',
         _ => 'sample',
       },
-  ].join(',');
+  ].join(delimiter);
   return '$header\n$row\n';
 }

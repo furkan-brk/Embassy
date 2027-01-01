@@ -1,0 +1,32 @@
+# ONLYOFFICE Docs for node B: shows a report's Excel copy, read-only. Optional
+# (compose profile "office"); without it the panel only offers the file. The
+# image runs unmodified with its own logo and licence (AGPL-3.0).
+service:
+  image: onlyoffice/documentserver:${ONLYOFFICE_VERSION:-10.0.0.1}
+  container_name: embassy_office_b
+  profiles: [office]
+  environment:
+  # Only requests signed by the node are served. Left empty, the image makes
+  # up a secret the node does not know, so nothing opens.
+  - JWT_SECRET=${EMBASSY_B_OFFICE_JWT_SECRET:-}
+  # It fetches the file from the node over peer-net, where the node answers
+  # with a dev CA certificate. The image cannot be given an extra CA.
+  - ALLOW_PRIVATE_IP_ADDRESS=true
+  - USE_UNAUTHORIZED_STORAGE=true
+  # Converted copies stay in memory: the server forgets the ones it made
+  # before a restart, and on disk those would never be deleted. The mounted
+  # file has the rest deleted after 15 minutes instead of a day.
+  tmpfs:
+  - /var/lib/onlyoffice/documentserver/App_Data/cache:size=512m
+  volumes:
+  - ${EMBASSY_DEV_DIR:-../../../dev/embassy}/office/local-production-linux.json:/etc/onlyoffice/documentserver/local-production-linux.json:ro
+  networks:
+    peer-net: {}
+  healthcheck:
+    test: ["CMD-SHELL", "curl -fs http://127.0.0.1/healthcheck | grep -q true"]
+    interval: 30s
+    timeout: 10s
+    retries: 5
+    start_period: 120s
+  restart: unless-stopped
+  mem_limit: ${ONLYOFFICE_MEM_LIMIT:-3g}

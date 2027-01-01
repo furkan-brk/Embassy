@@ -316,6 +316,7 @@ func isNodeAPIRoute(method, cleanPath string) bool {
 		hasPathPrefix(cleanPath, "/ai") ||
 		hasPathPrefix(cleanPath, "/internal") ||
 		hasPathPrefix(cleanPath, "/peer") ||
+		hasPathPrefix(cleanPath, "/office") ||
 		hasPathPrefix(cleanPath, "/v1/blobs") {
 		return true
 	}

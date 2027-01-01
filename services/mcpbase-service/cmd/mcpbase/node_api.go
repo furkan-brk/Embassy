@@ -373,7 +373,16 @@ func (n *nodeAPI) dashboardRouter(ctx context.Context, admin *embassy.AdminHandl
 		reads = embassydb.NewNotificationReads(n.db)
 		dungeonMaster = embassydb.NewDungeonMaster(n.db)
 	}
+	office, err := gateway.NewOfficeViewer(gateway.OfficeConfig{
+		URL:     os.Getenv("EMBASSY_OFFICE_URL"),
+		Secret:  os.Getenv("EMBASSY_OFFICE_JWT_SECRET"),
+		NodeURL: os.Getenv("EMBASSY_OFFICE_NODE_URL"),
+	})
+	if err != nil {
+		return nil, &embassy.ConfigError{Key: "EMBASSY_OFFICE_URL", Msg: err.Error()}
+	}
 	router := gateway.NewDashboardRouter(gateway.RouterConfig{
+		Office:   office,
 		External: n.external,
 		ExternalSetup: gateway.ExternalSetup{
 			Node:   strings.TrimRight(os.Getenv("EMBASSY_EXTERNAL_MCP_NODE"), "/"),

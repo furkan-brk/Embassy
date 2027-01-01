@@ -28,6 +28,16 @@ corresponding Embassy source is at https://github.com/furkan-brk/Embassy ; each
 image records the exact commit in `/licenses/SOURCE`. Anyone who received an
 image but cannot open the repository can ask its owner for that source.
 
+## ONLYOFFICE Docs — separate program (AGPL-3.0)
+
+An Embassy node can open the Excel copy of a report in ONLYOFFICE Docs
+Community Edition (`onlyoffice/documentserver`, compose profile `office`, off by
+default). It runs as its own container from the publisher's image,
+**unmodified**, and the node talks to it only over HTTP: no ONLYOFFICE code is
+linked into or shipped with Embassy. Its logo stays visible, as its licence
+terms ask. Licence: the image's `/var/www/onlyoffice/documentserver/LICENSE.txt`;
+source: https://github.com/ONLYOFFICE/DocumentServer.
+
 ## Other Go dependencies
 
 All other Go dependencies carry a licence from the permissive allow-list

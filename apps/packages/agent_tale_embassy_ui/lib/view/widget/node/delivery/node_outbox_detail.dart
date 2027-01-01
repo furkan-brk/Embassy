@@ -20,6 +20,7 @@ import '../shell/node_scope.dart';
 import 'node_delivery_path.dart';
 import 'node_delivery_widgets.dart';
 import 'node_report_content_sheet.dart';
+import 'node_report_excel.dart';
 
 class NodeOutboxDetail extends StatefulWidget {
   const NodeOutboxDetail({
@@ -244,6 +245,11 @@ class _NodeOutboxDetailState extends State<NodeOutboxDetail> {
             icon: LineIconGlyph.download,
             onPressed: () => _download(content),
           ),
+          if (NodeReportExcel.supports(content.normalizedFormat))
+            NodeReportExcel(
+              reportId: content.reportId,
+              viewer: _report!.officeViewer,
+            ),
         ],
       ],
       children: [

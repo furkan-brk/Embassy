@@ -402,6 +402,53 @@ class DeliveryTechnicalDetails extends StatelessWidget {
   }
 }
 
+/// A report section whose actions sit beside the heading, or under it where
+/// there is no room for both.
+class NodeReportSection extends StatelessWidget {
+  const NodeReportSection({
+    super.key,
+    required this.label,
+    required this.child,
+    this.actions = const [],
+    this.topGap = AppSpacing.x28,
+    this.contentGap = AppSpacing.x16,
+  });
+  final String label;
+  final Widget child;
+  final List<Widget> actions;
+  final double topGap;
+  final double contentGap;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, box) {
+          final buttons = Wrap(
+            spacing: AppSpacing.x8,
+            runSpacing: AppSpacing.x8,
+            children: actions,
+          );
+          final beside = box.maxWidth >= 200.0 + 180.0 * actions.length;
+          return ModuleSection(
+            label: label,
+            topGap: topGap,
+            contentGap: contentGap,
+            trailing: actions.isEmpty || !beside ? null : buttons,
+            child: actions.isEmpty || beside
+                ? child
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (contentGap == 0) const Gap(AppSpacing.x12),
+                      buttons,
+                      if (contentGap > 0) Gap(contentGap),
+                      child,
+                    ],
+                  ),
+          );
+        },
+      );
+}
+
 /// The report itself, on the page's own edges.
 class DeliveryReport extends StatelessWidget {
   const DeliveryReport({
@@ -423,17 +470,11 @@ class DeliveryReport extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = content?.formattedText;
     final format = content?.normalizedFormat ?? '';
-    return ModuleSection(
+    return NodeReportSection(
       label: context.l10n.embassyAppSignReport,
       topGap: _sectionGap,
       contentGap: 0,
-      trailing: actions.isEmpty
-          ? null
-          : Wrap(
-              spacing: AppSpacing.x8,
-              runSpacing: AppSpacing.x8,
-              children: actions,
-            ),
+      actions: actions,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

@@ -1,0 +1,10 @@
+{
+  "services": {
+    "CoAuthoring": {
+      "expire": {
+        "files": 900,
+        "filesCron": "0 */5 * * * *"
+      }
+    }
+  }
+}

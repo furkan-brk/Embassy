@@ -31,6 +31,10 @@ func (dr *DashboardRouter) routeAgreements(w http.ResponseWriter, r *http.Reques
 		dr.respond(w, r, http.StatusOK, res, err)
 		return true
 	}
+	if cleanPath == templateFileRoute && method == http.MethodPost {
+		dr.templateFromFile(w, r)
+		return true
+	}
 	if cleanPath == "/api/v1/templates" {
 		if method == http.MethodGet {
 			res, err := dr.ports.Agreement.ListTemplates(r.Context())

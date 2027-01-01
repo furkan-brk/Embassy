@@ -242,7 +242,7 @@ func TestEmbassyProdNodeProfiles(t *testing.T) {
 		want          []string
 	}{
 		"embassy-node-a-prod": {"embassy-node-a", "agent-tale-embassy-a", []string{"embassy-node-a", "embassy-db-a", "embassy-tunnel-a", "embassy-peer-proxy-a", "retail-sim", "ollama-a"}},
-		"embassy-node-b-prod": {"embassy-node-b", "agent-tale-embassy-b", []string{"embassy-node-b", "embassy-db-b", "embassy-tunnel-b", "ollama", "wms-sim", "wms-db", "wms-db-init", "embassy-sandbox", "embassy-sandbox-proxy"}},
+		"embassy-node-b-prod": {"embassy-node-b", "agent-tale-embassy-b", []string{"embassy-node-b", "embassy-db-b", "embassy-tunnel-b", "embassy-office-b", "ollama", "wms-sim", "wms-db", "wms-db-init", "embassy-sandbox", "embassy-sandbox-proxy"}},
 		"embassy-node-c-prod": {"embassy-node-c", "agent-tale-embassy-c", []string{"embassy-node-c", "embassy-db-c", "embassy-tunnel-c", "embassy-peer-proxy-c"}},
 	}
 	for prof, c := range cases {

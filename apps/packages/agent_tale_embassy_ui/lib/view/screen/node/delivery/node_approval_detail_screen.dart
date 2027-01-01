@@ -20,6 +20,8 @@ import '../../../widget/node/common/node_expandable_section.dart';
 import '../../../widget/node/common/node_feedback.dart';
 import '../../../widget/node/common/node_names.dart';
 import '../../../widget/node/delivery/node_approval_widgets.dart';
+import '../../../widget/node/delivery/node_delivery_path.dart';
+import '../../../widget/node/delivery/node_report_excel.dart';
 import '../../../widget/node/jobs/node_run_widgets.dart';
 import '../../../widget/node/shell/node_role_labels.dart';
 import '../../../widget/node/shell/node_scope.dart';
@@ -196,6 +198,7 @@ class _NodeApprovalDetailScreenState extends State<NodeApprovalDetailScreen> {
         anchorTx:
             updated.anchorTx.isNotEmpty ? updated.anchorTx : current.anchorTx,
         voidReason: current.voidReason,
+        officeViewer: current.officeViewer,
       );
 
   @override
@@ -309,8 +312,12 @@ class _NodeApprovalDetailScreenState extends State<NodeApprovalDetailScreen> {
           child: NodeApprovalBadges(report: r),
         ),
         if (!coverageClean) coverageSection,
-        ModuleSection(
+        NodeReportSection(
           label: l.embassyAppReportSection,
+          actions: [
+            if (NodeReportExcel.supports(effectiveReportFormat(r)))
+              NodeReportExcel(reportId: r.id, viewer: r.officeViewer),
+          ],
           child: NodeReportView(
             content: r.rawContent,
             format: effectiveReportFormat(r),

@@ -453,6 +453,7 @@ var DefaultRouteMatrix = []RoutePermission{
 	{Method: http.MethodGet, Pattern: "/api/v1/assignments", AllowedRoles: []Role{RoleOperator}},
 	{Method: http.MethodGet, Pattern: "/api/v1/templates/workspace", AllowedRoles: []Role{RoleOfficer}},
 	{Method: http.MethodPost, Pattern: "/api/v1/templates/workspace", AllowedRoles: []Role{RoleOfficer}},
+	{Method: http.MethodPost, Pattern: templateFileRoute, AllowedRoles: []Role{RoleOfficer}},
 	// TEMPLATES (§6.1: Officer writes; Operator/Officer/Auditor reads)
 	{Method: http.MethodGet, Pattern: "/api/v1/templates", AllowedRoles: []Role{RoleOperator, RoleOfficer, RoleAuditor}},
 	{Method: http.MethodPost, Pattern: "/api/v1/templates", AllowedRoles: []Role{RoleOfficer}},
@@ -480,6 +481,8 @@ var DefaultRouteMatrix = []RoutePermission{
 	// APPROVALS (§6.1, §3.11 L5, NFR-X9: Officer ONLY — Admin/Operator CANNOT approve!)
 	{Method: http.MethodGet, Pattern: "/api/v1/approvals", AllowedRoles: []Role{RoleOfficer}},
 	{Method: http.MethodGet, Pattern: "/api/v1/approvals/{reportId}", AllowedRoles: []Role{RoleOfficer}},
+	{Method: http.MethodGet, Pattern: "/api/v1/approvals/{reportId}/xlsx", AllowedRoles: []Role{RoleOfficer}},
+	{Method: http.MethodPost, Pattern: "/api/v1/approvals/{reportId}/xlsx/view", AllowedRoles: []Role{RoleOfficer}},
 	{Method: http.MethodPost, Pattern: "/api/v1/approvals/{reportId}/decision", AllowedRoles: []Role{RoleOfficer}, ApprovalDecision: true},
 
 	// OUTBOX (§6.1: Admin/Operator retry; Admin + Officer GET)
@@ -491,6 +494,11 @@ var DefaultRouteMatrix = []RoutePermission{
 	{Method: http.MethodGet, Pattern: "/api/v1/inbound/{id}", AllowedRoles: []Role{RoleOperator, RoleOfficer}},
 	{Method: http.MethodGet, Pattern: "/api/v1/inbound/{id}/preview", AllowedRoles: []Role{RoleOfficer}},
 	{Method: http.MethodGet, Pattern: "/api/v1/inbound/{id}/download", AllowedRoles: []Role{RoleOfficer}},
+	{Method: http.MethodGet, Pattern: "/api/v1/inbound/{id}/xlsx", AllowedRoles: []Role{RoleOfficer}},
+	{Method: http.MethodPost, Pattern: "/api/v1/inbound/{id}/xlsx/view", AllowedRoles: []Role{RoleOfficer}},
+	// The unguessable, short-lived ticket in the path is the credential.
+	{Method: http.MethodGet, Pattern: "/office/{ticket}", Public: true},
+	{Method: http.MethodGet, Pattern: "/office/{ticket}/file", Public: true},
 	{Method: http.MethodPost, Pattern: "/api/v1/inbound/{id}/dispute", AllowedRoles: []Role{RoleOfficer}},
 	{Method: http.MethodPost, Pattern: "/api/v1/inbound/{id}/lore", AllowedRoles: []Role{RoleOfficer}},
 	{Method: http.MethodDelete, Pattern: "/api/v1/inbound/{id}/lore", AllowedRoles: []Role{RoleOfficer}},
