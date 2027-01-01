@@ -59,6 +59,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: '3.32.0'  # the version the node image uses
           cache: true
       - name: Localization checks
         working-directory: dev/embassy/l10n

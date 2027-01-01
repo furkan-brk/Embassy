@@ -34,14 +34,19 @@ class AppCheckboxRow extends StatelessWidget {
   final Widget? subtitle;
 
   @override
-  Widget build(BuildContext context) => CheckboxListTile(
-        dense: true,
-        contentPadding: EdgeInsets.zero,
-        controlAffinity: ListTileControlAffinity.leading,
-        value: value,
-        onChanged: onChanged == null ? null : (v) => onChanged!(v ?? false),
-        title: title,
-        subtitle: subtitle,
+  // Its own Material: the tile paints hover and ripple on the nearest one, and
+  // a tinted panel in between would hide them.
+  Widget build(BuildContext context) => Material(
+        type: MaterialType.transparency,
+        child: CheckboxListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          value: value,
+          onChanged: onChanged == null ? null : (v) => onChanged!(v ?? false),
+          title: title,
+          subtitle: subtitle,
+        ),
       );
 }
 
