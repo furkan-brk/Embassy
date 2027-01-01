@@ -151,7 +151,7 @@ class _Node {
             'proposals': [
               {
                 ...(step['proposals'] as List).first as Map,
-                'state': d['state']
+                'state': d['state'],
               },
             ],
           };
