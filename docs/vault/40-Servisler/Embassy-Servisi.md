@@ -84,6 +84,7 @@ Uçlar: `GET /toolsets/capabilities`, `POST /toolsets/stdio/{resolve,requests}` 
 
 ## Savunma Güncellemesi (27 Aralık 2026, rev `fc491a27` + P0/P1)
 
+- **Denetim araması (v3.331):** `/audit` ve `/audit/export` `q` ile olay kodu, yapan, hash ve ref değerlerinde parça arar (`#12` = 12 numaralı kayıt); panel, okunur adı eşleşen olay kodlarını `q_types` ile gönderir. Panelde doğrulama sonucu imzasız bir rapor penceresidir, sunucuda saklanmaz.
 - **FR-U4:** `POST /api/v1/audit/verify` artık kesinleşmiş zincir olaylarını (`AgreementProposed`, `AgreementAccepted`, `ReportAnchored`, `ReceiptConfirmed`, `ReportDisputed`) karşılaştırır; RPC/projeksiyon erişilemediğinde `partial: true` döner (`embassydb/audit_crosscheck.go`, `cmd/mcpbase/node_audit.go`).
 - **NFR-X8:** Eş düğüm kimlik doğrulamasında 10 dakikada 5 başarısız deneme → 15 dakika HTTP 429 + `Retry-After` engeli (`embassyfed/server.go`).
 - **FR-D6 (FR-D4 korunarak):** Alıcı teslimat yolunda (`onReportDeliver`) anlaşmaya bağlı şablon hash, format ve etkin boyut (`min(cond_max_bytes, tpl.MaxBytes)`) kontrolü.
