@@ -205,9 +205,7 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
                       isLoading: _busy == d,
                       onPressed: _busy.isEmpty ? () => _decide(d) : null,
                     )
-                  else if (d == 'reject' ||
-                      d == 'withdraw' ||
-                      d == 'request_cancellation')
+                  else if (d == 'reject' || d == 'request_cancellation')
                     DestructiveButton(
                       label: nodeDecisionLabel(context, d),
                       isLoading: _busy == d,
