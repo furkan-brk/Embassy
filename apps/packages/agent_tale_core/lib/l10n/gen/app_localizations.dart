@@ -25210,18 +25210,6 @@ abstract class AppLocalizations {
   /// **'To {peer}'**
   String embassyDeliveryPathToPeer(Object peer);
 
-  /// No description provided for @embassyDeliveryPathHideTechnicalDetails.
-  ///
-  /// In en, this message translates to:
-  /// **'Hide technical details'**
-  String get embassyDeliveryPathHideTechnicalDetails;
-
-  /// No description provided for @embassyDeliveryPathShowTechnicalDetails.
-  ///
-  /// In en, this message translates to:
-  /// **'Show technical details'**
-  String get embassyDeliveryPathShowTechnicalDetails;
-
   /// No description provided for @embassyDeliveryPathMessageQueued.
   ///
   /// In en, this message translates to:

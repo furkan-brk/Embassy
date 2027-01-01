@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:agent_tale_embassy_ui/agent_tale_embassy_ui.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -146,7 +147,6 @@ Future<void> frames(WidgetTester t) async {
 }
 
 /// Border and side padding of an open [NodeExpandableSection].
-const _foldInset = 1 + AppSpacing.x12;
 
 void main() {
   group('hashes match the Go node', () {
@@ -858,7 +858,16 @@ void main() {
           await t.pumpAndSettle();
           expect(find.text('Review & decide'), findsNothing);
           expect(find.text('3 / 8 runs'), findsOneWidget);
-          expect(find.textContaining('Local LLM only'), findsOneWidget);
+          // An icon; its words wait for the pointer.
+          expect(find.textContaining('Local LLM only'), findsNothing);
+          expect(
+            find.byWidgetPredicate(
+              (w) =>
+                  w is Tooltip &&
+                  (w.message ?? '').startsWith('Local LLM only\n'),
+            ),
+            findsOneWidget,
+          );
           expect(find.text('r-0031 verified'), findsOneWidget);
           expect(find.text('r-0029 disputed'), findsOneWidget);
           expect(
@@ -1020,9 +1029,9 @@ void main() {
               w is Tooltip &&
               (w.message ?? '').contains('Advanced egress limits'),
         );
-        // Its frame shares the fields' edges; what it holds sits inside.
-        expect(t.getRect(limits).left - 1, closeTo(r0.left, 0.5));
-        expect(t.getRect(limits).right + 1, closeTo(r2.right, 0.5));
+        // It runs as wide as the fields, and so does what it holds.
+        expect(t.getRect(limits).left, closeTo(r0.left, 0.5));
+        expect(t.getRect(limits).right, closeTo(r2.right, 0.5));
         await t.tap(limits);
         await t.pumpAndSettle();
         final allStep2Fields = find.descendant(
@@ -1035,10 +1044,10 @@ void main() {
           for (var i = 3; i < 7; i++) t.getRect(allStep2Fields.at(i)),
         ];
         for (final i in [0, 2]) {
-          expect(limitFields[i].left, closeTo(r0.left + _foldInset, 0.5));
+          expect(limitFields[i].left, closeTo(r0.left, 0.5));
           expect(
             limitFields[i + 1].right,
-            closeTo(r2.right - _foldInset, 0.5),
+            closeTo(r2.right, 0.5),
           );
           expect(limitFields[i].top, closeTo(limitFields[i + 1].top, 0.5));
           expect(limitFields[i].width, closeTo(limitFields[i + 1].width, 0.5));
@@ -1265,10 +1274,10 @@ void main() {
         expect(find.byType(AppTextField), findsNothing);
 
         // The raw values stay one click away.
-        await t.tap(find.text('Show technical details'));
+        await t.tap(find.text('Technical details'));
         await t.pumpAndSettle();
         expect(find.text('Terms hash'), findsOneWidget);
-        await t.tap(find.text('Hide technical details'));
+        await t.tap(find.text('Technical details'));
         await t.pumpAndSettle();
 
         await t.tap(find.text('Ask for changes'));
@@ -2286,15 +2295,15 @@ void main() {
         }
 
         final left = t.getRect(find.text('Proposer')).left;
-        for (final (label, inset) in [
-          ('Weekly stock replenishment report', 0),
-          ('Agreement ID', _foldInset),
-          ('Template hash', _foldInset),
-          ('Terms hash', _foldInset),
+        for (final label in [
+          'Weekly stock replenishment report',
+          'Agreement ID',
+          'Template hash',
+          'Terms hash',
         ]) {
           expect(
             t.getRect(find.text(label)).left,
-            closeTo(left + inset, 0.6),
+            closeTo(left, 0.6),
             reason: label,
           );
         }
@@ -2312,6 +2321,48 @@ void main() {
         expect(view.bottom, lessThan(t.getRect(find.text('Proposer')).top));
       });
     }
+
+    testWidgets('conditions are icons that explain themselves', (t) async {
+      final semantics = t.ensureSemantics();
+      await t.pumpWidget(
+        const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Center(
+              child: NodeConditionIcons(
+                NodeConditions(),
+              ),
+            ),
+          ),
+        ),
+      );
+      Finder icon(LineIconGlyph g) =>
+          find.byWidgetPredicate((w) => w is LineIcon && w.glyph == g);
+      const local = 'Local LLM only\nNo cloud fallback on the provider node.';
+      expect(find.byType(LineIcon), findsNWidgets(3));
+      expect(find.bySemanticsLabel(local), findsOneWidget);
+      expect(find.text(local), findsNothing);
+
+      // Pointer.
+      final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(t.getCenter(icon(LineIconGlyph.cloudOff)));
+      await t.pumpAndSettle();
+      expect(find.text(local), findsOneWidget);
+      await mouse.removePointer();
+      await t.pumpAndSettle();
+      expect(find.text(local), findsNothing);
+
+      // Touch.
+      await t.tap(icon(LineIconGlyph.userCheck));
+      await t.pumpAndSettle();
+      expect(
+        find.textContaining('An officer signs each report'),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    });
 
     testWidgets('an active agreement keeps both transactions', (t) async {
       await pumpCard(t, width: 360, role: 'requester', status: 'active');

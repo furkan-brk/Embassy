@@ -249,18 +249,32 @@ class NodePanel extends StatelessWidget {
     super.key,
     required this.child,
     this.padding = AppSpacing.x20,
+    this.footer,
   });
   final Widget child;
   final double padding;
+
+  /// Edge-to-edge strip at the bottom of the card, below its actions.
+  final Widget? footer;
+
   @override
   Widget build(BuildContext context) => Container(
-        padding: EdgeInsets.all(padding),
+        padding: footer == null ? EdgeInsets.all(padding) : null,
         decoration: BoxDecoration(
           color: context.colors.card,
           borderRadius: BorderRadius.circular(AppRadius.lg),
           border: Border.all(color: context.colors.hairline),
         ),
-        child: child,
+        child: footer == null
+            ? child
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(padding: EdgeInsets.all(padding), child: child),
+                  footer!,
+                ],
+              ),
       );
 }
 

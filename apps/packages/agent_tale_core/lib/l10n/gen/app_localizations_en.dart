@@ -14540,14 +14540,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get embassyDeliveryPathHideTechnicalDetails =>
-      'Hide technical details';
-
-  @override
-  String get embassyDeliveryPathShowTechnicalDetails =>
-      'Show technical details';
-
-  @override
   String get embassyDeliveryPathMessageQueued => 'Message queued';
 
   @override
