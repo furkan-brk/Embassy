@@ -87,19 +87,25 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
     }
   }
 
-  Future<void> _decide(String decision) async {
+  Future<void> _withdraw(NodeAgreement a) async {
+    final reason = await askNodeWithdrawReason(context, a);
+    if (reason == null || !mounted) return;
+    await _decide('withdraw', reason: reason);
+  }
+
+  Future<void> _decide(String decision, {String? reason}) async {
     final a = _a;
     if (a == null) return;
     NodeError? error;
     setState(() => _busy = decision);
-    final reason = _reason.text.trim();
+    final why = reason ?? _reason.text.trim();
     final updated = await runNodeDecision(
       context,
       agreement: a,
       decision: decision,
-      reason: reason,
-      change: decision == 'change_request' && reason.isNotEmpty
-          ? {'note': reason}
+      reason: why,
+      change: decision == 'change_request' && why.isNotEmpty
+          ? {'note': why}
           : null,
       onError: (e) => error = e,
     );
@@ -151,11 +157,25 @@ class _NodeAgreementDetailScreenState extends State<NodeAgreementDetailScreen> {
         ),
       ];
     }
+    // The requester of a proposal can only withdraw it: one button, and the
+    // reason is asked in a dialog.
+    if (a.canWithdraw) {
+      return [
+        const Gap(AppSpacing.x20),
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: DestructiveButton(
+            label: l.embassyAgrWithdraw,
+            isLoading: _busy == 'withdraw',
+            onPressed: _busy.isEmpty ? () => _withdraw(a) : null,
+          ),
+        ),
+      ];
+    }
     final decisions = [
       if (a.canAccept) 'accept',
       if (a.canReject) 'reject',
       if (a.canChangeRequest) 'change_request',
-      if (a.canWithdraw) 'withdraw',
       if (a.canRequestCancel) 'request_cancellation',
     ];
     if (decisions.isEmpty) return const [];

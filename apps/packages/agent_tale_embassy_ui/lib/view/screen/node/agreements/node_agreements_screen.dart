@@ -229,16 +229,24 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
     await _loadAgreements();
   }
 
+  Future<void> _withdraw(NodeAgreement agreement) async {
+    final reason = await askNodeWithdrawReason(context, agreement);
+    if (reason == null || !mounted) return;
+    await _runQuickDecision(agreement, 'withdraw', reason: reason);
+  }
+
   Future<void> _runQuickDecision(
     NodeAgreement agreement,
-    String decision,
-  ) async {
+    String decision, {
+    String reason = '',
+  }) async {
     NodeError? error;
     setState(() => _busyAction = decision);
     final updated = await runNodeDecision(
       context,
       agreement: agreement,
       decision: decision,
+      reason: reason,
       onError: (e) => error = e,
     );
     if (!mounted) return;
@@ -307,7 +315,7 @@ class _NodeAgreementsScreenState extends State<NodeAgreementsScreen> {
             onReviewIncoming: () => _openReviewIncoming(selected),
             onCancelMutual: () =>
                 _runQuickDecision(selected, 'request_cancellation'),
-            onWithdraw: () => _runQuickDecision(selected, 'withdraw'),
+            onWithdraw: () => _withdraw(selected),
             onOpenFullDetail: () => _openFullDetail(selected),
           );
 
