@@ -13,6 +13,7 @@ import '../shell/node_role_labels.dart';
 import 'embassy_error_note.dart';
 import 'node_design.dart';
 import 'node_expandable_section.dart';
+import 'node_feedback.dart';
 
 /// Shows the review-before-signing dialog; returns the wallet signature, or
 /// null when the user cancelled / the wallet refused / the digest did not match.
@@ -101,35 +102,27 @@ class _SignSummarySheetState extends State<SignSummarySheet> {
   late final String? _local = widget.data.localDigest();
   late final bool _matches = widget.data.digestMatches;
   bool _busy = false;
-  NodeError? _error;
+
+  void _failed(NodeError error) {
+    setState(() => _busy = false);
+    showEmbassyError(context, error);
+  }
 
   Future<void> _sign() async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
+    SnackBarService.clearError();
+    setState(() => _busy = true);
     final want = widget.data.domain.chainId;
     if (want == kHardhatChainId && await widget.wallet.chainId() != want) {
       if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _error = const NodeError(
-          status: 0,
-          code: NodeLocalError.localNetworkRequired,
-        );
-      });
-      return;
+      return _failed(
+        const NodeError(status: 0, code: NodeLocalError.localNetworkRequired),
+      );
     }
     if (!await ensureWalletChain(widget.wallet, want)) {
       if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _error = const NodeError(
-          status: 0,
-          code: NodeLocalError.networkSwitchFailed,
-        );
-      });
-      return;
+      return _failed(
+        const NodeError(status: 0, code: NodeLocalError.networkSwitchFailed),
+      );
     }
     final sig = await widget.wallet.signTypedData(
       widget.data.toWalletJson(),
@@ -137,11 +130,7 @@ class _SignSummarySheetState extends State<SignSummarySheet> {
     );
     if (!mounted) return;
     if (sig == null || sig.isEmpty) {
-      setState(() {
-        _busy = false;
-        _error = missingSignature(widget.wallet);
-      });
-      return;
+      return _failed(missingSignature(widget.wallet));
     }
     final onSigned = widget.onSigned;
     if (onSigned != null) {
@@ -258,7 +247,6 @@ class _SignSummarySheetState extends State<SignSummarySheet> {
           const EmbassyErrorNote(
             NodeError(status: 0, code: NodeLocalError.digestMismatch),
           ),
-        if (_error != null) EmbassyErrorNote(_error!),
         const Gap(AppSpacing.x16),
         if (step)
           LayoutBuilder(

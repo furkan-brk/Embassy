@@ -21,6 +21,7 @@ import '../../../../service/node/node_wallet.dart';
 import '../common/embassy_error_note.dart';
 import '../common/node_design.dart';
 import '../common/node_expandable_section.dart';
+import '../common/node_feedback.dart';
 import '../common/sign_summary_sheet.dart';
 import '../delivery/node_delivery_path.dart';
 import '../shell/node_role_labels.dart';

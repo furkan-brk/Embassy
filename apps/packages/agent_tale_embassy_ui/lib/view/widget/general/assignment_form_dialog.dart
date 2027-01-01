@@ -27,7 +27,6 @@ class _AssignmentFormDialogState extends State<AssignmentFormDialog> {
   final _agentId = TextEditingController();
   final _schedule = TextEditingController();
   bool _submitting = false;
-  String? _errorText;
 
   @override
   void dispose() {
@@ -41,10 +40,8 @@ class _AssignmentFormDialogState extends State<AssignmentFormDialog> {
   Future<void> _submit() async {
     final agentId = _parsed;
     if (agentId == null) return;
-    setState(() {
-      _submitting = true;
-      _errorText = null;
-    });
+    SnackBarService.clearError();
+    setState(() => _submitting = true);
     final schedule = _schedule.text.trim();
     final res = await ApiService.instance.createBaseAssignment(
       widget.baseId,
@@ -53,10 +50,11 @@ class _AssignmentFormDialogState extends State<AssignmentFormDialog> {
     );
     if (!mounted) return;
     if (res.model == null) {
-      setState(() {
-        _submitting = false;
-        _errorText = res.error ?? context.l10n.mcpBaseAssignmentCreateFailed;
-      });
+      setState(() => _submitting = false);
+      AppSnackBar.error(
+        context,
+        res.error ?? context.l10n.mcpBaseAssignmentCreateFailed,
+      );
       return;
     }
     Navigator.pop(context, true);
@@ -95,17 +93,6 @@ class _AssignmentFormDialogState extends State<AssignmentFormDialog> {
               dense: true,
             ),
           ),
-          if (_errorText != null) ...[
-            const Gap(AppSpacing.x12),
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                _errorText!,
-                style: context.text.bodySmall!
-                    .copyWith(color: context.colors.error),
-              ),
-            ),
-          ],
         ],
       ),
       actions: [

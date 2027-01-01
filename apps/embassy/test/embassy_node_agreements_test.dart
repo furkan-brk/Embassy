@@ -1573,7 +1573,7 @@ void main() {
       await t.tap(find.text('Sign with wallet'));
       await t.pumpAndSettle();
       expectSignStep(open: true);
-      expect(find.byType(EmbassyErrorNote), findsOneWidget);
+      expect(find.byType(SnackBar), findsOneWidget);
       expect(sent.where((r) => r.method == 'POST'), hasLength(1));
 
       await t.pumpWidget(const SizedBox());
@@ -1583,7 +1583,8 @@ void main() {
       await t.tap(find.text('Sign with wallet'));
       await t.pumpAndSettle();
       expectSignStep(open: false);
-      expect(find.byType(EmbassyErrorNote), findsOneWidget);
+      expect(find.byType(EmbassyErrorNote), findsNothing);
+      expect(find.byType(SnackBar), findsOneWidget);
       expect(find.text('Sign and accept'), findsOneWidget);
     });
 

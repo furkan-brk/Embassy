@@ -393,7 +393,7 @@ class _NodeBindPanelState extends State<NodeBindPanel> {
   List<NodeTool>? _tools;
   final _allow = <String>{};
   NodeBindResult? _result;
-  NodeError? _error;
+  NodeError? _loadError;
   String _busy = '';
   bool _started = false;
   final List<NodeEvent> _liveEvents = [];
@@ -439,7 +439,7 @@ class _NodeBindPanelState extends State<NodeBindPanel> {
     if (!mounted) return;
     final required = widget.agreement.conditions.requiredTools.toSet();
     setState(() {
-      _error = r.error;
+      _loadError = r.error;
       _tools = [
         for (final t in r.data?.tools ?? const <NodeTool>[])
           if (t.agentEnabled && !t.confidential) t,
@@ -517,8 +517,9 @@ class _NodeBindPanelState extends State<NodeBindPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_error != null) EmbassyErrorNote(_error!),
-        if (tools == null || (tools.isEmpty && _busy.isEmpty && _error == null))
+        if (_loadError case final e?)
+          EmbassyErrorNote(e, onRetry: _load)
+        else if (tools == null || (tools.isEmpty && _busy.isEmpty))
           InlineNote(l.embassyBindNoTools, tone: NoteTone.warn)
         else
           for (final t in tools)

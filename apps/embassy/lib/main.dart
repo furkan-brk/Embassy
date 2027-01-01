@@ -119,7 +119,10 @@ class _EmbassyNodeAppState extends State<EmbassyNodeApp> {
             // the core theme's Inter — not bundled here, runtime fetching is off
             // (CSP), so their text rendered blank.
             child: NodeDesign(
-              child: Scaffold(body: SafeArea(child: child!)),
+              child: SnackBarHost(
+                resizeForKeyboard: true,
+                child: SafeArea(child: child!),
+              ),
             ),
           );
         },

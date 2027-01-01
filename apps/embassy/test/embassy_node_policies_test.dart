@@ -287,7 +287,8 @@ void main() {
     await _choose(t, 'Tool', 'All tools');
     await _tap(t, find.text('Save rule'));
     expect(find.byType(NodePolicyDialog), findsOneWidget);
-    expect(find.byType(EmbassyErrorNote), findsOneWidget);
+    expect(find.byType(EmbassyErrorNote), findsNothing);
+    expect(find.byType(SnackBar), findsOneWidget);
     expect(find.text(_stranger), findsOneWidget);
     down = false;
     await _tap(t, find.text('Save rule'));

@@ -1,5 +1,6 @@
 // Node messages in the shared snackbar: which ones, how often, and what they
 // offer to copy.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:agent_tale_core/agent_tale_core.dart';
@@ -209,6 +210,81 @@ void main() {
     expect(find.text('Stock summary'), findsOneWidget);
     expect(find.byType(EmbassyErrorNote), findsNothing);
     expect(find.byType(SnackBar), findsOneWidget);
+    await _expire(t);
+  });
+
+  testWidgets('a refused template is reported over its dialog, each time',
+      (t) async {
+    String? copied;
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    t.view
+      ..physicalSize = const Size(1440, 1200)
+      ..devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final client = MockClient(
+      (_) async => http.Response(
+        jsonEncode({
+          'code': 'TEMPLATE_INVALID',
+          'message': 'Template refused',
+          'next_step': 'Fix the schema',
+          'detail': 'embassyfed: template invalid',
+          'request_id': 'req-7',
+        }),
+        422,
+      ),
+    );
+    await t.pumpWidget(
+      MaterialApp(
+        scaffoldMessengerKey: SnackBarService.messengerKey,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('tr'),
+        builder: (_, child) => node(client, SnackBarHost(child: child!)),
+        home: const SizedBox(),
+      ),
+    );
+    final context = t.element(find.byType(SizedBox).last);
+    unawaited(
+      showAppDialog<void>(
+        context: context,
+        builder: (_) => const Center(
+          child: Material(
+            child: SizedBox(width: 720, child: NodeTemplateEditor()),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(EditableText).first, 'stock');
+    for (var i = 0; i < 2; i++) {
+      await t.tap(find.text('Sürümü kaydet'));
+      // The first frame has no message: the previous one was taken away.
+      await t.pump();
+      await t.pumpAndSettle();
+      expect(
+        _inSnack(find.textContaining('Şema')).hitTestable(),
+        findsOneWidget,
+        reason: 'attempt $i',
+      );
+    }
+    expect(find.byType(EmbassyErrorNote), findsNothing);
+    expect(find.textContaining('embassyfed'), findsNothing);
+    expect(find.textContaining('req-7'), findsNothing);
+    expect(find.text('stock'), findsOneWidget);
+    await t.tap(find.text('Ayrıntıyı kopyala').hitTestable());
+    await t.pumpAndSettle();
+    expect(
+      copied,
+      'TEMPLATE_INVALID · 422 · req-7\nembassyfed: template invalid',
+    );
     await _expire(t);
   });
 }

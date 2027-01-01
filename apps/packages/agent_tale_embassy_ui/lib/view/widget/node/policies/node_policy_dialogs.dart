@@ -6,7 +6,7 @@ import '../../../../model/embassy_logic.dart';
 import '../../../../model/embassy_models.dart';
 import '../../../../model/node/node_fed_models.dart';
 import '../../../../model/node/node_models.dart';
-import '../common/embassy_error_note.dart';
+import '../common/node_feedback.dart';
 import 'node_policy_widgets.dart';
 
 /// Writes the rule; returns the node's error, or null once it is stored.
@@ -56,7 +56,6 @@ class _NodePolicyDialogState extends State<NodePolicyDialog> {
   late String? _toolChoice = widget.tools == null ? _other : null;
   late String _mode = widget.rule?.mode ?? 'approve';
   bool _saving = false;
-  NodeError? _error;
 
   String get _peer =>
       widget.rule?.peer ??
@@ -73,17 +72,13 @@ class _NodePolicyDialogState extends State<NodePolicyDialog> {
   }
 
   Future<void> _save() async {
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
+    SnackBarService.clearError();
+    setState(() => _saving = true);
     final error = await widget.onSave(_peer, _tool, _mode);
     if (!mounted) return;
     if (error == null) return Navigator.pop(context);
-    setState(() {
-      _saving = false;
-      _error = error;
-    });
+    setState(() => _saving = false);
+    showEmbassyError(context, error);
   }
 
   Map<String, NodePeer> get _peersByWallet => {
@@ -219,10 +214,6 @@ class _NodePolicyDialogState extends State<NodePolicyDialog> {
             if (replaces) ...[
               const Gap(AppSpacing.x12),
               InlineNote(l.embassyPolicyReplaces, tone: NoteTone.warn),
-            ],
-            if (_error != null) ...[
-              const Gap(AppSpacing.x12),
-              EmbassyErrorNote(_error!),
             ],
           ],
         ),

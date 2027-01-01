@@ -43,7 +43,10 @@ class _NodeReviewIncomingContentState extends State<NodeReviewIncomingContent> {
   );
   _ReviewStep _step = _ReviewStep.overview;
   String _busy = '';
-  NodeError? _error;
+
+  /// The node's signature request did not match the terms on screen: a
+  /// security warning, so it stays. Other failures go to the snackbar.
+  NodeError? _mismatch;
 
   /// The decision waiting for its signature; shown over [_step], which keeps
   /// its fields for the way back.
@@ -64,9 +67,10 @@ class _NodeReviewIncomingContentState extends State<NodeReviewIncomingContent> {
   Future<void> _decide(String decision) async {
     final a = widget.agreement;
     if (a.hasTermsMismatch) return;
+    SnackBarService.clearError();
     setState(() {
       _busy = decision;
-      _error = null;
+      _mismatch = null;
     });
     final reason = _reason.text.trim();
     Map<String, dynamic>? change;
@@ -82,13 +86,14 @@ class _NodeReviewIncomingContentState extends State<NodeReviewIncomingContent> {
           'valid_until': untilSec,
       };
     }
+    NodeError? error;
     final updated = await runNodeDecision(
       context,
       agreement: a,
       decision: decision,
       reason: reason,
       change: change,
-      onError: (e) => _error = e,
+      onError: (e) => error = e,
       sign: _signHere,
     );
     if (!mounted) return;
@@ -100,7 +105,11 @@ class _NodeReviewIncomingContentState extends State<NodeReviewIncomingContent> {
     setState(() {
       _busy = '';
       _signing = null;
+      if (error?.code == NodeLocalError.digestMismatch) _mismatch = error;
     });
+    if (error case final e? when _mismatch == null) {
+      showEmbassyError(context, e);
+    }
   }
 
   /// Shows the signature review in this dialog; null when the user goes back.
@@ -125,7 +134,7 @@ class _NodeReviewIncomingContentState extends State<NodeReviewIncomingContent> {
         _step = _ReviewStep.overview;
         // A reason typed for a rejection must not travel with an acceptance.
         _reason.clear();
-        _error = null;
+        _mismatch = null;
       });
 
   Widget _stepFields(BuildContext context, bool enabled) {
@@ -324,7 +333,7 @@ class _NodeReviewIncomingContentState extends State<NodeReviewIncomingContent> {
       if (a.proposeTx.isEmpty)
         InlineNote(l.embassyReviewTxPendingOnMonad, tone: NoteTone.warn),
       for (final issue in a.feasibility) InlineNote(issue, tone: NoteTone.warn),
-      if (_error != null) EmbassyErrorNote(_error!),
+      if (_mismatch case final e?) EmbassyErrorNote(e),
     ];
 
     return Column(

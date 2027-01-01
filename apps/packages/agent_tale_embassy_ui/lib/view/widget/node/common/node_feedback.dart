@@ -1,6 +1,7 @@
-// What a node screen says about an action goes through the shared snackbar.
-// EmbassyErrorNote stays for what must not vanish: a page that did not load,
-// and errors inside a dialog (a snackbar would sit behind its barrier).
+// What a node screen or dialog says about an action goes through the shared
+// snackbar, which SnackBarHost keeps above open dialogs. EmbassyErrorNote
+// stays for what must not vanish: content that did not load, security warnings
+// and the result of a test the user ran.
 import 'package:agent_tale_core/agent_tale_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,9 +11,13 @@ import '../../../../service/node/node_wallet.dart';
 import 'embassy_error_note.dart';
 
 /// Shows why an action failed and what to do next. An error the node answered
-/// with also offers its code and request id to copy.
+/// with also offers its code, request id and technical detail to copy.
 void showEmbassyError(BuildContext context, NodeError error) {
   final (message, next) = embassyErrorCopy(context, error);
+  final details = [
+    embassyErrorMeta(error),
+    if (error.detail.isNotEmpty) embassyErrorDetail(context.l10n, error),
+  ].join('\n');
   final copied = context.l10n.embassyCopied;
   final copyFailed = context.l10n.embassyCopyError;
   AppSnackBar.error(
@@ -24,9 +29,8 @@ void showEmbassyError(BuildContext context, NodeError error) {
             label: context.l10n.embassyFeedbackCopyDetails,
             onPressed: () async {
               // The page may be gone by the time this is tapped.
-              final text = embassyErrorMeta(error);
               try {
-                await Clipboard.setData(ClipboardData(text: text));
+                await Clipboard.setData(ClipboardData(text: details));
                 SnackBarService.success(copied);
               } catch (_) {
                 SnackBarService.error(copyFailed);
